@@ -3,6 +3,7 @@
 // between in strands, as they are round a magnet. It gives no light but at its edges: all else it mirrors.
 import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type RenderPass } from '../../detail/Gpu.ts';
 import type { Vec } from '../../light/Directions.ts';
+import type { Lamp } from '../../light/Lamps.ts';
 import { Specks } from '../../light/Specks.ts';
 import { GREATER, SUNWARD, BEHIND_THINGS, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
@@ -12,7 +13,7 @@ import type { Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { sparks } from '../stuffs.ts';
 import { WRITES, type Writes } from '../Writes.ts';
-import { PIECE, laid, type Laid } from './MetalLaid.ts';
+import { PIECE, laid, patches, type Laid } from './MetalLaid.ts';
 import common from '../../light/common.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
 import levels from '../../light/levels.wgsl?raw';
@@ -36,6 +37,9 @@ export interface Keen {
 	/** from one scale to the next beside it, and from one row to the next, metres; and what part of them there are */
 	scale: number;
 	row: number;
+	/** how pointed they are, 0 blunt as armour's to 1; and what part of the shape they cover, in patches, 1: all of it */
+	sharp: number;
+	fills: number;
 	/** how many blades there are, how long the longest is, and how far off the shape they fly at the most, metres */
 	blades: number;
 	blade: number;
@@ -52,29 +56,38 @@ export interface Keen {
 	pace: number;
 	/** how fast all of it turns about its own axis, radians a second, where the shape's lines go every way across one another */
 	turns: number;
-	/** how brightly its edges shine */
+	/** by how much some patches have larger scales than others, 1: twice as large and half as large; and how far on they lie on the way that the shape's lines go, 1: all of it */
+	varied: number;
+	upTo: number;
+	/** how brightly its edges shine, and the light that a blade draws behind it */
 	edge: number;
+	trail: number;
 }
 
 const GOLD = nightly( [ 1, 0.62, 0.2 ] );
 
 export const metal = element<Keen>( 'metal', {
-	scale: 0.046, row: 0.034, blades: 70, blade: 0.34, away: 0.16, filings: 14000, spreads: 0.12, heads: 1, opens: 0.12, swells: 0.75, waves: 1.6, pace: 0.7, turns: 0, edge: 1,
-	hot: GOLD, cool: GOLD, gives: 6e-4, reach: 1.1, arrives: 0.55, throws: 2.4, lives: 0.55,
+	scale: 0.075, row: 0.06, sharp: 1, fills: 1, blades: 50, blade: 0.7, away: 0.2, filings: 9000, spreads: 0.16, heads: 1, opens: 0.12, swells: 0.55, waves: 1.6, pace: 0.7, turns: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
+	hot: GOLD, cool: GOLD, reach: 1.1, arrives: 0.55, throws: 2.4, lives: 0.55,
 	sparks: [ { of: sparks( nightly( [ 1, 0.6, 0.2 ], 0.4 ) ), leaves: 'stays', sizes: [ 1.2e-4, 5e-4 ], many: 26, law: - 1, along: 0.7, speed: [ 0.4, 2.2 ], opens: 0.5, lives: 0.5 } ],
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const metalOn: Fits<typeof metal> = {
-	ball: [ { what: { scale: 0.03, row: 0.026, blades: 34, blade: 0.15, away: 0.07, filings: 7000, spreads: 0.06, turns: 2.6 } } ],
-	person: [ { what: { scale: 0.036, row: 0.026, blades: 0, filings: 6000, spreads: 0.05, heads: - 1, opens: 0, swells: 0.35 } } ],
-	ring: [ { what: { scale: 0.036, row: 0.03, runs: 1.2 } } ],
-	blade: [ { what: { scale: 0.05, row: 0.07, blades: 0, filings: 5000, spreads: 0.05, opens: 0, swells: 0.2 } } ],
-	wave: [ { what: { scale: 0.05, row: 0.05, blades: 80, blade: 0.4 } } ],
+	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 4000, spreads: 0.07, turns: 2.6 } } ],
+	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.06, swells: 0.3, varied: 0.35, upTo: 0.8 } } ],
+	ring: [ { what: { scale: 0.045, row: 0.036, blades: 40, blade: 0.42, away: 0.1, runs: 1.2 } } ],
+	blade: [ { what: { scale: 0.05, row: 0.07, fills: 1, blades: 0, filings: 3000, spreads: 0.05, opens: 0, swells: 0.2, varied: 0.3 } } ],
+	wave: [ { what: { scale: 0.05, row: 0.05, blades: 60, blade: 0.5 } } ],
+	phoenix: [
+		{ what: { scale: 0.05, row: 0.06, fills: 1, blades: 60, blade: 0.5, away: 0.05, opens: 0.1, swells: 0.4 } },
+		{ what: { scale: 0.035, row: 0.03, fills: 1, blades: 0, filings: 2000, opens: 0.05, swells: 0.3 } },
+		{ what: { scale: 0.045, row: 0.06, fills: 0.6, blades: 40, blade: 0.6, away: 0.08 } },
+	],
 };
 
 /** The most pieces and metals at a time; how many numbers one is told in, and a piece that is found; and the corners of a piece (metaldrawn.wgsl). */
-const MOST = 20480, METALS = 32, NUMBERS = 24, FOUND = 16, CORNERS = 2 * 2 * 7 * 6, FILINGS = 49152;
+const MOST = 20480, METALS = 32, NUMBERS = 28, FOUND = 20, CORNERS = 2 * 2 * 5 * 6, FILINGS = 49152, TRAIL = 6;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 24;
 const FINDS = [ common, shape, power ];
@@ -83,9 +96,9 @@ const drawnWith = ( writes: Writes ) => [ common, volume, writes.code, castmap, 
 
 /** What has been laid over a shape, by how close: it is always the same. */
 const kept = new WeakMap<Float32Array, Map<string, Laid>>();
-function laidOn( where: Shape, wide: number, long: number ): Laid {
+function laidOn( where: Shape, wide: number, long: number, varied = 0, upTo = 1 ): Laid {
 
-	const own = kept.get( where.at ) ?? new Map<string, Laid>(), key = `${ wide } ${ long }`, there = own.get( key ) ?? laid( where, { wide, long, most: MOST } );
+	const own = kept.get( where.at ) ?? new Map<string, Laid>(), key = `${ wide } ${ long } ${ varied } ${ upTo }`, there = own.get( key ) ?? laid( where, { wide, long, most: MOST, varied, upTo } );
 	kept.set( where.at, own.set( key, there ) );
 	return there;
 
@@ -128,11 +141,11 @@ export class Metal implements Drawer {
 		let filings = 0;
 		this.all.forEach( ( { form, one: { held: { what }, shape: where, size, much } }, i ) => {
 
-			const w = what as typeof metal, root = Math.sqrt( size ), copies = where.ways?.length ?? 1, first = this.count, scales = laidOn( where, w.scale, w.row ), blades = w.blades > 0 ? laidOn( where, 0.35 * w.blade, 0.6 * w.blade ) : null;
-			const put = ( { pieces: own, count }: Laid, many: number ): number => {
+			const w = what as typeof metal, root = Math.sqrt( size ), copies = where.ways?.length ?? 1, first = this.count, scales = laidOn( where, w.scale, w.row, w.varied, w.upTo ), blades = w.blades > 0 ? laidOn( where, 0.22 * w.blade, 0.55 * w.blade, 0, w.upTo ) : null;
+			const put = ( { pieces: own, count }: Laid, many: number, together = 0 ): number => {
 
-				// (of more than are asked for some are taken here and there, always the same ones)
-				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
+				// (of more than are asked for some are taken here and there, always the same ones; `together`: how much rather those that lie near one another)
+				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( [ own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0 ], 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
 				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
 
 					if ( this.count >= MOST ) return this.count - begins;
@@ -146,15 +159,16 @@ export class Metal implements Drawer {
 				return this.count - begins;
 
 			};
-			const laidScales = put( scales, scales.count * Math.min( much, 1 ) ), laidBlades = blades ? put( blades, Math.min( w.blades * much, blades.count ) ) : 0, fine = Math.min( Math.round( w.filings * much ), FILINGS - filings );
+			const laidScales = put( scales, scales.count * Math.min( much * w.fills, 1 ), w.fills < 1 ? 1.5 : 0 ), laidBlades = blades ? put( blades, Math.min( w.blades * much, blades.count ), 0.45 ) : 0, fine = Math.min( Math.round( w.filings * much ), FILINGS - filings );
 			whole.set( [ form, first, laidScales, laidBlades ], i * NUMBERS );
 			numbers.set( [
 				w.heads, w.scale * size, w.row * size, w.blade * size, w.away * size, w.opens, w.swells, w.waves, w.pace / root, w.turns / root, w.runs * root,
 				( w.reach ?? 1 ) * size, ( w.arrives ?? 0.5 ) * root, ( w.throws ?? 3 ) * root, w.lives * root, w.edge,
 			], i * NUMBERS + 4 );
 			whole.set( [ filings, fine ], i * NUMBERS + 20 );
-			numbers.set( [ w.spreads * size, where.size * size ], i * NUMBERS + 22 );
-			filings += fine;
+			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp ], i * NUMBERS + 22 );
+			// (behind them the light that its blades draw)
+			filings = Math.min( filings + fine + laidBlades * TRAIL, FILINGS );
 
 		} );
 		this.fine = filings;
@@ -168,14 +182,16 @@ export class Metal implements Drawer {
 
 	find( { time, light, eye }: Moment ): void {
 
-		const { lent: { kit, told, uneven }, now, keen, pieces, found, filings } = this, bindings = { ...told(), now, keen, pieces };
+		const { lent: { kit, told, uneven }, now, keen, pieces, found, filings, gold } = this, bindings = { ...told(), now, keen, pieces };
 		this.time = time;
 		if ( ! this.there ) return;
 		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, 0, 0, ...light.toward, 0, ...eye, 0 ) );
 		kit.computing( 'metal', ( pass ) => {
 
-			kit.compute( 'metal', [ ...FINDS, lumps, metalCode, foundCode ] ).run( pass, { ...bindings, ...uneven, found }, Math.ceil( this.count / 64 ) );
+			const finds = [ ...FINDS, lumps, speck, metalCode, foundCode ];
+			kit.compute( 'metal', finds ).run( pass, { ...bindings, ...uneven, found }, Math.ceil( this.count / 64 ) );
 			kit.compute( 'filings', [ ...FINDS, curled, speck, metalCode, filingsCode ] ).run( pass, { ...bindings, filings: filings.all }, Math.ceil( this.fine / 64 ) );
+			kit.compute( 'light behind blades', finds, 'trails' ).run( pass, { ...bindings, ...uneven, filings: filings.all, gold }, Math.ceil( this.fine / 64 ) );
 
 		} );
 
@@ -230,6 +246,9 @@ export class Metal implements Drawer {
 		kit.computing( 'overlay', ( pass ) => kit.compute( 'overlay', overlay ).run( pass, { over: picture, frame }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 
 	}
+
+	/** Steel gives no light of its own. */
+	lamps(): Lamp[] { return []; }
 
 	destroy(): void {
 

@@ -40,14 +40,14 @@ const CONE = 0.13;
 		let c = chances( vec3u( own, 87 + u32( floor( age ) ), e.seed ), 0 );
 		let p = pieces[ k.first + min( u32( a.x * f32( k.scales ) ), k.scales - 1 ) ];
 		let high = k.spreads * ( 0.05 + 0.95 * a.y * a.y ) + 0.5 * ( 1 - much ) * k.spreads;
-		let long = mix( 0.004, 0.013, c.x * c.x );
+		let long = mix( 0.003, 0.011, c.x * c.x );
 		let from_ = ( f32( own % STRAND ) - 0.5 * f32( STRAND ) + 0.7 * ( c.y - 0.5 ) ) * NEXT + ( old - 0.5 ) * 0.5 * ( 0.4 + b.y );
 		var ends: array<vec3f, 2>;
 		for ( var j = 0u; j < 2; j ++ ) {
 
 			let l = heldAt( k, f, p, k.heads * ( from_ + long * f32( j ) ), now.time );
-			let at = l.at + l.z * ( high + 0.004 * ( c.z - 0.5 ) ) + l.x * ( ( b.x - 0.5 ) * k.wide + 0.004 * ( c.y - 0.5 ) );
-			ends[ j ] = at + curled( at * ( 0.9 / max( k.spreads, 0.02 ) ) * 0.25 + vec3f( 0, 0.3 * since, 0 ) ) * ( 0.3 * high );
+			let at = l.at + l.z * ( high + 0.012 * ( c.z - 0.5 ) ) + l.x * ( ( b.x - 0.5 ) * k.wide + 0.012 * ( c.y - 0.5 ) );
+			ends[ j ] = at + curled( at * ( 0.12 / max( k.spreads, 0.02 ) ) + vec3f( 0, 0.25 * since, 0 ) ) * ( 0.35 * high );
 
 		}
 		let d = normalize( ends[ 1 ] - ends[ 0 ] );
@@ -56,7 +56,7 @@ const CONE = 0.13;
 		let off = dot( d, normalize( now.toward.xyz + toEye ) );
 		let glint = exp( - off * off / ( 2 * CONE * CONE ) );
 		let shows = there * smoothstep( 0.0, 0.2, old ) * smoothstep( 1.0, 0.75, old );
-		filings[ id.x ] = Speck( ends[ 0 ], mix( 1.4e-4, 3.4e-4, c.z ), ends[ 1 ], shows, vec3f( 0 ), 0.2, 0.1, 0.35 + 5 * glint, id.x, 0 );
+		filings[ id.x ] = Speck( ends[ 0 ], mix( 1.0e-4, 2.4e-4, c.z * c.z ), ends[ 1 ], shows, vec3f( 0 ), 0.2, 0.1, 0.12 + 2.6 * glint, id.x, 0 );
 		return;
 
 	}

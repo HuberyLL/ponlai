@@ -6,8 +6,8 @@
 import { cross, dot, unit, type Vec } from '../../light/Directions.ts';
 import type { Shape } from '../Shape.ts';
 
-/** `wide` from one to the next beside it, `long` from one row to the next, metres; no more than `most`. */
-export interface Lattice { wide: number; long: number; most: number }
+/** `wide` from one to the next beside it, `long` from one row to the next, metres; no more than `most`. `varied`: by how much some patches have larger pieces than others, 1: twice as large and half as large. `upTo`: how far on they lie on the way that all of them go, 1: all of it. */
+export interface Lattice { wide: number; long: number; most: number; varied?: number; upTo?: number }
 
 /** Where pieces lie, `PIECE` numbers each: on which line and how far along it (0 to 1), how it is turned from the way the line has it there (a quaternion: x is across the piece, y ahead, z off the shape), what part of `wide` it is wide, and how far on it is on the way that all of them go (0 to 1). */
 export interface Laid { pieces: Float32Array; count: number }
@@ -118,8 +118,16 @@ const BENDS = 0.8, SMALLEST = 0.3;
 /** Nearer than this to one another, over how far apart they are to be, no two lie. */
 const CLOSE = 0.76;
 
+/** A smooth value from about - 1 to 1 that is another every few times `far`. */
+export function patches( [ x, y, z ]: Vec, far: number ): number {
+
+	const [ a, b, c ] = [ x, y, z ].map( ( v ) => 2 * Math.PI * v / far );
+	return ( Math.sin( a + 1.3 * Math.sin( 0.83 * b + 1 ) ) + Math.sin( 1.1 * b + 1.7 * Math.sin( 0.9 * c ) + 2 ) + Math.sin( 0.93 * c + 1.5 * Math.sin( 1.07 * a + 3 ) + 4 ) ) / 2.2;
+
+}
+
 /** Lays pieces over a shape. */
-export function laid( shape: Shape, { wide, long, most }: Lattice ): Laid {
+export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: Lattice ): Laid {
 
 	const places = placesOf( shape, 0.22 * Math.min( wide, long ) ), { count, line, along, at, off } = places, reach = Math.max( wide, long ), near = new Near( at, reach, count );
 	if ( count === 0 ) return { pieces: new Float32Array( 0 ), count: 0 };
@@ -152,7 +160,7 @@ export function laid( shape: Shape, { wide, long, most }: Lattice ): Laid {
 		const agree = Math.hypot( ...way ) / Math.max( same, 1 ), t = Math.min( Math.max( ( agree - TOGETHER[ 0 ] ) / ( TOGETHER[ 1 ] - TOGETHER[ 0 ] ), 0 ), 1 ), swirls = 1 - t * t * ( 3 - 2 * t );
 		const round = cross( [ 0.12, 1, 0.3 ], p.map( ( v, c ) => v - middle[ c ] ) as unknown as Vec ), ahead = way.map( ( v, c ) => v / Math.max( same, 1 ) * ( 1 - swirls ) + unit( round.map( ( r ) => r + 1e-9 ) as unknown as Vec )[ c ] * swirls );
 		const y = unit( ahead.map( ( v, c ) => v - z[ c ] * dot( ahead as unknown as Vec, z ) ) as unknown as Vec ), x = cross( y, z );
-		const how = { x, y, z, swirls, size: edge || swirls > 0.5 ? 1 : Math.min( Math.max( BENDS / Math.max( bends / Math.max( same, 1 ) * wide, 1e-6 ), SMALLEST ), 1 ) };
+		const least = edge || swirls > 0.5 ? 1 : BENDS / Math.max( bends / Math.max( same, 1 ) * wide, 1e-6 ), how = { x, y, z, swirls, size: Math.min( Math.max( least, SMALLEST ), 1 ) * 2 ** ( varied * patches( p, 9 * wide ) ) };
 		known.set( i, how );
 		return how;
 
@@ -164,7 +172,7 @@ export function laid( shape: Shape, { wide, long, most }: Lattice ): Laid {
 
 		const p = at3( at, i ), own = lies( i );
 		let yes = true;
-		lie.each( p, 1.1 * reach, ( j ) => {
+		lie.each( p, 1.1 * reach * 2 ** varied, ( j ) => {
 
 			const its = lies( j ), d = at3( at, j ).map( ( v, c ) => v - p[ c ] ) as unknown as Vec, size = 0.5 * ( own.size + its.size );
 			if ( dot( own.z, its.z ) < - 0.3 && Math.abs( dot( d, own.z ) ) > 0.05 * wide ) return false;
@@ -214,13 +222,17 @@ export function laid( shape: Shape, { wide, long, most }: Lattice ): Laid {
 	for ( let i = 0; i < count; i ++ ) for ( let c = 0; c < 3; c ++ ) flows[ c ] += places.ahead[ i * 3 + c ];
 	const flow = unit( flows.map( ( v, c ) => v + ( c === 1 ? 1e-6 : 0 ) ) as unknown as Vec ), far = taken.map( ( i ) => dot( at3( at, i ), flow ) ), lowest = far.reduce( ( a, b ) => Math.min( a, b ) ), highest = far.reduce( ( a, b ) => Math.max( a, b ) );
 	const pieces = new Float32Array( taken.length * PIECE );
+	let laid_ = 0;
 	taken.forEach( ( i, k ) => {
 
 		const { x, y, z, size } = lies( i ), ahead = at3( places.ahead, i ), own = at3( off, i ), side = cross( ahead, own ), within = ( v: Vec ): Vec => [ dot( v, side ), dot( v, ahead ), dot( v, own ) ];
 		const [ px, , pz ] = at3( at, i ), on = swirling ? Math.atan2( pz - middle[ 2 ], px - middle[ 0 ] ) / ( 2 * Math.PI ) + 0.5 : apart / Math.max( pairs, 1 ) < 0.08 ? along[ i ] : ( far[ k ] - lowest ) / Math.max( highest - lowest, 1e-6 );
-		pieces.set( [ line[ i ], along[ i ], ...turnOf( within( x ), within( y ), within( z ) ), size, on ], k * PIECE );
+		// (its end is ragged)
+		if ( upTo < 1 && on > upTo + 0.05 * patches( at3( at, i ), 5 * wide ) ) return;
+		pieces.set( [ line[ i ], along[ i ], ...turnOf( within( x ), within( y ), within( z ) ), size, on ], laid_ * PIECE );
+		laid_ ++;
 
 	} );
-	return { pieces, count: taken.length };
+	return { pieces, count: laid_ };
 
 }
