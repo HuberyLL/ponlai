@@ -1,6 +1,7 @@
 // The picture the interface lies on: laid down, shaded where words need it, and blurred to be asked about.
 
-struct Frame { size: vec2f, k: f32, time: f32, crop: vec4f, still: vec4f }
+/** `edges`: how deep ink has come in from the picture's edges, how strongly it beats now, how fresh a blow is and from where; `more.x`: how far the world stays in sight at the right of a page */
+struct Frame { size: vec2f, k: f32, time: f32, crop: vec4f, still: vec4f, edges: vec4f, more: vec4f }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var even: sampler;
 @group(0) @binding(2) var picture: texture_2d<f32>;
@@ -70,7 +71,34 @@ fn rest( c: vec3f, far: vec3f, uv: vec2f ) -> vec3f {
 	let q = uv * 2. - 1.; let edge = 1. - .3 * clamp( dot( q * q, vec2f( .8, .6 ) ), 0., 1.3 );
 	let l = luma( far ); let light = mix( far, l * vec3f( .78, .98, 1.26 ), .55 );
 	let laid = ( frame.still.rgb * .66 + light * 1.05 / ( 1. + 5.4 * l ) ) * ( 1. + .4 * ( dye - .5 ) ) * edge + ( hash( floor( uv * frame.size ) ) - .5 ) * .006;
-	return mix( c, max( laid, vec3f( 0. ) ), frame.still.a );
+	// (beside the world the page ends as a wash does, and what is right of it is seen as it is)
+	let end = smoothstep( .40, .92, uv.x + ( dye - .5 ) * .16 );
+	return mix( c, max( laid, vec3f( 0. ) ), frame.still.a * mix( 1., 1. - end, frame.more.x ) );
+
+}
+
+/** Ink that comes in from the picture's edges as a body fails, and from the side of a blow: it runs along the paper's fibres, its front uneven, and the world behind it loses its colour. */
+fn hurt( c: vec3f, uv: vec2f ) -> vec3f {
+
+	let e = frame.edges;
+	if ( e.x + e.z <= 0. ) { return c; }
+	let wide = frame.size.x / frame.size.y; let p = uv * vec2f( wide, 1. ); let q = ( uv - .5 ) * vec2f( wide, 1. );
+	let bent = p + ( vec2f( noise( p * 3.1 ), noise( p * 3.1 + 31. ) ) - .5 ) * .34;
+	let fibre = noise( bent * 5.2 ) * .5 + noise( bent * 12.7 + 5. ) * .3 + noise( bent * 34. ) * .2;
+	// how far from the edge, 0 at it: a rounded picture's
+	let a = abs( uv * 2. - 1. ); let round = pow( pow( a.x, 3.2 ) + pow( a.y, 3.2 ), 1. / 3.2 ); let off = 1. - round;
+	let side = dot( normalize( q + 1e-4 ), vec2f( cos( e.w ), sin( e.w ) ) );
+	let blow = e.z * smoothstep( .35, 1., side );
+	let reach = e.x * ( .13 + .05 * e.y ) + blow * .15;
+	let wet = reach - off + ( fibre - .5 ) * ( .18 * e.x + .2 * blow );
+	let ink = smoothstep( 0., .24, wet );
+	let grey = mix( c, vec3f( luma( c ) ) * vec3f( .96, 1., 1.03 ), .55 * e.x * smoothstep( .9, .2, off ) );
+	let red = vec3f( .42, .055, .03 ); let black = vec3f( .035, .03, .034 );
+	// (its front is red, as danger's ink is, and behind it black)
+	let front = smoothstep( 0., .1, wet ) * ( 1. - smoothstep( .05, .26, wet ) );
+	let tone = mix( black, red, front * ( .55 + .35 * e.y ) + .3 * blow );
+	// (what hides at the edge is still seen: a foe comes from there)
+	return mix( grey, tone, ink * mix( .62, .84, fibre ) );
 
 }
 
@@ -89,6 +117,6 @@ fn rest( c: vec3f, far: vec3f, uv: vec2f ) -> vec3f {
 	}
 	let l = luma( g.rgb ); let e = l + .35 * sqrt( max( g.a - l * l, 0. ) );
 	let s = textureSampleLevel( shades, even, v.uv, 0. ).r;
-	return vec4f( rest( c * mix( 1., clamp( .5 / max( e, .001 ), .78, 1. ), s ), far, v.uv ), 1. );
+	return vec4f( rest( hurt( c, v.uv ) * mix( 1., clamp( .5 / max( e, .001 ), .78, 1. ), s ), far, v.uv ), 1. );
 
 }

@@ -28,7 +28,8 @@ more: an unlicensed asset, a secret or a binary in git.
 - **Four layers, one direction.** At the bottom `packages/render/` (the render pipeline) and, beside
   it, `motion/` (how people move), `camera/`, `ui/` (the interface system) and `terrain/` (the
   terrain generator); on them `figure/` and `world/` (the open world). On those `game/`: `content/`
-  (what grows, stands and lives in a world, as numbers) and `npc/` (the NPCs' minds, headless). On top
+  (what grows, stands and lives in a world, as numbers), `npc/` (the NPCs' minds, headless) and
+  `interface/` (what the player reads and presses). On top
   `demos/`, the pages, which alone touch the browser's globals. A package is imported through its entry
   points.
 - **The folder says the licence.** `game/` is the game's own, for no commercial use; everything else is

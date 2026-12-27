@@ -5,9 +5,10 @@
 // Every file it loads imports relative paths only, and it loads in plain node, where the headless
 // game reads the settings through it (tools/repo/verify-entry-points.mjs). A name is in one entry
 // point only: these are not in render/index.ts.
-export { DEFAULT_QUALITY, isQualityTier } from './Quality.ts';
+export { DEFAULT_QUALITY, isQualityTier, QUALITY_TIERS } from './Quality.ts';
 export type { QualityTier } from './Quality.ts';
 export { RENDER_GRAPHICS, createGraphics } from './GraphicsOptions.ts';
+export type { GraphicsModel, GraphicsRecord } from './GraphicsOptions.ts';
 export { installSettings, mergeSettings, parseSettings, RENDER_SETTINGS, settingProblems, settingsFor } from './Settings.ts';
 export type { SettingsQuery, SettingsTable } from './Settings.ts';
 export type { Look } from './look/Look.ts';

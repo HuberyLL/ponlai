@@ -21,7 +21,7 @@ export interface Glyph { px: number; u: number; v: number; w: number; h: number;
 
 export const SHEET = 2048;
 /** how many a frame sets at most; in what steps of height the bands are cut; and the size characters are measured at, pixels */
-const FEW = 10, STEP = 32, BIG = 100;
+const FEW = 5, STEP = 32, BIG = 100;
 interface Measure { width: number; advance: number; left: number; right: number; up: number; down: number; /** its font is here */ here: boolean }
 const font = ( face: Face, px: number ) => `${ face.weight ?? 400 } ${ px }px ${ face.family }`;
 type Context = OffscreenCanvasRenderingContext2D;
@@ -124,8 +124,8 @@ export class Letters {
 
 		const own = `picture ${ name }`, key = `${ own } ${ px }`, known = this.known( key );
 		if ( known || this.left <= 0 ) return known ?? this.known( this.latest.get( own ) );
-		const art = PICTURES[ name ] ?? PICTURES.none, [ bw, bh ] = art.box ?? [ 32, 32 ], k = px / bh, pad = Math.ceil( px * 0.2 ) + 2, c = this.context;
-		return this.set( own, key, px, Math.ceil( bw * k ) + 2 * pad, Math.ceil( bh * k ) + 2 * pad, px * 0.07, () => {
+		const art = PICTURES[ name ] ?? PICTURES.none, k = px / 32, pad = Math.ceil( px * 0.2 ) + 2, c = this.context;
+		return this.set( own, key, px, Math.ceil( px ) + 2 * pad, Math.ceil( px ) + 2 * pad, px * 0.07, () => {
 
 			art.marks.forEach( ( [ way, width, ...line ], i ) => {
 
@@ -139,7 +139,7 @@ export class Letters {
 
 			} );
 
-		}, { x: - pad, y: - pad, advance: bw * k } );
+		}, { x: - pad, y: - pad, advance: px } );
 
 	}
 

@@ -255,6 +255,9 @@ async function start(): Promise<void> {
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
+	// ( the game's interface over it )
+	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name: query.get( 'world' ) ?? 'coast', look, held: walker.held } ) : null;
+	let before = 0;
 	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
 	let ahead = 0, ready = false, most = 1, begun = 0;
@@ -271,7 +274,8 @@ async function start(): Promise<void> {
 		if ( ! world.ready( look, width, height, scale ) ) { says.textContent = 'The sky comes'; return; }
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
 		world.draw( look, width, height, scale );
-		present();
+		if ( over ) over( context.getCurrentTexture(), before ? ( ms - before ) / 1000 : 0 ); else present();
+		before = ms;
 		ahead ++;
 		void device.queue.onSubmittedWorkDone().then( () => ahead -- );
 		const missing = world.tiles.missing + world.things.missing;
@@ -287,7 +291,7 @@ async function start(): Promise<void> {
 			return;
 
 		}
-		says.textContent = walker.says( look, missing );
+		says.textContent = over ? '' : walker.says( look, missing );
 
 	};
 	requestAnimationFrame( loop );

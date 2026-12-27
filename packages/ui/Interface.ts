@@ -16,12 +16,12 @@
 //   buttons are the same keys. The next key can be asked for, when one is to be given to an act.
 // - The page. While one lies open the world waits, out of focus, and says nothing.
 // It is stepped by the time it is given, so the same times and acts draw the same frames.
-import { read, type Amount, type Anchor, type Asked, type Choice, type Fact, type Option, type Part, type Saying, type Side, type Spot, type Thing } from './Say.ts';
+import { read, type Amount, type Anchor, type Asked, type Choice, type Fact, type Option, type Part, type Saying, type Side, type PictureSpot, type Thing } from './Say.ts';
 import { Life, clamp, ease, type Block, type Group, type Style, type Told } from './Style.ts';
 import type { Box, Hit, Pen } from './Pen.ts';
 import { View } from './View.ts';
 
-interface Standing { saying: Saying; life: Life; lives: Life[]; at: Box | null; block: Block | null; group: Group | null; room: number; /** it is on its way out, and what it said last stays till it has gone */ leaving: boolean; /** which of its block's pins it stands on */ pin: number; /** it is larger than its place and seen through a window; and how far the pointer has hold of the window's bar */ view: View; paned: boolean; grip: number }
+interface Standing { saying: Saying; life: Life; lives: Life[]; at: Box | null; block: Block | null; group: Group | null; room: number; /** it is on its way out, and what it said last stays till it has gone */ leaving: boolean; /** it is larger than its place and seen through a window; and how far the pointer has hold of the window's bar */ view: View; paned: boolean; grip: number }
 /** what the pointer can be on: an option of a choice, or an amount that may be set */
 interface Pick { fact: Choice; id: string }
 interface Slide { fact: Amount; from: number; long: number }
@@ -29,12 +29,12 @@ const ARROWS: Record<string, readonly [ number, number ]> = { ArrowLeft: [ - 1, 
 /** the name of a window's bar, after its sentence's number */
 const BAR = '.bar';
 /** how many times nearer a map can be looked at than where all of it is seen */
-const NEAR = 2.8;
+const NEAR = 6;
+/** over how much of an amount danger comes into it, before it is there; and how long what was lost takes to dry up, seconds */
+const COMING = 0.18, DRYING = 1.5;
 const landOf = ( s: Saying ) => s.what.find( ( f ): f is Choice => f.is === 'choice' && f.land !== undefined )?.land;
 const toward = ( from: number, to: number, dt: number, seconds: number ) => from + ( to - from ) * ( 1 - Math.exp( - dt * 3 / seconds ) );
 const meets = ( a: Box, b: Box, gap: number ) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
-/** whether a box would hide the thing at a spot */
-const covers = ( b: Box, { x, y, r }: Spot ) => r > 0 && meets( b, { x: x - r, y: y - r, w: 2 * r, h: 2 * r }, 0 );
 
 export class Interface {
 
@@ -49,20 +49,19 @@ export class Interface {
 	private hits: Hit[] = [];
 	private on: string | null = null;
 	private keyed = false;
-	/** what each key of a hit stands for */
 	/** what each hit is of, as it was drawn last; the next ones are gathered beside it, so that a fact read meanwhile hears the same answer all through a frame */
 	private picks = new Map<string, Pick>();
 	private slides = new Map<string, Slide>();
 	private next = { picks: new Map<string, Pick>(), slides: new Map<string, Slide>() };
 	private sliding: Slide | null = null;
-	private slowly: Pick & { key: string; time: number; long: number } | null = null;
-	private ear: ( ( key: string ) => void ) | null = null;
+	private slowly: Pick & { key: string; time: number; long: number; /** by a key of its own, wherever the pointer is */ own: boolean } | null = null;
 	private pressed: { key: string; x: number; y: number } | null = null;
 	/** what is pulled along under its window, by itself or by the window's bar */
-	private pulled: { view: View; bar: boolean } | null = null;
+	private pulled: { view: View; bar: boolean; x: number; y: number; moved: boolean } | null = null;
 	private held: Pick & { thing: Thing } | null = null;
-	/** how far the world has come to rest under a page, 0..1 */
+	/** how far the world has come to rest under a page, 0..1, and how far it stays in sight beside it */
 	still = 0;
+	private beside = 0;
 
 	constructor( style: Style ) {
 
@@ -93,15 +92,15 @@ export class Interface {
 	show( sayings: readonly Saying[] ): void {
 
 		const known = new Map( this.sayings.map( ( s ) => [ s.saying, s ] ) );
-		this.sayings = sayings.map( ( saying ) => known.get( saying ) ?? { saying, life: new Life(), lives: saying.what.map( () => new Life() ), at: null, block: null, group: null, room: 1, leaving: false, pin: 0, view: new View(), paned: false, grip: 0 } );
+		this.sayings = sayings.map( ( saying ) => known.get( saying ) ?? { saying, life: new Life(), lives: saying.what.map( () => new Life() ), at: null, block: null, group: null, room: 1, leaving: false, view: new View(), paned: false, grip: 0 } );
 
 	}
 
-	/** Says once what happened just now. */
-	tell( text: string, o: { sort?: string; stays?: number; picture?: string; spot?: Spot } = {} ): void {
+	/** Says once what happened just now. The same again, before it has gone, is one more of it. */
+	tell( text: string, o: { sort?: string; stays?: number; picture?: string; count?: number } = {} ): void {
 
-		const { sort = 'plain', stays = o.spot || sort === 'hit' ? 0.9 : 5 } = o;
-		this.tolds.push( { text, sort, age: 0, stays, picture: o.picture, spot: o.spot } );
+		const { sort = 'plain', stays = 5, picture, count = 1 } = o, last = this.tolds.find( ( t ) => t.text === text && t.age < t.stays - 1 );
+		if ( last ) Object.assign( last, { count: last.count + count, age: Math.min( last.age, 0.6 ) } ); else this.tolds.push( { text, sort, age: 0, stays, picture, count } );
 
 	}
 
@@ -115,13 +114,13 @@ export class Interface {
 		this.pointer = { x, y, seen: true };
 		this.keyed = false;
 		const { pressed, sliding, pulled } = this;
-		if ( pulled ) { if ( pulled.bar ) pulled.view.pull( 0, - dy / ( pulled.view.part?.share ?? 1 ) ); else pulled.view.pull( dx, dy ); return; }
+		if ( pulled ) { pulled.moved ||= Math.hypot( x - pulled.x, y - pulled.y ) > 5; if ( pulled.bar ) pulled.view.pull( 0, - dy / ( pulled.view.part?.share ?? 1 ) ); else pulled.view.pull( dx, dy ); return; }
 		if ( sliding ) { this.slide( x ); return; }
 		// (pressed and moved on, what lies there comes along, or all that is seen through that window)
 		if ( ! pressed || this.held || Math.hypot( x - pressed.x, y - pressed.y ) <= 7 || this.lift( pressed.key ) || this.slowly ) return;
 		const view = this.through( this.hits.find( ( h ) => h.key === pressed.key )?.through );
 		if ( ! view ) return;
-		this.pulled = { view, bar: false };
+		this.pulled = { view, bar: false, x, y, moved: true };
 		this.pressed = null;
 
 	}
@@ -159,6 +158,13 @@ export class Interface {
 
 	}
 
+	/** The option of any choice the pointer is on, by its id. */
+	get pointed(): string | null {
+
+		return this.on === null ? null : this.picks.get( this.on )?.id ?? null;
+
+	}
+
 	/** The place what is carried came from, null when nothing is. */
 	get carrying(): string | null {
 
@@ -173,7 +179,7 @@ export class Interface {
 		this.pressed = on === null ? null : { key: on, x: this.pointer.x, y: this.pointer.y };
 		this.sliding = on === null ? null : this.slides.get( on ) ?? null;
 		const view = on === null ? this.window() : on.endsWith( BAR ) ? this.sayings[ parseInt( on ) ].view : null;
-		if ( view ) this.pulled = { view, bar: on !== null };
+		if ( view ) this.pulled = { view, bar: on !== null, x: this.pointer.x, y: this.pointer.y, moved: false };
 		if ( this.sliding ) this.slide( this.pointer.x ); else this.hold();
 		return this.on !== null || this.still > 0;
 
@@ -182,8 +188,15 @@ export class Interface {
 	/** And up: puts down what was carried, or takes what it went down on. */
 	release(): void {
 
-		const { pressed, sliding } = this;
+		const { pressed, sliding, pulled } = this;
 		this.pressed = this.sliding = this.slowly = this.pulled = null;
+		// (pressed on the bare land of a map, a flag is set there)
+		if ( pulled && ! pulled.moved && ! pulled.bar && pulled.view.map ) {
+
+			const land = landOf( this.sayings.find( ( s ) => s.view === pulled.view )!.saying ), [ x, y ] = pulled.view.under( this.pointer.x, this.pointer.y );
+			if ( land?.plant && x > 0 && y > 0 && x < land.wide && y < land.high ) land.plant( x, y );
+
+		}
 		if ( this.held ) this.put(); else if ( pressed && ! sliding && pressed.key === this.on && ! this.option()?.slow ) this.take();
 
 	}
@@ -195,14 +208,6 @@ export class Interface {
 
 			if ( name === 'Enter' ) this.slowly = null;
 			return false;
-
-		}
-		const { ear } = this;
-		if ( ear ) {
-
-			this.ear = null;
-			if ( name !== 'Escape' ) ear( name );
-			return true;
 
 		}
 		if ( name in ARROWS ) {
@@ -232,19 +237,6 @@ export class Interface {
 
 	}
 
-	/** Gives the next key to `to` instead of its meaning here; Escape gives none. */
-	hear( to: ( key: string ) => void ): void {
-
-		this.ear = to;
-
-	}
-
-	get hearing(): boolean {
-
-		return this.ear !== null;
-
-	}
-
 	/** The option the pointer is on. */
 	private option(): Option | undefined {
 
@@ -259,9 +251,23 @@ export class Interface {
 		const option = this.option(), key = this.on;
 		if ( key === null || ! option?.slow ) return false;
 		const { fact, id } = this.picks.get( key )!, why = option.barred?.();
-		if ( option.has?.() ) return true;
-		if ( why ) this.refuse( fact, id, why ); else this.slowly ??= { key, fact, id, time: 0, long: option.slow };
+		if ( why ) this.refuse( fact, id, why ); else this.slowly ??= { key, fact, id, time: 0, long: option.slow, own: false };
 		return true;
+
+	}
+
+	/** Takes an option by a key of its own: one that is slow to take, once the key has been down long enough. */
+	begin( fact: Choice, id: string ): void {
+
+		const option = read( fact.of ).find( ( o ) => o.id === id );
+		if ( ! option?.slow || option.barred?.() ) this.pick( fact, id ); else this.slowly ??= { key: this.name( fact, id ), fact, id, time: 0, long: option.slow, own: true };
+
+	}
+
+	/** That key is up again. */
+	end(): void {
+
+		if ( this.slowly?.own ) this.slowly = null;
 
 	}
 
@@ -343,6 +349,24 @@ export class Interface {
 
 	}
 
+	/** Whether steps lead there: what stands at the head and the foot of a page has keys of its own. */
+	private stepped( key: string ): boolean {
+
+		const { where } = this.sayings[ parseInt( key ) ].saying;
+		return ( this.picks.has( key ) || this.slides.has( key ) ) && ! ( where.at === 'page' && ( where.part === 'top' || where.part === 'foot' ) );
+
+	}
+
+	/** For whoever has no mouse: when nothing is pointed at, what is chosen is, or else the first of the longest list. */
+	start(): void {
+
+		if ( this.on !== null ) return;
+		const of = this.hits.flatMap( ( { key } ) => { const pick = this.stepped( key ) && this.picks.get( key ); return pick ? [ { key, ...pick, long: read( pick.fact.of ).length } ] : []; } );
+		const first = of.find( ( p ) => p.fact.chosen() === p.id ) ?? of.reduce<typeof of[ number ] | null>( ( a, b ) => a && a.long >= b.long ? a : b, null );
+		if ( first ) this.go( first.key );
+
+	}
+
 	/** To the next thing that way, (0, 1) down; or, sideways on what is being set, to its next value. */
 	step( dx: number, dy: number ): void {
 
@@ -353,7 +377,7 @@ export class Interface {
 			return;
 
 		}
-		if ( dx && pick?.fact.name !== undefined ) {
+		if ( dx && pick?.fact.name !== undefined && pick.fact.sort !== 'keys' ) {
 
 			const of = read( pick.fact.of ), next = of[ of.findIndex( ( o ) => o.id === pick.id ) + dx ];
 			if ( ! next ) return;
@@ -365,15 +389,13 @@ export class Interface {
 
 		const from = this.hits.find( ( h ) => h.key === this.on ), middle = ( b: Box ) => [ b.x + b.w / 2, b.y + b.h / 2 ];
 		const [ x, y ] = from ? middle( from ) : [ this.pointer.x, this.pointer.y ];
-		// (whoever has no mouse begins at what is chosen)
-		const first = from || this.pointer.seen ? undefined : [ ...this.picks ].find( ( [ , p ] ) => p.fact.chosen() === p.id );
-		if ( first ) { this.go( first[ 0 ] ); return; }
+		if ( ! from && ! this.pointer.seen ) { this.start(); return; }
 		let best: Hit | null = null, least = Infinity;
 		for ( const h of this.hits ) {
 
 			const [ hx, hy ] = middle( h ), { through: t } = h;
 			// (what a window hides is come to from what it shows)
-			if ( ! this.picks.has( h.key ) && ! this.slides.has( h.key ) || t && t !== from?.through && ( hx < t.x || hx > t.x + t.w || hy < t.y || hy > t.y + t.h ) ) continue;
+			if ( ! this.stepped( h.key ) || t && t !== from?.through && ( hx < t.x || hx > t.x + t.w || hy < t.y || hy > t.y + t.h ) ) continue;
 			const along = ( hx - x ) * dx + ( hy - y ) * dy, off = Math.abs( ( hx - x ) * dy ) + Math.abs( ( hy - y ) * dx );
 			if ( h.key !== this.on && ( ! from || along > 1 ) && along + off * 2 < least ) [ best, least ] = [ h, along + off * 2 ];
 
@@ -394,16 +416,8 @@ export class Interface {
 
 	}
 
-	/** Whether the pointer is on this of the world, with nothing of the interface between. */
-	pointedAt( anchor: Anchor ): boolean {
-
-		const s = this.seen( anchor );
-		return this.pointer.seen && ! this.on && this.still === 0 && s.ahead && Math.hypot( this.pointer.x - s.x, this.pointer.y - s.y ) < s.r;
-
-	}
-
 	/** Where something of the world is, in the units of this size. */
-	private seen( anchor: Anchor ): Spot {
+	private seen( anchor: Anchor ): PictureSpot {
 
 		const s = anchor(), { size } = this;
 		return size === 1 ? s : { x: s.x / size, y: s.y / size, r: s.r / size, ahead: s.ahead };
@@ -414,7 +428,7 @@ export class Interface {
 
 	frame( dt: number, pen: Pen ): void {
 
-		this.clock += dt;
+		pen.clock = this.clock += dt;
 		if ( ! this.keyed ) this.on = [ ...this.hits ].reverse().find( ( h ) => this.pointer.x >= h.x && this.pointer.x <= h.x + h.w && this.pointer.y >= h.y && this.pointer.y <= h.y + h.h && ( ! h.through || this.pointer.y >= h.through.y && this.pointer.y <= h.through.y + h.through.h && this.pointer.x <= h.through.x + h.through.w + 40 ) )?.key ?? null;
 		else {
 
@@ -425,13 +439,13 @@ export class Interface {
 
 		}
 		const { slowly } = this;
-		if ( slowly && slowly.key !== this.on ) this.slowly = null; else if ( slowly && ( slowly.time += dt ) >= slowly.long ) {
+		if ( slowly && ! slowly.own && slowly.key !== this.on ) this.slowly = null; else if ( slowly && ( slowly.time += dt ) >= slowly.long ) {
 
 			// (held on, it is taken again, as long as it may be)
 			this.pressed = null;
 			this.pick( slowly.fact, slowly.id );
-			const now = this.option();
-			if ( now && ! now.has?.() && ! now.barred?.() ) slowly.time = 0; else this.slowly = null;
+			const now = slowly.own ? undefined : this.option();
+			if ( now && ! now.barred?.() ) slowly.time = 0; else this.slowly = null;
 
 		}
 		this.live( dt );
@@ -447,13 +461,14 @@ export class Interface {
 
 	private live( dt: number ): void {
 
-		let worst: Life | null = null, least = Infinity, open = false;
+		let worst: Life | null = null, least = Infinity, open = false, beside = false;
 		this.sayings.forEach( ( s, n ) => {
 
 			s.saying.what.forEach( ( fact, i ) => this.lives( fact, s.lives[ i ], dt, `${ n }.${ i }`, s.leaving ) );
-			const asked: Asked = { since: Math.min( ...s.lives.map( ( l ) => l.since ) ), low: s.lives.some( ( l ) => l.low > 0.5 ), pointed: ( a ) => a ? this.pointedAt( a ) : this.on?.startsWith( `${ n }.` ) ?? false };
+			const asked: Asked = { since: Math.min( ...s.lives.map( ( l ) => l.since ) ), low: s.lives.some( ( l ) => l.low > 0.01 ) };
 			const paged = s.saying.where.at === 'page', told = s.saying.when( asked ), said = told && ( paged || ! this.paged ), { life } = s;
 			open ||= told && paged;
+			beside ||= told && s.saying.where.at === 'page' && s.saying.where.beside;
 			s.leaving = ! said && life.here > 0;
 			life.here = clamp( life.here + ( said ? dt / 0.4 : - dt / 0.22 ) );
 			life.age = life.here > 0 ? life.age + dt : 0;
@@ -469,6 +484,7 @@ export class Interface {
 		} );
 		this.paged = open;
 		this.still = clamp( this.still + ( open ? dt / 0.35 : - dt / 0.25 ) );
+		if ( open ) this.beside = this.still < 0.1 ? Number( beside ) : clamp( this.beside + ( beside ? dt : - dt ) / 0.35 );
 		if ( worst ) ( worst as Life ).calls = Math.min( 1, ( worst as Life ).calls + dt * 6 );
 		for ( const t of this.tolds ) t.age += dt;
 		for ( let i = this.tolds.length - 1; i >= 0; i -- ) if ( this.tolds[ i ].age > this.tolds[ i ].stays ) this.tolds.splice( i, 1 );
@@ -498,24 +514,26 @@ export class Interface {
 				if ( Math.abs( now - l.now ) > few ) {
 
 					l.since = 0;
-					if ( now < l.now ) l.fell = 1; else l.rose = 1;
+					if ( now < l.now ) { l.fell = 1; l.dry = 0; } else l.rose = 1;
 
 				}
 
 			}
 			l.now = now;
-			if ( Number.isNaN( l.was ) || l.was < now ) l.was = now;
-			// what was lost is seen for a moment before it goes
-			else if ( l.since > 0.35 ) l.was = Math.max( now, toward( l.was, now, dt, 0.35 ) );
+			// what was lost is seen as it dries up
+			l.dry = Math.min( 1, l.dry + dt / DRYING );
+			if ( Number.isNaN( l.was ) || l.was < now || l.dry >= 1 ) l.was = now;
 
 		};
 		if ( fact.is === 'amount' ) {
 
 			const share = clamp( read( fact.now ) / Math.max( 1e-6, read( fact.most ) ) );
 			turned( share, 0.004 );
+			l.shown = Number.isNaN( l.shown ) ? share : toward( l.shown, share, dt, share > l.shown ? 0.7 : 0.3 );
 			const would = fact.would === undefined ? share : clamp( read( fact.would ) / Math.max( 1e-6, read( fact.most ) ) );
 			l.would = Number.isNaN( l.would ) ? would : toward( l.would, would, dt, 0.25 );
-			l.low = toward( l.low, share < fact.low ? 1 : 0, dt, 0.4 );
+			const near = fact.low > 0 ? clamp( ( fact.low + COMING - share ) / COMING ) : 0;
+			l.low = toward( l.low, near, dt, near > l.low ? 0.6 : 0.2 );
 			l.pointed = toward( l.pointed, this.on === `${ key }.` ? 1 : 0, dt, 0.12 );
 			if ( fact.against !== undefined ) { const a = read( fact.now ), b = read( fact.against ); l.tips = toward( l.tips, ( a - b ) / Math.max( a, b, 1e-6 ), dt, 0.45 ); }
 
@@ -527,15 +545,13 @@ export class Interface {
 			this.anew( l, name );
 			if ( ! leaving ) l.picture = read( fact.picture );
 			turned( n, 0 );
-			l.low = toward( l.low, n < fact.low ? 1 : 0, dt, 0.4 );
 
 		} else if ( fact.is === 'thing' ) {
 
 			this.anew( l, read( fact.name ) );
 			if ( ! leaving ) l.picture = read( fact.picture );
 
-		} else if ( fact.is === 'course' ) l.now = clamp( read( fact.done ) );
-		else if ( fact.is === 'words' ) {
+		} else if ( fact.is === 'words' ) {
 
 			const text = read( fact.text );
 			this.anew( l, text );
@@ -557,9 +573,8 @@ export class Interface {
 
 			const life = l.of.get( o.id ) ?? new Life();
 			l.of.set( o.id, life );
-			const has = o.has?.() ? 1 : 0, { slowly } = this;
-			life.had = life.age === 0 ? has : clamp( life.had + ( has ? dt / 0.9 : - dt / 0.3 ) );
-			life.press = slowly?.key === `${ key }.${ o.id }` ? slowly.time / slowly.long : Math.max( 0, life.press - dt / ( has ? 0.5 : 0.2 ) );
+			const { slowly } = this;
+			life.press = slowly?.key === `${ key }.${ o.id }` ? slowly.time / slowly.long : Math.max( 0, life.press - dt / 0.2 );
 			life.here = l.here;
 			life.age = l.age;
 			life.since += dt;
@@ -587,26 +602,27 @@ export class Interface {
 
 	}
 
-	private group( { what, where, about }: Saying, lives: readonly Life[], life: Life, spot: Spot | null, away: number | null, view: View ): Group {
+	private group( { what, where }: Saying, lives: readonly Life[], life: Life, spot: PictureSpot | null, away: number | null, view: View ): Group {
 
-		return { facts: what, lives, life, where, about, spot, away, view,
+		return { facts: what, lives, life, where, spot, away, view,
 			take: ( fact, id ) => { const key = this.name( fact, id ); this.next.picks.set( key, { fact, id } ); return key; },
 			slide: ( fact, from, long ) => { const key = this.name( fact, '' ); this.next.slides.set( key, { fact, from, long } ); return key; } };
 
 	}
 
-	/** Says everything once where nobody sees it. What is met for the first time (a font, a character, a stroke) costs most, and should be met while the game loads. */
-	async rehearse( pen: Pen ): Promise<void> {
+	/** Says everything once where nobody sees it. What is met for the first time (a font, a character, a stroke) costs most, and should be met while the game loads. `more`: the words that are not said yet, such as what things are called and what is told of them. */
+	async rehearse( pen: Pen, more = '' ): Promise<void> {
 
 		// (twice: the first time the fonts are sent for)
 		for ( let i = 0; i < 2; i ++ ) {
 
 			pen.letters.turn( Infinity );
+			for ( const face of this.style.faces ) for ( const char of new Set( more ) ) pen.long( char, { face, size: 20 } );
 			for ( const { saying } of this.sayings ) {
 
 				const grown = () => Object.assign( new Life(), { here: 1, age: 9, since: 9, written: 9 } ), lives = saying.what.map( grown ), view = new View(), land = landOf( saying );
-				if ( land ) view.land( { x: 0, y: 0, w: pen.width, h: pen.height }, land.wide, land.high, NEAR );
-				saying.what.forEach( ( fact, n ) => { this.lives( fact, lives[ n ], 0, '', false ); for ( const l of lives[ n ].of.values() ) Object.assign( l, { age: 9, had: 1, pointed: 1 } ); } );
+				if ( land ) { view.land( { x: 0, y: 0, w: pen.width, h: pen.height }, land.wide, land.high, NEAR ); view.go( land.wide / 2, land.high / 2 ); }
+				saying.what.forEach( ( fact, n ) => { this.lives( fact, lives[ n ], 0, '', false ); lives[ n ].written = 9; for ( const l of lives[ n ].of.values() ) Object.assign( l, { age: 9, pointed: 1 } ); } );
 				this.style.block( pen, this.group( saying, lives, grown(), { x: 0, y: 0, r: 60, ahead: true }, null, view ), 0 ).draw( 0, 0 );
 
 			}
@@ -626,7 +642,7 @@ export class Interface {
 			const { where } = s.saying;
 			s.block = null;
 			if ( s.life.here <= 0 ) { s.at = null; continue; }
-			let spot = where.at === 'over' || where.at === 'on' ? this.seen( where.anchor ) : where.at === 'gaze' ? { x: width / 2, y: height / 2, r: 0, ahead: true } : null, away: number | null = null;
+			let spot = where.at === 'over' || where.at === 'on' ? this.seen( where.anchor ) : null, away: number | null = null;
 			if ( spot && where.at === 'over' ) {
 
 				// out of the picture: at its edge, on the way to it
@@ -643,10 +659,10 @@ export class Interface {
 			if ( land ) {
 
 				// (the right column has its own place beside the land)
-				view.land( { x: 0, y: 0, w: width - ( this.broad.get( 'right' ) ?? 300 ) - ( this.broad.get( 'head' ) ?? 0 ) - 3.5 * mx, h: height }, land.wide, land.high, NEAR );
+				view.land( { x: 0, y: 0, w: width - ( this.broad.get( 'right' ) ?? 320 ) - 2.6 * mx, h: height }, land.wide, land.high, NEAR );
 				const [ hx, hy ] = land.here?.() ?? [ land.wide / 2, land.high / 2 ];
 				// (opened, it shows most of the land, and the player not far from its middle)
-				if ( s.life.age <= dt ) view.go( ( hx + land.wide / 2 ) / 2, ( hy + land.high / 2 ) / 2, 1.15 );
+				if ( s.life.age <= dt ) view.go( ( hx * 2 + land.wide / 2 ) / 3, ( hy * 2 + land.high / 2 ) / 3, 1.6 );
 
 			}
 			if ( s.paned ) view.step( dt );
@@ -655,6 +671,7 @@ export class Interface {
 			s.block = style.block( pen, s.group, this.clock );
 			const { w, h } = s.block;
 			if ( where.at === 'page' ) parts.set( where.part, [ ...parts.get( where.part ) ?? [], s ] ); else if ( where.at === 'rim' ) sides.set( where.side, [ ...sides.get( where.side ) ?? [], s ] );
+			else if ( where.at === 'edge' ) s.at = { x: 0, y: 0, w, h };
 			else if ( spot ) {
 
 				const [ px, py ] = s.block.pin ?? ( away === null ? [ w / 2, spot.r + h + 8 ] : [ w / 2, h / 2 ] ), want = { x: spot.x - px, y: spot.y - py, w, h };
@@ -683,16 +700,6 @@ export class Interface {
 		this.lay( pen, parts );
 		const list = this.list( pen );
 		if ( list ) taken.push( list.at );
-		// a side that is free first; it stays there while it can
-		for ( const [ i, a ] of loose.entries() ) {
-
-			const pins = a.s.block!.pins ?? [], spot = a.s.group!.spot!, free = ( b: Box ) => b.x > mx * 0.6 && b.x + b.w < width - mx * 0.6 && b.y > my * 0.6 && b.y + b.h < height - my * 0.6 && ! taken.some( ( t ) => meets( b, t, 6 ) ) && ! loose.slice( 0, i ).some( ( o ) => meets( b, o.at, 6 ) ), clear = ( b: Box ) => free( b ) && ! loose.some( ( o ) => o !== a && covers( b, o.s.group!.spot! ) );
-			if ( pins.length < 2 ) continue;
-			const order = [ a.s.pin, ...pins.keys() ], at = ( n: number ) => ( { ...a.want, x: spot.x - pins[ n ][ 0 ], y: spot.y - pins[ n ][ 1 ] } ), found = order.find( ( n ) => n < pins.length && clear( at( n ) ) ) ?? order.find( ( n ) => n < pins.length && free( at( n ) ) ) ?? 0;
-			a.s.pin = found;
-			Object.assign( a.at, { x: spot.x - pins[ found ][ 0 ], y: spot.y - pins[ found ][ 1 ] } );
-
-		}
 		for ( let turn = 0; turn < 12; turn ++ ) {
 
 			for ( const [ i, a ] of loose.entries() ) {
@@ -723,42 +730,49 @@ export class Interface {
 	private readonly broad = new Map<Part, number>();
 	/** where the columns of the open page begin, and for a picture of what height: 0 while none is open */
 	private top = [ 0, 0 ];
+	/** what stood in the columns last */
+	private laid: ReadonlySet<Standing> = new Set();
 
-	/** A page: its title before all the rest, as a scroll is inscribed at its edge, then its columns, which begin at one height. It is found when the page opens and stays while it can: a page that moved with what it holds would take a thing from under the pointer. They share the whole of the width: what is left over goes between them. The foot keeps to the first column. */
+	private wide( p: Part, of: readonly Standing[] | undefined, least = 0 ): number {
+
+		const w = Math.max( least, this.broad.get( p ) ?? 0, ...( of ?? [] ).filter( ( s ) => ! s.leaving ).map( ( s ) => s.block!.w ) );
+		this.broad.set( p, w );
+		return w;
+
+	}
+
+	/** A page: a line at its top, what its keys do at its foot, and between them its columns, which begin at one height. That height leaves some room under the head where there is any, and stays while it can: a page that moved with what it holds would take a thing from under the pointer. Beside the world a page keeps to the left. */
 	private lay( pen: Pen, parts: Map<Part, Standing[]> ): void {
 
-		const { gap } = this.style, stay = ( p: Part ) => ( parts.get( p ) ?? [] ).filter( ( s ) => ! s.leaving ), wide = ( p: Part ) => { const w = Math.max( this.broad.get( p ) ?? 0, ...stay( p ).map( ( s ) => s.block!.w ) ); this.broad.set( p, w ); return w; }, high = ( p: Part ) => stay( p ).reduce( ( t, s ) => t + s.block!.h + gap, - gap );
-		if ( this.still === 0 ) { this.broad.clear(); this.top = [ 0, 0 ]; }
-		if ( parts.has( 'whole' ) ) { this.spread( pen, parts ); return; }
-		// (a column that is empty for now has its room all the same: the page does not move when something comes there)
-		const [ mx, my ] = this.style.rim, order: Part[] = [ 'head', 'left', 'middle', 'right' ], ways = order.map( ( p ) => this.sayings.some( ( s ) => s.saying.where.at === 'page' && s.saying.where.part === p && p === 'right' ) ? Math.max( 320, wide( p ) ) : wide( p ) ), of = order.filter( ( _, i ) => ways[ i ] > 0 );
-		const all = ways.reduce( ( a, b ) => a + b, 0 ), between = clamp( ( pen.width - all - 4 * mx ) / Math.max( 1, of.length - 1 ), gap * 1.6, gap * 6 ), tall = Math.max( high( 'left' ), high( 'middle' ), high( 'head' ), 200 );
-		const under = my * 1.5 + Math.max( 0, high( 'foot' ) + gap );
-		if ( this.top[ 1 ] !== pen.height || this.top[ 0 ] + tall > pen.height - under ) this.top = [ Math.min( this.top[ 1 ] === pen.height ? this.top[ 0 ] : Infinity, clamp( ( pen.height - Math.min( tall, pen.height * 0.8 ) ) * 0.46, my * 2, pen.height * 0.25 ) ), pen.height ];
-		const [ top ] = this.top, room = pen.height - under - top;
-		const at: Record<Part, readonly [ number, number ]> = { head: [ 0, top ], left: [ 0, top ], middle: [ 0, top ], right: [ 0, top ], foot: [ 0, pen.height - my * 1.5 - high( 'foot' ) ], whole: [ 0, 0 ] };
-		let from = Math.max( mx * 1.5, ( pen.width - all - between * ( of.length - 1 ) ) / 2 );
-		for ( const p of of ) {
-
-			at[ p ] = [ from, top ];
-			from += ways[ order.indexOf( p ) ] + between;
-			if ( p === of[ of[ 0 ] === 'head' ? 1 : 0 ] ) at.foot = [ at[ p ][ 0 ], at.foot[ 1 ] ];
-
-		}
+		const { gap, rim: [ mx, my ] } = this.style, high = ( p: Part ) => ( parts.get( p ) ?? [] ).filter( ( s ) => ! s.leaving ).reduce( ( t, s ) => t + s.block!.h + gap, - gap );
+		const order: Part[] = [ 'left', 'middle', 'right' ], stand = [ ...parts.values() ].flat().filter( ( s ) => ! s.leaving ), columns = stand.filter( ( { saying: { where } } ) => where.at === 'page' && order.includes( where.part ) );
+		// (another page has widths and a height of its own, also when one is turned to the other)
+		if ( this.still === 0 || columns.length && ! columns.some( ( s ) => this.laid.has( s ) ) ) { this.broad.clear(); this.top = [ 0, 0 ]; }
+		if ( columns.length ) this.laid = new Set( columns );
+		const whole = parts.has( 'whole' ), beside = stand.some( ( { saying: { where } } ) => where.at === 'page' && where.beside );
+		const head = Math.max( 0, high( 'top' ) ), foot = Math.max( 0, high( 'foot' ) ), above = my * 1.4 + head + gap, under = my * 1.3 + foot + gap;
+		// (a column that is empty for now has its room all the same)
+		const used = order.filter( ( p ) => this.sayings.some( ( s ) => s.block && s.saying.where.at === 'page' && s.saying.where.part === p ) ), ways = used.map( ( p ) => this.wide( p, parts.get( p ), p === 'right' ? 320 : 0 ) );
+		const all = ways.reduce( ( t, w ) => t + w, 0 ), between = clamp( ( pen.width - all - 4 * mx ) / Math.max( 1, used.length - 1 ), gap * 1.6, gap * 4 ), tall = Math.max( ...used.map( high ), 200 );
+		// (beside the world every page begins right under its head)
+		if ( beside ) this.top = [ above, pen.height ];
+		else if ( this.top[ 1 ] !== pen.height || this.top[ 0 ] + tall > pen.height - under ) this.top = [ Math.min( this.top[ 1 ] === pen.height ? this.top[ 0 ] : Infinity, clamp( pen.height - under - tall, above, pen.height * 0.26 ) ), pen.height ];
+		const [ top ] = this.top, room = pen.height - under - top, from = new Map<Part, number>( [ [ 'whole', 0 ] ] );
+		let x = whole || beside ? mx * 1.6 : Math.max( mx * 1.5, ( pen.width - all - between * ( used.length - 1 ) ) / 2 );
+		used.forEach( ( p, i ) => { from.set( p, whole && p === 'right' ? pen.width - mx * 1.6 - ways[ i ] : x ); x += ways[ i ] + between; } );
 		for ( const [ part, of ] of parts ) {
 
-			const [ x ] = at[ part ];
-			let y = at[ part ][ 1 ];
+			let y = part === 'whole' ? 0 : part === 'top' ? my * 1.4 : part === 'foot' ? pen.height - my * 1.3 - foot : top;
 			// what is too much for the page is seen through a window: the tallest of its column gives way
-			const past = part === 'head' || part === 'foot' ? 0 : high( part ) - room, gives = past > 1 ? stay( part ).reduce( ( a, b ) => b.block!.h > a.block!.h ? b : a ) : null;
+			const stay = of.filter( ( s ) => ! s.leaving ), past = order.includes( part ) ? high( part ) - room : 0, gives = past > 1 && stay.length ? stay.reduce( ( a, b ) => b.block!.h > a.block!.h ? b : a ) : null;
 			for ( const s of of ) {
 
 				// (what leaves stays where it was, and what comes in its place has the whole of it at once)
 				if ( s.leaving && s.at ) continue;
 				const { w, h } = s.block!;
-				s.at = { x, y, w, h: s === gives ? h - past : h };
-				s.paned = s === gives;
-				if ( s.paned ) {
+				s.at = { x: from.get( part ) ?? ( part === 'foot' ? pen.width - mx * 1.6 - w : beside ? mx * 1.6 : ( pen.width - w ) / 2 ), y, w, h: s === gives ? h - past : h };
+				s.paned = s === gives || part === 'whole';
+				if ( s === gives ) {
 
 					s.view.list( s.at, h );
 					// (another list is read from its beginning)
@@ -775,37 +789,13 @@ export class Interface {
 
 	}
 
-	/** A page whose ground is the whole picture: the others lie over it at its edges. The title stands behind the right column at the very edge, where the ground fades: over the ground itself it could not be read. */
-	private spread( pen: Pen, parts: Map<Part, Standing[]> ): void {
-
-		const { gap, rim: [ mx, my ] } = this.style, x0 = mx * 2, right = Math.max( this.broad.get( 'right' ) ?? 0, ...( parts.get( 'right' ) ?? [] ).map( ( s ) => s.block!.w ), 300 );
-		this.broad.set( 'right', right );
-		const head = Math.max( 0, ...( parts.get( 'head' ) ?? [] ).map( ( s ) => s.block!.w ) ), column = pen.width - mx * 1.5 - head - ( head > 0 ? gap : 0 ) - right;
-		this.broad.set( 'head', head );
-		const from: Record<Part, readonly [ number, number ]> = { whole: [ 0, 0 ], head: [ pen.width - mx * 1.5 - head, my * 2 ], left: [ x0, pen.height * 0.27 ], middle: [ x0, pen.height * 0.27 ], right: [ column, my * 2 + 8 ], foot: [ x0, pen.height - my * 2 - ( parts.get( 'foot' ) ?? [] ).reduce( ( t, s ) => t + s.block!.h + gap, - gap ) ] };
-		for ( const [ part, of ] of parts ) {
-
-			let y = from[ part ][ 1 ];
-			for ( const s of of ) {
-
-				if ( s.leaving && s.at ) continue;
-				s.at = { x: from[ part ][ 0 ], y, w: s.block!.w, h: s.block!.h };
-				s.paned = part === 'whole';
-				y += s.at.h + gap;
-
-			}
-
-		}
-
-	}
-
 	private readonly shifts = new WeakMap<Standing, [ number, number ]>();
 
 	/** What was told lately stands at the foot of the left side, above what is said there. */
 	private list( pen: Pen ): { at: Box; block: Block } | null {
 
-		const lines = this.tolds.filter( ( t ) => ! t.spot && t.sort !== 'hit' ).slice( - 4 );
-		if ( ! lines.length ) return null;
+		const lines = this.tolds.slice( - 5 );
+		if ( ! lines.length || this.still > 0.5 ) return null;
 		const block = this.style.told( pen, lines ), [ mx, my ] = this.style.rim;
 		const under = this.sayings.filter( ( s ) => s.block && s.saying.where.at === 'rim' && s.saying.where.side === 'bottom-left' ).reduce( ( t, s ) => t + s.block!.h + this.style.gap, 0 );
 		return { block, at: { x: mx, y: pen.height - my - under - block.h, w: block.w, h: block.h } };
@@ -816,7 +806,7 @@ export class Interface {
 
 		const { style } = this;
 		// what goes with the world lies under what stands on the rim
-		const order = ( s: Standing ) => s.saying.where.at === 'on' ? 0 : s.saying.where.at === 'over' ? 1 : s.saying.where.at === 'gaze' ? 2 : s.saying.where.at === 'page' ? s.saying.where.part === 'whole' ? 3.5 : 4 : 3;
+		const order = ( s: Standing ) => s.saying.where.at === 'edge' ? - 1 : s.saying.where.at === 'on' ? 0 : s.saying.where.at === 'over' ? 1 : s.saying.where.at === 'page' ? s.saying.where.part === 'whole' ? 3.5 : 4 : 3;
 		for ( const s of [ ...this.sayings ].sort( ( a, b ) => order( a ) - order( b ) ) ) {
 
 			if ( ! s.at || ! s.block || s.block.w <= 0 ) continue;
@@ -827,7 +817,7 @@ export class Interface {
 				pen.with( { pane: paned ? view.pane : undefined }, () => block.draw( at.x, at.y - ( paned ? view.up : 0 ) ) );
 				const part = paned ? view.part : null, { box } = view;
 				if ( ! part ) return;
-				pen.hit( `${ this.sayings.indexOf( s ) }${ BAR }`, box.x + box.w + 8, box.y - 10, 36, box.h + 20 );
+				pen.hit( `${ this.sayings.indexOf( s ) }${ BAR }`, box.x + box.w + 24, box.y - 10, 36, box.h + 20 );
 				style.more( pen, box, part.from, part.share, s.grip );
 
 			} );
@@ -840,9 +830,9 @@ export class Interface {
 			list.block.draw( list.at.x, list.at.y );
 
 		}
-		for ( const t of this.tolds ) if ( t.spot || t.sort === 'hit' ) style.blow( pen, t, t.spot ? t.spot.x / this.size : pen.width / 2, t.spot ? t.spot.y / this.size : pen.height / 2 );
 		if ( this.held ) style.carried( pen, this.held.thing, this.pointer.x, this.pointer.y, this.clock );
 		pen.still = [ style.still[ 0 ], style.still[ 1 ], style.still[ 2 ], style.still[ 3 ] * ease( 0, 1, this.still ) ];
+		pen.beside = this.beside;
 		// (while keys lead, what they came to shows itself, and there is no hand)
 		if ( this.pointer.seen && ( ! this.keyed || this.held ) ) style.pointer( pen, this.pointer.x, this.pointer.y, this.on ? 1 : 0, this.clock );
 
