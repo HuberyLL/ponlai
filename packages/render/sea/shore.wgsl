@@ -332,8 +332,9 @@ fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 
-	// Under a ledge or on a jagged cliff the neighbours weigh more than the cell itself: the sweeps would then drive the pressure up without end. Water that falls there has none.
-	if ( P.keeps > 0.0 && w.x + w.y + w.z + w.w > whole ) {
+	// Under a ledge or on a jagged cliff the neighbours weigh far more than the cell itself: the sweeps would then drive the pressure up without end. Water that falls there has none.
+	// ( over any stone in deep water they weigh a little more, which does no harm: but were it taken from single cells there, it would be beaten into a pattern of them )
+	if ( P.keeps > 0.0 && w.x + w.y + w.z + w.w > 1.5 * whole ) {
 
 		weights[ i ] = vec4f( 0.0 );
 		source[ i ] = 0.0;

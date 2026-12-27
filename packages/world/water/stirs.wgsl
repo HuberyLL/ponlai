@@ -17,10 +17,12 @@ fn index( q: vec2i ) -> u32 { let c = clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1
 fn runs( q: vec2i ) -> vec2f { let i = index( q ); return 0.5 * vec2f( water[ i ].y + water[ index( q - vec2i( 1, 0 ) ) ].y, water[ i ].z + water[ index( q - vec2i( 0, 1 ) ) ].z ); }
 
 // Water takes in air where its whirls throw it up faster than it falls back: from about half a metre a second on ( Brocchini and Peregrine, J. Fluid Mech. 449, 2001 ).
+// carry.wgsl beats air in where a front rises about as fast as its wave runs, so such water is told to it as one.
 fn told( i: u32, k: f32 ) {
 
 	next[ i ] = k;
-	white[ i ] = vec2f( max( front[ i ].x, smoothstep( 0.45, 0.95, sqrt( k ) ) ), front[ i ].y );
+	let airy = smoothstep( 0.4, 0.8, sqrt( k ) );
+	white[ i ] = vec2f( max( front[ i ].x, airy ), max( front[ i ].y, 0.8 * airy * sqrt( 9.81 * max( water[ i ].x, 0.05 ) ) ) );
 
 }
 

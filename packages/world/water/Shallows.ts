@@ -49,10 +49,10 @@ interface WindowKind {
 	/** what it does otherwise where there is a river and no sea */
 	river: Partial<ShoreKind>;
 }
-/** The finest first. */
+/** The finest first. ( `meets`: a river deepens behind every stone in it, and where it runs slowly that is no jump of its water. ) */
 const WINDOWS: readonly WindowKind[] = [
-	{ cell: 0.08, beats: 1, steps: 3, hold: 3, rim: 2.5, open: [ 0, 0 ], deepest: 2.5, stony: 0.8, stones: 1, on: 8, above: 40, over: 'river', kind: { keeps: 1, shallow: 0.05, soak: 0.0002, squeezed: 1, steepest: 1.5, calms: 0.004, sweeps: 3 }, river: {} },
-	{ cell: 0.25, beats: 1, steps: 1, hold: 2, rim: 9, open: [ 3.2, 4.8 ], deepest: 5, stony: 0.75, stones: 0.5, on: 8, above: 130, over: 'both', kind: { keeps: 1, shallow: 0.1, soak: 0.001 }, river: { sweeps: 4, squeezed: 1, steepest: 1.5 } },
+	{ cell: 0.08, beats: 1, steps: 3, hold: 3, rim: 2.5, open: [ 0, 0 ], deepest: 2.5, stony: 0.8, stones: 1, on: 8, above: 40, over: 'river', kind: { keeps: 1, shallow: 0.05, soak: 0.0002, squeezed: 1, steepest: 1.5, calms: 0.004, meets: 0.5, sweeps: 3 }, river: {} },
+	{ cell: 0.25, beats: 1, steps: 1, hold: 2, rim: 9, open: [ 3.2, 4.8 ], deepest: 5, stony: 0.75, stones: 0.5, on: 8, above: 130, over: 'both', kind: { keeps: 1, shallow: 0.1, soak: 0.001 }, river: { sweeps: 4, squeezed: 1, steepest: 1.5, meets: 0.5 } },
 	{ cell: 1, beats: 2, steps: 1, hold: 1, rim: 36, open: [ 7, 12 ], deepest: 14, stony: 1, stones: 0, on: 3, above: 500, over: 'sea', kind: { keeps: 1, shallow: 0.15, soak: 0.001 }, river: {} },
 ];
 /** Manning's n of a coast's sand; how many seconds a river takes to come back to its level. */
