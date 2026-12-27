@@ -16,6 +16,7 @@ export { fetchAsset } from './FetchAsset.ts';
 export { OPEN_SEA_SHORE, neutralFields, neutralLattice, neutralSeaLattice } from './NeutralInputs.ts';
 export { SurfaceLightingModel } from './lighting/SurfaceLighting.ts';
 export { writeMeter } from './lighting/MeterLight.ts';
+export { MovingShadows } from './lighting/MovingShadows.ts';
 export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.ts';
 export { PersonSkeleton } from './people/Bones.ts';
 export { People, readPerson, readShared } from './people/People.ts';

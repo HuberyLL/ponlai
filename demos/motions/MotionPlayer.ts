@@ -6,6 +6,7 @@ import { Performer, type MotionChoice, type Load } from '../../packages/motion/i
 import type { FigureBody, Figures } from '../../packages/figure/index.ts';
 import { TogetherPlay, actsOf } from './TogetherPlay.ts';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
+import { MovingShadows } from '../../packages/render/index.ts';
 import type { ThingName } from './things.ts';
 
 /** the frames a second the preview counts (the library's own) */
@@ -152,11 +153,13 @@ export class MotionPlayer {
 			o.geometry.dispose();
 
 		}
-		if ( this.play instanceof Two ) this.thing.add( new THREE.Mesh( new THREE.SphereGeometry( BALL, 32, 20 ), this.material ) );
-		else if ( this.play.load ) for ( const geometry of drawn( this.play.load ) ) {
+		const load = this.play instanceof Two ? null : this.play.load;
+		for ( const geometry of this.play instanceof Two ? [ new THREE.SphereGeometry( BALL, 32, 20 ) ] : load ? drawn( load ) : [] ) {
 
 			const mesh = new THREE.Mesh( geometry, this.material );
-			mesh.castShadow = mesh.receiveShadow = true;
+			mesh.receiveShadow = true;
+			// (its shade is in the map of what moves, as theirs is who has it)
+			mesh.layers.enable( MovingShadows.LAYER );
 			this.thing.add( mesh );
 
 		}
