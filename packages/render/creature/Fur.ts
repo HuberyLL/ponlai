@@ -221,3 +221,10 @@ export const SILK: Sort = {
 	outer: { width: [ 0.045, 0.0085, 0.13 ], cover: 2.1, many: 1.3 }, wool: { width: [ 0.045, 0.002, 0.08 ], cover: 4, long: 0.62 },
 	stray: [ 0.1, 0.05 ], arc: 0.02, wave: [ 74, 4.5 ], tuft: { apart: [ 0.1, 1, 3.4 ], grip: 0.45 }, fibre: { core: 0.45 },
 };
+
+/** A lion's: the coat short and close, the mane in clumps as broad as a hand that curl up at their ends. The stone lions' curls, in hair. */
+export const CURLS: Sort = {
+	long: 26, lift: 54, lie: 0.3, lock: [ 0.08, 0.82 ], fine: 0.9, droop: 0.24,
+	outer: { width: [ 0.022, 0.0016, 0.07 ], cover: 1.7, many: 1.2 }, wool: { width: [ 0.022, 0.0008, 0.05 ], cover: 1.2, long: 0.55 },
+	stray: [ 0.06, 0.02 ], arc: 0.012, wave: [ 90, 6.5, 0.85 ], tuft: { apart: [ 0.085, 1.4, 5 ], grip: 0.72 }, curl: { turn: 150, from: 0.5 }, uneven: 0.2, clump: [ 0.26, 4, 34 ], steps: 12, fibre: { core: 0.4 },
+};
