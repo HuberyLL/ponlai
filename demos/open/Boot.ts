@@ -4,7 +4,7 @@
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, Swell } from '../../packages/world/index.ts';
+import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, type Surfaced, Swell } from '../../packages/world/index.ts';
 import type { SkyName } from '../../packages/render/heavens/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
 import { Clock } from '../scenes/Clock.ts';
@@ -39,7 +39,7 @@ async function start(): Promise<void> {
 	const want = ( name: string, most: number ): number => Math.min( adapter.limits[ name ], most );
 	const device = await adapter.requestDevice( {
 		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', 'texture-formats-tier1', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
-		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ) },
+		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ), maxTextureArrayLayers: want( 'maxTextureArrayLayers', 2048 ), maxSampledTexturesPerShaderStage: want( 'maxSampledTexturesPerShaderStage', 32 ) },
 	} ), kit = new Kit( device ), errors: string[] = [];
 	// ( a tool may look at what the world has made, by its name )
 	const made = new Map<string, GpuTexture>(), texture = kit.texture.bind( kit );
@@ -86,7 +86,9 @@ async function start(): Promise<void> {
 	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
 	const [ { WebGPURenderer }, { Alone } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
 	await renderer.init();
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ) );
+	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
+	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...JSON.parse( new TextDecoder().decode( await file( 'points.json', {}, near ) ) ) as Omit<Surfaced, 'points' | 'soil'>, points: await file( 'points.bin', {}, near ), soil: { ...JSON.parse( new TextDecoder().decode( await file( 'soil.json', {}, near ) ) ) as Omit<Surfaced[ 'soil' ], 'colours'>, colours: await file( 'soil.bin', {}, near ) } };
+	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
 
 	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
 	context.configure( { device, format, alphaMode: 'opaque' } );
@@ -101,6 +103,21 @@ async function start(): Promise<void> {
 	const tick = (): Promise<number> => new Promise( ( done ) => requestAnimationFrame( done ) );
 	/** Waits for the sky of a job. */
 	const skied = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => { while ( ! world.ready( look, width, height, scale ) ) await tick(); };
+	/** begins anew at a place, with its sky and its light all there */
+	const anew = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => {
+
+		await skied( look, width, height, scale );
+		world.jump();
+		for ( let k = 0; ! world.lit; k ++ ) {
+
+			if ( k > 400 ) throw new Error( 'The light round the eye does not come.' );
+			world.draw( look, width, height, scale );
+			await device.queue.onSubmittedWorkDone();
+
+		}
+		world.jump( false );
+
+	};
 
 	/** A texture of four bytes a texel as a PNG file, in base 64; `seen`: every texel whole. */
 	async function printed( texture: GpuTexture, layer = 0, level = 0, seen = false ): Promise<string> {
@@ -149,8 +166,7 @@ async function start(): Promise<void> {
 			await tick();
 
 		}
-		await skied( look, width, height, scale );
-		world.jump();
+		await anew( look, width, height, scale );
 		// eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 		const now = (): number => performance.now();
 		let quads = 0, ms = 0, waits = 0;
@@ -197,11 +213,10 @@ async function start(): Promise<void> {
 		const at = wayOf( job );
 		const settle = async ( t: number, clock: number ): Promise<void> => {
 
-			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.lit && world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
 
 		};
-		await skied( at( 0 ), width, height, scale );
-		world.jump();
+		await anew( at( 0 ), width, height, scale );
 		await settle( 0, 0 );
 		for ( let k = 1; k <= frames; k ++ ) {
 
@@ -225,8 +240,7 @@ async function start(): Promise<void> {
 			const picture = ( k: number ): void => { world.draw( { ...at( Math.max( 0, k ) / frames ), time: ( stands ? 0 : k ) / 60, still: stands }, width, height, scale ); };
 			world.plain = way === 'truth';
 			world.sky.again();
-			await skied( at( 0 ), width, height, scale );
-			world.jump();
+			await anew( at( 0 ), width, height, scale );
 			for ( let quiet = 0; quiet < 20; ) { picture( - warm ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
 			// ( the eye gets used to the light first: else each way would be brighter than the one before it )
 			for ( let calm = 0, was = '', n = 0; calm < 30 && n < 900; n ++ ) { picture( - warm ); await tick(); const now = String( world.sky.exposed ); calm = now === was ? calm + 1 : 0; was = now; }
@@ -269,8 +283,7 @@ async function start(): Promise<void> {
 			return look;
 
 		};
-		await skied( at( 0 ), width, height, scale );
-		world.jump();
+		await anew( at( 0 ), width, height, scale );
 		for ( let quiet = 0; quiet < 60; ) { picture( 0 ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
 		missing = 0;
 		for ( let k = 0; k < stops; k ++ ) {
@@ -299,8 +312,7 @@ async function start(): Promise<void> {
 	async function time( job: Job ): Promise<Record<string, number>> {
 
 		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, frames = 64, over = 1.7 } = job, all: Record<string, number>[] = [];
-		await skied( look, width, height, scale );
-		world.jump();
+		await anew( look, width, height, scale );
 		for ( let quiet = 0; quiet < 40; ) {
 
 			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
@@ -354,7 +366,7 @@ async function start(): Promise<void> {
 			most = Math.max( most, missing );
 			// ( but not for ever: what comes late comes in sight )
 			begun ||= ms;
-			ready = world.tiles.shown.length > 0 && ( missing === 0 || ms - begun > 20000 );
+			ready = world.tiles.shown.length > 0 && ( missing === 0 && world.lit || ms - begun > 20000 );
 			canvas.style.opacity = ready ? '1' : '0';
 			says.textContent = `Loading ${ Math.round( 100 * ( 1 - missing / most ) ) } %`;
 			return;

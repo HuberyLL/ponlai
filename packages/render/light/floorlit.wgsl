@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, floor.wgsl, sun.wgsl, sky.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, soil.wgsl, levels.wgsl, mist.wgsl, floor.wgsl, sun.wgsl, sky.wgsl
 // What the ground gets straight from the sun and the sky, on a flat map for each level.
 
 @group( 0 ) @binding( 0 ) var<uniform> here: Patch;
@@ -23,6 +23,6 @@
 		for ( var i = s % 4; i < skies.directions && skyMapped( p ); i += 4 ) { light += wides[ i ].light.rgb * ( 4 * max( dot( n, wides[ i ].toward.xyz ), 0 ) * max( skySeen( i, p, vec4f( n, WIDE ) ), 0 ) * leftAfter( wayFrom( p, wides[ i ].toward.xyz ) ) ); }
 
 	}
-	textureStore( straight, kept, here.layer, vec4f( light * here.soil / ( f32( across * across ) * PI ), 1 ) );
+	textureStore( straight, kept, here.layer, vec4f( light * soilUnder( here, id.xy ) / ( f32( across * across ) * PI ), 1 ) );
 
 }

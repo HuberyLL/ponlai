@@ -10,7 +10,7 @@ struct Behind {
 }
 
 @group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
-@group( 0 ) @binding( 10 ) var glow: texture_2d<u32>;           // what each pixel's thing sends of itself (volume.wgsl `squeezed`)
+@group( 0 ) @binding( 10 ) var glowing: texture_2d<u32>;        // what each pixel's thing sends of itself (volume.wgsl `squeezed`)
 @group( 0 ) @binding( 11 ) var<uniform> behind: Behind;
 @group( 0 ) @binding( 12 ) var face: texture_2d<f32>;           // as bright as the moon is seen, nothing beside it
 @group( 0 ) @binding( 13 ) var skyPicture: texture_2d<f32>;     // as in sky.wgsl
@@ -22,7 +22,7 @@ struct Behind {
 	let size = textureDimensions( depth );
 	if ( any( id.xy >= size ) ) { return; }
 	var light = vec3f( 0 );
-	if ( textureLoad( kind, id.xy, 0 ).x > 0 ) { light = opened( textureLoad( glow, id.xy, 0 ).x ); }
+	if ( kindAt( id.xy ).x > 0 ) { light = opened( textureLoad( glowing, id.xy, 0 ).x ); }
 	else if ( behind.sky > 0 ) {
 
 		let d = normalize( rayOf( eye, id.xy ) );

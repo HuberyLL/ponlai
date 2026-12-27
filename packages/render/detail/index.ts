@@ -5,5 +5,6 @@ export { COUNTS, Depths, Detail, Picks, RASTER, Sorted, idTarget, type Beneath, 
 export { BUFFER, Kit, TEXTURE, type Bindings, type ComputePass, type Device, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type QuerySet, type RenderPass, type RenderStep } from './Gpu.ts';
 export { gpuDevice } from '../three/Backend.ts';
 export { PLACE } from './Pack.ts';
+export { Sizes } from './Sizes.ts';
 export { WGSL } from './shaders.ts';
 export { skinOf, SKIN, SKINS, STRAYS, type SkinNumbers } from './Skins.ts';

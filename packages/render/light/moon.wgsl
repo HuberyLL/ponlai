@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, unveiled.wgsl
 // A great light far off, a moon many degrees wide. Stands in for sun.wgsl, which says what is asked of it.
 //
 // It is asked as the sky is: many directions, here all of them over its disc, each with maps of everything
@@ -41,7 +41,7 @@ fn moonSeen( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 }
 
-fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return moons[ i ].light.rgb * ( moonSeen( i, p, g ) * beamAt( p, moons[ i ].toward.xyz ) ); }
+fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return moons[ i ].light.rgb * ( moonSeen( i, p, g ) * beamAt( p, moons[ i ].toward.xyz ) * veiled( p ) ); }
 
 /** In the air so many of its directions are asked at a time, each from another ring of the disc. */
 const RINGS = 4u;
@@ -56,7 +56,7 @@ fn beamReaching( p: vec3f, turn: u32 ) -> f32 {
 		sum += moonSeen( i, p, vec4f( beamToward( i ), WIDE ) ) * beamAt( p, beamToward( i ) );
 
 	}
-	return sum / f32( RINGS );
+	return sum / f32( RINGS ) * veiled( p );
 
 }
 
@@ -70,6 +70,6 @@ fn beamTurned( p: vec3f, d: vec3f, turn: u32 ) -> f32 {
 		sum += moonSeen( i, p, vec4f( beamToward( i ), WIDE ) ) * beamAt( p, beamToward( i ) ) * turnedBy( dot( d, beamToward( i ) ), mist.ahead );
 
 	}
-	return sum / f32( RINGS );
+	return sum / f32( RINGS ) * veiled( p );
 
 }

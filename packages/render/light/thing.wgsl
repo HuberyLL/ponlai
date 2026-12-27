@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, mist.wgsl, gloss.wgsl
+// needs: common.wgsl, still.wgsl, mist.wgsl, gloss.wgsl, faces.wgsl, shown.wgsl
 // What each pixel shows, as the scene wrote it down without any light, and what of the light that falls
 // on it goes to the eye. Every material goes through these same lines, whatever the light comes from.
 // Declares its bindings itself.
@@ -12,10 +12,6 @@ struct Choice {
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<uniform> choice: Choice;
 @group( 0 ) @binding( 2 ) var depth: texture_depth_2d;
-@group( 0 ) @binding( 3 ) var front: texture_2d<f32>;        // the colour it turns back; w: how rough it is
-@group( 0 ) @binding( 4 ) var through: texture_2d<f32>;      // the colour it lets through; w: how strong its gloss is
-@group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;       // the smooth normal and the triangle's own, folded
-@group( 0 ) @binding( 6 ) var kind: texture_2d<u32>;         // what it is, 0: nothing; how much of it is glossy; how wide it is (common.wgsl `wideOf`); which one of the things that glow (`glowingAs`)
 
 struct Thing {
 	there: bool,
@@ -25,10 +21,13 @@ struct Thing {
 	normal: vec3f,
 	flat_: vec3f,      // the way its own triangle faces
 	rest: Swayed,      // where it lies when nothing moves, and which way its triangle faces there
+	by: vec3f,         // how far the wind has brought it from there, but for its flutter
 	front: vec3f,
 	through: vec3f,
 	waxy: vec3f,       // the colour of its gloss
 	shine: Gloss,
+	beam: vec3f,       // what is left where it is of the light from far off, and of that from all round (shown.wgsl)
+	round: vec3f,
 }
 
 /** What falls on a thing's front and on its back, over a white card's brightness times pi, and what its gloss sends to the eye. */
@@ -37,22 +36,25 @@ struct Lit { front: vec3f, back: vec3f, gloss: vec3f }
 fn thingAt( pixel: vec2u ) -> Thing {
 
 	var t: Thing;
-	let shown = textureLoad( kind, pixel, 0 );
-	t.there = shown.x > 0;
+	let what = kindAt( pixel );
+	t.there = what.x > 0;
 	if ( ! t.there ) { return t; }
-	let f = textureLoad( facing, pixel, 0 );
-	let own = textureLoad( front, pixel, 0 );
-	let past = textureLoad( through, pixel, 0 );
-	t.kind = ( shown.x - 1 ) | ( shown.z << 8 );
-	t.copy = shown.w;
+	let shown = shownAt( pixel );
+	let own = shown.front;
+	let past = shown.through;
+	t.kind = ( what.x - 1 ) | ( what.z << 8 );
+	t.copy = what.w;
 	t.place = eye.at.xyz + rayOf( eye, pixel ) * ( eye.at.w / textureLoad( depth, pixel, 0 ) );
-	t.normal = unfolded( f.xy );
-	t.flat_ = unfolded( f.zw );
-	t.rest = rested( t.place, t.flat_, t.kind );
+	t.normal = shown.normal;
+	t.flat_ = flatAt( pixel );
+	t.rest = restAt( pixel, t.place, t.flat_, t.kind );
+	t.by = broughtAt( pixel, t.rest.place, t.kind );
+	t.beam = shown.beam;
+	t.round = shown.round;
 	t.front = own.rgb;
 	t.through = past.rgb;
 	let metal = ( t.kind & METAL ) > 0;
-	t.waxy = select( vec3f( f32( shown.y ) / 255 ), own.rgb, metal );
+	t.waxy = select( vec3f( f32( what.y ) / 255 ), own.rgb, metal );
 	if ( past.w > 0 ) {
 
 		t.shine = glossOf( t.normal, normalize( eye.at.xyz - t.place ), own.w, past.w );

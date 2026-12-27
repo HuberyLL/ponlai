@@ -1,8 +1,8 @@
 // The sky over the world: the one that runs ( render/heavens/LiveSky.ts ), turned to the world's own axes, and what each picture takes of it.
 //
 // The sky's axes are x east, y north, z up from the sea; the world's are x east, y up, z south. A sky goes on from second to
-// second and cannot leap: for another hour, another weather or a picture of another size it is made anew, which takes about two
-// seconds, and `ready` tells when that is done.
+// second and cannot leap: for another hour or another weather it is made anew, which takes about two seconds, and
+// `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, strokeAt, type SkyName, type Told } from '../../render/heavens/index.ts';
@@ -102,12 +102,13 @@ export class Sky {
 		if ( this.lost ) throw this.lost;
 		if ( this.making ) return false;
 		const { told, live } = this;
-		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || this.size[ 0 ] !== size[ 0 ] || this.size[ 1 ] !== size[ 1 ] ) {
+		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather ) {
 
 			void this.begin( { seed: 5, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ] ], takes: 30, wind: WIND, comes: 15 }, size );
 			return false;
 
 		}
+		if ( this.size[ 0 ] !== size[ 0 ] || this.size[ 1 ] !== size[ 1 ] ) live.resize( this.size = size );
 		if ( live.shown && this.heard ) return true;
 		if ( ! live.ready( this.s ) ) return false;
 		this.look( view, sea );

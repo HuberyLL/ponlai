@@ -17,10 +17,11 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 	for ( var k = 0u; k < 4u; k ++ ) {
 
 		let q = ( vec2f( g.xy ) + 0.25 + 0.5 * vec2f( f32( k & 1u ), f32( k >> 1u ) ) ) * f32( SIDE );
-		let there = textureLoad( far0, min( vec2u( q ), E.size - 1u ), 0 );
+		// ( the same place in a picture that may have had another size )
+		let there = textureLoad( far0, min( vec2u( ( q + 0.5 ) * vec2f( E.size0 ) / vec2f( E.size ) ), E.size0 - 1u ), 0 );
 		let uv = was_at( E.eye.xyz + way_at( q ) * select( SKY, 1000.0 * there.x / max( there.y, 1e-6 ), there.y > 0.02 ), u32( there.w / max( there.y, 1e-6 ) + 0.5 ) );
 		var here = 0.0;
-		if ( inside( uv ) ) { here = textureLoad( far0, min( vec2u( uv * vec2f( E.size ) ), E.size - 1u ), 0 ).z; }
+		if ( inside( uv ) ) { here = textureLoad( far0, min( vec2u( uv * vec2f( E.size0 ) ), E.size0 - 1u ), 0 ).z; }
 		known = min( known, here );
 
 	}

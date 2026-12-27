@@ -11,7 +11,7 @@ struct Taken { level: u32, first: vec3u, many: vec3u }     // which of its probe
 	if ( any( id >= taken.many ) ) { return; }
 	let own = volume.levels[ taken.level ];
 	let p = own.xyz + ( vec3f( taken.first + id ) + 0.5 ) * 2 * own.w;
-	let level = levelFrom( min( taken.level + 1, LEVELS - 1 ), p );
+	let level = levelFrom( min( taken.level + 1, widest() ), p );
 	let there = volume.levels[ level ];
 	let q = clamp( floor( ( p - there.xyz ) / ( 2 * there.w ) ), ceil( volume.begins[ level ].xyz / 2 ), floor( volume.ends[ level ].xyz / 2 ) - 1 );
 	let source = probeAt( level, vec3u( q ) ) * OPEN;

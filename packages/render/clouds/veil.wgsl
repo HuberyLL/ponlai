@@ -91,7 +91,7 @@ fn veil( @builtin( global_invocation_id ) g: vec3u ) {
 		let uv = was_at( E.eye.xyz + along * to, 0u );
 		if ( E.lasts > 0.0 && inside( uv ) ) {
 
-			let u = column( uv * vec2f( E.size ), vec2f( n.xy ), round_ );
+			let u = column( uv * vec2f( E.size0 ), vec2f( textureDimensions( veil0 ).xy ), round_ );
 			let z = ( f32( k ) + 0.5 ) / f32( 2u * SLICES );
 			share = mix( textureSampleLevel( veil0, smooth_, vec3f( u, z ), 0.0 ).xyz, share, NEW );
 			light = mix( E.gain * textureSampleLevel( veil0, smooth_, vec3f( u, z + 0.5 ), 0.0 ).xyz, light, NEW );

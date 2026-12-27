@@ -223,7 +223,14 @@ export class Tiles {
 	/** Whether the ground is all as it stays while the eye does. */
 	get settled(): boolean {
 
-		return this.missing === 0 && Array.from( { length: TOP } ).every( ( _, level ) => this.reaches[ level ] >= REACH * cellOf( level ) * 0.999 );
+		return this.missing === 0 && this.whole;
+
+	}
+
+	/** Whether each level goes as far as it is to. */
+	get whole(): boolean {
+
+		return Array.from( { length: TOP } ).every( ( _, level ) => this.reaches[ level ] >= REACH * cellOf( level ) * 0.999 );
 
 	}
 

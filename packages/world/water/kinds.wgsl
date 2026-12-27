@@ -7,5 +7,5 @@ const RIVER_TAKES = vec3f( 0.55, 0.29, 0.36 );
 const RIVER_FILLS = vec3f( 0.94, 0.49, 0.61 );
 const RIVER_OWN = vec3f( 0.0168, 0.0541, 0.0269 );
 /** foam that lies thin, which lets the water's own light through, and thick */
-const THIN = vec3f( 0.64, 0.77, 0.8 );
-const THICK = vec3f( 0.86, 0.88, 0.89 );
+const THIN_FOAM = vec3f( 0.64, 0.77, 0.8 );
+const THICK_FOAM = vec3f( 0.86, 0.88, 0.89 );

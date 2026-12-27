@@ -1,9 +1,8 @@
-// needs: common.wgsl, lent.wgsl
+// needs: common.wgsl, faces.wgsl, lent.wgsl
 // What the open sky adds to a picture: to each pixel what it would, nothing standing close by, over how much of that
 // it and the pixels round it find with all their directions together (shade.wgsl).
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 2 ) var depth: texture_depth_2d;
-@group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
 @group( 0 ) @binding( 10 ) var told: texture_2d<f32>;
 @group( 0 ) @binding( 11 ) var shares: texture_2d<u32>;
@@ -20,7 +19,7 @@ fn placeOf( pixel: vec2u ) -> vec3f { return rayOf( eye, pixel ) * ( eye.at.w / 
 	let own = textureLoad( shares, id.xy, 0 ).x;
 	if ( own == 0 ) { return; }
 	let p = placeOf( id.xy );
-	let faces = unfolded( textureLoad( facing, id.xy, 0 ).zw );
+	let faces = flatAt( id.xy );
 	let wide = lentFrom( eye, dot( p, eye.ahead.xyz ) );
 	var found = vec2f( 0 );
 	// (four pixels ask each part of the directions: lent.wgsl `shareOf`)

@@ -9,6 +9,7 @@
 @group( 0 ) @binding( 5 ) var faces: texture_2d<f32>;
 @group( 0 ) @binding( 8 ) var wetted: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 6 ) var fog: texture_3d<f32>;
+@group( 0 ) @binding( 9 ) var watered: texture_2d<f32>;                   // near by: how much of the lamp's light gets to its face, and how much that counts ( light/beams.wgsl )
 
 fn mirrored( c: f32, rough: f32 ) -> f32 { return 0.02 + 0.98 * pow( 1 - c, 5 * exp( -2.69 * rough ) ) / ( 1 + 22.7 * pow( rough, 1.5 ) ); }
 
@@ -107,7 +108,9 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 		long = mix( long, distance( g, p ), 0.25 );
 
 	}
-	let shade = sunAt( p + vec3f( 0, 0.05, 0 ), vec3f( 0, 1, 0 ), turn );
+	let by_near = textureLoad( watered, at.xy, 0 );
+	var shade = by_near.x;
+	if ( by_near.y < 1 ) { shade = mix( sunAt( p + vec3f( 0, 0.05, 0 ), vec3f( 0, 1, 0 ), turn ), shade, by_near.y ); }
 	let lamp_ = sunlight( p.y - frame.lens.w );
 	let sunny = lamp_ * shade;
 	let above = skyLight( vec3f( 0, 1, 0 ) );
@@ -141,7 +144,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	if ( foam > 0 ) {
 
 		// ( thin foam is only half white: the water shows through its bubbles )
-		let white = mix( THIN, THICK, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
+		let white = mix( THIN_FOAM, THICK_FOAM, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
 		c = mix( c, white, foam * 0.92 );
 
 	}

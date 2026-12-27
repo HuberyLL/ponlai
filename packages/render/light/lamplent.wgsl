@@ -1,9 +1,8 @@
-// needs: common.wgsl, lent.wgsl
+// needs: common.wgsl, faces.wgsl, lent.wgsl
 // The light of fires and lamps on things, added to a picture: what each pixel's thing would send to the eye, over how much of
 // it is let through, as the pixels round it found that together (lamplit.wgsl).
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 2 ) var depth: texture_depth_2d;
-@group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
 @group( 0 ) @binding( 10 ) var told: texture_2d<f32>;
 
@@ -16,7 +15,7 @@ fn placeOf( pixel: vec2u ) -> vec3f { return rayOf( eye, pixel ) * ( eye.at.w / 
 	let own = textureLoad( told, id.xy, 0 );
 	if ( own.w < 0 ) { return; }
 	let p = placeOf( id.xy );
-	let faces = unfolded( textureLoad( facing, id.xy, 0 ).zw );
+	let faces = flatAt( id.xy );
 	let wide = lentFrom( eye, dot( p, eye.ahead.xyz ) );
 	var open = 0.0;
 	var counts = 0.0;

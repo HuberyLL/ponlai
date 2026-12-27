@@ -2,10 +2,10 @@
 // A ray's way through the cells and over the ground: the light it gathers and what stops it. Declares
 // its bindings itself, beside the ground's.
 @group( 1 ) @binding( 2 ) var stops: texture_3d<f32>;       // the high things' cells, level by level, then the low things' (settle.wgsl)
-@group( 1 ) @binding( 4 ) var<storage, read> faces: array<u32>;
-@group( 1 ) @binding( 5 ) var<storage, read> glow: array<u32>;
+@group( 1 ) @binding( 4 ) var<storage, read> faces: array<vec2u>;     // each cell's, packed (volume.wgsl)
+@group( 1 ) @binding( 5 ) var<storage, read> glow: array<vec4u>;      // and the light they send
 @group( 1 ) @binding( 6 ) var floorGlow: texture_2d_array<f32>;
-@group( 1 ) @binding( 7 ) var mistGlow: texture_3d<f32>;    // one for each probe: the light from everywhere, a mean; w: how much of the sun is seen
+@group( 1 ) @binding( 7 ) var<storage, read> mistGlow: array<vec2u>;    // one for each probe, in half floats: the light from everywhere, a mean; w: how much of the sun is seen
 
 /** The light a ray meets; w: how much of the view what sends it takes. The ground counts with the low things and with the high ones. */
 struct Walked {
@@ -45,8 +45,8 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 			size = volume.levels[ level ].w;
 			q = ( p + d * ( t + size * 0.5 ) - volume.levels[ level ].xyz ) / size;
 			let held = all( q >= volume.begins[ level ].xyz ) && all( q < volume.ends[ level ].xyz );
-			if ( held && ( size >= t * spread || level == LEVELS - 1 ) ) { break; }
-			if ( level == LEVELS - 1 ) {
+			if ( held && ( size >= t * spread || level == widest() ) ) { break; }
+			if ( level == widest() ) {
 
 				gone = true;
 				break;
@@ -75,7 +75,8 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 		let cell = vec3u( q );
 		if ( mist.thick > 0 && end.y < mist.top ) {
 
-			let there = textureLoad( mistGlow, mistAt( level, cell / 2 ), 0 );
+			let words = mistGlow[ probeAt( level, cell / 2 ) ];
+			let there = vec4f( unpack2x16float( words.x ), unpack2x16float( words.y ) );
 			let left = leftAfter( size * share );
 			let light = mistSending( there.rgb, there.w, d ) * ( out.clear * ( 1 - left ) );
 			out.mist += light * high;
@@ -84,25 +85,14 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 
 		}
 		let place = stopsAt( level, cell );
-		let stopHigh = length( d * textureLoad( stops, place, 0 ).xyz ) * share;
-		let stopLow = length( d * textureLoad( stops, place + LOW_THINGS, 0 ).xyz ) * share;
+		let stopHigh = length( d * depthTold( textureLoad( stops, place, 0 ).xyz ) ) * share;
+		let stopLow = length( d * depthTold( textureLoad( stops, place + LOW_THINGS, 0 ).xyz ) ) * share;
 		if ( stopHigh + stopLow > 1e-4 ) {
 
 			let index = cellAt( level, cell );
-			let area = unpackedFaces( array<u32, 3>( faces[ index * 3 ], faces[ index * 3 + 1 ], faces[ index * 3 + 2 ] ) );
-			var shown = 0.0;
-			for ( var k = 0u; k < 9; k ++ ) { shown += area[ k ] * show[ k ]; }
-			let back = shown <= BACK * area[ 0 ];
-			if ( ! back ) {
-
-				var words: array<u32, 7>;
-				for ( var w = 0u; w < LIGHT_WORDS; w ++ ) { words[ w ] = glow[ index * LIGHT_WORDS + w ]; }
-				let sent = unpackedLight( words );
-				var light = vec3f( 0 );
-				for ( var k = 0u; k < 9; k ++ ) { light += sent[ k ] * show[ k ]; }
-				last = max( light / shown, vec3f( 0 ) );
-
-			}
+			let shown = facesIn( faces[ index ], &show );
+			let back = shown.y <= BACK * shown.x;
+			if ( ! back ) { last = max( lightIn( glow[ index ], &show ) / shown.y, vec3f( 0 ) ); }
 			// (a solid's far skin, met through a gap in the near one, looks like the near one)
 			let light = last;
 			let a = exp( - stopHigh );

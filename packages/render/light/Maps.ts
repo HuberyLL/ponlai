@@ -25,6 +25,9 @@ export const EVERYTHING: Which = [ 'low', 'firm', 'high', 'ground' ];
 export interface Sway { code: string; bindings: Bindings }
 export const STILL: Sway = { code: still, bindings: {} };
 
+/** What stands before the sun and the moon and is in no map, clouds: a shader file with the function of unveiled.wgsl, and what it binds, in group 2 from 40 on. */
+export interface Veil { code: string; bindings: Bindings }
+
 /** One map as `Fine` is told of it: its half spaces, the way to the light, how far from where it is may a surface be drawn, metres, and its numbers u, v and d (common.wgsl `Map`), twelve;
  * its layer, and some layer that still holds an older map with that one's numbers: of about the same things, seen from about there. Null where there is none. */
 export interface FineMap { planes: readonly Plane[]; toward: Vec; flat: number; numbers: readonly number[]; layer: number; past: { layer: number; numbers: readonly number[] } | null }
@@ -48,6 +51,8 @@ export interface Casters<List extends { instances: GpuBuffer } = { instances: Gp
 	readonly materials: GpuBuffer;
 	/** how it moves; by default it does not. The maps hold all of it as it rests */
 	readonly sway?: Sway;
+	/** what the sun's and the moon's light has come through before it reaches the maps (unveiled.wgsl); by default nothing */
+	readonly veil?: Veil;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
 	/** most of them, for the maps of things at rest */
@@ -84,6 +89,8 @@ export interface MapsOptions {
 	beyond?: readonly Level[];
 	/** how much nearer to the light than the places that ask a map it still tells one height from another, metres: what stands farther off counts as standing there. All of it by default */
 	over?: number;
+	/** one level is asked at a time, and drawn anew for it: they all take the same layers, one after another */
+	shared?: boolean;
 	/** so far may a map lag behind the camera, over how far it reaches */
 	slack?: number;
 	/** so far from where it is may a surface be drawn, over how wide a texel is */
@@ -128,7 +135,7 @@ export class Maps {
 	private wanted: { layer: number; d: Vec; c: Vec; lags: number }[] = [];
 	private light: readonly Vec[] = [];
 	private due: number[] = [];
-	/** as what each layer was drawn last (common.wgsl `Map`), and the layer that was drawn last of all */
+	/** as what each layer of the picture was drawn last (common.wgsl `Map`), and which of them was drawn last of all */
 	private readonly shows: ( readonly number[] )[] = [];
 	private latest = - 1;
 	private readonly told: ( readonly number[] )[] = [];
@@ -143,7 +150,7 @@ export class Maps {
 		const { label, size, count, levels, beyond = [] } = options, kept = ( { reach, tall, deep = 0 }: Level, i: number ) => ( { reach, high: tall + deep, deep, i } );
 		this.kept = [ ...levels.flatMap( ( level ) => Array.from( { length: count }, ( _, i ) => kept( level, i ) ) ), ...beyond.map( ( level ) => kept( level, 0 ) ) ];
 		this.layers = this.kept.length;
-		this.depth = kit.texture( label, 'depth16unorm', [ size, size, this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+		this.depth = kit.texture( label, 'depth16unorm', [ size, size, options.shared ? count : this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.packed = new Float32Array( this.layers * FLOATS );
 		this.spread = new Float32Array( this.layers * STRIDE / 4 );
 		this.numbers = kit.buffer( `${ label } numbers`, this.layers * FLOATS * 4 );
@@ -214,8 +221,14 @@ export class Maps {
 
 	}
 
+	/** Which layer of the picture has a map. */
+	private placeOf( layer: number ): number { return this.options.shared ? layer % this.options.count : layer; }
+
 	/** Round which place a map stands. */
 	middle( layer: number ): Vec { return this.stands[ layer ].c; }
+
+	/** What a map was drawn last as (common.wgsl `Map`). */
+	numbersOf( layer: number ): readonly number[] { return this.told[ layer ]; }
 
 	/** How far round a place all directions have a map that holds what stands there, metres: always as far, unless some of them lag farther behind than they may. */
 	holding( middle: Vec ): number {
@@ -252,7 +265,7 @@ export class Maps {
 		} else {
 
 			// (a layer without an older map goes by the last one drawn, so it waits for that; the first of all has nothing to go by)
-			const old = due.filter( ( layer ) => shows[ layer ] ), some: number[][] = due.filter( ( layer ) => ! shows[ layer ] ).map( ( layer ) => [ layer ] );
+			const old = due.filter( ( layer ) => shows[ this.placeOf( layer ) ] ), some: number[][] = due.filter( ( layer ) => ! shows[ this.placeOf( layer ) ] ).map( ( layer ) => [ layer ] );
 			for ( let n = 0; n < old.length; n += fine.together ) some.push( old.slice( n, n + fine.together ) );
 			for ( const layers of some ) this.finely( fine, layers );
 
@@ -265,7 +278,7 @@ export class Maps {
 	private finely( fine: Fine, layers: readonly number[] ): void {
 
 		const { which, label, size, coarse = 1 } = this.options, { shows, told, latest } = this;
-		const maps = layers.map( ( layer ): FineMap => ( { planes: this.planes[ layer ], toward: this.stands[ layer ].d, flat: coarse * 2 * this.kept[ layer ].reach / size, numbers: told[ layer ], layer, past: shows[ layer ] ? { layer, numbers: shows[ layer ] } : latest >= 0 ? { layer: latest, numbers: shows[ latest ] } : null } ) );
+		const maps = layers.map( ( layer ) => ( { layer, place: this.placeOf( layer ) } ) ).map( ( { layer, place } ): FineMap => ( { planes: this.planes[ layer ], toward: this.stands[ layer ].d, flat: coarse * 2 * this.kept[ layer ].reach / size, numbers: told[ layer ], layer: place, past: shows[ place ] ? { layer: place, numbers: shows[ place ] } : latest >= 0 ? { layer: latest, numbers: shows[ latest ] } : null } ) );
 		const lists = layers.map( ( layer ) => this.casters.list( this.planes[ layer ], which, 'left' ) );
 		this.kit.submit( label, ( encoder ) => {
 
@@ -275,15 +288,15 @@ export class Maps {
 			layers.forEach( ( layer, k ) => this.pass( encoder, layer, 'load', null, ( pass, bindings ) => fine.draw( pass, k, 2, FINELY, bindings ) ) );
 
 		} );
-		for ( const layer of layers ) shows[ layer ] = told[ layer ];
-		this.latest = layers.at( - 1 )!;
+		for ( const layer of layers ) shows[ this.placeOf( layer ) ] = told[ layer ];
+		this.latest = this.placeOf( layers.at( - 1 )! );
 
 	}
 
 	private pass( encoder: Encoder, layer: number, load: 'clear' | 'load', list: { instances: GpuBuffer } | null, more?: ( pass: RenderPass, bindings: Bindings ) => void ): void {
 
 		const map = { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 };
-		const pass = encoder.beginRenderPass( { label: this.options.label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: load, depthStoreOp: 'store', depthClearValue: 1 } } );
+		const pass = encoder.beginRenderPass( { label: this.options.label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: this.placeOf( layer ), arrayLayerCount: 1 } ), depthLoadOp: load, depthStoreOp: 'store', depthClearValue: 1 } } );
 		if ( list ) {
 
 			this.step.set( pass, { map, materials: this.casters.materials } );

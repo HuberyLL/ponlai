@@ -40,7 +40,7 @@ const NEARER = 0.8;			// and one that is at so much of another's distance as nea
 const STEPS = 256.0;
 fn keen( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
 
-	let n = vec2f( E.size );
+	let n = vec2f( E.size0 );
 	let p = uv * n;
 	let lo = select( vec2f( 0.5 ), vec2f( - n.x, 0.5 ), E.ahead.w > 0.0 );
 	let hi = n - lo;
@@ -70,7 +70,7 @@ fn keen( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
 // One between its texels. Beside the picture there is nothing, unless it goes all the way round.
 fn even( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
 
-	let half_ = 0.5 / vec2f( E.size );
+	let half_ = 0.5 / vec2f( E.size0 );
 	return textureSampleLevel( t, smooth_, select( clamp( uv, half_, 1.0 - half_ ), uv, E.ahead.w > 0.0 ), 0.0 );
 
 }
@@ -246,7 +246,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 		// but where a nearer cloud is about, its edge may have come over this place, or gone from it
 		for ( var i = 0; i < 4; i ++ ) {
 
-			let f = even( far0, at + vec2f( vec2i( i & 1, i >> 1u ) * 4 - 2 ) / vec2f( E.size ) );
+			let f = even( far0, at + vec2f( vec2i( i & 1, i >> 1u ) * 4 - 2 ) / vec2f( E.size0 ) );
 			if ( f.y > SOLID && f.z > 0.1 && f.x < near.x * f.y ) { near = f.xw / f.y; }
 
 		}

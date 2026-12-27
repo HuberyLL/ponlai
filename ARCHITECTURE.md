@@ -72,8 +72,11 @@ from `game/`.
   detail system, the sky that runs (`packages/render/heavens/`) and FSR 3 from the render pipeline:
   the land's light, its haze, the clouds' shade and the exposure all come from that sky
   (`air/Sky.ts`). Whatever it draws hands over the same of each pixel: its colour, which way it
-  faces, how far off it is and how far it has moved. The light is laid on that, and FSR 3 gathers
-  the last pictures into one as large as it is shown (`picture/Gathers.ts`). Its sea moves by the
+  faces, how far off it is and how far it has moved. The light is laid on that: within some three
+  hundred metres the light system's (`packages/render/light/`), which follows the eye over the land
+  (`light/Around.ts`), beyond that a simpler one with the sun's shadows from two maps
+  (`light/Squares.ts`). FSR 3 then gathers the last pictures into one as large as it is shown
+  (`picture/Gathers.ts`). Its sea moves by the
   waves of the new water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
   that breaks at the coast, are its own. It draws nothing further than a pixel from the finest,
   however long a picture takes: only where a list of what is drawn would run over is it coarser
@@ -196,7 +199,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky as the world takes it, and the haze. |
-| `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
+| `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
 | `game/content/buildings/` | How houses of any age are put together: walls, roofs, openings, floors, and the builders that lay a whole skeleton by a list of materials (`Carried.ts`, `Coated.ts`, `Massed.ts`, `Storeyed.ts`). |

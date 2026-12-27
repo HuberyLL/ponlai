@@ -6,6 +6,7 @@
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 3 ) var last: texture_3d<f32>;
+@group( 0 ) @binding( 9 ) var airs: texture_3d<f32>;                   // near by: how much of the lamp's light gets there, and how much that counts ( light/beams.wgsl )
 @group( 0 ) @binding( 5 ) var cells: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 7 ) var maps: texture_2d<f32>;                   // the world from above: how open to the sky, how deep in the wood
 @group( 0 ) @binding( 8 ) var grounds: texture_2d<f32>;                // and how high the ground lies
@@ -34,7 +35,10 @@ const ROUND = 0.6 / PI;
 	// ( under the crowns the air sees little of the sky )
 	let uv = p.xz / ( 2 * frame.world.x ) + 0.5;
 	let crowns = textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
-	var now = vec4f( round_light( placed( p, frame.lens.w ) ) * ( 1 - 0.75 * crowns ), sunThere( p, 1 ) );
+	var beams = vec4f( 0 );
+	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
+	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
+	var now = vec4f( round_light( placed( p, frame.lens.w ) ) * ( 1 - 0.75 * crowns ), beams.x );
 	if ( frame.world.w > 0 ) {
 
 		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );

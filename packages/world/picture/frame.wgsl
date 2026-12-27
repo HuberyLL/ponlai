@@ -1,5 +1,5 @@
 // What every shader of a picture knows: where it is seen from, where the light comes from, and how the sun's shadows lie.
-const SQUARES = 5u;
+const SQUARES = 2u;
 struct Frame {
 	toClip: mat4x4f,        // with the picture's shift
 	fromClip: mat4x4f,

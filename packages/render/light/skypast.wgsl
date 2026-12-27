@@ -4,7 +4,7 @@
 @group( 0 ) @binding( 0 ) var<uniform> part: Part;
 @group( 0 ) @binding( 1 ) var<storage, read> pieces: array<vec4f>;           // two for each direction: toward it, and what its piece of the sky brings to a card that faces it
 @group( 0 ) @binding( 2 ) var<storage, read> skyOpen: array<u32>;
-@group( 0 ) @binding( 3 ) var<storage, read_write> skyPast: array<vec4f>;    // nine for each probe; w: how much of the sky is seen
+@group( 0 ) @binding( 3 ) var<storage, read_write> skyPast: array<vec4f>;    // nine for each of the part's probes, until these have looked round (march.wgsl); w: how much of the sky is seen
 
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -17,7 +17,7 @@
 	var past: array<vec4f, 9>;
 	for ( var i = 0u; i < directions; i ++ ) {
 
-		let v = f32( ( skyOpen[ probe * OPEN + i / 8 ] >> ( 4 * ( i % 8 ) ) ) & 15 ) / 15;
+		let v = f32( ( skyOpen[ probe * OPEN + i / 16 ] >> ( 2 * ( i % 16 ) ) ) & 3 ) / 3;
 		if ( v == 0 ) { continue; }
 		let d = pieces[ i * 2 ].xyz;
 		let terms = termsOf( d );
@@ -25,6 +25,6 @@
 		for ( var k = 0u; k < 9; k ++ ) { past[ k ] += light * terms[ k ]; }
 
 	}
-	for ( var k = 0u; k < 9; k ++ ) { skyPast[ probe * 9 + k ] = past[ k ]; }
+	for ( var k = 0u; k < 9; k ++ ) { skyPast[ boxAt( id, part.many / 2 ) * 9 + k ] = past[ k ]; }
 
 }

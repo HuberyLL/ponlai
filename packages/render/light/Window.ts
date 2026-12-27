@@ -24,7 +24,7 @@ export class Window {
 	private coming: Box | null = null;
 
 	/** `cell`: how large a cell is, metres; `size`: how many it is wide; `under`: how many of them lie before its middle; `step`: it moves by so many at a time. */
-	constructor( readonly cell: number, private readonly size: Vec, private readonly under: Vec, private readonly step: Vec ) {}
+	constructor( readonly cell: number, readonly size: Vec, readonly under: Vec, private readonly step: Vec ) {}
 
 	/** Goes to stand round a place, metres, once that has left its middle by more than most of a step; not while a slab is being filled. */
 	stand( middle: Vec ): void {

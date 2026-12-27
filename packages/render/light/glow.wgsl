@@ -8,7 +8,7 @@
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( any( id >= part.many ) ) { return; }
-	let o = boxAt( id ) * SENT;
+	let o = boxAt( id, part.many ) * SENT;
 	let index = cellAt( part.level, part.first + id ) * LIGHT_WORDS;
 	var light: array<vec3f, 9>;
 	for ( var k = 0u; k < 9; k ++ ) { light[ k ] = vec3f( vec3i( sums[ o + k * 3 ], sums[ o + k * 3 + 1 ], sums[ o + k * 3 + 2 ] ) ) * ( part.brightest / FINE_LIGHT ); }

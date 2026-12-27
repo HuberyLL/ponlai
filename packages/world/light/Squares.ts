@@ -1,13 +1,15 @@
-// The sun's squares: what it sees of the world, near the eye finely and farther off more and more coarsely.
+// The sun's squares: what it sees of the world far from the eye, more and more coarsely. What lies near has its shadows from the light
+// round the eye ( Around.ts ).
 //
-// Each lies round the eye, whichever way that looks, so that a place has the same shadow until the eye has gone on. The
-// near ones are drawn in every picture, for there one sees leaves stir and their shadows with them. The far ones have
-// texels as wide as anything is stirred: there all stands still, so that drawn anew they show what they showed before, and in
-// each picture one of them has its turn.
+// Each lies round the eye, whichever way that looks, so that a place has the same shadow until the eye has gone on. Their texels
+// are as wide as anything is stirred: there all stands still, so that drawn anew they show what they showed before, and in each picture one
+// of them has its turn.
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 
-/** half the side of each, metres; for those that have turns: after how many pictures each should be drawn anew */
-export const SQUARES: readonly { half: number; lasts?: number }[] = [ { half: 14 }, { half: 56 }, { half: 220, lasts: 2 }, { half: 900, lasts: 8 }, { half: 4600, lasts: 32 } ];
+/** along each side of one, texels */
+export const SUNS = 2048;
+/** half the side of each, metres, and after how many pictures each should be drawn anew */
+export const SQUARES: readonly { half: number; lasts: number }[] = [ { half: 900, lasts: 8 }, { half: 4600, lasts: 32 } ];
 /** how far over and under what a square shows something may stand that shades it, metres */
 const OVER = 2600;
 /** by how much more a square is wanted anew for lying wholly beside where it should than for having waited its time */
@@ -50,7 +52,7 @@ export class Squares {
 
 		const { shown } = this, wants = SQUARES.map( ( { half, lasts }, k ) => {
 
-			if ( all || ! shown[ k ] || ! lasts ) return Infinity;
+			if ( all || ! shown[ k ] ) return Infinity;
 			const to = Squares.middleOf( k, view ), { middle, since } = shown[ k ];
 			return ( n - since ) / lasts + BESIDE * Math.hypot( to[ 0 ] - middle[ 0 ], to[ 1 ] - middle[ 1 ], to[ 2 ] - middle[ 2 ] ) / half;
 

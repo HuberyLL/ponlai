@@ -5,10 +5,9 @@
 // some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
 // end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
 // while its picture gains one pixel after the other, so that no tree is ever seen to change.
-import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
-import { Sizes } from '../Sizes.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
@@ -21,8 +20,6 @@ export interface Built { side: number; sheets: number; things: { name: string; k
 export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
 /** any other is drawn until it is so many pixels wide, and no farther than its crowd is fetched, metres */
 const SMALLEST = 7, FETCHED = [ 0, 280, 130 ];
-/** how many times as coarse as for the eye a thing may be that throws a shadow */
-const SHADED = 1;
 /** no stone and no trunk reaches farther from its middle than this, metres */
 const WIDE = 5;
 /** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
@@ -31,11 +28,8 @@ const THINS = 1.3;
 const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
 const AT_ONCE = 1200;
-/** the sides of the sun's squares, texels ( light/Squares.ts ), and how much deeper than it lies a surface that slants is drawn there, that it does not shade itself */
-export const SUNS = 2048;
-const SLOPE = 1.5;
-/** how much room there is for what is picked for the eye, and for the sun's squares */
-const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 }, SUN = { queue: 6e6, picks: 6e6, places: 2.4e6 };
+/** how much room there is for what is picked for the eye */
+const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 };
 /** in how many pictures what is fetched on the way grows to its size */
 const GROWS = 90;
 
@@ -44,7 +38,7 @@ export interface Stands { thing: number; at: Vec; size: number; turn: number; /*
 /** What a picture is drawn into; `own` is null where the card cannot keep what is drawn on the way. */
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
-interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
+export interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
 interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number }
 
 /** What lies in which cell, for whoever asks what may reach to a place. */
@@ -66,6 +60,8 @@ class Lying<T> {
 
 	}
 
+	at( i: number, j: number ): readonly T[] { return this.all.get( i * 65536 + j ) ?? []; }
+
 	near( x: number, z: number ): T[] {
 
 		const cell = ( v: number ): number => Math.floor( ( v + this.half ) / CELL ), found: T[] = [];
@@ -81,8 +77,6 @@ const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 *
 
 export class Things {
 
-	/** how many times as coarse as for the eye a thing may be that throws a shadow */
-	shaded = SHADED;
 	readonly detail: Detail;
 	readonly built: Built;
 	readonly sheets: GpuTexture;
@@ -99,14 +93,14 @@ export class Things {
 	private readonly motion: Motion;
 	private readonly cells: Cell[][] = [ [], [], [] ];
 	private readonly byPlace: { i: number; j: number; lot: Lot }[] = [];
+	/** the same lots by their cell */
+	private readonly standing = new Map<number, Lot[]>();
 	private readonly eyes: Picks;
-	private readonly suns: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
 	private target: Target | null = null;
 	/** one for each size a picture is drawn in */
 	private readonly targets = new Sizes<Target>( ( { ids, depths, own } ) => { ids.destroy(); depths.texture.destroy(); own?.destroy(); } );
-	private square: Sorted | null = null;
 	/** whether triangles are looked at before the card has them */
 	sorts = true;
 	/** the last picture, for whoever asks what it hides */
@@ -143,7 +137,6 @@ export class Things {
 		built.materials.forEach( ( m, k ) => skins.set( skinOf( m.surface, k ), k * SKIN ) );
 		this.skins = kit.uniform( 'skins', skins );
 		this.eyes = new Picks( kit, 'eye', EYE );
-		this.suns = new Picks( kit, 'suns', SUN );
 		for ( let k = 0; k < list.length; k += ENTRY ) {
 
 			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false, grown: 0 };
@@ -162,7 +155,7 @@ export class Things {
 			by.get( key )!.push( o );
 
 		}
-		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); this.byPlace.push( { i, j, lot: this.lotOf( f, u, at ) } ); }
+		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); }
 
 	}
 
@@ -170,8 +163,8 @@ export class Things {
 	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[] ): Lot {
 
 		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length );
-		const stones: Lot[ 'stones' ] = [];
-		let widest = 0;
+		const stones: Lot[ 'stones' ] = [], which = new Uint8Array( at.length );
+		let widest = 0, low = Infinity, high = - Infinity;
 		at.forEach( ( o, k ) => {
 
 			const thing = u[ o + 3 ] & 255, turn = turnOf( u[ o + 3 ] ), size = sizeOf( u[ o + 3 ] ), c = Math.cos( turn ), s = Math.sin( turn ), p = k * PLACE;
@@ -190,10 +183,27 @@ export class Things {
 			places[ p + 14 ] = 1;
 			wides[ k ] = this.built.things[ thing ].ball[ 3 ] * size * 2;
 			widest = Math.max( widest, wides[ k ] );
+			which[ k ] = thing;
+			low = Math.min( low, f[ o + 1 ] );
+			high = Math.max( high, f[ o + 1 ] );
 			if ( this.built.things[ thing ].tops ) stones.push( { at: p, thing } );
 
 		} );
-		return { stones, count: at.length, places, words, wides, widest };
+		return { stones, count: at.length, places, words, which, wides, widest, low, high };
+
+	}
+
+	/** All that is known of what stands in the cells between two corners, lot by lot: the large ones of all the world, and the others that have been fetched. */
+	*lots( x0: number, z0: number, x1: number, z1: number ): Generator<{ lot: Lot; x: number; z: number }> {
+
+		const cell = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + this.half ) / CELL ), 0 ), 2 * this.half / CELL - 1 );
+		for ( let i = cell( x0 ), last = cell( x1 ); i <= last; i ++ ) for ( let j = cell( z0 ), end = cell( z1 ); j <= end; j ++ ) {
+
+			const at = { x: i * CELL - this.half, z: j * CELL - this.half };
+			for ( const lot of this.standing.get( i * 65536 + j ) ?? [] ) yield { lot, ...at };
+			for ( const { held } of this.byCell.at( i, j ) ) if ( held ) yield { lot: held, ...at };
+
+		}
 
 	}
 
@@ -223,6 +233,8 @@ export class Things {
 	}
 
 	private waits = 0;
+	/** Whether all is known of what stands near enough to be drawn, as `gather` found it last. */
+	whole = false;
 	/** the eye has leapt, and what is there is still being fetched */
 	private fresh = true;
 	private readonly growing = new Set<Cell>();
@@ -255,11 +267,13 @@ export class Things {
 
 		}
 		this.waits = 0;
+		this.whole = true;
 		for ( const crowd of [ 1, 2 ] ) for ( const cell of this.cells[ crowd ] ) {
 
 			const d = off( cell ), far = FETCHED[ crowd ];
 			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
 			if ( cell.held ) { if ( fresh && d < far ) this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false, cell.grown ); continue; }
+			if ( d < far ) this.whole = false;
 			if ( cell.asked ) continue;
 			if ( this.busy >= 12 ) { this.waits ++; continue; }
 			cell.asked = true;
@@ -328,33 +342,6 @@ export class Things {
 
 	}
 
-	/** Draws what is near into the sun's squares, over the ground that is there already. */
-	shade( encoder: Encoder, squares: readonly { matrix: Matrix; /** of what is to be drawn of it */ planes: Float32Array; texel: number; view: object }[], sun: Vec, view: View, limit: number ): void {
-
-		if ( ! this.near.count || ! squares.length ) return;
-		const { kit, detail, suns, sorts } = this, side = SUNS;
-		detail.pick( encoder, suns, this.near, squares.map( ( { planes, texel } ) => ( { planes, eye: view.eye, focal: view.focal, limit: limit * this.shaded, flat: texel, near: view.near, sorts } ) ) );
-		const own = this.square ??= new Sorted( kit, 'square', side, side, false, LEFT );
-		squares.forEach( ( { matrix, view: target }, k ) => {
-
-			const look = this.look( `sun look ${ k }`, matrix, [ ...sun, 0 ], suns.begins( 1, k, squares.length ), side, side );
-			if ( sorts ) {
-
-				own.clear( encoder, true );
-				const by = encoder.beginComputePass( { label: 'sort' } );
-				detail.sort( by, suns, look, own, 1, k, SLOPE );
-				by.end();
-
-			}
-			const pass = encoder.beginRenderPass( { label: 'things', colorAttachments: [], depthStencilAttachment: { view: target, depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			detail.draw( pass, suns, look, false, 1, k, { depth: { depthBias: - 1, depthBiasSlopeScale: - SLOPE }, close: sorts } );
-			if ( sorts ) detail.drawSorted( pass, suns, look, own, { depthBias: - 1, depthBiasSlopeScale: - SLOPE } );
-			pass.end();
-
-		} );
-
-	}
-
 	/** Draws what is near over the ground: which triangle each pixel sees. */
 	draw( encoder: Encoder, view: View, depth: GpuTexture, limit: number ): void {
 
@@ -411,27 +398,27 @@ export class Things {
 	}
 
 	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture ): void {
+	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture ): void {
 
 		if ( ! this.near.count || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}
 
-	/** the lists of what is drawn, of the eye and of the sun */
+	/** the lists of what is drawn */
 	get lists(): readonly Picks[] {
 
-		return [ this.eyes, this.suns ];
+		return [ this.eyes ];
 
 	}
 
 	/** What was picked last; an error where there was no room for all of it. */
-	async tell(): Promise<{ things: number; places: number; blocks: number; triangles: number; sun: number }> {
+	async tell(): Promise<{ things: number; places: number; blocks: number; triangles: number }> {
 
-		const eye = await this.eyes.count(), sun = await this.suns.count();
-		return { things: this.near.count, places: eye.places, blocks: eye.blocks, triangles: eye.triangles, sun: sun.triangles };
+		const eye = await this.eyes.count();
+		return { things: this.near.count, places: eye.places, blocks: eye.blocks, triangles: eye.triangles };
 
 	}
 

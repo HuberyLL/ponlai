@@ -1,4 +1,4 @@
-// needs: common.wgsl
+// needs: common.wgsl, landed.wgsl
 // How much of the sun's disc is seen past the crowns, on a few sheets one above the other.
 //
 // A spot of light under a tree is an image of the sun, and its edge is as wide as the crown is far.
@@ -12,27 +12,39 @@
 // through it to a place this far under it, which is where its readers stand on average (sun.wgsl).
 const UNDER = 5.0;     // metres along the light
 
-struct One { level: u32, first: u32, along: vec2i, spread: f32, row: u32 }     // row: the first of those that are drawn now
+struct One { level: u32, first: u32, row: u32, size: u32, spread: f32 }     // first: which of its sheets are drawn, four of them; row: the first of those that are drawn now, of `size`; spread: soften.wgsl
 
 @group( 0 ) @binding( 0 ) var<uniform> one: One;
 @group( 0 ) @binding( 1 ) var<storage, read> falls: array<Fall>;
 @group( 0 ) @binding( 2 ) var maps: texture_depth_2d_array;
 @group( 0 ) @binding( 3 ) var<storage, read> suns: array<Map>;
 @group( 0 ) @binding( 4 ) var taps: sampler;
-@group( 0 ) @binding( 5 ) var drawn: texture_storage_2d<rgba16float, write>;
-@group( 0 ) @binding( 6 ) var lands: texture_2d<f32>;
-@group( 0 ) @binding( 7 ) var soft: sampler;
+@group( 0 ) @binding( 5 ) var drawn: texture_storage_2d<rgba16float, write>;     // the rows that are drawn now
+@group( 0 ) @binding( 6 ) var<storage, read> lands: array<f32>;
+
+/** Whether one of the disc's directions is seen from a place, by a level's map: by a wider one's where that lags behind the eye and does not reach there, and by the single ones farther out in the end. */
+fn seenFrom( p: vec3f, level: u32, i: u32, directions: u32 ) -> f32 {
+
+	let high = arrayLength( &falls ) * directions;
+	for ( var k = level * directions + i; k < arrayLength( &suns ); k = select( max( k + 1, high ), k + directions, k + directions < high ) ) {
+
+		let at = mapped( suns[ k ], p );
+		if ( holds( at ) ) { return seen( maps, taps, suns[ k ], k, at, vec4f( 0, 1, 0, WIDE ) ); }
+
+	}
+	return 1;
+
+}
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) within: vec3u ) {
 
 	let id = within + vec3u( 0, one.row, 0 );
 	let fall = falls[ one.level ];
-	let size = vec2f( textureDimensions( drawn ) );
-	let q = ( vec2f( id.xy ) + 0.5 ) / size * 2 - 1;
+	let q = ( vec2f( id.xy ) + 0.5 ) / f32( one.size ) * 2 - 1;
 	let line = fall.middle.xyz + fall.across.xyz * q.x - fall.up.xyz * q.y;
 	let directions = u32( fall.toward.w );
 	let down = UNDER * fall.toward.y;
-	let lowest = fall.across.w + textureSampleLevel( lands, soft, landsAt( vec2f( q.x, - q.y ), one.level, size.x ), 0 ).r + LOWEST * fall.toward.y;
+	let lowest = fall.across.w + landed( vec2f( q.x, - q.y ), one.level ) + LOWEST * fall.toward.y;
 	var open = vec4f( 0 );
 	for ( var k = 0u; k < 4; k ++ ) {
 
@@ -40,14 +52,12 @@ struct One { level: u32, first: u32, along: vec2i, spread: f32, row: u32 }     /
 		let p = line + fall.toward.xyz * ( ( height - line.y ) / fall.toward.y );
 		for ( var i = 0u; i < directions; i ++ ) {
 
-			let layer = one.level * directions + i;
-			let toward = suns[ layer ].toward.xyz;
-			let at = mapped( suns[ layer ], p - fall.toward.xyz * UNDER + toward * ( down / toward.y ) );
-			open[ k ] += select( 1.0, seen( maps, taps, suns[ layer ], layer, at, vec4f( 0, 1, 0, WIDE ) ), holds( at ) );
+			let toward = suns[ one.level * directions + i ].toward.xyz;
+			open[ k ] += seenFrom( p - fall.toward.xyz * UNDER + toward * ( down / toward.y ), one.level, i, directions );
 
 		}
 
 	}
-	textureStore( drawn, id.xy, open / f32( directions ) );
+	textureStore( drawn, within.xy, open / f32( directions ) );
 
 }

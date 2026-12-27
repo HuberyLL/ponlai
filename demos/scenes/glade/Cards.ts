@@ -13,7 +13,7 @@ export class Cards {
 	/** what each sends back of all the light, and of all but the sun's */
 	readonly all: GpuBuffer;
 	readonly round: GpuBuffer;
-	private readonly card: { width: number; height: number; eye: GpuBuffer; depth: GpuTexture; front: GpuTexture; through: GpuTexture; facing: GpuTexture; kind: GpuTexture; glow: GpuTexture };
+	private readonly card: { width: number; height: number; eye: GpuBuffer; depth: GpuTexture; told: Record<'front' | 'through' | 'facing' | 'kind' | 'glowing', GpuTexture> };
 
 	/** So many cards from a south-west corner on over so wide a piece of ground, metres in the water's own room: x goes east, y north. `level`: about how high they lie. */
 	constructor( private readonly kernels: Kernels, corner: readonly [ number, number ], side: readonly [ number, number ], many: readonly [ number, number ], level: number ) {
@@ -22,7 +22,7 @@ export class Cards {
 		const eye = new Float32Array( 36 );
 		// (packages/render/light/common.wgsl `Eye`; the rows go from the south, as the water's do)
 		eye.set( [ corner[ 0 ] + half[ 0 ], HIGH, - corner[ 1 ] - half[ 1 ], NEAR, half[ 0 ] / down, 0, 0, width, 0, 0, half[ 1 ] / down, height, 0, - 1, 0, - 1e9 ], 16 );
-		this.card = { width, height, eye: kit.uniform( 'an eye overhead', eye ), depth: picture( 'depth', 'depth32float' ), front: picture( 'front', 'rgba16float' ), through: picture( 'through', 'rgba16float' ), facing: picture( 'facing', 'rgba16float' ), kind: picture( 'kind', 'rgba8uint' ), glow: picture( 'glow', 'r32uint' ) };
+		this.card = { width, height, eye: kit.uniform( 'an eye overhead', eye ), depth: picture( 'depth', 'depth32float' ), told: { front: picture( 'front', 'rgba16float' ), through: picture( 'through', 'rgba16float' ), facing: picture( 'facing', 'rgba16float' ), kind: picture( 'kind', 'rgba8uint' ), glowing: picture( 'glowing', 'r32uint' ) } };
 		this.all = sums( 'all the light' );
 		this.round = sums( 'the light from round about' );
 
@@ -31,7 +31,7 @@ export class Cards {
 	/** `shining`: what shines on the wood now; `from`: the shader that writes the cards down, and what it binds. */
 	ask( light: Light, shining: Shining, [ file, fragment ]: readonly [ string, string ], given: Given ): void {
 
-		const { kernels, card, all, round } = this, { depth, front, through, facing, kind, glow } = card, into = [ front, through, facing, kind, glow ];
+		const { kernels, card, all, round } = this, { depth, told: { front, through, facing, kind, glowing } } = card, into = [ front, through, facing, kind, glowing ];
 		const drawer = kernels.drawer( file, { vertex: 'all_over', fragment, targets: into.map( ( t ) => ( { format: t.format } ) ), depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' } } );
 		kernels.work( 'cards in the wood' ).draw( {
 			colorAttachments: into.map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 0 ] } ) ), depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
@@ -51,8 +51,8 @@ export class Cards {
 
 	destroy(): void {
 
-		const { card: { eye, depth, front, through, facing, kind, glow }, all, round } = this;
-		for ( const thing of [ eye, depth, front, through, facing, kind, glow, all, round ] ) thing.destroy();
+		const { card: { eye, depth, told }, all, round } = this;
+		for ( const thing of [ eye, depth, ...Object.values( told ), all, round ] ) thing.destroy();
 
 	}
 
