@@ -196,7 +196,7 @@ export class Volume {
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
 		this.steps = {
 			splat: step( 'splat', points, splat ), settle: step( 'settle', levels, settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', levels, skinned ),
-			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, soil, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, skytaken ),
+			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, soil, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, floorCode, skytaken ),
 			fog: step( 'the light of the mist', levels, fog ),
 		};
 
@@ -220,7 +220,7 @@ export class Volume {
 		this.coming = one;
 		this.fillIn( level, box );
 		const first = box.from.map( ( f, a ) => ( f - one.low[ a ] ) / 2 ), many = box.to.map( ( t, a ) => ( t - box.from[ a ] ) / 2 );
-		this.level( 'the sky new probes see', this.steps.skytaken, 'taken', new Uint32Array( [ level, 0, 0, 0, ...first, 0, ...many, 0 ] ), { volume: this.levels, skyOpen: this.skyOpen }, many.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
+		this.level( 'the sky new probes see', this.steps.skytaken, 'taken', new Uint32Array( [ level, 0, 0, 0, ...first, 0, ...many, 0 ] ), { ...this.floor.bindings, volume: this.levels, skyOpen: this.skyOpen }, many.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
 		return { level, box };
 
 	}
