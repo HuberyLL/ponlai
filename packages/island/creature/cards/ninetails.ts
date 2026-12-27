@@ -2,12 +2,12 @@
 // bow over and come down again. A lady of the Tang's rouge at the end of its eyes and on its brow, and the tip of each brush as if dipped in cinnabar.
 import { DOWN, EYES, fur, HIDES, STUFFS, whiskers } from '../Coats.ts';
 import type { Card } from '../Card.ts';
-import { blend, SILK, unit, type Layer, type Trail, type Vec } from '../../../render/creatures.ts';
+import { blend, SILK, unitVector, type Layer, type Trail, type Triple } from '../../../render/creatures.ts';
 import { TONES } from '../Palette.ts';
 
 const DEG = Math.PI / 180;
 /** A way out from the rump: so far round from straight behind to the left, and so high above the level. */
-const toward = ( round: number, high: number ): Vec => [ Math.sin( round * DEG ) * Math.cos( high * DEG ), Math.sin( high * DEG ), - Math.cos( round * DEG ) * Math.cos( high * DEG ) ];
+const toward = ( round: number, high: number ): Triple => [ Math.sin( round * DEG ) * Math.cos( high * DEG ), Math.sin( high * DEG ), - Math.cos( round * DEG ) * Math.cos( high * DEG ) ];
 
 /** The middle tail and the four of the left side, from the highest to the lowest: how long each is, and which way it goes from its root, over its bow and at its end, spread and carried low. */
 const TAILS = [
@@ -20,7 +20,7 @@ const TAILS = [
 
 	// ( low, they trail behind it in a sheaf, the middle one on top, and none on the ground )
 	const [ way, mid, tip ] = fan.map( ( [ round, high ] ) => toward( round, high ) ), aside = [ 0, 13, 7, 24, 18 ][ i ], hang = { way: toward( 1.6 * aside, 40 - 8 * i ), mid: toward( aside, 12 - 5 * i ), tip: toward( 0.8 * aside, - 34 - i ) };
-	return { name: `tail${ i }_`, long, rest: unit( blend( hang.way, way, 0.5 ) ), hang, fan: { way, mid, tip } };
+	return { name: `tail${ i }_`, long, rest: unitVector( blend( hang.way, way, 0.5 ) ), hang, fan: { way, mid, tip } };
 
 } );
 

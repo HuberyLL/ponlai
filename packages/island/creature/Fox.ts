@@ -1,6 +1,6 @@
 // The red fox ( Vulpes vulpes ): shoulder 0.38 m, head and body 0.66 m. Millimetres. Its body comes from
 // tools/island/creature/measures/fox.mjs.
-import { PLUSH, type Coat, type Kind, type Leather, type EyeLook, type Row } from '../../render/creatures.ts';
+import { PLUSH, type Coat, type Creature, type Leather, type EyeLook, type Row } from '../../render/creatures.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { look } from './Acts.ts';
 import { gallop, trot, walk } from './Gaits.ts';
@@ -67,7 +67,7 @@ export const FOX_WHISKERS: Row[] = [
 	{ from: [ 1.35, - 0.2 ], to: [ 1.35, - 0.2 ], many: 1, long: [ 34, 34 ], r: 0.09, way: [ 0.8, 0.5, - 0.2 ] },
 ];
 
-export const FOX: Kind = {
+export const FOX: Creature = {
 	name: 'fox',
 	unit: 0.001,
 	coat: COAT,

@@ -3,7 +3,7 @@
 // barred with night blue, a scarlet breast, a green mantle, a golden rump; blue wings under crimson, and eight plumes, each
 // with an eye at its end. It stands 1.3 m high. Its numbers are the units of the raven it is made of
 // ( tools/island/creature/measures/fenghuang.mjs ).
-import type { Kind, Trail } from '../../render/creatures.ts';
+import type { Creature, Trail } from '../../render/creatures.ts';
 import { bird, fly, perch, spread, type Carries } from './Birds.ts';
 import { ARM, coverts, feather } from './Quills.ts';
 
@@ -20,7 +20,7 @@ const TRAINS: Trail[] = [ 0.03, 0.1, 0.19, 0.3 ].map( ( aside, k ) => ( {
 	hang: { way: [ aside, 0.16 - 0.05 * k, - 1 ], mid: [ 1.3 * aside, - 0.5, - 1 ], tip: [ 2.1 * aside, - 0.2, - 1 ] }, sway: { far: [ 7, 9 ], often: 0.3 + 0.04 * k, from: 0.21 * k },
 } ) );
 
-export const FENGHUANG: Kind = {
+export const FENGHUANG: Creature = {
 	name: 'fenghuang',
 	unit: UNIT,
 	eyes: { iris: [ 0.3, 0.05, 0.008 ], inner: [ 0.72, 0.36, 0.05 ], broad: 0.86, pupil: [ 0.42, 0.42 ], white: [ 0.03, 0.016, 0.012 ], threads: 0.9 },

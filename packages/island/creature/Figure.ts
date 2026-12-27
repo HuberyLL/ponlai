@@ -1,7 +1,7 @@
 // One animal without four legs on one card: a snake, a fish, a bird, a turtle. A card says of which animals of the library its head, its neck, its trunk and
 // its tail are ( `parts`, tools/island/creature/spliced.mjs ), how long and how thick each is against theirs, and what it wears besides: fins, a shell, a beak, wings.
 // All lengths here are measured by the trunk: at its thickest its radius is 100 on every one of them, in the mean.
-import type { EyeLook, Kind, Leather, Plumage, Scales, ShellLook, Stuff, Trail, Vec } from '../../render/creatures.ts';
+import type { EyeLook, Creature, Leather, Plumage, Scales, ShellLook, HornLook, Trail, Triple } from '../../render/creatures.ts';
 import { fly, perch, spread, type Carries } from './Birds.ts';
 
 /** Beasts on four legs that share one skin, and those of which there are the heads alone: mixed with each other, any part of any of them, down to the nose ( tools/island/creature/mixed.mjs ). */
@@ -34,8 +34,8 @@ export interface Spliced {
 	long?: Partial<Record<Part, number>>;
 	/** how far along the trunk its legs stand, 0 at its front; a leg moved from there; and its foot moved from under it */
 	at?: Partial<Record<Pair, number>>;
-	move?: Partial<Record<Pair, Vec>>;
-	ends?: Partial<Record<Pair, Vec>>;
+	move?: Partial<Record<Pair, Triple>>;
+	ends?: Partial<Record<Pair, Triple>>;
 	/** how much wider and higher a part is in section; and the body about a place, between two others: a cobra's hood, a carp's hump */
 	section?: Partial<Record<Part, [ number, number ]>>;
 	girth?: { on: On; reach: [ On, On ]; wide?: number; high?: number }[];
@@ -57,9 +57,9 @@ export interface Spliced {
 	/** what stands in its skin and does not bend, each beam from its root under the skin to its tip ( antler.mjs ): told on the skin that beasts on four legs share, or on the scan it is `of`, in the numbers of that one with its middle at nought */
 	horns?: { of?: Scan; stuff: string; bone: 'head' | 'jaw'; beams: Beam[]; cell: number; furrow?: number; many?: number; long?: number; burr?: number; at?: number; join?: number }[];
 	/** what grows out of its skin and bends: barbels, more tails ( sprout.mjs ) */
-	limbs?: { of?: Scan; name: string; parent: string; from: Vec; way: Vec; rest: Vec; long: number; links: number; r: number[]; hole: number; step: number }[];
+	limbs?: { of?: Scan; name: string; parent: string; from: Triple; way: Triple; rest: Triple; long: number; links: number; r: number[]; hole: number; step: number }[];
 }
-export interface Beam { path: Vec[]; r: number[]; flat?: number }
+export interface Beam { path: Triple[]; r: number[]; flat?: number }
 /** Along the middle of a body: its snout, the eye, the corner of the mouth, where the head ends, where the neck does, the trunk's middle and end, the tail's tip; or so far from one of them to the next. */
 export type Knot = 'snout' | 'eye' | 'gape' | 'nape' | 'breast' | 'waist' | 'vent' | 'tip';
 export type On = Knot | [ Knot, number ];
@@ -167,10 +167,10 @@ export interface Figure {
 	thick: number;
 	body: Form;
 	scales?: Scales;
-	flesh?: Kind['flesh'];
+	flesh?: Creature['flesh'];
 	eyes: EyeLook;
 	hide: Record<string, Leather>;
-	horn?: Record<string, Stuff>;
+	horn?: Record<string, HornLook>;
 	trails?: Trail[];
 	breath?: number;
 }
@@ -191,7 +191,7 @@ export interface Snake extends Figure {
 }
 
 /** A snake: it lies rolled up with its head raised, or goes along in windings. */
-export function snakeOf( { name, thick, body, scales, flesh, eyes, hide, horn, trails, breath = 0.12, rears = [ 24, 58, 78, 70, 40, 14 ], ring = 250 }: Snake ): Kind {
+export function snakeOf( { name, thick, body, scales, flesh, eyes, hide, horn, trails, breath = 0.12, rears = [ 24, 58, 78, 70, 40, 14 ], ring = 250 }: Snake ): Creature {
 
 	const ground = { high: 0, up: 0, bank: 0, ahead: 60, legs: [], strokes: 0, lies: true };
 	return {
@@ -221,7 +221,7 @@ export interface Fish extends Figure {
 }
 
 /** A fish, or a whale: it hangs in the water, or swims. */
-export function fishOf( { name, thick, body, scales, flesh, eyes, hide, horn, trails = [], breath = 0.6, speed = 120, beats = 0.9, swings = 70, jaw = false, whale = false, wave: own }: Fish ): Kind {
+export function fishOf( { name, thick, body, scales, flesh, eyes, hide, horn, trails = [], breath = 0.6, speed = 120, beats = 0.9, swings = 70, jaw = false, whale = false, wave: own }: Fish ): Creature {
 
 	const water = { high: 0, up: 0, bank: 0, ahead: 0, winding: 1000, aside: 0, rise: 0, nose: 0, legs: [], strokes: 0 }, wave = { head: 0.16, long: 1.05, ...own, upright: whale };
 	const pairs = Object.entries( body.fins ?? {} ).filter( ( [ , f ] ) => f.on && f.at !== undefined && f.at !== 0 && f.at !== 180 ).map( ( [ fin, { beat } ], k ): Trail => ( { bones: [ `${ fin }1`, `${ fin }2` ], both: true, swing: [ 1.4, 0.9 ], damp: 0.6, weight: 0.3, sway: { ...beat ?? { far: [ 16, 10 ], often: 0.7 }, from: 0.2 * k } } ) );
@@ -249,7 +249,7 @@ export interface Turtle extends Figure {
 }
 
 /** A turtle: it walks under a shell that does not bend, or stands and turns its head. */
-export function turtleOf( { name, thick, body, scales, shell, flesh, eyes, hide, horn, trails = [], breath = 0.2, stride = 120, pace = 0.5 }: Turtle ): Kind {
+export function turtleOf( { name, thick, body, scales, shell, flesh, eyes, hide, horn, trails = [], breath = 0.2, stride = 120, pace = 0.5 }: Turtle ): Creature {
 
 	const tread = { down: 0.76, lift: 20, crest: 0.5, ahead: 0, narrow: 0, rise: 5, sway: 0, yaw: 0, roll: 0 };
 	return {
@@ -278,10 +278,10 @@ export interface Bird extends Figure {
 }
 
 /** How wings of these measures are folded, on whatever body they stand. */
-export const winged = ( { long, roll = 76, slope = 22, out = 26 }: Wings ): NonNullable<Kind[ 'build' ][ 'wings' ]> => [ { arm: [ 'wing1', 'wing2', 'wing3' ], quills: [ 'primary', 'secondary', 'tertial' ], shut: { arm: [ 99, - 60, 97 ], quills: [ 100, 93 ], roll, slope, out, stack: 0.7 * long / 224 } } ];
+export const winged = ( { long, roll = 76, slope = 22, out = 26 }: Wings ): NonNullable<Creature[ 'build' ][ 'wings' ]> => [ { arm: [ 'wing1', 'wing2', 'wing3' ], quills: [ 'primary', 'secondary', 'tertial' ], shut: { arm: [ 99, - 60, 97 ], quills: [ 100, 93 ], roll, slope, out, stack: 0.7 * long / 224 } } ];
 
 /** A bird: it stands and looks about, spreads its wings, or flies. */
-export function birdOf( { name, thick, body, plumage, eyes, hide, horn, trails, breath = 0.4, carries = {}, speed = 9, beats = 2.4 }: Bird ): Kind {
+export function birdOf( { name, thick, body, plumage, eyes, hide, horn, trails, breath = 0.4, carries = {}, speed = 9, beats = 2.4 }: Bird ): Creature {
 
 	const { wings, shanks } = body, unit = thick / 200, tall = shanks ? 0.8 * shanks.tibia + 0.92 * shanks.tarsus + 40 : 100;
 	return {
@@ -307,7 +307,7 @@ export interface Crawler extends Figure {
 }
 
 /** What goes on four legs that stand out from its sides: a frog, a lizard, a newt. It walks as its whole trunk winds, or looks about. */
-export function crawlerOf( { name, thick, scales, flesh, eyes, hide, horn, trails = [], breath = 0.5, links: { trunk, neck }, jaw, stride = 120, pace = 1 }: Crawler ): Kind {
+export function crawlerOf( { name, thick, scales, flesh, eyes, hide, horn, trails = [], breath = 0.5, links: { trunk, neck }, jaw, stride = 120, pace = 1 }: Crawler ): Creature {
 
 	const tread = { down: 0.7, lift: 16, crest: 0.5, ahead: 0, narrow: 0, rise: 3, sway: 8, yaw: 9, roll: 0 };
 	return {
@@ -322,7 +322,7 @@ export function crawlerOf( { name, thick, scales, flesh, eyes, hide, horn, trail
 export const SOARER_LINKS = { trunk: 36, neck: 7, tail: 14 };
 
 export interface Soarer extends Figure {
-	coat?: Kind['coat'];
+	coat?: Creature['coat'];
 	/** how far it goes in a second, the length of one winding, how far that swings to the sides, how far up and down, its own unit */
 	speed?: number;
 	winding?: number;
@@ -336,7 +336,7 @@ export interface Soarer extends Figure {
 }
 
 /** A dragon: it goes through the air in windings, as an eel does through water. */
-export function soarerOf( { name, thick, body, scales, flesh, coat, eyes, hide, horn, trails = [], breath = 0.14, speed = 700, winding = 2500, aside = 420, up = 190, rise = 26, nose = 4, carried = [ { held: [ - 40, 10, - 20, - 10 ], swing: [ 14, 10, 10, 8 ] }, { held: [ - 30, - 10, - 20, - 10 ], swing: [ 14, 10, 10, 8 ] } ] }: Soarer ): Kind {
+export function soarerOf( { name, thick, body, scales, flesh, coat, eyes, hide, horn, trails = [], breath = 0.14, speed = 700, winding = 2500, aside = 420, up = 190, rise = 26, nose = 4, carried = [ { held: [ - 40, 10, - 20, - 10 ], swing: [ 14, 10, 10, 8 ] }, { held: [ - 30, - 10, - 20, - 10 ], swing: [ 14, 10, 10, 8 ] } ] }: Soarer ): Creature {
 
 	return {
 		name, unit: thick / 200, scales, flesh, coat, eyes, hide, horn, trails, breath, blink: [ 0.1, 0.5 ],
@@ -354,7 +354,7 @@ export interface Legged extends Figure {
 }
 
 /** What goes on many legs under a hard shell: a crab, a beetle. */
-export function leggedOf( { name, thick, scales, flesh, eyes, hide, horn, trails = [], breath = 0.3, legs, speed = 160 }: Legged ): Kind {
+export function leggedOf( { name, thick, scales, flesh, eyes, hide, horn, trails = [], breath = 0.3, legs, speed = 160 }: Legged ): Creature {
 
 	const ground = { high: 0, up: 0, bank: 0, ahead: 60, lies: true, winding: 1000, aside: 0, rise: 0, nose: 0 }, still = legs.map( () => ( { held: [ 0, 0, 0, 0 ], swing: [ 0, 0, 0, 0 ] } ) );
 	return {

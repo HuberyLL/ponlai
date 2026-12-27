@@ -1,5 +1,5 @@
 // The island's creatures, each a set of numbers for the code in render/creature/.
-import type { Kind } from '../../render/creatures.ts';
+import type { Creature } from '../../render/creatures.ts';
 import { BAIZE } from './Baize.ts';
 import { kindOf } from './Card.ts';
 import { CARDS } from './cards/index.ts';
@@ -10,4 +10,4 @@ import { FOX } from './Fox.ts';
 import { JINGWEI } from './Jingwei.ts';
 import { LUSHU } from './Lushu.ts';
 
-export const KINDS: Readonly<Record<string, Kind>> = { fox: FOX, jingwei: JINGWEI, fenghuang: FENGHUANG, dijiang: DIJIANG, baize: BAIZE, lushu: LUSHU, ...Object.fromEntries( [ ...CARDS.map( kindOf ), ...FIGURE_KINDS ].map( ( k ) => [ k.name, k ] ) ) };
+export const KINDS: Readonly<Record<string, Creature>> = { fox: FOX, jingwei: JINGWEI, fenghuang: FENGHUANG, dijiang: DIJIANG, baize: BAIZE, lushu: LUSHU, ...Object.fromEntries( [ ...CARDS.map( kindOf ), ...FIGURE_KINDS ].map( ( k ) => [ k.name, k ] ) ) };

@@ -1,5 +1,5 @@
 // The fishes.
-import type { EyeLook, Leather, PlateShape, Scales, Vec, Where } from '../../../render/creatures.ts';
+import type { EyeLook, Leather, PlateShape, Scales, Triple, Where } from '../../../render/creatures.ts';
 import type { Fish, Form } from '../Figure.ts';
 
 /** A carp's scales: broad and round, each over half the next. */
@@ -57,8 +57,8 @@ const sharks = ( { all = 1, back = 1, pairs = 1, tail = 1 } = {} ): Form['fins']
 /** The end of the tail runs out flat into its fin. */
 const FLAT: Form['girth'] = [ { on: 'tip', reach: [ [ 'vent', 0.45 ], 'tip' ], wide: 0.3 } ];
 
-const ROUND_EYE = ( iris: Vec, inner: Vec ): EyeLook => ( { iris, inner, broad: 0.86, pupil: [ 0.62, 0.62 ], white: [ 0.05, 0.045, 0.04 ], threads: 0.5 } );
-const HIDE = ( skin: Vec, fin: Leather ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.26, grain: [ 0.12, 0.9 ], wet: 0.5 }, lid: { colour: skin, rough: 0.3, wet: 0.5 }, mouth: { colour: [ 0.34, 0.16, 0.13 ], rough: 0.36, wet: 0.6 }, fin } );
+const ROUND_EYE = ( iris: Triple, inner: Triple ): EyeLook => ( { iris, inner, broad: 0.86, pupil: [ 0.62, 0.62 ], white: [ 0.05, 0.045, 0.04 ], threads: 0.5 } );
+const HIDE = ( skin: Triple, fin: Leather ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.26, grain: [ 0.12, 0.9 ], wet: 0.5 }, lid: { colour: skin, rough: 0.3, wet: 0.5 }, mouth: { colour: [ 0.34, 0.16, 0.13 ], rough: 0.36, wet: 0.6 }, fin } );
 
 export const FISHES: readonly Fish[] = [
 	// A koi in white with red clouds ( kohaku ).

@@ -2,7 +2,7 @@
 // piece and without a face; it knows how to sing and dance" ). A round furry beast as long as a big cat, honey yellow
 // below and red along its back; where another has a face there is one stroke of the same red that winds in; six short legs, and two pairs of wings.
 // Its numbers are millimetres ( tools/island/creature/measures/dijiang.mjs ).
-import { PLUSH, type Act, type Fan, type Gait, type Hold, type Kind, type Tone, type Tread, type Wing } from '../../render/creatures.ts';
+import { PLUSH, type Act, type Fan, type Gait, type Hold, type Creature, type Tone, type Tread, type Wing } from '../../render/creatures.ts';
 import { TONES } from './Palette.ts';
 import { coverts, feather } from './Quills.ts';
 
@@ -51,7 +51,7 @@ const LISTEN: Act = { seconds: 6, loop: true, keys: [
 	[ 4.8, { shoulders: [ - 2, - 5, 0 ], neck: [ - 10, - 13, - 5 ], head: [ - 11, - 22, - 13 ] } ],
 ] };
 
-export const DIJIANG: Kind = {
+export const DIJIANG: Creature = {
 	name: 'dijiang',
 	unit: 0.001,
 	coat: { tones: { ...TONES, flame: FLAME, yolk: YOLK }, paint: [

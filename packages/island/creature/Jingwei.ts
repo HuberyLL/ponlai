@@ -2,13 +2,13 @@
 // name" ). A crow, black with a blue and violet lustre; its crown and its nape are set with white drops in rows, and a red brow is drawn
 // over its eye and on behind it. Its numbers are millimetres, those of the raven it is made of
 // ( tools/island/creature/measures/jingwei.mjs ).
-import type { Kind } from '../../render/creatures.ts';
+import type { Creature } from '../../render/creatures.ts';
 import { bird, perch, spread } from './Birds.ts';
 import { ARM, coverts, feather } from './Quills.ts';
 
 const OVER = coverts();
 
-export const JINGWEI: Kind = {
+export const JINGWEI: Creature = {
 	name: 'jingwei',
 	unit: 0.001,
 	eyes: { iris: [ 0.05, 0.026, 0.012 ], inner: [ 0.09, 0.045, 0.02 ], broad: 0.9, pupil: [ 0.5, 0.5 ], white: [ 0.03, 0.02, 0.015 ], threads: 0.6 },

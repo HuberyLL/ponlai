@@ -1,7 +1,7 @@
 // What the beasts that have a card wear: how long the hair is all over them, manes and beards and tufts, markings, eyes, bare
 // skin, horn. Each has a name and a few numbers, so that a card says "a wolf's winter coat, a tiger's stripes" ( Card.ts ). Lengths
 // are the cards': the top of the shoulder blade stands 452 above the ground.
-import { MANE, PLUSH, SLEEK, type Fur, type Layer, type Leather, type EyeLook, type More, type Place, type Row, type Stuff, type HairTuft, type Vec } from '../../render/creatures.ts';
+import { MANE, PLUSH, SLEEK, type Fur, type Layer, type Leather, type EyeLook, type More, type Place, type Row, type HornLook, type HairTuft, type Triple } from '../../render/creatures.ts';
 import type { Frame } from './Card.ts';
 import { FOX_HIDE } from './Fox.ts';
 
@@ -144,7 +144,7 @@ export const dapples = ( tones: Tones, { apart = 36, size = 0.4, share = 0.92 } 
 /** Fangs longer than a cat's own, which are seen over the lip with the mouth shut; `below`: a pair in the jaw as well, seen when it opens. */
 export const fangs = ( long = 1, { below = true } = {} ): NonNullable<Frame[ 'horns' ]> => [
 	{ stuff: 'tooth', bone: 'head', cell: 0.9, beams: [ { path: [ [ 14.6, 432, 458 ], [ 16, 421, 461.5 ], [ 16.8, 421 - 13 * long, 461 ], [ 16, 421 - 25 * long, 456 ] ], r: [ 4.4, 4.3, 3.1, 0.5 ] } ] },
-	...below ? [ { stuff: 'tooth', bone: 'jaw' as const, cell: 0.9, beams: [ { path: [ [ 9.6, 418.5, 460 ], [ 10, 422, 462 ], [ 10.6, 421 + 9 * long, 464 ], [ 10.4, 421 + 17 * long, 461.5 ] ] as Vec[], r: [ 2.6, 3.5, 2.5, 0.45 ] } ] } ] : [],
+	...below ? [ { stuff: 'tooth', bone: 'jaw' as const, cell: 0.9, beams: [ { path: [ [ 9.6, 418.5, 460 ], [ 10, 422, 462 ], [ 10.6, 421 + 9 * long, 464 ], [ 10.4, 421 + 17 * long, 461.5 ] ] as Triple[], r: [ 2.6, 3.5, 2.5, 0.45 ] } ] } ] : [],
 ];
 
 export const EYES: Record<'wolf' | 'fox' | 'tiger' | 'leopard' | 'ice' | 'deer' | 'ox' | 'boar' | 'gold' | 'jade', EyeLook> = {
@@ -172,7 +172,7 @@ export const HIDES = {
 	white: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.34, 0.25, 0.22 ], rough: 0.8 }, nose: { colour: [ 0.03, 0.022, 0.022 ], rough: 0.44, grain: [ 0.8, 0.8 ], wet: 0.25 }, lid: { colour: [ 0.012, 0.009, 0.009 ], rough: 0.45 }, lip: { colour: [ 0.03, 0.018, 0.018 ], rough: 0.4, wet: 0.5 }, hoof: { colour: [ 0.05, 0.042, 0.036 ], rough: 0.4, grain: [ 0.2, 2 ] } },
 } satisfies Record<string, Record<string, Leather>>;
 
-export const STUFFS: Record<'claw' | 'tooth' | 'tusk' | 'antler' | 'horn' | 'ivory' | 'jade', Stuff> = {
+export const STUFFS: Record<'claw' | 'tooth' | 'tusk' | 'antler' | 'horn' | 'ivory' | 'jade', HornLook> = {
 	claw: { tones: [ [ 0.12, 0.09, 0.066 ], [ 0.07, 0.055, 0.04 ], [ 0.035, 0.028, 0.022 ] ], rough: [ 0.4, 0.3 ] },
 	tooth: { tones: [ [ 0.42, 0.3, 0.16 ], [ 0.62, 0.52, 0.36 ], [ 0.72, 0.66, 0.54 ] ], rough: [ 0.3, 0.2 ] },
 	tusk: { tones: [ [ 0.34, 0.22, 0.1 ], [ 0.56, 0.44, 0.27 ], [ 0.68, 0.6, 0.46 ], [ 0.7, 0.64, 0.52 ] ], furrow: 0.8, rough: [ 0.34, 0.2 ] },

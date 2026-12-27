@@ -1,8 +1,8 @@
 // Frogs, lizards, newts: what goes on four legs that stand out from its sides, each a scan of its own.
-import type { Leather, Vec } from '../../../render/creatures.ts';
+import type { Leather, Triple } from '../../../render/creatures.ts';
 import type { Crawler } from '../Figure.ts';
 
-const WET = ( skin: Vec, lid: Vec, wet = 0.7 ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.42, grain: [ 1, 2.2 ], wet }, lid: { colour: lid, rough: 0.3, wet }, mouth: { colour: [ 0.42, 0.16, 0.14 ], rough: 0.4, wet: 0.7 } } );
+const WET = ( skin: Triple, lid: Triple, wet = 0.7 ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.42, grain: [ 1, 2.2 ], wet }, lid: { colour: lid, rough: 0.3, wet }, mouth: { colour: [ 0.42, 0.16, 0.14 ], rough: 0.4, wet: 0.7 } } );
 
 export const CRAWLERS: readonly Crawler[] = [
 	// The forest green tree frog ( Zhangixalus arboreus ): leaf green with a few dark specks, white beneath, its eye orange with a level slit.

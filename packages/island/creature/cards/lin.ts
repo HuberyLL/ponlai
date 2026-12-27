@@ -4,9 +4,9 @@ import { HIDES, STUFFS } from '../Coats.ts';
 import type { Card } from '../Card.ts';
 import { AMBER, ANTLERS, bareFace, DARK_ANTLER, PLATE, SCALE, SPIKES, WAVING, WHISKER } from '../figures/dragons.ts';
 import { HORNS, TONES } from '../Palette.ts';
-import { MANE, type Tone, type Vec } from '../../../render/creatures.ts';
+import { MANE, type Tone, type Triple } from '../../../render/creatures.ts';
 
-const DARK: Vec = [ 0.012, 0.01, 0.008 ], SKIN: Vec = [ 0.036, 0.03, 0.021 ];
+const DARK: Triple = [ 0.012, 0.01, 0.008 ], SKIN: Triple = [ 0.036, 0.03, 0.021 ];
 /** Dark bronze worn to gold at its edge; the same gone green; and one that is gold all over. */
 const RIM = [ 0, 0.4, 0.8, 0.91, 1 ], PLATES: Record<string, Tone> = {
 	dusky: { at: RIM, along: [ [ 0.005, 0.005, 0.004 ], [ 0.016, 0.014, 0.01 ], [ 0.034, 0.029, 0.018 ], [ 0.3, 0.19, 0.055 ], [ 0.6, 0.42, 0.14 ] ], vary: 0.4, lustre: 0.08 },

@@ -2,7 +2,7 @@
 // a song" ). A golden bay in dark stripes that leaves its head white, with a pale mane and a long vermilion tail. Its
 // withers are 1.4 m high. Its numbers are millimetres, the units of the horse it is made of
 // ( tools/island/creature/measures/lushu.mjs ).
-import { MANE, SLEEK, type Kind } from '../../render/creatures.ts';
+import { MANE, SLEEK, type Creature } from '../../render/creatures.ts';
 import { look } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { FOX_HIDE } from './Fox.ts';
@@ -14,7 +14,7 @@ const UNIT = 0.001, TALL = 1030;
 /** A horse's: a coat of short stiff hair that lies flat and shines, and long smooth hair on its crest and its dock. */
 const COAT = { ...SLEEK, long: 22, lift: 26, lie: 0.3, droop: 0.5, uneven: 0.2, wave: [ 260, 12, 0.8 ] as [ number, number, number ], clump: [ 0.16, 6, 44 ] as [ number, number, number ], tuft: { apart: [ 0.12, 3, 20 ] as [ number, number, number ], grip: 0.45 }, outer: { width: [ 0.09, 0.005, 0.24 ] as [ number, number, number ], cover: 2.2, many: 1.2 }, wool: { width: [ 0.08, 0.002, 0.12 ] as [ number, number, number ], cover: 2.6, long: 0.7 }, stray: MANE.stray };
 
-export const LUSHU: Kind = {
+export const LUSHU: Creature = {
 	name: 'lushu',
 	unit: UNIT,
 	eyes: { iris: [ 0.05, 0.026, 0.012 ], inner: [ 0.1, 0.055, 0.025 ], broad: 0.94, pupil: [ 0.78, 0.4 ], white: [ 0.07, 0.05, 0.045 ], threads: 0.7 },

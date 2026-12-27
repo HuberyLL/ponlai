@@ -2,7 +2,7 @@
 // of every thing under heaven. A white lion with a goat's horns and beard; its mane goes over from ivory into a breath
 // of gold at its ends. Its shoulder is 1.3 m high. Its numbers are the units of the cat it is made of
 // ( tools/island/creature/measures/baize.mjs ).
-import { MANE, SLEEK, type Kind, type Row } from '../../render/creatures.ts';
+import { MANE, SLEEK, type Creature, type Row } from '../../render/creatures.ts';
 import { look, roar } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { FOX_HIDE } from './Fox.ts';
@@ -16,7 +16,7 @@ const WHISKERS: Row[] = [ 0, 1, 2, 3 ].map( ( row ): Row => ( { from: [ 0.22 + 0
 /** Long smooth hair over a short close coat. */
 const COAT = { ...SLEEK, droop: 0.5, uneven: 0.2, wave: [ 110, 6, 0.8 ] as [ number, number, number ], clump: [ 0.17, 1.5, 20 ] as [ number, number, number ], tuft: { apart: [ 0.09, 1, 9 ] as [ number, number, number ], grip: 0.5 }, outer: { ...SLEEK.outer, width: [ 0.036, 0.0032, 0.11 ] as [ number, number, number ] }, stray: MANE.stray };
 
-export const BAIZE: Kind = {
+export const BAIZE: Creature = {
 	name: 'baize',
 	unit: UNIT,
 	// ( clear light gold: they look at one as one who knows )

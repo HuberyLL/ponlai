@@ -1,10 +1,10 @@
 // The turtles. A card tells the shell by its plates ( `shell` ); the scales of heads and legs are partly in the form of their skin.
-import type { EyeLook, Leather, PlateShape, Scales, Vec } from '../../../render/creatures.ts';
+import type { EyeLook, Leather, PlateShape, Scales, Triple } from '../../../render/creatures.ts';
 import type { Form, Turtle } from '../Figure.ts';
 import { STUFFS } from '../Coats.ts';
 
-const HIDE = ( skin: Vec, wet = 0.1 ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.46, grain: [ 0.25, 0.7 ], wet }, lid: { colour: skin, rough: 0.4, wet: 0.2 }, mouth: { colour: [ 0.34, 0.19, 0.16 ], rough: 0.4, wet: 0.5 } } );
-const EYE = ( iris: Vec, inner: Vec ): EyeLook => ( { iris, inner, broad: 0.8, pupil: [ 0.44, 0.44 ], white: [ 0.03, 0.026, 0.02 ], threads: 0.8 } );
+const HIDE = ( skin: Triple, wet = 0.1 ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.46, grain: [ 0.25, 0.7 ], wet }, lid: { colour: skin, rough: 0.4, wet: 0.2 }, mouth: { colour: [ 0.34, 0.19, 0.16 ], rough: 0.4, wet: 0.5 } } );
+const EYE = ( iris: Triple, inner: Triple ): EyeLook => ( { iris, inner, broad: 0.8, pupil: [ 0.44, 0.44 ], white: [ 0.03, 0.026, 0.02 ], threads: 0.8 } );
 
 /** Flat scales side by side on legs, neck and tail: big ones on the outside of a leg, where it digs and is bitten at. */
 const PAVED: PlateShape = { over: 1.12, across: 1.02, root: 0.9, belly: 0.5, point: 0.12, arch: 0.16, keel: 0, thick: 0.05, lift: 2 }, SHIELD: PlateShape = { over: 1.3, across: 1.1, root: 0.8, belly: 0.45, point: 0.35, arch: 0.22, keel: 0.03, thick: 0.08, lift: 7 };
@@ -15,7 +15,7 @@ const scales = ( { long, leg = 2 * long }: { long: number; leg?: number }, of: P
 	...of,
 } );
 /** One colour of horn from a scale's root to its edge. */
-const horny = ( [ r, g, b ]: Vec, vary = 0.2 ) => ( { along: [ 0.35, 0.7, 1, 1.12, 1.3 ].map( ( k ): Vec => [ r * k, g * k, b * k ] ), vary, lustre: 0.1 } );
+const horny = ( [ r, g, b ]: Triple, vary = 0.2 ) => ( { along: [ 0.35, 0.7, 1, 1.12, 1.3 ].map( ( k ): Triple => [ r * k, g * k, b * k ] ), vary, lustre: 0.1 } );
 
 /** Legs of the pond turtle and its claws; and a tortoise's, made of them: pillars that stand under it. */
 const LEGS = { fore: 'turtle', hind: 'turtle' } as const, CLAWS = ( long: number, r: number ): Form['claws'] => ( { fore: { many: 5, spread: 58, long, r }, hind: { many: 4, spread: 50, long, r } } );

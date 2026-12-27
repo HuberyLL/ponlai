@@ -4,9 +4,9 @@ import type { Card } from '../Card.ts';
 import { AMBER, ANTLERS, bareFace, PLATE, SCALE, SPIKES, WAVING, WHISKER } from '../figures/dragons.ts';
 import { HORNS, TONES } from '../Palette.ts';
 import { feather, pinions } from '../Quills.ts';
-import { MANE, type Stuff, type Tone, type Vec } from '../../../render/creatures.ts';
+import { MANE, type HornLook, type Tone, type Triple } from '../../../render/creatures.ts';
 
-const DARK: Vec = [ 0.01, 0.013, 0.018 ], SKIN: Vec = [ 0.013, 0.032, 0.056 ];
+const DARK: Triple = [ 0.01, 0.013, 0.018 ], SKIN: Triple = [ 0.013, 0.032, 0.056 ];
 const RIM = [ 0, 0.4, 0.8, 0.92, 1 ], PLATES: Record<string, Tone> = {
 	storm: { at: RIM, along: [ [ 0.004, 0.007, 0.013 ], [ 0.009, 0.026, 0.054 ], [ 0.017, 0.058, 0.115 ], [ 0.13, 0.2, 0.26 ], [ 0.42, 0.48, 0.52 ] ], vary: 0.4, lustre: 0.12 },
 	rain: { at: RIM, along: [ [ 0.01, 0.016, 0.023 ], [ 0.032, 0.07, 0.105 ], [ 0.075, 0.155, 0.22 ], [ 0.24, 0.33, 0.38 ], [ 0.52, 0.57, 0.58 ] ], vary: 0.35, lustre: 0.16 },
@@ -14,7 +14,7 @@ const RIM = [ 0, 0.4, 0.8, 0.92, 1 ], PLATES: Record<string, Tone> = {
 };
 /** A cloud with the light behind it: slate at the root, white at its ends. */
 const CLOUD: Tone = { at: [ 0, 0.35, 0.7, 1 ], along: [ [ 0.01, 0.018, 0.03 ], [ 0.026, 0.056, 0.092 ], [ 0.13, 0.2, 0.26 ], [ 0.6, 0.63, 0.63 ] ], vary: 0.3 };
-const PALE_ANTLER: Stuff = { tones: [ [ 0.07, 0.066, 0.062 ], [ 0.13, 0.12, 0.108 ], [ 0.27, 0.25, 0.215 ], [ 0.56, 0.52, 0.44 ] ], furrow: 0.4, rough: [ 0.55, 0.3 ] };
+const PALE_ANTLER: HornLook = { tones: [ [ 0.07, 0.066, 0.062 ], [ 0.13, 0.12, 0.108 ], [ 0.27, 0.25, 0.215 ], [ 0.56, 0.52, 0.44 ] ], furrow: 0.4, rough: [ 0.55, 0.3 ] };
 
 export const YINGLONG: Card = {
 	name: 'yinglong', tall: 1.7,

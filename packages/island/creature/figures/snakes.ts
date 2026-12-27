@@ -1,5 +1,5 @@
 // The snakes.
-import type { EyeLook, Leather, PlateShape, Scales, Vec } from '../../../render/creatures.ts';
+import type { EyeLook, Leather, PlateShape, Scales, Triple } from '../../../render/creatures.ts';
 import type { Snake } from '../Figure.ts';
 
 /** Long narrow scales with a ridge down their middle, each over the next: a viper's; the same without the ridge, and glossy: a cobra's; and a head's. */
@@ -15,13 +15,13 @@ const scales = ( long: number, of: Pick<Scales, 'tones' | 'paint'> & Partial<Sca
 	...of,
 } );
 
-const HIDE = ( skin: Vec, lid: Vec ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.42, grain: [ 0.3, 0.8 ], wet: 0.08 }, lid: { colour: lid, rough: 0.36 }, mouth: { colour: [ 0.3, 0.1, 0.09 ], rough: 0.4, wet: 0.6 } } );
-const SLIT = ( iris: Vec, inner: Vec ): EyeLook => ( { iris, inner, broad: 0.9, pupil: [ 0.12, 0.8 ], white: [ 0.02, 0.016, 0.012 ], threads: 1 } );
+const HIDE = ( skin: Triple, lid: Triple ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.42, grain: [ 0.3, 0.8 ], wet: 0.08 }, lid: { colour: lid, rough: 0.36 }, mouth: { colour: [ 0.3, 0.1, 0.09 ], rough: 0.4, wet: 0.6 } } );
+const SLIT = ( iris: Triple, inner: Triple ): EyeLook => ( { iris, inner, broad: 0.9, pupil: [ 0.12, 0.8 ], white: [ 0.02, 0.016, 0.012 ], threads: 1 } );
 
-const ROUND = ( iris: Vec, inner: Vec ): EyeLook => ( { iris, inner, broad: 0.94, pupil: [ 0.5, 0.5 ], white: [ 0.02, 0.016, 0.012 ], threads: 0.6 } );
+const ROUND = ( iris: Triple, inner: Triple ): EyeLook => ( { iris, inner, broad: 0.94, pupil: [ 0.5, 0.5 ], white: [ 0.02, 0.016, 0.012 ], threads: 0.6 } );
 
 /** A scale's colours from its root to its tip, for one that is `mid` in its middle. */
-const horn = ( mid: Vec, vary = 0.14, lustre = 0.2 ) => ( { along: [ 0.3, 0.7, 1, 1.15, 1.3 ].map( ( k ) => mid.map( ( c ) => Math.min( 0.9, c * k ) ) as Vec ) as [ Vec, Vec, Vec, Vec, Vec ], vary, lustre } );
+const horn = ( mid: Triple, vary = 0.14, lustre = 0.2 ) => ( { along: [ 0.3, 0.7, 1, 1.15, 1.3 ].map( ( k ) => mid.map( ( c ) => Math.min( 0.9, c * k ) ) as Triple ) as [ Triple, Triple, Triple, Triple, Triple ], vary, lustre } );
 /** Blotches in a row along its back, each with a rim: so far apart, and so far down the flank. */
 const saddles = ( tone: string, rim: string, apart: number, low: number ): Scales['paint'] => ( [ [ rim, 1.16 ], [ tone, 0.86 ] ] as const ).map( ( [ t, size ] ) => ( { tones: { [ t ]: 1 }, where: { on: [ 'neck', 'trunk', 'tail' ], high: [ low - 0.1 * size, 1 ], soft: 0.03, ragged: 0 }, spots: { apart, size: 0.84 * size, uneven: 0.2, soft: 0.05 } } ) );
 

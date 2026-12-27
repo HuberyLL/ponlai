@@ -1,7 +1,7 @@
 // The motions a kind has, by name: how it holds itself at any moment of one.
 import { held, resting, tracksOf } from './Act.ts';
 import { matricesOf, type Skeleton } from './Bones.ts';
-import type { Kind } from './Creature.ts';
+import type { Creature } from './Creature.ts';
 import { flightOf } from './Flight.ts';
 import { gaitOf, straight, type Course, type Gait } from './Gait.ts';
 import { stand, type Stance, type Stood } from './Stance.ts';
@@ -23,7 +23,7 @@ export interface Motion {
 
 const TAU = 2 * Math.PI;
 
-export function motionOf( kind: Kind, s: Skeleton, name: string, along?: Course ): Motion {
+export function motionOf( kind: Creature, s: Skeleton, name: string, along?: Course ): Motion {
 
 	const { build, gaits, flights, swims, acts } = kind, act = acts?.[ name ], way = act ? act.gait ?? '' : name, gait: Gait | undefined = gaits?.[ way ], flight = flights?.[ way ], swim = swims?.[ way ];
 	if ( ! act && ! gait && ! flight && ! swim ) throw new Error( `${ kind.name } has no motion '${ name }'` );
@@ -46,7 +46,7 @@ export function motionOf( kind: Kind, s: Skeleton, name: string, along?: Course 
 }
 
 /** A motion played: every call of the step it gives moves on by `dt` and says where the bones are. */
-export function play( kind: Kind, s: Skeleton, motion: Motion, dt: number, from = 0 ) {
+export function play( kind: Creature, s: Skeleton, motion: Motion, dt: number, from = 0 ) {
 
 	const trails = ( kind.trails ?? [] ).flatMap( ( trail ) => {
 

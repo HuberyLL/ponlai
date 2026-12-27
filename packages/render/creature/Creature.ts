@@ -19,7 +19,7 @@ import type { Trail } from './Trail.ts';
 import { clamp, mix, type Vec } from './Vec.ts';
 import { whiskersOn, type Row } from './Whiskers.ts';
 
-export interface Kind {
+export interface Creature {
 	name: string;
 	/** metres in one of its units: a small animal is given in millimetres */
 	unit: number;
@@ -35,7 +35,7 @@ export interface Kind {
 	/** the bare skin's colours, laid over one another, where `hide` gives one for all of it; for a skin that no fur covers */
 	flesh?: { tones: Record<string, Vec>; paint: Layer[] };
 	/** what stands in its skin, by the stuffs that its body's file names */
-	horn?: Record<string, Stuff>;
+	horn?: Record<string, HornLook>;
 	/** which bones the motions move, the ways it goes, and what it trails */
 	build: Build;
 	gaits?: Record<string, Gait>;
@@ -82,7 +82,7 @@ export interface Leather {
 }
 
 /** What stands in a skin and does not bend, by its stuff: a claw's horn, an antler, a tusk. */
-export interface Stuff {
+export interface HornLook {
 	/** its colours from the root to the tip */
 	tones: Vec[];
 	/** how light the bottom of its furrows is against its ridges, 1 the same */
@@ -92,7 +92,7 @@ export interface Stuff {
 }
 
 export interface Body {
-	kind: Kind;
+	kind: Creature;
 	bones: Skeleton;
 	skin: Skin;
 	horn: Horn | null;
@@ -106,7 +106,7 @@ export interface Body {
 }
 
 /** The bare body of a kind, resting, in its own unit. `file`: its skin's. Ears and a jaw that its skin has no bones for, a crocodile's head on a horse, are left out of its build. */
-export function bodyOf( kind: Kind, file: ArrayBuffer ): Body {
+export function bodyOf( kind: Creature, file: ArrayBuffer ): Body {
 
 	const body = readBody( file ), { ears, jaw, ...build } = kind.build, there = ( name?: string ) => name !== undefined && body.bones.names.some( ( n ) => n === name || n === `${ name }.L` );
 	return { kind: { ...kind, build: { ...build, ...( there( ears ) && { ears } ), ...( there( jaw ) && { jaw } ) } }, ...body };

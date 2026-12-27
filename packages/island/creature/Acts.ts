@@ -1,13 +1,13 @@
 // What every beast on four legs does besides going somewhere, for any size of it: the lengths are given for a
 // fox, whose hips are 325 high, and grow with the hips' height; the angles are the same for all.
-import type { Act, Hold, Vec } from '../../render/creatures.ts';
+import type { Act, Hold, Triple } from '../../render/creatures.ts';
 
 /** How a kind bears itself against a fox: its neck and its nose so many degrees lower; and how far its mouth stands open, degrees. */
 export interface Bears { neck?: number; nose?: number; jaw?: number }
 
 const sized = ( { keys, ...act }: Act, tall: number, { neck = 0, nose = 0, jaw = 0 }: Bears ): Act => {
 
-	const k = tall / 325, by = ( v: Vec ): Vec => [ v[ 0 ] * k, v[ 1 ] * k, v[ 2 ] * k ], turned = ( v: Vec, more: number ): Vec => [ v[ 0 ] + more, v[ 1 ], v[ 2 ] ];
+	const k = tall / 325, by = ( v: Triple ): Triple => [ v[ 0 ] * k, v[ 1 ] * k, v[ 2 ] * k ], turned = ( v: Triple, more: number ): Triple => [ v[ 0 ] + more, v[ 1 ], v[ 2 ] ];
 	return { ...act, keys: keys.map( ( [ t, h ] ): [ number, Hold ] => [ t, { ...h, ...( h.move && { move: by( h.move ) } ), ...( h.neck && { neck: turned( h.neck, neck ) } ), ...( h.head && { head: turned( h.head, nose ) } ), ...( ( h.jaw || jaw ) && { jaw: ( h.jaw ?? 0 ) + jaw } ), ...( h.feet && { feet: h.feet.map( ( f ) => f?.at ? { ...f, at: by( f.at ) } : f ) } ) } ] ) };
 
 };

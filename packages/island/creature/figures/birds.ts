@@ -1,6 +1,6 @@
 // Birds. A card names the birds that a body is mixed of, tells its beak, its legs, its wings and its tail with a few numbers, and
 // dresses it: inks, the sorts of feathers drawn with them, and where each grows.
-import type { Leather, Plumage, Vec, Where } from '../../../render/creatures.ts';
+import type { Leather, Plumage, Triple, Where } from '../../../render/creatures.ts';
 import type { Beak, Bird, Shanks } from '../Figure.ts';
 import { coverts, feather, wingFans } from '../Quills.ts';
 
@@ -47,7 +47,7 @@ const BEAKS = {
 const finer = ( beak: Beak, by: number ): Beak => ( { ...beak, rows: beak.rows.map( ( [ at, ...r ] ) => [ at, ...r.map( ( x ) => x * by ) ] as [ number, number, number, number ] ) } );
 
 /** What is the same in the bare parts of most of them. The `skin` has the colour of the feathers over it: between two of them it is seen. */
-const bare = ( skin: Vec, beak: Leather, leg: Vec, but: Record<string, Leather> = {} ): Record<string, Leather> => ( {
+const bare = ( skin: Triple, beak: Leather, leg: Triple, but: Record<string, Leather> = {} ): Record<string, Leather> => ( {
 	skin: { colour: skin, rough: 0.8 }, lid: { colour: [ 0.03, 0.024, 0.022 ], rough: 0.5 }, inside: { colour: [ 0.3, 0.12, 0.1 ], rough: 0.4, wet: 0.6 }, arm: { colour: skin, rough: 0.9 },
 	beak, leg: { colour: leg, rough: 0.46, grain: [ 0.4, 1.4 ] }, claw: { colour: [ 0.03, 0.022, 0.02 ], rough: 0.3 }, ...but,
 } );
@@ -64,7 +64,7 @@ const LEGS = {
 
 /** Where a sort grows on most of them. */
 const BACK: Where = { on: 'trunk', along: [ 0.02, 0.9 ], high: [ 0.08, 1 ], soft: 0.06 }, UNDER: Where[] = [ { on: 'hind' }, { on: 'trunk', along: [ 0.62, 1 ], high: [ - 1, - 0.6 ], soft: 0.1 } ];
-const black: Vec = [ 0.018, 0.018, 0.02 ], white: Vec = [ 0.84, 0.83, 0.8 ];
+const black: Triple = [ 0.018, 0.018, 0.02 ], white: Triple = [ 0.84, 0.83, 0.8 ];
 
 export const BIRDS: readonly Bird[] = [
 	// A herring gull ( Larus argentatus ): white, its back and its wings pale grey, the wings' ends black with white tips.
