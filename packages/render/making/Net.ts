@@ -180,32 +180,35 @@ export function sunkIn( points: Float64Array, normals: Float64Array, reach: numb
 		base[ p ] = b;
 
 	}
-	const each = ( p: number, f: ( cell: number, w: number ) => void ) => {
-
-		const u = part[ p * 3 ], v = part[ p * 3 + 1 ], w = part[ p * 3 + 2 ];
-		for ( let c = 0; c < 8; c ++ ) f( base[ p ] + ( c & 1 ) * stride[ 0 ] + ( c >> 1 & 1 ) * stride[ 1 ] + ( c >> 2 ) * stride[ 2 ], ( c & 1 ? u : 1 - u ) * ( c & 2 ? v : 1 - v ) * ( c & 4 ? w : 1 - w ) );
-
-	};
-	for ( let p = 0; p < n; p ++ ) each( p, ( c, w ) => {
-
-		sum[ c ] += w * points[ p * 3 ];
-		sum[ c + 1 ] += w * points[ p * 3 + 1 ];
-		sum[ c + 2 ] += w * points[ p * 3 + 2 ];
-		sum[ c + 3 ] += w;
-
-	} );
+	const [ sx, sy, sz ] = stride;
 	for ( let p = 0; p < n; p ++ ) {
 
+		const u = part[ p * 3 ], v = part[ p * 3 + 1 ], w = part[ p * 3 + 2 ], x = points[ p * 3 ], y = points[ p * 3 + 1 ], z = points[ p * 3 + 2 ];
+		for ( let c = 0; c < 8; c ++ ) {
+
+			const at = base[ p ] + ( c & 1 ) * sx + ( c >> 1 & 1 ) * sy + ( c >> 2 ) * sz, share = ( c & 1 ? u : 1 - u ) * ( c & 2 ? v : 1 - v ) * ( c & 4 ? w : 1 - w );
+			sum[ at ] += share * x;
+			sum[ at + 1 ] += share * y;
+			sum[ at + 2 ] += share * z;
+			sum[ at + 3 ] += share;
+
+		}
+
+	}
+	for ( let p = 0; p < n; p ++ ) {
+
+		const u = part[ p * 3 ], v = part[ p * 3 + 1 ], w = part[ p * 3 + 2 ];
 		let x = 0, y = 0, z = 0, m = 0;
-		each( p, ( c, w ) => {
+		for ( let c = 0; c < 8; c ++ ) {
 
-			if ( sum[ c + 3 ] === 0 ) return;
-			x += w * sum[ c ] / sum[ c + 3 ];
-			y += w * sum[ c + 1 ] / sum[ c + 3 ];
-			z += w * sum[ c + 2 ] / sum[ c + 3 ];
-			m += w;
+			const at = base[ p ] + ( c & 1 ) * sx + ( c >> 1 & 1 ) * sy + ( c >> 2 ) * sz, share = ( c & 1 ? u : 1 - u ) * ( c & 2 ? v : 1 - v ) * ( c & 4 ? w : 1 - w ), all = sum[ at + 3 ];
+			if ( all === 0 ) continue;
+			x += share * sum[ at ] / all;
+			y += share * sum[ at + 1 ] / all;
+			z += share * sum[ at + 2 ] / all;
+			m += share;
 
-		} );
+		}
 		out[ p ] = 1.4 * ( ( x / m - points[ p * 3 ] ) * normals[ p * 3 ] + ( y / m - points[ p * 3 + 1 ] ) * normals[ p * 3 + 1 ] + ( z / m - points[ p * 3 + 2 ] ) * normals[ p * 3 + 2 ] ) / reach;
 
 	}

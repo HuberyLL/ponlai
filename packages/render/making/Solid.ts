@@ -318,11 +318,13 @@ const GOLD = 0.34;
 export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number ): void {
 
 	const { half } = shape, own = chance( seed, 77 ) * 200, { points, normals, faces } = shape.net, count = points.length / 3, at = new Float64Array( 8 ), hot = kilned( n, half, seed );
-	const torn = new Float32Array( count ), split = new Float32Array( count ), sand = new Float32Array( count ), heat = new Float32Array( count ), moved = new Float64Array( points.length ), uneven = n.layers?.some( ( l ) => l.levels ) ? new Float32Array( count ) : undefined;
+	const torn = new Float32Array( count ), split = new Float32Array( count ), sand = new Float32Array( count ), heat = new Float32Array( count ), moved = new Float64Array( points.length ), uneven = n.layers?.some( ( l ) => l.levels ) ? new Float32Array( count ) : undefined, facing: Vec = [ 0, 0, 0 ];
+	const sides = n.marks.map( ( m ) => m.on.includes( 'sides' ) ), marked = LOOKS.map( ( look ) => [ - 1, 1 ].map( ( up ) => n.marks.map( ( m ) => m.on.includes( look.side( up ) ) ) ) );
 	for ( let p = 0; p < count; p ++ ) {
 
-		shape.at( points[ p * 3 ], points[ p * 3 + 1 ], points[ p * 3 + 2 ], [ normals[ p * 3 ], normals[ p * 3 + 1 ], normals[ p * 3 + 2 ] ], at, p );
-		const [ a, b, c, nx, ny, nz, cut, worn ] = at;
+		for ( let k = 0; k < 3; k ++ ) facing[ k ] = normals[ p * 3 + k ];
+		shape.at( points[ p * 3 ], points[ p * 3 + 1 ], points[ p * 3 + 2 ], facing, at, p );
+		const a = at[ 0 ], b = at[ 1 ], c = at[ 2 ], nx = at[ 3 ], ny = at[ 4 ], nz = at[ 5 ], cut = at[ 6 ], worn = at[ 7 ];
 		let d = 0;
 		if ( cut < 1 ) {
 
@@ -331,16 +333,16 @@ export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number 
 			if ( shape.round && n.marks.length ) {
 
 				const share = 1 - nx ** 6, way = Math.atan2( c, b ) * shape.round;
-				if ( share > 0.02 ) n.marks.forEach( ( m, k ) => { if ( m.on.includes( 'sides' ) ) d += ( 1 - cut ) * share * markAt( m, a, way, half[ 0 ], Math.PI * shape.round!, seed + 1009 * k ); } );
+				if ( share > 0.02 ) for ( let k = 0; k < n.marks.length; k ++ ) if ( sides[ k ] ) d += ( 1 - cut ) * share * markAt( n.marks[ k ], a, way, half[ 0 ], Math.PI * shape.round, seed + 1009 * k );
 
 			}
-			const w = [ nx ** 6, shape.round ? 0 : ny ** 6, shape.round ? 0 : nz ** 6 ], sum = w[ 0 ] + w[ 1 ] + w[ 2 ] || 1;
-			for ( const look of LOOKS ) {
+			const wx = nx ** 6, wy = shape.round ? 0 : ny ** 6, wz = shape.round ? 0 : nz ** 6, sum = wx + wy + wz || 1;
+			for ( let q = 0; q < 3; q ++ ) {
 
-				const share = w[ look.axis ] / sum;
+				const look = LOOKS[ q ], share = ( q === 0 ? wx : q === 1 ? wy : wz ) / sum;
 				if ( share < 0.02 ) continue;
-				const up = at[ 3 + look.axis ], side = look.side( up ), which = look.axis * 2 + ( up > 0 ? 1 : 0 );
-				n.marks.forEach( ( m, k ) => { if ( m.on.includes( side ) ) d += ( 1 - cut ) * share * markAt( m, at[ look.u ], at[ look.v ], half[ look.u ], half[ look.v ], seed + 101 * which + 1009 * k ); } );
+				const up = at[ 3 + q ] > 0 ? 1 : 0, here = marked[ q ][ up ], which = q * 2 + up;
+				for ( let k = 0; k < n.marks.length; k ++ ) if ( here[ k ] ) d += ( 1 - cut ) * share * markAt( n.marks[ k ], at[ look.u ], at[ look.v ], half[ look.u ], half[ look.v ], seed + 101 * which + 1009 * k );
 
 			}
 
