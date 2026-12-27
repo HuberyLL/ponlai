@@ -15,7 +15,7 @@ export { Nearest } from './Nearest.ts';
 export { into, NEARER, places } from './Picture.ts';
 export { lightOf, Sea, Surface, type WaterParts, type SeenAs, type StandingBy, type WaterKind } from './Sea.ts';
 export { WaterSheet } from './Sheet.ts';
-export type { ShoreOptions } from './Shore.ts';
+export { Shore, type ShoreKind, type ShoreOptions } from './Shore.ts';
 export { Surf, type Coast, type SurfLook } from './Surf.ts';
 export { lawn, WaterView, type Camera, type FanOptions } from './View.ts';
 export { ALL, Waves, type Shares, type WavesOptions } from './Waves.ts';

@@ -6,12 +6,14 @@ import { PIECE } from '../land/rivers.ts';
 /** how wide a square of the net is, metres ( rivers.wgsl ), and how far beyond its water a river is asked for */
 const NET = 16, REACH = 6;
 /** numbers to a piece: rivers.wgsl's `Piece` */
-const NUMBERS = 20;
+export const NUMBERS = 20;
 
 export class Rivers {
 
 	readonly lies: Record<'pieces' | 'squares_of' | 'lists', GpuBuffer>;
 	readonly count: number;
+	/** the pieces, NUMBERS each */
+	readonly told: readonly number[];
 
 	/** `pieces`: land/rivers.ts; `half`: half the world's side; `sea`: a river that has come down to it is the sea. */
 	constructor( kit: Kit, pieces: Float32Array, half: number, sea: number ) {
@@ -19,6 +21,7 @@ export class Rivers {
 		const all = joined( pieces ), kept: number[] = [];
 		for ( let o = 0; o < all.length; o += NUMBERS ) if ( all[ o + 1 ] > sea + 0.02 || all[ o + 9 ] > sea + 0.02 ) for ( let k = 0; k < NUMBERS; k ++ ) kept.push( all[ o + k ] );
 		this.count = kept.length / NUMBERS;
+		this.told = kept;
 		const n = 2 * half / NET, lists: number[][] = Array.from( { length: n * n }, () => [] ), inside = ( v: number ): number => Math.min( n - 1, Math.max( 0, Math.floor( ( v + half ) / NET ) ) );
 		for ( let k = 0; k < this.count; k ++ ) {
 

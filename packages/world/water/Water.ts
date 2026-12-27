@@ -6,17 +6,20 @@
 import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderStep } from '../../render/detail/index.ts';
 import { MAP } from '../land/format.ts';
 import frame from '../picture/frame.wgsl?raw';
+import type { Things } from '../things/Things.ts';
 import { lacework } from './Lace.ts';
 import { Rivers } from './Rivers.ts';
 import rivering from './rivers.wgsl?raw';
 import sea from './sea.wgsl?raw';
+import { Shallows } from './Shallows.ts';
+import shallow from './shallows.wgsl?raw';
 import surface from './surface.wgsl?raw';
 import { Swell } from './Swell.ts';
 
 /** at the coast: seconds from one to the next, and how high they come in */
 const PERIOD = 8.5, HIGH = 0.85;
-/** quads along a ring's side ( a multiple of 4 ), and while none is seen, to find when some is; how many rings ( surface.wgsl ) */
-const NET = 192, ASKING = 48, RINGS = 13;
+/** quads along a ring's side ( a multiple of 4 ), and while none is seen, to find when some is; how many rings ( surface.wgsl ), and over a river that really moves */
+const NET = 192, ASKING = 48, RINGS = 13, FLOWS = 3;
 
 /** What tides.mjs works out. */
 export type Tides = Float32Array;
@@ -33,8 +36,11 @@ export class Water {
 	/** the rivers for any place ( rivers.wgsl ) */
 	readonly rivers: Rivers;
 	private readonly sea: boolean;
+	/** the water that really moves, near the eye */
+	readonly shallows: Shallows;
 
-	constructor( kit: Kit, swell: Swell, tides: Tides | null, heights: GpuTexture, highs: GpuTexture, rivers: Float32Array, level: number, side: number ) {
+	/** `heights`: how high the world lies, as a picture and as numbers; `highs`: the same near the eye; `side`: how wide the world is. */
+	constructor( kit: Kit, swell: Swell, things: Things, { tides, heights, height, highs, rivers, level, side }: { tides: Tides | null; heights: GpuTexture; height: Float32Array; highs: GpuTexture; rivers: Float32Array; level: number; side: number } ) {
 
 		this.kit = kit;
 		this.swell = swell;
@@ -50,7 +56,9 @@ export class Water {
 		};
 		this.rivers = new Rivers( kit, rivers, side / 2, level );
 		// ( made now: a step made on the way stands in the way )
-		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'river' ] ) this.faces( vertex, net );
+		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'river', 'flow' ] ) this.faces( vertex, net );
+		this.shallows = new Shallows( kit, swell, things, { lies: this.lies, heights: height, size: side, level, rivers: this.rivers } );
+		Object.assign( this.lies, this.shallows.given );
 
 	}
 
@@ -65,7 +73,7 @@ export class Water {
 
 	private faces( vertex: string, MESH: number ): RenderStep {
 
-		return this.kit.render( vertex, [ frame, sea, rivering, surface ], { vertex, constants: vertex === 'sea' ? { MESH } : {}, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		return this.kit.render( vertex, [ frame, sea, rivering, shallow, surface ], { vertex, constants: vertex === 'river' ? {} : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 
 	}
 
@@ -74,14 +82,14 @@ export class Water {
 
 		const net = dry ? ASKING : NET, pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
 		pass.beginOcclusionQuery( 0 );
-		for ( const vertex of [ 'sea', 'river' ] ) {
+		for ( const vertex of [ 'sea', 'river', 'flow' ] ) {
 
-			if ( vertex === 'sea' ? ! this.sea : ! this.rivers.count ) continue;
+			if ( vertex === 'sea' ? ! this.sea : vertex === 'river' ? ! this.rivers.count : ! this.shallows.rivers ) continue;
 			this.faces( vertex, net ).set( pass, { ...this.lies, waves: this.swell.now, waves_before: this.swell.before, frame: uniform, ...this.rivers.lies, lace: this.lace } );
-			if ( vertex === 'sea' ) {
+			if ( vertex !== 'river' ) {
 
 				pass.setIndexBuffer( this.nets.get( net )!, 'uint32' );
-				pass.drawIndexed( net * net * 6, RINGS );
+				pass.drawIndexed( net * net * 6, vertex === 'sea' ? RINGS : FLOWS );
 
 			} else pass.draw( 8 * 6, this.rivers.count );
 
