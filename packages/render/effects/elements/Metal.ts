@@ -84,7 +84,7 @@ export const metalOn: Fits<typeof metal> = {
 	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 2500, spreads: 0.07, turns: 2.6 } } ],
 	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.06, swells: 0.3, varied: 0.35, upTo: 0.77 } } ],
 	ring: [ { what: { scale: 0.045, row: 0.036, blades: 40, blade: 0.42, away: 0.1, runs: 1.2 } } ],
-	blade: [ { what: { scale: 0.17, row: 0.17, fills: 1, locks: 1, blades: 0, filings: 1500, spreads: 0.05, opens: 0, swells: 0, varied: 0, edge: 0.02 } } ],
+	blade: [ { what: { scale: 0.13, row: 0.17, fills: 1, locks: 1, blades: 0, filings: 1500, spreads: 0.05, opens: 0, swells: 0, varied: 0, edge: 0.02 } } ],
 	wave: [ { what: { scale: 0.05, row: 0.06, fills: 0.6, blades: 70, blade: 0.55, away: 0.25, opens: 1, darts: 1 } } ],
 	phoenix: [
 		{ what: { scale: 0.05, row: 0.06, fills: 1, blades: 60, blade: 0.5, away: 0.05, opens: 0.1, swells: 0.4 } },
@@ -154,13 +154,15 @@ export class Metal implements Drawer {
 
 				// (of more than are asked for some are taken here and there, always the same ones; `together`: how much rather those that lie near one another)
 				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( [ own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0 ], 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
+				// (what locks has a last piece, and that ends in a point)
+				const all = w.locks ? own.reduce( ( most, v, k ) => k % PIECE === 7 ? Math.max( most, v ) : most, 0 ) : 1;
 				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
 
 					if ( this.count >= MOST ) return this.count - begins;
 					const o = this.count * 8, [ line, along, x, y, z, turn, large, on, fits ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
 					bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, ( i | copy << 8 | Math.round( 255 * ( w.locks ? own[ PIECE - 1 ] : fits ) ) << 24 ) >>> 0, this.count - first ], o );
 					pieces[ o + 1 ] = along;
-					pieces.set( [ large, on ], o + 4 );
+					pieces.set( [ large, on / all ], o + 4 );
 					this.count ++;
 
 				}

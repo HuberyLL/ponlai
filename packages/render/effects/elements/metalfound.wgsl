@@ -176,7 +176,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		h.open = 1;
 
 	}
-	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, 0.3 * ( b.z - 0.5 ), k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.9 ) );
+	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, 0.3 * ( b.z - 0.5 ), k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ) );
 
 }
 
