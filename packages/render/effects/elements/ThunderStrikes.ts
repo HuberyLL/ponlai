@@ -23,8 +23,8 @@ export interface Stroke { of: number; count: number; form: number; copy: number;
 /** Numbers to a stroke (thunder.wgsl `Stroke`), and stretches to a block of work. */
 export const STROKE = 32, BLOCK = 16;
 
-/** What a shape's discharges can take: the knots over it, all trees that have grown there, by kind, and the knots that others leap off, each far from those before it; and how much room there is on it, over that on a ball in a hand, no less than 1. */
-export interface Ways { cloud: Cloud; spines: Grown; strikes: Grown; ferns: Grown; tips: number[]; room: number }
+/** What a shape's discharges can take: the knots over it, all trees that have grown there, by kind, the knots where one may begin, and those that others leap off, each far from those before it; and how much room there is on it, over that on a ball in a hand, no less than 1. */
+export interface Ways { cloud: Cloud; spines: Grown; strikes: Grown; ferns: Grown; skin: number[]; tips: number[]; room: number }
 /** And those of the open air. */
 export interface Air { cloud: Cloud; leaps: Grown; brushes: Grown }
 /** So many trees of a kind, of which each turn has the next. One grows when it is first asked for, always the same whenever that is: no picture has to wait for all of them. */
@@ -53,8 +53,8 @@ export function airs( list: number[] ): Air {
 
 }
 
-/** Knots of a cloud, each as far as may be from those just before it, and rather where the shape is sharp: whichever few come one after another are spread over all of it. */
-function spread( { count, at, sharp }: Cloud, many: number, keen: number, lot: () => number ): number[] {
+/** Some of a cloud's knots, each as far as may be from those just before it, and rather where the shape is sharp: whichever few come one after another are spread over all of it. */
+function spread( { at, sharp }: Cloud, from: readonly number[], many: number, keen: number, lot: () => number ): number[] {
 
 	const out: number[] = [];
 	for ( let i = 0; i < many; i ++ ) {
@@ -62,7 +62,7 @@ function spread( { count, at, sharp }: Cloud, many: number, keen: number, lot: (
 		let best = 0, well = - 1;
 		for ( let k = 0; k < 40; k ++ ) {
 
-			const n = Math.min( Math.floor( lot() * count ), count - 1 ), apart = out.slice( - 10 ).reduce( ( least, m ) => Math.min( least, Math.hypot( at[ n * 3 ] - at[ m * 3 ], at[ n * 3 + 1 ] - at[ m * 3 + 1 ], at[ n * 3 + 2 ] - at[ m * 3 + 2 ] ) ), 1e3 ), good = apart * ( 1 + keen * sharp[ n ] );
+			const n = from[ Math.min( Math.floor( lot() * from.length ), from.length - 1 ) ], apart = out.slice( - 10 ).reduce( ( least, m ) => Math.min( least, Math.hypot( at[ n * 3 ] - at[ m * 3 ], at[ n * 3 + 1 ] - at[ m * 3 + 1 ], at[ n * 3 + 2 ] - at[ m * 3 + 2 ] ) ), 1e3 ), good = apart * ( 1 + keen * sharp[ n ] );
 			if ( good > well ) { well = good; best = n; }
 
 		}
@@ -80,12 +80,14 @@ export function waysOver( shape: Holding[ 'shape' ], knots: number, list: number
 	const rough = over( shape, knots, 7000 ), gap = knots * Math.min( Math.max( Math.sqrt( rough.count / 1200 ), 0.5 ), 1 ), cloud = gap < knots ? over( shape, gap, 7000 ) : rough, lot = lots( 31 );
 	const grow = ( how: Growth, many: number, own: number ) => {
 
-		const roots = spread( cloud, many, 1, lot );
+		const roots = spread( cloud, skin, many, 1, lot );
 		return grown( many, ( n ) => branched( cloud, roots[ n ], n % 3 === 2 ? { ...how, drawn: - how.drawn } : how, lots( own + n ), list ) );
 
 	};
+	// (where a line goes the way that is off the shape it has left it: there nothing begins)
+	const { along, off } = cloud, skin = Array.from( { length: cloud.count }, ( _, n ) => n ).filter( ( n ) => along![ n * 3 ] * off![ n * 3 ] + along![ n * 3 + 1 ] * off![ n * 3 + 1 ] + along![ n * 3 + 2 ] * off![ n * 3 + 2 ] < 0.6 );
 	let parts: [ number, number ][] | null = null;
-	return { cloud, spines: grown( TREES.spines, ( n ) => spined( cloud, parts ??= ends( cloud ), lots( 500 + n ), list ) ), strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), tips: spread( cloud, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
+	return { cloud, spines: grown( TREES.spines, ( n ) => spined( cloud, parts ??= ends( cloud ), lots( 500 + n ), list ) ), strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), skin, tips: spread( cloud, skin, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
 
 }
 
@@ -152,7 +154,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 
 		} else if ( ! brush ) for ( let k = 0; k < 24 && goes === AWAY; k ++ ) {
 
-			const n = Math.min( Math.floor( lot() * cloud.count ), cloud.count - 1 ), other = stands( n ), way = other.at.map( ( v, a ) => v - from.at[ a ] ), d = Math.hypot( ...way ), faces = ( off: Vec, s: number ) => s * ( off[ 0 ] * way[ 0 ] + off[ 1 ] * way[ 1 ] + off[ 2 ] * way[ 2 ] ) / Math.max( d, 1e-6 );
+			const n = pick( ways.skin, lot() ), other = stands( n ), way = other.at.map( ( v, a ) => v - from.at[ a ] ), d = Math.hypot( ...way ), faces = ( off: Vec, s: number ) => s * ( off[ 0 ] * way[ 0 ] + off[ 1 ] * way[ 1 ] + off[ 2 ] * way[ 2 ] ) / Math.max( d, 1e-6 );
 			if ( d > 0.45 * own.far * size && d < 1.2 * own.far * size && faces( from.off, 1 ) > - 0.25 && faces( other.off, - 1 ) > - 0.25 ) { goes = TO_KNOT; to = [ n, d, 0 ]; }
 
 		}

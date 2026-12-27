@@ -33,7 +33,7 @@ function apart( at: Float32Array, n: number, m: number ): number {
 }
 
 /** After how many places in a row that were taken there is hardly any room left. */
-const FULL = 1500;
+const FULL = 8000;
 /** Keeps of places that come one after another those that have none within `gap`, and finds the neighbours of each. */
 function strewn( gap: number, most: number, tries: number, next: () => { at: readonly number[]; off?: readonly number[]; along?: readonly number[]; told: readonly number[] } ): Cloud {
 
