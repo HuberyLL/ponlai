@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl
+// needs: common.wgsl, volume.wgsl, soil.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl
 // What the ground gets straight from fires and lamps, or from what glows, on a flat map for each level, laid
 // behind those of the sun and the sky (floorlit.wgsl).
 
@@ -61,6 +61,6 @@ fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
 		}
 
 	}
-	textureStore( straight, kept, here.layer, vec4f( light * here.soil / ( f32( across * across ) * PI ), 0 ) );
+	textureStore( straight, kept, here.layer, vec4f( light * soilUnder( here, id.xy ) / ( f32( across * across ) * PI ), 0 ) );
 
 }

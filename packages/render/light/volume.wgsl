@@ -33,8 +33,9 @@ struct Volume {
 /** Some of a level's cells, whose light goes on: the first of them, counted from the window's low corner, and how many there are
  * each way. A probe stands for two of them each way. `brightest`: the brightest light, over which sums are told in whole numbers. */
 struct Part { level: u32, brightest: f32, first: vec3u, many: vec3u }
-/** And of a level's ground: where its first spot lies, how wide each is, the ground's colour. `layer`: where what is found is laid. */
-struct Patch { corner: vec2f, cell: f32, layer: u32, soil: vec3f, level: u32, first: vec2u, many: vec2u }
+/** And of a level's ground: where its first spot lies, how wide each is, the ground's colour, or white where a map tells it that
+ * reaches `half` metres each way from the middle of the world (soil.wgsl). `layer`: where what is found is laid. */
+struct Patch { corner: vec2f, cell: f32, layer: u32, soil: vec3f, level: u32, first: vec2u, many: vec2u, half: f32 }
 
 /** The number of a cell in a box as large as a level, while such a box is counted. */
 fn boxAt( c: vec3u ) -> u32 { return ( c.z * CELLS.y + c.y ) * CELLS.x + c.x; }

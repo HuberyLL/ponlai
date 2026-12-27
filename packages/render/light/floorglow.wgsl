@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, probes.wgsl
+// needs: common.wgsl, volume.wgsl, soil.wgsl, levels.wgsl, floor.wgsl, probes.wgsl
 // How bright the ground is: what it gets straight from the sun and the sky, then from fires and lamps, then
 // from what glows (floorlit.wgsl, lampfloor.wgsl), and what things send it; farther out than the sky's maps go
 // the sky's light comes with that.
@@ -21,6 +21,6 @@
 	var falling = vec3f( 0 );
 	for ( var k = 0u; k < 9; k ++ ) { falling += whole[ k ].rgb * ( terms[ k ] * CARD[ k ] ); }
 	falling = max( falling / max( freeAt( level, p + n * here.cell ), 0.02 ), vec3f( 0 ) );
-	textureStore( floorGlow, kept, here.level, textureLoad( straight, kept, here.level, 0 ) + textureLoad( straight, kept, here.level + LEVELS, 0 ) + textureLoad( straight, kept, here.level + 2 * LEVELS, 0 ) + vec4f( here.soil * falling / PI, 0 ) );
+	textureStore( floorGlow, kept, here.level, textureLoad( straight, kept, here.level, 0 ) + textureLoad( straight, kept, here.level + LEVELS, 0 ) + textureLoad( straight, kept, here.level + 2 * LEVELS, 0 ) + vec4f( soilUnder( here, id.xy ) * falling / PI, 0 ) );
 
 }

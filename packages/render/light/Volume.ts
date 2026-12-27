@@ -15,6 +15,7 @@ import type { Beam, Beams } from './Sunlight.ts';
 import { Window, type Box } from './Window.ts';
 import common from './common.wgsl?raw';
 import volume_ from './volume.wgsl?raw';
+import soil from './soil.wgsl?raw';
 import levels from './levels.wgsl?raw';
 import floorCode from './floor.wgsl?raw';
 import walk from './walk.wgsl?raw';
@@ -66,12 +67,15 @@ const LEAST = 8, SHARED = 0.4;
 /** Points of one thing, for so many copies of it standing one after another in the list's buffer; `finest`: they are strewn closely enough for cells of this size, metres. */
 export interface Strewn { firstPoint: number; points: number; firstRow: number; rows: number; material: number; finest: number }
 
+/** The ground's colour by place, seen from above: a square round the middle of the world, x to the right and z down, `half` its side in metres. The map is asked between its places and between its sizes, and must hand out the colour itself (`rgba8unorm-srgb` does), in all its smaller sizes too, or wide cells pick out single places. Past its edges the ground goes on as it is there. */
+export interface SoilMap { readonly map: GpuTexture; readonly half: number }
+
 /** What a volume is filled with: things that cast shade, with points strewn evenly over them. */
 export interface Stuff<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> extends Casters<List> {
 	/** eight numbers each (points.wgsl `Strewn`), in such an order that any part of a thing's is strewn evenly over it too */
 	readonly points: GpuBuffer;
 	/** the colour of the ground, which has no points: it is a map of heights (Floor.ts) */
-	readonly soil: Vec;
+	readonly soil: Vec | SoilMap;
 	/** the heights of its lowest and its highest spot */
 	readonly floor: readonly [ lo: number, hi: number ];
 	strewn( list: List ): Strewn[];
@@ -136,6 +140,9 @@ export class Volume {
 	private readonly sway: Sway;
 	private readonly floorStraight: GpuTexture;
 	private readonly floorGlow: GpuTexture;
+	/** stands for the map of a ground that has one colour */
+	private readonly white: GpuTexture;
+	private readonly soil: Bindings;
 	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'bounced' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'skytaken' | 'fog', ComputeStep>;
 	private readonly fit: GpuBuffer;
 	private readonly mist: GpuBuffer;
@@ -159,6 +166,9 @@ export class Volume {
 		this.sway = stuff.sway ?? STILL;
 		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
 		this.floorGlow = flat( 'the ground, its light', FLOORS );
+		this.white = kit.texture( 'one colour of the ground', 'rgba8unorm', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+		kit.device.queue.writeTexture( { texture: this.white }, new Uint8Array( [ 255, 255, 255, 255 ] ), { bytesPerRow: 4 }, [ 1, 1 ] );
+		this.soil = { soilMap: 'half' in stuff.soil ? stuff.soil.map : this.white, soilBlend: kit.sampler( 'soil blend', true ) };
 		this.fit = kit.uniform( 'half fit', new Float32Array( 84 ).map( ( _, i, all ) => i < 81 ? FIT[ i ] : all[ i ] ) );
 		this.taps = kit.sampler( 'probe taps', false );
 		this.mist = kit.uniform( 'mist', new Float32Array( 12 ) );
@@ -169,7 +179,7 @@ export class Volume {
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
 		this.steps = {
 			splat: step( 'splat', points, splat ), settle: step( 'settle', levels, settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', levels, skinned ),
-			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, skytaken ),
+			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, soil, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, skytaken ),
 			fog: step( 'the light of the mist', levels, fog ),
 		};
 
@@ -417,7 +427,7 @@ export class Volume {
 
 			const patch = ( layer: number ): GpuBuffer => {
 
-				const said = Float32Array.from( [ from[ 0 ] * cell, from[ 2 ] * cell, cell, 0, ...stuff.soil, 0, 0, 0, 0, 0 ] );
+				const said = Float32Array.from( [ from[ 0 ] * cell, from[ 2 ] * cell, cell, 0, ...( 'half' in stuff.soil ? [ 1, 1, 1 ] : stuff.soil ), 0, 0, 0, 0, 0, 'half' in stuff.soil ? stuff.soil.half : 1, 0, 0, 0 ] );
 				new Uint32Array( said.buffer ).set( [ layer ], 3 );
 				new Uint32Array( said.buffer ).set( [ level, first[ 0 ], first[ 2 ], many[ 0 ], many[ 2 ] ], 7 );
 				return kit.uniform( 'some ground', said );
@@ -425,12 +435,12 @@ export class Volume {
 			}, ground = ( label: string, step: ComputeStep, layer: number, bindings: Bindings ) => {
 
 				const here = patch( layer );
-				kit.computing( label, ( pass ) => step.run( pass, { ...bindings, here }, ...groups( 8, false ) ) );
+				kit.computing( label, ( pass ) => step.run( pass, { ...bindings, ...this.soil, here }, ...groups( 8, false ) ) );
 				here.destroy();
 
 			};
-			ground( 'light straight on the ground', make( 'light straight on the ground', levels, mistCode, floorCode, STILL.code, beams.code, sky, floorlit ), level, { ...floor.bindings, ...lights, straight: floorStraight } );
-			near.forEach( ( { code, bindings }, i ) => ground( 'light from near by on the ground', make( 'light from near by on the ground', levels, floorCode, mistCode, code, lampfloor ), LEVELS * ( i + 1 ) + level, { ...this.bindings, ...this.cells, ...bindings, straight: floorStraight } ) );
+			ground( 'light straight on the ground', make( 'light straight on the ground', levels, mistCode, floorCode, STILL.code, beams.code, sky, soil, floorlit ), level, { ...floor.bindings, ...lights, straight: floorStraight } );
+			near.forEach( ( { code, bindings }, i ) => ground( 'light from near by on the ground', make( 'light from near by on the ground', levels, floorCode, mistCode, code, soil, lampfloor ), LEVELS * ( i + 1 ) + level, { ...this.bindings, ...this.cells, ...bindings, straight: floorStraight } ) );
 			if ( ! still ) ground( 'glow of the ground', steps.floorglow, level, { ...this.bindings, ...floor.bindings, straight: floorStraight, floorGlow } );
 			if ( level === LEVELS - 1 && ! still ) {
 
@@ -449,7 +459,7 @@ export class Volume {
 
 	destroy(): void {
 
-		for ( const one of [ this.probes, this.levels, this.stops, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.fit, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.pieces, this.rays ] ) one?.destroy();
+		for ( const one of [ this.probes, this.levels, this.stops, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.fit, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
 
 	}
 
