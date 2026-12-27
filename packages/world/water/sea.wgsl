@@ -12,31 +12,42 @@ struct Tides { tiles: array<vec4f, 5>, period: f32, high: f32, spare: vec2f }   
 @group( 0 ) @binding( 34 ) var grounds: texture_2d<f32>;                 // how high the ground lies, over the whole world
 @group( 0 ) @binding( 35 ) var again: sampler;                            // repeats
 @group( 0 ) @binding( 36 ) var evenly: sampler;
-@group( 0 ) @binding( 37 ) var highs: texture_2d_array<f32>;              // and near the eye, twice ( Lawn.ts )
-@group( 0 ) @binding( 38 ) var<uniform> nears: array<vec4f, 2>;           // where those lie and how wide they are
+@group( 0 ) @binding( 37 ) var highs: texture_2d_array<f32>;              // and near the eye, three times ( Lawn.ts )
+@group( 0 ) @binding( 38 ) var<uniform> nears: array<vec4f, 3>;           // where those lie and how wide they are
 
 fn turnedBy( v: vec2f, a: f32 ) -> vec2f { let c = cos( a ); let s = sin( a ); return vec2f( c * v.x - s * v.y, s * v.x + c * v.y ); }
 fn lot1( n: f32 ) -> f32 { return fract( sin( n * 91.345 + 7.13 ) * 47453.545 ); }
 fn soft1( x: f32, k: f32 ) -> f32 { let i = floor( x ); let f = x - i; return mix( lot1( i + k * 57 ), lot1( i + 1 + k * 57 ), f * f * ( 3 - 2 * f ) ); }
 
-/** how high the ground is under a place, as finely as it is known there */
+/** how high the ground is under a place, as finely as it is known there: towards its edge each picture goes over into the next, that no line goes over the water with the eye */
 fn groundUnder( at: vec2f ) -> f32 {
 
-	for ( var k = 0; k < 2; k ++ ) {
+	var high = 0.0;
+	var left = 1.0;
+	for ( var k = 0; k < 3; k ++ ) {
 
 		let uv = ( at - nears[ k ].xy ) / ( 2 * nears[ k ].z ) + 0.5;
-		if ( all( abs( uv - 0.5 ) < vec2f( 0.48 ) ) ) { let h = textureSampleLevel( highs, evenly, uv, k, 0 ).x; if ( h > -5000 ) { return h; } }
+		let off = max( abs( uv.x - 0.5 ), abs( uv.y - 0.5 ) );
+		if ( off >= 0.48 ) { continue; }
+		let h = textureSampleLevel( highs, evenly, uv, k, 0 ).x;
+		if ( h <= -5000 ) { continue; }
+		let part = left * smoothstep( 0.48, 0.36, off );
+		high += part * h;
+		left -= part;
+		if ( left <= 0 ) { return high; }
 
 	}
-	return textureSampleLevel( grounds, evenly, at / ( 2 * frame.world.x ) + 0.5, 0 ).x;
+	return high + left * textureSampleLevel( grounds, evenly, at / ( 2 * frame.world.x ) + 0.5, 0 ).x;
 
 }
 
-/** The same without the edges that the ground is made of, so that the water's end is one line and not many straight ones. */
+/** The same without the edges that the ground is made of, so that the water's end is one line and not many straight ones; as far as it is seen so closely. */
 fn softly( at: vec2f, own: f32 ) -> f32 {
 
 	const E = 0.75;
-	return ( own * 2 + groundUnder( at + vec2f( E, 0.3 ) ) + groundUnder( at + vec2f( -0.3, E ) ) + groundUnder( at + vec2f( -E, -0.3 ) ) + groundUnder( at + vec2f( 0.3, -E ) ) ) / 6;
+	let near = smoothstep( 200.0, 140.0, distance( at, frame.eye.xz ) ) * smoothstep( 1.4, 1.0, frame.lens.w - own );
+	if ( near == 0 ) { return own; }
+	return mix( own, ( own * 2 + groundUnder( at + vec2f( E, 0.3 ) ) + groundUnder( at + vec2f( -0.3, E ) ) + groundUnder( at + vec2f( -E, -0.3 ) ) + groundUnder( at + vec2f( 0.3, -E ) ) ) / 6, near );
 
 }
 

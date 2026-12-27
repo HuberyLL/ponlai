@@ -2,13 +2,23 @@
 // Many pictures, each shifted by a part of a pixel, gathered into a steady one ( Karis 2014 ): what was seen of a place before
 // is found where that place was then, and kept as far as it still fits what lies round it now. What is gathered may have more
 // pixels than each picture: as each looks at other places between them, they are filled one after the other.
+//
+// A leaf thinner than a pixel is met by some of the pictures and missed by others. By what lies round it in one of them alone,
+// what was gathered of it would be thrown away in each that misses it, and it would flicker for ever. So it is also kept how far the
+// pictures of a place have been from what was gathered of it: as far as they differ among themselves, that is no change. But only
+// while the same thing is there.
+//
+// Where something nearer has gone by, what lies behind it was never seen: what was gathered there is of the other thing, and is
+// forgotten, and the gathering begins again: with what lies round it, for one look at a place says too little of it.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var lit: texture_2d<f32>;
 @group( 0 ) @binding( 3 ) var depths: texture_depth_2d;
-@group( 0 ) @binding( 4 ) var last: texture_2d<f32>;
+@group( 0 ) @binding( 4 ) var last: texture_2d<f32>;                     // a: how many pictures it was gathered from
 @group( 0 ) @binding( 6 ) var moves: texture_2d<f32>;                    // how far the wind has taken what is there since the last picture
 @group( 0 ) @binding( 5 ) var steady: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 7 ) var knew: texture_2d<f32>;                     // of each place: how far its pictures have been from what was gathered; one over how far off the nearest there was; and how far that had gone over the picture since the one before, pixels
+@group( 0 ) @binding( 8 ) var knows: texture_storage_2d<rgba16float, write>;
 
 // ( weighed by one over its brightness, a bright speck does not outweigh all round it )
 fn soft( c: vec3f ) -> vec3f { return c / ( 1 + max( c.r, max( c.g, c.b ) ) * frame.sunlight.w ); }
@@ -80,22 +90,57 @@ fn sharply( uv: vec2f ) -> vec3f {
 	let now = frame.still * p;
 	let old = uv + ( was.xy / was.w - now.xy / now.w ) * vec2f( 0.5, -0.5 );
 	var share = 1.0;
-	var leapt = 0.0;
+	var differs = 0.0;
+	var many = 0.0;
 	var had = here;
+	let goes = ( uv - old ) * frame.shown.xy;
+	let lies = select( 1e-6, 1 / was.w, near > 0 );
 	if ( frame.world.w > 0 && was.w > 0 && all( old > vec2f( 0 ) ) && all( old < vec2f( 1 ) ) ) {
 
 		had = toY( soft( sharply( old ) ) );
 		let off = had - mean;
-		let most = max( vec3f( 1e-5 ), spread * 1.35 );
-		// ( for whoever asks what trembles: how far this picture is from the last where nothing should have changed )
-		leapt = max( 0.0, abs( off.x ) - spread.x );
+		let from_ = vec2i( old * frame.shown.xy );
+		let before = textureLoad( knew, from_, 0 );
+		many = textureLoad( last, from_, 0 ).a;
+		// ( what was gathered is looked at between pixels, so what goes by has left its edge a little beyond itself )
+		var left = before.yzw;
+		for ( var k = 0; k < 4; k ++ ) {
+
+			let beside = textureLoad( knew, clamp( from_ + vec2i( ( k & 1 ) * 4 - 2, ( k & 2 ) * 2 - 2 ), vec2i( 0 ), vec2i( frame.shown.xy ) - 1 ), 0 ).yzw;
+			if ( beside.x > left.x ) { left = beside; }
+
+		}
+		// ( by a pixel or two it leaves nothing that is seen: leaves before leaves would begin again for ever )
+		let gone = smoothstep( 1.0, 2.5, distance( left.yz, goes ) ) * smoothstep( 1.06, 1.25, left.x / lies );
+		many *= 1 - gone;
+		let same = before.y <= 1.06 * lies;
+		let far = ( here.x - had.x ) * ( here.x - had.x );
+		let moved = length( goes );
+		// ( what stands still may be trusted further than what goes over the picture )
+		let most = max( vec3f( 1e-5 ), spread * 1.35 + vec3f( 1, 0.5, 0.5 ) * select( 0.0, sqrt( before.x ), same ) * mix( 2.5, 1.0, clamp( moved, 0.0, 1.0 ) ) );
+		differs = select( 0.0, mix( before.x, min( far, before.x * 4 + spread.x * spread.x ), 0.08 ), same );
 		let over = max( abs( off.x ) / most.x, max( abs( off.y ) / most.y, abs( off.z ) / most.z ) );
 		if ( over > 1 ) { had = mean + off / over; }
-		let moved = length( ( old - uv ) * frame.shown.xy );
 		// ( where this picture has looked at no place near by, it says little )
-		share = mix( 0.06, 0.14, clamp( moved / 8, 0.0, 1.0 ) ) * select( 1.0, 0.2 + 0.8 * close, ratio > 1.01 );
+		share = mix( 0.05, 0.12, clamp( moved / 8, 0.0, 1.0 ) ) * select( 1.0, 0.2 + 0.8 * close, ratio > 1.01 );
+		share = max( share, 1 / ( 1 + many ) );
 
 	}
-	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), leapt ) );
+	if ( many < 4 ) {
+
+		// ( without what is nearer: that is the thing that has gone by )
+		var round_ = vec4f( mean, 1 ) * 0.01;
+		for ( var j = -3; j <= 3; j ++ ) { for ( var i = -3; i <= 3; i ++ ) {
+
+			let q = clamp( base + vec2i( i, j ), vec2i( 0 ), most );
+			if ( textureLoad( depths, q, 0 ) > 1.06 * near ) { continue; }
+			round_ += vec4f( toY( soft( max( vec3f( 0 ), textureLoad( lit, q, 0 ).rgb ) ) ), 1 ) * exp( -0.22 * f32( i * i + j * j ) );
+
+		} }
+		here = mix( here, round_.xyz / round_.w, 1 / ( 1 + many ) );
+
+	}
+	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), min( many + 1, 32 ) ) );
+	textureStore( knows, at, vec4f( differs, select( 0.0, 1 / now.w, near > 0 ), goes ) );
 
 }

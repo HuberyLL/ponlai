@@ -1,8 +1,8 @@
 // What is drawn into, for each size a picture is drawn in.
 //
-// Where time is short a picture is drawn with fewer pixels ( Ease.ts ), and soon after with more again. To make all that is drawn
-// into anew each time would itself be a picture that comes late, so what was made for the last few sizes is kept, and let go
-// when it has long not been used, or when a window that is being pulled asks for ever new ones.
+// Whoever draws may ask for fewer pixels in one picture and for more in the next. To make all that is drawn into anew each time
+// would itself be a picture that comes late, so what was made for the last few sizes is kept, and let go when it has long not
+// been used, or when a window that is being pulled asks for ever new ones.
 
 /** so many sizes are kept, and none longer than for so many pictures that did not use it */
 const SIZES = 3, KEPT = 600;

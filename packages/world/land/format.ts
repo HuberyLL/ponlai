@@ -2,7 +2,12 @@
 //
 // The ground is a tree of square tiles. A tile of level 0 is 32 m wide in steps of half a metre, and each
 // level above is twice as wide in steps twice as long. A tile knows how far it lies from the finer ground
-// under it, and that alone decides whether it will do for a view.
+// under it.
+//
+// Each corner of a tile also knows the corner of the next coarser ground that it goes over into: the one in the cell twice
+// as wide round it. Where a tile gives way to the coarser one all its corners have arrived there, so that the two are the
+// same surface at that moment ( after Losasso and Hoppe, Geometry Clipmaps, 2004, and Strugar, Continuous Distance-Dependent
+// Level of Detail, 2010, for ground that is not a map of heights ).
 
 /** the side of a tile of level 0, metres, its steps, and the level whose tiles are always there */
 export const SIDE = 32, STEPS = 64, TOP = 5;
@@ -10,32 +15,32 @@ export const SIDE = 32, STEPS = 64, TOP = 5;
 export const sideOf = ( level: number ): number => SIDE * 2 ** level;
 export const cellOf = ( level: number ): number => sideOf( level ) / STEPS;
 
-/** A vertex is three whole numbers of 32 bits: x and y, z and the way it faces, and what the ground is there. */
-export const VERTEX = 3;
+/** A vertex is six whole numbers of 32 bits: x and y, z and the way it faces, and what the ground is there; and the same three of the coarser ground's corner. */
+export const VERTEX = 6;
 /** A place in a tile is told in whole steps: so many across its side, so that the same place is the same in the tile beside it, and it begins so many before the tile's corner. */
 export const ACROSS = 32768, BEFORE = 8192;
 /** heights in the same way, in steps so many times as long */
 export const TALL = 4;
 
-/** What ends a tile's surface hangs down behind its edge by so many steps, so that no gap shows beside a coarser one. */
+/** What ends a tile's surface hangs down behind its edge by so many steps, for the few places where the ground of two levels is not joined alike. */
 export const HEM = 1.2;
 
-/** One tile in the list: where its data lies, its counts, how high it reaches, and how far it is from the finer ground, metres. */
-export interface Tile { level: number; i: number; j: number; at: number; vertices: number; quads: number; base: number; low: number; high: number; error: number }
-export const TILE = 10;
+/** One tile in the list: where its data lies, its counts, how high it reaches, how far it is from the finer ground, metres, and how many of its quads lie in each quarter: they are written quarter by quarter, along x first. */
+export interface Tile { level: number; i: number; j: number; at: number; vertices: number; quads: number; base: number; low: number; high: number; error: number; quarters: number[] }
+export const TILE = 14;
 
 export function readTiles( list: Float64Array ): Tile[] {
 
 	return Array.from( { length: list.length / TILE }, ( _, k ) => {
 
-		const [ level, i, j, at, vertices, quads, base, low, high, error ] = list.subarray( k * TILE, ( k + 1 ) * TILE );
-		return { level, i, j, at, vertices, quads, base, low, high, error };
+		const [ level, i, j, at, vertices, quads, base, low, high, error, ...quarters ] = list.subarray( k * TILE, ( k + 1 ) * TILE );
+		return { level, i, j, at, vertices, quads, base, low, high, error, quarters };
 
 	} );
 
 }
 
-export const writeTile = ( t: Tile ): number[] => [ t.level, t.i, t.j, t.at, t.vertices, t.quads, t.base, t.low, t.high, t.error ];
+export const writeTile = ( t: Tile ): number[] => [ t.level, t.i, t.j, t.at, t.vertices, t.quads, t.base, t.low, t.high, t.error, ...t.quarters ];
 
 /** The bytes of a tile: its vertices, then its quads, four whole numbers of 16 bits each. */
 export const bytesOf = ( t: { vertices: number; quads: number } ): number => t.vertices * VERTEX * 4 + t.quads * 8;

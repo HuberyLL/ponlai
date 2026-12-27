@@ -27,7 +27,18 @@ fn mess( p: vec2f ) -> f32 {
 
 }
 /** wandering between -1 and 1, over a few sizes from `long` down */
-fn wander( p: vec2f, long: f32 ) -> f32 { return ( mess( p / long ) * 0.5 + mess( p / long * 2.13 + 17.3 ) * 0.3 + mess( p / long * 4.7 + 5.1 ) * 0.2 ) * 2 - 1; }
+fn wander( p: vec2f, long: f32 ) -> f32 { return wanderSeen( p, long, 0 ); }
+/** The same as seen by a pixel so many metres wide: what is finer than that is not there, for a pixel that hit now this and now that of it would flicker. */
+fn wanderSeen( p: vec2f, long: f32, wide: f32 ) -> f32 {
+
+	let left = 1 - smoothstep( vec3f( 0.3 ), vec3f( 0.9 ), wide / long * vec3f( 1, 2.13, 4.7 ) );
+	var sum = 0.0;
+	if ( left.x > 0 ) { sum += ( mess( p / long ) * 2 - 1 ) * 0.5 * left.x; }
+	if ( left.y > 0 ) { sum += ( mess( p / long * 2.13 + 17.3 ) * 2 - 1 ) * 0.3 * left.y; }
+	if ( left.z > 0 ) { sum += ( mess( p / long * 4.7 + 5.1 ) * 2 - 1 ) * 0.2 * left.z; }
+	return sum;
+
+}
 
 /** What the years and the rain make of so much green: browner on dry backs, darker and bluer in wet hollows. */
 fn greenOf( broad: f32, close: f32, wet: f32 ) -> vec3f {
@@ -38,15 +49,15 @@ fn greenOf( broad: f32, close: f32, wet: f32 ) -> vec3f {
 }
 
 struct Shares { share: array<f32, LAYERS>, bare: f32, soaked: f32, broad: f32, close: f32, small: f32, seen: vec4f }
-/** `what`: how hard the rock is there, a lot of its bed's own, how loose the ground is, how wet. */
-fn sharesAt( at: vec3f, n: vec3f, what: vec4f ) -> Shares {
+/** `what`: how hard the rock is there, a lot of its bed's own, how loose the ground is, how wet; `wide`: how much of the ground a pixel sees, metres. */
+fn sharesAt( at: vec3f, n: vec3f, what: vec4f, wide: f32 ) -> Shares {
 
 	var o: Shares;
 	let seen = textureSampleLevel( maps, smoothly, at.xz / ( 2 * frame.world.x ) + 0.5, 0 );
 	let over = at.y - frame.lens.w;
-	let broad = wander( at.xz, 90 );
-	let close = wander( at.xz + 300, 11 );
-	let small = wander( at.zx + 71, 2.3 );
+	let broad = wanderSeen( at.xz, 90, wide );
+	let close = wanderSeen( at.xz + 300, 11, wide );
+	let small = wanderSeen( at.zx + 71, 2.3, wide );
 	let ruffled = 0.5 * close + 0.35 * small;
 
 	// ( rock comes out where nothing holds on; what is loose lies steeper than turf does )
