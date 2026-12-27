@@ -102,8 +102,8 @@ export const filmed = ( wet: number ): number => smoothstep( 0.5, 0.95, wet );
 /** How far the waves a coat's patches come from spread its edge, when only their average is left. */
 const EVEN = 0.36;
 
-/** The length of the crumbs in which what has an edge on a rock ends, metres, how far those lie in and out of it, and how far most of them do. */
-const CRUMB = 0.07, CRUMBS = 0.75, SOFT = 0.6;
+/** The length of the crumbs in which what has an edge on a rock ends, metres, and how far those lie in and out of it. */
+const CRUMB = 0.07, CRUMBS = 0.75;
 /** How much of its colour is left on the rock beyond them, as a stain. */
 const STAIN = 0.35;
 
@@ -118,8 +118,7 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 
 		const { x, y, z, ny, cell } = p, [ h1, h2, h3 ] = p.hollow, over = y - water;
 		// the rock's own colour: its bed's, passing into the next one's, and its block's lightness
-		// (where the points cannot show how the border between two beds winds, the one passes into the other evenly)
-		const winds = shows( 0.9, cell ), t = p.across / n.band + 0.5 * winds * noise3( x / 0.9 + s, y / 0.9, z / 0.9 ), i = Math.floor( t ), f = smoothstep( 0.35 * winds, 1 - 0.35 * winds, t - i );
+		const t = p.across / n.band + 0.5 * noise3( x / 0.9 + s, y / 0.9, z / 0.9 ), i = Math.floor( t ), f = smoothstep( 0.35, 0.65, t - i );
 		const a = n.beds[ Math.floor( chance( seed, 300 + i ) * count ) ], b = n.beds[ Math.floor( chance( seed, 301 + i ) * count ) ];
 		const drift = fbm( x / n.drift[ 0 ] - s, y / n.drift[ 0 ] + s, z / n.drift[ 0 ], cell / n.drift[ 0 ] );
 		let light = 1 + n.differ * ( 0.7 * ( chance( p.block, 7 ) * 2 - 1 ) + 0.5 * ( chance( p.piece, 8 ) * 2 - 1 ) ) + n.drift[ 1 ] * drift;
@@ -150,8 +149,7 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		// grime: thin over an even face, thick in a hollow
 		const low = Math.max( 0, h1 ) * 0.9 + Math.max( 0, h2 ) * 0.7 + Math.max( 0, h3 ) * 0.5, from = n.grime.from ?? 0.05;
 		cover( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( from, from + 0.7, low + 0.12 * drift ) ) );
-		// (where the points cannot show the crumbs that an edge ends in, it is as wide as those reach)
-		const crumb = edged ? fbm( x / CRUMB + s, y / CRUMB, z / CRUMB - s, cell / CRUMB ) : 0, soft = edged ? SOFT * ( 1 - shows( CRUMB, cell ) ) : 0;
+		const crumb = edged ? fbm( x / CRUMB + s, y / CRUMB, z / CRUMB - s, cell / CRUMB ) : 0;
 		for ( let k = 0; k < n.coats.length; k ++ ) {
 
 			const c = n.coats[ k ], w = 1 / c.length, v = w / ( c.streak ?? 1 ), o = s + k * 13.7;
@@ -160,10 +158,10 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 			if ( c.from ) here *= smoothstep( c.from[ 0 ], c.from[ 1 ], over + rag * ( c.from[ 1 ] - c.from[ 0 ] ) );
 			if ( c.to ) here *= 1 - smoothstep( c.to[ 0 ], c.to[ 1 ], over + rag * ( c.to[ 1 ] - c.to[ 0 ] ) );
 			if ( here <= 0 ) continue;
-			const gathers = c.gather ? shows( c.gather[ 0 ], cell ) : 1, crowd = c.gather ? 1.5 * c.gather[ 1 ] * gathers * noise3( x / c.gather[ 0 ] - o, y / c.gather[ 0 ] + o, z / c.gather[ 0 ] ) : 0;
+			const crowd = c.gather ? 1.5 * c.gather[ 1 ] * noise3( x / c.gather[ 0 ] - o, y / c.gather[ 0 ] + o, z / c.gather[ 0 ] ) : 0;
 			const e = 0.75 * m + crowd + ( c.share * 2 - 1 ) * 0.95 + ( c.up ?? 0 ) * ( ny - 0.4 ) + ( c.hollow ?? 0 ) * ( h1 * 0.6 + h2 * 0.8 );
 			// (where the points cannot show its patches, each takes what the patches cover on average)
-			const sharp = c.sharp ?? 1, fade = 0.21 / sharp + ( 1 - 1 / sharp ) * soft + EVEN * ( 1 - shows( c.length, cell ) + 2 * ( c.gather?.[ 1 ] ?? 0 ) * ( 1 - gathers ) ), edge = smoothstep( 0.09 - fade, 0.09 + fade, e + ( 1 - 1 / sharp ) * CRUMBS * crumb ), thick = here * ( sharp > 1 ? Math.max( edge, STAIN * smoothstep( - 0.35, 0.25, e ) ) : edge );
+			const sharp = c.sharp ?? 1, fade = 0.21 / sharp + EVEN * ( 1 - shows( c.length, cell ) ), edge = smoothstep( 0.09 - fade, 0.09 + fade, e + ( 1 - 1 / sharp ) * CRUMBS * crumb ), thick = here * ( sharp > 1 ? Math.max( edge, STAIN * smoothstep( - 0.35, 0.25, e ) ) : edge );
 			if ( thick <= 0 ) continue;
 			const d = smoothstep( 0.05, 0.9, e ), k2 = c.cover * thick, [ p0, p1 ] = c.colour;
 			r += ( p0[ 0 ] + ( p1[ 0 ] - p0[ 0 ] ) * d - r ) * k2;
@@ -176,11 +174,11 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		let moss = 0;
 		if ( n.moss ) {
 
-			const q = n.moss, w = 1 / q.length, seen = shows( q.length, cell ), even = 1.3 * EVEN * ( 1 - seen ) + soft, e = seen * noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4, cell * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
-			moss = smoothstep( - 0.12 - even, 0.3 + even, e );
+			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4, cell * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
+			moss = smoothstep( - 0.12, 0.3, e );
 			// (earth fills what is low close by, so its edge follows every hollow and ends in crumbs, with a stain beyond them; one
 			// that only faded would look painted, and so would a clean one)
-			const lies = Math.max( 0.9 * smoothstep( 0.06 - even, 0.2 + even, e + 0.5 * h1 + CRUMBS * crumb ), STAIN * smoothstep( - 0.4, 0.25, e ) ), tone = 1 + 0.35 * crumb;
+			const lies = Math.max( 0.9 * smoothstep( 0.06, 0.2, e + 0.5 * h1 + CRUMBS * crumb ), STAIN * smoothstep( - 0.4, 0.25, e ) ), tone = 1 + 0.35 * crumb;
 			cover( [ q.under[ 0 ] * tone, q.under[ 1 ] * tone, q.under[ 2 ] * tone ], lies );
 
 		}

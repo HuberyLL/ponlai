@@ -211,12 +211,6 @@ export interface AmbientReceiver {
 	/** weighs the eight probes round its point by the side of the surface they stand on: what people
 	 * build, whose walls are thinner than a cell */
 	sided?: boolean;
-	/** the environment's specular follows the light that comes from where the surface mirrors, colour by
-	 * colour, in place of the light at its normal: for water and wet ground between walls, which at a low
-	 * angle mirror those and not the sky over them. Its value is how much of the surface is water that
-	 * stands over what is drawn, 0 to 1: that mirrors as a level face of its own, and neither the horizon
-	 * nor the occlusion of the ground under it takes from its reflection (AmbientGrade.ts) */
-	mirrors?: F;
 }
 
 /** The ambient gain tiers a receiver picks from; a tier of another gain would be a parameter to give
@@ -439,14 +433,14 @@ export const specularOcclusion = /*@__PURE__*/ Fn( ( [ N, Ng, V, alpha ]: [ V3, 
  * (graded: the relight applies the grade's sky and bounce parameters), and `occlusion`, the factor on
  * the environment's specular. `env` is the environment's irradiance at the surface (three's
  * `iblIrradiance`). */
-export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irradiance: V3; occlusion: F | V3; thin?: V3 } {
+export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irradiance: V3; occlusion: F; thin?: V3 } {
 
 	const sky = env.toVar();
 	const P = positionWorld, N = normalWorld, t = receiver.translucency ?? 0;
 	const point = receiver.offset === 'up' ? P.add( vec3( 0, LIFT, 0 ) ) : ambientPoint( P, N );
 	// the environment's stand-in is a uniform sky's, its irradiance
 	const thinAt = ( field: AmbientField ): V3 => field.low( normalWorldGeometry.mul( faceDirection ).mul( 0.75 ) );
-	let E: V3, front: V3, thin: V3 | undefined, mirrored: { way: V3; light: V3 } | undefined;
+	let E: V3, front: V3, thin: V3 | undefined;
 	if ( receiver.weight ) {
 
 		const w = receiver.weight.toVar();
@@ -470,21 +464,13 @@ export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irra
 		E = field.at( N ).toVar();
 		front = translucent( t ) ? field.front( N ) : E;
 		thin = receiver.thin ? thinAt( field ).toVar() : undefined;
-		if ( receiver.mirrors ) {
-
-			const way = reflect( normalize( P.sub( cameraPosition ) ), N ).toVar();
-			mirrored = { way, light: field.front( way ) };
-
-		}
 
 	}
 	// the specular's relight (see the header)
 	const slabs = environment!.environmentSlabs();
-	const mean = luminance( vec3( slabs[ 0 ].x, slabs[ 1 ].x, slabs[ 2 ].x ) ).mul( 0.282095 );
-	const least = max( mean.mul( ENVIRONMENT_FLOOR ), 1e-12 );
-	if ( mirrored ) return { irradiance: E, occlusion: min( mirrored.light.div( max( evaluate( slabs, mirrored.way ), vec3( least ) ) ), vec3( RELIGHT_MAX ) ).toVar(), thin };
 	const own = luminance( evaluate( slabs, N ) );
-	const occlusion = min( luminance( front ).div( max( own, least ) ), RELIGHT_MAX );
+	const mean = luminance( vec3( slabs[ 0 ].x, slabs[ 1 ].x, slabs[ 2 ].x ) ).mul( 0.282095 );
+	const occlusion = min( luminance( front ).div( max( own, max( mean.mul( ENVIRONMENT_FLOOR ), 1e-12 ) ) ), RELIGHT_MAX );
 	return { irradiance: E, occlusion: occlusion.toVar(), thin };
 
 }

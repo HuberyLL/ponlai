@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, mix, negateOnBackSide, normalView, normalViewGeometry, positionViewDirection, roughness, select, uniform, vec3 } from 'three/tsl';
+import { negateOnBackSide, normalView, normalViewGeometry, positionViewDirection, roughness, select, uniform, vec3 } from 'three/tsl';
 import { floorOcclusion, screenAOAt, screenAOEnabled } from '../post/GTAO.ts';
 import { ambientEnvironment, ambientVolumeOn, specularOcclusion, type AmbientReceiver } from './AmbientSample.ts';
 import { meterAmbient } from './MeterLight.ts';
@@ -245,13 +245,6 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 		ambientOcclusion( builder: THREE.NodeBuilder ): void;
 	};
 	const indirectSpecular = m.indirectSpecular.bind( model );
-	/** the receiver, if this material reads the volume */
-	const reader = ( builder: THREE.NodeBuilder ): AmbientReceiver | null => {
-
-		const wanted = receiver(), name = ( builder as unknown as { material: THREE.Material | null } ).material?.name;
-		return wanted && ambientVolumeOn( wanted.kind ?? name ) ? wanted : null;
-
-	};
 	m.indirectSpecular = ( builder ) => {
 
 		const context = builder.context as unknown as Context;
@@ -259,7 +252,9 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 		const diffuse = r.indirectDiffuse, specular = r.indirectSpecular;
 		r.indirectDiffuse = vec3( 0 ).toVar();
 		r.indirectSpecular = vec3( 0 ).toVar();
-		const reads = reader( builder );
+		const wanted = receiver();
+		const name = ( builder as unknown as { material: THREE.Material | null } ).material?.name;
+		const reads = wanted && ambientVolumeOn( wanted.kind ?? name ) ? wanted : null;
 		if ( reads ) {
 
 			// (the volume's irradiance is graded by the relight already)
@@ -279,7 +274,7 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 			// carries; its specular as in the volume's branch, without them
 			const iblIrradiance = context.iblIrradiance;
 			context.iblIrradiance = iblIrradiance.mul( ambient.landSky );
-			if ( receiver()?.thin ) context.thinIrradiance = context.iblIrradiance;
+			if ( wanted?.thin ) context.thinIrradiance = context.iblIrradiance;
 			indirectSpecular( builder );
 			context.iblIrradiance = iblIrradiance;
 			diffuse.addAssign( r.indirectDiffuse );
@@ -293,8 +288,7 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 	// three's occlusion replaced: the ambient diffuse takes the occlusion, the environment's
 	// specular the occlusion times the reflection cone against the horizon (AmbientSample.ts
 	// `specularOcclusion`), in place of three's estimate from the occlusion and N.V; alpha is the
-	// model's GGX alpha (SurfaceLightingModel sets roughness to its square root). Water that stands
-	// over what is drawn (a receiver's `mirrors`) takes neither
+	// model's GGX alpha (SurfaceLightingModel sets roughness to its square root)
 	m.ambientOcclusion = ( builder ) => {
 
 		const context = builder.context as unknown as Context;
@@ -303,8 +297,7 @@ export function useAmbientGrade( model: THREE.LightingModel, receiver: () => Amb
 		const cone = specularOcclusion( normalView, Ng, positionViewDirection, roughness.mul( roughness ) );
 		context.reflectedLight.indirectDiffuse.mulAssign( occlusion );
 		meterAmbient.mulAssign( occlusion );
-		const kept = cone.mul( occlusion ), water = reader( builder )?.mirrors;
-		context.reflectedLight.indirectSpecular.mulAssign( water ? mix( kept, float( 1 ), water ) : kept );
+		context.reflectedLight.indirectSpecular.mulAssign( cone.mul( occlusion ) );
 
 	};
 

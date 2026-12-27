@@ -41,7 +41,6 @@
 //   night              the moon on the dome, the flare and its visibility, the composite's rods' colour
 //                      (packages/render/sky/NightSky.ts, packages/render/post/Flare.ts, packages/render/post/Purkinje.ts)
 //   terrain            the island's ground, the stones and the sea floor (packages/island/materials/TerrainMaterial.ts)
-//   grown-ground       grown rock, loose ground and stones (packages/render/materials/GrownGround.ts)
 //   floor-life         each kind of the sea floor's fixed life (the seagrasses, the corals, the rocks, ...)
 //                      as one instanced draw (packages/island/life/FloorLife.ts, FloorMaterial.ts)
 //   wave-maps          the caustics' splats at their four focal planes, each drawn as its grid's two

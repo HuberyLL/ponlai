@@ -214,12 +214,11 @@ How the clips are made, the manifest and the comparison: `tools/characters/READM
 
 ## Terrain: the terrain generator's tools (`tools/terrain/`)
 
-The generator, a trial that the game does not use: `packages/terrain/kernel/types.ts`.
+The generator, which the open world's ground comes from: `packages/terrain/kernel/types.ts`.
 
 | Question | Tool |
 | --- | --- |
 | What a recipe of the generator grows, as a grey model seen from given cameras (`--law`: the same recipe where another law holds) | `tools/terrain/grey.mjs` |
-| What a stretch of such land looks like in the renderer, with the accepted rock, sand, soil and stones grown on it for given cameras (`scenes.html?scene=land`) | `tools/terrain/dress.mjs` |
 | Whether the generator keeps its promises: no landform named in its kernel, no seam between two areas, nothing left hanging, nothing lost of what is laid or blown about, standing water held in, no pit under ice without a bottom, the same ground in any order and on any machine | `tools/terrain/verify-terrain.mjs` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)

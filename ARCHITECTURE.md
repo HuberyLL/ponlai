@@ -60,7 +60,7 @@ nothing of.
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
   how high the sea stands) and what happened there, from the large and slow to the small and quick.
   It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
-  Its tools (`tools/terrain/`), a test scene that shows what they grew, and the open world use it.
+  Its tools (`tools/terrain/`) and the open world's (`tools/world/`) use it.
 - **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
   (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
   and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through

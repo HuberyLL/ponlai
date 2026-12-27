@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, uv, uniform, texture, dot, vec2, vec3, vec4, ivec2, float, sqrt, max, min, clamp, cos, sin,
-	mix, select, textureLoad, Loop, exp2, log2, modelViewProjection,
+	mix, select, textureLoad, Loop, exp2, log2,
 } from 'three/tsl';
 import { EnvironmentPrefilter } from './Prefilter.ts';
 import { Atmosphere, SUN_ILLUMINANCE } from './Atmosphere.ts';
@@ -46,9 +46,6 @@ export type SkyHaze = ( d: V3, distance?: THREE.Node<'float'> ) => { light: V3; 
 // luminance whose log the mean takes (scene units: far below a moonless night's sky).
 const METER_SKY = 1;
 const METER_FLOOR = 2 ** - 40;
-// The dome's depth, whatever its own size: just before the farthest that the camera draws, where
-// rounding cannot cut it. At its own distance it would hide the land beyond that.
-const DOME_DEPTH = 1 - 2 ** - 20;
 // The displayed PMREM's cross-fade moves in steps of about this long (s): each step draws its six
 // faces at every level, about fifty render passes (0.28 ms a frame on high at 4K, 0.64 on ultra,
 // drawn on every frame of a fade). Bakes half a second apart differ by a fraction of a percent, so
@@ -666,13 +663,6 @@ export class Sky {
 
 		const domeMat = new THREE.MeshBasicNodeMaterial( { side: THREE.BackSide, depthWrite: false } );
 		domeMat.colorNode = domeColour( this );
-		domeMat.vertexNode = Fn( () => {
-
-			const clip = ( modelViewProjection as THREE.Node<'vec4'> ).toVar();
-			clip.z.assign( clip.w.mul( DOME_DEPTH ) );
-			return clip;
-
-		} )();
 		const meter = exp2( this.meterLog2Node ).mul( METER_SKY );
 		domeMat.mrtNode = meterOutput( meter );
 		if ( TEMPORAL ) {
