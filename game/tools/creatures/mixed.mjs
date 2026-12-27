@@ -327,7 +327,7 @@ function byPiece( { position: P, index: I, along }, go, fits, set ) {
 }
 
 /** The nearest place on the outside of the shared skin. */
-const nearestOn = ( S, v ) => { const h = S.tree.nearest( ...v, ( t ) => ! [ 0, 1, 2 ].some( ( k ) => S.inside[ S.I[ t * 3 + k ] ] ) ); return h.of.reduce( ( s, o, k ) => add( s, at( S.P, S.I[ h.t * 3 + k ] ), o ), [ 0, 0, 0 ] ); };
+export const nearestOn = ( S, v ) => { const h = S.tree.nearest( ...v, ( t ) => ! [ 0, 1, 2 ].some( ( k ) => S.inside[ S.I[ t * 3 + k ] ] ) ); return h.of.reduce( ( s, o, k ) => add( s, at( S.P, S.I[ h.t * 3 + k ] ), o ), [ 0, 0, 0 ] ); };
 
 /** The triangles that share a corner with one. */
 function roundOf( I, n ) {

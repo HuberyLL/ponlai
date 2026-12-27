@@ -29,6 +29,18 @@ export interface Frame extends Spliced {
 	first?: Build;
 }
 
+/** A body made of the library's animals on their own skins ( game/tools/creatures/body.mjs ): one is the host, pulled towards another's form, or with another's head. */
+export interface Hosted extends Pick<Frame, 'horns' | 'limbs' | 'neck' | 'nose' | 'teeth' | 'eyes' | 'build' | 'first'> {
+	host: Shape;
+	/** towards whose build, and towards whose face, and how much of the way; of some of the face's places alone another share */
+	pull?: { body?: [ Shape, number ]; head?: [ Shape, number, Partial<Record<'eye' | 'nose' | 'nostril' | 'ear' | 'jaw' | 'chin' | 'upper' | 'lower' | 'skull', number>>? ] };
+	/** whose head it has instead of its own */
+	head?: Shape;
+	grow?: { head?: number; ear?: number };
+	/** how far its upper lip hangs over the lower one, in the head's length */
+	flews?: number;
+}
+
 export interface Build {
 	size?: number;
 	long?: Record<string, number>;
@@ -45,7 +57,7 @@ export interface Card {
 	name: string;
 	/** how high its withers stand, in metres */
 	tall: number;
-	body: Frame;
+	body: Frame | Hosted;
 	coat?: Coat;
 	scales?: Scales;
 	plumage?: Plumage;
@@ -73,9 +85,9 @@ export interface Card {
 const TAIL = Array.from( { length: 8 }, ( _, k ) => `tail${ k + 1 }` );
 
 /** The kind that a card tells of. */
-export function kindOf( { name, tall, body: { wings }, coat, scales, plumage, flesh, eyes, whiskers, hide, horn, hooved, hips = hooved ? 395 : 370, walks: [ low, down ] = [ 14, 4 ], bears, tail, trails = [], lids, breath = 0.5 * tall ** - 0.6 }: Card ): Creature {
+export function kindOf( { name, tall, body, coat, scales, plumage, flesh, eyes, whiskers, hide, horn, hooved, hips = hooved ? 395 : 370, walks: [ low, down ] = [ 14, 4 ], bears, tail, trails = [], lids, breath = 0.5 * tall ** - 0.6 }: Card ): Creature {
 
-	const unit = tall / HIGH, stands = { neck: 14, nose: 2, ...bears };
+	const wings = 'wings' in body ? body.wings : undefined, unit = tall / HIGH, stands = { neck: 14, nose: 2, ...bears };
 	return {
 		name, unit, coat, scales, plumage, flesh, eyes, whiskers, hide, horn, build: wings ? { ...FOUR_LEGS, wings: winged( wings ) } : FOUR_LEGS, lids, breath,
 		gaits: { walk: ( hooved ? hoofed.walk : walk )( hips, unit, { neck: low, nose: down } ), trot: trot( hips, unit ), gallop: gallop( hips, unit ) },

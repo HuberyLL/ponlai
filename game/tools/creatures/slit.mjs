@@ -4,6 +4,8 @@ import { normalsOf, roundEach } from '../../../packages/render/creature/Skin.ts'
 import { add, cross, dot, size, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { cutWhere, mixOf } from './feet.mjs';
 import { lidLines } from './lids.ts';
+import { largest } from './base.mjs';
+import { refine } from './refine.mjs';
 
 const at = ( P, i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ];
 
@@ -45,16 +47,33 @@ function outside( loop, x, y ) {
 }
 
 /**
- * The skin without what lies between the lids of its `eye` ( lids.ts ), as one sees it from the eyeball's middle: a sculpted ball, or a closed skin. `deep`: where a table says so, what lies nearer to that
- * middle than so many times the ball that the lids arch over is no skin of the face but the back of a lid or what is left of a ball, and goes as well.
+ * The skin without what lies between the lids of its `eye` ( lids.ts ): a sculpted ball, a closed skin, or the bottom of an empty socket, however deep. It is cut along the lids' edge as one sees that from ahead, and all that hangs
+ * together within goes. So does the wall of the socket behind the lids, which one does not see from ahead: it faces the eye and lies further in than they do. The rim that is left is the lids' own edge. A nose or a brow that stands
+ * before the lids stays. What was sculpted as a hole as wide as its lids is left as it is.
  */
-export function eyeOpened( { P, I }, eye, deep = 0 ) {
+export function eyeOpened( raw, eye ) {
 
-	const { above, below } = lidLines( eye ), across = unit( eye.across ), out = unit( eye.out ), up = cross( out, across ), seen = ( p ) => { const d = sub( p, eye.at ), r = size( d ) || 1; return [ dot( d, across ) / r, dot( d, up ) / r, dot( d, out ) / r, r / eye.lid ]; };
-	const loop = [ ...above, ...below.slice( 1, - 1 ).reverse() ].map( seen ), n = P.length / 3, value = new Float64Array( n ).fill( 1 ), back = new Uint8Array( n );
-	for ( let i = 0; i < n; i ++ ) { const [ x, y, z, r ] = seen( at( P, i ) ); if ( r > 2.4 || z < 0.1 ) continue; value[ i ] = outside( loop, x, y ); if ( r < deep && value[ i ] > 0 ) back[ i ] = 1; }
-	const cut = cutWhere( I, value ), skin = { P: mixOf( cut.points, P, 3 ), I: cut.I }, gone = ( i ) => { const [ a, b, t ] = cut.points[ i ]; return back[ a ] && ( t === 0 || back[ b ] ); };
-	return only( skin, ( a, b, c ) => ! gone( a ) && ! gone( b ) && ! gone( c ) );
+	// ( fine enough there that a cut can follow the lids at all: some sockets have no more than a point or two )
+	const { P, I } = refine( { P: raw.P, I: raw.I, middle: Uint8Array.from( { length: raw.P.length / 3 }, ( _, i ) => Number( raw.P[ i * 3 ] === 0 ) ), fields: {} }, ( ...v ) => ( 0.16 + Math.max( 0, size( sub( v, eye.at ) ) / eye.lid - 1.5 ) ) * eye.lid );
+
+	const { above, below } = lidLines( eye ), across = unit( eye.across ), out = unit( eye.out ), up = cross( out, across ), seen = ( p ) => { const d = sub( p, eye.at ); return [ dot( d, across ) / eye.lid, dot( d, up ) / eye.lid, dot( d, out ) / eye.lid ]; };
+	const loop = [ ...above, ...below.slice( 1, - 1 ).reverse() ].map( seen ), round = ( l ) => l.reduce( ( s, v, i ) => s + size( sub( v, l[ ( i + 1 ) % l.length ] ) ), 0 ), n = P.length / 3, within = new Float64Array( n ).fill( 1 ), open = [], value = new Float64Array( n ).fill( 1 );
+	if ( endsOf( { P, I } ).some( ( { line, ring } ) => { const l = line.map( ( i ) => seen( at( P, i ) ) ); return ring && round( l ) > 0.8 * round( loop ) && size( times( l.reduce( ( s, v ) => add( s, v ), [ 0, 0, 0 ] ), 1 / l.length ) ) < 1.3; } ) ) return { P, I };
+	for ( let i = 0; i < n; i ++ ) { const v = seen( at( P, i ) ), r = size( v ); if ( r > 4 ) continue; within[ i ] = outside( loop, v[ 0 ], v[ 1 ] ); if ( within[ i ] < 0 && r < 1.5 && ( v[ 2 ] < 0 || outside( loop.map( ( [ x, y, z ] ) => { const q = Math.hypot( x, y, z ); return [ x / q, y / q ]; } ), v[ 0 ] / r, v[ 1 ] / r ) < 0 ) ) { open.push( i ); value[ i ] = within[ i ]; } }
+	if ( ! open.length ) throw new Error( 'there is no skin where the eye is to be opened' );
+	const { start, round: next } = roundEach( I, n );
+	const N = normalsOf( P, I ), behind = ( i ) => { const v = seen( at( P, i ) ), l = loop.reduce( ( a, b ) => Math.hypot( b[ 0 ] - v[ 0 ], b[ 1 ] - v[ 1 ] ) < Math.hypot( a[ 0 ] - v[ 0 ], a[ 1 ] - v[ 1 ] ) ? b : a ); return within[ i ] < Math.min( 1.6, 0.1 + 1.6 * ( l[ 2 ] - 0.03 - v[ 2 ] ) ) ? dot( at( N, i ), unit( sub( at( P, i ), eye.at ) ) ) - 0.1 : 1; };
+	while ( open.length ) { const i = open.pop(); for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) { const j = next[ k ]; if ( value[ j ] === 1 ) { const v = within[ j ] < 0 ? within[ j ] : Math.min( 0, behind( j ) ); value[ j ] = v || ( within[ j ] === 1 ? 0.5 : Math.max( 0.02, within[ j ] ) ); if ( v < 0 ) open.push( j ); } } }
+	// ( one hole with an even rim: the line between what goes and what stays is smoothed, and of several holes the largest is the eye's )
+	const mean = ( i, f ) => { let s = 0; for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) s += f( next[ k ] ); return s / ( start[ i + 1 ] - start[ i ] ); }, near = Array.from( { length: n }, ( _, i ) => i ).filter( ( i ) => value[ i ] !== 1 ), firm = ( v ) => Math.max( - 0.15, Math.min( 0.15, v ) );
+	for ( let turn = 0; turn < 4; turn ++ ) { const was = Float64Array.from( value, firm ); for ( const i of near ) value[ i ] = 0.4 * was[ i ] + 0.6 * mean( i, ( j ) => was[ j ] ); }
+	const hole = new Int32Array( n ), many = [ 0 ];
+	for ( const i of near ) if ( value[ i ] < 0 && ! hole[ i ] ) { const some = [ i ]; hole[ i ] = many.length; for ( const j of some ) for ( let k = start[ j ]; k < start[ j + 1 ]; k ++ ) { const q = next[ k ]; if ( value[ q ] < 0 && ! hole[ q ] ) { hole[ q ] = many.length; some.push( q ); } } many.push( some.length ); }
+	const most = many.indexOf( Math.max( ...many ) );
+	for ( const i of near ) if ( hole[ i ] !== most ) value[ i ] = Math.max( 0.02, value[ i ] );
+	// ( scraps of the socket that hung on nothing but what was cut away go with it )
+	const cut = cutWhere( I, value );
+	return largest( { P: mixOf( cut.points, P, 3 ), I: cut.I } );
 
 }
 

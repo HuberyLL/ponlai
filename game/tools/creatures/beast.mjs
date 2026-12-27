@@ -13,10 +13,10 @@ import { NECK, fourLegged, pinsOn } from './joints.mjs';
 import { kept } from './kept.mjs';
 import { TAIL, eyeOf, rimOf } from './shared.mjs';
 import { TUCKED, shut } from './shut.mjs';
-import { endsOf, eyeOpened, lipsOf, lipsSlit, only, placeOn } from './slit.mjs';
+import { eyeOpened, lipsOf, lipsSlit, only, placeOn } from './slit.mjs';
 import { alongNeck, evenAlong, weightsOn } from './weights.mjs';
 
-const CODE = [ 'beast.mjs', 'slit.mjs', 'jaws.mjs', 'base.mjs', 'scan.mjs', 'joints.mjs', 'weights.mjs', 'springs.mjs', 'cuts.mjs', 'shared.mjs', 'shut.mjs', 'mouth.mjs', 'alike.mjs', 'lids.ts', 'feet.mjs' ];
+const CODE = [ 'beast.mjs', 'slit.mjs', 'refine.mjs', 'jaws.mjs', 'base.mjs', 'scan.mjs', 'joints.mjs', 'weights.mjs', 'springs.mjs', 'cuts.mjs', 'shared.mjs', 'shut.mjs', 'mouth.mjs', 'alike.mjs', 'lids.ts', 'feet.mjs' ];
 const at = ( P, i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ];
 
 /** A head's length from the nape to the nose, and so many of them is a beast high at its shoulder. */
@@ -71,9 +71,7 @@ export function beastOf( folder, table ) {
 	return kept( join( folder, 'kept', `${ basename( file, extname( file ) ) }.beast` ), CODE, table, () => {
 
 		const { ridges, inside, ...plain } = table, eye = eyeOf( table.places?.eye ?? rimOf( table.eye ) ), long = headLong( table.joints ), corner = ( table.lips ?? ridges.upperLip ).at( - 1 ), raw = readBase( file, plain );
-		// ( one whose eyes were sculpted as holes keeps them )
-		const holes = endsOf( raw ).filter( ( { line, ring } ) => ring && size( sub( times( line.reduce( ( s, i ) => add( s, at( raw.P, i ) ), [ 0, 0, 0 ] ), 1 / line.length ), eye.at ) ) < 1.3 * eye.lid );
-		let skin = holes.length ? raw : eyeOpened( raw, eye, table.behind );
+		let skin = eyeOpened( raw, eye );
 		if ( inside ) { const k = known( skin, { ...table, ridges } ), edge = new Set( [ ...k.ridges.upperLip, ...k.ridges.lowerLip ] ), gone = ( i ) => k.inside[ i ]; skin = only( skin, ( a, b, c ) => ! gone( a ) && ! gone( b ) && ! gone( c ) && ! ( edge.has( a ) && edge.has( b ) && edge.has( c ) ) ); }
 		else skin = lipsSlit( skin, seamOf( table ), table.reach ?? 0.06 * long );
 		const lips = lipsOf( skin, corner, skin.above );
