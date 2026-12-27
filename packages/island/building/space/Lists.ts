@@ -13,7 +13,7 @@ import { pipe } from '../city/Looks.ts';
 import { FLIGHTS, LANDINGS, RAILS } from '../city/Stairs.ts';
 import type { By } from '../europe/Building.ts';
 import type { SpaceKit } from './Building.ts';
-import { BLUE_CELL, CLEAR, COATS, DARK_CELL, DUSTS, EARTHS, FOILS, INOX, OLD_ALLOY, RUBBER, WOVEN, ZINC, paletteOf } from './Stuffs.ts';
+import { BLUE_CELL, CLEAR, COATS, DARK_CELL, DARK_GLASS, DUSTS, EARTHS, FOILS, INOX, OLD_ALLOY, RUBBER, WOVEN, ZINC, paletteOf } from './Stuffs.ts';
 
 type Dust = NonNullable<Wrap[ 'dust' ]>;
 const SCREW = { look: OLD_ALLOY, apart: 0.24, wide: 0.022 };
@@ -54,6 +54,12 @@ const ground = ( look: Look, dust: Dust ): Record<string, Wrap> => ( { ground: {
 const based = ( earth: Look, printed: Look, dust: Dust, heap: HeapKit, more: Partial<SpaceKit> = {} ): SpaceKit => { const w = ground( earth, dust ); return { ...orbit, bars: irons( OLD_ALLOY, { dust: 0.4 }, { mast: rod( INOX ), column: box( COATS.white, { dust: 0.4 } ) } ), leads: ORBIT_LEADS, wraps: { ...w, other: w.plate, printed: { ...w.printed, look: printed } }, heaps: { other: heap }, things: { other: paletteOf( { cover: FOILS.gold, back: earth } ), stone: paletteOf( { back: earth } ), foot: paletteOf( { cover: FOILS.gold } ), tank: paletteOf( { body: WOVEN.white, cover: FOILS.gold } ), cells: paletteOf( { cells: DARK_CELL } ) }, ...more }; };
 const moon = based( EARTHS.moon, EARTHS.moonprinted, MOON, MOON_HEAP ), mars = based( EARTHS.mars, EARTHS.marsprinted, MARS, MARS_HEAP );
 
+/** the first ship there: foil on its lower half, thin sheet on the upper, nothing painted that need not be */
+const lander: SpaceKit = { ...moon, bars: irons( OLD_ALLOY, undefined, { 'foil leg': rod( FOILS.gold ), 'dark leg': rod( FOILS.black ), ladder: rod( OLD_ALLOY ) } ), wraps: { ...moon.wraps, other: sheet( COATS.grey ), foil: crinkled( FOILS.gold, { size: [ 0.85, 0.75 ] } ), amber: crinkled( FOILS.amber, { size: [ 0.85, 0.75 ] } ), black: crinkled( FOILS.black, { size: [ 0.8, 0.9 ] } ), silver: sheet( OLD_ALLOY, { size: [ 0.75, 0.8 ] } ), grey: sheet( COATS.grey, { size: [ 0.7, 0.8 ], screws: { ...SCREW, apart: 0.12, wide: 0.014 } } ), metal: sheet( OLD_ALLOY, { screws: undefined } ), glass: sheet( DARK_GLASS, { screws: undefined, gap: 0 } ) } };
+/** where thousands live: slag cast in blocks, ribs a street wide, glass, and inside it grass and white houses. Everything is seen from far off, so its points lie metres apart. */
+const vast = ( look: Look, more: Partial<Wrap> = {} ): Wrap => ( { as: 'wrap', look, form: { as: 'sheet', bow: 0.1 }, gap: 0.8, thick: 0.6, fine: 4, under: COATS.dark, wear: { worn: 0.6 }, ...more } );
+const colony: SpaceKit = { ...orbit, bars: irons( COATS.offwhite, undefined, { stay: rod( COATS.dark ), 'great rib': rod( COATS.offwhite ) } ), wraps: { other: vast( COATS.offwhite ), shield: vast( COATS.offwhite, { odd: { look: COATS.grey, share: 0.1 } } ), daylight: vast( DARK_GLASS, { gap: 1.4 } ), 'sky pane': vast( COATS.daylight, { gap: 0.6, under: undefined } ), mirror: vast( COATS.mirror, { size: [ 40, 60 ], gap: 1 } ), grass: vast( COATS.lawn, { gap: 0, thick: 0, under: undefined, fine: 1.5 } ), riser: vast( COATS.offwhite, { gap: 0.04, thick: 0, under: undefined, size: [ 3, 6 ] } ), water: vast( COATS.water, { gap: 0, thick: 0, under: undefined } ), house: vast( COATS.white, { gap: 0, thick: 0, under: undefined, form: { as: 'sheet', bow: 0 }, fine: 1 } ), 'house pane': vast( DARK_GLASS, { gap: 0.2, thick: 0, under: undefined, form: { as: 'sheet', bow: 0 }, fine: 1, size: [ 1.7, 1.6 ] } ) } };
+
 // ---- on earth
 const SALT: Wear = { rust: 0.22, rain: 0.5, worn: 0.5 }, KEPT: Wear = { rust: 0.06, rain: 0.35, worn: 0.4 };
 const yard = ( look: Look, wear: Wear, more: Partial<SpaceKit> = {}, coats: Partial<SpaceKit[ 'wraps' ]> = {} ): SpaceKit => ( {
@@ -65,7 +71,7 @@ const yard = ( look: Look, wear: Wear, more: Partial<SpaceKit> = {}, coats: Part
 } );
 
 export const SPACE_LISTS = {
-	orbit, seventies, moon, mars,
+	orbit, seventies, colony, moon, lander, mars,
 	pad: yard( COATS.tower, SALT, { bars: { arm: box( COATS.tower, SALT ), 'red chord': rod( COATS.towerred, SALT ), mast: rod( COATS.white, SALT ) } } ),
 	oldpad: yard( COATS.green, KEPT, { bars: {} }, { rocket: plate( COATS.offwhite, [ 2.6, 2.1 ], { worn: 0.3 } ), 'grey rocket': plate( COATS.grey, [ 2.6, 2.1 ], { worn: 0.3 } ) } ),
 	sea: yard( COATS.rigyellow, SALT, { bars: { 'red chord': rod( COATS.rigred, SALT ), 'derrick chord': angle( COATS.offwhite, SALT ), 'derrick ring': angle( COATS.offwhite, SALT ), 'derrick web': angle( COATS.offwhite, SALT ), 'crane chord': rod( COATS.offwhite, SALT ), 'crane web': rod( COATS.offwhite, SALT ), 'crane ring': rod( COATS.offwhite, SALT ) } }, { hull: plate( COATS.rigred, [ 3, 3 ], SALT ), column: plate( COATS.rigyellow, [ 3, 3 ], SALT ) } ),

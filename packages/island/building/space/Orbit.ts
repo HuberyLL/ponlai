@@ -16,10 +16,10 @@ export function trussStation( { half = 54.5, wings = [ 33.6, 48.6 ], wing = { lo
 
 	const sun = unit( [ 0.16, 0.6, 0.78 ] ), all: Outfit[] = [], bars = outfit(), sun2 = unit( [ 0, sun[ 1 ], sun[ 2 ] ] ), across = cross( [ 1, 0, 0 ], sun2 ), inner = 25;
 	// ---- the beam: broad where it carries the modules, a joint as wide as itself where its ends turn with the sun
-	bars.bars.push( ...lattice( [ - inner, 0, 0 ], [ inner, 0, 0 ], { of: 'beam', sides: 6, foot: 2.3, bay: 2.5, chord: 0.16, brace: 0.08 } ) );
+	bars.bars.push( ...latticeBars( [ - inner, 0, 0 ], [ inner, 0, 0 ], { of: 'beam', sides: 6, foot: 2.3, bay: 2.5, chord: 0.16, brace: 0.08 } ) );
 	for ( const e of [ - 1, 1 ] ) {
 
-		bars.bars.push( ...lattice( [ e * ( inner + 1.6 ), 0, 0 ], [ e * half, 0, 0 ], { of: 'beam', sides: 4, foot: 2, bay: 2.3, chord: 0.14, brace: 0.07 } ) );
+		bars.bars.push( ...latticeBars( [ e * ( inner + 1.6 ), 0, 0 ], [ e * half, 0, 0 ], { of: 'beam', sides: 4, foot: 2, bay: 2.3, chord: 0.14, brace: 0.07 } ) );
 		bars.things.push( thingAt( 'joint', [ e * inner, 0, 0 ], [ 3.4, 3.4, 1.6 ], [ e, 0, 0 ], [ 0, 1, 0 ] ) );
 		for ( const x of wings ) for ( const d of [ - 1, 1 ] ) all.push( reach( cellWing( { ...wing, plate: 1.05, gap: 0.9, boom: 2.2 } ), [ e * x, 0, 0 ], plus( [ 0, 0, 0 ], across, d ), sun ) );
 		// ( each pair has its own cold plates, and the middle its great ones )
@@ -63,13 +63,13 @@ export function firstStation( { radius = 3.3, long = 14.7 }: { radius?: number; 
 		workshop: drumModule( { of: 'workshop', skin: 'gold', long, radius, fore: { as: 'door', deep: 1.5 }, aft: { as: 'closed', deep: 1 }, windows: [ [ 0.72, 0.5, 0.5 ] ], hoops: [ 0.01, 0.3, 0.72, 0.99 ], uses: { power: 9, people: 3, hands: true } } ),
 		neck: drumModule( { of: 'neck', long: 5.4, radius: 1.6, sides: { side: [ 0.55, Math.PI ] }, hoops: [ 0.05, 0.35, 0.65, 0.95 ], uses: { power: 2, hands: true, people: 1.5 } } ), dock: drumModule( { of: 'dock', long: 5.4, radius: 1.6, sides: { side: [ 0.5, - Q ] }, fore: { as: 'door', deep: 0.9, free: 'cover' }, hoops: [ 0.05, 0.5, 0.95 ], windows: [ [ 0.75, 0.6, 0.3 ] ], uses: { power: 1, talk: 1, hands: true } } ),
 	}, [ [ 'workshop.fore', 'neck.aft' ], [ 'neck.fore', 'dock.aft' ] ] );
-	const end = long / 2, frame = end - 0.6, tele: Vec = [ end + 6.6, 0, 3.6 ];
+	const end = long / 2, tele: Vec = [ end + 6.6, 0, 3.6 ];
 	all.push( bodiesOfModules( d ), servedModules( d, { sun, only: [ 'tanks', 'boxes', 'rails', 'leads', 'dishes' ], about: [ { from: tele, to: plus( tele, [ 0, 0, 4 ] ), radius: 2.6 }, { from: [ 0, 0, radius ], to: [ 0, 0, radius + 1.4 ], radius: 4 } ] } ) );
 	// ---- the wide collar the telescope folds out from, and its frame
 	all.push( turned( 'white side', [ end - 1.6, 0, 0 ], [ [ 0, radius + 0.02 ], [ 2.3, radius + 0.02 ] ], [ 1.2, 1.7 ], [ 1, 0, 0 ] ), turned( 'black side', [ end + 0.68, 0, 0 ], [ [ 0, radius ], [ - 2.2, radius - 0.04 ] ], [ 2.4, 2 ], [ 1, 0, 0 ] ) );
 	const hang = [ [ - 1.55, 1.7 ], [ 1.55, 1.7 ], [ - 1.55, 4.4 ], [ 1.55, 4.4 ] ] as const;
 	for ( const [ y, z ] of hang ) for ( const s of [ - 1, 1 ] ) bars.bars.push( strut( 'web', [ end + 0.65, s * ( z > 3 ? 1.6 : 2.9 ), z > 3 ? 2.85 : 1.5 ], [ tele[ 0 ] - 1.7, y, z ], 0.11 ) );
-	bars.bars.push( ...run( 'chord', hang.map( ( [ y, z ] ): Vec => [ tele[ 0 ] - 1.7, y, z ] ).map( ( p, i, a ) => a[ [ 0, 1, 3, 2 ][ i ] ] ), 0.12, 0.12, true ) );
+	bars.bars.push( ...run( 'chord', hang.map( ( [ y, z ] ): Vec => [ tele[ 0 ] - 1.7, y, z ] ).map( ( _, i, a ) => a[ [ 0, 1, 3, 2 ][ i ] ] ), 0.12, 0.12, true ) );
 	// ---- the telescope: eight-sided, its lids toward the sun, a thin round shade about its face
 	const face = loftedFacets( [ cornersAbout( [ 0, 0, 0 ], 1.62, 8 ), cornersAbout( [ 0, 3.6, 0 ], 1.62, 8 ) ], ( i ) => i % 2 ? 'white side' : 'black side', { foot: 'white side', head: 'white side' } ), up = standAt( plus( tele, [ 0, 0, - 0.8 ] ), [ 1, 0, 0 ], [ 0, 0, 1 ] );
 	all.push( outfitAt( gatheredOutfits( facets( face ), turned( 'white side', [ 0, 3.3, 0 ], [ [ 0, 1.75 ], [ 0.02, 2.05 ] ], [ 1, 1.1 ] ), turned( 'white side', [ 0, 3.32, 0 ], [ [ 0.02, 2.05 ], [ 0, 1.75 ] ], [ 1, 1.1 ] ), outfit( { things: [ ...times( 7, ( k ) => thingAt( 'port', [ k ? 0.95 * Math.cos( k ) : 0, 3.62, k ? 0.95 * Math.sin( k ) : 0 ], [ 0.5, 0.5, 0.1 ], [ 0, 1, 0 ], [ 1, 0, 0 ], k % 2 ) ), ...times( 8, ( k ) => { const a = 2 * Math.PI * k / 8; return thingAt( 'box', [ 1.5 * Math.sin( a ), 1.5, 1.5 * Math.cos( a ) ], [ 0.8, 1.6, 0.35 ], [ Math.sin( a ), 0, Math.cos( a ) ], [ Math.cos( a ), 0, - Math.sin( a ) ], k % 4 ); } ) ] } ) ), up ) );
@@ -112,7 +112,7 @@ export function turningRing( { radius = 830, tube = 65, hub = 65, spokes = 6, sp
 	}
 	// ---- mirrors over its middle, leaning, that throw the sun down on it, and the works beside
 	const lid = cornersAbout( [ 0, 330, 0 ], 400, 12 ), rim = cornersAbout( [ 0, 300, 0 ], 560, 12 );
-	bars.facets.push( ...lofted( [ rim, lid ], 'mirror', { head: 'mirror' } ), ...lofted( [ [ ...lid ].reverse(), [ ...rim ].reverse() ], 'mirror' ) );
+	bars.facets.push( ...loftedFacets( [ rim, lid ], 'mirror', { head: 'mirror' } ), ...loftedFacets( [ [ ...lid ].reverse(), [ ...rim ].reverse() ], 'mirror' ) );
 	bars.bars.push( ...run( 'great rib', rim, 5, 5, true ), ...run( 'great rib', lid, 4, 4, true ), ...lid.map( ( p, i ) => strut( 'great rib', p, rim[ i ], 4 ) ), ...times( 6, ( k ) => strut( 'stay', rim[ 2 * k ], [ 14 * Math.sin( k * Math.PI / 3 ), hub + 50, 14 * Math.cos( k * Math.PI / 3 ) ], 1.6 ) ) );
 	return gatheredOutfits( ...all, bars );
 
@@ -146,18 +146,18 @@ export function insideRing( { radius = 830, tube = 65, share = 0.5 }: { radius?:
 export function mendingHarbour( { half = 62, berth = [ - 8, 50 ] }: { half?: number; berth?: readonly [ number, number ] } = {} ): Outfit {
 
 	const sun = unit( [ - 0.3, 0.62, 0.72 ] ), all: Outfit[] = [], out = outfit(), beam = { of: 'beam', sides: 4, foot: 3, bay: 3.6, chord: 0.24, brace: 0.11 }, axis = - 13.5;
-	out.bars.push( ...lattice( [ - half, 0, 0 ], [ half, 0, 0 ], beam ) );
+	out.bars.push( ...latticeBars( [ - half, 0, 0 ], [ half, 0, 0 ], beam ) );
 	for ( const y of [ - 2.3 ] ) for ( const z of [ - 1.2, 1.2 ] ) out.bars.push( strut( 'rail', [ - half + 26, y, z ], [ half - 2, y, z ], 0.24, 0.3, false ) );
 	for ( const y of [ 1.4, 1.75 ] ) out.bars.push( strut( 'pipe', [ - half, y, 2.2 ], [ half, y, 2.2 ], 0.18 ), strut( 'cable', [ - half, y - 0.6, 2.25 ], [ half, y - 0.6, 2.25 ], 0.14 ) );
 	// ---- the berth: hoops about the ship, open toward the front, a walk along their outside
 	const hoops = 5, hoop = ( x: number ): Vec[] => [ [ x, - 2, - 3 ], [ x, - 5, - 10.5 ], [ x, axis, - 13 ], [ x, 2 * axis + 5, - 10.5 ], [ x, 2 * axis + 1.5, - 2 ] ];
-	for ( let k = 0; k < hoops; k ++ ) { const x = berth[ 0 ] + ( berth[ 1 ] - berth[ 0 ] ) * k / ( hoops - 1 ), line = hoop( x ); for ( let i = 1; i < line.length; i ++ ) out.bars.push( ...lattice( line[ i - 1 ], line[ i ], { of: 'hoop', sides: 4, foot: 1.1, bay: 1.7, chord: 0.13, brace: 0.07 }, [ 1, 0, 0 ] ) ); out.things.push( thingAt( 'floods', plus( line[ 2 ], [ 0, 0.2, 1.2 ] ), [ 2.2, 1.3, 0.4 ], [ 0, 0, 1 ] ), thingAt( 'floods', plus( line[ 4 ], [ 0, 0.8, 0 ] ), [ 1.6, 0.7, 0.4 ], [ 0, 1, 0.4 ] ) ); }
-	for ( const i of [ 1, 2, 3 ] ) { const [ a, b ] = [ hoop( berth[ 0 ] )[ i ], hoop( berth[ 1 ] )[ i ] ]; out.bars.push( ...lattice( a, b, { of: 'hoop', sides: 3, foot: 0.8, bay: 1.7, chord: 0.12, brace: 0.06 } ) ); }
+	for ( let k = 0; k < hoops; k ++ ) { const x = berth[ 0 ] + ( berth[ 1 ] - berth[ 0 ] ) * k / ( hoops - 1 ), line = hoop( x ); for ( let i = 1; i < line.length; i ++ ) out.bars.push( ...latticeBars( line[ i - 1 ], line[ i ], { of: 'hoop', sides: 4, foot: 1.1, bay: 1.7, chord: 0.13, brace: 0.07 }, [ 1, 0, 0 ] ) ); out.things.push( thingAt( 'floods', plus( line[ 2 ], [ 0, 0.2, 1.2 ] ), [ 2.2, 1.3, 0.4 ], [ 0, 0, 1 ] ), thingAt( 'floods', plus( line[ 4 ], [ 0, 0.8, 0 ] ), [ 1.6, 0.7, 0.4 ], [ 0, 1, 0.4 ] ) ); }
+	for ( const i of [ 1, 2, 3 ] ) { const [ a, b ] = [ hoop( berth[ 0 ] )[ i ], hoop( berth[ 1 ] )[ i ] ]; out.bars.push( ...latticeBars( a, b, { of: 'hoop', sides: 3, foot: 0.8, bay: 1.7, chord: 0.12, brace: 0.06 } ) ); }
 	all.push( facets( boxFacets( 'plate', [ mid( [ berth[ 0 ], 0, 0 ], [ berth[ 1 ], 0, 0 ] )[ 0 ], axis - 0.1, - 11.6 ], [ berth[ 1 ] - berth[ 0 ], 0.12, 1.6 ] ) ) );
 	for ( const y of [ 0.6, 1.1 ] ) out.bars.push( strut( 'pipe', [ berth[ 0 ], axis + y, - 10.8 ], [ berth[ 1 ], axis + y, - 10.8 ], 0.05 ) );
 	// ---- the ship: rooms for its crew before, a spine with tanks round it, engines behind, some of it open to its ribs
 	const sx = berth[ 0 ] + 3, long = berth[ 1 ] - berth[ 0 ] - 10, A = ( t: number ): Vec => [ sx + t, axis, 0 ];
-	out.bars.push( ...lattice( A( 9 ), A( long - 6 ), { of: 'hoop', sides: 6, foot: 1.5, bay: 1.9, chord: 0.16, brace: 0.08 } ) );
+	out.bars.push( ...latticeBars( A( 9 ), A( long - 6 ), { of: 'hoop', sides: 6, foot: 1.5, bay: 1.9, chord: 0.16, brace: 0.08 } ) );
 	all.push( turned( 'plate', A( 0 ), [ [ 0, 1 ], [ 1.4, 2.7 ], [ 2.2, 3 ], [ 8.6, 3 ], [ 9.4, 1.6 ] ], [ 1.7, 1.9 ], [ 1, 0, 0 ], 0.1 ), turned( 'solid', A( long - 7.5 ), [ [ 0, 1.5 ], [ 1, 3.3 ], [ 5.4, 3.3 ], [ 6.4, 2.6 ] ], [ 1.7, 1.9 ], [ 1, 0, 0 ], 0.1 ) );
 	for ( let k = 0; k < 2; k ++ ) for ( let q = 0; q < 4; q ++ ) { const a = Q * ( q + 0.5 ), o: Vec = [ 0, Math.cos( a ), Math.sin( a ) ], x = 11.2 + k * 11.5, r = 2.15, open = k === 1 && q === 0; if ( open ) { for ( const t of times( 8, ( i ) => i ) ) out.bars.push( ...run( 'hollow rib', cornersAbout( [ 0, 0, 0 ], r - 0.1, 16 ).map( ( [ u, , w ] ): Vec => plus( plus( A( x + 1 + t * 1.15 ), o, 3.7 ), [ 0, u, w ] ) ), 0.12, 0.12, true ) ); all.push( turned( 'silver', plus( A( x + 0.4 ), o, 3.7 ), [ ...bulge( r - 0.5, 1.2, 1.2, 8, true ), ...bulge( r - 0.5, 1.2, 8.6 ) ], [ 1.4, 1.5 ], [ 1, 0, 0 ] ) ); } else all.push( turned( k ? 'foil' : 'cloth', plus( A( x ), o, 3.7 ), [ ...bulge( r, 1.3, 1.3, 8, true ), ...bulge( r, 1.3, 9.2 ) ], [ 1.5, 1.7 ], [ 1, 0, 0 ] ) ); for ( const t of [ 1.9, 8.2 ] ) for ( const e of [ - 0.5, 0.5 ] ) out.bars.push( strut( 'strut', plus( A( x + t + e ), o, 1.3 ), plus( A( x + t ), o, 3.7 - r + 0.05 ), 0.14 ) ); }
 	for ( let q = 0; q < 3; q ++ ) { const a = 2 * Math.PI * q / 3, at = plus( A( long - 1.1 ), [ 0, 1.75 * Math.cos( a ), 1.75 * Math.sin( a ) ] ); out.things.push( thingAt( 'bell', at, [ 2.3, 2.3, 3 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ) ); }

@@ -39,7 +39,7 @@ export function cellWing( { long, wide, boom = 1, sheets = 2, gap = 0.7, plate, 
 		if ( boxes ) for ( const [ x, deep ] of [ [ boom - 0.16, 0.3 ], [ boom + long + 0.1, 0.18 ] ] ) out.things.push( thingAt( 'wing box', [ x, y, - 0.12 ], [ deep, broad + 0.1, 0.26 ], [ 0, 0, 1 ] ) );
 
 	}
-	if ( mast === 'lattice' ) out.bars.push( ...lattice( [ boom - 0.2, 0, - 0.24 ], [ boom + long + 0.1, 0, - 0.24 ], { of: 'mast', sides: 4, foot: 0.42, bay: 0.62, web: 'crossed', chord: 0.035, brace: 0.012 } ) );
+	if ( mast === 'lattice' ) out.bars.push( ...latticeBars( [ boom - 0.2, 0, - 0.24 ], [ boom + long + 0.1, 0, - 0.24 ], { of: 'mast', sides: 4, foot: 0.42, bay: 0.62, web: 'crossed', chord: 0.035, brace: 0.012 } ) );
 	else if ( mast === 'beam' ) out.bars.push( strut( 'wing beam', [ 0, 0, - 0.08 ], [ boom + long, 0, - 0.08 ], 0.11 ) );
 	else if ( mast === 'scissors' ) for ( let i = 0; i < n; i ++ ) for ( const e of [ - 1, 1 ] ) out.bars.push( strut( 'wing arm', [ boom + i * p, - e * 0.3 * broad, - 0.1 - 0.05 * e ], [ boom + ( i + 1 ) * p, e * 0.3 * broad, - 0.1 - 0.05 * e ], 0.06, false ) );
 	// ---- the joint it turns on, and arms from it to the boxes

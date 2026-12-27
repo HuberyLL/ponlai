@@ -78,7 +78,7 @@ export function steelTower( [ x, z ]: Point, [ wide, deep ]: Point, levels: read
 
 		for ( const b of zs ) out.bars.push( strut( name( 'joist' ), [ xs[ 0 ], y - thick / 2, b ], [ xs[ bays[ 0 ] ], y - thick / 2, b ], 0.8 * thick, 0.6 * thick, false ) );
 		for ( const a of xs ) out.bars.push( strut( name( 'joist' ), [ a, y - thick / 2, zs[ 0 ] ], [ a, y - thick / 2, zs[ bays[ 1 ] ] ], 0.8 * thick, 0.6 * thick, false ) );
-		if ( floors && l ) { out.facets.push( ...boxed( name( 'deck' ), [ x + 0.12 * wide, y, z ], [ 0.76 * wide, 0.05, deep ] ) ); out.rails.push( { as: 'rail', of: 'rail', line: [ [ xs[ 0 ], y + 0.05, zs[ 0 ] ], [ xs[ bays[ 0 ] ], y + 0.05, zs[ 0 ] ], [ xs[ bays[ 0 ] ], y + 0.05, zs[ bays[ 1 ] ] ], [ xs[ 0 ], y + 0.05, zs[ bays[ 1 ] ] ], [ xs[ 0 ], y + 0.05, zs[ 0 ] ] ], high: 1.1 } ); }
+		if ( floors && l ) { out.facets.push( ...boxFacets( name( 'deck' ), [ x + 0.12 * wide, y, z ], [ 0.76 * wide, 0.05, deep ] ) ); out.rails.push( { as: 'rail', of: 'rail', line: [ [ xs[ 0 ], y + 0.05, zs[ 0 ] ], [ xs[ bays[ 0 ] ], y + 0.05, zs[ 0 ] ], [ xs[ bays[ 0 ] ], y + 0.05, zs[ bays[ 1 ] ] ], [ xs[ 0 ], y + 0.05, zs[ bays[ 1 ] ] ], [ xs[ 0 ], y + 0.05, zs[ 0 ] ] ], high: 1.1 } ); }
 		if ( ! l ) return;
 		const low = levels[ l - 1 ], braced = ( p: Point, q: Point, turn: boolean ) => { const m: Vec = [ ( p[ 0 ] + q[ 0 ] ) / 2, turn ? y - thick : low, ( p[ 1 ] + q[ 1 ] ) / 2 ]; for ( const [ a, b ] of [ p, q ] ) out.bars.push( strut( name( 'brace' ), [ a, turn ? low : y - thick, b ], m, 0.5 * thick, 0.5 * thick, false ) ); };
 		for ( const b of [ zs[ 0 ], zs[ bays[ 1 ] ] ] ) for ( let i = 0; i < bays[ 0 ]; i ++ ) braced( [ xs[ i ], b ], [ xs[ i + 1 ], b ], true );

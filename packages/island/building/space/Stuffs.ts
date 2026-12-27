@@ -21,6 +21,7 @@ export const WOVEN = { white: dull( [ 0.76, 0.75, 0.71 ] ), old: dull( [ 0.66, 0
 /** Coats on metal, by where they are. */
 export const COATS = {
 	white: paint( [ 0.78, 0.78, 0.75 ], 0, 0.5 ), offwhite: paint( [ 0.66, 0.655, 0.62 ], 0, 0.55 ), grey: paint( [ 0.33, 0.34, 0.34 ], 0, 0.55 ), dark: paint( [ 0.06, 0.063, 0.066 ], 0, 0.5 ), black: paint( [ 0.018, 0.018, 0.02 ], 0, 0.55 ), green: paint( [ 0.17, 0.24, 0.18 ], 0, 0.55 ), orange: paint( [ 0.6, 0.17, 0.03 ], 0, 0.45 ), red: paint( [ 0.42, 0.04, 0.025 ], 0.01, 0.45 ), blue: paint( [ 0.035, 0.12, 0.33 ], 0, 0.42 ), yellow: paint( [ 0.68, 0.4, 0.02 ], 0.01, 0.45 ), sand: paint( [ 0.55, 0.42, 0.29 ], 0, 0.6 ), tankorange: { surface: 'canvas', skin: plainSkin( about( [ 0.44, 0.17, 0.05 ], 0.12 ), { roughness: [ 0.9, 0.1 ] } ) } as Look,
+	lawn: { surface: 'cement', skin: plainSkin( about( [ 0.13, 0.2, 0.05 ], 0.25 ), { roughness: [ 0.95, 0.05 ] } ) } as Look, water: paint( [ 0.03, 0.09, 0.1 ], 0, 0.08 ), daylight: paint( [ 0.62, 0.74, 0.84 ], 0, 0.3 ), mirror: bright( about( [ 0.72, 0.75, 0.78 ], 0.03 ), { gone: 0, rough: 0.12 } ),
 	/** steel of a tower in the salt of a coast */
 	tower: paint( [ 0.32, 0.325, 0.32 ], 0.05, 0.55 ), towerred: paint( [ 0.33, 0.055, 0.03 ], 0.05, 0.55 ), rust: paint( [ 0.17, 0.085, 0.05 ], 0.3, 0.7 ), rigyellow: paint( [ 0.62, 0.34, 0.02 ], 0.05, 0.5 ), rigred: paint( [ 0.4, 0.055, 0.025 ], 0.06, 0.5 ),
 } as const satisfies Record<string, Look>;
