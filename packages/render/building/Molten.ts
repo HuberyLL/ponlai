@@ -49,7 +49,7 @@ export function growMolten( mesh: GrownMesh, n: Face, limbs: readonly Limb[], se
 			if ( away[ limb ] === Infinity ) found.push( limb );
 			away[ limb ] = off;
 			const s = from + t * long, u = ( qx + 0.6 * qy ) / R, v = ( qz - 0.7 * qy ) / R;
-			rough[ limb ] = off > near / 2 ? 0 : R * ( noise3( 1.3 * u + 7.1 * limb + seed % 89, 1.3 * v, s / ( 6 * R ) ) + 0.55 * noise3( 3.4 * u, 3.4 * v + 3.3 * limb, s / ( 3.4 * R ) ) + 0.2 * noise3( 1.1 * u, 1.1 * v, s / 0.09 ) );
+			rough[ limb ] = off > near / 2 ? 0 : R * ( noise3( 1.7 * u + 7.1 * limb + seed % 89, 1.7 * v, s / ( 9 * R ) ) + 0.6 * noise3( 4.4 * u, 4.4 * v + 3.3 * limb, s / ( 7 * R ) ) + 0.12 * noise3( 5 * u, 5 * v, s / 0.14 ) );
 
 		}
 		if ( ! found.length ) return near;

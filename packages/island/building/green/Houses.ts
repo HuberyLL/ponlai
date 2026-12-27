@@ -3,7 +3,7 @@
 // and two of our own, a street a hundred years on and a dwelling that was grown.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type Bar, type Bed, type Corner, type Ground, type Opening, type Skeleton, type Strand, type Vec, blockOf, bones, box, lotAt, moved, oblongFace, pitchedOver, sideOf, stepsTo, together, walledIn } from '../../../render/building.ts';
+import { type Bar, type SoilBed, type Corner, type Ground, type Opening, type Skeleton, type Strand, type Vec, blockOf, bones, box, lotAt, moved, oblongFace, pitchedOver, sideOf, stepsTo, together, walledIn } from '../../../render/building.ts';
 import { type GreenPart, type GreenPlace, type Netted, type Spread, bed, bow, curved, hoop, plant, strand } from './Place.ts';
 
 const lot = ( a: number, b = 0, c = 0 ) => lotAt( [ a, b, c ], 6 ), TURN = 2 * Math.PI;
@@ -51,7 +51,7 @@ export function steelTrees( { trees, walk, much, wild }: SteelTrees = { trees: [
 
 	}
 	void c;
-	const beds: Bed[] = trees.map( ( { at: [ x, z ], high } ) => ( { of: 'kerb bed', ring: Array.from( { length: 22 }, ( _, k ): Corner => [ x + 0.17 * high * Math.cos( - TURN * k / 22 ), z + 0.17 * high * Math.sin( - TURN * k / 22 ) ] ), holes: [ Array.from( { length: 16 }, ( _, k ): Corner => [ x + 0.1 * high * Math.cos( - TURN * k / 16 ), z + 0.1 * high * Math.sin( - TURN * k / 16 ) ] ) ], foot: 0, high: 0.35, soil: 1.2, rim: 0.12, kinds: 'lush palm shrub fern cover tree' } ) );
+	const beds: SoilBed[] = trees.map( ( { at: [ x, z ], high } ) => ( { of: 'kerb bed', ring: Array.from( { length: 22 }, ( _, k ): Corner => [ x + 0.17 * high * Math.cos( - TURN * k / 22 ), z + 0.17 * high * Math.sin( - TURN * k / 22 ) ] ), holes: [ Array.from( { length: 16 }, ( _, k ): Corner => [ x + 0.1 * high * Math.cos( - TURN * k / 16 ), z + 0.1 * high * Math.sin( - TURN * k / 16 ) ] ) ], foot: 0, high: 0.35, soil: 1.2, rim: 0.12, kinds: 'lush palm shrub fern cover tree' } ) );
 	return { climate: 'warm', parts: [ { by: 'concrete core', house: core }, { by: 'yellow walk', house: deck }, { by: 'plaza', house: ground( box( 90, 80, [ 0, - 4 ] ), 'plaza' ) } ], strands, nets, green: [ { on: [ 'concrete core' ], much, wild, beds, more: nets.map( ( n ) => n.face ), adds: [], bare: true, drift: 3.4, step: 0.6, close: 1.05 } ] };
 
 }
@@ -120,7 +120,7 @@ export function rootBridges( { spans: [ lower, upper ], highs: [ h0, h1 ], wide,
 export interface TreeCube { side: number; levels: number; much: number; wild: number }
 export function treeCube( { side, levels, much, wild }: TreeCube = { side: 10, levels: 3, much: 1, wild: 0.45 } ): GreenPlace {
 
-	const frame = bones(), strands: Strand[] = [], beds: Bed[] = [], high = side / levels, posts = 5, half = side / 2, corners = box( side - 1.2, side - 1.2 ), court = box( side - 5.2, side - 5.2 );
+	const frame = bones(), strands: Strand[] = [], beds: SoilBed[] = [], high = side / levels, posts = 5, half = side / 2, corners = box( side - 1.2, side - 1.2 ), court = box( side - 5.2, side - 5.2 );
 	for ( let i = 0; i < posts; i ++ ) for ( let j = 0; j < posts; j ++ ) if ( i % ( posts - 1 ) === 0 || j % ( posts - 1 ) === 0 ) { const x = - half + 0.6 + ( side - 1.2 ) * i / ( posts - 1 ), z = - half + 0.6 + ( side - 1.2 ) * j / ( posts - 1 ); frame.posts.push( { foot: [ x, 0, z ], head: [ x, side + 0.6, z ], radius: 0.045, corner: false, of: 'steel' } ); }
 	for ( let k = 1; k < levels; k ++ ) { const y = k * high; frame.floors.push( { as: 'floor', corners, holes: [ court ], top: y, thick: 0.1, way: [ 1, 0, 0 ], of: 'steel grille' } ); for ( const ring of [ corners, court ] ) frame.rails.push( { as: 'rail', line: [ ...ring, ring[ 0 ] ].map( ( [ x, z ] ): Vec => [ x, y, z ] ), high: 1.05, of: 'steel' } ); }
 	for ( let k = 0; k <= levels; k ++ ) corners.forEach( ( [ x, z ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % 4 ]; frame.bars.push( { as: 'beam', from: [ x, k * high + ( k ? - 0.12 : 0.1 ), z ], to: [ u, k * high + ( k ? - 0.12 : 0.1 ), v ], high: 0.16, wide: 0.08, of: 'steel' } ); } );
@@ -266,7 +266,7 @@ export function takenGallery( { long, wide, high, tree, roots, much, wild }: Tak
 export interface GardenWalk { long: number; wide: number; high: number; bay: number; much: number; wild: number }
 export function gardenWalk( { long, wide, high, bay, much, wild }: GardenWalk = { long: 58, wide: 11, high: 8.6, bay: 14, much: 1, wild: 0.55 } ): GreenPlace {
 
-	const s = bones(), beds: Bed[] = [], n = Math.round( long / bay ), top = high;
+	const s = bones(), beds: SoilBed[] = [], n = Math.round( long / bay ), top = high;
 	for ( let i = 0; i <= n; i ++ ) { const x = - long / 2 + i * long / n; for ( const e of [ - 1, 1 ] ) s.posts.push( { foot: [ x, 0, e * wide * 0.4 ], head: [ x, high - 1.5, e * wide * 0.4 ], radius: 0.3, corner: false, wide: [ 0.27, 0.27 ], of: 'dark rust' } ); s.bars.push( { as: 'beam', from: [ x, high - 1, - wide / 2 ], to: [ x, high - 1, wide / 2 ], high: 1, wide: 0.4, of: 'dark rust' } ); }
 	for ( const e of [ - 1, 1 ] ) { s.bars.push( { as: 'beam', from: [ - long / 2, high - 0.85, e * wide * 0.4 ], to: [ long / 2, high - 0.85, e * wide * 0.4 ], high: 1.35, wide: 0.42, of: 'dark rust' } ); s.walls.push( { as: 'free', of: 'dark rust', from: [ - long / 2, high - 0.7, e * wide / 2 ], to: [ long / 2, high - 0.7, e * wide / 2 ], thick: 0.1, head: [ [ 0, 1.15 ], [ long, 1.15 ] ], out: [ 0, 0, e ] } ); s.rails.push( { as: 'rail', line: [ [ - long / 2, top + 0.45, e * wide / 2 ], [ long / 2, top + 0.45, e * wide / 2 ] ], high: 0.75, of: 'dark' } ); }
 	s.floors.push( { as: 'floor', corners: box( long, wide ), holes: [], top: top - 0.25, thick: 0.3, way: [ 1, 0, 0 ], of: 'concrete' } );

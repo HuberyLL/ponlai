@@ -1,6 +1,6 @@
 // The same way of planting on buildings of other ages, each twice: with a gardener, and long after the last one went. The
 // skeletons are those of their own ages, asked for as they are; only the two numbers and the state they are in differ.
-import { type Bed, type Decay, type Skeleton, type Vec, bones, box, lotAt } from '../../../render/building.ts';
+import { type SoilBed, type Decay, type Skeleton, type Vec, bones, box, lotAt } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { ANCIENT_WHOLES } from '../ancient/Wholes.ts';
 import { wellHouse } from '../china/Yards.ts';
@@ -43,7 +43,7 @@ export function abbey( kept: Kept ): GreenPlace {
 export function whiteHouse( kept: Kept ): GreenPlace {
 
 	const house = wellHouse(), front = Math.max( ...house.walls.map( ( w ) => Math.max( w.from[ 2 ], w.to[ 2 ] ) ) ), wall = front + 0.2;
-	const low: Bed[] = [ [ - 4.7, - 1.75 ], [ 3.6, 4.7 ] ].map( ( [ a, b ] ) => bed( 'roof bed', a, b, wall + 0.04, wall + 0.62, 0, 0.2, { rim: 0.07, kinds: 'box violet-grass shield-fern round-leaf' } ) );
+	const low: SoilBed[] = [ [ - 4.7, - 1.75 ], [ 3.6, 4.7 ] ].map( ( [ a, b ] ) => bed( 'roof bed', a, b, wall + 0.04, wall + 0.62, 0, 0.2, { rim: 0.07, kinds: 'box violet-grass shield-fern round-leaf' } ) );
 	return { climate: 'mild', seed: 3, parts: [ { by: 'white tall', house }, { by: 'garden', house: lawn( 60, 50, [ 0, 4 ] ) } ],
 		set: kept === 'tended' ? [ plant( 'tiered-pine', [ 2.7, 0.2, front - 1.5 ], 0.86, 2.2, 2, [ 0.03, 0.16 ] ) ] : [ plant( 'tiered-pine', [ 2.7, 0.2, front - 1.5 ], 0.95, 2.2, 2, [ 0.05, 0.2 ] ) ],
 		green: [ kept === 'left' ? { on: [ 'white tall' ], much: 0.72, wild: 1, step: 0.32 } : { on: [ 'white tall' ], much: 1, wild: 0.05, step: 0.3, adds: [], beds: low, bare: true, close: 1.2 }, about( kept, 'mild', ( x, z ) => z > wall + ( kept === 'left' ? 0.6 : 3.4 ) && z < wall + 16 && Math.abs( x ) < 16 ) ] };

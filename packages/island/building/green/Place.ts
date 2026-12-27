@@ -1,6 +1,6 @@
 // A place where plants live on what was built: its skeletons, each with the name of a list of materials, the plantings
 // on them, and what no skeleton has a word for: bows of bamboo and ribs of a steel tree, roots and stems, still water.
-import { Aging, type Bed, type Corner, type Decay, type PlantPut, type Skeleton, type SteadFace, type Strand, type Vec, moved, together } from '../../../render/building.ts';
+import { Aging, type SoilBed, type Corner, type Decay, type PlantPut, type Skeleton, type SteadFace, type Strand, type Vec, moved, together } from '../../../render/building.ts';
 import { type Green, type Greenery, greenOn } from './Planting.ts';
 import type { Climate } from './Plants.ts';
 
@@ -69,6 +69,6 @@ export const bow = ( from: Vec, to: Vec, high: number, n = 20, full = 2 ): Vec[]
 /** A ring of so many places about an upright. */
 export const hoop = ( [ x, y, z ]: Readonly<Vec>, r: number, n = 32, wave: ( a: number ) => number = () => 0 ): Vec[] => Array.from( { length: n + 1 }, ( _, k ) => { const a = 2 * Math.PI * k / n; return [ x + r * Math.cos( a ), y + wave( a ), z + r * Math.sin( a ) ]; } );
 /** Oblong soil from above. */
-export const bed = ( of: string, x0: number, x1: number, z0: number, z1: number, foot: number, high: number, more: Partial<Bed> = {} ): Bed => ( { of, ring: [ [ x0, z1 ], [ x1, z1 ], [ x1, z0 ], [ x0, z0 ] ], foot, high, soil: Math.max( 0.15, high - 0.05 ), rim: 0.06, ...more } );
+export const bed = ( of: string, x0: number, x1: number, z0: number, z1: number, foot: number, high: number, more: Partial<SoilBed> = {} ): SoilBed => ( { of, ring: [ [ x0, z1 ], [ x1, z1 ], [ x1, z0 ], [ x0, z0 ] ], foot, high, soil: Math.max( 0.15, high - 0.05 ), rim: 0.06, ...more } );
 /** One plant set by hand. */
 export const plant = ( of: string, at: Vec, size = 1, turn = 0, seed = 1, lean: readonly [ number, number ] = [ 0, 0 ] ): PlantPut => ( { of, seed, at, x: [ Math.cos( turn ), 0, Math.sin( turn ) ], y: [ lean[ 0 ], 1, lean[ 1 ] ], size } );

@@ -4,7 +4,7 @@
 // A bed says of what it is ( `of` ), its outline from above, how high it is and how thick its rim. The rim is one section
 // led round the outline with a mitre at every corner, so a trough of any form is made from the same few lines; the earth
 // is a sheet cut along the inside of it, a hand's breadth under its edge and never level.
-import { type Bed, type Corner, type Point, type Structure, type SteadFace, type Vec, boundsOf, growSheet, within } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type Point, type Structure, type SteadFace, type Vec, boundsOf, growSheet, within } from '../../../render/building.ts';
 import { mulberry32, noise3, smoothstep } from '../../../render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, keyOf, oblong, strip, tube } from '../Drawn.ts';
 import { X, Y, timber } from '../Laying.ts';
@@ -92,7 +92,7 @@ function mulched( s: Structure, ring: readonly Corner[], top: number, share: num
 
 }
 /** A pot turned on a wheel, its foot, its belly and its rim. */
-function potted( s: Structure, { ring, foot, high }: Bed ): void {
+function potted( s: Structure, { ring, foot, high }: SoilBed ): void {
 
 	const x = ring.reduce( ( a, c ) => a + c[ 0 ], 0 ) / ring.length, z = ring.reduce( ( a, c ) => a + c[ 1 ], 0 ) / ring.length, r = tidy( Math.max( ...ring.map( ( c ) => Math.hypot( c[ 0 ] - x, c[ 1 ] - z ) ) ) ), h = tidy( high ), coarse = coarseOf( s ), sort = Math.floor( 3 * s.rng() );
 	s.place( s.kind( 'garden pot', [ r, h, sort, coarse ], 2, ( mesh, own ) => { const g = growing( mesh, own, 0.016 * coarse ), e = Math.min( 0.05, 0.16 * h ), belly = [ 0, 0.11, - 0.04 ][ sort ] * r; body( g, TERRACOTTA, [ [ 0.02, 0 ], [ 0.68 * r, 0 ], [ 0.68 * r, 0.012 ], [ 0.8 * r + belly, 0.45 * h ], [ 0.93 * r, h - e ], [ r + 0.006, h - e + 0.004 ], [ r + 0.008, h - 0.006 ], [ r, h ], [ r - 0.022, h ], [ r - 0.03, h - 0.1 * h ], [ 0.5 * r, h - 0.13 * h ] ], [ 0, 0, 0 ], { wear: { rain: 0.8, dust: 0.4 } } ); } ), [ x, foot, z ], [ Math.cos( 6.28 * s.rng() ), 0, Math.sin( 6.28 * s.rng() ) ], Y, { older: 0.4 * s.rng() } );
@@ -100,7 +100,7 @@ function potted( s: Structure, { ring, foot, high }: Bed ): void {
 
 }
 /** The grille over the roots of a tree in a street: bars of cast iron from its rim to a ring round the stem. */
-function grilled( s: Structure, { ring, foot, high }: Bed ): void {
+function grilled( s: Structure, { ring, foot, high }: SoilBed ): void {
 
 	const [ x0, x1, z0, z1 ] = boundsOf( { corners: ring } ), w = tidy( x1 - x0 ), d = tidy( z1 - z0 ), coarse = coarseOf( s );
 	s.place( s.kind( 'tree grille', [ w, d, coarse ], 1, ( mesh, own ) => { const g = growing( mesh, own, 0.03 * coarse ), hole = 0.24, t = 0.022; for ( const e of [ - 1, 1 ] ) { box( g, WEATHERED, [ w, t, 0.04 ], [ 0, 0, e * ( d / 2 - 0.02 ) ] ); box( g, WEATHERED, [ d - 0.08, t, 0.04 ], [ e * ( w / 2 - 0.02 ), 0, 0 ], { along: [ 0, 0, 1 ] } ); } for ( let x = - w / 2 + 0.07; x < w / 2 - 0.05; x += 0.034 ) { const o = Math.abs( x ) < hole ? Math.sqrt( hole * hole - x * x ) : 0, l = d / 2 - 0.04 - o; for ( const e of [ - 1, 1 ] ) box( g, WEATHERED, [ l, t, 0.016 ], [ x, 0, e * ( o + l / 2 ) ], { along: [ 0, 0, 1 ] } ); } rod( g, WEATHERED, Array.from( { length: 25 }, ( _, k ): Vec => [ ( hole + 0.012 ) * Math.cos( k * Math.PI / 12 ), 0, ( hole + 0.012 ) * Math.sin( k * Math.PI / 12 ) ] ), 0.014 ); } ), [ ( x0 + x1 ) / 2, foot + high + 0.012, ( z0 + z1 ) / 2 ], X, Y );
@@ -108,7 +108,7 @@ function grilled( s: Structure, { ring, foot, high }: Bed ): void {
 }
 
 /** One bed with its rim and its earth. `tended`: chips of bark lie on it. */
-export function bedded( s: Structure, bed: Bed, tended = false ): void {
+export function bedded( s: Structure, bed: SoilBed, tended = false ): void {
 
 	const { of, holes = [], foot, high, rim } = bed, ring = walked( bed.ring ), line = ring.map( ( [ x, z ] ): Vec => [ x, foot, z ] ), n = line.length, edge = RIMS[ of ];
 	if ( of === 'pot' ) { potted( s, bed ); return; }

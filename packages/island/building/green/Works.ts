@@ -3,7 +3,7 @@
 // is planted with is told by two numbers, how much grows and how far it is left to itself ( Planting.ts ).
 //
 // One table for each age whose stones, woods and tiles are asked for, since the ages call some of them alike.
-import { type Bearing, type Bed, type Build, type PartMaterial, type SteadFace, type Vec, bones, oblongFace } from '../../../render/building.ts';
+import { type Bearing, type SoilBed, type Build, type PartMaterial, type SteadFace, type Vec, bones, oblongFace } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { ANCIENT_MATERIALS } from '../ancient/Stones.ts';
 import { HOUSES } from '../china/Lists.ts';
@@ -50,7 +50,7 @@ export const GREEN_WORK_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 	greenbeds: ( build, _numbers, seed ) => {
 
-		const rows: ReadonlyArray<ReadonlyArray<readonly [ of: string, wide: number, deep: number, high: number, more?: Partial<Bed> ]>> = [ [ [ 'trough concrete', 1.6, 0.6, 0.6 ], [ 'trough steel', 1.4, 0.5, 0.42 ], [ 'trough tiled', 1.1, 0.4, 0.4 ], [ 'trough wood', 1.2, 0.42, 0.4 ], [ 'trough', 0.9, 0.36, 0.3 ] ], [ [ 'sill', 0.9, 0.24, 0.22, { rim: 0.02 } ], [ 'sill wood', 0.9, 0.24, 0.22 ], [ 'pot', 0.44, 0.44, 0.4 ], [ 'pot', 0.3, 0.3, 0.3 ], [ 'pot', 0.24, 0.24, 0.42 ], [ 'kerb bed', 1.5, 0.7, 0.16, { rim: 0.12 } ], [ 'tree pit', 1.1, 1.1, 0 ] ], [ [ 'bed withy', 1.5, 0.9, 0.35 ], [ 'bed plank', 1.6, 0.9, 0.32 ], [ 'roof bed', 1.4, 0.8, 0.3 ], [ 'ledge', 1.3, 0.36, 0.18, { rim: 0.1 } ] ] ];
+		const rows: ReadonlyArray<ReadonlyArray<readonly [ of: string, wide: number, deep: number, high: number, more?: Partial<SoilBed> ]>> = [ [ [ 'trough concrete', 1.6, 0.6, 0.6 ], [ 'trough steel', 1.4, 0.5, 0.42 ], [ 'trough tiled', 1.1, 0.4, 0.4 ], [ 'trough wood', 1.2, 0.42, 0.4 ], [ 'trough', 0.9, 0.36, 0.3 ] ], [ [ 'sill', 0.9, 0.24, 0.22, { rim: 0.02 } ], [ 'sill wood', 0.9, 0.24, 0.22 ], [ 'pot', 0.44, 0.44, 0.4 ], [ 'pot', 0.3, 0.3, 0.3 ], [ 'pot', 0.24, 0.24, 0.42 ], [ 'kerb bed', 1.5, 0.7, 0.16, { rim: 0.12 } ], [ 'tree pit', 1.1, 1.1, 0 ] ], [ [ 'bed withy', 1.5, 0.9, 0.35 ], [ 'bed plank', 1.6, 0.9, 0.32 ], [ 'roof bed', 1.4, 0.8, 0.3 ], [ 'ledge', 1.3, 0.36, 0.18, { rim: 0.1 } ] ] ];
 		const beds = rows.flatMap( ( row, r ) => { const all = row.reduce( ( t, b ) => t + b[ 1 ] + 0.35, - 0.35 ); let x = - all / 2; return row.map( ( [ of, wide, deep, high, more ] ) => { x += wide + 0.35; return bed( of, x - 0.35 - wide, x - 0.35, 1.5 - 1.5 * r - deep / 2, 1.5 - 1.5 * r + deep / 2, 0, high, more ); } ); } );
 		put( build, seed, { parts: [ { by: 'garden', house: bones() } ], green: [ { much: 0, wild: 0, beds, adds: [], bare: true } ] }, { coarse: 1.4 } );
 
@@ -103,6 +103,6 @@ export const GREEN_EUROPE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 };
 /** A merchant's house in the south of China. */
 export const GREEN_CHINA_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
-	greenwhitetended: ( build, _numbers, seed ) => put( build, seed, whiteHouse( 'tended' ), { coarse: 3 } ),
+	greenwhitetended: ( build, _numbers, seed ) => put( build, seed, whiteHouse( 'tended' ), { coarse: 3, age: 0.12, damp: 0.02 } ),
 	greenwhiteleft: ( build, _numbers, seed ) => put( build, seed, whiteHouse( 'left' ), { coarse: 3, age: 0.9, damp: 0.4 } ),
 };

@@ -3,14 +3,14 @@
 // a meadow. Each is a skeleton with its numbers, the beds it was built with, and what is planted in them.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type Bed, type Corner, type Opening, type Skeleton, type Vec, after, balconyOn, blockOf, bones, box, curtained, insetBy, lotAt, oblongFace, sideOf, together, walledIn } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type Opening, type Skeleton, type Vec, after, balconyOn, blockOf, bones, box, curtained, insetBy, lotAt, oblongFace, sideOf, together, walledIn } from '../../../render/building.ts';
 import { type GreenPart, type GreenPlace, bed, curved, strand } from './Place.ts';
 
 /** Openings all along a side, one in each bay, each as broad as `share` of it. */
 const rowOf = ( long: number, bay: number, share: number, foot: number, head: number, as: string, but: ( k: number ) => boolean = () => false, of?: string ): Opening[] => { const n = Math.max( 1, Math.round( long / bay ) ), w = long / n; return Array.from( { length: n }, ( _, k ) => k ).filter( ( k ) => ! but( k ) ).map( ( k ) => ( { at: ( k + 0.5 ) * w, wide: w * share, foot, head, across: w * share > 1.6 ? [ 1, 1 ] : [ 1 ], up: [ 1 ], as, of } ) ); };
 const lot = ( a: number, b = 0, c = 0 ) => lotAt( [ a, b, c ], 5 );
 /** An oblong bed set on a side: from so far along it to so far, from so far out to so far. */
-const sided = ( side: ReturnType<typeof sideOf>, a0: number, a1: number, o0: number, o1: number, foot: number, high: number, more: Partial<Bed> = {} ): Bed => ( { of: 'trough concrete', ring: [ side.flat( a0, o1 ), side.flat( a1, o1 ), side.flat( a1, o0 ), side.flat( a0, o0 ) ], foot, high, soil: high - 0.08, rim: 0.09, ...more } );
+const sided = ( side: ReturnType<typeof sideOf>, a0: number, a1: number, o0: number, o1: number, foot: number, high: number, more: Partial<SoilBed> = {} ): SoilBed => ( { of: 'trough concrete', ring: [ side.flat( a0, o1 ), side.flat( a1, o1 ), side.flat( a1, o0 ), side.flat( a0, o0 ) ], foot, high, soil: high - 0.08, rim: 0.09, ...more } );
 
 // ---- a tower with a wood on its balconies ( Milan, 2014 )
 
@@ -18,7 +18,7 @@ const sided = ( side: ReturnType<typeof sideOf>, a0: number, a1: number, o0: num
 export interface ForestTower { plan: readonly [ number, number ]; storeys: number; high: number; deep: number; trough: readonly [ number, number ]; much: number; wild: number }
 export function forestTower( { plan: [ w, d ], storeys, high, deep, trough: [ td, th ], much, wild }: ForestTower = { plan: [ 25, 19 ], storeys: 18, high: 4.1, deep: 3.35, trough: [ 1.1, 1.1 ], much: 0.85, wild: 0.12 } ): GreenPlace {
 
-	const corners = box( w, d ), beds: Bed[] = [], out: Skeleton[] = [], hall = 5;
+	const corners = box( w, d ), beds: SoilBed[] = [], out: Skeleton[] = [], hall = 5;
 	out.push( blockOf( { corners, thick: 0.4, slab: 0.35, storeys: Array.from( { length: storeys }, ( _, k ) => ( { high: k ? high : hall, open: corners.map( ( _1, i ) => { const s = sideOf( corners, i ); return rowOf( s.long, k ? 3.1 : 4.2, k ? 0.66 : 0.86, 0.05, k ? 2.75 : 4.2, k ? 'slide' : 'shop', ( n ) => k > 0 && lot( n, k, i ) < 0.16 ); } ) } ) ), roof: { parapet: 1.1, thick: 0.3 } } ) );
 	for ( let k = 1; k < storeys; k ++ ) corners.forEach( ( _, i ) => {
 
@@ -51,7 +51,7 @@ export interface LayeredHotel { long: number; deep: number; under: number; layer
 const swung = ( long: number, deep: number, k: number, by: number ): Corner[] => { const n = 30, front = Array.from( { length: n + 1 }, ( _, i ): Corner => { const x = - long / 2 + long * i / n, t = x / long * 6.2832; return [ x, deep / 2 + by * ( 0.62 * Math.sin( 1.6 * t + 1.9 * k ) + 0.42 * Math.sin( 3.1 * t - 1.3 * k + 1 ) + 0.2 * Math.sin( 5.3 * t + k ) ) ]; } ); return [ ...front, [ long / 2, - deep / 2 ], [ - long / 2, - deep / 2 ] ]; };
 export function layeredHotel( { long, deep, under, layer, banks, storeys, wings: [ count, ww, wd ], much, wild }: LayeredHotel = { long: 62, deep: 26, under: 9.2, layer: 0.42, banks: [ [ 0, 6, 0.6 ], [ 9, 6, - 0.9 ], [ 17, 7, 0.2 ] ], storeys: 12, wings: [ 3, 13.5, 26 ], much: 0.95, wild: 0.2 } ): GreenPlace {
 
-	const base = bones(), beds: Bed[] = [], tall = bones(), legs = bones(), level = 4, high = under + ( banks[ banks.length - 1 ][ 0 ] + banks[ banks.length - 1 ][ 1 ] ) * layer, side = - long / 2, n = 30;
+	const base = bones(), beds: SoilBed[] = [], tall = bones(), legs = bones(), level = 4, high = under + ( banks[ banks.length - 1 ][ 0 ] + banks[ banks.length - 1 ][ 1 ] ) * layer, side = - long / 2, n = 30;
 	const layered = ( corners: Corner[], top: number, as: 'floor' | 'roof' = 'floor' ) => base.floors.push( { as, corners, holes: [], top, thick: layer * 0.9, way: [ 1, 0, 0 ], of: 'layered' } );
 	// ( behind the columns the same layers go on in the dark, further in and less far out from one to the next )
 	for ( let k = 0; k < 9; k ++ ) if ( k % 5 !== 3 ) layered( swung( long - 3, deep - 11 + 0.9 * ( k % 5 ), 7 + 0.18 * k, 1.5 ), under - ( k + 1 ) * layer * 1.02 );
@@ -98,7 +98,7 @@ export function layeredHotel( { long, deep, under, layer, banks, storeys, wings:
 export interface StepGarden { long: number; steps: number; high: number; go: number; top: number; path: number; much: number; wild: number }
 export function stepGarden( { long, steps, high, go, top, path, much, wild }: StepGarden = { long: 64, steps: 14, high: 4.1, go: 4.6, top: 16, path: 0.8, much: 1, wild: 0.5 } ): GreenPlace {
 
-	const out: Skeleton[] = [], beds: Bed[] = [], deep = steps * go + top, back = - deep / 2;
+	const out: Skeleton[] = [], beds: SoilBed[] = [], deep = steps * go + top, back = - deep / 2;
 	for ( let k = 0; k < steps; k ++ ) {
 
 		// ( every storey stands back from the one below; what is left of that is soil, and a way along the glass )
@@ -124,7 +124,7 @@ export function stepGarden( { long, steps, high, go, top, path, much, wild }: St
 export interface ColumnHill { bay: number; across: number; deep: number; high: number; heights: readonly number[][]; bowl: readonly [ number, number ]; much: number; wild: number }
 export function columnHill( { bay, across, deep, high, heights, bowl: [ br, bh ], much, wild }: ColumnHill = { bay: 7.6, across: 8, deep: 4, high: 4.6, heights: [ [ 1, 2, 3, 3, 4, 3, 2, 1 ], [ 2, 3, 4, 5, 6, 5, 3, 2 ], [ 3, 5, 6, 7, 8, 7, 5, 3 ], [ 4, 6, 7, 9, 9, 8, 6, 4 ] ], bowl: [ 1.75, 2.1 ], much: 1, wild: 0.2 } ): GreenPlace {
 
-	const frame = bones(), glass = bones(), beds: Bed[] = [], strands = [], x0 = - across * bay / 2, z0 = deep * bay / 2, levels = ( i: number, j: number ) => i < 0 || j < 0 || i >= across || j >= deep ? 0 : heights[ j ][ i ];
+	const frame = bones(), glass = bones(), beds: SoilBed[] = [], strands = [], x0 = - across * bay / 2, z0 = deep * bay / 2, levels = ( i: number, j: number ) => i < 0 || j < 0 || i >= across || j >= deep ? 0 : heights[ j ][ i ];
 	for ( let j = 0; j < deep; j ++ ) for ( let i = 0; i < across; i ++ ) {
 
 		const n = levels( i, j ), [ a, b, c, d ] = [ x0 + i * bay, x0 + ( i + 1 ) * bay, z0 - j * bay, z0 - ( j + 1 ) * bay ];
@@ -155,7 +155,7 @@ export function columnHill( { bay, across, deep, high, heights, bowl: [ br, bh ]
 export interface TreeTenants { storey: number; blocks: ReadonlyArray<{ wide: number; deep: number; storeys: number; at: number }>; much: number; wild: number }
 export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { storey: 3.05, blocks: [ { wide: 9, deep: 12, storeys: 6, at: - 16 }, { wide: 10.5, deep: 12, storeys: 9, at: - 6.2 }, { wide: 11, deep: 12, storeys: 7, at: 4.6 }, { wide: 8.5, deep: 12, storeys: 4, at: 14.4 } ], much: 1, wild: 0.3 } ): GreenPlace {
 
-	const parts: GreenPart[] = [], beds: Bed[] = [], strands = [], sets = [], tones = [ 'white', 'blue', 'white', 'yellow', 'coloured', 'white', 'grey', 'blue', 'white', 'yellow' ];
+	const parts: GreenPart[] = [], beds: SoilBed[] = [], strands = [], sets = [], tones = [ 'white', 'blue', 'white', 'yellow', 'coloured', 'white', 'grey', 'blue', 'white', 'yellow' ];
 	blocks.forEach( ( { wide, deep, storeys, at }, b ) => {
 
 		const corners = box( wide, deep, [ at, 0 ] ), all: Skeleton[] = [];

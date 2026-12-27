@@ -8,7 +8,7 @@
 // is one steep hillside: what sows itself takes the ledges and the open heads of walls, ivy comes up from the ground,
 // and a fig that began in a crack lets its roots down over everything. Between the two the beds are still there and
 // nobody weeds them any more.
-import { type Bed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type Strand, type Vec, type Aging, boundsOf, clinging, crept, facesOfWalls, insetBy, livesIn, lotAt, nearest, planted, rooted, steadsOf, within, clad } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type Strand, type Vec, type Aging, boundsOf, clinging, crept, facesOfWalls, insetBy, livesIn, lotAt, nearest, planted, rooted, steadsOf, within, clad } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { CHARACTERS, type Climate, character } from './Plants.ts';
 
@@ -25,7 +25,7 @@ export interface Green {
 	/** where in the world it stands: only what lives there is planted and comes by itself */
 	climate?: Climate;
 	/** what the building itself has for plants */
-	beds?: readonly Bed[];
+	beds?: readonly SoilBed[];
 	more?: readonly SteadFace[];
 	/** what a gardener may add besides ( all of it but short grass along the ledges, which is for old stones that one goes to see ); nothing is added where all is left to itself */
 	adds?: readonly Added[];
@@ -49,7 +49,7 @@ export interface Green {
 	drift?: number;
 	layers?: Planting[ 'layers' ];
 }
-export interface Greenery { plants: PlantPut[]; beds: Bed[]; wires: Wires[]; strands: Strand[]; steads: Stead[] }
+export interface Greenery { plants: PlantPut[]; beds: SoilBed[]; wires: Wires[]; strands: Strand[]; steads: Stead[] }
 
 const flat = ( a: Readonly<Vec>, b: Readonly<Vec> ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) || 1e-6; return { l, x: ( b[ 0 ] - a[ 0 ] ) / l, z: ( b[ 2 ] - a[ 2 ] ) / l }; };
 /** An oblong from above along a line: from so far along it to so far, from so far beside it to so far ( to its left as one looks along it from above, z toward oneself: more than 0 ). */
@@ -65,9 +65,9 @@ export function gapsOf( house: Skeleton ): Gap[] {
 }
 
 /** What a gardener would put on a building, so much of it. */
-export function gardened( house: Skeleton, { much, seed = 1, base = 0, adds = [ 'troughs', 'sills', 'roof', 'foot', 'wires', 'ledges', 'pots' ] }: Pick<Green, 'much' | 'seed' | 'base' | 'adds'> ): { beds: Bed[]; wires: Wires[] } {
+export function gardened( house: Skeleton, { much, seed = 1, base = 0, adds = [ 'troughs', 'sills', 'roof', 'foot', 'wires', 'ledges', 'pots' ] }: Pick<Green, 'much' | 'seed' | 'base' | 'adds'> ): { beds: SoilBed[]; wires: Wires[] } {
 
-	const beds: Bed[] = [], wires: Wires[] = [], has = ( a: Added ) => adds.includes( a ), lot = ( p: Readonly<Vec>, k: number ) => lotAt( p, 700 + k + seed ), gaps = gapsOf( house ), floors = house.floors;
+	const beds: SoilBed[] = [], wires: Wires[] = [], has = ( a: Added ) => adds.includes( a ), lot = ( p: Readonly<Vec>, k: number ) => lotAt( p, 700 + k + seed ), gaps = gapsOf( house ), floors = house.floors;
 	/** Whether one stands on a floor there. */
 	const floored = ( x: number, y: number, z: number ) => floors.some( ( f ) => Math.abs( f.top - y ) < 0.3 && within( f, x, z ) > 0.05 );
 	if ( has( 'troughs' ) ) for ( const r of house.rails ) for ( let i = 1; i < r.line.length; i ++ ) {

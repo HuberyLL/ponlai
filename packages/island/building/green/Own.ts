@@ -4,7 +4,7 @@
 // into one another, with rooms woven between them.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type Bed, type Corner, type Opening, type Skeleton, type Strand, type Vec, blockOf, bones, box, curtained, insetBy, lotAt, pitchedOver, together, within } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type Opening, type Skeleton, type Strand, type Vec, blockOf, bones, box, curtained, insetBy, lotAt, pitchedOver, together, within } from '../../../render/building.ts';
 import { type Eye, type GreenPart, type GreenPlace, type Spread, bed, bow, curved, eyed, placeMoved, plant, strand } from './Place.ts';
 
 const lot = ( a: number, b = 0, c = 0 ) => lotAt( [ a, b, c ], 8 ), TURN = 2 * Math.PI;
@@ -37,7 +37,7 @@ function sunLeaf( at: Vec, long: number, turn: number, tilt: number ): Spread {
 /** One of the houses, its front at z = 0. */
 export function oldHouse( { wide: w, storeys, by, front, roof, sun }: OldHouse, k: number ): GreenPlace {
 
-	const corners = box( w, DEEP, [ 0, - DEEP / 2 ] ), n = Math.max( 2, Math.round( w / 2.4 ) ), bay = w / n, top = LOW + ( storeys - 1 ) * STOREY, out = 1.9, beds: Bed[] = [], strands: Strand[] = [], skins: Spread[] = [], timber = bones(), glass: Skeleton[] = [], door = Math.floor( n * lot( k, 1 ) );
+	const corners = box( w, DEEP, [ 0, - DEEP / 2 ] ), n = Math.max( 2, Math.round( w / 2.4 ) ), bay = w / n, top = LOW + ( storeys - 1 ) * STOREY, out = 1.9, beds: SoilBed[] = [], strands: Strand[] = [], skins: Spread[] = [], timber = bones(), glass: Skeleton[] = [], door = Math.floor( n * lot( k, 1 ) );
 	const body = blockOf( { corners, thick: 0.35, slab: 0.25, storeys: Array.from( { length: storeys }, ( _, s ) => ( { high: s ? STOREY : LOW, open: [ Array.from( { length: n }, ( _1, i ): Opening => { const deck = front !== 'sills' && s > 0; return { at: ( i + 0.5 ) * bay, wide: s ? deck && i % 2 === s % 2 ? 1.5 : 1.05 : i === door ? 1 : bay * 0.72, foot: s ? deck && i % 2 === s % 2 ? 0.08 : 0.8 : i === door ? 0.12 : 0.5, head: s ? 2.35 : 2.6, across: s || i !== door ? [ 1, 1 ] : [ 1 ], up: s ? [ 2, 1 ] : [ 1 ], as: s ? 'casement' : i === door ? 'door' : 'shop' }; } ), undefined, [ { at: w / 2, wide: 1.4, foot: 0.8, head: 2.3, across: [ 1, 1 ], up: [ 2, 1 ], as: 'casement' } ], undefined ] } ) ), roof: { parapet: 0.5, thick: 0.3 } } );
 	const parts: GreenPart[] = [ { by: `${ by } old`, house: body }, { by: 'timber', house: timber } ];
 	// ---- before the front a frame of timber, a deck on every storey, half its edge a trough
@@ -98,7 +98,7 @@ export interface FutureStreet { houses: readonly OldHouse[]; wide: number; brook
 /** The street from where one stands in it: houses on both sides, a brook where the cars were, a bridge from roof to roof. */
 export function futureStreet( { houses, wide, brook, much, wild }: FutureStreet = { houses: STREET, wide: 15.6, brook: 1.7, much: 1, wild: 0.2 } ): GreenPlace {
 
-	const all: GreenPlace[] = [], ends = [ 11, 13.5 ], floor = bones(), things = bones(), strands: Strand[] = [], beds: Bed[] = [], half = wide / 2, m = Math.ceil( houses.length / 2 );
+	const all: GreenPlace[] = [], ends = [ 11, 13.5 ], floor = bones(), things = bones(), strands: Strand[] = [], beds: SoilBed[] = [], half = wide / 2, m = Math.ceil( houses.length / 2 );
 	houses.forEach( ( h, i ) => { const s = i < m ? 0 : 1; all.push( placeMoved( oldHouse( h, i ), [ s ? half : - half, 0, ends[ s ] - h.wide / 2 ], s ? - Math.PI / 2 : Math.PI / 2 ) ); ends[ s ] -= h.wide + 0.05; } );
 	const long = 13 - Math.min( ...ends ), mid = 13 - long / 2, run = ( z: number ) => - 0.7 + 0.8 * Math.sin( z * 0.17 + 0.6 ), N = 44, zs = Array.from( { length: N + 1 }, ( _, i ) => 15 - ( long + 6 ) * i / N ), left = zs.map( ( z ): Corner => [ run( z ) - brook / 2 * ( 0.85 + 0.3 * lot( z ) ), z ] ), right = zs.map( ( z ): Corner => [ run( z ) + brook / 2 * ( 0.85 + 0.3 * lot( z, 1 ) ), z ] );
 	// ---- pavement on both sides of the brook, a bed along either bank with gaps where one comes to the water
@@ -137,7 +137,7 @@ export function futureStreet( { houses, wide, brook, much, wild }: FutureStreet 
 export interface GrownDwelling { trees: number; ring: number; room: readonly [ radius: number, floor: number, high: number ]; cap: readonly [ out: number, high: number ]; much: number; wild: number }
 export function grownDwelling( { trees, ring: R, room: [ rr, floor, high ], cap: [ co, ch ], much, wild }: GrownDwelling = { trees: 10, ring: 4.3, room: [ 3.55, 3.35, 3.1 ], cap: [ 1.35, 3 ], much: 1, wild: 0.45 } ): GreenPlace {
 
-	const strands: Strand[] = [], skins: Spread[] = [], s = bones(), beds: Bed[] = [], set = [], at = ( a: number, r: number, y: number ): Vec => [ r * Math.sin( a ), y, r * Math.cos( a ) ], head = floor + high;
+	const strands: Strand[] = [], skins: Spread[] = [], s = bones(), beds: SoilBed[] = [], set = [], at = ( a: number, r: number, y: number ): Vec => [ r * Math.sin( a ), y, r * Math.cos( a ) ], head = floor + high;
 	const angle = ( i: number ) => TURN * ( i + 0.5 ) / trees;
 	for ( let i = 0; i < trees; i ++ ) {
 

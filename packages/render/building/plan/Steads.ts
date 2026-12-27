@@ -66,7 +66,7 @@ export interface Stead {
 /** A flat face to be taken in steads besides those of the skeleton: what a net, a deck of poles, the skin of something not in the skeleton is. */
 export interface SteadFace { at: Vec; along: Vec; up: Vec; out: Vec; area: Area; on?: SteadOn; of?: string; soil?: number; wet?: number; meant?: boolean; step?: number }
 /** Soil within a rim: its outline from above, how high its foot lies, how high the rim stands over that, how deep the soil is. `over`: the sides it may hang over, all if not said. */
-export interface Bed { of: string; ring: readonly Corner[]; holes?: ReadonlyArray<readonly Corner[]>; foot: number; high: number; soil: number; /** how thick its rim is; none in the ground */ rim: number; over?: readonly number[]; /** what is to grow in it, if not whatever suits ( the characters' `kinds` ) */ kinds?: string; /** how much has to grow before its turn comes, 0 to 1 */ need?: number; /** a hedge as high as this over the rim fills it while it is tended */ hedge?: number; /** a curtain hangs from the rim on the sides `over` names, one plant every so many metres */ fringe?: number }
+export interface SoilBed { of: string; ring: readonly Corner[]; holes?: ReadonlyArray<readonly Corner[]>; foot: number; high: number; soil: number; /** how thick its rim is; none in the ground */ rim: number; over?: readonly number[]; /** what is to grow in it, if not whatever suits ( the characters' `kinds` ) */ kinds?: string; /** how much has to grow before its turn comes, 0 to 1 */ need?: number; /** a hedge as high as this over the rim fills it while it is tended */ hedge?: number; /** a curtain hangs from the rim on the sides `over` names, one plant every so many metres */ fringe?: number }
 
 // ---- the light
 
@@ -129,7 +129,7 @@ const HEAVEN: ReadonlyArray<readonly [ Vec, number ]> = [ [ [ 0, 1, 0 ], 1 ], ..
 const ALL = HEAVEN.reduce( ( a, [ , w ] ) => a + w, 0 );
 
 /** The bodies of a skeleton in a grid. */
-export function shadeOf( house: Skeleton, base: number, aging?: Aging, more: readonly Bed[] = [], beside: readonly Skeleton[] = [] ): Shade {
+export function shadeOf( house: Skeleton, base: number, aging?: Aging, more: readonly SoilBed[] = [], beside: readonly Skeleton[] = [] ): Shade {
 
 	const low: Vec = [ 1e9, base, 1e9 ], high: Vec = [ - 1e9, base + 1, - 1e9 ], grow = ( [ x, y, z ]: Readonly<Vec> ) => { low[ 0 ] = Math.min( low[ 0 ], x ); high[ 0 ] = Math.max( high[ 0 ], x ); low[ 2 ] = Math.min( low[ 2 ], z ); high[ 2 ] = Math.max( high[ 2 ], z ); low[ 1 ] = Math.min( low[ 1 ], y ); high[ 1 ] = Math.max( high[ 1 ], y ); };
 	for ( const b of more ) for ( const [ x, z ] of b.ring ) grow( [ x, b.foot + b.high, z ] );
@@ -183,7 +183,7 @@ export interface SteadPlan {
 	base?: number;
 	around?: number;
 	earth?: number;
-	beds?: readonly Bed[];
+	beds?: readonly SoilBed[];
 	more?: readonly SteadFace[];
 	/** the way to the sun at noon */
 	noon?: Vec;

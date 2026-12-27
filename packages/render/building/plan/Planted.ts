@@ -12,7 +12,7 @@
 import { noise3 } from '../../util/noise.ts';
 import { type Vec, along, cross, squareTo, unit } from '../../vegetation/grown/Axis.ts';
 import type { Crept } from './Crept.ts';
-import { type Bed, type Stead, type Steads, lotAt } from './Steads.ts';
+import { type SoilBed, type Stead, type Steads, lotAt } from './Steads.ts';
 
 /** From, up to. */
 export type Reach = readonly [ number, number ];
@@ -54,7 +54,7 @@ export interface Planting {
 	/** 0: tended; 1: left to itself */
 	wild: number;
 	seed?: number;
-	beds?: readonly Bed[];
+	beds?: readonly SoilBed[];
 	/** the climate of the place: only what lives in it is planted there or comes by itself */
 	climate?: string;
 	/** how much larger than a stride a drift of one kind is, metres */
@@ -75,7 +75,7 @@ const smooth = ( a: number, b: number, v: number ): number => { const t = Math.m
 export const livesIn = ( { lives }: Pick<Character, 'lives'>, climate?: string ): boolean => ! climate || ! lives || climate.split( ' ' ).some( ( c ) => lives.split( ' ' ).includes( c ) );
 
 /** How well a stead suits a plant, 0 to 1. */
-export function fits( s: Stead, c: Character, wild: number, bed?: Bed ): number {
+export function fits( s: Stead, c: Character, wild: number, bed?: SoilBed ): number {
 
 	// ( in the pockets of a wet cloth even what never climbs a rock is planted )
 	const steep = s.out[ 1 ] < 0.6, pocket = s.on === 'felt' && c.high * c.sizes[ 0 ] < 0.6;
@@ -173,7 +173,7 @@ export function planted( { all }: Pick<Steads, 'all'>, every: readonly Character
 }
 
 /** The curtain along the edge of a bed: one plant beside the next, in tresses of different length, torn where it is left to itself. */
-function fringed( { ring, foot, high, over = ring.map( ( _, i ) => i ), kinds, fringe = 0.3 }: Bed, characters: readonly Character[], { much, wild, seed }: Required<Pick<Planting, 'much' | 'wild' | 'seed'>> ): PlantPut[] {
+function fringed( { ring, foot, high, over = ring.map( ( _, i ) => i ), kinds, fringe = 0.3 }: SoilBed, characters: readonly Character[], { much, wild, seed }: Required<Pick<Planting, 'much' | 'wild' | 'seed'>> ): PlantPut[] {
 
 	const out: PlantPut[] = [], words = kinds?.split( ' ' ) ?? [], known = characters.filter( ( c ) => c.grows === 'hangs' ), c = known.find( ( o ) => words.includes( o.of ) ) ?? known[ 0 ], turn = ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ) > 0 ? 1 : - 1;
 	if ( ! c ) return out;
