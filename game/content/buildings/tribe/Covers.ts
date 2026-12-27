@@ -135,7 +135,7 @@ export function barked( s: Structure, name: string, { look, sheet: [ wide, tall 
 		s.place( s.kind( name, [ Math.round( own * 1e6 ), Math.round( 1000 * l ), Math.round( 1000 * h ) ], 1, ( mesh, seed ) => growSheet( mesh, { ...kept, fine: Math.min( kept.fine, l / 8 ), along: Math.min( kept.along ?? kept.fine, h / 8 ), unshut: true }, [ h, l ], ( u, v ) => {
 
 			// ( an uneven edge, the lower corners curling away; what lies over another follows its bulges )
-			const t = u / h + 0.5, e = v / l, edge = cut * noise3( e * 5, own, 1.1 ) + cut * noise3( t * 6, own, 7.3 ) * 2 * e, off = thick * ( 1.2 + 2.2 * ( 1 - t ) + 1.1 * which ) + curl * Math.max( 0, 1 - t * 3.2 ) ** 2 * ( 0.35 + 2.6 * Math.abs( e ) ) + 0.012 * noise3( ( a + v ) * 2, ( b0 + t * h ) * 1.6, 3.7 );
+			const t = u / h + 0.5, e = v / l, edge = cut * noise3( e * 5, own, 1.1 ) + cut * noise3( t * 6, own, 7.3 ) * 2 * e, off = thick * ( 1.2 + 3.8 * ( 1 - t ) + 1.1 * which ) + curl * Math.max( 0, 1 - t * 3.2 ) ** 2 * ( 0.35 + 2.6 * Math.abs( e ) ) + 0.012 * noise3( ( a + v ) * 2, ( b0 + t * h ) * 1.6, 3.7 );
 			return laid( Math.max( a0 - 0.12, Math.min( a1 + 0.12, a + v + edge + slip * t ) ), Math.max( - 0.12, Math.min( up + 0.04, b0 + t * h + ( 1 - t ) * edge ) ), off );
 
 		}, seed ), { ...look, unshut: true } ), [ 0, 0, 0 ], [ 1, 0, 0 ], Y, { older: jog( s, 0.25 ) } );
