@@ -67,7 +67,7 @@ export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { bow, cornered, hoop, mirrored, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
 export { type Lattice, ballOfCells, beyond, bracedNet, clippedNet, latticeOn, meeting } from './building/plan/Nets.ts';
-export { type Curved, type Meshing, type Parting, type Ribbing, type Rim, type Surface, type Track, type Trail, along as profileAlong, curveThrough, paced, parts, ribsOf, shellOf, surfaceOf, trackOn } from './building/plan/Surfaces.ts';
+export { type Curved, type Meshing, type Parting, type Ribbing, type Rim, type Share, type Surface, type Track, type Trail, along as profileAlong, curveThrough, paced, parts, ribsOf, shellOf, surfaceOf, trackOn } from './building/plan/Surfaces.ts';
 export { type CellPane, growBentPane, growCellPane, growFoil } from './building/Cell.ts';
 export { growSwept } from './building/Swept.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';

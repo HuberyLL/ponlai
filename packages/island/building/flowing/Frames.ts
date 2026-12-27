@@ -31,8 +31,8 @@ export function wings( { long = 107, wide = 35, spine = 29, tips = 37, span = 27
 
 	const L = long / 2, W = wide / 2, n = 13, at = ( k: number ) => - 1 + 2 * k / ( n - 1 ), oval1 = ( s: number ) => Math.sqrt( Math.max( 0, 1 - s * s ) );
 	// ( from one end of the hall to the other, and from the ground up; the arch is a crease, where the ribs turn outward and go on as a wing: far out in the middle, short at the ends )
-	const line = ( f: ( s: number, o: number ) => Vec ) => Array.from( { length: n }, ( _, k ) => f( at( k ), oval1( at( k ) * 0.985 ) ) ), up = ( s: number, o: number ) => 7.5 + ( spine - 7.5 ) * o ** 1.1;
-	const arch = line( ( s, o ) => [ L * 0.97 * s, up( s, o ), 0.7 + 1.9 * o ] ), wing = ( t: number, rise: number ) => line( ( s, o ) => { const l = 5 + ( span - 5 ) * o ** 1.5; return [ L * ( 0.97 + 0.12 * t ) * s, up( s, o ) + ( tips - spine ) * rise * ( 0.35 + 0.65 * o ), 0.7 + 1.9 * o + l * t ]; } ), half: Curved = {
+	const line = ( f: ( s: number, o: number ) => Vec ) => Array.from( { length: n }, ( _, k ) => f( at( k ), oval1( at( k ) * 0.985 ) ) ), up = ( o: number ) => 7.5 + ( spine - 7.5 ) * o ** 1.1;
+	const arch = line( ( s, o ) => [ L * 0.97 * s, up( o ), 0.7 + 1.9 * o ] ), wing = ( t: number, rise: number ) => line( ( s, o ) => { const l = 5 + ( span - 5 ) * o ** 1.5; return [ L * ( 0.97 + 0.12 * t ) * s, up( o ) + ( tips - spine ) * rise * ( 0.35 + 0.65 * o ), 0.7 + 1.9 * o + l * t ]; } ), half: Curved = {
 		of: 'hall', thick: 0.2, bare: true, lines: [
 			line( ( s, o ) => [ L * s, - 0.1, 0.6 + W * o ] ), line( ( s, o ) => [ L * 1.005 * s, 3.4 + 4.6 * o, 0.7 + ( W + 0.7 ) * o ] ), line( ( s, o ) => [ L * s, 5.6 + 11.5 * o, 0.7 + ( W - 3 ) * o ] ), line( ( s, o ) => [ L * 0.985 * s, 6.8 + 18 * o, 0.7 + ( W - 9 ) * o ] ), arch, arch,
 			wing( 0.25, 0.42 ), wing( 0.6, 0.78 ), wing( 1, 1 ),

@@ -20,7 +20,7 @@ const put = ( build: Build, _numbers: Numbers, seed: number, list: string, plan:
 
 /** A shelter for a bench: a hollow hand, open in front. */
 const shelter = ( { wide = 5, high = 3.1, deep = 3.6, thick = 0.16 } = {} ): Curved => ( {
-	of: 'shelter', thick, rims: [ 'left', 'right' ], lines: [ [ 0, 1, 0 ], [ 0.34, 1.03, 0.04 ], [ 0.64, 0.93, 0.14 ], [ 0.86, 0.69, 0.27 ], [ 0.97, 0.38, 0.38 ], [ 1, 0.012, 0.44 ] ].map( ( [ h, r, on ] ) => oval( [ 0, h * high - 0.02, on * deep ], r * wide / 2, r * deep / 2, 15, { arc: [ 1.02, 2 * Math.PI - 1.02 ] } ) ),
+	of: 'shelter', thick, rims: [ 'left', 'right' ], lines: [ [ 0, 1, 0 ], [ 0.34, 1.03, 0.04 ], [ 0.64, 0.93, 0.14 ], [ 0.86, 0.69, 0.27 ], [ 0.97, 0.38, 0.38 ], [ 1, 0.003, 0.44 ] ].map( ( [ h, r, on ] ) => oval( [ 0, h * high - 0.02, on * deep ], r * wide / 2, r * deep / 2, 15, { arc: [ 1.02, 2 * Math.PI - 1.02 ] } ) ),
 } );
 /** One and the same surface: plates, lime, stones, shingles, and only a net with cushions. */
 const SKINS: readonly SurfaceKit[] = [
@@ -30,7 +30,7 @@ const SKINS: readonly SurfaceKit[] = [
 	{ pieces: { as: 'shingles', one: COMMON.shingle, shown: 0.15, joint: 0.004 }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: DARK_METAL, roll: 0.02, fine: 0.02 } },
 	{ nets: { net: { bar: { look: WHITE_METAL, high: 0.09, wide: 0.05 }, cell: { as: 'cushion', look: FOIL, full: [ 0.2, 0.12 ], at: - 0.02, gap: 0.03, fine: 0.03 } } }, rim: null, trails: { hem: { look: WHITE_METAL, line: [ [ - 0.05, - 0.06 ], [ 0.05, - 0.06 ], [ 0.05, 0.05 ], [ - 0.05, 0.05 ] ], round: 0.012, fine: 0.03 } } },
 ];
-const skins = (): Skeleton => bones( { surfaces: SKINS.map( ( _, k ): Curved => { const one = shelter(), [ surface ] = moved( bones( { surfaces: [ one ] } ), [ 6.1 * ( k - 2 ), 0, 0 ], - 0.75 ).surfaces; return { ...surface, of: `skin${ k }`, ...k === 4 ? { bare: true, nets: [ { net: { as: 'rhombs', long: 0.8, tall: 0.75 } } ], trails: [ 0.004, 0.996 ].map( ( u ) => ( { of: 'hem', line: Array.from( { length: 25 }, ( _, i ) => [ u, i / 24 ] as const ) } ) ) } : {} }; } ) } );
+const skins = (): Skeleton => bones( { surfaces: SKINS.map( ( _, k ): Curved => { const one = shelter(), [ surface ] = moved( bones( { surfaces: [ one ] } ), [ 6.1 * ( k - 2 ), 0, 0 ], - 1.2 ).surfaces; return { ...surface, of: `skin${ k }`, ...k === 4 ? { bare: true, nets: [ { net: { as: 'rhombs', long: 0.8, tall: 0.75 } } ], trails: [ 0.004, 0.996 ].map( ( u ) => ( { of: 'hem', line: Array.from( { length: 25 }, ( _, i ) => [ u, i / 24 ] as const ) } ) ) } : {} }; } ) } );
 /** What is new, side by side: a wall with a long cut and a strip of light under its brow, cells of clear foil over a ball, and a net of triangles round a trunk. */
 const parts = (): Skeleton => bones( {
 	surfaces: [
@@ -54,6 +54,8 @@ export const FLOWING_WORK_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	flowingturned: ( build, numbers, seed ) => put( build, numbers, seed, 'turned', turnedTower, { coarse: 5 } ),
 	flowingarena: ( build, numbers, seed ) => put( build, numbers, seed, 'arena', arena ),
 	flowingsails: ( build, numbers, seed ) => put( build, numbers, seed, 'sails', sails ),
+	// ( the same, and on the three surfaces next to the way up the podium every tile: those over the whole hall would be more than a million )
+	flowingtiles: ( build, numbers, seed ) => put( build, numbers, seed, 'sails', () => { const all = sails(); return { ...all, surfaces: all.surfaces.map( ( c, k ) => [ 0, 3, 10 ].includes( k ) ? { ...c, of: `near ${ c.of }` } : c ) }; } ),
 	flowingwave: ( build, numbers, seed ) => put( build, numbers, seed, 'wave', wave ),
 	flowingdrop: ( build, numbers, seed ) => put( build, numbers, seed, 'drop', drop, { damp: 0.15 } ),
 	flowingflower: ( build, numbers, seed ) => put( build, numbers, seed, 'flower', flower ),

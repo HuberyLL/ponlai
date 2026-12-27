@@ -8,7 +8,7 @@
 //
 // Few parts of a bent surface are alike, so nothing is gained by placing one again and again. Neighbours are grown
 // together, a few dozen panels or bars a part, about their own middle.
-import { type Block, type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Structure, type Surface, type ThinSheet, type Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, shellOf, stonesOn, surfaceOf, touched, trackOn } from '../../render/building.ts';
+import { type Block, type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Share, type Structure, type Surface, type ThinSheet, type Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, shellOf, stonesOn, surfaceOf, touched, trackOn } from '../../render/building.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 import { type Fitting, type Look, coarseOf, fitted, keyOf, tube } from './Drawn.ts';
 import { type CoatedTimber, X, Y, block, cutBlock, from, jog, timber } from './Laying.ts';
@@ -16,8 +16,8 @@ import { type Wear, dusted, shaded, threads, tinted, weathered } from './Wear.ts
 
 /** One skin from edge to edge: lime, concrete, earth, felt. `fine`: metres between two of its points; `back`: how far it lies behind the surface's face; `marks`: how dark the water draws under every cut and every upper edge, 0 to 1. */
 export interface Cover { look: Look; fine: number; back?: number; wear?: Wear; marks?: number; more?: Partial<ThinSheet> }
-/** A skin in pieces: how it is divided, how far a piece stands before the face, how deep its edges are folded or cut, how far those are rounded. `askew`: how far one may stand out of true, metres; `differ`: how much one is toned otherwise than the next, 0 to 1; `gleam`: how much one shines otherwise. */
-export interface Panelled extends Parting { look: Look; out?: number; thick: number; fine: number; round?: number; askew?: number; differ?: number; gleam?: number; wear?: Wear; marks?: number }
+/** A skin in pieces: how it is divided, how far a piece stands before the face, how deep its edges are folded or cut, how far those are rounded. `askew`: how far one may stand out of true, metres; `differ`: how much one is toned otherwise than the next, 0 to 1; `gleam`: how much one shines otherwise; `small`: each piece is laid of small ones, so long and tall and so far apart, as a lid is of tiles. */
+export interface Panelled extends Parting { look: Look; out?: number; thick: number; fine: number; round?: number; askew?: number; differ?: number; gleam?: number; wear?: Wear; marks?: number; small?: { long: number; tall: number; joint: number } }
 /** What closes the edge between the two sides. With no `line` it goes round from the one to the other, standing out by `roll`; else that is its section, closed: the first number goes out from the edge, the second the way the surface looks, 0 in its face. */
 export interface Edge { look: Look; roll?: number; line?: readonly Point[]; round?: number; fine?: number; wear?: Wear }
 export interface RibKit { look: Look; as?: 'oblong' | 'round'; /** or a section of its own, closed: the first number 0 at its outer edge and - 1 at its inner one, the second from - 0.5 to 0.5 */ line?: readonly Point[]; round?: number; fine?: number; wear?: Wear; /** no piece is longer, metres, and the joint between two */ most?: number; joint?: number }
@@ -151,10 +151,17 @@ function covered( s: Structure, c: Curved, name: string, { look, fine: usual, ba
 
 }
 
+/** A piece divided again: whole small ones that fill it. */
+function tiled( q: Share, { long, tall, joint }: { long: number; tall: number; joint: number } ): Share[] {
+
+	const n = Math.max( 1, Math.round( ( q.long + joint ) / ( long + joint ) ) ), m = Math.max( 1, Math.round( ( q.tall + joint ) / ( tall + joint ) ) ), [ l, h ] = [ ( q.long + joint ) / n, ( q.tall + joint ) / m ], [ ja, jb ] = [ joint / l, joint / h ], [ wide, high ] = [ l / q.long, h / q.tall ];
+	return Array.from( { length: n * m }, ( _, k ): Share => { const col = k % n, row = Math.floor( k / n ); return { ...q, long: l - joint, tall: h - joint, to: ( a, b ) => q.to( ( col + a * ( 1 - ja ) ) * wide, ( row + b * ( 1 - jb ) ) * high ) }; } );
+
+}
 /** One of its two sides in pieces. */
 function panelled( s: Structure, c: Curved, name: string, kit: Panelled, inside: boolean ): void {
 
-	const { look, out = 0, thick, fine: usual, round = 0, askew = 0.0015, differ = 0.5, gleam = differ, wear, marks = 0 } = kit, { surface: f, print } = answering( c ), coarse = coarseOf( s ), all = parts( f, kit ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1, usual * coarse ) : [], foot = marks ? footOf( f ) : null, open = c.cuts?.length ? f.open : null;
+	const { look, out = 0, thick, fine: usual, round = 0, askew = 0.0015, differ = 0.5, gleam = differ, wear, marks = 0, small } = kit, { surface: f, print } = answering( c ), coarse = coarseOf( s ), all = small ? parts( f, kit ).flatMap( ( q ) => tiled( q, small ) ) : parts( f, kit ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1, usual * coarse ) : [], foot = marks ? footOf( f ) : null, open = c.cuts?.length ? f.open : null;
 	const steps = ( l: number ) => Math.max( 3, Math.round( l / ( usual * coarse ) ) ), bevel = round > 0 && coarse < 3 ? round : 0;
 	grouped( all, ( q ) => ( steps( q.long ) + 2 ) * ( steps( q.tall ) + 2 ) ).forEach( ( group, g ) => {
 

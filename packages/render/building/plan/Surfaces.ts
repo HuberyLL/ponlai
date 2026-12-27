@@ -59,6 +59,8 @@ export interface Ribbing {
 	wide: readonly number[];
 	/** how far before the face its outer edge lies, metres, along its way */
 	out?: readonly number[];
+	/** how far before a cut it ends, metres: there is a frame round that */
+	short?: number;
 	/** how many times as deep and as far out one is as the next, over the row: no two alike */
 	grows?: readonly number[];
 }
@@ -356,18 +358,20 @@ export function trackOn( s: Surface, line: readonly Point[], { closed = false, s
 }
 
 /** Where the ribs of a row lie: each a line on the surface in shares, how far over the row it stands from 0 to 1, and from where to where along its way it is: it stops where a cut is. */
-export function ribsOf( s: Surface, { way, count, apart = 1, row: [ r0, r1 ] = [ 0, 1 ], run: [ a, b ] = [ 0, 1 ] }: Ribbing ): Array<{ line: Point[]; over: number; from: number; to: number }> {
+export function ribsOf( s: Surface, { way, count, apart = 1, short = 0, row: [ r0, r1 ] = [ 0, 1 ], run: [ a, b ] = [ 0, 1 ] }: Ribbing ): Array<{ line: Point[]; over: number; from: number; to: number }> {
 
 	const on = ( r: number, t: number ): Point => way === 'across' ? [ r, t ] : [ t, r ], closed = r1 - r0 > 0.9999 && ( way === 'across' ? s.round : s.ring ), row = [ 0.15, 0.5, 0.85 ].map( ( t ) => paced( ( k ) => s.at( ...on( r0 + ( r1 - r0 ) * k, a + ( b - a ) * t ) ), 96 ) ).reduce( ( p, q ) => q.all > p.all ? q : p ), n = count ?? Math.max( 1, Math.round( row.all / apart ) ) + ( closed ? 0 : 1 ), out: ReturnType<typeof ribsOf> = [];
 	for ( let k = 0; k < n; k ++ ) {
 
-		const over = closed ? k / n : n > 1 ? k / ( n - 1 ) : 0.5, r = r0 + ( r1 - r0 ) * ( n > 1 || closed ? row.at( over * row.all ) : 0.5 ), STEPS = 96, free = Array.from( { length: STEPS + 1 }, ( _, i ) => s.of.cuts?.length ? s.open( ...on( r, a + ( b - a ) * i / STEPS ) ) <= 0 : true );
+		const over = closed ? k / n : n > 1 ? k / ( n - 1 ) : 0.5, r = r0 + ( r1 - r0 ) * ( n > 1 || closed ? row.at( over * row.all ) : 0.5 ), STEPS = 96, lies = ( t: number ) => ! s.of.cuts?.length || s.open( ...on( r, a + ( b - a ) * t ) ) <= - short, free = Array.from( { length: STEPS + 1 }, ( _, i ) => lies( i / STEPS ) );
+		// ( just where it ends, between a place that is free and the next that is not )
+		const end = ( i: number, j: number ) => { let [ p, q ] = [ i / STEPS, j / STEPS ]; for ( let k = 0; k < 7; k ++ ) { const m = ( p + q ) / 2; if ( lies( m ) ) p = m; else q = m; } return p; };
 		for ( let i = 0; i <= STEPS; ) {
 
 			if ( ! free[ i ] ) { i ++; continue; }
 			let j = i;
 			while ( j < STEPS && free[ j + 1 ] ) j ++;
-			if ( j > i ) { const [ from, to ] = [ i / STEPS, j / STEPS ], m = Math.max( 2, Math.ceil( ( j - i ) / 4 ) ); out.push( { line: Array.from( { length: m + 1 }, ( _, q ) => on( r, a + ( b - a ) * ( from + ( to - from ) * q / m ) ) ), over, from, to } ); }
+			if ( j > i ) { const [ from, to ] = [ i ? end( i, i - 1 ) : 0, j < STEPS ? end( j, j + 1 ) : 1 ], m = Math.max( 2, Math.ceil( ( j - i ) / 4 ) ); out.push( { line: Array.from( { length: m + 1 }, ( _, q ) => on( r, a + ( b - a ) * ( from + ( to - from ) * q / m ) ) ), over, from, to } ); }
 			i = j + 1;
 
 		}
