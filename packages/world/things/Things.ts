@@ -35,7 +35,7 @@ const AT_ONCE = 1200;
 export const SUNS = 2048;
 const SLOPE = 1.5;
 /** how much room there is for what is picked for the eye, and for the sun's squares */
-const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 }, SUN = { queue: 6e6, picks: 2e6, places: 2.4e6 };
+const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 }, SUN = { queue: 6e6, picks: 6e6, places: 2.4e6 };
 /** in how many pictures what is fetched on the way grows to its size */
 const GROWS = 90;
 

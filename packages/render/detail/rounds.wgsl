@@ -1,7 +1,7 @@
 // needs: format.wgsl
 // Between two rounds of the walk: what waited is done, what was left waits now. And after the last: how much is to be drawn.
 const VIEWS = 16;
-struct Counts { waiting: u32, next: u32, places: u32, full: u32, late: u32, most: u32, spare: array<u32, 2>, picks: array<array<u32, 2>, VIEWS>, triangles: array<u32, VIEWS> }
+struct Counts { waiting: u32, next: u32, places: u32, full: u32, late: u32, most: u32, each: u32, spare: u32, picks: array<array<u32, 2>, VIEWS>, triangles: array<u32, VIEWS> }
 struct Most { queue: u32, picks: u32, late: u32, waiting: u32, places: u32 }
 @group( 0 ) @binding( 0 ) var<uniform> most: Most;
 @group( 0 ) @binding( 1 ) var<storage, read_write> counts: Counts;
@@ -11,6 +11,7 @@ struct Most { queue: u32, picks: u32, late: u32, waiting: u32, places: u32 }
 
 	counts = Counts();
 	counts.next = most.waiting;
+	counts.each = most.picks;
 	counts.places = most.places;
 
 }

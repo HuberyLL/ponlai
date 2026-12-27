@@ -74,7 +74,7 @@ export class Told {
 			this.dry = seen > 0n ? 0 : this.dry + 1;
 			this.full = Math.max( ...lists.map( ( { room }, k ) => {
 
-				const of = ( at: number ): number => n[ k * LIST / 4 + at / 4 ], share = Math.max( of( COUNTS.most ) / room.picks, of( COUNTS.places ) / room.places, room.late ? of( COUNTS.late ) / room.late : 0 );
+				const of = ( at: number ): number => n[ k * LIST / 4 + at / 4 ], share = Math.max( of( COUNTS.most ) / Math.max( of( COUNTS.each ), 1 ), of( COUNTS.places ) / room.places, room.late ? of( COUNTS.late ) / room.late : 0 );
 				return of( COUNTS.full ) ? Math.max( 1.1, share ) : share;
 
 			} ) );
