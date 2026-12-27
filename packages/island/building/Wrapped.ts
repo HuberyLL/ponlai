@@ -85,9 +85,10 @@ export function growWrap( mesh: Mesh, kit: Wrap, p: Patch, own: number, coarse: 
 
 	const { form, wear, gap, thick, screws, fine = 0.05, odd, dust } = kit, w = p.wide - gap, h = p.high - gap, lots = mulberry32( own ), seed = lots() * 90, look = odd && lots() < odd.share ? odd.look : kit.look, face = relief( form, w, h, seed ), soft = form.as === 'blanket', e = Math.min( soft ? 0.02 : 0.006, 0.1 * w, 0.1 * h ), [ cu, cv ] = cellsOf( form, fine * coarse, ( p.step ?? 1e3 ) * Math.max( 1, coarse ** 0.5 ) );
 	if ( w < 0.01 || h < 0.01 ) return;
-	const nu = Math.max( 4, Math.round( w / cu ) ), nv = Math.max( 4, Math.round( h / cv ) ), du = w / nu, dv = h / nv, sheet = strip( look, [], undefined, 0, { fine: dv, along: du } ).look, first = mesh.surface( look.surface ).count;
-	// ( the points next to an edge lie close by it, so that the edge is sharp however large the cells are )
-	const near = ( t: number, long: number, d: number ) => { const from = t + long / 2, to = long / 2 - t, one = ( s: number ) => s <= d ? s / d * e : s < 2 * d ? e + ( s - d ) / d * ( 2 * d - e ) : s; return d < e ? t : from < to ? one( from ) - long / 2 : long / 2 - one( to ); };
+	// ( what is bent has cells enough to go round )
+	const nu = Math.max( p.step ? 8 : 4, Math.round( w / cu ) ), nv = Math.max( 4, Math.round( h / cv ) ), du = w / nu, dv = h / nv, sheet = strip( look, [], undefined, 0, { fine: dv, along: du } ).look, first = mesh.surface( look.surface ).count;
+	// ( the points next to an edge lie close by it, so that the edge is sharp however large the cells are; the others share what is left evenly, or the next cell would cut across the round of a drum )
+	const near = ( t: number, long: number, d: number ) => { const from = t + long / 2, to = long / 2 - t, one = ( s: number ) => s <= d ? s / d * e : e + ( s - d ) * ( long / 2 - e ) / ( long / 2 - d ); return d < e ? t : from < to ? one( from ) - long / 2 : long / 2 - one( to ); };
 	growSheet( mesh, { ...sheet, waves: [] }, [ w, h ], ( u, v ) => { const a = near( - u, w, du ), b = near( v, h, dv ), rim = Math.abs( u ) > w / 2 - 0.4 * du || Math.abs( v ) > h / 2 - 0.4 * dv; return p.at( a, b, rim ? 0 : thick + face( a, b ) ); }, own );
 	const up = ( q: { nx: number; ny: number; nz: number } ) => q.nx * upward[ 0 ] + q.ny * upward[ 1 ] + q.nz * upward[ 2 ];
 	if ( wear ) touched( mesh, look.surface, ( q ) => weathered( q, wear, own % 97, up( q ) ), first );
@@ -143,7 +144,7 @@ export function wrappedShell( s: Structure, vessel: ShellOf, kit: Wrap ): void {
 				// ( where rain and dust fall on it depends on which side it is of a drum that lies: told in three steps )
 				const face = lies && ( kit.dust || kit.wear ) ? Math.round( z[ 1 ] * 1.5 ) : 0, up: Vec = lies ? [ 0, 0, face ? Math.sign( face ) : 0 ] : [ 0, Math.sign( axis[ 1 ] ) || 1, 0 ];
 				// ( what shows in the gaps lies as far in as a coarse piece cuts across the round of the body )
-				s.place( s.kind( `wrap ${ kit.form.as }`, [ ...shape, m, face, keyOf( kit ), coarse ], kit.form.as === 'blanket' ? 5 : 3, ( mesh, own ) => { growWrap( mesh, kit, patch, own, coarse, up ); if ( kit.under ) growWrap( mesh, { ...kit, look: kit.under, form: { as: 'sheet' }, gap: 0, thick: - 0.004 - Math.min( 0.11 * widest * coarse ** 0.5, patch.wide / 4 ) ** 2 / 6 / widest, screws: undefined, odd: undefined, dust: undefined, fine: 0.3 }, patch, own + 1, 1 ); } ), plus( at, axis, x0 ), x, axis, { older: jog( s, 0.12 ) } );
+				s.place( s.kind( `wrap ${ kit.form.as }`, [ ...shape, m, face, keyOf( kit ), coarse ], kit.form.as === 'blanket' ? 5 : 3, ( mesh, own ) => { growWrap( mesh, kit, patch, own, coarse, up ); if ( kit.under ) growWrap( mesh, { ...kit, look: kit.under, form: { as: 'sheet' }, gap: 0, thick: - 0.004 - Math.min( 0.15 * widest * coarse ** 0.5, patch.wide / 6 ) ** 2 / 7 / widest, screws: undefined, odd: undefined, dust: undefined, fine: 0.3 }, patch, own + 1, 1 ); } ), plus( at, axis, x0 ), x, axis, { older: jog( s, 0.12 ) } );
 
 			}
 

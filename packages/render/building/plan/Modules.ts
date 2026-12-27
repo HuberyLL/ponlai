@@ -3,11 +3,11 @@
 //
 // Every door is round and of one size, so any module joins any other. A module is its body, its doors, each with a
 // place, a way out and a way up, and what it uses. What stands between two of them is a module as well: a node with
-// six doors, a tunnel, a lock. `docked` is told which door meets which and reckons from that where each one stands and
+// six doors, a tunnel, a lock. `dockedModules` is told which door meets which and reckons from that where each one stands and
 // how it is turned; nobody ever types a place. It refuses a door used twice, two modules in one place, and a ring of
 // them that does not close.
 //
-// `served` then looks at what all of them use and puts it on: wings by the power, white plates by the heat, tanks by
+// `servedModules` then looks at what all of them use and puts it on: wings by the power, white plates by the heat, tanks by
 // the people, a dish by the talk with home, rails for the hands of who works outside, pipes and cables from each of
 // these to the next door and over the joint. So a station that grows grows its wings with it, and what stands on a
 // hull has a reason one can name.
@@ -103,7 +103,7 @@ export function blownModule( { of = 'blown', long, radius, windows = [], uses }:
 	const quarter = Array.from( { length: 10 }, ( _, i ): Point => { const a = Math.PI / 2 * i / 9; return [ - half + bulge * ( 1 - Math.cos( a ) ), waist + ( radius - waist ) * Math.sin( a ) ]; } ), line = [ ...quarter, ...[ ...quarter ].reverse().map( ( [ x, r ] ): Point => [ - x, r ] ) ];
 	out.vessels.push( { as: 'shell', of: 'cloth hull', at: [ 0, 0, 0 ], axis: [ 1, 0, 0 ], line, course: 1.15, plate: 1.5, soft: 0.6 } );
 	for ( const d of [ 1, - 1 ] ) { const door: Door = { at: [ d * long / 2, 0, 0 ], out: [ d, 0, 0 ], up: [ 0, 1, 0 ] }; doors[ d > 0 ? 'fore' : 'aft' ] = door; out.vessels.push( neck( door ), { as: 'shell', of: 'end', at: [ d * half, 0, 0 ], axis: [ d, 0, 0 ], line: [ [ - 0.05, waist + 0.06 ], [ 0.12, waist + 0.06 ], [ stiff, MODULE_DOOR.ring ] ], course: 1.4, plate: 1.6, soft: 0.1 } ); out.things.push( thingAt( 'hoop', [ d * ( half + 0.02 ), 0, 0 ], [ 2 * waist + 0.14, 2 * waist + 0.14, 0.12 ], [ d, 0, 0 ], [ 0, 1, 0 ] ) ); }
-	for ( const [ t, a, wide = 0.45 ] of windows ) out.things.push( thingAt( 'port', along( [ ( t - 0.5 ) * 2 * ( half - bulge ), 0, 0 ], round( a ), radius ), [ wide, wide, 0.14 ], round( a ) ) );
+	for ( const [ t, a, wide = 0.45 ] of windows ) out.things.push( thingAt( 'port', along( [ ( t - 0.5 ) * 2 * ( half - bulge ), 0, 0 ], round( a ), radius + 0.07 ), [ wide, wide, 0.2 ], round( a ) ) );
 	return { of, body: out, hulls: [ { from: [ - half + bulge, 0, 0 ], to: [ half - bulge, 0, 0 ], radius } ], doors, uses };
 
 }

@@ -163,7 +163,7 @@ export function openShip( { long = 48, radius = 4.6, gap = [ 15.6, 27.6 ] }: { l
 	for ( let i = 0; i < 12; i ++ ) { const t = gap[ 0 ] + 0.8 + ( i * 0.618 % 1 ) * ( gap[ 1 ] - gap[ 0 ] - 1.6 ), k = [ 1.8, 4.6, 7.9, 3.4 ][ i % 4 ], a = 2 * Math.PI * k / sides, o: Vec = [ 0, Math.cos( a ), Math.sin( a ) ]; out.things.push( thingAt( i % 5 === 3 ? 'tank' : 'box', p( t, k, 3.3 ), [ 0.8 + 0.3 * ( i % 3 ), 0.62, 0.5 ], o, [ 1, 0, 0 ], i % 4 ) ); }
 	// ---- outside: its number, rails for hands, small engines, plates for the heat along its back, dishes; three great bells
 	const on = ( t: number, k: number, up = 0 ): readonly [ Vec, Vec ] => { const a = 2 * Math.PI * k / sides; return [ p( t, k, wide( t ) + up ), [ 0, Math.cos( a ), Math.sin( a ) ] ]; };
-	{ const [ a, o ] = on( 12, 5.5, 0.02 ); out.things.push( thingAt( 'number', a, [ 2.6, 1.7, radius ], o, [ 1, 0, 0 ], 27 ) ); }
+	{ const [ a, o ] = on( 12.6, 5.5, 0.02 ); out.things.push( thingAt( 'number', a, [ 2.6, 1.7, radius ], o, [ 1, 0, 0 ], 27 ) ); }
 	for ( const t of [ 6.6, long - 10 ] ) for ( const k of [ 3, 9, 15, 21 ] ) { const [ a, o ] = on( t, k + 0.5 ); out.things.push( thingAt( 'jets', a, [ 0.7, 0.7, 0.3 ], o ) ); }
 	for ( let i = 0; i < 16; i ++ ) { const t = 7 + ( long - 16 ) * i / 15, k = [ 3.5, 6.5 ][ i % 2 ]; if ( t > gap[ 0 ] - 2 && t < gap[ 1 ] + 2 ) continue; const [ a, o ] = on( t, k, 0.02 ); out.things.push( thingAt( 'handrail', a, [ 1.1, 0.1, 0.12 ], o, [ 1, 0, 0 ] ) ); }
 	{ const [ a, o ] = on( 10.6, 0.4 ); out.things.push( thingAt( 'dish', plus( a, o, 0.9 ), [ 1.8, 1.8, 0.4 ], unit( [ - 0.4, 0.8, 0.4 ] ) ) ); out.bars.push( strut( 'strut', a, plus( a, o, 0.9 ), 0.1 ) ); }

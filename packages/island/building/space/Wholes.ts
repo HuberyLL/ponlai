@@ -17,27 +17,27 @@ export interface SeenPlace { list: SpaceList; plan: () => Outfit; coarse?: numbe
 export const SPACE_WHOLES = {
 	// ---- on earth
 	launchtower: { list: 'pad', plan: () => launchTower(), coarse: 7 },
-	foldingpad: { list: 'oldpad', plan: () => foldingPad(), coarse: 6 },
-	drillplatform: { list: 'sea', plan: () => drillPlatform(), coarse: 7 },
-	refinery: { list: 'works', plan: () => refineryCorner(), coarse: 5 },
+	foldingpad: { list: 'oldpad', plan: () => foldingPad(), coarse: 3 },
+	drillplatform: { list: 'sea', plan: () => drillPlatform(), coarse: 4 },
+	refinery: { list: 'works', plan: () => refineryCorner(), coarse: 2.5 },
 	radiodish: { list: 'dish', plan: () => radioDish(), coarse: 7 },
 	yardcrane: { list: 'crane', plan: () => yardCrane(), coarse: 7 },
-	detector: { list: 'cavern', plan: () => detectorHall(), coarse: 4 },
-	polarstation: { list: 'polar', plan: () => polarStation(), coarse: 5 },
+	detector: { list: 'cavern', plan: () => detectorHall(), coarse: 1.8 },
+	polarstation: { list: 'polar', plan: () => polarStation(), coarse: 2 },
 	// ---- in orbit
-	trussstation: { list: 'orbit', plan: () => trussStation(), coarse: 6 },
+	trussstation: { list: 'orbit', plan: () => trussStation(), coarse: 3 },
 	firststation: { list: 'seventies', plan: () => outfitAt( firstStation(), { at: [ 0, 0, 0 ], x: [ 0, 1, 0 ], y: [ - 1, 0, 0 ], z: [ 0, 0, 1 ] } ), coarse: 4 },
 	clothmodule: { list: 'orbit', plan: () => clothRooms(), coarse: 4 },
 	turningring: { list: 'colony', plan: () => turningRing(), coarse: 1 },
 	insidering: { list: 'colony', plan: () => insideRing(), coarse: 1 },
 	// ---- on the ground of others
-	firstlander: { list: 'lander', plan: () => firstLander(), coarse: 1.6 },
-	moonbase: { list: 'moon', plan: () => moonBase(), coarse: 4 },
+	firstlander: { list: 'lander', plan: () => firstLander(), coarse: 1 },
+	moonbase: { list: 'moon', plan: () => moonBase(), coarse: 2 },
 	// ---- our own
-	orbitharbour: { list: 'orbit', plan: () => mendingHarbour(), coarse: 6 },
-	redsettlement: { list: 'mars', plan: () => redSettlement(), coarse: 5 },
+	orbitharbour: { list: 'orbit', plan: () => mendingHarbour(), coarse: 2.5 },
+	redsettlement: { list: 'mars', plan: () => redSettlement(), coarse: 2 },
 	// ---- what is new here, by itself
-	kit: { list: 'orbit', plan: () => joinedThreeWays(), coarse: 3 },
+	kit: { list: 'orbit', plan: () => joinedThreeWays(), coarse: 2 },
 	parts: { list: 'setout', plan: () => thingsSetOut(), coarse: 1 },
 } as const satisfies Readonly<Record<string, SeenPlace>>;
 

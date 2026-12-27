@@ -23,22 +23,22 @@ export const COATS = {
 	white: paint( [ 0.78, 0.78, 0.75 ], 0, 0.5 ), offwhite: paint( [ 0.66, 0.655, 0.62 ], 0, 0.55 ), grey: paint( [ 0.33, 0.34, 0.34 ], 0, 0.55 ), dark: paint( [ 0.06, 0.063, 0.066 ], 0, 0.5 ), black: paint( [ 0.018, 0.018, 0.02 ], 0, 0.55 ), green: paint( [ 0.17, 0.24, 0.18 ], 0, 0.55 ), orange: paint( [ 0.6, 0.17, 0.03 ], 0, 0.45 ), red: paint( [ 0.42, 0.04, 0.025 ], 0.01, 0.45 ), blue: paint( [ 0.035, 0.12, 0.33 ], 0, 0.42 ), yellow: paint( [ 0.68, 0.4, 0.02 ], 0.01, 0.45 ), sand: paint( [ 0.55, 0.42, 0.29 ], 0, 0.6 ), tankorange: { surface: 'canvas', skin: plainSkin( about( [ 0.44, 0.17, 0.05 ], 0.12 ), { roughness: [ 0.9, 0.1 ] } ) } as Look,
 	leaf: { surface: 'cement', skin: plainSkin( about( [ 0.07, 0.13, 0.03 ], 0.4 ), { roughness: [ 0.95, 0.05 ] } ) } as Look,
 	/** of machines one must not walk into */
-	pipegreen: paint( [ 0.08, 0.27, 0.2 ], 0, 0.45 ), lime: paint( [ 0.42, 0.55, 0.04 ], 0.3, 0.4 ),
+	pipegreen: paint( [ 0.08, 0.27, 0.2 ], 0, 0.45 ), lime: paint( [ 0.42, 0.55, 0.04 ], 0.01, 0.4 ), rocketgrey: paint( [ 0.17, 0.185, 0.165 ], 0, 0.5 ),
 	terracotta: paint( [ 0.47, 0.2, 0.11 ], 0, 0.7 ), straw: paint( [ 0.72, 0.58, 0.33 ], 0, 0.7 ),
 	bleached: paint( [ 0.58, 0.36, 0.22 ], 0.02, 0.75 ),
 	/** what metal is given before its paint */
 	primer: paint( [ 0.36, 0.42, 0.2 ], 0, 0.6 ),
-	lawn: { surface: 'cement', skin: plainSkin( about( [ 0.13, 0.2, 0.05 ], 0.25 ), { roughness: [ 0.95, 0.05 ] } ) } as Look, water: paint( [ 0.03, 0.09, 0.1 ], 0, 0.08 ), daylight: paint( [ 0.62, 0.74, 0.84 ], 0, 0.3 ), mirror: bright( about( [ 0.72, 0.75, 0.78 ], 0.03 ), { gone: 0, rough: 0.12 } ),
+	lawn: { surface: 'cement', skin: plainSkin( about( [ 0.12, 0.155, 0.055 ], 0.3 ), { roughness: [ 0.95, 0.05 ] } ) } as Look, water: paint( [ 0.022, 0.05, 0.045 ], 0, 0.06 ), daylight: paint( [ 0.62, 0.74, 0.84 ], 0, 0.3 ), mirror: bright( about( [ 0.72, 0.75, 0.78 ], 0.03 ), { gone: 0, rough: 0.12 } ),
 	/** steel of a tower in the salt of a coast */
 	tower: paint( [ 0.32, 0.325, 0.32 ], 0.05, 0.55 ), towerred: paint( [ 0.33, 0.055, 0.03 ], 0.05, 0.55 ), rust: paint( [ 0.17, 0.085, 0.05 ], 0.3, 0.7 ), rigyellow: paint( [ 0.62, 0.34, 0.02 ], 0.05, 0.5 ), rigred: paint( [ 0.4, 0.055, 0.025 ], 0.06, 0.5 ),
 } as const satisfies Record<string, Look>;
-export const VISOR = enamelled( [ [ 0.5, 0.29, 0.07 ] ], { gone: 0, rough: 0.08 } ), BLUE_CELL = enamelled( [ [ 0.012, 0.018, 0.06 ], [ 0.009, 0.013, 0.045 ], [ 0.018, 0.024, 0.075 ], [ 0.014, 0.014, 0.05 ] ], { gone: 0, rough: 0.14 } ), DARK_CELL = enamelled( [ [ 0.014, 0.014, 0.02 ], [ 0.018, 0.017, 0.022 ] ], { gone: 0, rough: 0.16 } ), DARK_GLASS = enamelled( [ [ 0.01, 0.013, 0.018 ] ], { gone: 0, rough: 0.06 } ), GOLD_BACK = enamelled( about( [ 0.33, 0.17, 0.05 ], 0.1 ), { gone: 0, rough: 0.35 } );
+export const VISOR = foil( [ 0.78, 0.46, 0.13 ], 0.09, 0.02 ), BLUE_CELL = enamelled( [ [ 0.012, 0.018, 0.06 ], [ 0.009, 0.013, 0.045 ], [ 0.018, 0.024, 0.075 ], [ 0.014, 0.014, 0.05 ] ], { gone: 0, rough: 0.14 } ), DARK_CELL = enamelled( [ [ 0.014, 0.014, 0.02 ], [ 0.018, 0.017, 0.022 ] ], { gone: 0, rough: 0.16 } ), DARK_GLASS = enamelled( [ [ 0.01, 0.013, 0.018 ] ], { gone: 0, rough: 0.06 } ), GOLD_BACK = enamelled( about( [ 0.33, 0.17, 0.05 ], 0.1 ), { gone: 0, rough: 0.35 } );
 /** panes one sees through */
 export const CLEAR: Look = { ...enamelled( [ [ 0.8, 0.82, 0.82 ] ], { gone: 0, rough: 0.05 } ), surface: 'clear' };
 /** Dust of a world without air: grey as cement, and the red of one with a little. */
 const earth = ( c: Colour, k: number ): Look => ( { surface: 'cement', skin: plainSkin( about( c, k ), { roughness: [ 0.96, 0.04 ], mottle: [ [ 0.3, 0.08 ], [ 0.05, 0.07 ], [ 0.012, 0.06 ] ] } ) } );
-export const EARTHS = { moon: earth( [ 0.155, 0.15, 0.142 ], 0.1 ), moonprinted: earth( [ 0.21, 0.205, 0.195 ], 0.06 ), mars: earth( [ 0.33, 0.15, 0.07 ], 0.12 ), marsprinted: earth( [ 0.37, 0.18, 0.09 ], 0.08 ), scorched: earth( [ 0.11, 0.1, 0.09 ], 0.25 ), concrete: earth( [ 0.34, 0.33, 0.305 ], 0.1 ), gravel: earth( [ 0.42, 0.36, 0.27 ], 0.12 ) } as const satisfies Record<string, Look>;
-export const DUSTS = { moon: [ 0.15, 0.145, 0.137 ], mars: [ 0.36, 0.17, 0.08 ] } as const;
+export const EARTHS = { moon: earth( [ 0.155, 0.15, 0.142 ], 0.1 ), moonprinted: earth( [ 0.21, 0.205, 0.195 ], 0.06 ), mars: earth( [ 0.37, 0.19, 0.1 ], 0.12 ), marsprinted: earth( [ 0.42, 0.23, 0.13 ], 0.08 ), scorched: earth( [ 0.11, 0.1, 0.09 ], 0.25 ), concrete: earth( [ 0.34, 0.33, 0.305 ], 0.1 ), gravel: earth( [ 0.42, 0.36, 0.27 ], 0.12 ), peat: earth( [ 0.05, 0.035, 0.024 ], 0.3 ) } as const satisfies Record<string, Look>;
+export const DUSTS = { moon: [ 0.15, 0.145, 0.137 ], mars: [ 0.4, 0.21, 0.115 ] } as const;
 
 /** What a thing asks for by its role. */
 export interface Palette {

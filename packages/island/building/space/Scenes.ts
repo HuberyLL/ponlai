@@ -7,7 +7,7 @@ import { facets, plus, shipModule, strut, times, turned, unit } from './Bits.ts'
 const FRONT: Vec = [ 0, 0, 1 ], sun = unit( [ - 0.45, 0.62, 0.64 ] );
 /** the six modules everybody of them is joined of */
 const SIX = (): Record<'node' | 'room' | 'cloth' | 'way' | 'lock' | 'ship', Module> => ( {
-	node: nodeModule( { radius: 2.1, long: 5.6 } ), room: drumModule( { of: 'room', long: 7, radius: 2.1, windows: [ [ 0.3, 1.2 ], [ 0.6, 1.2 ] ], uses: { power: 3, people: 1, talk: 1, hands: true } } ), cloth: blownModule( { long: 6.6, radius: 2.9, windows: [ [ 0.35, 1.2, 0.5 ], [ 0.65, 1.2, 0.5 ] ], uses: { power: 3, people: 3 } } ),
+	node: nodeModule( { radius: 2.1, long: 5.6 } ), room: drumModule( { of: 'room', long: 7, radius: 2.1, windows: [ [ 0.3, 1.2 ], [ 0.6, 1.2 ] ], uses: { power: 3, people: 1, talk: 1, hands: true } } ), cloth: blownModule( { long: 6.6, radius: 2.9, windows: [ [ 0.5, 1.25, 0.6 ], [ 0.5, - 1.25, 0.6 ] ], uses: { power: 3, people: 3 } } ),
 	way: tunnelModule( 2.4 ), lock: lockModule( { long: 4.6, radius: 1.75 } ), ship: shipModule( { radius: 1.6, cone: 2, long: 5.6, wings: 0 } ),
 } );
 /** Six modules, three houses: a street, a court about a node, a tower on its end. Nothing but the list of doors is different, and what each needs is put on where there is room for it. */
@@ -32,9 +32,9 @@ export function joinedThreeWays(): Outfit {
 export function thingsSetOut(): Outfit {
 
 	const all: Outfit[] = [], out = outfit(), floor: Vec = [ 0, 1, 0 ], put = ( of: string, at: Vec, size: Vec, face: Vec = FRONT, which?: number ) => { out.things.push( thingAt( of, at, size, unit( face ), face[ 1 ] > 0.9 ? [ 1, 0, 0 ] : [ face[ 2 ], 0, - face[ 0 ] ], which ) ); };
-	// ---- before: small things on boards that lean back
-	all.push( facets( boxFacets( 'dark', [ - 0.1, 0, 2.55 ], [ 6.6, 0.42, 0.7 ] ) ) );
-	const y = 0.44, z = 2.55;
+	// ---- before: small things on a low board
+	all.push( facets( boxFacets( 'dark', [ - 0.1, 0, 3.5 ], [ 7, 0.1, 0.9 ] ) ) );
+	const y = 0.115, z = 3.5;
 	put( 'port', [ - 3, y + 0.3, z ], [ 0.55, 0.55, 0.14 ], FRONT, 1 ); put( 'handrail', [ - 2.25, y, z + 0.1 ], [ 0.8, 0.1, 0.13 ], floor ); put( 'box', [ - 1.45, y, z ], [ 0.55, 0.5, 0.36 ], floor, 0 ); put( 'box', [ - 0.8, y, z ], [ 0.5, 0.5, 0.3 ], floor, 1 ); put( 'jets', [ - 0.15, y, z ], [ 0.5, 0.5, 0.24 ], floor ); put( 'lamp', [ 0.45, y + 0.16, z ], [ 0.32, 0.32, 0.3 ] ); put( 'dish', [ 1.15, y + 0.3, z ], [ 0.75, 0.75, 0.18 ], [ - 0.2, 0.5, 0.8 ] ); put( 'aerial', [ 1.75, y, z ], [ 0.3, 0.3, 0.95 ], floor, 1 ); put( 'foot', [ 2.4, y, z ], [ 0.7, 0.7, 0.18 ], floor );
 	put( 'hinge', [ 3, y, z ], [ 0.3, 0.3, 0.2 ], floor );
 	// ---- in the middle: the doors, one of one size for every module; tanks, bell, wheel, bottles

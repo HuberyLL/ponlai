@@ -51,7 +51,7 @@ export function firstLander( { across = 9.4, foot = 0.94, left = false }: { acro
 	all.push( turned( 'silver', [ 0, y0 + 2.62, - 0.2 ], [ [ 0, 0.48 ], [ 0.42, 0.48 ], [ 0.44, 0.4 ], [ 0.46, 0.01 ] ], [ 0.5, 0.8 ], [ 0, 1, 0 ], 0.1 ) );
 	out.things.push( thingAt( 'dish', [ 0, y0 + 2.62, 1.06 ], [ 0.62, 0.62, 0.16 ], [ 0, 0.25, 1 ] ), thingAt( 'dish', [ 1.5, y0 + 2.95, 0.3 ], [ 0.66, 0.66, 0.17 ], [ 0.3, 0.75, 0.6 ] ), thingAt( 'aerial', [ - 0.75, y0 + 2.6, - 0.7 ], [ 0.12, 0.12, 0.95 ], [ - 0.2, 1, 0 ], [ 1, 0, 0 ], 0 ), thingAt( 'aerial', [ 0.85, y0 + 2.1, - 1.8 ], [ 0.12, 0.12, 0.9 ], [ 0.1, 1, - 0.2 ], [ 1, 0, 0 ], 0 ) );
 	all.push( trampled( [ - 34, 34, - 40, 22 ], [ 0, 0, 8 ], [], [ { from: [ 0, 0, R - 0.4 ], to: [ 0.8, 0, R + 2.6 ], radius: 2.4 }, { from: [ 0.8, 0, R + 2.4 ], to: [ 5.4, 0, R + 1.6 ], radius: 1.1 }, { from: [ 0, 0, R + 2 ], to: [ - 6.4, 0, 7 ], radius: 1 } ] ), stones( 150, 20, ( x, z ) => Math.hypot( x, z ) > 5.6, 0.5 ) );
-	out.things.push( thingAt( 'suit', [ - 2.5, - 0.03, R + 0.9 ], [ 0.7, 0.7, 1.92 ], [ 0, 1, 0 ], unit( [ 0.95, 0, - 0.3 ] ), 0 ) );
+	out.things.push( thingAt( 'suit', [ 2.9, - 0.03, 2.1 ], [ 0.7, 0.7, 1.92 ], [ 0, 1, 0 ], unit( [ - 0.75, 0, 0.35 ] ), 0 ) );
 	out.bars.push( strut( 'metal frame', [ 0.95, y0 + 2.3, 0.1 ], [ 1.5, y0 + 2.92, 0.28 ], 0.05 ), strut( 'metal frame', [ 0, y0 + 2.3, 0.75 ], [ 0, y0 + 2.62, 1.04 ], 0.06 ) );
 	return gatheredOutfits( ...all, out );
 

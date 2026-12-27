@@ -91,30 +91,40 @@ export const SPACE_THINGS: Readonly<Record<string, Made>> = {
 	suit: { of: 3, cell: 0.03, grow: ( g, [ , , tall ], p ) => {
 
 		const k = tall / 1.92, s = ( v: Vec ): Vec => [ v[ 0 ] * k, v[ 1 ] * k, v[ 2 ] * k ], limb = ( look: Look, line: readonly Vec[], r: number ) => rod( g, look, line.map( s ), r * k ), afloat = g.own % 3 === 2, busy = g.own % 3 > 0;
-		disc( g, p.cover, ( [ [ 0.001, 0.86 ], [ 0.17, 0.87 ], [ 0.225, 0.95 ], [ 0.215, 1.1 ], [ 0.255, 1.28 ], [ 0.255, 1.44 ], [ 0.17, 1.55 ], [ 0.001, 1.56 ] ] as const ).map( ( [ r, z ] ): Point => [ r * k, z * k ] ) );
+		disc( g, p.cover, ( [ [ 0.001, 0.86 ], [ 0.13, 0.865 ], [ 0.19, 0.9 ], [ 0.222, 0.96 ], [ 0.218, 1.03 ], [ 0.216, 1.1 ], [ 0.232, 1.19 ], [ 0.25, 1.28 ], [ 0.259, 1.36 ], [ 0.25, 1.44 ], [ 0.22, 1.5 ], [ 0.17, 1.545 ], [ 0.001, 1.56 ] ] as const ).map( ( [ r, z ] ): Point => [ r * k, z * k ] ), [ 0, 0, 0 ], 0.4 );
 		disc( g, p.metal, ( [ [ 0.232, 1.03 ], [ 0.24, 1.045 ], [ 0.24, 1.075 ], [ 0.232, 1.09 ] ] as const ).map( ( [ r, z ] ): Point => [ r * k, z * k ] ) );
 		// ( a round helmet, and before it a visor with gold on it )
-		const round = ( r: number, z: number, n = 9 ): Point[] => Array.from( { length: n }, ( _, i ): Point => { const a = Math.PI * i / ( n - 1 ); return [ Math.max( 0.001, r * Math.sin( a ) ) * k, ( z - r * Math.cos( a ) ) * k ]; } );
-		disc( g, p.body, round( 0.185, 1.7 ) ); disc( g, p.back, round( 0.165, 1.695 ), s( [ 0.052, 0, 0 ] ) );
+		const round = ( r: number, z: number, n = 19 ): Point[] => Array.from( { length: n }, ( _, i ): Point => { const a = Math.PI * i / ( n - 1 ); return [ Math.max( 0.001, r * Math.sin( a ) ) * k, ( z - r * Math.cos( a ) ) * k ]; } );
+		disc( g, p.body, round( 0.185, 1.7 ), [ 0, 0, 0 ], 0.4 ); disc( g, p.back, round( 0.165, 1.695 ), s( [ 0.052, 0, 0 ] ), 0.4 );
 		// ( what keeps them alive on their back, what they read on their breast: boxes with their edges rounded )
 		const soft = ( [ w, h, d ]: Vec, at: Vec, r: number ) => body( g, p.body, ( [ [ 0.001, 0 ], [ 0.5 - r, 0 ], [ 0.5 - 0.3 * r, 0.3 * r ], [ 0.5, r ], [ 0.5, 1 - r ], [ 0.5 - 0.3 * r, 1 - 0.3 * r ], [ 0.5 - r, 1 ], [ 0.001, 1 ] ] as const ).map( ( [ a, b ] ): Point => [ a * h * k, b * d * k ] ), s( at ), { ...out, along: Y, squash: w / h, ring: Array.from( { length: 24 }, ( _, i ): Point => { const a = 2 * Math.PI * i / 24, c = Math.cos( a ), q = Math.sin( a ); return [ Math.sign( c ) * Math.abs( c ) ** 0.45, Math.sign( q ) * Math.abs( q ) ** 0.45 ]; } ) } );
 		soft( [ 0.24, 0.52, 0.74 ], [ - 0.31, 0, 0.95 ], 0.13 ); soft( [ 0.15, 0.32, 0.25 ], [ 0.27, 0, 1.2 ], 0.16 ); box( g, p.dark, s( [ 0.02, 0.2, 0.1 ] ), s( [ 0.355, 0, 1.36 ] ) );
+		/** a length of the suit: it swells a little, and lies in rings where it bends */
+		const sleeve = ( look: Look, from: Vec, to: Vec, r0: number, r1: number ) => { const v = to.map( ( q, i ) => q - from[ i ] ) as Vec, long = Math.hypot( ...v ), up = v.map( ( q ) => q / long ) as Vec, n = 22; body( g, look, Array.from( { length: n + 1 }, ( _, i ): Point => { const t = i / n, end = Math.min( t, 1 - t ) * long; return [ Math.max( 0.001, ( r0 + ( r1 - r0 ) * t ) * ( i % n ? 0.9 + 0.1 * Math.min( 1, end / 0.05 ) : 0 ) + ( i % n ? 0.005 * Math.cos( 2 * Math.PI * end / 0.045 ) * Math.max( 0, 1 - end / 0.14 ) : 0 ) ) * k, t * long * k ]; } ), s( from ), { up, along: Math.abs( up[ 1 ] ) > 0.9 ? X : Y, ring: ROUND( 16 ) } ); };
+		const ball = ( look: Look, at: Vec, r: number ) => disc( g, look, round( r, 0 ), s( at ) );
 		for ( const e of [ - 1, 1 ] ) {
 
-			const hip: Vec = [ 0, 0.115 * e, 0.92 ], knee: Vec = afloat ? [ 0.16, 0.16 * e, 0.52 + 0.05 * e ] : [ 0.05 * e, 0.14 * e, 0.5 ], ankle: Vec = afloat ? [ - 0.06 + 0.06 * e, 0.17 * e, 0.14 ] : [ - 0.02 + 0.07 * e, 0.16 * e, 0.12 ], shoulder: Vec = [ 0, 0.27 * e, 1.44 ], elbow: Vec = busy ? [ 0.2, 0.36 * e, 1.24 ] : [ 0.03, 0.4 * e, 1.16 ], hand: Vec = busy ? [ 0.5, 0.17 * e, 1.34 + 0.06 * e ] : [ 0.17, 0.38 * e, 0.93 ];
-			limb( p.cover, [ hip, knee, ankle ], 0.108 ); limb( p.metal, [ [ knee[ 0 ], knee[ 1 ], knee[ 2 ] - 0.012 ], [ knee[ 0 ], knee[ 1 ], knee[ 2 ] + 0.012 ] ], 0.116 );
-			box( g, p.second, s( [ 0.31, 0.135, 0.13 ] ), s( [ ankle[ 0 ] + 0.05, ankle[ 1 ], ankle[ 2 ] - 0.055 ] ) );
-			limb( p.cover, [ shoulder, elbow, hand ], 0.082 ); limb( p.second, [ hand, [ hand[ 0 ] + ( busy ? 0.11 : 0.02 ), hand[ 1 ], hand[ 2 ] - ( busy ? 0 : 0.11 ) ] ], 0.062 );
+			const hip: Vec = [ 0, 0.115 * e, 0.95 ], knee: Vec = afloat ? [ 0.16, 0.16 * e, 0.52 + 0.05 * e ] : [ 0.05 * e, 0.14 * e, 0.5 ], ankle: Vec = afloat ? [ - 0.06 + 0.06 * e, 0.17 * e, 0.1 ] : [ - 0.02 + 0.07 * e, 0.16 * e, 0.1 ], shoulder: Vec = [ 0, 0.25 * e, 1.45 ], elbow: Vec = busy ? [ 0.2, 0.36 * e, 1.24 ] : [ 0.03, 0.4 * e, 1.16 ], hand: Vec = busy ? [ 0.5, 0.17 * e, 1.34 + 0.06 * e ] : [ 0.17, 0.38 * e, 0.93 ];
+			const on = ( a: Vec, b: Vec, t: number ) => a.map( ( q, i ) => q + ( b[ i ] - q ) * t ) as Vec;
+			sleeve( p.cover, hip, knee, 0.125, 0.1 ); sleeve( p.cover, knee, ankle, 0.1, 0.092 ); ball( p.cover, knee, 0.1 ); ball( p.cover, hip, 0.12 );
+			body( g, p.second, ( [ [ 0.001, 0 ], [ 0.155, 0 ], [ 0.165, 0.02 ], [ 0.16, 0.05 ], [ 0.13, 0.1 ], [ 0.1, 0.17 ], [ 0.085, 0.18 ] ] as const ).map( ( [ r, z ] ): Point => [ r * k, z * k ] ), s( [ ankle[ 0 ] + 0.04, ankle[ 1 ], ankle[ 2 ] - 0.1 ] ), { ...out, squash: 0.48, ring: SQUARE( 0.75, 6 ) } );
+			ball( p.cover, shoulder, 0.115 ); sleeve( p.cover, shoulder, elbow, 0.1, 0.085 ); ball( p.cover, elbow, 0.085 ); sleeve( p.cover, elbow, hand, 0.085, 0.07 );
+			const reach = on( elbow, hand, 1.28 ), palm = on( elbow, hand, 1.12 ); limb( p.metal, [ on( elbow, hand, 0.95 ), on( elbow, hand, 0.99 ) ], 0.075 ); sleeve( p.second, hand, reach, 0.06, 0.045 ); for ( const f of [ - 1, 0, 1 ] ) limb( p.second, [ on( elbow, hand, 1.2 ), [ reach[ 0 ] + 0.03, reach[ 1 ] + 0.028 * f, reach[ 2 ] - 0.015 ] ], 0.017 ); limb( p.second, [ palm, [ palm[ 0 ] + 0.05, palm[ 1 ] - 0.05 * e, palm[ 2 ] ] ], 0.02 );
 			// ( bands of colour, so that one is told from the other )
-			limb( p.signal, [ [ elbow[ 0 ] * 0.52, ( shoulder[ 1 ] + elbow[ 1 ] ) / 2, ( shoulder[ 2 ] + elbow[ 2 ] ) / 2 + 0.02 ], [ elbow[ 0 ] * 0.6, ( shoulder[ 1 ] + elbow[ 1 ] ) / 2, ( shoulder[ 2 ] + elbow[ 2 ] ) / 2 - 0.02 ] ], 0.087 );
+			limb( p.signal, [ on( shoulder, elbow, 0.5 ), on( shoulder, elbow, 0.62 ) ], 0.1 );
 
 		}
 
 	} },
 	/** where a tree stands, by a plain crown on a stem: whoever draws the place puts a grown one there */
 	tree: { of: 5, cell: 0.5, grow: ( g, [ w, , d ], p ) => { const tip = g.own % 5 > 2; disc( g, p.dark, [ [ 0.03 * d, 0 ], [ 0.02 * d, 0.5 * d ], [ 0.001, 0.52 * d ] ] ); disc( g, p.cover, ( tip ? [ [ 0.001, 0.12 * d ], [ 0.42 * w, 0.16 * d ], [ 0.3 * w, 0.45 * d ], [ 0.14 * w, 0.76 * d ], [ 0.001, d ] ] : [ [ 0.001, 0.3 * d ], [ 0.36 * w, 0.38 * d ], [ 0.5 * w, 0.58 * d ], [ 0.4 * w, 0.82 * d ], [ 0.18 * w, 0.96 * d ], [ 0.001, d ] ] ) as Point[] ); } },
-	/** a stone, as it lies about */
-	stone: { of: 7, cell: 0.06, grow: ( g, [ w, h, d ], p ) => { const o = g.own % 7 * 3.1, n = 12; body( g, p.back, Array.from( { length: 7 }, ( _, k ): Point => { const a = Math.PI * k / 6; return [ Math.max( 0.001, Math.sin( a ) * w / 2 ), d * ( 0.4 - 0.6 * Math.cos( a ) ) ]; } ), [ 0, 0, 0 ], { ...out, squash: h / w, ring: ROUND( n ).map( ( [ a, b ], k ): Point => { const q = 1 + 0.35 * noise3( ( k % n ) * 0.7, o, 1.3 ); return [ a * q, b * q ]; } ) } ); } },
+	/** a stone as it lies about, a little sunk: broken along flat faces, then worn */
+	stone: { of: 7, cell: 0.06, grow: ( g, [ w, h, d ], p ) => {
+
+		const o = g.own % 7 * 3.1, cuts = Array.from( { length: 15 }, () => { const z = 2 * g.rng() - 1, a = 2 * Math.PI * g.rng(), q = Math.sqrt( 1 - z * z ); return [ q * Math.cos( a ), q * Math.sin( a ), z, 0.46 + 0.42 * g.rng() ] as const; } ), n = Math.max( 0.012, Math.min( 0.1, g.cell / Math.max( w, 0.1 ) ) );
+		pane( g, p.back, [ 1, 1 ], ( u, v ) => { const a = 2 * Math.PI * u, b = Math.PI * 0.998 * v, c: Vec = [ Math.cos( b ) * Math.cos( a ), Math.cos( b ) * Math.sin( a ), Math.sin( b ) ], r = Math.min( 1, ...cuts.map( ( q ) => { const t = q[ 0 ] * c[ 0 ] + q[ 1 ] * c[ 1 ] + q[ 2 ] * c[ 2 ]; return t > 0.01 ? q[ 3 ] / t : 9; } ) ) * ( 1 + 0.05 * noise3( 2.4 * c[ 0 ] + o, 2.4 * c[ 1 ], 2.4 * c[ 2 ] ) + 0.025 * noise3( 7 * c[ 0 ] + o, 7 * c[ 1 ], 7 * c[ 2 ] ) ); return [ c[ 0 ] * r * w / 2, c[ 1 ] * r * h / 2, d * ( 0.3 + 0.7 * c[ 2 ] * r ) ]; }, { fine: n, along: n } );
+
+	} },
 	// ---- marks: numbers and stripes, all invented
 	/** a number by its digits, `size[ 2 ]` the radius of what it is painted on, 0 for flat */
 	number: { of: 1000, cell: 0.05, grow: ( g, [ w, h, bend ], p ) => { const text = String( g.own % 1000 ), n = text.length, one = w / n, k = 0.15 * h; [ ...text ].forEach( ( c, i ) => { const bits = DIGITS[ + c ], x0 = ( i + 0.14 ) * one - w / 2, wide = 0.72 * one; STROKES.forEach( ( [ a, b, a1, b1 ], q ) => { if ( ! ( bits >> ( 6 - q ) & 1 ) ) return; const level = b === b1, at: Point = [ x0 + ( a + a1 ) / 2 * wide, ( ( b + b1 ) / 2 - 0.5 ) * ( h - k ) ]; painted( g, p.dark, level ? wide + 0.6 * k : k, level ? k : ( h - k ) / 2 - 0.25 * k, at, bend ); } ); } ); } },

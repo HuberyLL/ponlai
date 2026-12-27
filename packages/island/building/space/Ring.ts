@@ -97,11 +97,11 @@ export function insideRing( { radius = 830, tube = 65, share = 1.05 }: { radius?
 
 	}
 	// ---- trees in groves, thick along the water and thinner about the houses; a few stand alone
-	for ( let i = 0; i < 9000; i ++ ) {
+	for ( let i = 0; i < 16000; i ++ ) {
 
-		const a = back + ( share - back ) * i / 9000, x = ( 2 * lot( i, 11 ) - 1 ) * 50, d = bank( a, x ), up = ground( a, x ), grove = noise3( x / 17, a * radius / 26, 2.2 ), tall = 6 + 8 * lot( i, 12 ) ** 1.5;
-		if ( d < 1.5 || Math.abs( x ) > wide( up + 5 ) - 4 || ! ( grove > 0.12 || ( d < 9 && grove > - 0.08 ) || lot( i, 13 ) < 0.05 ) || ! free( a, x, 1.6 ) || ( a < 0.03 && Math.abs( x - 20 ) < 14 ) ) continue;
-		homes.push( [ a, x, 1.5 + 0.1 * tall ] );
+		const a = back + ( share - back ) * i / 16000, x = ( 2 * lot( i, 11 ) - 1 ) * 50, d = bank( a, x ), up = ground( a, x ), grove = noise3( x / 17, a * radius / 26, 2.2 ), tall = 6 + 8 * lot( i, 12 ) ** 1.5;
+		if ( d < 1.5 || Math.abs( x ) > wide( up + 5 ) - 4 || ! ( grove > 0.02 || ( d < 9 && grove > - 0.12 ) || lot( i, 13 ) < 0.05 ) || ! free( a, x, 1.6 ) || ( a < 0.03 && Math.abs( x - 20 ) < 14 ) ) continue;
+		homes.push( [ a, x, 1.1 + 0.09 * tall ] );
 		const s = stood( a, x, up - 0.15, 6.28 * lot( i, 14 ) );
 		out.things.push( thingAt( 'tree', s.at, [ tall * ( 0.55 + 0.25 * lot( i, 15 ) ), tall * 0.6, tall ], s.y, s.x, i % 5 ) );
 
@@ -110,7 +110,7 @@ export function insideRing( { radius = 830, tube = 65, share = 1.05 }: { radius?
 	for ( const a of [ 0.075, 0.262, 0.35, 0.44, 0.63, 0.71, 0.9 ] ) { const w = half( a ) + 4, m = 8, p = ( k: number, y: number, e: number ): Vec => { const t = 2 * k / m - 1; return at( a + e * 1.7 / radius, middle( a ) + t * w, level + 1 + 2.6 * ( 1 - t * t ) + y ); }; for ( let k = 0; k < m; k ++ ) { out.facets.push( { of: 'house', corners: [ p( k, 0, - 1 ), p( k + 1, 0, - 1 ), p( k + 1, 0, 1 ), p( k, 0, 1 ) ] }, { of: 'house', corners: [ p( k, - 0.4, 1 ), p( k + 1, - 0.4, 1 ), p( k + 1, - 0.4, - 1 ), p( k, - 0.4, - 1 ) ] } ); for ( const e of [ - 1, 1 ] ) { const q = [ p( k, - 0.4, e ), p( k + 1, - 0.4, e ), p( k + 1, 0.1, e ), p( k, 0.1, e ) ] as const; out.facets.push( { of: 'house', corners: e < 0 ? q : [ q[ 1 ], q[ 0 ], q[ 3 ], q[ 2 ] ] } ); out.bars.push( strut( 'hand rail', p( k, 1.1, e ), p( k + 1, 1.1, e ), 0.09 ), strut( 'hand rail', p( k, 0, e ), p( k, 1.1, e ), 0.07 ) ); } } }
 	// ---- the terrace one stands on: boards, a rail, troughs with green, a bench
 	const top = 31.4;
-	all.push( facets( boxFacets( 'house', [ 22, top - 0.5, 1 ], [ 22, 0.44, 15 ] ), boxFacets( 'deck', [ 22, top - 0.06, 1 ], [ 21.8, 0.06, 14.8 ] ), boxFacets( 'house', [ 24, top - 14, 2 ], [ 17, 13.5, 11 ] ), boxFacets( 'house', [ 15, top, - 5.6 ], [ 5, 0.55, 0.9 ] ), boxFacets( 'grass', [ 15, top + 0.5, - 5.6 ], [ 4.8, 0.12, 0.74 ] ), boxFacets( 'house', [ 27.5, top, - 5.6 ], [ 7, 0.55, 0.9 ] ), boxFacets( 'grass', [ 27.5, top + 0.5, - 5.6 ], [ 6.8, 0.12, 0.74 ] ), boxFacets( 'clay house', [ 21.2, top + 0.4, - 3.6 ], [ 2.2, 0.09, 0.5 ] ), ...[ - 0.8, 0.8 ].map( ( x ) => boxFacets( 'house', [ 21.2 + x, top, - 3.6 ], [ 0.12, 0.4, 0.42 ] ) ) ) );
+	all.push( facets( boxFacets( 'house', [ 22, top - 0.5, 1 ], [ 22, 0.44, 15 ] ), boxFacets( 'deck', [ 22, top - 0.06, 1 ], [ 21.8, 0.06, 14.8 ] ), boxFacets( 'house', [ 24, top - 14, 2 ], [ 17, 13.5, 11 ] ), boxFacets( 'house', [ 15, top, - 5.6 ], [ 5, 0.55, 0.9 ] ), boxFacets( 'soil', [ 15, top + 0.5, - 5.6 ], [ 4.8, 0.12, 0.74 ] ), boxFacets( 'house', [ 27.5, top, - 5.6 ], [ 7, 0.55, 0.9 ] ), boxFacets( 'soil', [ 27.5, top + 0.5, - 5.6 ], [ 6.8, 0.12, 0.74 ] ), boxFacets( 'clay house', [ 21.2, top + 0.4, - 3.6 ], [ 2.2, 0.09, 0.5 ] ), ...[ - 0.8, 0.8 ].map( ( x ) => boxFacets( 'house', [ 21.2 + x, top, - 3.6 ], [ 0.12, 0.4, 0.42 ] ) ) ) );
 	const edge: Vec[] = [ [ 11.2, top, 8 ], [ 11.2, top, - 6.3 ], [ 32.8, top, - 6.3 ] ];
 	for ( let k = 1; k < edge.length; k ++ ) { const [ p, q ] = [ edge[ k - 1 ], edge[ k ] ], m = Math.round( Math.hypot( ...plus( q, p, - 1 ) ) / 1.6 ); out.bars.push( strut( 'hand rail', plus( p, [ 0, 1.08, 0 ] ), plus( q, [ 0, 1.08, 0 ] ), 0.07 ) ); for ( let i = 0; i <= m; i ++ ) { const o = plus( p, plus( q, p, - 1 ), i / m ); out.bars.push( strut( 'hand rail', o, plus( o, [ 0, 1.08, 0 ] ), 0.045 ) ); } for ( const y of [ 0.35, 0.7 ] ) out.bars.push( strut( 'hand rail', plus( p, [ 0, y, 0 ] ), plus( q, [ 0, y, 0 ] ), 0.02 ) ); }
 	return gatheredOutfits( ...all, out );
