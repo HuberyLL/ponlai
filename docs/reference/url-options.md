@@ -382,7 +382,7 @@ brackets.
   The twilight's shares are weights on the sun's light. The names and what each one forces are in
   `packages/render/sky/DayCycle.ts` DUSK_FORCES.
 
-The pages of the test scenes, the motion library and the cameras are drawn with the render pipeline's neutral look
+The pages of the test scenes, the motion library, the cameras and the making of a person are drawn with the render pipeline's neutral look
 (`packages/render/look/NeutralLook.ts`): gains of 1, no colour grade, no vignette, no
 bloom, a clear atmosphere, one exposure keyframe all day, and no night-specific adjustment. The
 tunables then start from the neutral values. It is not an image to judge the look by.
@@ -508,6 +508,22 @@ sharp (`tier.effects.depthOfField=0` turns it off). For a still:
 
 `__PONLAI__.cameraPage` holds the `camera`, the `hand`, the page's `shots`, `choose( name )` and
 `still( name, [ x, z, degrees ], seconds )`.
+
+## The page where a person is made
+
+`create.html` is where a person is made (`demos/create/`): they stand in the light of an afternoon, and the
+pages beside them (`game/interface/create.ts`) set the face, its parts, the body, the skin, the hair and the
+clothes. A drag beside the page turns them, the wheel goes from their face to all of them, Q and E turn
+the pages. The files it reads are made by `tools/people/creator.py` and are in no release yet. The browser keeps
+the last person made. It accepts the render pipeline's options, and:
+
+- `person` begins with the person of a code, as the page hands it on.
+- `making` is the page that lies open: `face`, `features`, `body`, `skin`, `hair` or `clothes`.
+- `round` and `afar` are where the person is seen from: degrees round them, and 0 (their face) to 1 (all of
+  them).
+
+`__PONLAI__.making` holds the `bench` (the look and what changes it), the `maker` (what draws it), the
+`portrait` (how they are looked at) and the `cover` (the interface).
 
 ## Ambient light, occlusion and other views
 
@@ -708,6 +724,10 @@ the two equal).
 | `joints` | named (its value unread) | off | app | shows the figure's joints on `motions.html` |
 | `shot` | text | none | app | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
 | `shotAt` | text | 0,2,0 | app | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
+| `person` | text | the last one made | app | the person `create.html` begins with, by the code it hands on |
+| `making` | `face`, `features`, `body`, `skin`, `hair`, `clothes` | face | app | the page of `create.html` that lies open |
+| `round` | a number, -180 to 180 | the page's own | app | from where `create.html` looks at the person, round from straight ahead toward their left (degrees) |
+| `afar` | a number, 0 to 1 | the page's own | app | how much of the person `create.html` shows: 0 their face, 1 all of them |
 | `tier.<setting>` | text | the tier's | render | overrides one setting of the tier (`tier.post.hazeGrid.width=128`) |
 
 <!-- every-option:end -->

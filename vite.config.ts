@@ -70,8 +70,8 @@ export default defineConfig( {
 		// keep third-party licence notices ( /*! ... */ ) in the bundle
 		rolldownOptions: {
 			// the list of the pages, the test scenes' (demos/scenes/), the motion preview's (demos/motions/),
-			// the cameras' (demos/cameras/) and the open world's (demos/open/)
-			input: [ 'index.html', 'scenes.html', 'motions.html', 'cameras.html', 'world.html' ],
+			// the cameras' (demos/cameras/), the one where a person is made (demos/create/) and the open world's (demos/open/)
+			input: [ 'index.html', 'scenes.html', 'motions.html', 'cameras.html', 'create.html', 'world.html' ],
 			output: {
 				comments: { legal: true },
 				// A chunk that is no entry of its own holds the code the pages and their lazy parts

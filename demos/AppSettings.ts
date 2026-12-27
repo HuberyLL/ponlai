@@ -20,6 +20,11 @@ export const APP_SETTINGS = {
 	// the camera page (cameras.html)
 	shot: { type: 'text', default: 'none', about: 'the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began' },
 	shotAt: { type: 'text', default: '0,2,0', about: 'where the person stands whom that shot is on: x and z (m) and the way they face (degrees)' },
+	// the page where a person is made (create.html)
+	person: { type: 'text', default: 'the last one made', about: 'the person `create.html` begins with, by the code it hands on' },
+	making: { type: 'choice', default: 'face', values: [ 'face', 'features', 'body', 'skin', 'hair', 'clothes' ], about: 'the page of `create.html` that lies open' },
+	round: { type: 'number', default: 'the page\'s own', range: [ - 180, 180 ], about: 'from where `create.html` looks at the person, round from straight ahead toward their left (degrees)' },
+	afar: { type: 'number', default: 'the page\'s own', range: [ 0, 1 ], about: 'how much of the person `create.html` shows: 0 their face, 1 all of them' },
 } as const satisfies SettingsTable;
 
 export const PAGE_SETTINGS = mergeSettings( RENDER_SETTINGS, APP_SETTINGS );
