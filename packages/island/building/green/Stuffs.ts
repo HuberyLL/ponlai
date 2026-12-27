@@ -9,6 +9,7 @@ import { JOINER, type Mineral, plainSkin } from '../Making.ts';
 import { BAMBOOS } from '../china/Bamboos.ts';
 import { CAST_DARK, CAST_GREY, CAST_WHITE, CITY_SURFACES, dyed } from '../city/Looks.ts';
 import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
+import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 
 const { clay, earth, stone } = COMMON.materials as Readonly<Record<string, Mineral>>, { canvas, clear, concrete, enamel, plastic, steel } = CITY_SURFACES as Readonly<Record<string, Mineral>>;
 export const GREEN_SURFACES: Readonly<Record<string, PartMaterial>> = {
@@ -18,6 +19,8 @@ export const GREEN_SURFACES: Readonly<Record<string, PartMaterial>> = {
 	livingbark: { ...stone, shine: 0.22, weathering: { ...stone.weathering, moss: 0.7, lichen: { ...stone.weathering.lichen, share: 0.25 } } },
 	greyplank: CITY_SURFACES.larch, greyplankEnd: CITY_SURFACES.larchEnd,
 	feltcloth: { ...canvas, shine: 0.32 },
+	/** what is tied on a roof and never cut */
+	straw: EUROPE_ROOFS.materials.straw, strawLeaf: EUROPE_ROOFS.materials.strawLeaf, hazel: EUROPE_ROOFS.materials.hazel,
 	hose: plastic, stillwater: DENSE_MATERIALS.water, windowpane: clear as unknown as PartMaterial,
 	sunblade: { ...DENSE_MATERIALS.leafage as Mineral, shine: 0.5, finish: { shine: 0.55, grain: 0.1 }, through: { colour: [ 0.9, 0.62, 0.2 ], share: 0.22 } },
 	suncell: { ...enamel, shine: 0.6, finish: { shine: 0.6, grain: 0 } },
@@ -43,6 +46,8 @@ export const TERRACOTTA = looks( 'potclay', [ 0.36, 0.15, 0.078 ], 0.14, 0.88, {
 /** Steel that rusts once and then no more; sheet with a coat of paint; cables. */
 export const WEATHERED = looks( 'sheetsteel', [ 0.2, 0.085, 0.04 ], 0.2, 0.86, { mottle: [ [ 0.05, 0.18 ], [ 0.008, 0.2 ] ], coats: [ patch( [ 0.27, 0.12, 0.05 ], [ 0.12, 0.055, 0.032 ], 0.4, 0.2, 0.6 ) ] } );
 export const SPRAYED = ( c: Colour ): Look => looks( 'sprayed', c, 0.04, 0.42, { mottle: [ [ 0.2, 0.05 ] ] } ), CABLE = looks( 'cable', [ 0.5, 0.49, 0.47 ], 0.05, 0.3 ), HOSE = looks( 'hose', [ 0.018, 0.018, 0.019 ], 0.05, 0.55 );
+/** The great roots of an old fig that has the sun on it: silver, brown where they rub. */
+export const SILVER_ROOT = looks( 'livingbark', [ 0.285, 0.235, 0.18 ], 0.14, 0.8, { mottle: [ [ 0.35, 0.16 ], [ 0.05, 0.14 ], [ 0.012, 0.16 ] ], coats: [ { ...LICHEN, share: 0.32, length: 0.16 }, { ...ALGAE, share: 0.16 } ] } );
 /** A fig's roots in the light, grey and smooth; the stems of trees that were led; rods of willow with their bark on. */
 export const ROOT = looks( 'livingbark', [ 0.24, 0.195, 0.145 ], 0.16, 0.84, { mottle: [ [ 0.12, 0.2 ], [ 0.018, 0.22 ] ], coats: [ ALGAE, LICHEN ] } ), TRUNK = looks( 'livingbark', [ 0.2, 0.155, 0.11 ], 0.2, 0.86, { mottle: [ [ 0.1, 0.22 ], [ 0.014, 0.26 ] ], coats: [ { ...ALGAE, share: 0.42 }, LICHEN ] } ), WITHY = looks( 'livingbark', [ 0.2, 0.125, 0.068 ], 0.3, 0.7, { mottle: [ [ 0.05, 0.16 ] ] } ), STEM = looks( 'livingbark', [ 0.13, 0.092, 0.062 ], 0.2, 0.88 );
 export const FELT = looks( 'feltcloth', [ 0.075, 0.07, 0.06 ], 0.12, 0.9, { mottle: [ [ 0.05, 0.18 ], [ 0.006, 0.25 ] ], coats: [ { ...ALGAE, share: 0.5, length: 0.12, cover: 0.65 } ] } );
@@ -53,5 +58,3 @@ export const WATER: Look = { surface: 'stillwater', skin: { beds: [ [ 0.022, 0.0
 export const BLADE = looks( 'sunblade', [ 0.2, 0.15, 0.03 ], 0.08, 0.4 ), CELL = looks( 'suncell', [ 0.008, 0.028, 0.034 ], 0.2, 0.2 );
 export const GILT = looks( 'sheetsteel', [ 0.78, 0.49, 0.14 ], 0.06, 0.3 ), GLAZED = ( c: Colour ): Look => looks( 'sprayed', c, 0.14, 0.14 );
 export const SHINGLE = looks( 'livingbark', [ 0.3, 0.215, 0.12 ], 0.3, 0.86, { mottle: [ [ 0.03, 0.2 ] ], coats: [ patch( [ 0.3, 0.28, 0.24 ], [ 0.2, 0.185, 0.155 ], 0.55, 0.3, 0.7 ) ] } );
-/** A leaf of the sago palm, dried brown on the roof. */
-export const LEAF = looks( 'livingbark', [ 0.26, 0.185, 0.105 ], 0.28, 0.78, { mottle: [ [ 0.05, 0.2 ], [ 0.008, 0.12 ] ], coats: [ patch( [ 0.24, 0.215, 0.17 ], [ 0.14, 0.115, 0.08 ], 0.4, 0.4, 0.6 ) ] } );

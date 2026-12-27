@@ -46,6 +46,8 @@ export interface CreepPlan {
 	roots: readonly number[];
 	/** how far it has come, metres of an easy way */
 	far: number;
+	/** how much of its time a root has missed, 0 to 1: one is old and another came up last year */
+	late?: ( root: number ) => number;
 	/** how much easier up is than down: 0 all the same, 0.6 a climber, less than 0 a root */
 	rises?: number;
 	/** how easy a stead is for it: 1, less where it is harder, 0 where it does not go */
@@ -62,10 +64,10 @@ export interface CreepPlan {
 }
 
 /** The cheapest ways from some steads: what each costs to come to, and from where. */
-function ways( all: readonly Stead[], from: readonly number[], far: number, step: ( i: number, j: number ) => number ): { cost: Float64Array; back: Int32Array } {
+function ways( all: readonly Stead[], from: readonly number[], far: number, step: ( i: number, j: number ) => number, late: ( root: number ) => number = () => 0 ): { cost: Float64Array; back: Int32Array } {
 
 	const cost = new Float64Array( all.length ).fill( Infinity ), back = new Int32Array( all.length ).fill( - 1 ), heap = new Least();
-	for ( const r of from ) { cost[ r ] = 0; heap.push( r, 0 ); }
+	for ( const r of from ) { cost[ r ] = far * late( r ); heap.push( r, cost[ r ] ); }
 	while ( heap.size ) {
 
 		const [ i, c ] = heap.pop();
@@ -113,13 +115,13 @@ function strandsOf( all: readonly Stead[], paths: ReadonlyArray<readonly number[
 /** What a climber has covered, and its stems. */
 export function crept( all: readonly Stead[], plan: CreepPlan ): { cover: Crept[]; strands: Strand[] } {
 
-	const { cost, back } = ways( all, plan.roots, plan.far, dearness( all, plan ) ), cover: Crept[] = [], load = new Float64Array( all.length ), heir = new Int32Array( all.length ).fill( - 1 ), order: number[] = [];
+	const { cost, back } = ways( all, plan.roots, plan.far, dearness( all, plan ), plan.late ), cover: Crept[] = [], load = new Float64Array( all.length ), heir = new Int32Array( all.length ).fill( - 1 ), order: number[] = [];
 	cost.forEach( ( c, i ) => { if ( c < Infinity ) order.push( i ); } );
 	order.sort( ( a, b ) => cost[ b ] - cost[ a ] );
 	for ( const i of order ) { load[ i ] += 1; const p = back[ i ]; if ( p >= 0 ) { load[ p ] += load[ i ]; if ( heir[ p ] < 0 || load[ i ] > load[ heir[ p ] ] ) heir[ p ] = i; } }
 	for ( const i of order ) { const p = back[ i ], a = all[ i ].at, b = p < 0 ? along( a, UPRIGHT, - 1 ) : all[ p ].at; cover.push( { stead: i, old: 1 - cost[ i ] / plan.far, way: [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ] } ); }
 	// ( each goes on into the stronger of its shoots, the others begin there )
-	const paths: number[][] = [], starts = [ ...plan.roots.filter( ( r ) => cost[ r ] === 0 ), ...order.filter( ( i ) => back[ i ] >= 0 && heir[ back[ i ] ] !== i ) ];
+	const paths: number[][] = [], starts = [ ...plan.roots.filter( ( r ) => back[ r ] < 0 ), ...order.filter( ( i ) => back[ i ] >= 0 && heir[ back[ i ] ] !== i ) ];
 	for ( const s of starts ) { const path = back[ s ] >= 0 ? [ back[ s ] ] : []; for ( let i = s; i >= 0; i = heir[ i ] ) path.push( i ); if ( path.length > 1 ) paths.push( path ); }
 	return { cover, strands: strandsOf( all, paths, ( i ) => load[ i ], plan ) };
 
@@ -152,14 +154,15 @@ export function rooted( all: readonly Stead[], plan: CreepPlan & { ends: readonl
 }
 /** The steads near a place, the nearest first. */
 export const nearest = ( all: readonly Stead[], at: Readonly<Vec>, count = 1, fits: ( s: Stead ) => boolean = () => true ): number[] => all.map( ( s, i ) => [ i, Math.hypot( s.at[ 0 ] - at[ 0 ], s.at[ 1 ] - at[ 1 ], s.at[ 2 ] - at[ 2 ] ) ] as const ).filter( ( [ i ] ) => fits( all[ i ] ) ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] ).slice( 0, count ).map( ( [ i ] ) => i );
-/** How a climber likes a stead: it wants something to hold, some shade and no drought. */
-export const clinging = ( wild: number, wires = false ) => ( s: Stead ): number => {
+/** How a climber likes a stead: it wants something to hold, some shade and no drought. On a wall it goes up in tongues: along some ways it is quick and beside them slow, so that it leaves whole fields of the wall bare for as long as it lives, more of them where the wall is dry. */
+export const clinging = ( wild: number, wires = false, seed = 1 ) => ( s: Stead ): number => {
 
 	if ( s.sky < 0.02 && s.on !== 'ground' ) return 0;
 	if ( s.gap ) return wild > 0.55 ? 0.35 * wild : 0;
 	const steep = Math.abs( s.out[ 1 ] ) < 0.7, level = dot( s.out, UPRIGHT ) > 0.7;
 	if ( s.on === 'wires' ) return 1.4;
 	if ( wires ) return s.on === 'bed' || s.on === 'ground' ? 0.25 : 0;
-	return ( steep ? 1 : level ? 0.55 : 0.4 ) * ( 0.75 + 0.5 * s.wet ) * ( s.on === 'ground' || s.on === 'floor' ? 0.4 : 1 );
+	const [ x, y, z ] = s.at, run = noise3( x / 2.7 + 3.7 * seed, y / 11, z / 2.7 ) + 0.3 * noise3( x / 0.8, y / 2.6 + 5.3 * seed, z / 0.8 ), quick = 0.045 + 1.2 * Math.max( 0, Math.min( 1, 0.3 + 3.4 * ( run + 0.25 * ( s.wet - 0.5 ) ) ) );
+	return ( steep ? quick : level ? 0.55 : 0.4 ) * ( 0.75 + 0.5 * s.wet ) * ( s.on === 'ground' || s.on === 'floor' ? 0.3 : 1 );
 
 };

@@ -80,13 +80,13 @@ export const GREEN_WORK_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		put( build, seed, { parts: [ { by: 'garden', house: bones() } ], skins: [ eyed( 'plaster', 0.09, net, eye ), eyed( 'glass', 0.02, net, eye, true ), { of: 'shingle', thick: 0.04, net: bent }, { of: 'sunleaf', thick: 0.03, net: blade } ] }, { coarse: 1.4 } );
 
 	},
-	/** walls and roofs that were cut in a meadow and in a swamp: turf set aslant and laid flat, leaves of the sago palm, bark */
+	/** walls and roofs that were cut in a meadow and in a swamp: turf set aslant and laid flat, leaves tied on in shocks, bark */
 
 	greenroofs: ( build, _numbers, seed ) => {
 
-		const farm = turfFarm( { gables: [ { wide: 2.4, deep: 2.6, eave: 1.5, door: true } ], wall: 1, pitch: 1.18, much: 0, wild: 0 } ), hut = crownHouse( { high: 0.4, plan: [ 2.6, 2.4 ], much: 0, wild: 0 } );
+		const farm = turfFarm( { gables: [ { wide: 2.4, deep: 2.6, eave: 1.5, door: true } ], wall: 1, pitch: 1.18, much: 0, wild: 0 } ), hut = crownHouse( { high: 0.4, plan: [ 5.2, 2.8 ], much: 0, wild: 0 } );
 		put( build, seed, placeMoved( { parts: farm.parts.filter( ( p ) => p.by !== 'garden' ) }, [ - 3.2, 0, 0 ] ), { coarse: 1.8 } );
-		put( build, seed + 1, placeMoved( { parts: hut.parts.filter( ( p ) => p.by === 'bark' ) }, [ 2.8, 0, 0 ] ), { coarse: 1.8 } );
+		put( build, seed + 1, placeMoved( { parts: hut.parts.filter( ( p ) => p.by !== 'garden' ) }, [ 2.8, 0, 0 ] ), { coarse: 1.8 } );
 
 	},
 };

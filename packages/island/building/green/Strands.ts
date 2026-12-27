@@ -3,13 +3,13 @@
 //
 // Lines that are the same but for where they stand are grown once ( `posed` ). The stems of ivy are thousands and thin as
 // a pencil: they are grown together by the cell of the wall they lie on, so that a wall nobody sees costs nothing.
-import { type Point, type Strand, type Structure, type Vec, bentAt, growCulm, growPipe, limp, seedOf, wayOf } from '../../../render/building.ts';
+import { type Point, type Strand, type Structure, type Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, oblong, strip } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';
 import { BAMBOOS, straight } from '../china/Bamboos.ts';
 import { type Grow, body, growing } from '../dense/Shapes.ts';
-import { CABLE, FIBRE, GILT, GLAZED, ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
+import { CABLE, FIBRE, GILT, GLAZED, ROOT, SILVER_ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), tidy = ( v: number, k = 200 ) => Math.round( v * k ) / k;
 /** Places as they are from the first of them, turned about the upright so that the farthest lies along x: two that differ only in where they stand are the same. */
@@ -46,7 +46,7 @@ export function stranded( s: Structure, strands: readonly Strand[] ): void {
 	const coarse = coarseOf( s ), k = Math.sqrt( coarse ), cells = new Map<string, Array<{ line: Vec[]; radius: number[] }>>(), CELL = 2.6;
 	strands.forEach( ( { of, line, radius }, n ) => {
 
-		if ( line.length < 2 ) return;
+		if ( line.length < 2 || of === 'great root' ) return;
 		if ( of === 'stem' ) {
 
 			// ( cut where it goes from one cell into the next, one place more on either side so that no gap is seen )
@@ -71,6 +71,14 @@ export function stranded( s: Structure, strands: readonly Strand[] ): void {
 		s.place( s.kind( of, [ key, Math.max( ...thick ), Math.min( ...thick ), tidy( coarse ), t.flutes ? n % 7 : 0 ], 1, ( mesh, seed ) => tubed( growing( mesh, seed, 0.05 ), t.look, own, thick, { sides: Math.max( 5, Math.round( t.sides * ( Math.max( ...thick ) > 0.12 ? 1.5 : 1 ) / k ) ), step: t.step * k * ( of === 'root' || of === 'trunk' ? Math.max( 0.5, Math.min( 2.2, Math.max( ...thick ) / 0.09 ) ) : 1 ), flutes: t.flutes, seed: 1 + n % 97 } ) ), at, along, Y, { older: 0.2 * s.rng() } );
 
 	} );
+	// ( the great roots of one tree are one body; its mesh is as fine as a hand is broad, whatever the stones round it are )
+	const great = strands.filter( ( t ) => t.of === 'great root' );
+	if ( great.length ) {
+
+		const at = great[ 0 ].line[ 0 ], limbs = great.map( ( { line, radius } ) => ( { line: line.map( ( p ) => less( p, at ) ), radius } ) ), fine = tidy( 0.026 * Math.min( 1.5, k ), 1000 );
+		s.place( s.kind( 'great roots', [ seedOf( limbs.map( ( l ) => l.line.map( ( p ) => p.map( ( v ) => tidy( v ) ).join( ',' ) ).join( ';' ) ).join( ' ' ) ), fine ], 1, ( mesh, own ) => growMolten( mesh, strip( SILVER_ROOT, [], undefined, 0, { fine } ).look, limbs, own, { fills: 0.05, furrows: 0.13 } ) ), at, X, Y, { older: 0.2 } );
+
+	}
 	for ( const [ cell, all ] of cells ) {
 
 		const at = cell.split( ' ' ).map( ( v ) => ( Number( v ) + 0.5 ) * CELL ) as Vec;

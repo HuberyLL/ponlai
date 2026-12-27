@@ -52,7 +52,7 @@ export function steelTrees( { trees, walk, much, wild }: SteelTrees = { trees: [
 	}
 	void c;
 	const beds: Bed[] = trees.map( ( { at: [ x, z ], high } ) => ( { of: 'kerb bed', ring: Array.from( { length: 22 }, ( _, k ): Corner => [ x + 0.17 * high * Math.cos( - TURN * k / 22 ), z + 0.17 * high * Math.sin( - TURN * k / 22 ) ] ), holes: [ Array.from( { length: 16 }, ( _, k ): Corner => [ x + 0.1 * high * Math.cos( - TURN * k / 16 ), z + 0.1 * high * Math.sin( - TURN * k / 16 ) ] ) ], foot: 0, high: 0.35, soil: 1.2, rim: 0.12, kinds: 'lush palm shrub fern cover tree' } ) );
-	return { parts: [ { by: 'concrete core', house: core }, { by: 'yellow walk', house: deck }, { by: 'plaza', house: ground( box( 90, 80, [ 0, - 4 ] ), 'plaza' ) } ], strands, nets, green: [ { on: [ 'concrete core' ], much, wild, beds, more: nets.map( ( n ) => n.face ), adds: [], bare: true, drift: 3.4, step: 0.6, close: 1.05 } ] };
+	return { climate: 'warm', parts: [ { by: 'concrete core', house: core }, { by: 'yellow walk', house: deck }, { by: 'plaza', house: ground( box( 90, 80, [ 0, - 4 ] ), 'plaza' ) } ], strands, nets, green: [ { on: [ 'concrete core' ], much, wild, beds, more: nets.map( ( n ) => n.face ), adds: [], bare: true, drift: 3.4, step: 0.6, close: 1.05 } ] };
 
 }
 
@@ -82,7 +82,7 @@ export function bambooHall( { span, high, long, arches, much, wild }: BambooHall
 
 	}
 	const court = ground( box( span - 4.5, long - 2, [ 0, 0 ] ), 'wood floor', 0.12, 0.12 ), yard = ground( box( 70, 80 ), 'garden lawn', 0, 0.3 );
-	return { parts: [ { by: 'concrete feet', house: feet }, { by: 'wood court', house: court }, { by: 'turf', house: yard } ], strands, skins, green: [ { on: [ 'turf' ], much, wild, adds: [], around: 0, kinds: 'young-turf soft-grass sword-fern', likes: { 'young-turf': 3, 'sword-fern': 0.15 }, step: 0.5, only: ( p ) => ( Math.abs( p[ 0 ] ) > span / 2 - 0.6 || Math.abs( p[ 2 ] ) > long / 2 + 3 ) && Math.hypot( p[ 0 ], p[ 2 ] ) < 27 && ( Math.abs( p[ 0 ] - 0.18 * ( p[ 2 ] - long / 2 ) ) > 1.1 || p[ 2 ] < 0 ) } ], set: [ [ - 21, - 13, 1.5 ], [ - 18, 9, 1.2 ], [ 19, - 15, 1.7 ], [ 21, 4, 1.25 ], [ - 6, - 25, 1.6 ], [ 9, - 27, 1.8 ] ].map( ( [ x, z, s ], i ) => plant( i % 2 ? 'little-fig' : 'feather-palm', [ x, 0, z ], s * ( i % 2 ? 1.2 : 1.9 ), i, 1 + i % 3 ) ) };
+	return { climate: 'warm', parts: [ { by: 'concrete feet', house: feet }, { by: 'wood court', house: court }, { by: 'turf', house: yard } ], strands, skins, green: [ { on: [ 'turf' ], much, wild, adds: [], around: 0, kinds: 'young-turf soft-grass sword-fern', likes: { 'young-turf': 3, 'sword-fern': 0.15 }, step: 0.5, only: ( p ) => ( Math.abs( p[ 0 ] ) > span / 2 - 0.6 || Math.abs( p[ 2 ] ) > long / 2 + 3 ) && Math.hypot( p[ 0 ], p[ 2 ] ) < 27 && ( Math.abs( p[ 0 ] - 0.18 * ( p[ 2 ] - long / 2 ) ) > 1.1 || p[ 2 ] < 0 ) } ], set: [ [ - 21, - 13, 1.5 ], [ - 18, 9, 1.2 ], [ 19, - 15, 1.7 ], [ 21, 4, 1.25 ], [ - 6, - 25, 1.6 ], [ 9, - 27, 1.8 ] ].map( ( [ x, z, s ], i ) => plant( i % 2 ? 'little-fig' : 'feather-palm', [ x, 0, z ], s * ( i % 2 ? 1.2 : 1.9 ), i, 1 + i % 3 ) ) };
 
 }
 
@@ -111,7 +111,7 @@ export function rootBridges( { spans: [ lower, upper ], highs: [ h0, h1 ], wide,
 	// ---- the two figs they come from, on their banks; their roots go down over the rock as well
 	const figs: Array<readonly [ number, number, number, number ]> = [ [ - lower / 2 - 3.4, 5.3, - 0.6, 3.2 ], [ lower / 2 + 4.6, 6.7, - 2.4, 2.9 ] ];
 	figs.forEach( ( [ x, y, z ], k ) => { for ( let i = 0; i < 26; i ++ ) { const a = TURN * i / 26 + lot( i, k ), r = 1.2 + 2.8 * lot( i, k, 1 ), e = x < 0 ? 1 : - 1, down = Math.cos( a ) * e > 0.1 ? 2.2 + 4 * lot( i, k, 2 ) : 0.5, h = 1 + 2 * lot( i, k, 3 ); strands.push( thick( strand( 'root', curved( [ [ x + 0.25 * Math.cos( a ), y + h, z + 0.25 * Math.sin( a ) ], [ x + 0.6 * Math.cos( a ), y + 0.35 * h, z + 0.6 * Math.sin( a ) ], [ x + 0.6 * r * Math.cos( a ), y - 0.15 * down, z + 0.6 * r * Math.sin( a ) ], [ x + r * Math.cos( a + 0.3 ), y - down, z + r * Math.sin( a + 0.3 ) ] ], 5 ), 0.1 ), ( t ) => 0.17 * ( 1 - 0.7 * t ) ) ); } for ( let i = 0; i < 9; i ++ ) { const a = TURN * i / 9, to: Vec = [ x + 0.2 * Math.cos( a ), y + 5.5, z + 0.2 * Math.sin( a ) ]; strands.push( thick( strand( 'root', curved( [ [ x + 0.7 * Math.cos( a ), y - 0.3, z + 0.7 * Math.sin( a ) ], [ x + 0.42 * Math.cos( a + 0.5 ), y + 1.6, z + 0.42 * Math.sin( a + 0.5 ) ], [ x + 0.3 * Math.cos( a + 1 ), y + 3.6, z + 0.3 * Math.sin( a + 1 ) ], to ], 5 ), 0.2 ), ( t ) => 0.28 - 0.12 * t ) ); } } );
-	return { parts: [ { by: 'rock', house: banks }, { by: 'rock flags', house: stones } ], strands, waters: [ { ring: box( lower + 2, 34, [ 0, - 5 ] ), top: - 0.12, deep: 0.5 } ], set: [ ...figs.map( ( [ x, y, z, s ], k ) => plant( 'little-fig', [ x, y + 0.5, z ], s, k, 1 + k, [ x < 0 ? 0.16 : - 0.16, 0.05 ] ) ), plant( 'canopy-tree', [ - 19, 7, - 14 ], 0.9, 1 ), plant( 'canopy-tree', [ 17, 7, - 19 ], 1, 2 ), plant( 'laurel-tree', [ 21, 7, 0 ], 0.8, 3 ) ], green: [ { on: [ 'rock' ], much, wild, adds: [], around: 0, base: - 0.4, step: 0.5, climbs: [ [ - lower / 2 - 2, 3, 6 ], [ lower / 2 + 2, 3, 5 ] ], stranglers: [], only: ( p ) => p[ 1 ] > 0.4 && Math.abs( p[ 0 ] ) < 17 } ] };
+	return { climate: 'warm', parts: [ { by: 'rock', house: banks }, { by: 'rock flags', house: stones } ], strands, waters: [ { ring: box( lower + 2, 34, [ 0, - 5 ] ), top: - 0.12, deep: 0.5 } ], set: [ ...figs.map( ( [ x, y, z, s ], k ) => plant( 'little-fig', [ x, y + 0.5, z ], s, k, 1 + k, [ x < 0 ? 0.16 : - 0.16, 0.05 ] ) ), plant( 'canopy-tree', [ - 19, 7, - 14 ], 0.9, 1 ), plant( 'canopy-tree', [ 17, 7, - 19 ], 1, 2 ), plant( 'laurel-tree', [ 21, 7, 0 ], 0.8, 3 ) ], green: [ { on: [ 'rock' ], much, wild, adds: [], around: 0, base: - 0.4, step: 0.5, climbs: [ [ - lower / 2 - 2, 3, 6 ], [ lower / 2 + 2, 3, 5 ] ], stranglers: [], only: ( p ) => p[ 1 ] > 0.4 && Math.abs( p[ 0 ] ) < 17 } ] };
 
 }
 
@@ -129,13 +129,13 @@ export function treeCube( { side, levels, much, wild }: TreeCube = { side: 10, l
 	for ( let side4 = 0; side4 < 4; side4 ++ ) for ( let row = 0; row < 6; row ++ ) {
 
 		const s = sideOf( box( side - 0.5, side - 0.5 ), side4 ), y = row * side / 6, n = Math.round( side / 0.46 );
-		if ( row % 2 === 0 ) beds.push( ...[ 0, 1, 2, 3 ].map( ( q ): Bed => ( { of: 'trough steel', ring: [ s.flat( ( q + 0.03 ) * s.long / 4, 0.16 ), s.flat( ( q + 0.97 ) * s.long / 4, 0.16 ), s.flat( ( q + 0.97 ) * s.long / 4, - 0.2 ), s.flat( ( q + 0.03 ) * s.long / 4, - 0.2 ) ], foot: y + ( row ? - 0.1 : 0 ), high: 0.34, soil: 0.3, rim: 0.02, kinds: 'fern cover hangs' } ) ) );
+if ( row ) for ( let q = 0; q < 8; q ++ ) { const m = ( q + ( row % 2 ? 0.28 : 0.72 ) ) * s.long / 8, c = Math.max( 0.4, Math.min( s.long - 0.4, m ) ); beds.push( { of: 'trough concrete', ring: [ s.flat( c - 0.37, 0.3 ), s.flat( c + 0.37, 0.3 ), s.flat( c + 0.37, - 0.12 ), s.flat( c - 0.37, - 0.12 ) ], foot: y - 0.06, high: 0.4, soil: 0.36, rim: 0.02, kinds: 'round-leaf' } ); } else beds.push( { of: 'trough concrete', ring: [ s.flat( 0, 0.2 ), s.flat( s.long, 0.2 ), s.flat( s.long, - 0.24 ), s.flat( 0, - 0.24 ) ], foot: 0, high: 0.46, soil: 0.4, rim: 0.05, kinds: 'fern cover' } );
 		for ( let k = 0; k < n; k ++ ) { if ( row === 0 && side4 === 0 && Math.abs( k - n / 2 ) < 2.2 ) continue; const a = ( k + 0.5 ) * s.long / n, e = ( k + row ) % 2 ? 1 : - 1, off = 0.06 * e, tall = side / 6 * ( row === 5 ? 1.5 : 2.05 ), swing = s.long / n * 0.95; strands.push( thick( strand( 'trunk', curved( [ s.put( a, off, y + 0.2 ), s.put( Math.max( 0.05, Math.min( s.long - 0.05, a + e * swing * 0.5 ) ), 0, y + tall * 0.34 ), s.put( Math.max( 0.05, Math.min( s.long - 0.05, a + e * swing ) ), - off, y + tall * 0.67 ), s.put( Math.max( 0.05, Math.min( s.long - 0.05, a + e * swing * 1.2 ) ), 0, y + tall ) ], 4 ), 0.03 ), ( t ) => ( 0.034 - 0.02 * t ) * ( 0.8 + 0.5 * lot( k, row, side4 ) ) ) ); }
 
 	}
-	// ( their leaves: small crowns against the walls, most of them high up )
-	const set = Array.from( { length: 4 * 46 }, ( _, i ) => { const s = sideOf( box( side - 0.3, side - 0.3 ), i % 4 ), a = s.long * lot( i, 1 ), up = side * ( 0.02 + 0.98 * lot( i, 2 ) ** 0.62 ), p = s.put( a, 0.05, up - 0.35 ); return plant( 'slender-tree', p, 0.24 + 0.2 * lot( i, 3 ), 6 * lot( i, 4 ), 1 + i % 3, [ s.out[ 0 ] * 0.55, s.out[ 2 ] * 0.55 ] ); } ).filter( ( p ) => ! ( p.at[ 2 ] > half - 0.3 && Math.abs( p.at[ 0 ] ) < 1.2 && p.at[ 1 ] < 2.3 ) );
-	return { parts: [ { by: 'steel cube', house: frame }, { by: 'pale yard', house: ground( box( 40, 40 ), 'pale' ) } ], strands, set, green: [ { on: [ 'steel cube' ], much, wild, beds, adds: [], bare: true } ] };
+	// ( their leaves: shoots at every height, close against the wall; the highest stand up over it )
+	const set = Array.from( { length: 4 * 190 }, ( _, i ) => { const s = sideOf( box( side - 0.3, side - 0.3 ), i % 4 ), a = s.long * lot( i, 1 ), up = side * ( 0.06 + 0.92 * lot( i, 2 ) ), p = s.put( a, 0.04 + 0.16 * lot( i, 6 ), up - 0.3 ), lean = 0.1 + 0.4 * lot( i, 7 ); return plant( i % 5 < 2 ? 'elder' : 'slender-tree', p, i % 5 < 2 ? 0.26 + 0.2 * lot( i, 3 ) : 0.15 + 0.14 * lot( i, 3 ), 6 * lot( i, 4 ), 1 + i % 3, [ s.out[ 0 ] * lean, s.out[ 2 ] * lean ] ); } ).filter( ( p ) => ! ( p.at[ 2 ] > half - 0.3 && Math.abs( p.at[ 0 ] ) < 1.2 && p.at[ 1 ] < 2.3 ) );
+	return { climate: 'mild', parts: [ { by: 'steel cube', house: frame }, { by: 'pale yard', house: ground( box( 40, 40 ), 'pale' ) } ], strands, set, green: [ { on: [ 'steel cube' ], much, wild, beds, adds: [], bare: true } ] };
 
 }
 
@@ -163,39 +163,66 @@ export function turfFarm( { gables, wall, pitch, much, wild }: TurfFarm = { gabl
 
 	} );
 	const field = ground( box( 90, 90 ), 'garden', - 0.02, 0.3 );
-	return { parts: [ { by: 'wood', house: together( ...houses ) }, { by: 'turf', house: walls }, { by: 'garden', house: field } ], green: [ { on: [ 'wood', 'turf' ], much, wild: 0.6 * wild, adds: [], around: 0, kinds: 'young-turf soft-grass leafy-moss wall-flower', climbs: [], stranglers: [], step: 0.3, close: 1.5, only: ( p, out, of ) => of === 'turf' || of === 'turf wall' && ( out[ 1 ] > 0.8 || lot( ...p ) < 0.12 ) }, { on: [ 'garden' ], much, wild: 0.2, adds: [], around: 0, step: 0.5, kinds: 'turf', only: ( p ) => p[ 2 ] > 0.5 && Math.abs( p[ 0 ] ) < 22 && p[ 2 ] < 17 && Math.abs( p[ 0 ] - 0.2 - 0.6 * Math.sin( p[ 2 ] * 0.3 ) ) > 0.7 } ] };
+	return { climate: 'cold', parts: [ { by: 'wood', house: together( ...houses ) }, { by: 'turf', house: walls }, { by: 'garden', house: field } ], green: [ { on: [ 'wood', 'turf' ], much, wild: 0.6 * wild, adds: [], around: 0, kinds: 'young-turf meadow-grass cushion-moss feather-moss weeds', climbs: [], stranglers: [], step: 0.3, close: 1.5, only: ( p, out, of ) => of === 'turf' || of === 'turf wall' && ( out[ 1 ] > 0.8 || lot( ...p ) < 0.12 ) }, { on: [ 'garden' ], much, wild: 0.2, adds: [], around: 0, step: 0.5, kinds: 'turf', only: ( p ) => p[ 2 ] > 0.5 && Math.abs( p[ 0 ] ) < 22 && p[ 2 ] < 17 && Math.abs( p[ 0 ] - 0.2 - 0.6 * Math.sin( p[ 2 ] * 0.3 ) ) > 0.7 } ] };
 
 }
 
 // ---- a house in the crown of a tree ( Papua )
 
 export interface CrownHouse { high: number; plan: readonly [ number, number ]; much: number; wild: number }
-export function crownHouse( { high, plan: [ w, d ], much, wild }: CrownHouse = { high: 11, plan: [ 6.4, 8.4 ], much: 0.9, wild: 1 } ): GreenPlace {
+export function crownHouse( { high, plan: [ w, d ], much, wild }: CrownHouse = { high: 7.4, plan: [ 11.4, 6.4 ], much: 0.9, wild: 1 } ): GreenPlace {
 
-	const s = bones(), strands: Strand[] = [], corners = box( w, d ), y = high;
-	// ( one tree with its head cut off carries it, poles of all lengths help; nobody measured them )
-	strands.push( thick( strand( 'trunk', curved( [ [ 0.2, - 0.3, 0 ], [ - 0.1, 3.4, 0.2 ], [ 0.15, 7, 0 ], [ 0, y + 0.3, 0.1 ] ], 6 ), 0.4 ), ( t ) => 0.52 - 0.24 * t + 0.35 * Math.max( 0, 0.12 - t ) / 0.12 ) );
-	for ( let i = 0; i < 7; i ++ ) { const a = TURN * i / 7 + 0.3; strands.push( thick( strand( 'trunk', curved( [ [ 0.1, y * 0.66, 0.05 ], [ 0.9 * Math.cos( a ), y * 0.8, 0.9 * Math.sin( a ) ], [ 2.3 * Math.cos( a ), y - 0.25, 2.9 * Math.sin( a ) ] ], 5 ), 0.13 ), ( t ) => 0.15 - 0.07 * t ) ); }
-	for ( let i = 0; i < 12; i ++ ) { const [ u, v ] = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ], [ 0, - 1 ], [ 0, 1 ], [ - 1, 0 ], [ 1, 0 ], [ 0.5, 1 ], [ - 0.5, 1 ], [ - 1, 0.5 ], [ 1, - 0.5 ] ][ i ], x = u * w * 0.46, z = v * d * 0.46, j = ( k: number ) => 0.7 * ( lot( i, k ) - 0.5 ); strands.push( strand( 'pole', curved( [ [ x + 1.5 * j( 1 ), - 0.2, z + 1.5 * j( 2 ) ], [ x + j( 3 ), y * 0.5, z + j( 4 ) ], [ x, y - 0.1, z ] ], 6 ), [ 0.075, 0.05 ] ) ); }
-	for ( let k = 0; k < 5; k ++ ) s.bars.push( { as: 'beam', from: [ - w / 2 - 0.4, y - 0.16, - d * 0.44 + k * d * 0.22 ], to: [ w / 2 + 0.4, y - 0.16 + 0.05 * ( lot( k ) - 0.5 ), - d * 0.44 + k * d * 0.22 ], high: 0.13, wide: 0.13, round: true, of: 'wood' } );
-	s.floors.push( { as: 'floor', corners: [ [ - w / 2, d / 2 + 1.5 ], [ w / 2, d / 2 + 1.5 ], [ w / 2, - d / 2 ], [ - w / 2, - d / 2 ] ], holes: [], top: y, thick: 0.08, way: [ 0, 0, 1 ], of: 'bark floor' } );
-	const roof = pitchedOver( { corners: [ corners[ 1 ], corners[ 2 ], corners[ 3 ], corners[ 0 ] ], foot: y + 1.35, pitch: 0.82, eave: 0.75, over: 1.1, thick: 0.22, rafter: 0.08 } );
-	for ( const r of roof.roofs ) r.of = 'palm thatch';
-	const wall = walledIn( corners, y, 1.35, 0.06, { of: 'bark wall', open: [ [ { at: w * 0.38, wide: 0.8, foot: 0.05, head: 1.3, across: [ 1 ], up: [ 1 ], as: 'open' } ] ] } );
-	wall.walls[ 0 ].head = [ [ 0, 1.35 ], [ w / 2, 1.35 + w / 2 * 0.82 - 0.1 ], [ w, 1.35 ] ];
-	wall.walls[ 2 ].head = wall.walls[ 0 ].head;
-	// ( the way up: a pole with notches, and one that shakes when somebody comes )
-	strands.push( strand( 'pole', curved( [ [ 1.1, 0, d / 2 + 2.9 ], [ 0.95, y * 0.5, d / 2 + 2.25 ], [ 0.9, y + 1.2, d / 2 + 1.45 ] ], 8 ), [ 0.07, 0.05 ] ) );
-	for ( let k = 1; k < 30; k ++ ) { const t = k / 30, p: Vec = [ 1.1 - 0.2 * t, ( y + 1 ) * t, d / 2 + 2.9 - 1.45 * t ]; s.bars.push( { as: 'tie', from: [ p[ 0 ] - 0.17, p[ 1 ], p[ 2 ] ], to: [ p[ 0 ] + 0.17, p[ 1 ], p[ 2 ] ], high: 0.032, wide: 0.032, round: true, of: 'wood' } ); }
+	const s = bones(), strands: Strand[] = [], y = high, j = ( i: number, k: number, by: number ) => by * ( lot( i, k ) - 0.5 );
+	// ( a few trees with their heads cut off carry it, poles of all lengths help; nobody measured them )
+	for ( const [ i, [ x, z, r ] ] of ( [ [ - 0.14, 0.1, 0.24 ], [ - 0.02, - 0.24, 0.2 ], [ 0.3, 0.06, 0.17 ] ] as const ).entries() ) {
+
+		strands.push( thick( strand( 'trunk', curved( [ [ x * w + j( i, 1, 1.2 ), - 0.3, z * d + j( i, 2, 1.2 ) ], [ x * w + j( i, 3, 0.5 ), 0.35 * y, z * d ], [ x * w, 0.7 * y, z * d + j( i, 4, 0.4 ) ], [ x * w, y + 0.2, z * d ] ], 6 ), r ), ( t ) => r * ( 1.25 - 0.5 * t + 0.7 * Math.max( 0, 0.12 - t ) / 0.12 ) ) );
+		for ( let k = 0; k < 4; k ++ ) { const a = TURN * k / 4 + i; strands.push( strand( 'trunk', curved( [ [ x * w, 0.68 * y, z * d ], [ x * w + 0.6 * Math.cos( a ), 0.84 * y, z * d + 0.6 * Math.sin( a ) ], [ x * w + 1.6 * Math.cos( a ), y - 0.2, z * d + 1.5 * Math.sin( a ) ] ], 5 ), [ 0.45 * r, 0.25 * r ] ) ); }
+
+	}
+	for ( let i = 0; i < 26; i ++ ) { const x = w * ( - 0.46 + 0.92 * ( i % 9 ) / 8 ) + j( i, 5, 0.6 ), z = d * [ 0.46, - 0.46, 0.12 ][ Math.floor( i / 9 ) ] + j( i, 6, 0.4 ); strands.push( strand( 'pole', curved( [ [ x + j( i, 7, 1.9 ), - 0.2, z + j( i, 8, 1.7 ) ], [ x + j( i, 9, 0.7 ), y * 0.5, z + j( i, 10, 0.7 ) ], [ x, y - 0.06, z ] ], 6 ), [ 0.05 + 0.03 * lot( i, 11 ), 0.045 ] ) ); }
+	// ( and some lashed across from pole to pole )
+	for ( let i = 0; i < 6; i ++ ) { const e = i % 2 ? 1 : - 1, h = y * ( 0.32 + 0.09 * i ), z = d * ( i < 3 ? 0.44 : - 0.4 ); strands.push( strand( 'pole', [ [ - w * ( 0.42 - 0.07 * i ), h + 0.12 * e, z ], [ j( i, 12, 2 ), h, z ], [ w * ( 0.2 + 0.04 * i ), h - 0.12 * e, z ] ], 0.032 ) ); }
+	// ( the floor lies on poles that nobody sawed off )
+	for ( let k = 0; k < 7; k ++ ) { const z = - d * 0.47 + k * d * 0.157; strands.push( strand( 'pole', [ [ - w / 2 - 0.3 - 0.8 * lot( k, 13 ), y - 0.15 + j( k, 14, 0.08 ), z ], [ 0, y - 0.17, z + j( k, 15, 0.2 ) ], [ w / 2 + 0.2 + 0.9 * lot( k, 16 ), y - 0.15 + j( k, 17, 0.08 ), z + j( k, 18, 0.2 ) ] ], 0.055 ) ); }
+	for ( let k = 0; k < 24; k ++ ) { const x = - w / 2 + ( k + 0.5 ) * w / 24; strands.push( strand( 'pole', [ [ x + j( k, 19, 0.2 ), y - 0.09, - d / 2 - 0.15 - 0.5 * lot( k, 20 ) ], [ x + j( k, 21, 0.2 ), y - 0.09, d / 2 + 0.15 + 0.55 * lot( k, 22 ) ] ], 0.03 ) ); }
+	s.floors.push( { as: 'floor', corners: box( w, d ), holes: [], top: y, thick: 0.05, way: [ 0, 0, 1 ], of: 'bark floor' } );
+	// ( two rooms under a roof each, the smaller one lower, and between them the place where one comes up; walls a child can look over, and a thatch that nobody cut hangs far over them )
+	const gap = 0.115 * w, g0 = 0.1 * w, rooms = [ { a: - w / 2 + 0.1, b: g0, c: d / 2 - 0.12, low: 1.35, pitch: 0.62 }, { a: g0 + gap, b: w / 2 - 0.1, c: d / 2 - 0.55, low: 1.15, pitch: 0.5 } ], roofs: Skeleton[] = [], walls: Skeleton[] = [], pole = ( line: Vec[], r = 0.024 ) => strands.push( strand( 'pole', line, r ) );
+	rooms.forEach( ( { a, b, c, low, pitch }, n ) => {
+
+		const ring: Corner[] = [ [ a, c ], [ b, c ], [ b, - c ], [ a, - c ] ], wall = walledIn( ring, y, low, 0.04, { of: 'bark wall', open: n ? [ undefined, [ { at: c, wide: 1.5, foot: 0.75, head: 1.1, across: [ 1 ], up: [ 1 ], as: 'open' } ], undefined, [ { at: c, wide: 0.8, foot: 0.03, head: 1.1, across: [ 1 ], up: [ 1 ], as: 'open' } ] ] : [ [ { at: 0.19 * ( b - a ), wide: 0.3 * ( b - a ), foot: 0.62, head: 1.3, across: [ 1, 1, 1 ], up: [ 1 ], as: 'open' } ], [ { at: c - 0.4, wide: 0.9, foot: 0.03, head: 1.32, across: [ 1 ], up: [ 1 ], as: 'open' } ] ] } );
+		// ( the main ridge runs along the house, the other across it )
+		if ( n === 0 ) for ( const k of [ 1, 3 ] ) wall.walls[ k ].head = [ [ 0, low ], [ c, low + c * pitch - 0.06 ], [ 2 * c, low ] ];
+		walls.push( wall );
+		roofs.push( pitchedOver( { corners: [ [ a - ( n ? 0 : 0.2 ), c ], [ b, c ], [ b, - c ], [ a - ( n ? 0 : 0.2 ), - c ] ], foot: y + low, pitch, eave: n ? 0.55 : 0.95, over: n ? 0.4 : 0.6, thick: 0.3, rafter: 0.07 } ) );
+		// ( round wood lashed on from outside holds the bark )
+		for ( let k = 0; k < 4; k ++ ) { const [ p, q ] = [ ring[ k ], ring[ ( k + 1 ) % 4 ] ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), u: Corner = [ ( q[ 0 ] - p[ 0 ] ) / l, ( q[ 1 ] - p[ 1 ] ) / l ], at = ( t: number, h: number, off = 0.05 ): Vec => [ p[ 0 ] + t * u[ 0 ] - off * u[ 1 ], h, p[ 1 ] + t * u[ 1 ] + off * u[ 0 ] ];
+			for ( let h = 0; h < 3; h ++ ) pole( [ at( - 0.25 - 0.3 * lot( k, h, n ), y + 0.12 + 0.5 * h ), at( l / 2, y + 0.12 + 0.5 * h + j( h, k, 0.06 ) ), at( l + 0.2 + 0.4 * lot( h, k, n ), y + 0.12 + 0.5 * h ) ], 0.022 );
+			for ( let t = 0.1; t < l; t += 0.62 + 0.2 * lot( k, Math.round( 9 * t ), n ) ) pole( [ at( t, y - 0.3 - 0.3 * lot( k, Math.round( 7 * t ) ), 0.08 ), at( t + 0.03, y + low, 0.075 ) ], 0.018 );
+
+		}
+
+	} );
+	// ( along the ridge a pole that stands out at both ends, and the rafters' own ends over it )
+	const { a, b, c, low, pitch } = rooms[ 0 ], top = y + low + c * pitch;
+	pole( [ [ a - 1, top + 0.02, 0 ], [ 0.5 * ( a + b ), top - 0.04, 0.04 ], [ b + 1.1, top + 0.08, 0 ] ], 0.055 );
+	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < 3; k ++ ) pole( [ [ a - 0.7 - 0.4 * lot( k, 30, e + 1 ), top + 0.3 - 0.32 * k, e * ( 0.12 + 0.52 * k ) ], [ b + 0.6 + 0.7 * lot( k, 31, e + 1 ), top + 0.34 - 0.32 * k, e * ( 0.12 + 0.52 * k ) ] ], 0.024 );
+	for ( const [ x, z ] of [ [ b, c ], [ b, - c ], [ a, c ], [ a, - c ] ] ) pole( [ [ x, y - 0.4, z ], [ x + 0.03, y + low + 0.1, z ] ], 0.045 );
+	for ( const x of [ a + 0.1, b ] ) pole( [ [ x, y - 0.1, 0 ], [ x - 0.03, top, 0 ] ], 0.05 );
+	// ( the way up: a stem with a rung across it at every step, one more beside it to hold on to )
+	const px = g0 + gap / 2, z1 = d / 2 + 0.05;
+	for ( const e of [ - 0.12, 0.14 ] ) strands.push( strand( 'pole', curved( [ [ px + 0.1 + e, 0, z1 + 1.1 ], [ px + e, y * 0.5, z1 + 0.6 ], [ px + e, y + 1.15, z1 ] ], 8 ), [ 0.06, 0.045 ] ) );
+	for ( let k = 1; k < 20; k ++ ) { const t = k / 20; s.bars.push( { as: 'tie', from: [ px - 0.17 + 0.1 * ( 1 - t ), ( y + 0.3 ) * t, z1 + 1.12 - 1.06 * t ], to: [ px + 0.2 + 0.1 * ( 1 - t ), ( y + 0.3 ) * t + j( k, 33, 0.05 ), z1 + 1.12 - 1.06 * t ], high: 0.036, wide: 0.036, round: true, of: 'wood' } ); }
 	const earth = ground( box( 60, 60 ), 'garden', 0, 0.3 );
-	return { parts: [ { by: 'bark', house: together( s, roof, wall ) }, { by: 'garden', house: earth } ], strands, set: [ [ - 12, - 9, 1 ], [ 11, - 12, 1.05 ], [ - 4, - 17, 1.1 ], [ 17, 1, 0.9 ], [ - 18, 4, 0.9 ] ].map( ( [ x, z, k ], i ) => plant( i % 2 ? 'laurel-tree' : 'canopy-tree', [ x, 0, z ], k, i, 1 + i % 2 ) ), green: [ { on: [ 'garden' ], much, wild, adds: [], around: 0, step: 0.55, kinds: 'lush wild fern palm cover', climbs: [], stranglers: [], only: ( p ) => Math.hypot( p[ 0 ], p[ 2 ] - 4 ) < 20 && Math.hypot( p[ 0 ] - 1, p[ 2 ] - d / 2 - 4 ) > 2.4 } ] };
+	return { climate: 'warm', parts: [ { by: 'bark', house: together( s, ...walls ) }, { by: 'ragged thatch', house: together( ...roofs ) }, { by: 'garden', house: earth } ], strands, set: [ [ - 12, - 9, 1 ], [ 11, - 12, 1.05 ], [ - 4, - 17, 1.1 ], [ 17, - 3, 0.9 ], [ - 18, 2, 0.9 ] ].map( ( [ x, z, k ], i ) => plant( i % 2 ? 'laurel-tree' : 'canopy-tree', [ x, 0, z ], k, i, 1 + i % 2 ) ), green: [ { on: [ 'garden' ], much, wild, adds: [], around: 0, step: 0.55, kinds: 'lush wild fern palm cover', climbs: [], stranglers: [], only: ( p ) => Math.hypot( p[ 0 ], p[ 2 ] - 4 ) < 22 && Math.hypot( p[ 0 ] - px, p[ 2 ] - d / 2 - 2.6 ) > 2.2 } ] };
 
 }
 
 // ---- a gallery that a tree sits on ( Angkor, 1186 )
 
 export interface TakenGallery { long: number; wide: number; high: number; tree: number; roots: number; much: number; wild: number }
-export function takenGallery( { long, wide, high, tree, roots, much, wild }: TakenGallery = { long: 17, wide: 3.4, high: 3.1, tree: 3.4, roots: 34, much: 0.45, wild: 1 } ): GreenPlace {
+export function takenGallery( { long, wide, high, tree, roots, much, wild }: TakenGallery = { long: 17, wide: 3.4, high: 3.1, tree: 3.4, roots: 9, much: 0.45, wild: 1 } ): GreenPlace {
 
 	const corners: Corner[] = [ [ - long / 2, 0 ], [ long / 2, 0 ], [ long / 2, - wide ], [ - long / 2, - wide ] ], foot = 0.75, plinth: Ground[] = [ { corners: box( long + 1.6, wide + 1.8, [ 0, - wide / 2 ] ), foot: 0, high: 0.42, of: 'sandstone' }, { corners: box( long + 0.8, wide + 1, [ 0, - wide / 2 ] ), foot: 0.42, high: foot - 0.42, of: 'sandstone' } ];
 	// ( false windows with their rows of turned stone bars, one door in the middle with a pediment before it )
@@ -208,20 +235,29 @@ export function takenGallery( { long, wide, high, tree, roots, much, wild }: Tak
 	const steps = stepsTo( sideOf( box( 2.4, 1, [ 0, 0.55 ] ), 0 ), { at: 1.2, wide: 1.5, high: foot, off: 0.3, rise: 0.19, tread: 0.26, of: 'sandstone' } );
 	// ---- blocks that fell long ago
 	const rubble = bones( { grounds: Array.from( { length: 30 }, ( _, i ): Ground => { const x = ( lot( i, 1 ) - 0.5 ) * long * 1.25, z = 1.7 + 4.2 * lot( i, 2 ) ** 1.6, a = 3 * lot( i, 3 ), u = 0.3 + 0.35 * lot( i, 4 ), v = 0.22 + 0.2 * lot( i, 5 ), c = Math.cos( a ), d = Math.sin( a ); return { corners: ( [ [ - u, v ], [ u, v ], [ u, - v ], [ - u, - v ] ] as const ).map( ( [ p, q ] ): Corner => [ x + p * c - q * d, z + p * d + q * c ] ), foot: 0, high: 0.25 + 0.25 * lot( i, 6 ), of: 'sandstone block' }; } ) } );
-	// ---- the tree's great roots, which run together like wax: over the roof, down the wall, down the steps of the plinth and out along the ground
-	const X0 = - 2.9, top = foot + high + 1.5, strands: Strand[] = [ strand( 'trunk', curved( [ [ X0, top + 1.7, - wide / 2 ], [ X0, top + 1, - wide / 2 ], [ X0, top + 0.3, - wide / 2 + 0.05 ], [ X0, top - 0.6, - wide / 2 + 0.15 ] ], 6 ), [ 0.2, 0.9 ] ) ];
-	for ( let k = 0; k < 13; k ++ ) {
+	// ---- the tree stands on the roof, and what holds it is one body: a trunk that opens into a few roots as thick as a man, which flow over the eave and down the wall like wax and spread out over the ground
+	const X0 = - 2.9, y1 = foot + high, C = y1 - 0.34, R = 2.07, strands: Strand[] = [], over = ( x: number, a: number, off: number ): Vec => [ x, C + ( R + off ) * Math.cos( a ), - wide / 2 + ( R + off ) * Math.sin( a ) ], swell = ( line: Vec[], r: readonly number[] ): Strand => { const at = strand( 'great root', line, 1 ), n = line.length - 1, m = r.length - 1; at.radius = line.map( ( _, i ) => { const t = i / n * m, k = Math.min( m - 1, Math.floor( t ) ); return r[ k ] + ( r[ k + 1 ] - r[ k ] ) * ( t - k ); } ); return at; };
+	strands.push( swell( curved( [ [ X0 + 0.1, C + R + 4.6, - wide / 2 ], [ X0 - 0.05, C + R + 3, - wide / 2 ], [ X0, C + R + 1.5, - wide / 2 ], [ X0, C + R + 0.3, - wide / 2 + 0.1 ], [ X0, C + R - 0.6, - wide / 2 + 0.2 ] ], 5 ), [ 0.36, 0.44, 0.6, 0.86, 0.9 ] ) );
+	// ( where each comes down and how thick it is there; between them the windows and the door are left )
+	for ( const [ k, [ x, r, out ] ] of ( [ [ - 5.7, 0.2, 1.5 ], [ - 5, 0.33, 1.9 ], [ - 3.05, 0.36, 1.1 ], [ - 2, 0.3, 1.6 ], [ 2.35, 0.17, 1.2 ] ] as const ).entries() ) {
 
-		// ( the porch parts them, and no two are as thick or as straight as each other )
-		const t = ( k + 0.5 ) / 13 * 2 - 1, wall = X0 - 0.7 + t * 3.3 + 0.5 * ( lot( k, 11 ) - 0.5 ), x = wall > - 1.55 && wall < 1.6 ? - 1.6 - 0.2 * lot( k, 12 ) : wall, sway = ( j: number ) => 0.42 * ( lot( k, j ) - 0.5 ), r = 0.115 + 0.12 * lot( k, 13 ) ** 1.5, far = 0.5 + 1.8 * lot( k, 14 ), y1 = foot + high;
-		strands.push( strand( 'root', curved( [ [ X0 + 0.35 * t, top + 0.7, - wide / 2 + 0.45 ], [ X0 + 1.1 * t, top - 0.05, - wide / 2 + 0.85 ], [ X0 + ( x - X0 ) * 0.75, y1 + 0.5, - 0.35 ], [ x + sway( 1 ) * 0.5, y1 - 0.12, 0.3 ], [ x + sway( 2 ), foot + 0.66 * high, 0.12 + 0.6 * r ], [ x + sway( 3 ), foot + 0.33 * high, 0.1 + 0.6 * r ], [ x + sway( 4 ) + 0.1 * t, foot + 0.16, 0.2 + 0.6 * r ], [ x + sway( 5 ) + 0.3 * t, 0.5, 0.72 ], [ x + 0.5 * t, 0.06, 1.15 ], [ x + ( 0.8 + far ) * t, 0.02, 1.3 + far ] ], 5 ), [ 1.25 * r, 0.55 * r ] ) );
-		if ( k % 2 ) continue;
-		// ( thinner ones cross from one to the next and grow into them )
-		const y = foot + high * ( 0.3 + 0.5 * lot( k, 15 ) ), to = x + 0.55 + 0.4 * lot( k, 16 );
-		if ( to < - 1.5 ) strands.push( strand( 'root', curved( [ [ x, y + 0.4, 0.16 ], [ ( x + to ) / 2, y + 0.05, 0.2 ], [ to, y - 0.5, 0.16 ] ], 6 ), [ 0.05, 0.035 ] ) );
+		const dx = x - X0, to = Math.sign( dx ) * Math.min( 1, Math.abs( dx ) / 2 ), sway = ( j: number, by = 0.3 ) => by * ( lot( k, j ) - 0.5 ), hip = Math.abs( dx ) > 3 ? 0.75 : 0.5;
+		const main: Vec[] = [ [ X0 + 0.22 * to, C + R + 1.3, - wide / 2 + 0.25 ], [ X0 + 0.5 * to + 0.05 * dx, C + R + 0.45, - wide / 2 + 0.55 ], over( X0 + hip * 0.75 * dx, 0.48, 0.55 * r ), over( X0 + ( 0.4 + 0.6 * hip ) * dx, 0.92, 0.45 * r ), over( x + sway( 1 ), 1.32, 0.5 * r ), [ x + sway( 2 ), y1 - 0.35, 0.32 + 0.45 * r ], [ x + sway( 3 ), foot + 0.55 * high, 0.1 + 0.55 * r ], [ x + sway( 4 ), foot + 0.24 * high, 0.08 + 0.6 * r ], [ x + sway( 5 ) + 0.1 * to, foot - 0.02, 0.34 + 0.5 * r ], [ x + 0.35 * to + sway( 6 ), 0.32, 0.98 ], [ x + 0.8 * to + sway( 7, 0.8 ), 0.1, 1.25 + 0.5 * out ], [ x + 1.5 * to + sway( 8, 1.4 ), - 0.02, 1.3 + out ] ];
+		strands.push( swell( curved( main, 4 ), [ 1.35 * r, 1.4 * r, 1.25 * r, 1.12 * r, 1.05 * r, r, 0.92 * r, 0.95 * r, 1.1 * r, 1.05 * r, 0.65 * r, 0.32 * r ] ) );
+		// ( each lets go of one or two lesser ones on its way down, and they come back to it or go their own way at the foot )
+		for ( const e of r > 0.25 ? [ - 1, 1 ] : [ lot( k, 20 ) < 0.5 ? - 1 : 1 ] ) {
+
+			const y = foot + high * ( 0.55 + 0.35 * lot( k, 21 + e ) ), q = r * ( 0.42 + 0.2 * lot( k, 23 + e ) ), away = e * ( 0.3 + r + 0.35 * lot( k, 25 + e ) );
+			strands.push( swell( curved( [ [ x + sway( 3 ) * 0.5, y + 0.55, 0.2 + 0.5 * r ], [ x + 0.45 * away, y, 0.16 + 0.6 * q ], [ x + 0.85 * away, foot + 0.3 * high, 0.1 + 0.6 * q ], [ x + away, foot + 0.05, 0.3 + 0.5 * q ], [ x + 1.4 * away, 0.3, 0.95 ], [ x + 2.1 * away, 0.05, 1.5 + 0.8 * lot( k, 27 + e ) ], [ x + 2.9 * away, - 0.05, 2 + lot( k, 29 + e ) ] ], 4 ), [ 1.1 * q, q, 0.9 * q, q, 0.9 * q, 0.6 * q, 0.3 * q ] ) );
+
+		}
 
 	}
-	return { parts: [ { by: 'sandstone', house: together( bones( { grounds: plinth } ), body, roof, porch, steps ) }, { by: 'sandstone blocks', house: rubble } ], green: [ { on: [ 'sandstone' ], much, wild, adds: [], step: 0.28, around: 3.2, climbs: [], stranglers: [ { at: [ X0, foot + high + 1.6, - wide / 2 ], size: tree, roots } ], kinds: 'fern moss wild cover dead' } ], strands, seed: 3 };
+	// ( one goes along the ridge and down over the end of the gallery, one down behind )
+	strands.push( swell( curved( [ [ X0 - 0.2, C + R + 0.9, - wide / 2 ], [ X0 - 1.3, C + R + 0.2, - wide / 2 + 0.15 ], over( X0 - 2.9, 0.12, 0.12 ), over( X0 - 4.4, - 0.05, 0.1 ), [ - long / 2 - 0.05, C + R - 0.05, - 1.6 ], [ - long / 2 - 0.4, y1 + 0.4, - 1.3 ], [ - long / 2 - 0.3, foot + 1.2, - 1.1 ], [ - long / 2 - 0.6, 0.3, - 0.9 ], [ - long / 2 - 1.8, 0, - 0.2 ] ], 4 ), [ 0.46, 0.36, 0.27, 0.23, 0.22, 0.2, 0.18, 0.19, 0.07 ] ), swell( curved( [ [ X0 + 0.1, C + R + 1, - wide / 2 - 0.2 ], over( X0 + 0.4, - 0.5, 0.2 ), over( X0 + 0.7, - 1.2, 0.2 ), [ X0 + 0.8, foot + 1, - wide - 0.3 ], [ X0 + 1, 0, - wide - 1.2 ] ], 4 ), [ 0.5, 0.42, 0.34, 0.3, 0.2 ] ) );
+	// ( thin ones only between them, some still in the air )
+	for ( let k = 0; k < 9; k ++ ) { const x = - 6.2 + 4.6 * ( k + lot( k, 41 ) ) / 9, r = 0.022 + 0.03 * lot( k, 42 ), sway = ( j: number ) => 0.4 * ( lot( k, j ) - 0.5 ); strands.push( strand( 'root', curved( [ over( X0 + 0.55 * ( x - X0 ), 0.6, 0.02 ), over( x + sway( 43 ), 1.25, 0.02 ), [ x + sway( 44 ), y1 - 0.5, 0.2 ], [ x + sway( 45 ), foot + 0.5 * high, 0.08 ], [ x + sway( 46 ), foot + 0.1, 0.16 ], [ x + sway( 47 ), 0.35, 0.95 ], [ x + 2 * sway( 48 ), 0, 1.4 + lot( k, 49 ) ] ], 5 ), [ r, 0.7 * r ] ) ); }
+	return { climate: 'warm', parts: [ { by: 'sandstone', house: together( bones( { grounds: plinth } ), body, roof, porch, steps ) }, { by: 'sandstone blocks', house: rubble } ], green: [ { on: [ 'sandstone' ], much, wild, adds: [], step: 0.28, around: 3.2, climbs: [], stranglers: [ { at: [ X0, foot + high + 1.6, - wide / 2 ], size: tree, roots, most: 0.05 } ], kinds: 'fern moss wild cover dead' } ], strands, seed: 3 };
 
 }
 
@@ -243,6 +279,6 @@ export function gardenWalk( { long, wide, high, bay, much, wild }: GardenWalk = 
 	// ( benches that rise out of the planks )
 	for ( const x of [ - 15, - 3.5, 9, 20 ] ) { const z = mid( x ) - planks * pw / 2 - 0.35; s.floors.push( { as: 'floor', corners: box( 2.5, 0.5, [ x, z ] ), holes: [], top: top + 0.45, thick: 0.09, way: [ 1, 0, 0 ], of: 'wood bench' } ); s.walls.push( { as: 'free', of: 'pale', from: [ x + 0.95, top, z ], to: [ x + 1.2, top, z ], thick: 0.5, head: [ [ 0, 0.36 ], [ 0.25, 0.36 ] ], out: [ 0, 0, 1 ] } ); }
 	const brick = ( x: number, w: number, storeys: number, z: number, of: string ): GreenPart => ( { by: of, house: moved( blockOf( { corners: box( w, 14 ), thick: 0.4, storeys: Array.from( { length: storeys }, ( _, k ) => ( { high: k ? 3.6 : 4.4, open: [ Array.from( { length: Math.round( w / 3 ) }, ( _1, i ): Opening => ( { at: ( i + 0.5 ) * w / Math.round( w / 3 ), wide: 1.5, foot: k ? 0.8 : 0.4, head: k ? 2.9 : 3.4, across: [ 1, 1 ], up: [ 1, 1 ], as: 'casement' } ) ) ] } ) ), roof: { parapet: 0.8 } } ), [ x, 0, z ] ) } );
-	return { parts: [ { by: 'dark deck', house: s }, brick( - 17, 20, 7, - 17, 'brick a' ), brick( 5.5, 23, 5, - 17, 'pale block' ), brick( 29, 22, 9, - 17, 'brick b' ), { by: 'road', house: ground( box( 90, 60, [ 0, 6 ] ), 'road' ) } ], green: [ { on: [ 'dark deck' ], much, wild, beds, adds: [], bare: true, step: 0.32, drift: 2.6 } ] };
+	return { climate: 'mild', parts: [ { by: 'dark deck', house: s }, brick( - 17, 20, 7, - 17, 'brick a' ), brick( 5.5, 23, 5, - 17, 'pale block' ), brick( 29, 22, 9, - 17, 'brick b' ), { by: 'road', house: ground( box( 90, 60, [ 0, 6 ] ), 'road' ) } ], green: [ { on: [ 'dark deck' ], much, wild, beds, adds: [], bare: true, step: 0.32, drift: 2.6 } ] };
 
 }

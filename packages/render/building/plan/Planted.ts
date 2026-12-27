@@ -37,6 +37,8 @@ export interface Character {
 	kinds?: string;
 	/** how close one stands to the next, times what it reaches to a side ( 1.5 ) */
 	apart?: number;
+	/** the climates it lives in: words, the caller's own; all of them if none is said */
+	lives?: string;
 	/** how many different ones of it there are */
 	seeds?: number;
 	/** it keeps to what it grows on instead of standing up: a carpet on a slope */
@@ -53,6 +55,8 @@ export interface Planting {
 	wild: number;
 	seed?: number;
 	beds?: readonly Bed[];
+	/** the climate of the place: only what lives in it is planted there or comes by itself */
+	climate?: string;
 	/** how much larger than a stride a drift of one kind is, metres */
 	drift?: number;
 	/** how close all of it stands, 1 as said */
@@ -66,6 +70,9 @@ export interface Planting {
 /** 1 within, less the further out, 0 at `soft` past an end. */
 const suits = ( v: number, [ a, b ]: Reach, soft: number ): number => Math.max( 0, Math.min( 1, 1 - ( v < a ? a - v : v > b ? v - b : 0 ) / soft ) );
 const smooth = ( a: number, b: number, v: number ): number => { const t = Math.max( 0, Math.min( 1, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
+
+/** Whether a plant lives in a climate, or in one of several. */
+export const livesIn = ( { lives }: Pick<Character, 'lives'>, climate?: string ): boolean => ! climate || ! lives || climate.split( ' ' ).some( ( c ) => lives.split( ' ' ).includes( c ) );
 
 /** How well a stead suits a plant, 0 to 1. */
 export function fits( s: Stead, c: Character, wild: number, bed?: Bed ): number {
@@ -106,10 +113,13 @@ const LAYERS = [ 'tree', 'shrub', 'herb', 'cover', 'hangs' ] as const;
 /** How much of its layer the steads hold when there is as much as can be. */
 const FULL = { tree: 0.8, shrub: 0.85, herb: 0.9, cover: 1, hangs: 0.9 } as const;
 
-/** Everything that stands, covers and hangs on the steads of a building. */
-export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Character[], { much, wild, seed = 1, beds = [], drift = 1.6, close = 1, layers = {}, kept }: Planting ): PlantPut[] {
+/** Where a wall or a pavement has let a seed in: in few places, several joints side by side, most where water runs; the rest of it is shut and stays bare. */
+const opened = ( s: Stead, [ x, y, z ]: Readonly<Vec>, seed: number ): number => s.meant ? 1 : s.on === 'floor' && s.soil < 0.1 ? 0.7 * smooth( 0.02, 0.4, noise3( x / 2.4 + seed, y / 2, z / 2.4 ) + 0.5 * noise3( x / 0.6, y + seed, z / 0.6 ) ) : s.out[ 1 ] > 0.6 || s.on !== 'wall' && s.on !== 'body' ? 1 : 0.6 * smooth( 0.22, 0.6, noise3( x / 1.3 + seed, y / 2.2, z / 1.3 ) + 0.5 * noise3( x / 0.4, y / 0.5 + seed, z / 0.4 ) + 0.5 * ( s.wet - 0.55 ) );
 
-	const out: PlantPut[] = [], trunks = new Spacing( 1.2 );
+/** Everything that stands, covers and hangs on the steads of a building. */
+export function planted( { all }: Pick<Steads, 'all'>, every: readonly Character[], { much, wild, seed = 1, beds = [], climate, drift = 1.6, close = 1, layers = {}, kept }: Planting ): PlantPut[] {
+
+	const characters = every.filter( ( c ) => livesIn( c, climate ) ), out: PlantPut[] = [], trunks = new Spacing( 1.2 );
 	LAYERS.forEach( ( layer, l ) => {
 
 		const known = characters.filter( ( c ) => c.grows === layer );
@@ -145,7 +155,7 @@ export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Char
 		draws.sort( ( a, b ) => a.lot - b.lot );
 		for ( const { s, c, lot, fit, at } of draws ) {
 
-			const bed = s.bed === undefined ? undefined : beds[ s.bed ], groups = part < 1 ? smooth( - 0.12, 0.12, 0.5 * noise3( at[ 0 ] / ( 1.3 * drift ) + 41 * l, at[ 1 ] / ( 1.3 * drift ) + seed, at[ 2 ] / ( 1.3 * drift ) ) + 0.7 * ( part - 0.5 ) ) : 1, holds = fit * groups * FULL[ layer ] * ( s.meant ? 1 : Math.min( 1, 0.25 + 0.9 * s.wet ) ), late = much * holds - lot;
+			const bed = s.bed === undefined ? undefined : beds[ s.bed ], groups = part < 1 ? smooth( - 0.12, 0.12, 0.5 * noise3( at[ 0 ] / ( 1.3 * drift ) + 41 * l, at[ 1 ] / ( 1.3 * drift ) + seed, at[ 2 ] / ( 1.3 * drift ) ) + 0.7 * ( part - 0.5 ) ) : 1, holds = fit * groups * opened( s, at, seed ) * FULL[ layer ] * ( s.meant ? 1 : Math.min( 1, 0.25 + 0.9 * s.wet ) ), late = much * holds - lot;
 			if ( late <= 0 || much < ( bed?.need ?? 0 ) || bed?.hedge && wild < 0.35 && layer !== 'cover' ) continue;
 			// ( the first to come are the largest where nobody sets them out; in a bed they were all bought at one size )
 			const grown = Math.min( 1, late / 0.45 ), chance = lotAt( at, 11 + seed ), t = wild * ( 0.15 + 0.85 * grown ) * chance ** 0.7 + ( 1 - wild ) * ( 0.45 + 0.55 * chance ), roomy = Math.min( 1, ( s.soil + 0.03 ) / Math.max( 0.004, c.soil * c.sizes[ 1 ] ) ), size = Math.min( c.sizes[ 0 ] + ( c.sizes[ 1 ] - c.sizes[ 0 ] ) * t * ( s.on === 'felt' ? 1 : roomy ), Math.max( c.sizes[ 0 ], s.room / c.high ) ), keep = ( c.apart ?? 1.5 ) * c.broad * size / close;
@@ -206,7 +216,7 @@ export function clad( all: readonly Stead[], cover: readonly Crept[], c: Charact
 
 			// ( gaps where the wall is dry and at the ends, bare stems near the foot of an old one )
 			const at = along( along( s.at, across, ( lotAt( s.at, 41 + 3 * k + seed ) - 0.5 ) * s.size ), s.up, ( lotAt( s.at, 42 + 3 * k + seed ) - 0.5 ) * s.size ), bare = noise3( 0.8 * at[ 0 ] + seed, 0.8 * at[ 1 ], 0.8 * at[ 2 ] ), lot = lotAt( at, 43 );
-			if ( lot > ( 0.35 + 1.6 * old ) * ( 0.9 + 0.55 * bare ) * ( old > 0.94 ? 0.5 : 1 ) ) continue;
+			if ( lot > ( 0.08 + 2.1 * old ** 0.85 ) * ( 0.9 + 0.55 * bare ) * ( old > 0.94 ? 0.5 : 1 ) ) continue;
 			const down: Vec = Math.abs( s.out[ 1 ] ) > 0.9 ? squareTo( [ way[ 0 ] + 1e-3, 0, way[ 2 ] ], s.out ) : unit( along( [ - s.up[ 0 ], - s.up[ 1 ], - s.up[ 2 ] ], across, 1.1 * ( lotAt( at, 44 ) - 0.5 ) ) ), size = c.sizes[ 0 ] + ( c.sizes[ 1 ] - c.sizes[ 0 ] ) * Math.min( 1, 1.5 * old ) * ( 0.35 + 0.65 * lotAt( at, 45 ) );
 			// ( an old one stands off the wall in pillows )
 			out.push( { of: c.of, seed: 1 + Math.floor( lotAt( at, 46 ) * ( c.seeds ?? 3 ) ), at: along( at, s.out, Math.max( 0, old - 0.35 ) * ( 0.06 + 0.12 * wild ) * lotAt( at, 47 ) ), x: down, y: s.out, size } );

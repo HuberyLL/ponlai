@@ -90,7 +90,7 @@ export function oldHouse( { wide: w, storeys, by, front, roof, sun }: OldHouse, 
 	timber.bars.push( { as: 'tie', from: [ x, top - 0.04, 0 ], to: [ x, top - 0.08, z + 0.1 ], high: 0.08, wide: 0.12, of: 'steel' } );
 	timber.posts.push( { foot: [ x, 0.12, z ], head: [ x, 1, z ], radius: 0.34, corner: false, of: 'barrel' } );
 	if ( glass.length ) parts.push( { by: 'glass', house: together( ...glass ) } );
-	return { parts, strands, skins, green: [ { much: 1, wild: 0.3, beds } ] };
+	return { climate: 'mild', parts, strands, skins, green: [ { much: 1, wild: 0.3, beds } ] };
 
 }
 
@@ -111,7 +111,7 @@ export function futureStreet( { houses, wide, brook, much, wild }: FutureStreet 
 
 	}
 	// ---- trees before the houses, benches between them, planks over the brook
-	for ( let k = 0; k < 6; k ++ ) { const z = 5.2 - k * 7.2, e = k % 2 ? 1 : - 1, x = e * ( half - 3.6 ); beds.push( bed( 'tree pit', x - 0.7, x + 0.7, z - 1.1, z + 1.1, 0.02, 0.12, { soil: 1.4, rim: 0, kinds: k % 3 ? 'little-fig cover flower' : 'slender-tree cover fern' } ) ); things.floors.push( { as: 'floor', corners: box( 0.5, 1.9, [ x, z - 2.6 ] ), holes: [], top: 0.55, thick: 0.08, way: [ 0, 0, 1 ], of: 'wood bench' } ); for ( const q of [ - 0.65, 0.65 ] ) things.posts.push( { foot: [ x, 0.1, z - 2.6 + q ], head: [ x, 0.47, z - 2.6 + q ], radius: 0.1, wide: [ 0.2, 0.05 ], corner: false, of: 'wood' } ); }
+	for ( let k = 0; k < 6; k ++ ) { const z = 5.2 - k * 7.2, e = k % 2 ? 1 : - 1, x = e * ( half - 3.6 ); beds.push( bed( 'tree pit', x - 0.7, x + 0.7, z - 1.1, z + 1.1, 0.02, 0.12, { soil: 1.4, rim: 0, kinds: k % 3 ? 'elder cover flower' : 'slender-tree cover fern' } ) ); things.floors.push( { as: 'floor', corners: box( 0.5, 1.9, [ x, z - 2.6 ] ), holes: [], top: 0.55, thick: 0.08, way: [ 0, 0, 1 ], of: 'wood bench' } ); for ( const q of [ - 0.65, 0.65 ] ) things.posts.push( { foot: [ x, 0.1, z - 2.6 + q ], head: [ x, 0.47, z - 2.6 + q ], radius: 0.1, wide: [ 0.2, 0.05 ], corner: false, of: 'wood' } ); }
 	for ( let i = 6; i < N; i += 11 ) { const z = ( zs[ i ] + zs[ i + 1 ] ) / 2, x = run( z ); for ( let q = 0; q < 5; q ++ ) things.floors.push( { as: 'floor', corners: box( brook + 1.5, 0.23, [ x, z + ( q - 2 ) * 0.25 ] ), holes: [], top: 0.24, thick: 0.07, way: [ 1, 0, 0 ], of: 'wood plank' } ); }
 	// ---- the bridge: two bows of glued timber, a deck hung between, troughs for its breast
 	const by = LOW + 2 * STOREY, bz = - 11.5;
@@ -127,7 +127,7 @@ export function futureStreet( { houses, wide, brook, much, wild }: FutureStreet 
 	const merged = new Map<string, Skeleton[]>();
 	for ( const p of all.flatMap( ( a ) => a.parts ) ) { const has = merged.get( p.by ); if ( has ) has.push( p.house ); else merged.set( p.by, [ p.house ] ); }
 	const parts: GreenPart[] = [ ...[ ...merged ].map( ( [ by, h ] ) => ( { by, house: together( ...h ) } ) ), { by: 'timber things', house: things }, { by: 'paved', house: floor } ];
-	return { parts, strands: [ ...strands, ...all.flatMap( ( a ) => a.strands ?? [] ) ], skins: all.flatMap( ( a ) => a.skins ?? [] ), waters: [ { ring: [ ...left, ...[ ...right ].reverse() ].reverse(), top: - 0.02, deep: 0.35 } ], green: [ { much, wild, beds: [ ...beds, ...all.flatMap( ( a ) => a.green?.[ 0 ].beds ?? [] ) ], adds: [ 'wires' ], step: 0.5, around: 0, stranglers: [] } ], seed: 2, set: [ plant( 'laurel-tree', [ - 3, 0, mid - long / 2 - 9 ], 1, 1 ), plant( 'canopy-tree', [ 6, 0, mid - long / 2 - 12 ], 1.1, 2 ) ] };
+	return { climate: 'mild', parts, strands: [ ...strands, ...all.flatMap( ( a ) => a.strands ?? [] ) ], skins: all.flatMap( ( a ) => a.skins ?? [] ), waters: [ { ring: [ ...left, ...[ ...right ].reverse() ].reverse(), top: - 0.02, deep: 0.35 } ], green: [ { much, wild, beds: [ ...beds, ...all.flatMap( ( a ) => a.green?.[ 0 ].beds ?? [] ) ], adds: [ 'wires' ], step: 0.5, around: 0, stranglers: [] } ], seed: 2, set: [ plant( 'slender-tree', [ - 3, 0, mid - long / 2 - 9 ], 2, 1 ), plant( 'slender-tree', [ 4.5, 0, mid - long / 2 - 12 ], 2.3, 2, 2 ), plant( 'tiered-pine', [ 0.5, 0, mid - long / 2 - 17 ], 1.5, 3 ) ] };
 
 }
 
@@ -188,6 +188,6 @@ export function grownDwelling( { trees, ring: R, room: [ rr, floor, high ], cap:
 	const plot = box( 5, 0.95, [ 6.2, 9.4 ] );
 	for ( const dz of [ 0, 1.5, 3 ] ) beds.push( { of: 'bed withy', ring: plot.map( ( [ x, z ] ): Corner => [ x, z - dz ] ), foot: 0, high: 0.36, soil: 0.45, rim: 0.05, kinds: 'food' } );
 	const free = ( x: number, z: number ) => Math.abs( x - 0.2 ) > 0.75 || z < 0;
-	return { parts: [ { by: 'wood', house: s }, { by: 'garden', house: earth } ], strands, skins, set, waters: [ { ring: pool, top: - 0.06, deep: 0.5 } ], seed: 4, green: [ { on: [ 'wood' ], much, wild, beds, adds: [], bare: true }, { on: [ 'garden' ], much, wild, adds: [], around: 0, step: 0.5, drift: 2.6, climbs: [], stranglers: [], kinds: 'young-turf soft-grass', only: ( [ x, , z ] ) => { const r = Math.hypot( x, z ); return r > R + 1.6 && r < 16 && free( x, z ) && within( { corners: pool, holes: [] }, x, z ) < - 0.7 && ! ( x > 3.4 && x < 9 && z > 5.6 && z < 10.2 ); } }, { on: [ 'garden' ], much, wild, adds: [], around: 0, step: 0.5, drift: 2.2, climbs: [], stranglers: [], seed: 5, kinds: 'fern flower strap fan-palm round-leaf', only: ( [ x, , z ] ) => { const r = Math.hypot( x, z ), o = within( { corners: pool, holes: [] }, x, z ); return free( x, z ) && ( r > R + 0.6 && r < R + 1.6 || o < - 0.02 && o > - 0.7 ) && ! ( x > 3 && z > - 2 && r < R + 2 ); } } ] };
+	return { climate: 'mild', parts: [ { by: 'wood', house: s }, { by: 'garden', house: earth } ], strands, skins, set, waters: [ { ring: pool, top: - 0.06, deep: 0.5 } ], seed: 4, green: [ { on: [ 'wood' ], much, wild, beds, adds: [], bare: true }, { on: [ 'garden' ], much, wild, adds: [], around: 0, step: 0.5, drift: 2.6, climbs: [], stranglers: [], kinds: 'young-turf soft-grass', only: ( [ x, , z ] ) => { const r = Math.hypot( x, z ); return r > R + 1.6 && r < 16 && free( x, z ) && within( { corners: pool, holes: [] }, x, z ) < - 0.7 && ! ( x > 3.4 && x < 9 && z > 5.6 && z < 10.2 ); } }, { on: [ 'garden' ], much, wild, adds: [], around: 0, step: 0.5, drift: 2.2, climbs: [], stranglers: [], seed: 5, kinds: 'fern flower round-leaf small-leaf-shrub meadow plume-grass violet-grass cliff-shrub', likes: { 'small-leaf-shrub': 1.6, 'wall-flower': 2, 'shield-fern': 2, 'plume-grass': 0.5 }, only: ( [ x, , z ] ) => { const r = Math.hypot( x, z ), o = within( { corners: pool, holes: [] }, x, z ); return free( x, z ) && ( r > R + 0.6 && r < R + 1.6 || o < - 0.02 && o > - 0.7 ) && ! ( x > 3 && z > - 2 && r < R + 2 ); } } ] };
 
 }

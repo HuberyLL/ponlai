@@ -57,7 +57,7 @@ export { type Cord, type Held, type Hung, awning, curtain, edgeOf, offCloth, onC
 export { moved } from './building/plan/Moved.ts';
 export { gabled, porch } from './building/plan/Porches.ts';
 export { type Member, type Order, ORDERS, colonnade, contracted, entablature, farOf, highOf, mouldingLine, raked, rotunda, sizesOf, swelling } from './building/plan/Orders.ts';
-export { type Character, type PlantPut, type Planting, clad, fits, planted } from './building/plan/Planted.ts';
+export { type Character, type PlantPut, type Planting, clad, fits, livesIn, planted } from './building/plan/Planted.ts';
 export { type CreepPlan, type Crept, type Strand, clinging, crept, nearest, rooted } from './building/plan/Crept.ts';
 export { type Bed, type Stead, type SteadFace, type SteadPlan, type Steads, lotAt, oblongFace, steadsOf } from './building/plan/Steads.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
@@ -69,6 +69,7 @@ export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';
+export { type Limb, growMolten } from './building/Molten.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
 export { type LaidRope, layRope } from './building/Rope.ts';
 export { type Laid, type Sheet as ThinSheet, growSheet } from './building/Sheet.ts';

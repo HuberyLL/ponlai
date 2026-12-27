@@ -2,6 +2,7 @@
 // on them, and what no skeleton has a word for: bows of bamboo and ribs of a steel tree, roots and stems, still water.
 import { Aging, type Bed, type Corner, type Decay, type PlantPut, type Skeleton, type SteadFace, type Strand, type Vec, moved, together } from '../../../render/building.ts';
 import { type Green, type Greenery, greenOn } from './Planting.ts';
+import type { Climate } from './Plants.ts';
 
 export interface GreenPart { by: string; house: Skeleton; decay?: Decay }
 /** One planting: on which of the parts ( all, if not said ); the light is that of the whole place. */
@@ -18,19 +19,19 @@ export interface Eye { row: number; place: number; high: number; wide: number }
 export const inEye = ( e: Eye, i: number, k: number, places: number, closed: boolean ): number => { let d = k - e.place; if ( closed ) d -= places * Math.round( d / places ); return 1 - Math.hypot( ( i - e.row ) / e.high, d / e.wide ); };
 /** A skin with round openings, and the panes that close them. */
 export const eyed = ( of: string, thick: number, net: Vec[][], eyes: readonly Eye[], glass = false ): Spread => { const n = net[ 0 ].length - 1; return { of, thick, net, eyes, but: ( i, k ) => glass !== eyes.some( ( e ) => inEye( e, i + 0.5, k + 0.5, n, true ) > 0 ) }; };
-export interface GreenPlace { parts: GreenPart[]; green?: PartGreen[]; strands?: Strand[]; skins?: Spread[]; waters?: Water[]; nets?: Netted[]; /** what was planted there one by one, with its name */ set?: PlantPut[]; seed?: number }
+export interface GreenPlace { parts: GreenPart[]; green?: PartGreen[]; strands?: Strand[]; skins?: Spread[]; waters?: Water[]; nets?: Netted[]; /** what was planted there one by one, with its name */ set?: PlantPut[]; seed?: number; /** where in the world it stands ( Plants.ts ) */ climate?: Climate }
 
 /** The lots a part of a place draws, so that its ruin and what grows on it know the same stones to have gone. */
 export const agedBy = ( { seed = 1 }: Pick<GreenPlace, 'seed'>, k: number ): number => seed + 101 * k;
 /** All that grows in a place, one planting after another. */
-export function greeneryOf( { parts, green = [], set = [], seed = 1 }: GreenPlace ): Greenery {
+export function greeneryOf( { parts, green = [], set = [], seed = 1, climate }: GreenPlace ): Greenery {
 
 	const out: Greenery = { plants: [ ...set ], beds: [], wires: [], strands: [], steads: [] };
 	green.forEach( ( g, i ) => {
 
 		const own = parts.filter( ( p ) => ! g.on || g.on.includes( p.by ) ), k = parts.findIndex( ( p ) => p === own[ 0 ] ), old = own.length === 1 && own[ 0 ].decay ? new Aging( own[ 0 ].house, own[ 0 ].decay, agedBy( { seed }, k ) ) : undefined;
 		// ( what is not asked for plants still stands in the light of what is )
-		const mine = together( ...own.map( ( p ) => p.house ) ), rest = parts.filter( ( p ) => ! own.includes( p ) ).map( ( p ) => p.house ), one = greenOn( mine, { ...g, seed: ( g.seed ?? seed ) + 13 * i }, old, rest );
+		const mine = together( ...own.map( ( p ) => p.house ) ), rest = parts.filter( ( p ) => ! own.includes( p ) ).map( ( p ) => p.house ), one = greenOn( mine, { climate, ...g, seed: ( g.seed ?? seed ) + 13 * i }, old, rest );
 		for ( const key of [ 'plants', 'beds', 'wires', 'strands', 'steads' ] as const ) for ( const v of one[ key ] ) ( out[ key ] as unknown[] ).push( v );
 
 	} );
@@ -39,11 +40,11 @@ export function greeneryOf( { parts, green = [], set = [], seed = 1 }: GreenPlac
 }
 
 /** The same place elsewhere, turned about the upright and then moved ( Moved.ts ). */
-export function placeMoved( { parts, green, strands, skins, waters, nets, set, seed }: GreenPlace, by: Readonly<Vec>, turn = 0 ): GreenPlace {
+export function placeMoved( { parts, green, strands, skins, waters, nets, set, seed, climate }: GreenPlace, by: Readonly<Vec>, turn = 0 ): GreenPlace {
 
 	const c = Math.cos( turn ), d = Math.sin( turn ), way = ( [ x, y, z ]: Readonly<Vec> ): Vec => [ x * c + z * d, y, z * c - x * d ], to = ( v: Readonly<Vec> ): Vec => { const [ x, y, z ] = way( v ); return [ x + by[ 0 ], y + by[ 1 ], z + by[ 2 ] ]; }, corner = ( [ x, z ]: Corner ): Corner => [ x * c + z * d + by[ 0 ], z * c - x * d + by[ 2 ] ], face = ( f: SteadFace ): SteadFace => ( { ...f, at: to( f.at ), along: way( f.along ), up: way( f.up ), out: way( f.out ) } );
 	return {
-		seed, parts: parts.map( ( p ) => ( { ...p, house: moved( p.house, by, turn ) } ) ), strands: strands?.map( ( s ) => ( { ...s, line: s.line.map( to ), out: s.out.map( way ) } ) ), skins: skins?.map( ( s ) => ( { ...s, net: s.net.map( ( r ) => r.map( to ) ) } ) ), waters: waters?.map( ( w ) => ( { ...w, ring: w.ring.map( corner ), top: w.top + by[ 1 ] } ) ), nets: nets?.map( ( n ) => ( { ...n, face: face( n.face ) } ) ), set: set?.map( ( p ) => ( { ...p, at: to( p.at ), x: way( p.x ), y: way( p.y ) } ) ),
+		seed, climate, parts: parts.map( ( p ) => ( { ...p, house: moved( p.house, by, turn ) } ) ), strands: strands?.map( ( s ) => ( { ...s, line: s.line.map( to ), out: s.out.map( way ) } ) ), skins: skins?.map( ( s ) => ( { ...s, net: s.net.map( ( r ) => r.map( to ) ) } ) ), waters: waters?.map( ( w ) => ( { ...w, ring: w.ring.map( corner ), top: w.top + by[ 1 ] } ) ), nets: nets?.map( ( n ) => ( { ...n, face: face( n.face ) } ) ), set: set?.map( ( p ) => ( { ...p, at: to( p.at ), x: way( p.x ), y: way( p.y ) } ) ),
 		green: green?.map( ( g ) => ( { ...g, beds: g.beds?.map( ( b ) => ( { ...b, ring: b.ring.map( corner ), holes: b.holes?.map( ( h ) => h.map( corner ) ), foot: b.foot + by[ 1 ] } ) ), more: g.more?.map( face ), climbs: g.climbs?.map( to ), stranglers: g.stranglers?.map( ( s ) => ( { ...s, at: to( s.at ) } ) ), base: ( g.base ?? 0 ) + by[ 1 ] } ) ),
 	};
 

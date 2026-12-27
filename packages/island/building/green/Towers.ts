@@ -26,8 +26,9 @@ export function forestTower( { plan: [ w, d ], storeys, high, deep, trough: [ td
 		const s = sideOf( corners, i ), top = hall + ( k - 1 ) * high, turn = ( k + i ) % 3, half = s.long / 2, runs = turn === 0 ? [ [ - deep, half * 0.8 ], [ half * 1.3, s.long ] ] : turn === 1 ? [ [ half * 0.35, half * 1.5 ] ] : [ [ 0, half * 0.62 ], [ half * 1.05, s.long + deep ] ];
 		for ( const [ a, b ] of runs ) {
 
+			// ( where two of them share a corner of the house one lies a hair lower: they would fight for the same place )
 			const a0 = a + 0.6 * lot( k, i, 1 ), a1 = b - 0.6 * lot( k, i, 2 );
-			out.push( balconyOn( s, { at: ( a0 + a1 ) / 2, wide: a1 - a0, deep, top, thick: 0.28, of: 'white balcony' } ) );
+			out.push( balconyOn( s, { at: ( a0 + a1 ) / 2, wide: a1 - a0, deep, top: top - 0.008 * ( i % 2 ), thick: 0.28, of: 'white balcony' } ) );
 			// ( along the front troughs as deep as a tree needs, low ones for shrubs at the ends, a railing between )
 			const n = Math.max( 2, Math.round( ( a1 - a0 ) / 3.2 ) ), each = ( a1 - a0 ) / n;
 			for ( let j = 0; j < n; j ++ ) if ( lot( j, k, i + 7 ) < 0.84 ) beds.push( sided( s, a0 + j * each, a0 + ( j + 1 ) * each, deep - td, deep, top, th, { kinds: j % 2 ? 'tree shrub hangs' : 'shrub herb hangs cover slim', rim: 0.1 } ) ); else out.push( bones( { rails: [ { as: 'rail', line: [ s.put( a0 + j * each, deep - 0.08, top ), s.put( a0 + ( j + 1 ) * each, deep - 0.08, top ) ], high: 1.1, of: 'glass' } ] } ) );
@@ -38,7 +39,7 @@ export function forestTower( { plan: [ w, d ], storeys, high, deep, trough: [ td
 	} );
 	const roof = hall + ( storeys - 1 ) * high;
 	beds.push( bed( 'roof bed concrete', - w / 2 + 1.4, w / 2 - 1.4, d / 2 - 3.6, d / 2 - 1.2, roof, 0.9, { kinds: 'tree shrub herb' } ), bed( 'roof bed concrete', - w / 2 + 1.4, w / 2 - 1.4, - d / 2 + 1.2, - d / 2 + 3.6, roof, 0.9, { kinds: 'tree shrub herb' } ) );
-	return { parts: [ { by: 'dark tower', house: together( ...out ) } ], green: [ { much, wild, beds, adds: [], bare: true, step: 0.55, close: 1.1 } ] };
+	return { climate: 'mild', parts: [ { by: 'dark tower', house: together( ...out ) } ], green: [ { much, wild, beds, adds: [], bare: true, step: 0.55, close: 1.1 } ] };
 
 }
 
@@ -88,7 +89,7 @@ export function layeredHotel( { long, deep, under, layer, banks, storeys, wings:
 	// ---- along the street a bank of shrubs between the columns and the kerb
 	const walk = bones( { floors: [ { as: 'floor', corners: box( long + 24, 40, [ 0, 6 ] ), holes: [], top: 0, thick: 0.2, way: [ 1, 0, 0 ], of: 'pale' } ] } );
 	for ( let i = 0; i < 12; i ++ ) if ( i !== 7 ) beds.push( bed( 'kerb bed', side + 1 + i * ( long - 2 ) / 12, side + 1 + ( i + 1 ) * ( long - 2 ) / 12, deep / 2 - 0.6, deep / 2 + 2.4, 0, 0.3, { soil: 1, over: [], kinds: 'lush fern strap cover umbrella-leaf shimmer-leaf' } ) );
-	return { parts: [ { by: 'layered', house: together( base, legs ) }, { by: 'glass wings', house: tall }, { by: 'pale street', house: walk } ], green: [ { on: [ 'layered', 'glass wings' ], much, wild, beds, adds: [], bare: true, step: 0.6, likes: { 'feather-palm': 3, 'umbrella-leaf': 2 } } ], waters: [] };
+	return { climate: 'warm', parts: [ { by: 'layered', house: together( base, legs ) }, { by: 'glass wings', house: tall }, { by: 'pale street', house: walk } ], green: [ { on: [ 'layered', 'glass wings' ], much, wild, beds, adds: [], bare: true, step: 0.6, likes: { 'feather-palm': 3, 'umbrella-leaf': 2 } } ], waters: [] };
 
 }
 
@@ -114,7 +115,7 @@ export function stepGarden( { long, steps, high, go, top, path, much, wild }: St
 	}
 	for ( let k = 0; k < steps - 1; k ++ ) { const front = deep / 2 - k * go, y = k * high, e = k % 2 ? 1 : - 1, x = e * ( long / 2 - 5.4 - 1.4 * Math.max( 0, k - 9 ) ); out.push( bones( { flights: [ { from: [ x, y, front + 0.9 ], to: [ x + e * 0.01, y + high, front - 0.6 - high * 0.5 ], wide: 1.5, count: 24, open: false, of: 'white stair' } ] } ) ); }
 	const y = steps * high, crown = blockOf( { corners: [ [ - long / 2 + 9, - deep / 2 + top - 1 ], [ long / 2 - 9, - deep / 2 + top - 1 ], [ long / 2 - 9, back + 1 ], [ - long / 2 + 9, back + 1 ] ], foot: y, thick: 0.3, ground: false, storeys: [ { high: 4, open: [ rowOf( long - 18, 4.2, 0.9, 0.1, 3.4, 'glass' ) ] } ], roof: { parapet: 0.8 } } );
-	return { parts: [ { by: 'white steps', house: together( ...out, crown ) } ], green: [ { much, wild, beds, adds: [], bare: true, step: 0.6, drift: 5, close: 1.45, likes: { 'little-fig': 2 } } ] };
+	return { climate: 'mild', parts: [ { by: 'white steps', house: together( ...out, crown ) } ], green: [ { much, wild, beds, adds: [], bare: true, step: 0.6, drift: 5, close: 1.45, likes: { 'slender-tree': 0.7 } } ] };
 
 }
 
@@ -145,7 +146,7 @@ export function columnHill( { bay, across, deep, high, heights, bowl: [ br, bh ]
 		beds.push( { of: 'bowl bed', ring: Array.from( { length: 14 }, ( _, k ): Corner => [ x + ( r - 0.05 ) * Math.cos( - k / 14 * 6.2832 ), z + ( r - 0.05 ) * Math.sin( - k / 14 * 6.2832 ) ] ), foot: top - 0.5, high: 0.52, soil: 1.4, rim: 0.05, kinds: ( i + j ) % 3 ? 'tree shrub hangs' : 'tree shrub herb hangs' } );
 
 	}
-	return { parts: [ { by: 'pale frame', house: frame }, { by: 'curtain', house: glass } ], strands, green: [ { on: [ 'pale frame' ], much, wild, beds, adds: [], bare: true, step: 0.55 } ] };
+	return { climate: 'mild', parts: [ { by: 'pale frame', house: frame }, { by: 'curtain', house: glass } ], strands, green: [ { on: [ 'pale frame' ], much, wild, beds, adds: [], bare: true, step: 0.55 } ] };
 
 }
 
@@ -194,7 +195,7 @@ export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { sto
 	for ( let i = 0; i < 6; i ++ ) { const x = - 19 + i * 7.3, dome = strand( i % 2 ? 'glazed blue' : 'glazed red', [ 0, 0.4, 0.7, 1.1, 1.7, 2.2, 2.6, 3 ].map( ( h ): Vec => [ x, h, 7.4 ] ), 0.3 ); dome.radius = [ 0.34, 0.3, 0.44, 0.44, 0.3, 0.26, 0.4, 0.42 ]; strands.push( dome ); }
 	sets.push( bones( { floors: [ { as: 'floor', corners: box( 60, 16, [ 0, 14 ] ), holes: [], top: 0, thick: 0.2, way: [ 1, 0, 0 ], of: 'paved' } ] } ) );
 	beds.push( bed( 'kerb bed', - 17, - 12, 8.6, 10.4, 0, 0.35, { soil: 1, kinds: 'tree shrub cover' } ), bed( 'kerb bed', - 1, 4.4, 8.8, 10.8, 0, 0.35, { soil: 1, kinds: 'tree herb cover' } ) );
-	return { parts: [ ...parts, { by: 'pale street', house: together( ...sets ) } ], strands, green: [ { on: [ 'coloured flats' ], much, wild, beds, adds: [], bare: true, step: 0.5 } ] };
+	return { climate: 'mild', parts: [ ...parts, { by: 'pale street', house: together( ...sets ) } ], strands, green: [ { on: [ 'coloured flats' ], much, wild, beds, adds: [], bare: true, step: 0.5 } ] };
 
 }
 
@@ -208,6 +209,7 @@ export function meadowWall( { wide, high, deep, much, wild }: MeadowWall = { wid
 	const bw = 24, x = - 9.6, brick = bones( walledIn( box( bw, 18, [ x, - 8 ] ), 3.6, 9.4, 0.5, { of: 'brick', open: [ Array.from( { length: 5 }, ( _, i ): Opening => ( { at: 2.6 + i * 4.7, wide: 1.8, foot: 2, head: 6.6, across: [ 1 ], up: [ 1 ], as: 'panel', of: 'brick blind' } ) ) ] } ) ), iron = together( walledIn( box( bw, 18, [ x, - 8 ] ), 13, 4.6, 0.3, { of: 'rust' } ), walledIn( box( bw * 0.62, 18, [ x + bw * 0.19, - 8 ] ), 17.6, 3.6, 0.3, { of: 'rust' } ), walledIn( box( bw * 0.28, 18, [ x - bw * 0.36, - 8 ] ), 17.6, 1.5, 0.3, { of: 'rust' } ), bones( { floors: [ { as: 'floor', corners: box( bw - 0.4, 17.6, [ x, - 8 ] ), holes: [], top: 3.9, thick: 0.3, way: [ 1, 0, 0 ], of: 'steel' }, { as: 'roof', corners: box( bw - 0.4, 17.6, [ x, - 8 ] ), holes: [], top: 17.6, thick: 0.3, way: [ 1, 0, 0 ], of: 'rust' } ] } ) ), core = walledIn( box( 7, 9, [ x - 1, - 10 ] ), 0, 3.6, 0.3, { of: 'dark' } );
 	const plaza = bones( { floors: [ { as: 'floor', corners: box( 64, 26, [ 0, 13 ] ), holes: [], top: 0.02, thick: 0.2, way: [ 1, 0, 0 ], of: 'plaza' } ] } );
 	const felt = oblongFace( [ 14 - wide / 2, 0.25, 0.14 ], [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0.05, wide - 0.05, 0, high - 0.2 ], { on: 'felt', of: 'felt', soil: 0.03, wet: 0.75, meant: true, step: 0.32 } );
-	return { parts: [ { by: 'white blind', house }, { by: 'brick', house: brick }, { by: 'rust', house: iron }, { by: 'dark', house: core }, { by: 'plaza', house: plaza } ], nets: [ { face: felt, of: 'felt' } ], waters: [ { ring: box( wide, 1.1, [ 14, 0.75 ] ), top: 0.12, deep: 0.3 } ], green: [ { on: [ 'white blind' ], much, wild, more: [ felt ], adds: [], bare: true, drift: 2.4, close: 1.45, noon: [ - 0.5, 0.75, - 0.35 ], layers: { shrub: 0.55 }, likes: { 'magenta-flower': 0.6, 'great-leaf': 0, 'whip-head': 0.6, 'young-turf': 0.7, 'violet-rosette': 0.5, 'violet-grass': 0.6, zhuyu: 0.6, 'beach-strap': 0.7, weeds: 0.3, litter: 0, 'soft-grass': 1.5, 'plume-grass': 0.6, 'sword-fern': 2 } } ] };
+	// ( a wet cloth on a south wall in a warm town: more lives there than in the street below )
+	return { climate: 'mild warm', parts: [ { by: 'white blind', house }, { by: 'brick', house: brick }, { by: 'rust', house: iron }, { by: 'dark', house: core }, { by: 'plaza', house: plaza } ], nets: [ { face: felt, of: 'felt' } ], waters: [ { ring: box( wide, 1.1, [ 14, 0.75 ] ), top: 0.12, deep: 0.3 } ], green: [ { on: [ 'white blind' ], much, wild, more: [ felt ], adds: [], bare: true, drift: 2.4, close: 1.45, noon: [ - 0.5, 0.75, - 0.35 ], layers: { shrub: 0.55 }, likes: { 'magenta-flower': 0.6, 'great-leaf': 0, 'whip-head': 0.6, 'young-turf': 0.7, 'violet-rosette': 0.5, 'violet-grass': 0.6, zhuyu: 0.6, 'beach-strap': 0.7, weeds: 0.3, litter: 0, 'soft-grass': 1.5, 'plume-grass': 0.6, 'sword-fern': 2 } } ] };
 
 }
