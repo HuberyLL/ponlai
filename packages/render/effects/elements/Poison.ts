@@ -68,19 +68,19 @@ export interface Brewed {
 }
 
 export const poison = element<Brewed>( 'poison', {
-	many: 76, thick: 1.4, sinks: 0.09, rolls: 12, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.3, parts: 1, among: 1, tears: 0.06, glow: 0.016, smoulders: 0.0004, fine: 0.4, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
-	sheen: 0.4, bubbles: 8, drops: 5, blisters: 0.07,
-	broad: 0.045, lifts: 0.12, runs: 0.1, long: 1, lives: 2.2, clings: 3, curls: 0.4, frays: 0.5,
-	hot: nightly( [ 0.5, 0.95, 0.05 ] ), cool: nightly( [ 0.3, 0.03, 0.42 ] ), gives: 0.0004,
+	many: 140, thick: 1.4, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, parts: 1, among: 1, tears: 0.06, glow: 0.024, smoulders: 0.0004, fine: 0.4, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
+	sheen: 0.9, bubbles: 8, drops: 5, blisters: 0.07,
+	broad: 0.05, lifts: 0.12, runs: 0.1, long: 1, lives: 2.2, clings: 3, curls: 0.4, frays: 0.5,
+	hot: nightly( [ 0.5, 0.95, 0.05 ] ), cool: nightly( [ 0.3, 0.03, 0.42 ] ), gives: 0.00012,
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const poisonOn: Fits<typeof poison> = {
-	stream: [ { what: { many: 700, broad: 0.075, lifts: 0.14, sinks: 0.2, veils: 0.25, lives: 1.8, hearts: 0.12, bubbles: 24, drops: 6 } } ],
-	person: [ { what: { many: 560, broad: 0.042, runs: 0.3, lifts: 0.05, sinks: 0.17, pools: 0.14, hearts: 0, among: 0.12, bubbles: 24, drops: 6 } } ],
+	stream: [ { what: { many: 730, broad: 0.095, lifts: 0.14, sinks: 0.2, veils: 0.2, lives: 1.8, hearts: 0.2, bubbles: 24, drops: 6 } } ],
+	person: [ { what: { many: 640, broad: 0.045, runs: 0.3, lifts: 0.05, sinks: 0.17, pools: 0.22, hearts: 0, among: 0.12, bubbles: 24, drops: 6 } } ],
 	ring: [ { what: { many: 420, hearts: 0.1 } } ],
 	blade: [ { what: { many: 260, broad: 0.028, hearts: 0.1 } } ],
-	wave: [ { what: { many: 700, broad: 0.09, pools: 0.85, rides: 1, hearts: 0, long: 0.4, lives: 1.2 } } ],
+	wave: [ { what: { many: 700, broad: 0.14, glow: 0.12, pools: 0.85, rides: 1, hearts: 0, long: 0.4, lives: 1.2 } } ],
 	phoenix: [ { what: { many: 500, hearts: 0 } }, { what: { many: 180 } }, { what: { many: 320 } } ],
 };
 
@@ -119,7 +119,7 @@ export class Poison implements Drawer {
 
 		const { kit } = lent, { STORAGE, COPY_DST, INDEX } = BUFFER;
 		this.now = kit.uniform( 'now, for ink', new Float32Array( 4 ) );
-		this.toward = kit.uniform( 'toward the sun, for ink', new Float32Array( 4 ) );
+		this.toward = kit.uniform( 'toward the sun, and the second, for ink', new Float32Array( 4 ) );
 		this.box = kit.uniform( 'round ink', new Float32Array( 4 ) );
 		this.takes = kit.uniform( 'what ink takes', new Float32Array( 4 ) );
 		this.airy = kit.uniform( 'which frame, for ink', new Uint32Array( 4 ) );
@@ -187,7 +187,7 @@ export class Poison implements Drawer {
 		const { there } = this;
 		if ( there.length === 0 || this.count === 0 ) return;
 		queue.writeBuffer( now, 0, Float32Array.of( time, this.count, drift[ 0 ], drift[ 2 ] ) );
-		queue.writeBuffer( toward, 0, Float32Array.of( ...light.toward, 0 ) );
+		queue.writeBuffer( toward, 0, Float32Array.of( ...light.toward, time ) );
 		queue.writeBuffer( box, 0, this.around( there ) );
 		const bindings = { ...told(), ...light.ground, now, brews, sheets, corners, skins, box, summed, toward, shade, asked: this.asked.all }, groups = this.count * CORNERS / 64;
 		kit.submit( 'no ink', ( encoder ) => encoder.clearBuffer( summed ) );

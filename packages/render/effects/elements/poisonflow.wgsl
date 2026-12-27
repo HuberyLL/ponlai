@@ -17,6 +17,8 @@ const DOWN = vec3f( 0, - 1, 0 );
 /** How long what is let go still goes the way it was let go, and how long until it sinks as fast as it will, seconds. */
 const STOPS = 0.3;
 const FALLS = 0.45;
+/** How long a ring goes on turning: it grows as it goes, and what is in it is slower and slower. */
+const TURNS_FOR = 1.2;
 /** How wide a finger is where it is let go, over how wide its head becomes. */
 const FOOT = 0.4;
 
@@ -28,8 +30,8 @@ fn anyWay( lot: vec2f ) -> vec3f {
 
 }
 
-/** What carries one sheet: how it is let go and how it sinks; the way its head goes on the whole, and two ways square to that; how fast that turns, and how wide it is; the eddies round it; and what tells its smaller heads apart. */
-struct Carried { out: vec3f, sinks: vec3f, axis: vec3f, u: vec3f, v: vec3f, turns: f32, wide: f32, eddy: f32, stirs: f32, frays: f32, parts: f32, lots: vec3f }
+/** What carries one sheet: how it is let go and how it sinks; the way its head goes on the whole, and two ways square to that; how fast that turns, and how wide it is; the eddies round it; what tells its smaller heads apart; and how far it lies on a top. */
+struct Carried { tops: f32, out: vec3f, sinks: vec3f, axis: vec3f, u: vec3f, v: vec3f, turns: f32, wide: f32, eddy: f32, stirs: f32, frays: f32, parts: f32, lots: vec3f }
 /** So many smaller heads a cap comes apart into, and when that begins, seconds. */
 const HEADS = 3u;
 const PARTS_AT = 0.6;
@@ -53,7 +55,7 @@ fn carriedAt( c: Carried, y: vec3f, t: f32, led: f32 ) -> vec3f {
 	let head = wayOf( c, since );
 	let wide = c.wide * ( 1 + 0.35 * since );
 	let x = y - head;
-	let turns = c.turns * min( since / 0.2, 1 ) * exp( - since / 3 );
+	let turns = c.turns * min( since / 0.2, 1 ) * exp( - since / TURNS_FOR );
 	// (what is in the head goes with it, what is still behind goes as it did when it left)
 	var by = mix( paceOf( c, t ), paceOf( c, since ), exp( - dot( x, x ) / ( wide * wide ) ) ) + turns * ringAt( x, c.axis, wide );
 	let on = c.parts * smoothstep( 0.0, 0.7, since - PARTS_AT );
@@ -71,6 +73,9 @@ fn carriedAt( c: Carried, y: vec3f, t: f32, led: f32 ) -> vec3f {
 	return by;
 
 }
+
+/** On a top nothing rolls up higher than it lies: it would stand there as petals do. */
+fn heldAt( c: Carried, by: vec3f ) -> vec3f { return vec3f( by.x, by.y - 0.8 * c.tops * max( by.y, 0 ), by.z ); }
 
 /** And how the eddies carry it, at a place in the shape's own room and a second. */
 fn stirredAt( c: Carried, q: vec3f, second: f32 ) -> vec3f {
@@ -115,12 +120,13 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 		let wide = 0.5 * b.blisters * mix( 0.35, 1, l.x * l.x );
 		let bursts = smoothstep( 0.94, 1.0, part );
-		let r = wide * ( 1 - exp( - 3.5 * part ) ) * ( 1 + 0.25 * bursts );
+		// (filled at an even rate; and when it bursts its wall draws back from the top)
+		let r = wide * pow( part, 0.45 ) * ( 1 + 0.12 * bursts );
 		let tip = PI * f32( j ) / f32( ALONG - 1 );
 		let up = normalize( p.off + vec3f( 0, 0.15, 0 ) );
 		let side = cross( p.along, p.off );
-		let at = p.at + p.off * ( e.broad * ( 0.7 + 0.9 * l.y ) + 0.6 * r );
-		return Corner( at + ( up * cos( tip ) + ( side * cos( round ) + cross( up, side ) * sin( round ) ) * sin( tip ) ) * r, there * ( 1 - bursts ) * mix( 0.9, 0.4, part ) * step( 1e-4, r ) );
+		let at = p.at + p.off * ( e.broad * ( 0.4 + 0.6 * l.y ) + 0.6 * r );
+		return Corner( at + ( up * cos( tip ) + ( side * cos( round ) + cross( up, side ) * sin( round ) ) * sin( tip ) ) * r, there * 0.12 * ( 1 - 0.7 * bursts ) * smoothstep( PI * bursts - 0.3, PI * bursts, tip + 1e-3 ) * step( 1e-4, r ) );
 
 	}
 	let r = 0.4 * b.blisters * mix( 0.35, 1, l.x * l.x ) * smoothstep( 0.0, 0.25, part );
@@ -136,7 +142,7 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 		// its thread: thick where it leaves, thinnest above the drop, and drawn back up when it has torn
 		let x = f32( j ) / f32( THREAD - 1 ) * mix( 1, 0.12, torn );
-		let thin = r * ( 0.9 * exp( - 7 * x ) + 0.35 * exp( - 2.6 * hangs / ( tears * period ) ) * ( 1 - torn ) );
+		let thin = r * ( 0.9 * exp( - 7 * x ) + 0.18 * exp( - 2.6 * hangs / ( tears * period ) ) * ( 1 - torn ) );
 		return Corner( p.at - vec3f( 0, 0.3 * e.broad + ( long - 0.8 * r ) * x, 0 ) + vec3f( cos( round ), 0, sin( round ) ) * thin, 3 * fades * ( 1 - smoothstep( 0.1, 0.25, falls ) ) );
 
 	}
@@ -175,7 +181,8 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 		// Each is somewhere in its turn at any time, so at the first moment most would have to have begun before that. Those begin
 		// at once instead, and are over the sooner, in time for their next turn.
-		begins = 0.7 * chances( vec3u( own.own, 22, e.seed ), 0 ).x;
+		let when = chances( vec3u( own.own, 22, e.seed ), 0 ).x;
+		begins = 1.3 * when * when;
 		let left = clamp( ( 1 - first.x ) - begins / period, 0.05, 1 );
 		long *= left;
 		life *= left;
@@ -187,12 +194,14 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	let m = chances( who, 2 );
 	let n = chances( who, 3 );
 	let o = chances( who, 4 );
+	let g = chances( who, 5 );
 	let pools = o.x < b.pools;
 	let heart = ! pools && o.z < b.hearts;
 	let open = ! pools && ! heart && n.x < b.veils;
 	let line_ = min( u32( a.x * f32( f.lines ) ), f.lines - 1 );
 	let copy = min( u32( a.z * f32( f.copies ) ), f.copies - 1 );
-	var wide = e.broad * mix( 0.45, 1.2, pow( l.z, 1.5 ) ) * select( select( 1.0, 1.5, heart ), 1.6, pools );
+	// (a few are large and most are small, five times from one end to the other: small ones hang under large ones)
+	var wide = e.broad * select( exp( mix( - 1.25, 0.35, pow( l.z, 1.5 ) ) ), mix( 0.7, 1.4, l.z ), heart );
 	let x = pow( f32( j ) / f32( ALONG - 1 ), 1.25 );
 	let round = 2 * PI * f32( i ) / f32( ROUND );
 	let across = 2 * f32( i ) / f32( ROUND - 1 ) - 1;
@@ -234,21 +243,28 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 	}
 	if ( rides ) { wide *= 1.3; }
+	// What leaves a top turns outward over it and down, small, so that it lies round there and nothing stands up from it.
+	let tops = select( smoothstep( 0.2, 0.8, h.off.y ), 0, pools );
+	wide *= 1 - 0.3 * tops;
 	var c: Carried;
+	c.tops = tops;
 	c.out = normalize( h.off + 0.5 * anyWay( l.xy ) ) * ( e.lifts * mix( 0.4, 1.4, m.x ) );
 	// (it is heavy: what leaves a top does not go up from there)
-	c.out.y = min( c.out.y, 0.25 * length( c.out ) );
+	c.out.y = min( c.out.y, 0.25 * length( c.out ) * ( 1 - tops ) );
 	// (what lies on top of something slides down over it before it falls)
 	let slides = DOWN - h.off * min( dot( DOWN, h.off ), 0 );
-	c.sinks = mix( slides, DOWN, 0.35 ) * ( b.sinks * mix( 0.6, 1.35, m.y ) );
+	let aside = normalize( vec3f( h.off.x, 0, h.off.z ) + 0.5 * vec3f( l.x - 0.5, 0, l.y - 0.5 ) + vec3f( 1e-4, 0, 0 ) );
+	c.sinks = mix( mix( slides, DOWN, 0.35 ), 0.6 * aside + 0.6 * DOWN, tops ) * ( b.sinks * mix( 0.6, 1.35, m.y ) * ( 1 - 0.4 * tops ) );
 	if ( rides ) { c.sinks *= 0.3; }
-	if ( heart ) { c.out *= 0.4; c.sinks *= 0.35; }
+	if ( heart ) { c.out *= 0; c.sinks = DOWN * ( 0.35 * b.sinks ); }
 	if ( pools ) { c.out = h.off * e.lifts; c.sinks = h.off * ( 0.6 * b.sinks * mix( 0.4, 1.4, m.y ) ); }
+	let creeps = pools && ! rides;
 	c.axis = normalize( c.out * STOPS + c.sinks * ( 0.5 * life ) + vec3f( 0, - 1e-5, 0 ) );
 	c.u = normalize( cross( c.axis, select( vec3f( 0, 0, 1 ), vec3f( 1, 0, 0 ), abs( c.axis.z ) > 0.7 ) ) );
 	c.v = cross( c.axis, c.u );
 	c.wide = wide;
-	c.turns = b.rolls * wide * mix( 0.7, 1.2, n.z ) * select( 1.0, 0.45, open );
+	// (on the ground it is held back by that, and runs out in fingers more than it rolls)
+	c.turns = b.rolls * wide * mix( 0.7, 1.2, n.z ) * select( select( 1.0, 0.45, open ), 0.4, creeps );
 	c.eddy = clamp( 0.6 * f.size, 0.1, 0.8 );
 	c.stirs = e.curls;
 	c.frays = e.frays;
@@ -256,7 +272,9 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	c.lots = vec3f( n.y, m.z, l.x );
 	var foot: vec3f;
 	// (wide ones that turn fast let go more; and what comes last is less and less, so that no stem ends as a pipe does)
-	var ink = wide / e.broad * ( b.sinks + 2 * c.turns ) / ( b.sinks + 2 * b.rolls * e.broad ) * select( 1.0, 4.0, heart ) * smoothstep( 1.0, 0.8, x );
+	var ink = wide / e.broad * ( b.sinks + 2 * c.turns ) / ( b.sinks + 2 * b.rolls * e.broad ) * smoothstep( 1.0, select( 0.8, 0.3, heart ), x );
+	// (one in three is a veil, through which the next is seen)
+	ink *= select( select( 0.7 + 0.8 * g.x, 0.25, g.x < 0.35 ), 4.0, heart );
 	if ( open ) {
 
 		foot = c.u * ( across * 2.2 * wide ) + c.v * ( 0.6 * wide * sin( 2.6 * across + 6 * n.z ) ) + c.axis * ( 0.3 * wide * sin( 3.7 * across + 6 * n.y ) );
@@ -272,25 +290,27 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 	}
 	var y = foot;
-	let deep = select( vec3f( 0 ), h.off * ( - 0.3 * f.size * l.x ), heart );
-	let long_ = age / f32( STEPS );
+	// (small ones begin a little farther down, under the large)
+	let under = select( slides * ( 2.4 * max( e.broad - wide, 0 ) * g.y ), vec3f( 0 ), pools || rides );
+	let deep = select( under, h.off * ( - e.broad * mix( 0.8, 2.2, l.x ) ), heart );
 	let from_ = p.at - h.at;
 	let room = p.own + vec3f( vec3u( e.seed ) % vec3u( 17, 13, 11 ) );
 	for ( var k = 0u; k < STEPS; k ++ ) {
 
-		// (to the middle of each step first, and from there all of it)
-		let t = f32( k ) * long_;
+		// (short ones first, while it turns fast; to the middle of each step, and from there all of it)
+		let t = age * pow( f32( k ) / f32( STEPS ), 1.5 );
+		let long_ = age * pow( f32( k + 1 ) / f32( STEPS ), 1.5 ) - t;
 		let half = t + 0.5 * long_;
 		let led_ = leaves - begins;
-		let z = y + ( carriedAt( c, from_ + y, t, led_ ) + stirredAt( c, room + y, leaves + t ) ) * ( 0.5 * long_ );
-		y += ( carriedAt( c, from_ + z, half, led_ ) + stirredAt( c, room + z, leaves + half ) ) * long_;
+		let z = y + ( heldAt( c, carriedAt( c, from_ + y, t, led_ ) ) + stirredAt( c, room + y, leaves + t ) ) * ( 0.5 * long_ );
+		y += ( heldAt( c, carriedAt( c, from_ + z, half, led_ ) ) + stirredAt( c, room + z, leaves + half ) ) * long_;
 
 	}
 	// (half a head off what it runs over, which would hide it)
 	var at = p.at + y + p.off * ( 0.004 + select( 0.35 * wide, 0, heart ) ) + deep;
 	// on the ground it spreads, and creeps on
 	let low = floorAt( at ) + 0.006 + 0.03 * n.y * ( 1 - part );
-	if ( pools ) { at.y = low + select( 0.22, 0.8, rides ) * max( y.y + 0.8 * wide, 0 ); } else if ( at.y < low ) {
+	if ( pools ) { at.y = low + select( 0.05, 0.8, rides ) * max( y.y + 0.8 * wide, 0 ); } else if ( at.y < low ) {
 
 		let away = y.xz + 2 * foot.xz + 1e-4;
 		at += vec3f( away.x, 0, away.y ) * ( 1.3 * ( low - at.y ) / length( away ) );
@@ -298,7 +318,15 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 	}
 	// (what slides along the shape is drawn out by that, and what creeps over the ground is wide: there is as much the more of it)
-	ink *= near * select( 1.0, 2.0, pools || rides );
+	ink *= near * select( 1.0, 1.8, rides );
+	if ( creeps ) {
+
+		// a puddle: thick along the middle of each finger, and next to nothing at its rim
+		let off = y - wayOf( c, led );
+		let ahead = dot( off, c.axis );
+		ink *= 1.6 * mix( 1, 0.12, smoothstep( 0.35, 1.0, length( vec2f( length( off.xz - c.axis.xz * ahead ), max( ahead, 0 ) ) ) / ( wide * ( 1 + 0.35 * led ) ) ) );
+
+	}
 	ink *= smoothstep( 1.0, 0.45, part ) * smoothstep( 0.0, 0.03, age ) * muchAt( f, leaves ).x;
 	ink = select( max( ink, 1e-6 ), 0, part >= 1 || since < leaves );
 	corners[ id.x ] = Corner( at, select( ink, - ink, open ) );
