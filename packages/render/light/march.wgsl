@@ -3,7 +3,7 @@
 
 @group( 0 ) @binding( 0 ) var<uniform> part: Part;
 @group( 0 ) @binding( 1 ) var<storage, read> rays: array<vec4f>;       // two each: the direction, and what its piece of sky brings to a card that faces it
-@group( 0 ) @binding( 2 ) var<storage, read> skyPast: array<vec4f>;    // nine for each probe (skypast.wgsl)
+@group( 0 ) @binding( 2 ) var<storage, read> skyPast: array<vec4f>;    // nine for each of the part's probes (skypast.wgsl)
 @group( 0 ) @binding( 3 ) var<uniform> fit: array<vec4f, 21>;          // 9 by 9: turns sums over half the sphere into the terms that fit it best
 @group( 0 ) @binding( 4 ) var probes: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 5 ) var sunMist: texture_3d<f32>;                // how much of the sun the mist round each probe sees (misty.wgsl)
@@ -50,7 +50,7 @@ fn keep( what: u32, term: u32, id: vec3u, v: vec4f ) {
 	let own = volume.levels[ part.level ];
 	let p = own.xyz + ( vec3f( id ) + 0.5 ) * 2 * own.w;
 	let piece = 4 * PI / f32( many );
-	let index = probeAt( part.level, id ) * 9;
+	let index = boxAt( at, part.many / 2 ) * 9;
 	var lows: array<vec4f, 9>;
 	var highs: array<vec4f, 9>;
 	var below: array<vec4f, 9>;

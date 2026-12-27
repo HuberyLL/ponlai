@@ -37,8 +37,8 @@ struct Part { level: u32, brightest: f32, first: vec3u, many: vec3u }
  * reaches `half` metres each way from the middle of the world (soil.wgsl). `layer`: where what is found is laid. */
 struct Patch { corner: vec2f, cell: f32, layer: u32, soil: vec3f, level: u32, first: vec2u, many: vec2u, half: f32 }
 
-/** The number of a cell in a box as large as a level, while such a box is counted. */
-fn boxAt( c: vec3u ) -> u32 { return ( c.z * CELLS.y + c.y ) * CELLS.x + c.x; }
+/** The number of a cell in a box of so many each way. */
+fn boxAt( c: vec3u, many: vec3u ) -> u32 { return ( c.z * many.y + c.y ) * many.x + c.x; }
 
 /** A colour in 32 bits: nine for each and one exponent. */
 fn squeezed( c: vec3f ) -> u32 {

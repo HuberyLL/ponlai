@@ -56,7 +56,11 @@ export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level
 const PART: Vec = [ 64, 64, 16 ];
 export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
 /** Numbers to a cell: what is counted of it at a time (splat, skin, send), and its light and its faces packed (volume.wgsl). */
-const COUNTS = 27, LIGHT_WORDS = 7, FACE_WORDS = 3;
+const SENT = 27, COVERS = 19, FACES = 9, LIGHT_WORDS = 7, FACE_WORDS = 3;
+/** The most of its cells that light goes on in at a time: a part, or a slab that has just come in (`STEP`). */
+const AT_ONCE = Math.max( PART[ 0 ] * PART[ 1 ] * PART[ 2 ], ...STEP.map( ( s, a ) => s * CELLS.reduce( ( n, c, b ) => b === a ? n : n * c, 1 ) ) );
+/** And the most fine cells that what stands there is counted in at a time. */
+const COUNTED = 2 ** 19;
 /** Directions of the sky a probe keeps in one number (skyopen.wgsl). */
 const OPEN_EACH = 8, OPEN = 32;
 /** How wide the gaps in a crown are that light comes through, metres. */
@@ -159,10 +163,10 @@ export class Volume {
 		this.probes = kit.texture( 'probes', 'rgba16float', [ ( PROBES[ 0 ] + 2 ) * PARTS, ( PROBES[ 1 ] + 2 ) * LEVELS, ( PROBES[ 2 ] + 2 ) * TERMS ], usage, '3d' );
 		this.levels = kit.uniform( 'volume', new Float32Array( LEVELS * 16 + 4 ) );
 		this.faces = kit.buffer( 'cells, the way they face', cells * LEVELS * FACE_WORDS * 4 );
-		this.scratch = kit.buffer( 'cells being counted', cells * COUNTS * 4 );
+		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * COVERS, AT_ONCE * SENT ) * 4 );
 		this.glow = kit.buffer( 'cells, their light', cells * LEVELS * LIGHT_WORDS * 4 );
 		this.skyOpen = kit.buffer( 'probes, the directions they see', count * LEVELS * OPEN * 4 );
-		this.skyPast = kit.buffer( 'probes, the sky they see', count * LEVELS * TERMS * 16 );
+		this.skyPast = kit.buffer( 'some probes, the sky they see', AT_ONCE / 8 * TERMS * 16 );
 		this.sway = stuff.sway ?? STILL;
 		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
 		this.floorGlow = flat( 'the ground, its light', FLOORS );
@@ -257,7 +261,7 @@ export class Volume {
 
 		const { kit, stuff } = this;
 		const planes = [ 0, 1, 2 ].flatMap( ( a ): Plane[] => [ [ + ( a === 0 ), + ( a === 1 ), + ( a === 2 ), - at[ a ] ], [ - ( a === 0 ), - ( a === 1 ), - ( a === 2 ), end[ a ] ] ] );
-		const list = stuff.list( planes, [ 'low', 'firm', 'high' ] ), least = Math.max( 1, LEAST * Math.min( 1, SHARED / cell ) ), numbers = Float32Array.from( [ ...at, cell, this.brightest, 0, 0, 0 ] );
+		const list = stuff.list( planes, [ 'low', 'firm', 'high' ] ), least = Math.max( 1, LEAST * Math.min( 1, SHARED / cell ) ), many = end.map( ( e, a ) => Math.round( ( e - at[ a ] ) / cell ) ), numbers = Float32Array.from( [ ...at, cell, this.brightest, 0, 0, 0, 0, 0, 0, 0 ] );
 		// (any part of a thing's points is strewn evenly over it, too)
 		const strewn = stuff.strewn( list ), packed = new Uint32Array( Math.max( 1, strewn.length ) * SET );
 		let groups = 0;
@@ -269,7 +273,7 @@ export class Volume {
 
 		} );
 		const across = Math.min( 65535, groups ), sets = kit.filled( 'sets', packed );
-		new Uint32Array( numbers.buffer ).set( [ level, strewn.length, across ], 5 );
+		new Uint32Array( numbers.buffer ).set( [ level, strewn.length, across, ...many ], 5 );
 		const box = kit.uniform( 'box', numbers );
 		return {
 
@@ -289,10 +293,10 @@ export class Volume {
 
 	}
 
-	/** Empties what is counted in; `deep`: how many cells deep the box is. */
-	private clear( deep = CELLS[ 2 ] ): void {
+	/** Empties so many of the numbers that are counted in. */
+	private clear( numbers: number ): void {
 
-		this.kit.submit( 'clear', ( encoder ) => encoder.clearBuffer( this.scratch, 0, CELLS[ 0 ] * CELLS[ 1 ] * deep * COUNTS * 4 ) );
+		this.kit.submit( 'clear', ( encoder ) => encoder.clearBuffer( this.scratch, 0, numbers * 4 ) );
 
 	}
 
@@ -327,20 +331,42 @@ export class Volume {
 	private fillIn( level: number, { from, to }: Box ): void {
 
 		const { steps, stuff, scratch, levels: volume } = this, { low, cell } = this.windows[ level ], many = to.map( ( t, a ) => t - from[ a ] ), first = from.map( ( f, a ) => f - low[ a ] );
+		/** The box in pieces of no more than so many cells, halved where it is longest; each: where it begins in the box, and how many cells it has each way. */
+		const pieces = ( most: number, run: ( o: number[], size: number[], at: Vec, end: Vec ) => void ) => {
+
+			const tile = [ ...many ];
+			while ( tile[ 0 ] * tile[ 1 ] * tile[ 2 ] > most ) {
+
+				const longest = tile.indexOf( Math.max( ...tile ) );
+				tile[ longest ] = Math.ceil( tile[ longest ] / 2 );
+
+			}
+			const [ X, Y, Z ] = many.map( ( m, a ) => Math.ceil( m / tile[ a ] ) );
+			for ( let i = 0; i < X * Y * Z; i ++ ) {
+
+				const o = [ i % X, Math.floor( i / X ) % Y, Math.floor( i / X / Y ) ].map( ( n, a ) => n * tile[ a ] ), size = many.map( ( m, a ) => Math.min( tile[ a ], m - o[ a ] ) ), at = from.map( ( f, a ) => ( f + o[ a ] ) * cell ) as unknown as Vec;
+				run( o, size, at, at.map( ( v, a ) => v + size[ a ] * cell ) as unknown as Vec );
+
+			}
+
+		};
+		const which = ( ratio: number, o: number[], size: number[] ) => new Uint32Array( [ level, ratio, 0, 0, ...o.map( ( v, a ) => v + first[ a ] ), 0, ...size, 0 ] ), groups = ( size: number[] ) => size.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec;
 		// (so fine that the gaps between leaves are seen, as far as eight to a cell go)
-		const ratio = Math.min( 8, Math.max( 2, 2 ** Math.round( Math.log2( cell / GAP ) ) ) ), tile = CELLS.map( ( c ) => c / ratio ), [ X, Y, Z ] = many.map( ( m, a ) => Math.ceil( m / tile[ a ] ) );
-		for ( let part = 0; part < X * Y * Z; part ++ ) {
+		const ratio = Math.min( 8, Math.max( 2, 2 ** Math.round( Math.log2( cell / GAP ) ) ) );
+		pieces( COUNTED / ratio ** 3, ( o, size, at, end ) => {
 
-			const o = [ part % X, Math.floor( part / X ) % Y, Math.floor( part / X / Y ) ].map( ( n, a ) => n * tile[ a ] ), size = many.map( ( m, a ) => Math.min( tile[ a ], m - o[ a ] ) );
-			const at = from.map( ( f, a ) => ( f + o[ a ] ) * cell ) as unknown as Vec, end = at.map( ( v, a ) => v + size[ a ] * cell ) as unknown as Vec;
-			this.clear();
+			this.clear( size[ 0 ] * size[ 1 ] * size[ 2 ] * ratio ** 3 * COVERS );
 			if ( at[ 1 ] <= stuff.bounds.hi[ 1 ] && end[ 1 ] >= stuff.floor[ 0 ] - cell ) this.strew( level, steps.splat, { cover: scratch }, { at, end, cell: cell / ratio } );
-			this.level( 'settle', steps.settle, 'which', new Uint32Array( [ level, ratio, 0, 0, ...o.map( ( v, a ) => v + first[ a ] ), 0 ] ), { volume, cover: scratch, stops: this.stops }, size.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
+			this.level( 'settle', steps.settle, 'which', which( ratio, o, size ), { volume, cover: scratch, stops: this.stops }, groups( size ) );
 
-		}
-		this.clear();
-		this.strew( level, steps.skin, { sums: scratch }, { at: from.map( ( v ) => v * cell ) as unknown as Vec, end: to.map( ( v ) => v * cell ) as unknown as Vec, cell } );
-		this.level( 'skinned', steps.skinned, 'which', new Uint32Array( [ level, 0, 0, 0, ...first, 0 ] ), { volume, sums: scratch, faces: this.faces }, many.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
+		} );
+		pieces( COUNTED, ( o, size, at, end ) => {
+
+			this.clear( size[ 0 ] * size[ 1 ] * size[ 2 ] * FACES );
+			this.strew( level, steps.skin, { sums: scratch }, { at, end, cell } );
+			this.level( 'skinned', steps.skinned, 'which', which( 0, o, size ), { volume, sums: scratch, faces: this.faces }, groups( size ) );
+
+		} );
 
 	}
 
@@ -411,7 +437,7 @@ export class Volume {
 		const run = ( label: string, step: ComputeStep, bindings: Bindings, size: Vec ) => kit.computing( label, ( pass ) => step.run( pass, { ...bindings, part }, ...size ) );
 		// (built once for each kind of beam: Gpu.ts)
 		if ( this.misty ) run( 'the sun the mist sees', make( 'the sun the mist sees', levels, mistCode, STILL.code, beams.code, misty ), { ...lights, sunMist: this.sunMist }, groups( 8 ) );
-		this.clear( many[ 2 ] );
+		this.clear( many[ 0 ] * many[ 1 ] * many[ 2 ] * SENT );
 		if ( ! still ) {
 
 			const box = { at: from.map( ( v ) => v * cell ) as unknown as Vec, end: to.map( ( v ) => v * cell ) as unknown as Vec, cell }, given = this.gather( level, box );

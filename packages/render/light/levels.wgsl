@@ -15,13 +15,8 @@ fn keptProbe( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level
 fn keptSpot( level: u32, c: vec2u ) -> vec2u { return ( c + volume.turns[ level ].xz ) & ( CELLS.xz - 1 ); }
 
 /** A cell's number in the buffers, and a probe's. */
-fn cellAt( level: u32, c: vec3u ) -> u32 { return level * CELLS.x * CELLS.y * CELLS.z + boxAt( keptCell( level, c ) ); }
-fn probeAt( level: u32, c: vec3u ) -> u32 {
-
-	let k = keptProbe( level, c );
-	return ( ( level * PROBES.z + k.z ) * PROBES.y + k.y ) * PROBES.x + k.x;
-
-}
+fn cellAt( level: u32, c: vec3u ) -> u32 { return level * CELLS.x * CELLS.y * CELLS.z + boxAt( keptCell( level, c ), CELLS ); }
+fn probeAt( level: u32, c: vec3u ) -> u32 { return level * PROBES.x * PROBES.y * PROBES.z + boxAt( keptProbe( level, c ), PROBES ); }
 
 /** Where the textures have what a cell stops of the high things' (the low things' lies LOW_THINGS beside it), and what the mist is round a probe. */
 const LOW_THINGS = vec3u( CELLS.x, 0, 0 );

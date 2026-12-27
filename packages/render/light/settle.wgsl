@@ -3,7 +3,7 @@
 // past is the mean of what its fine columns let past. That is much more than leaves strewn evenly
 // over the cell would: they hang in clusters, and the light comes through the gaps.
 
-struct Which { level: u32, ratio: u32, at: vec3u }     // at: which of the level's cells the piece begins with
+struct Which { level: u32, ratio: u32, at: vec3u, many: vec3u }     // at: which of the level's cells the piece begins with; many: how many it has each way
 const COUNTS = 19u;
 const FINE = 1048576.0;
 
@@ -18,13 +18,14 @@ fn depthOf( covered: f32 ) -> f32 { return - log( 1 - min( 0.9985, covered ) ); 
 
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
+	if ( any( id >= which.many ) ) { return; }
 	let ratio = which.ratio;
 	var all_ = 0.0;
 	var glowing = 0.0;
 	for ( var i = 0u; i < ratio * ratio * ratio; i ++ ) {
 
 		let step = vec3u( i % ratio, i / ratio % ratio, i / ( ratio * ratio ) );
-		let o = boxAt( id * ratio + step ) * COUNTS;
+		let o = boxAt( id * ratio + step, which.many * ratio ) * COUNTS;
 		var low = vec3f( 0 );
 		var high = vec3f( 0 );
 		for ( var a = 0u; a < 3; a ++ ) {

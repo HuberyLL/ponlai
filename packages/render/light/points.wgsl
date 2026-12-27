@@ -1,7 +1,7 @@
 // needs: common.wgsl, volume.wgsl
 // The points strewn evenly over things, one for each invocation: what fills the cells asks them. All sets of them are gone
 // through in one run, work group by work group. Declares its bindings itself.
-struct Box { corner: vec3f, cell: f32, brightest: f32, level: u32, sets: u32, across: u32 }     // the cells filled; the brightest light, so that sums in whole numbers hold a moonlit night as well as noon; how many sets, and how many groups run side by side
+struct Box { corner: vec3f, cell: f32, brightest: f32, level: u32, sets: u32, across: u32, many: vec3u }     // the cells filled, so many each way; the brightest light, so that sums in whole numbers hold a moonlit night as well as noon; how many sets, and how many groups run side by side
 struct Set { firstPoint: u32, points: u32, firstRow: u32, rows: u32, material: u32, begins: u32, all_: u32, none: u32 }     // points: how many of a thing's points are asked of each copy, of all there are; begins: the first group that runs over them
 /** Eight numbers: where it lies on its thing, the way the surface faces there, how much of it the point stands for. */
 struct Strewn { x: f32, y: f32, z: f32, facesX: f32, facesY: f32, facesZ: f32, area: f32, none: f32 }
@@ -54,7 +54,7 @@ fn pointAt( id: vec2u ) -> Point {
 fn sumsAt( place: vec3f, counts: u32 ) -> i32 {
 
 	let cell = vec3i( floor( ( place - box.corner ) / box.cell ) );
-	if ( any( cell < vec3i( 0 ) ) || any( cell >= vec3i( CELLS ) ) ) { return - 1; }
-	return i32( boxAt( vec3u( cell ) ) * counts );
+	if ( any( cell < vec3i( 0 ) ) || any( cell >= vec3i( box.many ) ) ) { return - 1; }
+	return i32( boxAt( vec3u( cell ), box.many ) * counts );
 
 }
