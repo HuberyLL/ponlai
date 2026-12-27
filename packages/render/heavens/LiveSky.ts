@@ -52,7 +52,7 @@ export interface LiveSkyOptions {
 	file: BookFile;
 	book: Book;
 	beyond: Beyond;
-	/** px of the camera's picture */
+	/** px of the camera's picture, at first */
 	size: readonly [ number, number ];
 	sight?: SightOptions;
 	round?: SightOptions;
@@ -136,6 +136,13 @@ export class LiveSky {
 		if ( ! this.here.has( k ) ) return false;
 		this.bring( k + 1 );
 		return true;
+
+	}
+
+	/** The camera's picture takes another size from the next frame on; all else goes on. */
+	resize( size: readonly [ number, number ] ): void {
+
+		this.main.size = size;
 
 	}
 

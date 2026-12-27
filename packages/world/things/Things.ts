@@ -5,10 +5,9 @@
 // some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
 // end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
 // while its picture gains one pixel after the other, so that no tree is ever seen to change.
-import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
-import { Sizes } from '../Sizes.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';

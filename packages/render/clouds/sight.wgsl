@@ -20,6 +20,7 @@ struct Sight {
 	burns: f32,					// the share of what was known of a stroke of lightning that still counts
 	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does,
 	comes: u32,					// and so many looks go to what will have come into sight by then
+	size0: vec2u,				// the size of the frame before's picture
 };
 @group( 0 ) @binding( 56 ) var<uniform> E: Sight;
 

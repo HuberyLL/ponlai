@@ -14,7 +14,7 @@
 // root of its colour, and how rough it is ), `facing` ( which way it faces, how open it lies and how much light comes through:
 // frame.wgsl `flat8`, `toldOf` ), `depth`, and in `moves` how far it has gone in the world since the last picture, in metres: 0 where
 // it stands still; its fourth number says what it is ( light/faces.wgsl ). What moves and does not say so there leaves a trail when the pictures are gathered.
-import { BUFFER, TEXTURE, WGSL, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../render/detail/index.ts';
+import { BUFFER, Sizes, TEXTURE, WGSL, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../render/detail/index.ts';
 import fog from './air/fog.wgsl?raw';
 import heaven from './air/heaven.wgsl?raw';
 import { ALOFT, RIMS, type Sky, type Weather } from './air/Sky.ts';
@@ -39,7 +39,6 @@ import print from './picture/print.wgsl?raw';
 import { Far, STILL } from './things/Far.ts';
 import { SQUARES, Squares } from './light/Squares.ts';
 import { SUNS, type Things } from './things/Things.ts';
-import { Sizes } from './Sizes.ts';
 import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
