@@ -43,11 +43,15 @@ import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
+import { FLOWING_WORKS, FLOWING_WORK_SAMPLES } from './flowing/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import { ANCIENT } from './ancient/Lists.ts';
 import { ANCIENT_PART_SAMPLES } from './ancient/Parts.ts';
 import { ANCIENT_WHOLE_SAMPLES } from './ancient/Wholes.ts';
+import { INDIA } from './india/Lists.ts';
+import { INDIA_PART_SAMPLES } from './india/Parts.ts';
+import { INDIA_WHOLE_SAMPLES } from './india/Wholes.ts';
 import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
 import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
@@ -193,6 +197,7 @@ export const TABLES = apart( {
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
+	flowingWorks: { numbers: FLOWING_WORKS, samples: FLOWING_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },
@@ -214,4 +219,6 @@ export const TABLES = apart( {
 	spaceWholes: { numbers: SPACE_WORKS, samples: SPACE_WHOLE_SAMPLES },
 	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
 	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
+	indiaWholes: { numbers: INDIA, samples: INDIA_WHOLE_SAMPLES },
+	indiaParts: { numbers: INDIA, samples: INDIA_PART_SAMPLES },
 } as const );
