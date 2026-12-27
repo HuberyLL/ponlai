@@ -8,8 +8,8 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with camera beside it, island, game and app; a file's folder is
-// its place (`packages/render/`, `packages/camera/`, `packages/island/`, `packages/game/`, `app/`).
+// The layers, lowest first: render with camera and ui beside it, island, game and app; a file's
+// folder is its place (`packages/render/`, `packages/camera/`, `packages/ui/`, `packages/island/`, `packages/game/`, `app/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
 // layer defines an interface and the higher one fills it.
 //
@@ -114,7 +114,7 @@ const SRC = ROOT;
 const CODE_ROOTS = [ 'packages', 'app' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, camera: 0, island: 1, game: 2, app: 3 };
+const RANK = { render: 0, camera: 0, ui: 0, island: 1, game: 2, app: 3 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 

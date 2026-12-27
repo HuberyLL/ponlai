@@ -36,6 +36,12 @@ if ( query.get( 'scene' ) === 'detail' ) {
 	const { startSky } = await import( './scenes/sky/SkyPage.ts' );
 	await startSky( query.get( 'place' ) ?? '', query.has( 'live' ) ? new URLSearchParams( location.search ) : null );
 
+} else if ( query.get( 'scene' ) === 'ui' ) {
+
+	// (the interface system is drawn over pictures, by no renderer at all)
+	const { startUi } = await import( './ui/UiPage.ts' );
+	await startUi( query.get( 'place' ) ?? '' );
+
 } else {
 
 	const { startScenePage } = await import( './scenes/ScenePage.ts' );

@@ -43,8 +43,8 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11). A second package, the camera system, stands in the lowest layer
-beside the render pipeline.
+package's entry points (rule 11). Two more packages, the camera system and the interface
+system, stand in the lowest layer beside the render pipeline.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -64,6 +64,12 @@ beside the render pipeline.
   heights alone. For all else the system asks the world one thing, how far the nearest solid is. It
   is plain TypeScript without three.js, and it and the render pipeline do not import each other. Only
   its page (`cameras.html`) uses it yet; the game still has the island's camera.
+- **The interface system** (`packages/ui/`) makes any game's interface out of sentences: what is said
+  (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
+  them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
+  WebGPU over a finished picture, and imports neither the render pipeline nor the camera system. Only
+  its page (`scenes.html?scene=ui`) uses it yet; the game still has its own interface
+  (`packages/game/ui/`).
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
@@ -179,6 +185,8 @@ The folders, with what each holds. For the files in a folder, run
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
 | `app/cameras/` | The camera page, a fourth browser page loaded from `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
+| `app/ui/` | The interface system's page, `scenes.html?scene=ui`: ten interfaces of different games, played by hand or by a script. |
+| `packages/ui/` | The interface system: the sentences, their layout and what they answer, the letters and strokes, the ink style and the shaders. |
 | `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
