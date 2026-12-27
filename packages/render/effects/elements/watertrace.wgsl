@@ -141,7 +141,7 @@ fn wavesOn( q: ptr<workgroup, Piece>, p: vec3f, pixel: f32 ) -> vec4f {
 		if ( seen > 0 ) { lean += ( seen * steep ) * lumpsOf( at * fine + 9.1 * f32( o ) + f32( ( *q ).strand ) ).xyz; }
 		lost += ( 1 - seen * seen ) * steep * steep;
 		fine *= 2.7;
-		steep *= 0.5;
+		steep *= 0.35;
 
 	}
 	return vec4f( goes * ( LONGER * lean.x ) + across * lean.y + third * lean.z, lost );
@@ -155,9 +155,9 @@ fn foamOn( q: ptr<workgroup, Piece>, p: vec3f, much: f32, pixel: f32 ) -> f32 {
 	let t = nearestOn( q, p );
 	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
 	let at = off + normalize( ( *q ).b + vec3f( 0, 1e-9, 0 ) ) * ( 0.35 * mix( ( *q ).onA, ( *q ).onB, t ) ) + f32( ( *q ).strand );
-	let holes = lumpsOf( at * 130 ).w * smoothstep( 1.0, 3.0, 1 / ( 130 * pixel ) );
-	let high = 0.5 + 0.5 * ( lumpsOf( at * 26 ).w + 0.5 * lumpsOf( at * 58 ).w ) - 0.45 * abs( holes );
-	return smoothstep( 0.9 - 0.75 * much, 1.1 - 0.75 * much, high );
+	let holes = lumpsOf( at * 170 ).w * smoothstep( 1.0, 3.0, 1 / ( 170 * pixel ) );
+	let high = 0.5 + 0.5 * ( lumpsOf( at * 34 ).w + 0.7 * lumpsOf( at * 80 ).w ) - 0.5 * abs( holes );
+	return smoothstep( 0.85 - 0.7 * much, 1.2 - 0.7 * much, high );
 
 }
 

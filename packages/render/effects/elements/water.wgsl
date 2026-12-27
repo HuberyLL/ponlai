@@ -109,8 +109,8 @@ fn bodyAt( w: Poured, e: Power, f: Form, own: u32, n: u32 ) -> Knot {
 	if ( l.left <= 0 ) { return NOTHING; }
 	let who = vec3u( own * 8 + BODY, 61, e.seed );
 	let a = chances( who, 0 );
-	let line_ = u32( ( f32( own ) + 0.37 ) / f32( w.bodies ) * f32( f.lines ) ) % f.lines;
 	let copy = own % f.copies;
+	let line_ = min( u32( wrung( w, f, who, vec2f( ( f32( own ) + 0.37 ) / f32( w.bodies ), 0 ), - 0.8, copy, f.begins ).x * f32( f.lines ) ), f.lines - 1 );
 	let held = min( since, l.lets );
 	let loose = max( since - l.lets, 0 );
 	let second = f.begins + held;
@@ -159,20 +159,19 @@ fn ownOf( w: Poured, f: Form, line_: u32, along: f32, run: f32, copy: u32, secon
 
 }
 
-/** Of a few places on the shape the one where its lines go the way that water would that is wrung round one slanting axis: what is told of each is chosen by lot, and `ahead` metres on from there. */
-fn wrung( w: Poured, f: Form, who: vec3u, first: vec2f, ahead: f32, copy: u32, second: f32 ) -> vec2f {
+/** Of a few places on the shape the one where its lines go the way that water would that is wrung round one slanting axis: what is told of each is chosen by lot. `out_`: how much rather far out than in. */
+fn wrung( w: Poured, f: Form, who: vec3u, first: vec2f, out_: f32, copy: u32, second: f32 ) -> vec2f {
 
 	const AXIS = vec3f( 0.42, 0.85, 0.31 );
 	var best = first;
 	var most = - 2.0;
 	if ( w.spins <= 0 ) { return first; }
-	for ( var i = 0u; i < 10; i ++ ) {
+	for ( var i = 0u; i < 16; i ++ ) {
 
 		let one = select( chances( who, 3 + i ).xy, first, i == 0 );
-		let p = spotOf( f, min( u32( one.x * f32( f.lines ) ), f.lines - 1 ), one.y, ahead, copy, second );
+		let p = spotOf( f, min( u32( one.x * f32( f.lines ) ), f.lines - 1 ), one.y, 0, copy, second );
 		let round_ = cross( AXIS, p.off ) + 0.5 * ( AXIS - p.off * dot( AXIS, p.off ) );
-		// (and rather farther out than in, for what is far in is not seen)
-		let fits = w.spins * dot( p.along, round_ ) + 0.6 * dot( p.at - standsAt( f, copy, second ), p.off ) / f.size;
+		let fits = w.spins * dot( p.along, round_ ) + out_ * dot( p.at - standsAt( f, copy, second ), p.off ) / f.size;
 		if ( fits > most ) { most = fits; best = one; }
 
 	}
@@ -198,7 +197,7 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 	let c = chances( who, 2 );
 	let copy = min( u32( a.z * f32( f.copies ) ), f.copies - 1 );
 	// (they lie evenly along it, whichever line they are on)
-	let place = wrung( w, f, who, vec2f( a.x, fract( ( f32( own ) + 0.37 * l.turn + 0.3 * a.y ) * 0.618034 ) ), 0, copy, f.begins + max( l.born, 0 ) );
+	let place = wrung( w, f, who, vec2f( a.x, fract( ( f32( own ) + 0.37 * l.turn + 0.3 * a.y ) * 0.618034 ) ), 0.6, copy, f.begins + max( l.born, 0 ) );
 	let line_ = min( u32( place.x * f32( f.lines ) ), f.lines - 1 );
 	let along = place.y;
 
@@ -236,7 +235,7 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 	if ( what == VEIL ) { under *= 0.6; }
 	if ( what == THREAD ) { under *= mix( 0.9, 0.2, u ); }
 	at -= p.off * under;
-	// what leaves it does so where it is pulled away; a veil stands out from it there, or hangs from it, and lags behind
+	// what leaves it does so where it is pulled away; a veil stands out from it there, or hangs from it, and lags behind: unless it lies flat, as all that does
 	var pulled = 1.0;
 	var out_ = side;
 	if ( what == VEIL || what == THREAD ) {
@@ -244,7 +243,7 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 		let pull = pullAt( w, e, f, line_, along, ahead - x, copy, f.begins + held );
 		let foot = spotOf( f, line_, along, ahead - x, copy, f.begins + held );
 		pulled = leaves_( pull, foot.off );
-		if ( what == VEIL && fixed_.z > 0.3 ) {
+		if ( what == VEIL && fixed_.z > 0.3 + 0.7 * w.level ) {
 
 			out_ = normalize( pull - p.along * dot( pull, p.along ) + p.off * ( 0.3 * length( pull ) ) + vec3f( 0, - 1e-3, 0 ) );
 			at += out_ * ( 0.75 * w.broad + 0.5 * e.lifts * max( ( held - l.born ) - 0.62 * long, 0 ) );

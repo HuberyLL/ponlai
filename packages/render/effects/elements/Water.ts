@@ -1,7 +1,8 @@
-// Water that is led by an unseen hand. It is told as strands (water.wgsl): ropes that wind about one another, veils drawn
-// out thin between two rims, threads that part into beads, and drops. They are one body: its skin is where the distance to all of them
-// together is nothing (waterfield.wgsl), and each pixel looks for it along its ray (watertrace.wgsl), going in and coming out. So
+// Water that is led by an unseen hand. It is told as strands (water.wgsl): thick ones that are its body, ropes that wind about them, veils
+// drawn out thin between two rims, threads that part into beads, and drops. They are one water: its skin is where the distance to all of
+// them together is nothing (waterfield.wgsl), and each pixel looks for it along its ray (watertrace.wgsl), going in and coming out. So
 // whatever comes close runs together, whatever parts is round, and what is seen through it is bent twice, as water bends it (waterover.wgsl).
+// Where it lies on something, half of its ropes are a film all over that, which takes its shape from what the picture shows there.
 import { BUFFER, type Bindings, type GpuBuffer, type GpuSampler, type RenderPass } from '../../detail/Gpu.ts';
 import type { Vec } from '../../light/Directions.ts';
 import { SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
@@ -80,11 +81,11 @@ export const water = element<Poured>( 'water', {
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const waterOn: Fits<typeof water> = {
-	ball: [ { what: { bodies: 2, parts: 1, ropes: 40, veils: 7, threads: 30, drops: 80, mists: 300, thick: 0.05, wide: 0.022, broad: 0.045, fine: 0.004, span: 0.4, core: 0, deep: 0.014, sways: 0.008, eddy: 0.16, twists: 1.5, spins: 1, runs: 0.9, lifts: 0.7, lives: 1.6 } } ],
+	ball: [ { what: { bodies: 1, parts: 1, ropes: 64, veils: 5, threads: 30, drops: 70, mists: 300, thick: 0.055, wide: 0.02, broad: 0.07, fine: 0.004, span: 0.45, core: 0, deep: 0.004, level: 0.35, sways: 0.008, eddy: 0.16, twists: 1.5, spins: 3, swells: 0.4, weighs: 0.4, runs: 1.1, lifts: 0.7, lives: 1.6 } } ],
 	person: [ { what: { bodies: 0, ropes: 320, veils: 0, threads: 90, drops: 160, mists: 300, wide: 0.015, fine: 0.004, span: 0.5, deep: 0, level: 1, sways: 0.012, eddy: 0.25, froths: 0, runs: - 0.5, lifts: 0.1, lives: 0.8 } } ],
 	ring: [ { what: { ropes: 60, thick: 0.05, wide: 0.02, deep: 0.012, sways: 0.016 } } ],
-	blade: [ { what: { bodies: 1, parts: 1, ropes: 24, veils: 6, threads: 40, drops: 100, mists: 300, thick: 0.036, wide: 0.014, broad: 0.03, fine: 0.003, span: 0.5, core: 0, deep: 0.006, level: 0.75, sways: 0.004, eddy: 0.2, swells: 0.3, froths: 0.6, lifts: 0.3 } } ],
-	wave: [ { what: { bodies: 0, ropes: 130, veils: 40, threads: 260, drops: 1200, mists: 6000, wide: 0.045, broad: 0.12, fine: 0.007, span: 1.1, deep: 0, level: 0.85, sways: 0.04, eddy: 0.5, froths: 0.6, lifts: 2, keeps: 0.8 } } ],
+	blade: [ { what: { bodies: 1, parts: 1, ropes: 36, veils: 4, threads: 40, drops: 100, mists: 300, thick: 0.03, wide: 0.009, broad: 0.025, fine: 0.003, span: 0.8, core: 0, deep: 0.003, level: 0.5, sways: 0.003, eddy: 0.25, swells: 0.2, froths: 0.6, lifts: 0.3 } } ],
+	wave: [ { what: { bodies: 0, ropes: 50, veils: 170, threads: 260, drops: 1200, mists: 6000, wide: 0.03, broad: 0.26, fine: 0.009, span: 2.2, deep: 0, level: 0.95, sways: 0.05, eddy: 0.6, lifts: 2, keeps: 0.8 } } ],
 	phoenix: [
 		{ what: { bodies: 0, ropes: 300, veils: 0, threads: 60, drops: 200, wide: 0.02, fine: 0.004, span: 0.5, deep: 0, level: 0.5, sways: 0.01, runs: 0.5 } },
 		{ what: { bodies: 0, ropes: 70, veils: 0, threads: 10, drops: 40, wide: 0.036, fine: 0.004, span: 0.4, deep: 0.02, sways: 0.01, runs: 0.4 } },

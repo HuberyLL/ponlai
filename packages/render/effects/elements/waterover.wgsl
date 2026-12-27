@@ -89,10 +89,10 @@ fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.ri
 	var mirrored_ = vec3f( 0 );
 	if ( onward > 0 ) { mirrored_ += onward * seenPast( eye, p, up, past, blur ); }
 	if ( onward < 1 ) { mirrored_ += ( 1 - onward ) * ( glimpse( p, up, max( spread, 0.05 ) ) * veil.left + veil.light ); }
-	light += mirrored_ * shine.taken + falls * ( min( glossToward( shine, mist.toward, spread ), 4 ) * veil.left );
+	light += mirrored_ * shine.taken + falls * ( min( glossToward( shine, mist.toward, spread ), 2.5 ) * veil.left );
 
 	// foam
-	if ( skin.x > 0 ) { light = mix( light, ( fallsOn( near, n ) + falls * max( dot( n, mist.toward ), 0.2 ) ) * ( 0.85 * veil.left ) + veil.light, skin.x ); }
+	if ( skin.x > 0 ) { light = mix( light, ( fallsOn( near, n ) + falls * max( dot( n, mist.toward ), 0.2 ) ) * ( 0.85 * veil.left ) + veil.light, 0.8 * skin.x ); }
 	frame[ k ] = vec4f( mix( frame[ k ].rgb, light, skin.y ), frame[ k ].a );
 
 }

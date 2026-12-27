@@ -45,6 +45,6 @@ fn spreadOf( pixel: vec2u, layer: u32, eye: Eye ) -> f32 {
 	// (what fills a pixel or two shows all that is round it at once)
 	if ( asked < 1.5 ) { return 0.6; }
 	turns /= asked;
-	return clamp( sqrt( 0.0009 + 0.2 * turns + 1.3 * WAVES * WAVES * unpack4x8unorm( one.skin ).w ), 0.03, 0.6 );
+	return clamp( sqrt( 0.0009 + 0.45 * turns + 1.3 * WAVES * WAVES * unpack4x8unorm( one.skin ).w ), 0.03, 0.6 );
 
 }
