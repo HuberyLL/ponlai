@@ -13,8 +13,8 @@ Papers, talks and techniques are credited in a comment where they are used.
 
 ## Adapted code
 
-All MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)); each adapted file names its source and carries
-the notice.
+All MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)) but for the last; each adapted file names its source
+and carries the notice.
 
 - [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
   Solutions LLC. The ocean, the water, the sky, the clouds, the post-processing and the sea's
@@ -72,6 +72,10 @@ the notice.
   `examples/jsm/libs/meshopt_simplifier.module.js`: © 2016-2026 Arseny Kapoulkine. Its notice
   ships in the bundle through `packages/island/world/IslandSimplify.ts`. The detail system
   (`packages/render/detail/`) uses it too, with `meshopt_clusterizer.module.js` beside it.
+- [Precomputed Atmospheric Scattering](https://github.com/ebruneton/precomputed_atmospheric_scattering),
+  by Eric Bruneton: © 2017 Eric Bruneton, BSD-3-Clause
+  ([`LICENSES/BSD-3-Clause.txt`](LICENSES/BSD-3-Clause.txt)). The tables of the sun's spectrum and of
+  what ozone takes of it (`packages/render/clouds/ClearSky.ts`).
 
 ## Assets
 

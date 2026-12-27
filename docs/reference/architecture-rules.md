@@ -310,7 +310,7 @@ points, files that hold only re-exports ([tools/repo/layers.json](../../tools/re
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has ten more. Its setup entry point
+The render pipeline has twelve more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
 look's types and neutral set, which the app picks from. Its weather entry point
@@ -328,9 +328,11 @@ system has two of its own while it stands beside the pipeline and nothing of the
 entry point ([render/light/index.ts](../../packages/render/light/index.ts)) holds the new light, which
 stands on its own beside the running pipeline and is loaded by the page it is built on alone; its
 effects entry point ([render/effects/index.ts](../../packages/render/effects/index.ts)) holds the
-effects, which that light lights, on the same page alone. The game
-has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
-screen, which the app shows before the game loads. Each entry point exports only the names another
+effects, which that light lights, on the same page alone. The new sky has two as well
+([render/clouds/index.ts](../../packages/render/clouds/index.ts),
+[render/heavens/index.ts](../../packages/render/heavens/index.ts)), loaded by a page of its own alone.
+The game has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the
+loading screen, which the app shows before the game loads. Each entry point exports only the names another
 package takes, and each name comes from one entry point.
 Another package, or the app layer, imports a package only through them. The modules the app loads
 on demand (the debug probes and the game itself) are lazy entry points, imported dynamically, so

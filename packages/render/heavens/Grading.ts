@@ -1,0 +1,97 @@
+// Develops pictures of the sky's light (grade.wgsl) by the numbers that Tone.ts finds for the light of the moment.
+import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import type { View } from '../clouds/Lists.ts';
+import { shader } from '../clouds/shaders.ts';
+import { Glare } from './Glare.ts';
+import code from './grade.wgsl?raw';
+import { WHITE, exposed, tone, type Grade } from './Tone.ts';
+
+/** A picture's light, and how it was taken. */
+export interface Shot {
+	/** w: 1 where there is sky */
+	light: GpuTexture;
+	/** how much light counts as 1 in it */
+	unit: number;
+	view: View;
+	/** where the sun stands; and how high, degrees */
+	sun: readonly [ number, number, number ];
+	high: number;
+}
+
+const SQUARE = 32;
+// a lens scatters a little of its light widely: three glows, as shares of the picture's height
+const GLOWS = [ 1 / 130, 1 / 40, 1 / 14 ];
+
+export class Grading {
+
+	private readonly glare: Glare;
+	private spent: { destroy(): void }[] = [];
+
+	constructor( private readonly kit: Kit ) { this.glare = new Glare( kit ); }
+
+	private get code(): string { return shader( 'common.wgsl' ) + code; }
+	private kept<T extends { destroy(): void }>( one: T ): T {
+
+		this.spent.push( one );
+		return one;
+
+	}
+
+	private numbers( { view, unit, sun, high }: Shot, grade: Grade | null ): GpuBuffer {
+
+		const f = new Float32Array( 44 ), held = this.glare.update( high );
+		f.set( [ ...view.right, 0, ...view.up, 0, ...view.ahead, 0, 0, 0, held ? 1 : 0, unit, ...sun, 0 ] );
+		new Uint32Array( f.buffer ).set( view.size, 12 );
+		if ( grade ) f.set( [ ...grade.wb.map( ( v ) => v * 2 ** grade.ev * unit ), grade.bloom, ...grade.rods, grade.own, grade.from, grade.to, grade.keen, grade.dusk, grade.cyan, grade.deep, grade.pale, grade.gold, ...WHITE, grade.con ], 20 );
+		return this.kept( this.kit.uniform( 'grade', f ) );
+
+	}
+
+	private get edge() { return this.kit.sampler( 'grade', true ); }
+
+	/** The mean light of the sky in a picture, a white card in the open being 1. */
+	async bright( shot: Shot ): Promise<number> {
+
+		const { kit } = this, [ x, y ] = shot.view.size.map( ( n ) => Math.ceil( n / SQUARE ) ), parts = kit.buffer( 'grade, parts', x * y * 16 );
+		kit.computing( 'grade, measure', ( pass ) => kit.compute( 'grade, measure', this.code, 'measure' ).run( pass, { D: this.numbers( shot, null ), picture: shot.light, keeps: this.glare.keeps, edge: this.edge, parts }, x, y ) );
+		const sums = new Float32Array( await kit.read( parts ) ), all = [ 0, 0, 0, 0 ].map( ( _, c ) => sums.reduce( ( s, v, i ) => i % 4 === c ? s + v : s, 0 ) );
+		parts.destroy();
+		return ( 0.2126 * all[ 0 ] + 0.7152 * all[ 1 ] + 0.0722 * all[ 2 ] ) / Math.max( all[ 3 ], 1 );
+
+	}
+
+	/** What `develop` does with a picture. */
+	gradeOf( { high }: Pick<Shot, 'high'>, open: number, bright: number ): Grade { return exposed( tone( high, open ), bright ); }
+
+	/** The finished picture, ready for a screen. `open`: how open the sky is, from 0 to 1; `bright`: its mean light. The caller lets the texture go. */
+	develop( shot: Shot, open: number, bright: number ): GpuTexture {
+
+		const { kit, edge } = this, [ wide, high ] = shot.view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, picture = ( label: string, size: readonly [ number, number ] ) => kit.texture( label, 'rgba16float', size, usage );
+		this.spent.splice( 0 ).forEach( ( one ) => one.destroy() );
+		const D = this.numbers( shot, this.gradeOf( shot, open, bright ) ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
+		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) ), done = picture( 'grade, finished', [ wide, high ] );
+		step( 'expose', { D, picture: shot.light, keeps: this.glare.keeps, edge, out: light }, wide, high );
+		const [ glow0, glow1, glow2 ] = GLOWS.map( ( share, n ) => {
+
+			const far = share * high, block = Math.max( Math.floor( far / 3 ), 1 ), size = [ Math.floor( wide / block ), Math.floor( high / block ) ] as const, [ a, b ] = [ 0, 1 ].map( ( k ) => this.kept( picture( `grade, glow ${ n } ${ k }`, size ) ) );
+			const blur = ( x: number, y: number ) => {
+
+				const q = new ArrayBuffer( 16 );
+				new Int32Array( q ).set( [ x, y ] );
+				new Float32Array( q )[ 2 ] = far / block;
+				new Uint32Array( q )[ 3 ] = block;
+				return this.kept( kit.uniform( 'grade, blur', new Uint8Array( q ) ) );
+
+			}, right = blur( 1, 0 );
+			step( 'shrink', { B: right, picture: light, out: a }, ...size );
+			step( 'spread', { B: right, picture: a, out: b }, ...size );
+			step( 'spread', { B: blur( 0, 1 ), picture: b, out: a }, ...size );
+			return a;
+
+		} );
+		step( 'finish', { D, picture: light, edge, glow0, glow1, glow2, out: done }, wide, high );
+		return done;
+
+	}
+
+}

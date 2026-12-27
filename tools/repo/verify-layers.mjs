@@ -30,6 +30,8 @@
 // - light (the render pipeline's): the new light, which a page of its own loads until it takes the
 //   place of the old, checked as a main one.
 // - effects (the render pipeline's): fires, smoke, bolts and the like in that light, checked as a main one.
+// - clouds, heavens (the render pipeline's): the new sky, which stands on its own beside the running
+//   pipeline, checked as main ones.
 // - front (the game's): the loading screen the app shows before the game loads, checked as a main
 //   one.
 // The modules the app loads on demand are lazy entry points (`lazy`): the main entry points leave
@@ -57,7 +59,7 @@
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
 //   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
 //   the scene page only through its entry (app/ScenesBoot.ts).
-// - The entry points but the main, front, detail, light and effects ones, and every file they load (static imports and
+// - The entry points but the main, front, detail, light, effects, clouds and heavens ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
 // - The chunk worker (packages/island/world/chunkWorker.ts) and everything it imports, followed
@@ -131,6 +133,9 @@ const PAGE_NEEDS = {
 	'packages/render/ocean/LaceBake.ts': { need: 'the surf foam\'s lace worker', names: [ 'Worker' ] },
 	'packages/island/world/WorldCache.ts': { need: 'the world\'s cache', names: [ 'indexedDB', 'navigator' ] },
 	'packages/render/FetchAsset.ts': { need: 'the assets\' fetch', names: [ 'fetch' ] },
+	'packages/render/clouds/ReadBook.ts': { need: 'the worker that brings the grown clouds', names: [ 'Worker' ] },
+	'packages/render/clouds/bookWorker.ts': { need: 'the parts of the grown clouds\' files', names: [ 'fetch' ] },
+	'packages/render/heavens/Slicer.ts': { need: 'the sky\'s worker', names: [ 'Worker' ] },
 	'packages/render/vegetation/LeafTexture.ts': { need: 'the textures\' canvas', names: [ 'document' ] },
 	'packages/render/Settings.ts': { need: 'the settings\' parser', names: [ 'URLSearchParams' ] },
 	'packages/render/assemble/BrowserHost.ts': { need: 'a running scene\'s host in a browser page', names: [ 'window', 'document', 'navigator' ] },
@@ -486,7 +491,7 @@ const known = new Set( KNOWN );
 for ( const [ key, pair ] of upward ) if ( ! known.has( key ) ) failures.push( `import from a layer above or beside (${ pair }): ${ key }` );
 for ( const key of KNOWN ) if ( ! upward.has( key ) ) failures.push( `KNOWN lists ${ key }, which no longer imports upward: remove the entry` );
 
-const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'light' | 'effects' | 'front' }
+const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'light' | 'effects' | 'clouds' | 'heavens' | 'front' }
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) for ( const [ side, file ] of Object.entries( sides ) ) entryPoints.set( file, { layer, side } );
 const lazy = new Set( layers.lazy );
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) if ( ! sides.main || ! sides.headless ) failures.push( `tools/repo/layers.json: the ${ layer } package has no main or no headless entry point` );
@@ -544,7 +549,7 @@ for ( const from of sceneFiles ) {
 const headlessFiles = new Set();
 for ( const [ file, { side } ] of entryPoints ) {
 
-	if ( [ 'main', 'front', 'detail', 'details', 'light', 'effects' ].includes( side ) ) continue;
+	if ( [ 'main', 'front', 'detail', 'details', 'light', 'effects', 'clouds', 'heavens' ].includes( side ) ) continue;
 	for ( const f of loadClosure( file ) ) {
 
 		headlessFiles.add( f );
