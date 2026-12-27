@@ -16,6 +16,8 @@ import sow from './sow.wgsl?raw';
 
 /** half the sides of the pictures of the ground, metres ( grass asks the first two, the water all: sea.wgsl ), how many places they have on a side, and how high they reach up and down together */
 const HALVES = [ 40, 200, 1200 ], SIDE = 1024, HIGH = 4000;
+/** when the eye has gone so far, of that half, one is drawn anew; and after so many times as far at once, whatever else is */
+const STEP = 1 / 64, LEAP = 4;
 /** how far the finest places lie from each other ( sow.wgsl ) */
 const PLACE = 0.04;
 /** each ring: how far it goes, in how many pieces its blades bend, and how many there may be */
@@ -35,6 +37,8 @@ export class Lawn {
 	private readonly green: GpuBuffer;
 	private readonly rings: Ring[];
 	private readonly middles: ( [ number, number ] | null )[] = HALVES.map( () => null );
+	/** which ground each of them shows ( Tiles.turn ) */
+	private readonly turns = HALVES.map( () => - 1 );
 	private readonly bare: Record<string, GpuBuffer | GpuTexture | GpuSampler>;
 
 	/** `bare`: what sharesAt reads; `green`: the turf's own colour. */
@@ -53,11 +57,19 @@ export class Lawn {
 
 	}
 
-	/** Draws the ground from above. */
+	/** Draws the ground from above, where the eye has gone on or the ground is another than it was: one picture of it in a frame, the one that is farthest behind. */
 	lay( encoder: Encoder, eye: Vec, tiles: Tiles, ground: Record<string, GpuBuffer | GpuTexture | GpuSampler> ): void {
 
+		const behind = HALVES.map( ( half, k ) => {
+
+			const middle = this.middles[ k ];
+			return middle ? Math.hypot( eye[ 0 ] - middle[ 0 ], eye[ 2 ] - middle[ 1 ] ) / ( half * STEP ) + ( this.turns[ k ] === tiles.turn ? 0 : 1 ) : Infinity;
+
+		} ), next = behind.indexOf( Math.max( 1, ...behind ) );
 		HALVES.forEach( ( half, k ) => {
 
+			if ( k !== next && behind[ k ] < LEAP ) return;
+			this.turns[ k ] = tiles.turn;
 			// ( by whole places, so that each shows the same spot from one picture to the next )
 			const texel = 2 * half / SIDE, middle: [ number, number ] = [ Math.round( eye[ 0 ] / texel ) * texel, Math.round( eye[ 2 ] / texel ) * texel ];
 			this.middles[ k ] = middle;
