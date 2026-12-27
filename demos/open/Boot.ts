@@ -13,7 +13,7 @@ import { Ruler } from './Ruler.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
@@ -327,13 +327,24 @@ async function start(): Promise<void> {
 			await tick();
 
 		}
-		for ( let k = 0; k < frames; k ++ ) { look.time += 1 / 60; all.push( await clock.time( () => { world.draw( look, width, height, scale ); } ) ); }
+		// ( every other picture is whole, so that what the card does besides falls on those with and those without a pass alike. A round has an odd number of
+		// pictures: some work is done in every second one, and would else always fall on the same ones )
+		const less = ( job.without ?? [] ).map( ( w ) => ( { w, all: [] as number[] } ) ), least = ( of: number[] ): number => of.sort( ( a, b ) => a - b )[ Math.floor( of.length / 4 ) ];
+		for ( let k = 0; k < frames; k ++ ) {
+
+			const next = async ( without: string[] = [] ) => { look.time += 1 / 60; return clock.time( () => { world.draw( look, width, height, scale ); }, without ); };
+			all.push( await next() );
+			for ( const one of less ) { one.all.push( ( await next( one.w.split( '|' ) ) ).whole ); all.push( await next() ); }
+
+		}
 		const names = [ ...new Set( all.flatMap( ( a ) => Object.keys( a ) ) ) ], out: Record<string, number> = {};
 		// ( what is not in every picture counts as nothing in the others: of each the middle one )
-		for ( const name of names ) out[ name ] = + all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( frames / 2 ) ].toFixed( 3 );
+		for ( const name of names ) out[ name ] = + all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 2 ) ].toFixed( 3 );
 		out.together = names.filter( ( n ) => n !== 'whole' ).reduce( ( a, n ) => a + out[ n ], 0 );
 		// ( others on the card only ever add to it: how long one of the quickest tenth took )
-		out.quick = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( frames / 10 ) ];
+		out.quick = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 10 ) ];
+		const whole = least( all.map( ( a ) => a.whole ) );
+		for ( const { w, all: of } of less ) out[ `adds, ${ w }` ] = + ( whole - least( of ) ).toFixed( 3 );
 		return out;
 
 	}
