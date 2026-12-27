@@ -61,6 +61,9 @@
 		let rolls = ! main && ( goes || sort < b.rolled );
 		let air = ! rolls && ! main && chances( who, 45 ).x < b.airs;
 		let thread = sort > 0.75 && ! air && ! main;
+		// (whirls so narrow that a line in them would turn narrower than it may there are not: what would roll up goes on smoothly, and
+		// off a ball it runs away)
+		let whirls = rolls && b.rolls >= 2 * b.least;
 		var film: Film;
 		film.form = b.form;
 		film.own = k * 1031 + u32( turn + 1 ) * 7919 + e.seed * 131;
@@ -68,6 +71,7 @@
 		let kept = chances( who, 43 );
 		film.orbits = select( 0.0, 1.0, kept.x < b.orbits );
 		film.climbs = b.climbs;
+		film.least = b.least;
 		film.low = b.low;
 		film.lies = b.lies;
 		film.even = select( select( 0.0, 0.35, main ), 1.0, air );
@@ -138,6 +142,12 @@
 		let run = e.runs * mix( 0.8, 1.2, c.x ) * select( 1.0, 1.25, thread ) * select( 1.0, 0.3, left );
 		film.half = min( select( 0.5 * run * e.long, 6 * b.rolls, rolls ) * mix( 0.7, 1.4, c.z ), select( 0.47, 0.8, film.orbits > 0 && f.round > 0 ) * whole );
 		if ( main ) { film.half = 0.5 * whole; }
+		if ( rolls && ! whirls && ! goes && ! early && film.orbits > 0 && f.round > 0 && b.lies == 0 ) {
+
+			film.parts = 0.35 * run * life;
+			film.half = 0.6 * run * e.long * mix( 0.7, 1.4, c.z );
+
+		}
 		film.whole = whole;
 		if ( goes ) { film.half = min( film.half, 0.12 * whole ); }
 		// (an open line is passed by as many at its foot as at its end)
@@ -171,11 +181,11 @@
 		let more = chances( who, 40 );
 		// (along an open shape they have turned the farther, the farther they are behind its end)
 		let behind = select( mix( 1.3, 0.7, clamp( film.begins + film.ahead / whole, 0, 1 ) ), 1, closed );
-		film.winding = 2 * PI * b.turns * smoothstep( 0.0, 0.7, part ) * behind * select( mix( 0.01, 0.03, more.x ), mix( 0.6, 1.2, more.x ), rolls );
+		film.winding = 2 * PI * b.turns * smoothstep( 0.0, 0.7, part ) * behind * select( mix( 0.01, 0.03, more.x ), mix( 0.6, 1.2, more.x ), whirls );
 		film.lift = 0.016 * f.size + e.lifts * min( age, e.lives ) * mix( 0.3, 1.7, more.y ) * select( 1.0, 2.0, rolls ) + select( 0.0, film.wide, rolls );
 		let trails = b.trails * mix( 0.2, 1.5, more.z * more.z );
 		film.trail = select( 2 * film.half * trails * smoothstep( 0.0, 0.6, part ), 0, closed || main );
-		film.arms = select( 0, trails, closed && ! goes );
+		film.arms = select( 0, trails, closed && ! goes && film.parts == 0 );
 		// (what comes first comes from farther off, its head before its tail)
 		let nears = select( 1 - smoothstep( 0.0, 0.7, since ), 0, goes );
 		if ( closed ) { film.arms += 1.2 * nears; } else { film.trail += 0.8 * min( f.size, 1 ) * nears; }
@@ -193,8 +203,8 @@
 
 		}
 		film.glows = b.glows;
-		film.gauze = b.gauze * select( 1.0, 2.0, rolls || air );
-		film.rough = select( 0.02, 0.3, rolls );
+		film.gauze = b.gauze * select( 1.0, 2.0, whirls || air );
+		film.rough = select( 0.02, 0.3, whirls );
 		film.frays = select( 1.0, 0.0, closed || film.orbits > 0 );
 		// (a few are thick and many hardly there)
 		let lot = chances( who, 41 ).x;
@@ -203,6 +213,13 @@
 
 			film.lift = 0;
 			film.much = 2 * b.thick * muchAt( f, since ).x;
+
+		}
+		if ( film.orbits > 0 && closed && b.lies == 0 ) {
+
+			// (nor does one go round so narrowly, near the ends of what they all go round)
+			let far = whole / ( 2 * PI );
+			film.much *= smoothstep( b.least, 1.4 * b.least + 1e-6, sqrt( max( far * far - 0.36 * f.size * f.size, 0 ) ) );
 
 		}
 		if ( goes ) { film.much *= smoothstep( 0.0, 0.08, part ) * smoothstep( 1.0, 0.1, part ); }
@@ -280,6 +297,10 @@
 		if ( film.orbits > 0 ) { much *= mix( 1, 0.12, smoothstep( 0.68, 0.92, went ) ) * ( 1 - film.even * smoothstep( 0.4, 0.62, went ) ); }
 
 	}
+	// (what has run off is gone soon)
+	much *= 1 - smoothstep( 1.2, 5.0, partedAt( film, film.ahead + along ) / f.size );
+	// Wind goes in long bends: where a line would turn narrower than it may, it is not seen.
+	if ( film.least > 0 && much > 0 ) { much *= smoothstep( film.least, 1.6 * film.least, turnsAt( film, powers[ film.form ], along, across ) ); }
 	places[ id.x ] = vec4f( filmAt( film, powers[ film.form ], along, across ), much );
 
 }
