@@ -553,6 +553,12 @@ the island's or the game's.
     lashes to as far as the game's camera stands: skin, eyes, hair and what they wear, in every
     light. `who=p01,p02` names others by their files. The files are not in git and in no asset
     release yet; a person whose file is missing from `public/people/` is left out.
+  - `ui`: the interface system (`packages/ui/`) over a picture, without the render pipeline, so none of
+    the options below or above apply to it. `place` names the interface: `town`, `fight`, `bag`,
+    `talk`, `duel`, `skill`, `settings`, `craft`, `atlas` or `trade`; `place=bag/ink/dune` puts it over
+    another picture, `place=atlas/ink//shade` (or `both`) draws the map's land another way. Mouse, keys
+    and a pad work. The pictures are not in the repository; without them a plain sky lies there. A tool
+    films it through `window.__UI__.film( n )` (`app/ui/UiPage.ts`).
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
@@ -1016,8 +1022,8 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `sky`, `people` | none | app | the test scene `scenes.html` shows |
-| `place` | text | none | app | the address the `detail`, `wood` and `sky` scenes read what they draw from and send their pictures to |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `sky`, `people`, `ui` | none | app | the test scene `scenes.html` shows |
+| `place` | text | none | app | the address the `detail`, `wood` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `who` | a comma list | seven of all ages | app | who stands in the test scene `people`, by the names of their files |
 | `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |

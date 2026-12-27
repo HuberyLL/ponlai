@@ -264,9 +264,9 @@ every part for every new resource.
 The code has four layers: the render pipeline ([packages/render/](../../packages/render/)), the
 island ([packages/island/](../../packages/island/)), the game
 ([packages/game/](../../packages/game/)) and the app layer ([app/](../../app/)). A file's folder is
-its layer. A layer imports only from its own layer and the layers below it. The lowest layer has a
-second package, the camera system ([packages/camera/](../../packages/camera/)): it and the render
-pipeline do not import each other. Where a lower layer needs something an upper one has (the ground's
+its layer. A layer imports only from its own layer and the layers below it. The lowest layer has two
+more packages, the camera system ([packages/camera/](../../packages/camera/)) and the interface
+system ([packages/ui/](../../packages/ui/)): none of the three imports another. Where a lower layer needs something an upper one has (the ground's
 albedo for the bounced light, the land's extent for the sea, a pass of the island's in the frame),
 the lower layer declares the interface and the upper one fills it when the app assembles the layers.
 
@@ -300,14 +300,16 @@ of the `userData` object or by a computed name.
 
 ## Rule 11: A package is imported through its entry points
 
-The render pipeline, the camera system, the island and the game are packages. Each offers two entry
+The render pipeline, the camera system, the interface system, the island and the game are packages. Each offers two entry
 points, files that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
 `entryPoints`); the camera system's are one file, since all of it is free of three.js:
 
 - the main one, for the app layer: [render/index.ts](../../packages/render/index.ts),
-  [island/index.ts](../../packages/island/index.ts), [game/index.ts](../../packages/game/index.ts);
+  [island/index.ts](../../packages/island/index.ts), [ui/index.ts](../../packages/ui/index.ts),
+  [game/index.ts](../../packages/game/index.ts);
 - a headless one, free of three.js, for the chunk worker and Node.js:
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
+  [ui/sentences.ts](../../packages/ui/sentences.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
 The render pipeline has twelve more. Its setup entry point

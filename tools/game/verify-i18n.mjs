@@ -10,7 +10,8 @@
 //   --list     prints every drifted key under its language
 //
 // It fails on a Chinese literal in the code outside ALLOWED (the content that is not the
-// interface's words: the islanders' names, the debug panel's placeholder lines and days), on a
+// interface's words: the islanders' names, the debug panel's placeholder lines and days, and the made-up
+// games of the interface system's page, TRIALS), on a
 // source value that is not a non-empty string, and on another language's drift: the player chooses
 // the language in the settings menu, so every catalogue is kept complete. The drift is the keys a
 // catalogue lacks (the page would show the Chinese for them), the keys the source no longer has,
@@ -51,6 +52,9 @@ const ALLOWED = {
 	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'PLANS', 'SELF' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
 };
+// what the interface system is tried on (docs/reference/url-options.md, `ui`): made-up games, whose
+// words no player of this one reads
+const TRIALS = 'app/ui/';
 // the part the islanders read
 const OWN = 'islander.';
 // the keys that name other values than the source does, by language: why, the source's values they
@@ -123,7 +127,7 @@ for ( const path of [ 'packages', 'app' ].flatMap( ( root ) => walk( join( ROOT,
 
 		if ( ( ts.isStringLiteral( node ) || ts.isNoSubstitutionTemplateLiteral( node ) || ts.isTemplateHead( node ) || ts.isTemplateMiddle( node ) || ts.isTemplateTail( node ) ) && CJK.test( node.text ) ) {
 
-			if ( ! allowed.includes( declaredIn( node ) ) ) {
+			if ( ! file.startsWith( TRIALS ) && ! allowed.includes( declaredIn( node ) ) ) {
 
 				literals ++;
 				const { line } = source.getLineAndCharacterOfPosition( node.getStart() );
