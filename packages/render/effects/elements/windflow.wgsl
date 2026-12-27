@@ -159,7 +159,9 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 		let bends = min( length( ways[ 2 ] - ways[ 0 ] ) / 0.6, 1.5 );
 		let side = normalize( cross( way, select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( way.y ) > 0.95 ) ) );
 		let out = normalize( side + 0.8 * cross( side, way ) );
-		return Spot( at + out * ( film.strand * f.size * ( 0.06 + 0.12 * bends ) ), out, way, vec3f( 0 ) );
+		// (and each strays a little as it goes)
+		let strays = 0.1 * f.size * lumpsAt( vec3f( ( run - film.beats ) * 0.22, film.strand * 0.61, film.stands * 0.1 ) ).xy;
+		return Spot( at + out * ( film.strand * f.size * ( 0.06 + 0.12 * bends ) + strays.x ) + cross( way, out ) * strays.y, out, way, vec3f( 0 ) );
 
 	}
 
