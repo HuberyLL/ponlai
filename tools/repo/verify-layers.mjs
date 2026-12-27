@@ -21,8 +21,8 @@
 //   settings, the look, the quality tiers and the render scale they set).
 // - weather (the render pipeline's): the weather's chain the game's rules run, apart from the
 //   headless one so the chunk worker does not load it.
-// - plants, ground, reef (the render pipeline's): the grown plants' numbers, the ground's and the sea
-//   floor's, apart from the headless one likewise.
+// - plants, ground, reef, building (the render pipeline's): the grown plants' numbers, the ground's, the
+//   sea floor's and the buildings', apart from the headless one likewise.
 // - detail, details (the render pipeline's): the detail system, for a page of its own and for what builds things ahead
 //   (it takes three.js's copy of meshoptimizer), checked as main ones.
 // - browser (the render pipeline's and the camera's): the host a running scene takes from a browser

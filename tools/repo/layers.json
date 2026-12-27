@@ -2,7 +2,7 @@
 	"entryPoints": {
 		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts",
 			"weather": "packages/render/weather.ts", "plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
-			"reef": "packages/render/reef.ts", "creatures": "packages/render/creatures.ts", "browser": "packages/render/browser.ts", "detail": "packages/render/detail/index.ts",
+			"reef": "packages/render/reef.ts", "building": "packages/render/building.ts", "creatures": "packages/render/creatures.ts", "browser": "packages/render/browser.ts", "detail": "packages/render/detail/index.ts",
 			"details": "packages/render/detail/data.ts", "light": "packages/render/light/index.ts",
 			"effects": "packages/render/effects/index.ts", "sea": "packages/render/sea/index.ts",
 			"clouds": "packages/render/clouds/index.ts", "heavens": "packages/render/heavens/index.ts" },

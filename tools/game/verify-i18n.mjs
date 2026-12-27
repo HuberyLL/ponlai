@@ -10,8 +10,8 @@
 //   --list     prints every drifted key under its language
 //
 // It fails on a Chinese literal in the code outside ALLOWED (the content that is not the
-// interface's words: the islanders' names, the debug panel's placeholder lines and days, and the made-up
-// games of the interface system's page, TRIALS), on a
+// interface's words: the islanders' names, the names on shop signs, the debug panel's placeholder lines
+// and days, and the made-up games of the interface system's page, TRIALS), on a
 // source value that is not a non-empty string, and on another language's drift: the player chooses
 // the language in the settings menu, so every catalogue is kept complete. The drift is the keys a
 // catalogue lacks (the page would show the Chinese for them), the keys the source no longer has,
@@ -43,14 +43,16 @@ const list = process.argv.includes( '--list' );
 // Chinese characters, CJK punctuation and full-width forms
 const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
 // content, not the interface's words: the islanders' names and what they call the player,
-// themselves and the island (they are the save's), and the debug panel's placeholder lines and
-// days; by file and the variable they are declared in
+// themselves and the island (they are the save's), the names on shop signs (drawn stroke by stroke,
+// the same in every language), and the debug panel's placeholder lines and days; by file and the
+// variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
 	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND', 'NOTED', 'STOP' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
 	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'PLANS', 'SELF' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
+	'packages/island/building/dense/Glyphs.ts': [ 'NAMES' ],
 };
 // what the interface system is tried on (docs/reference/url-options.md, `ui`): made-up games, whose
 // words no player of this one reads
