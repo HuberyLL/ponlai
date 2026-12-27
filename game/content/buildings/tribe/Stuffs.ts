@@ -13,7 +13,7 @@ import { EUROPE_MASONRIES } from '../europe/Masonries.ts';
 import { EUROPE_ROUGH } from '../europe/Rough.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import { GRASS_ROPE, OTHERS_MATERIALS, SAVANNA_MUD, woven } from '../others/Stuffs.ts';
-import type { Masonry } from '../Masonry.ts';
+import type { Found } from './Found.ts';
 import type { Wood } from './Sticks.ts';
 import type { TieKit } from './Ties.ts';
 
@@ -68,6 +68,8 @@ export const WEED: Bundle = { ...straw.of.tuft, blade: 'weed', stalk: 'weed', bl
 // ---- mats and bark
 /** Split cane as broad as two fingers, light through every gap. */
 export const MAT: Mat = { ...TRIBE.matWall.mat, over: 2, gap: 0.1, rows: 3, columns: 4, torn: 0.08 };
+/** Plaited in lozenges: one way of its strips pale, the other dark with age. */
+export const SKIRT: Mat = { ...MAT, wide: 0.036, over: 3, turns: 14, gap: 0.05, faced: 2.2, motley: 0.1, age: 0.5 };
 /** Leaves of a palm plaited: blinds let down between the posts of a house without walls, and floor mats. */
 export const BLIND: Mat = { ...MAT, wide: 0.045, gap: 0.06, over: 1, slant: Math.PI / 4, crown: 0.02, age: 0.45 };
 /** Elm bark flattened under stones: furrowed, grey outside. */
@@ -90,7 +92,7 @@ export const BONE = lookOf( 'bone', [ [ 0.46, 0.385, 0.275 ], [ 0.38, 0.31, 0.21
 export const POT = lookOf( 'clayearth', [ [ 0.3, 0.145, 0.078 ], [ 0.255, 0.118, 0.062 ], [ 0.35, 0.18, 0.1 ] ], [ [ 0.05, 0.036, 0.028 ], [ 0.12, 0.066, 0.042 ] ], 0.006, 0.003, [ 0.02, 0.0012 ] ), GREY_POT = lookOf( 'clayearth', [ [ 0.15, 0.125, 0.1 ], [ 0.12, 0.098, 0.078 ] ], [ [ 0.045, 0.037, 0.03 ], [ 0.21, 0.17, 0.13 ] ], 0.006, 0.003, [ 0.02, 0.0012 ] );
 export const COBBLE = lookOf( 'slab', [ [ 0.25, 0.23, 0.2 ], [ 0.2, 0.183, 0.16 ], [ 0.31, 0.285, 0.25 ] ], [ [ 0.12, 0.105, 0.09 ], [ 0.36, 0.34, 0.3 ] ], 0.01, 0.02, [ 0.08, 0.004 ] ), EMBER = lookOf( 'clayearth', [ [ 0.03, 0.026, 0.023 ], [ 0.045, 0.039, 0.035 ] ], [ [ 0.16, 0.15, 0.14 ], [ 0.02, 0.017, 0.015 ] ], 0.012, 0.008, [ 0.03, 0.006 ] );
 /** Sandstone that splits by itself: flags for a bed, a hearth, a shelf. */
-export const FLAG = lookOf( 'slab', [ [ 0.225, 0.19, 0.145 ], [ 0.18, 0.152, 0.118 ], [ 0.275, 0.235, 0.18 ] ], [ [ 0.12, 0.105, 0.085 ], [ 0.33, 0.3, 0.24 ] ], 0.011, 0.012, [ 0.12, 0.005 ] );
+export const FLAG = lookOf( 'slab', [ [ 0.225, 0.19, 0.145 ], [ 0.18, 0.152, 0.118 ], [ 0.275, 0.235, 0.18 ] ], [ [ 0.12, 0.105, 0.085 ], [ 0.33, 0.3, 0.24 ] ], 0.011, 0.016, [ 0.4, 0.014 ] );
 export const SKIN_OF_FISH = lookOf( 'bone', [ [ 0.3, 0.27, 0.225 ], [ 0.2, 0.17, 0.135 ] ], [ [ 0.38, 0.27, 0.15 ], [ 0.1, 0.075, 0.055 ] ], 0.005, 0.002, [ 0.02, 0.001 ] );
 /** A trunk hewn with stone and fire: ladders, boats, troughs. */
 export const HEWN = lookOf( 'clayearth', [ [ 0.27, 0.205, 0.14 ], [ 0.22, 0.165, 0.112 ], [ 0.33, 0.258, 0.182 ] ], [ [ 0.13, 0.095, 0.066 ], [ 0.38, 0.33, 0.27 ] ], 0.01, 0.008, [ 0.16, 0.004 ] );
@@ -105,14 +107,14 @@ export const SOD: ThinSheet = { ...SAVANNA_MUD, skin: plainSkin( [ [ 0.075, 0.06
 export const GRAVEL: ThinSheet = { ...SAVANNA_MUD, surface: 'reef', skin: plainSkin( [ [ 0.42, 0.395, 0.34 ], [ 0.33, 0.31, 0.265 ], [ 0.5, 0.475, 0.415 ] ], { differ: 0.14, drift: [ 0.5, 0.12 ], mottle: [ [ 0.05, 0.16 ], [ 0.015, 0.2 ] ], coats: [], roughness: [ 0.94, 0.05 ] } ), waves: [ { long: 0.09, wide: 0.08, high: 0.012 }, { long: 0.035, wide: 0.03, high: 0.008 } ], fine: 0.016 };
 
 // ---- stones
-const { rubble } = EUROPE_MASONRIES, [ field ] = rubble.bands, bedded = ( beds: Colour[] ) => ( { ...field.bed, grit: undefined, skin: { ...field.bed.skin, beds } } as typeof field.bed ), { stone } = field.rough!;
+const { rubble } = EUROPE_MASONRIES, [ field ] = rubble.bands, { stone } = field.rough!;
 const REEF_STONE: Rough = { ...field.rough!, stone: { ...stone, surface: 'reef', face: { ...stone.face, grain: { length: 0.03, high: 0.011, fall: 0.9, least: 0.004 } } }, colours: [ [ [ 0.33, 0.315, 0.28 ], [ 0.27, 0.255, 0.225 ] ], [ [ 0.24, 0.225, 0.2 ], [ 0.19, 0.178, 0.156 ] ], [ [ 0.42, 0.395, 0.345 ], [ 0.35, 0.325, 0.28 ] ], [ [ 0.3, 0.255, 0.19 ], [ 0.24, 0.2, 0.148 ] ] ], knocked: [ 0.3, 0.34 ], round: 0.03, breaks: 1.5 };
 const SHORE_STONE: Rough = { ...field.rough!, colours: [ [ [ 0.3, 0.25, 0.2 ], [ 0.25, 0.205, 0.165 ] ], [ [ 0.36, 0.315, 0.26 ], [ 0.31, 0.27, 0.22 ] ], [ [ 0.21, 0.19, 0.17 ], [ 0.17, 0.153, 0.137 ] ], [ [ 0.33, 0.235, 0.17 ], [ 0.28, 0.195, 0.14 ] ] ], knocked: [ 0.2, 0.24 ], round: 0.02, breaks: 1.4 };
 const FLAGSTONE: Rough = { ...field.rough!, stone: { ...stone, surface: 'slab' }, colours: [ [ [ 0.25, 0.215, 0.165 ], [ 0.2, 0.172, 0.132 ] ], [ [ 0.3, 0.262, 0.2 ], [ 0.245, 0.212, 0.163 ] ], [ [ 0.185, 0.165, 0.138 ], [ 0.15, 0.134, 0.112 ] ] ], knocked: [ 0.1, 0.16 ], round: 0.012, breaks: 0.8 };
-const walls = ( name: string, rough: Rough, bed: Colour[], long: readonly number[], high: readonly number[], more: Partial<Masonry[ 'bands' ][ number ]> = {} ): Masonry => ( { ...rubble, bands: [ { ...field, name, rough, bed: bedded( bed ), corners: undefined, stones: { long, high }, ...more } ] } );
-/** Heads of coral and slabs of the reef, laid with nothing between them, or in lime burnt from more of them. */
-export const REEF_DRY = walls( 'reef stone', REEF_STONE, [ [ 0.05, 0.045, 0.038 ] ], [ 0.6, 0.8, 1, 1.25, 1.6 ], [ 0.11, 0.15, 0.09, 0.18, 0.13 ], { joint: 0.004, back: 0.05, loose: [ 0.012, 0.03, 0.08 ], batter: 0.06 } ), REEF_LIMED = walls( 'reef stone', REEF_STONE, [ [ 0.37, 0.345, 0.295 ], [ 0.32, 0.297, 0.25 ] ], [ 0.6, 0.8, 1, 1.25, 1.6 ], [ 0.1, 0.13, 0.085, 0.16 ], { joint: 0.012, back: 0.02 } );
+/** Heads of coral and slabs of the reef, set in lime burnt from more of them; between the fields with nothing at all, larger ones along the top against the wind. */
+export const REEF_LIMED: Found = { as: 'found', stone: { ...REEF_STONE, breaks: 2 }, plan: { size: [ 0.23, 0.125 ], mixed: 0.7, corners: 0.85, heavier: 0.2 }, stands: 0.045, proud: 0.014, gap: 0.004, wedged: 0.07 };
+export const REEF_DRY: Found = { ...REEF_LIMED, plan: { size: [ 0.25, 0.13 ], mixed: 0.8, corners: 0.8, heavier: 0.4, ragged: 0.4 }, stands: 0.01, proud: 0.03, gap: 0, both: true, cope: 0.3, wedged: 0.1 };
 /** Boulders split once, their flat side out, in grey mud. */
-export const SHORE = walls( 'shore stone', SHORE_STONE, [ [ 0.27, 0.23, 0.18 ], [ 0.23, 0.195, 0.15 ] ], [ 0.7, 0.9, 1.15, 1.4, 1.75 ], [ 0.17, 0.22, 0.14, 0.26, 0.19 ], { joint: 0.022, back: 0.022 } );
+export const SHORE: Found = { as: 'found', stone: SHORE_STONE, plan: { size: [ 0.32, 0.2 ], mixed: 0.65, corners: 0.8, heavier: 0.35 }, stands: 0.045, proud: 0.012, gap: 0.012, wedged: 0.08 };
 /** Flags off a beach, laid dry: long, low, level. */
-export const FLAGS = walls( 'flagstone', FLAGSTONE, [ [ 0.05, 0.043, 0.034 ] ], [ 1, 1.4, 1.8, 2.3 ], [ 0.055, 0.08, 0.045, 0.1, 0.07 ], { joint: 0.004, back: 0.04, loose: [ 0.006, 0.02, 0.03 ] } );
+export const FLAGS: Found = { as: 'found', stone: FLAGSTONE, plan: { size: [ 0.36, 0.075 ], mixed: 0.5, corners: 0.12, heavier: 0.2 }, stands: 0.01, proud: 0.022, gap: 0, shapes: [ 2.4, 3.6, 5.2, 7 ], each: 8, both: true };

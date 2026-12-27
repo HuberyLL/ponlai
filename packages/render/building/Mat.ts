@@ -27,6 +27,8 @@ export interface Mat {
 	gap: number;
 	/** how many of the others a strip goes over before it goes under as many */
 	over: number;
+	/** after so many strips the stair they make turns back, so that lozenges come out; none: it runs on */
+	turns?: number;
 	/** woven slantwise: the angle of the strips against its sides, radians */
 	slant: number;
 	/** how far a strip's edges lie under its middle, a share of its width: split cane is round, a leaf flat */
@@ -78,7 +80,7 @@ export function weaveMat( mesh: GrownMesh, mat: Mat, seed: number, shape: ( x: n
 			// (what of it lies within the mat's sides, in the measure along the strip)
 			const at = ( l: number, d: number ): [ number, number ] => way ? [ d * c - l * s, d * s + l * c ] : [ l * c - d * s, l * s + d * c ];
 			const inside = ( l: number ) => { const [ x, z ] = at( l, strip.at ); return Math.abs( x ) <= mat.width / 2 + strip.over[ l > 0 ? 1 : 0 ] && Math.abs( z ) <= mat.height / 2 + strip.over[ l > 0 ? 1 : 0 ]; };
-			const up = ( n: number ) => ( ( ( way ? n - i : i - n ) % ( 2 * mat.over ) + 2 * mat.over ) % ( 2 * mat.over ) < mat.over ) === ( way === 0 ) ? 1 : - 1, line: Array<{ l: number; h: number }> = [];
+			const fold = ( v: number ) => mat.turns ? Math.abs( v % ( 2 * mat.turns ) - mat.turns ) : v, up = ( n: number ) => ( ( ( way ? fold( n ) - fold( i ) : fold( i ) - fold( n ) ) % ( 2 * mat.over ) + 2 * mat.over ) % ( 2 * mat.over ) < mat.over ) === ( way === 0 ) ? 1 : - 1, line: Array<{ l: number; h: number }> = [];
 			for ( let k = 0; k < others.length - 1; k ++ ) {
 
 				// (the gap between the two is where it dives, a little under their round edges)

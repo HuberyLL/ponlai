@@ -20,8 +20,9 @@ export interface Stuck { as: 'stick'; wood: Wood; straight?: number; smoked?: nu
 /** A floor of poles side by side: `apart`, from one to the next, a share of their thickness. */
 export interface Sticked { as: 'sticks'; wood: Wood; r: number; apart: number; most?: number }
 export interface Matting { as: 'matting'; mat: Mat; wide: number; long: number }
-/** Shells stand in a wall that is laid by the entry `under`. */
-type Walling = ( TribeWall & { under?: string } ) | NonNullable<OthersKit[ 'walls' ][ string ]>;
+/** Shells and found stones stand in a wall that is laid by the entry `under`; `core`: how far its faces lie behind the whole wall's. */
+export interface Behind { under?: string; core?: number }
+type Walling = ( TribeWall & Behind ) | NonNullable<OthersKit[ 'walls' ][ string ]>;
 export interface TribeKit extends Omit<OthersKit, 'walls' | 'posts' | 'bars' | 'floors' | 'roofs'> {
 	walls: By<Walling>;
 	posts?: By<NonNullable<NonNullable<OthersKit[ 'posts' ]>[ string ]> | Stuck | Thing>;
@@ -82,7 +83,8 @@ function set( s: Structure, name: string, { foot, head, way = X }: Post, { of, h
 	const d = less( head, foot ), size = long( d ) / high, side: Vec = [ way[ 0 ], way[ 1 ], way[ 2 ] ];
 	for ( const [ k, one ] of of.entries() ) {
 
-		const kind = carved( s, of.length > 1 ? `${ name } ${ k }` : name, one, variants );
+		// ( however far away it is seen from, a bowl keeps its wall and a ladder its rungs )
+		const kind = carved( s, of.length > 1 ? `${ name } ${ k }` : name, one, variants, Math.min( 0.03, 0.25 * high ) );
 		// ( what climbs is drawn along x; the rest stands: its y is the way from its foot to its head )
 		if ( climbs ) s.place( kind, foot, d, side, { size, older: jog( s, 0.12 ) } );
 		else { const t = ( side[ 0 ] * d[ 0 ] + side[ 1 ] * d[ 1 ] + side[ 2 ] * d[ 2 ] ) / ( d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 ); s.place( kind, foot, from( side, d, - t ), d, { size, older: jog( s, 0.12 ) } ); }
@@ -103,13 +105,22 @@ function planted( dry: Structure, wet: Structure, name: string, p: Post, { wood,
 
 }
 
+/** The wall behind another's face; one that stands by itself is shorter and lower than what it is hidden by. */
+function behind( w: Wall, of: string, core: number, alone: boolean ): Wall {
+
+	const thick = w.thick - 2 * core, d = less( w.to, w.from ), l = long( d );
+	if ( ! alone || ! core || w.about ) return { ...w, of, thick };
+	return { ...w, of, thick, from: from( w.from, d, core / l ), to: from( w.to, d, - core / l ), head: w.head.map( ( [ x, y ] ) => [ Math.max( 0, Math.min( l - 2 * core, x - core ) ), Math.max( 0.05, y - 0.05 ) ] as const ), holes: w.holes?.map( ( h ) => ( { ...h, at: h.at - core } ) ) };
+
+}
+
 /** Lays a building; `seed` and `decay` as everywhere. */
 export function builtByHand( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: TribeKit, decay?: Decay ): void {
 
 	let k = 0;
 	const old = decay && aged( house, decay, seed ), next = ( sort: Sort, more: Partial<Bearing> = {} ) => build.structure( { ...old ? old.bearing( bearing, sort ) : bearing, ...more }, ( seed + 16384 ) * 64 + k ++ ), { walls, posts, bars, floors, roofs, ties } = kit, sticks: Stick[] = [];
-	const wallOf = ( w: Wall ) => named( walls, w.of, w.as ), own = house.walls.filter( ( w ) => isOwn<TribeWall>( wallOf( w ), 'staves', 'mats', 'bark', 'shells' ) ), under: Wall[] = [];
-	for ( const one of new Set( own.map( ( w ) => wallOf( w ) as TribeWall & { under?: string } ) ) ) { const all = own.filter( ( w ) => wallOf( w ) === one ); sticks.push( ...walled( next( 'walls' ), all[ 0 ].of ?? 'wall', one, all ) ); if ( one.under ) under.push( ...all.map( ( w ) => ( { ...w, of: one.under } ) ) ); }
+	const wallOf = ( w: Wall ) => named( walls, w.of, w.as ), own = house.walls.filter( ( w ) => isOwn<TribeWall>( wallOf( w ), 'staves', 'mats', 'bark', 'shells', 'found' ) ), under: Wall[] = [];
+	for ( const one of new Set( own.map( ( w ) => wallOf( w ) as TribeWall & Behind ) ) ) { const all = own.filter( ( w ) => wallOf( w ) === one ); sticks.push( ...walled( next( 'walls' ), all[ 0 ].of ?? 'wall', one, all ) ); if ( one.under ) under.push( ...all.map( ( w ) => behind( w, one.under!, one.core ?? 0, one.as === 'found' && !! one.both ) ) ); }
 	const stuckPosts = house.posts.filter( ( p ) => isOwn<Stuck>( named( posts, p.of ), 'stick' ) ), things = house.posts.filter( ( p ) => isOwn<Thing>( named( posts, p.of ), 'thing' ) );
 	if ( stuckPosts.length ) { const s = next( 'posts' ), wet = next( 'posts', { damp: 0.9 } ); for ( const p of stuckPosts ) { const one = named( posts, p.of ) as Stuck, laid = planted( s, wet, p.of ?? 'post', p, one ); if ( ! one.free ) sticks.push( ...laid ); } }
 	if ( things.length ) { const s = next( 'posts' ); for ( const p of things ) set( s, p.of!, p, named( posts, p.of ) as Thing ); }

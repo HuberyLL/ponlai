@@ -5,6 +5,7 @@ import { type Carved, type Mat, type Structure, type BuildingVec as Vec, type Wa
 import { noise3 } from '../../../../packages/render/data.ts';
 import { Y, carved, from, headOf, jog } from '../Laying.ts';
 import { type BarkRoof, barked } from './Covers.ts';
+import { type Found, foundLaid } from './Found.ts';
 import { type Stick, type Wood, stuck } from './Sticks.ts';
 
 /** Staves that stand, as thin as reeds or as thick as an arm: `apart`, from one to the next, a share of their thickness; `differ`: how unlike in height; `rails`: poles across them, at these shares of the wall's height, behind them and before them if `both`; every so manyth stave is tied to them. */
@@ -15,7 +16,7 @@ export interface Matted { as: 'mats'; mat: Mat; wide: number; wood: Wood; r: num
 export interface BarkWall extends Pick<BarkRoof, 'look' | 'sheet' | 'shows' | 'lap' | 'thick'> { as: 'bark'; wood: Wood; r: number; posts: number; every: number }
 /** Shells in rows, each on its edge with its tail outward and down, in a wall of mud that is laid by its own list. `foot`: the wall has none so far up. */
 export interface Shelled { as: 'shells'; looks: readonly Carved[]; row: number; apart: number; out: number; leans: number; foot: number; both?: boolean }
-export type TribeWall = Staved | Matted | BarkWall | Shelled;
+export type TribeWall = Staved | Matted | BarkWall | Shelled | Found;
 
 const step = ( v: number, by: number ) => Math.round( v / by ) * by, tidy = ( v: number ) => Math.round( v * 1000 ) / 1000;
 /** A wall as straight pieces, each with the way along it. */
@@ -25,7 +26,7 @@ export function flatOf( w: Wall, most = 1 ): Array<Wall & { long: number; along:
 	return all.map( ( q ) => { const d = [ q.to[ 0 ] - q.from[ 0 ], q.to[ 2 ] - q.from[ 2 ] ], long = Math.hypot( d[ 0 ], d[ 1 ] ), along: Vec = [ d[ 0 ] / long, 0, d[ 1 ] / long ]; return { ...q, long, along, out: w.about ? [ - along[ 2 ], 0, along[ 0 ] ] as Vec : q.out }; } );
 
 }
-type Flat = ReturnType<typeof flatOf>[ number ];
+export type Flat = ReturnType<typeof flatOf>[ number ];
 const placeOn = ( w: Flat ) => ( x: number, y: number, o = 0 ): Vec => from( from( w.from, w.along, x ), Y, y, w.out, o );
 const holesAt = ( w: Flat, x: number, more = 0 ) => ( w.holes ?? [] ).filter( ( h ) => Math.abs( x - h.at ) < h.wide / 2 + more );
 /** From where to where there is wall at a height. */
@@ -58,7 +59,7 @@ function staved( s: Structure, name: string, w: Flat, { wood, r: [ lo, hi ], apa
 
 function matted( s: Structure, name: string, w: Flat, { mat, wide, wood, r, rails, rolled = 0 }: Matted ): Stick[] {
 
-	const sticks: Stick[] = [], at = placeOn( w ), top = topOf( w ), k = s.bearing.coarse ?? 1, seen: Mat = k > 1.5 ? { ...mat, rows: Math.max( 1, Math.round( mat.rows / k ) ), columns: Math.max( 2, Math.round( mat.columns / k ) ) } : mat;
+	const sticks: Stick[] = [], at = placeOn( w ), top = topOf( w ), k = s.bearing.coarse ?? 1, seen: Mat = k > 1.5 ? { ...mat, rows: Math.max( 1, Math.round( mat.rows / k ) ), columns: Math.max( 2, Math.round( mat.columns / k ) ), wide: mat.wide * Math.max( 1, Math.min( 1.8, k / 3 ) ) } : mat;
 	const stops = [ 0, ...( w.holes ?? [] ).flatMap( ( h ) => [ h.at - h.wide / 2, h.at + h.wide / 2 ] ), w.long ];
 	for ( let i = 0; i < stops.length; i += 2 ) {
 
@@ -115,6 +116,7 @@ function shelled( s: Structure, name: string, w: Flat, { looks, row, apart, out,
 /** Puts up such walls; gives their wood, for whoever ties it. */
 export function walled( s: Structure, name: string, kit: TribeWall, all: readonly Wall[] ): Stick[] {
 
+	if ( kit.as === 'found' ) { foundLaid( s, name, kit, all.flatMap( ( w ) => flatOf( w, 0.9 ) ).filter( ( w ) => w.long > 0.05 ) ); return []; }
 	return all.flatMap( ( whole ) => flatOf( whole, kit.as === 'bark' ? 1.4 : 0.9 ).flatMap( ( w ): Stick[] => {
 
 		if ( w.long < 0.05 ) return [];

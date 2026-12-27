@@ -21,7 +21,8 @@ const GAZE = ( () => {
 	for ( const e of [ - 1, 1 ] ) for ( const [ a, b, t ] of [ [ 0.155, 0.105, WHITE ], [ 0.125, 0.08, BLACK ], [ 0.085, 0.06, YELLOW ], [ 0.042, 0.042, BLACK ] ] as const ) out.push( seed( e * 0.135, 0.17, a, b, t, 8 + out.length, e * 0.42, 1 ) );
 	out.push( { line: [ [ - 0.022, 0.4 ], [ 0.022, 0.4 ], [ 0.03, 0.02 ], [ 0.055, - 0.2 ], [ 0, - 0.26 ], [ - 0.055, - 0.2 ], [ - 0.03, 0.02 ] ], tint: WHITE, over: 40 } );
 	for ( const e of [ - 1, 1 ] ) out.push( seed( e * 0.1, - 0.3, 0.1, 0.032, WHITE, 41, - e * 0.7 ), seed( e * 0.07, - 0.42, 0.08, 0.026, YELLOW, 41, - e * 0.8 ), ...[ 1, - 1 ].map( ( f ) => seed( e * 0.41, f * 0.7, 0.05, 0.12, f > 0 ? YELLOW : WHITE, 41, - e * f * 0.5 ) ) );
-	return lay( [ W, H ], out );
+	// ( as high as the bands it is made for, so that each shows it whole )
+	return lay( [ 1.09 * W, 1.09 * H ], out.map( ( p ) => ( { ...p, line: p.line.map( ( [ x, y ] ): Point => [ 1.09 * x, 1.09 * y ] ) } ) ) );
 
 } )();
 /** Waves one over the other. */

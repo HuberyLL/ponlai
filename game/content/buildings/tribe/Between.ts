@@ -3,7 +3,7 @@
 // from all of it, one over the water and one along a beach.
 import { type Bar, type Corner, type Post, type Roof, type Skeleton, type BuildingVec as Vec, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { BOAT, LAKE, REEF, type TribeHouse } from './Houses.ts';
-import { DEG, type Hand, decked, every, handHouse, ladder, longRoof, lying, placed, put, upright, wallOf, walk } from './Planning.ts';
+import { DEG, type Hand, decked, door, every, handHouse, ladder, longRoof, lying, placed, put, upright, wallOf, walk } from './Planning.ts';
 
 /** Four posts that lean to one another, tied across and aslant, a floor with a breast-high wall of staves on them and a roof over it. `gate`: one goes through between them, under the floor. */
 export function lookout( { wide = 2.4, deep = 2.4, floor = 4.2, high = 2, lean = 0.05, roof = 1.9, r = 0.09, of = 'breast', gate = false }: { wide?: number; deep?: number; floor?: number; high?: number; lean?: number; roof?: number; r?: number; of?: string; gate?: boolean } = {} ): Skeleton {
@@ -15,7 +15,7 @@ export function lookout( { wide = 2.4, deep = 2.4, floor = 4.2, high = 2, lean =
 	// ( and aslant on two sides, one way in front and the other behind )
 	for ( const e of [ - 1, 1 ] ) { const a = at( 0.34 * floor, e, - e, r + 2.6 * q ), b = at( 0.9 * floor, e, e, r + 2.6 * q ); bars.push( lying( a, b, 0.8 * q, 'brace' ) ); if ( ! gate ) { const c = at( 0.06 * floor, - e, e, r + 2.6 * q ), d = at( 0.62 * floor, e, e, r + 2.6 * q ); bars.push( lying( c, d, 0.8 * q, 'brace' ) ); } }
 	const w = wide / 2 + 0.3, d = deep / 2 + 0.3, half = d + 0.45, deck = decked( [ - w, w ], 2 * d, floor, { piles: false, apart: 2 * w - 0.5 } ), y = floor + 0.95;
-	const walls = [ [ [ - w, d ], [ w, d ] ], [ [ w, d ], [ w, - d ] ], [ [ w, - d ], [ - w, - d ] ], [ [ - w, - d ], [ - w, d ] ] ].map( ( [ a, b ] ) => wallOf( of, a as unknown as Corner, b as unknown as Corner, floor, y, 0.06, [], 'free' ) );
+	const walls = [ [ [ - w, d ], [ w, d ] ], [ [ w, d ], [ w, - d ] ], [ [ w, - d ], [ - w, - d ] ], [ [ - w, - d ], [ - w, d ] ] ].map( ( [ a, b ], k ) => wallOf( of, a as unknown as Corner, b as unknown as Corner, floor, y, 0.06, k || gate ? [] : [ door( w + 0.4, 0.66, 1.4 ) ], 'free' ) );
 	bars.push( ...[ - 1, 1 ].map( ( f ) => lying( [ - w - 0.3, top - q, f * deep / 2 ], [ w + 0.3, top - q, f * deep / 2 ], q, 'plate' ) ), ...[ - 1, 1 ].map( ( e ) => lying( [ e * wide / 2, top + q, - d - 0.3 ], [ e * wide / 2, top + q, d + 0.3 ], q, 'plate' ) ) );
 	const eave = top - 0.35, cap: Roof = longRoof( { long: wide, out: half - deep / 2, half, rise: [ [ 0, eave ], [ half, eave + roof ] ], front: 'hip', back: 'hip' } );
 	return together( bones( { posts, bars, walls, roofs: [ cap ] } ), deck, ...gate ? [] : [ moved( ladder( [ 0.4, 0, d + 0.85 ], [ 0.4, floor, d + 0.12 ] ), [ 0, 0, 0 ] ) ] );

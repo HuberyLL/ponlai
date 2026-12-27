@@ -30,8 +30,8 @@ type Told = { turn?: number; decay?: Decay } & Partial<Bearing>;
 const piece = ( build: Build, numbers: typeof TRIBE_WORKS, seed: number, list: keyof typeof TRIBE_LISTS, plan: () => Skeleton, { turn = 0, coarse = 1.6, age = 0.4, damp = 0.08, decay }: Told = {} ): void => builtByHand( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ], decay );
 const ALL = { ...TRIBE_HOUSES, ...TRIBE_PLACES };
 /** One of the houses or places by its name, in the list it is made of. */
-const whole = ( name: keyof typeof ALL, told: Told ): Sample<typeof TRIBE_WORKS> => ( build, numbers, seed ) => piece( build, numbers, seed, ALL[ name ].list, ALL[ name ].plan, told );
-const left = ( place: () => GreenPlace, coarse: number ): Sample<typeof TRIBE_GREEN_WORKS> => ( build, _numbers, seed ) => greened( build, { age: 0.85, damp: 0.25, coarse }, seed, place() );
+const whole = ( build: Build, numbers: typeof TRIBE_WORKS, seed: number, name: keyof typeof ALL, told: Told ): void => piece( build, numbers, seed, ALL[ name ].list, ALL[ name ].plan, told );
+const left = ( build: Build, seed: number, place: () => GreenPlace, coarse: number ): void => greened( build, { age: 0.85, damp: 0.25, coarse }, seed, place() );
 
 /** A length of wall by itself, with a post at either end where it hangs on something. */
 const length = ( of: string, wide: number, high: number, thick: number, z = 0, held = false ): Skeleton => bones( { walls: [ wallOf( of, [ - wide / 2, z ], [ wide / 2, z ], 0, high, thick, [], 'free' ) ], posts: held ? [ - 1, 1 ].map( ( e ) => upright( [ e * ( wide / 2 + 0.06 ), - 0.3, z ], [ e * ( wide / 2 + 0.06 ), high + 0.14, z ], 0.06 ) ) : [], bars: held ? [ lying( [ - wide / 2 - 0.35, high + 0.02, z - 0.02 ], [ wide / 2 + 0.3, high + 0.02, z - 0.02 ], 0.045, 'plate' ) ] : [] } );
@@ -56,38 +56,38 @@ const samples = {
 	tribefeet: ( build, numbers, seed ) => piece( build, numbers, seed, 'staved', () => together( decked( [ 0, 2.4 ], 2.2, 1.1, { deep: 1.4, apart: 1.1 } ), ladder( [ 1.2, - 0.6, 1.75 ], [ 1.2, 1.1, 1.05 ], 0.5 ), bones( { posts: [ put( 'jar', [ 0.55, 1.1, - 0.4 ], 0.5 ), put( 'basket', [ 0.95, 1.1, - 0.55 ], 0.34 ) ] } ) ), { coarse: 1.2 } ),
 	tribepots: ( build, numbers, seed ) => piece( build, numbers, seed, 'grass', () => bones( { posts: [ put( 'hearth', [ 0, 0, 0 ], 0.32 ), put( 'cooking pot', [ 0.02, 0.17, 0.02 ], 0.34 ), put( 'jar', [ - 0.95, 0, - 0.15 ], 0.5 ), put( 'pointed jar', [ 0.86, - 0.1, - 0.3 ], 0.66, 0, [ 0.12, - 0.05 ] ), put( 'basket', [ - 0.62, 0, 0.42 ], 0.34 ), put( 'bowl', [ 0.62, 0, 0.42 ], 0.14 ), put( 'bowl', [ 0.86, 0, 0.3 ], 0.12 ) ] } ), { coarse: 1 } ),
 	// ---- the houses. The Li's house like a boat turned over: 14.7 m long, its roof 6 m wide and 3.2 m high
-	tribeboat: whole( 'boat', { coarse: 3 } ),
-	tribeboatraised: whole( 'boatraised', { coarse: 3 } ),
-	tribepiled: whole( 'piled', { coarse: 3.4 } ),
+	tribeboat: ( build, numbers, seed ) => whole( build, numbers, seed, 'boat', { coarse: 3 } ),
+	tribeboatraised: ( build, numbers, seed ) => whole( build, numbers, seed, 'boatraised', { coarse: 3 } ),
+	tribepiled: ( build, numbers, seed ) => whole( build, numbers, seed, 'piled', { coarse: 4 } ),
 	// The houses on piles in Lake Constance, as they were built again: 7 by 10 m, 2 to 5 m of water under them
-	tribelake: whole( 'lake', { coarse: 3.4 } ),
+	tribelake: ( build, numbers, seed ) => whole( build, numbers, seed, 'lake', { coarse: 3.4 } ),
 	// A longhouse of the Iroquois: 6 to 7 m wide, about 4.6 m high, a fire every 6 to 7 m
-	tribebark: whole( 'bark', { coarse: 3 } ),
+	tribebark: ( build, numbers, seed ) => whole( build, numbers, seed, 'bark', { coarse: 3 } ),
 	// A round house of Samoa: 9.6 by 8.4 m, its ridge 6.1 m up
-	tribeopen: whole( 'open', { coarse: 3.4 } ),
-	tribeweed: whole( 'seaweed', { coarse: 3.4, age: 0.6 } ),
-	tribeshells: whole( 'shells', { coarse: 3.4 } ),
-	tribereef: whole( 'reef', { coarse: 3.4, age: 0.6 } ),
-	tribepits: whole( 'pits', { coarse: 3.4 } ),
-	tribespirit: whole( 'spirit', { coarse: 4 } ),
+	tribeopen: ( build, numbers, seed ) => whole( build, numbers, seed, 'open', { coarse: 3.4 } ),
+	tribeweed: ( build, numbers, seed ) => whole( build, numbers, seed, 'seaweed', { coarse: 3.4, age: 0.6 } ),
+	tribeshells: ( build, numbers, seed ) => whole( build, numbers, seed, 'shells', { coarse: 3.4 } ),
+	tribereef: ( build, numbers, seed ) => whole( build, numbers, seed, 'reef', { coarse: 3.4, age: 0.6 } ),
+	tribepits: ( build, numbers, seed ) => whole( build, numbers, seed, 'pits', { coarse: 3.4 } ),
+	tribespirit: ( build, numbers, seed ) => whole( build, numbers, seed, 'spirit', { coarse: 4 } ),
 	// A hut of mammoth bones: 5.9 by 4.6 m
-	tribebones: whole( 'bones', { coarse: 1.4, age: 0.6 } ),
-	tribestoneroom: whole( 'stoneroom', { coarse: 2.4, age: 0.7 } ),
+	tribebones: ( build, numbers, seed ) => whole( build, numbers, seed, 'bones', { coarse: 1.4, age: 0.6 } ),
+	tribestoneroom: ( build, numbers, seed ) => whole( build, numbers, seed, 'stoneroom', { coarse: 2.4, age: 0.7 } ),
 	// ---- between the houses, and the villages
-	tribelookout: whole( 'lookout', { coarse: 2.6 } ),
-	tribestockade: whole( 'stockade', { coarse: 2.6, age: 0.6 } ),
-	triberacks: whole( 'racks', { coarse: 1.4 } ),
-	tribefirehouse: whole( 'firehouse', { coarse: 2.4 } ),
-	tribelanding: whole( 'landing', { coarse: 1.8 } ),
-	tribewalk: whole( 'waterwalk', { coarse: 1.8 } ),
-	tribefields: whole( 'stonefields', { coarse: 4, age: 0.7 } ),
-	tribewatervillage: whole( 'watervillage', { coarse: 6 } ),
-	tribebeachvillage: whole( 'beachvillage', { coarse: 6 } ),
+	tribelookout: ( build, numbers, seed ) => whole( build, numbers, seed, 'lookout', { coarse: 2.6 } ),
+	tribestockade: ( build, numbers, seed ) => whole( build, numbers, seed, 'stockade', { coarse: 2.6, age: 0.6 } ),
+	triberacks: ( build, numbers, seed ) => whole( build, numbers, seed, 'racks', { coarse: 1.4 } ),
+	tribefirehouse: ( build, numbers, seed ) => whole( build, numbers, seed, 'firehouse', { coarse: 2.4 } ),
+	tribelanding: ( build, numbers, seed ) => whole( build, numbers, seed, 'landing', { coarse: 1.8 } ),
+	tribewalk: ( build, numbers, seed ) => whole( build, numbers, seed, 'waterwalk', { coarse: 1.8 } ),
+	tribefields: ( build, numbers, seed ) => whole( build, numbers, seed, 'stonefields', { coarse: 4, age: 0.7 } ),
+	tribewatervillage: ( build, numbers, seed ) => whole( build, numbers, seed, 'watervillage', { coarse: 7 } ),
+	tribebeachvillage: ( build, numbers, seed ) => whole( build, numbers, seed, 'beachvillage', { coarse: 7 } ),
 } as const satisfies Record<string, Sample<typeof TRIBE_WORKS>>;
 export const TRIBE_WORK_SAMPLES: Readonly<Record<keyof typeof samples, Sample<typeof TRIBE_WORKS>>> = samples;
 
 const green = {
 	// ---- long after the last one went: the roof is gone, the walls stand as high as the wind left them
-	tribereefleft: left( leftReef, 3 ),
+	tribereefleft: ( build, _numbers, seed ) => left( build, seed, leftReef, 3 ),
 } as const satisfies Record<string, Sample<typeof TRIBE_GREEN_WORKS>>;
 export const TRIBE_GREEN_SAMPLES: Readonly<Record<keyof typeof green, Sample<typeof TRIBE_GREEN_WORKS>>> = green;

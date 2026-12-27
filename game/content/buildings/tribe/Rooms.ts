@@ -15,7 +15,7 @@ export function wedgeHall( { wide, long, high, leans, hood = 1, foot = 0.2, sag 
 	for ( let i = 0; i < 12; i ++ ) { cut = s / c - leans * up / top / c; top = half / ( c + cut * s ); }
 	const rise = Array.from( { length: 9 }, ( _, k ) => [ top * k / 8, foot + up * ( k / 8 - sag * Math.sin( Math.PI * k / 8 ) ) ] as const ), slope = ( e: 1 | - 1 ): Side => ( { at: [ 0, 0, e * half / 2 ], along: [ e * c, 0, s ], half: E / 2, rise, top, ends: e > 0 ? [ { hip: c / s }, { hip: cut } ] : [ { hip: cut }, { hip: c / s } ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 }, single: true } );
 	const roof: Roof = { sides: [ slope( 1 ), slope( - 1 ) ], closing: 'gables', purlins: [], rafter: 0.1, thick: 0.4 };
-	const face = ( y: number ) => long / 2 - hood + leans * ( y - foot ), open = ( y: number ) => Math.max( 0, half * ( 1 - ( y - foot ) / up ) * ( 1 - hood / long ) - 0.12 ), ridge = ( x: number ) => foot + up * Math.min( 1, ( x + long / 2 ) / long );
+	const face = ( y: number ) => long / 2 - hood + leans * ( y - foot ), open = ( y: number ) => Math.max( 0, half * ( 1 - ( y - foot ) / up ) * ( 1 - hood / long ) - 0.12 ), ridge = ( x: number ) => foot + up * Math.min( 1, ( x + long / 2 ) / ( long + leans * up ) );
 	const posts: Post[] = [], bars: Bar[] = [], panels: Panel[] = [], head = ( z: number ) => foot + up * ( 1 - Math.abs( z ) / half );
 	for ( const x of [ - 0.12, 0.16, 0.4 ].map( ( t ) => t * long ) ) { const y = ridge( x ) - 0.55; posts.push( upright( [ x, - 0.4, 0 ], [ x, y, 0 ], R ) ); const h = 0.45 * y, z = half * ( ( x + long / 2 ) / long ) * ( 1 - h / ( y + 0.55 ) ); bars.push( lying( [ x + R + 0.09, h, - z ], [ x + R + 0.09, h, z ], 0.09, 'tie' ) ); }
 	bars.push( lying( [ - long / 2 + 0.6, ridge( - long / 2 + 0.6 ) - 0.12, 0 ], [ long / 2 + leans * up + 0.9, high + 0.9 * up / ( long + leans * up ) - 0.12, 0 ], 0.8 * R, 'ridge pole' ) );
@@ -38,27 +38,27 @@ export function wedgeHall( { wide, long, high, leans, hood = 1, foot = 0.2, sag 
 /** The outline of a hut of hides from its foot to its crown, shares of its radius and of its height. */
 const HUT = [ [ 1, 0 ], [ 0.985, 0.2 ], [ 0.91, 0.45 ], [ 0.74, 0.7 ], [ 0.5, 0.87 ], [ 0.24, 0.97 ], [ 0, 1 ] ] as const;
 export interface BoneHut { radius: number; high: number; /** rows of jaws round its foot, each stood on the last */ rows?: number; /** how far the way in reaches round it, degrees */ gap?: number; /** bones laid on the hides */ over?: number }
-/** Hides over a dome of poles; round it jaws stood in one another in rows, skulls at the foot, tusks for a doorway, long bones laid all over so that the wind takes nothing. Its door toward + z. */
-export function boneHut( { radius: R, high, rows = 4, gap = 46, over = 46 }: BoneHut ): Skeleton {
+/** Hides over a dome of poles; round it jaws stood in one another in rows, tusks for a doorway, long bones laid all over so that the wind takes nothing. Its door toward + z. */
+export function boneHut( { radius: R, high, rows = 4, gap = 46, over = 96 }: BoneHut ): Skeleton {
 
 	const at = ( t: number ) => { let k = 1; while ( k < HUT.length - 1 && HUT[ k ][ 1 ] < t ) k ++; const [ a, b ] = [ HUT[ k - 1 ], HUT[ k ] ], q = ( t - a[ 1 ] ) / ( b[ 1 ] - a[ 1 ] ); return 0.94 * R * ( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * q ); }, vault: Vault = { of: 'hides', as: 'dome', corners: [ [ - 0.94 * R, 0.94 * R ], [ 0.94 * R, 0.94 * R ], [ 0.94 * R, - 0.94 * R ], [ - 0.94 * R, - 0.94 * R ] ], spring: 0, rise: high, thick: 0.02, line: HUT.map( ( [ r, y ] ) => [ 0.94 * r * R, y * high ] as const ), seen: 'both' };
 	const ring = ( r: number, y: number, g = gap ) => Array.from( { length: 33 }, ( _, k ): Vec => { const a = ( 90 + g / 2 + ( 360 - g ) * k / 32 ) * DEG; return [ r * Math.cos( a ), y, r * Math.sin( a ) ]; } ), all: Skeleton[] = [ bones( { vaults: [ vault ] } ) ], row = 0.34;
 	// ( one row chin down, the next chin up, their branches in one another )
 	for ( let j = 0; j < rows; j ++ ) { const y = j * row, r = at( Math.min( 0.9, ( y + 0.2 ) / high ) ) + 0.2; all.push( setAlong( 'jaw', ring( r, j % 2 ? y + 0.56 : y - 0.04, gap + 6 * ( j % 2 ) ), 0.46, j % 2 ? - 0.6 : 0.6, { turn: j % 2 ? 90 : 90, lean: 0.12 } ) ); }
-	all.push( setAlong( 'skull', ring( R + 0.34, - 0.08, gap + 34 ), 1.7, 0.58, { turn: 90 } ), setAlong( 'leg bone', ring( R + 0.16, - 0.1, gap - 8 ).slice( 0, 3 ), 0.24, 1.3, { turn: 90 } ), setAlong( 'leg bone', ring( R + 0.16, - 0.1, gap - 8 ).slice( - 3 ), 0.24, 1.3, { turn: 90 } ) );
+	all.push( setAlong( 'leg bone', ring( R + 0.16, - 0.1, gap - 8 ).slice( 0, 3 ), 0.24, 1.3, { turn: 90 } ), setAlong( 'leg bone', ring( R + 0.16, - 0.1, gap - 8 ).slice( - 3 ), 0.24, 1.3, { turn: 90 } ) );
 	const posts: Post[] = [ - 1, 1 ].flatMap( ( e ) => [ put( 'tusk', [ e * 0.92, - 0.15, R + 0.3 ], 1.98, e > 0 ? 0 : 180 * DEG ), put( 'tusk', [ e * 1, - 0.15, R + 0.95 ], 2.02, ( e > 0 ? 5 : 175 ) * DEG ) ] );
 	for ( let k = 0; k < over; k ++ ) {
 
 		// ( spread as the seeds of a sunflower are, the way in left free; each lies on the slope, up it or across )
-		const t = 0.5 + 0.48 * ( 1 - Math.sqrt( ( k + 0.5 ) / over ) ), a = k * 2.39996, of = k % 5 === 1 ? 'tusk' : k % 7 === 3 ? 'shoulder blade' : 'leg bone', size = { tusk: 1.25, 'shoulder blade': 0.7, 'leg bone': 0.95 }[ of ] * ( 1 + 0.2 * Math.sin( k * 4.3 ) ), twist = 1.15 * Math.sin( k * 3.7 );
+		const t = 0.5 + 0.48 * ( 1 - Math.sqrt( ( k + 0.5 ) / over ) ), a = k * 2.39996, of = k % 6 === 1 ? 'tusk' : k % 2 === 0 ? 'shoulder blade' : 'leg bone', size = { tusk: 1.25, 'shoulder blade': 0.92, 'leg bone': 0.95 }[ of ] * ( 1 + 0.2 * Math.sin( k * 4.3 ) ), twist = 1.15 * Math.sin( k * 3.7 );
 		if ( Math.sin( a ) > 0.8 && t < 0.74 ) continue;
 		const e = 0.03, r = at( t ), up = [ ( at( Math.min( 1, t + e ) ) - r ), e * high ], l = Math.hypot( up[ 0 ], up[ 1 ] ), [ c, s ] = [ Math.cos( a ), Math.sin( a ) ], way: Vec = [ Math.cos( twist ) * up[ 0 ] / l * c - Math.sin( twist ) * s, Math.cos( twist ) * up[ 1 ] / l, Math.cos( twist ) * up[ 0 ] / l * s + Math.sin( twist ) * c ], out: Vec = [ up[ 1 ] / l * c, - up[ 0 ] / l, up[ 1 ] / l * s ], mid = ( q: number, o: number ): Vec => [ r * c + way[ 0 ] * q + out[ 0 ] * o, t * high + way[ 1 ] * q + out[ 1 ] * o, r * s + way[ 2 ] * q + out[ 2 ] * o ];
-		posts.push( { of, foot: mid( - size / 2, 0.1 ), head: mid( size / 2, 0.1 ), radius: 0.06, corner: false, way: out } );
+		posts.push( { of, foot: mid( - size / 2, 0.1 ), head: mid( size / 2, 0.1 ), radius: 0.06, corner: false, way: of === 'shoulder blade' ? [ way[ 1 ] * out[ 2 ] - way[ 2 ] * out[ 1 ], way[ 2 ] * out[ 0 ] - way[ 0 ] * out[ 2 ], way[ 0 ] * out[ 1 ] - way[ 1 ] * out[ 0 ] ] : out } );
 
 	}
-	// ( before the way in a short passage of hides between the tusks, a mat let down at its inner end )
+	// ( before the way in a short passage of hides between the tusks )
 	const arc: Vault = { of: 'hides', as: 'barrel', corners: [ [ 0.86, R - 0.35 ], [ 0.86, R + 1 ], [ - 0.86, R + 1 ], [ - 0.86, R - 0.35 ] ], spring: 0, rise: 1.62, thick: 0.02, seen: 'both' };
-	all.push( bones( { vaults: [ arc ], walls: [ wallOf( 'mat door', [ - 0.62, R + 0.1 ], [ 0.62, R + 0.1 ], 0, 1.3, 0.03, [], 'free' ) ] } ) );
+	all.push( bones( { vaults: [ arc ] } ) );
 	return together( ...all, bones( { posts } ) );
 
 }

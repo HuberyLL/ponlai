@@ -3,11 +3,11 @@
 // boat turned over, a hall under a bow and a house whose ends are half a circle.
 //
 // Everything lies on the rafters' bed as the plan has it: a rafter first, a rod on it, then what keeps the rain out.
-import { type Carved, type Roof, type Side, type Structure, type ThinSheet, type BuildingVec as Vec, acrossOf, growBundle, growSheet, levelsOn, onSide, outOf, reachAt, risesOf, rowOn, seenAt, tipOf } from '../../../../packages/render/building.ts';
+import { type Bundle, type Carved, type Roof, type Side, type Structure, type ThinSheet, type BuildingVec as Vec, acrossOf, growBundle, growSheet, levelsOn, onSide, outOf, reachAt, rowOn, seenAt, tipOf } from '../../../../packages/render/building.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { Y, carved, from, jog, seenBy } from '../Laying.ts';
 import { type Straw, covered, strawTop } from '../europe/Coverings.ts';
-import { type Stick, type Wood, stuck, thickness } from './Sticks.ts';
+import { type Stick, type Wood, isLoose, stuck, thickness } from './Sticks.ts';
 
 export interface Ribs { wood: Wood; r: number; apart: number; /** how far it goes on past where the roof ends, below and at the top */ past?: readonly [ low: number, top: number ] }
 /** Stones that hang from ropes over the eave and hold a roof down in the wind. */
@@ -144,20 +144,47 @@ export function barked( s: Structure, name: string, { look, sheet: [ wide, tall 
 
 }
 
-/** Bunches laid along a hip, one over the head of the next, where two sides of straw meet and neither closes the other. */
-function hipped( s: Structure, side: Side, straw: Straw, bed: number ): void {
+/** The way out of a side's slope at a place, and the way straight down it. */
+function slopeAt( side: Side, a: number, d: number ): { out: Vec; down: Vec } {
 
-	const end = side.ends[ 1 ], { ridge: { tuft } } = straw;
-	if ( side.round || ! ( 'hip' in end ) || end.hip <= 0 ) return;
-	for ( const line of risesOf( side, 1, 'hip', bed + 0.3 * straw.of.thick ) ) {
+	const down = unit( less( onSide( side, a, d - 0.05, 0 ), onSide( side, a, d + 0.05, 0 ) ) ), o = outOf( side ), across = side.round ? [ o[ 2 ], 0, - o[ 0 ] ] as Vec : side.along, out: Vec = [ across[ 1 ] * down[ 2 ] - across[ 2 ] * down[ 1 ], across[ 2 ] * down[ 0 ] - across[ 0 ] * down[ 2 ], across[ 0 ] * down[ 1 ] - across[ 1 ] * down[ 0 ] ];
+	return { out: out[ 1 ] < 0 ? [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ] : out, down };
 
-		// ( the lowest hang no further than the eave does )
-		const all = runOf( line ), first = tuft.length[ 1 ] - 0.12, n = Math.max( 1, Math.round( ( all - first ) / 0.24 ) );
-		if ( all < first + 0.3 ) continue;
-		for ( let k = 0; k <= n; k ++ ) {
+}
+/** Bunches bent over a hip, where two sides of straw meet and neither closes the other: every one is rooted on the other slope, comes over the edge and lies down on this one. */
+function hipped( s: Structure, side: Side, straw: Straw, top: ( a: number, d: number ) => number ): void {
 
-			const c = Math.min( all - 0.05, first + k * ( all - first ) / n ), [ a, b ] = partOf( line, c - 0.05, c + 0.05 ), up = unit( less( b, a ) ), flat: Vec = unit( [ - up[ 2 ], 0, up[ 0 ] ] ), out: Vec = [ - up[ 1 ] * up[ 0 ], up[ 0 ] ** 2 + up[ 2 ] ** 2, - up[ 1 ] * up[ 2 ] ];
-			for ( const e of [ - 1, 1 ] ) s.place( s.kind( 'hip bunch', [], 5, ( mesh, seed ) => growBundle( mesh, { ...tuft, held: [ 0.12, 0.06 ], foot: [ 0.2, 0.09 ], tips: [ 0.16, 0.07 ] }, seed ), tuft ), from( from( mixed( a, b, 0.5 ), flat, e * 0.09 ), out, 0.02 + jog( s, 0.02 ) ), from( from( [ 0, 0, 0 ], up, - 1 ), flat, e * ( 0.42 + jog( s, 0.12 ) ), out, 0.02 ), out, { older: jog( s, 0.2 ), step: k } );
+	const { ridge: { tuft } } = straw, tip = tipOf( side );
+	if ( side.round ) return;
+	for ( const e of [ 0, 1 ] as const ) {
+
+		const end = side.ends[ e ];
+		if ( ! ( 'hip' in end ) || end.hip <= 0 ) continue;
+		const way = e ? 1 : - 1, of = { ...tuft, blades: Math.round( tuft.blades * 0.6 ), stalks: Math.round( tuft.stalks * 0.6 ), length: [ 0.55 * tuft.length[ 0 ], 0.7 * tuft.length[ 1 ] ] as const, held: [ 0.13, 0.035 ] as const, foot: [ 0.16, 0.05 ] as const, tips: [ 0.24, 0.05 ] as const, hangs: 0.16, stray: 0.14 };
+		// ( the lowest end where the eave does )
+		for ( let d = tip + 0.62 * of.length[ 1 ]; d < side.top - 0.04; d += 0.115 ) for ( const back of [ 0.02, 0.2 ] ) {
+
+			const a = way * ( reachAt( side, e, d ) + 0.03 - back + jog( s, 0.05 ) ), { out, down } = slopeAt( side, a, d ), turn = ( back > 0.1 ? 0.16 : 0.36 ) + jog( s, 0.18 ), x = unit( from( down, side.along, - way * turn ) );
+			s.place( s.kind( 'hip bunch', [], 6, ( mesh, seed ) => growBundle( mesh, of, seed ), of ), onSide( side, a, d, top( a, d ) - 0.03 + jog( s, 0.025 ) ), from( x, out, 0.03 ), out, { size: 0.9 + 0.25 * s.rng(), older: 0.08 + jog( s, 0.25 ), step: Math.round( d / 0.12 ) } );
+
+		}
+
+	}
+
+}
+/** What hangs from an eave that nobody has trimmed: thin bunches, long and short, bent down by their own weight, more here and fewer there. */
+function fringed( s: Structure, side: Side, { of: { tuft, thick } }: Straw, bed: number ): void {
+
+	const tip = tipOf( side ), own = s.rng() * 90, of = { ...tuft, blades: Math.round( tuft.blades * 0.3 ), stalks: Math.round( tuft.stalks * 0.25 ), length: [ 0.32, 0.86 ] as const, held: [ 0.08, 0.03 ] as const, foot: [ 0.09, 0.04 ] as const, tips: [ 0.17, 0.075 ] as const, hangs: 0.2, stray: 0.15, loose: 0.7 };
+	for ( const [ from0, to ] of acrossOf( side, tip + 0.2 ) ) {
+
+		const n = Math.round( ( to - from0 ) / 0.105 );
+		for ( let k = 0; k < n; k ++ ) {
+
+			const a = from0 + ( k + 0.5 + jog( s, 0.5 ) ) * ( to - from0 ) / n, much = 0.55 + 0.75 * noise3( a * 0.8, own, 2 ) + 0.3 * noise3( a * 3.1, own, 7 );
+			if ( s.rng() > much + 0.25 ) continue;
+			const { out, down } = slopeAt( side, a, tip + 0.2 ), along = unit( less( onSide( side, a + 0.02, tip + 0.2 ), onSide( side, a - 0.02, tip + 0.2 ) ) ), x = unit( from( from( down, Y, - 0.22 ), along, jog( s, 0.22 ) ) );
+			s.place( s.kind( 'eave bunch', [], 6, ( mesh, seed ) => growBundle( mesh, of, seed ), of ), from( onSide( side, a, tip + 0.12 + jog( s, 0.1 ) ), out, bed + ( 0.25 + 0.5 * s.rng() ) * thick ), x, out, { size: 0.75 + 0.55 * s.rng() * Math.max( 0.4, Math.min( 1.2, much ) ), older: 0.1 + jog( s, 0.3 ) } );
 
 		}
 
@@ -165,16 +192,19 @@ function hipped( s: Structure, side: Side, straw: Straw, bed: number ): void {
 
 }
 
+/** Half as many blades, each so much broader: for a roof among many. */
+const thinned = ( straw: Straw ): Straw => { const less = ( of: Bundle ): Bundle => ( { ...of, blades: Math.round( of.blades / 2 ), stalks: Math.round( of.stalks / 2 ), width: [ 1.7 * of.width[ 0 ], 1.7 * of.width[ 1 ] ] } ); return { ...straw, of: { ...straw.of, tuft: less( straw.of.tuft ) }, ridge: { ...straw.ridge, tuft: less( straw.ridge.tuft ) } }; };
 /** Lays a roof; gives its wood, for whoever ties it. */
 export function roofed( s: Structure, roof: Roof, kit: TribeRoof ): Stick[] {
 
 	const sticks = ribbed( s, roof, kit ), bed = bedOf( kit );
 	if ( kit.as === 'grass' ) {
 
-		covered( s, { ...roof, rafter: bed }, { cover: kit.straw } );
-		for ( const side of roof.sides ) hipped( s, side, kit.straw, bed );
-		if ( kit.press ) pressed( s, roof, kit.press, ( side ) => strawTop( side, kit.straw, bed ) );
-		if ( kit.weights ) for ( const side of roof.sides ) weighed( s, side, kit.weights, strawTop( side, kit.straw, bed ) );
+		const straw = isLoose( s ) ? thinned( kit.straw ) : kit.straw;
+		covered( s, { ...roof, rafter: bed }, { cover: straw } );
+		for ( const side of roof.sides ) { hipped( s, side, straw, strawTop( side, straw, bed ) ); fringed( s, side, straw, bed ); }
+		if ( kit.press ) pressed( s, roof, kit.press, ( side ) => strawTop( side, straw, bed ) );
+		if ( kit.weights ) for ( const side of roof.sides ) weighed( s, side, kit.weights, strawTop( side, straw, bed ) );
 		return sticks;
 
 	}

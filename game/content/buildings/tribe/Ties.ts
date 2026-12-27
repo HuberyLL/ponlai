@@ -6,7 +6,7 @@
 // is laid of rope here is light ( LaidRope.whole ): a house has hundreds of ties.
 import { type Lashing, type Solid, type Structure, type BuildingVec as Vec, evenLog, middleOfLog as middleOf, tieBeside, tieCrossing, tieHead } from '../../../../packages/render/building.ts';
 import { from, jog, seenBy } from '../Laying.ts';
-import { type Stick, thickness } from './Sticks.ts';
+import { type Stick, isLoose, thickness } from './Sticks.ts';
 
 /** The ropes there are, by what they carry: for trunks, for poles, for laths. `from`: the least radius of the thinner of the two that asks for it, metres. */
 export interface TieKit { ropes: ReadonlyArray<{ from: number; of: Lashing }>; /** how far apart two things may lie and still be drawn together, metres */ slack?: number; /** how many different ones of each kind */ variants?: number }
@@ -80,13 +80,15 @@ export function jointsIn( sticks: readonly Stick[], others: readonly Stick[] = [
 const really = ( { standing }: Stick, at: Vec ): Vec => standing ? middleOf( standing, dot( less( at, standing.at ), standing.way ) ) : at;
 
 /** Ties every joint. A rope as thick as the thinner of the two asks for; none where the list has none so thin. */
-export function tied( s: Structure, joints: readonly Joint[], { ropes, variants = 3 }: TieKit ): void {
+export function tied( s: Structure, joints: readonly Joint[], { ropes, variants: many = 3 }: TieKit ): void {
 
+	// ( seen from as far as a whole village is, a rope need not lie so close: one serves more joints )
+	const loose = isLoose( s ) ? 2 : 1, variants = loose > 1 ? 1 : many;
 	for ( const { one, two, at, ways: [ u, w ], as } of joints ) {
 
 		const thin = Math.min( one.r, two.r ), rope = ropes.find( ( r ) => thin >= r.from )?.of;
 		if ( ! rope ) continue;
-		const tie: Lashing = { ...rope, rope: { ...seenBy( s, rope.rope ), fine: Math.min( seenBy( s, rope.rope ).fine, Math.max( rope.rope.fine, 1.6 * rope.rope.thick ) ) } }, R = thickness( one.r ), r = thickness( two.r ), [ p, q ] = [ really( one, at[ 0 ] ), really( two, at[ 1 ] ) ], d = less( q, p ), far = long( d ), older = jog( s, 0.3 ), flat = ( v: Vec, on: Vec ): Vec => unit( from( v, on, - dot( v, on ) ) );
+		const tie: Lashing = { ...rope, rope: { ...seenBy( s, rope.rope ), fine: Math.min( seenBy( s, rope.rope ).fine, Math.max( rope.rope.fine, 1.6 * rope.rope.thick ) ) } }, R = thickness( one.r, loose ), r = thickness( two.r, loose ), [ p, q ] = [ really( one, at[ 0 ] ), really( two, at[ 1 ] ) ], d = less( q, p ), far = long( d ), older = jog( s, 0.3 ), flat = ( v: Vec, on: Vec ): Vec => unit( from( v, on, - dot( v, on ) ) );
 		if ( as === 'head' ) {
 
 			const down = flat( Math.sign( dot( w, d ) ) < 0 ? [ - w[ 0 ], - w[ 1 ], - w[ 2 ] ] : w, u ), up: Vec = [ - down[ 0 ], - down[ 1 ], - down[ 2 ] ];
@@ -95,14 +97,14 @@ export function tied( s: Structure, joints: readonly Joint[], { ropes, variants 
 
 		}
 		// ( which way the second lies from the first; two that run through one another have only the way square to both )
-		const across = cross( u, w ), y = far > 0.3 * ( R + r ) ? flat( d, u ) : flat( across, u ), gap = step( Math.max( - 1.2 * r, far - one.r - two.r ), 0.01 ), touch = from( p, d, far > 1e-4 ? ( one.r + ( far - one.r - two.r ) / 2 ) / far : 0.5 ), g = gap / 2;
+		const across = cross( u, w ), y = far > 0.3 * ( R + r ) ? flat( d, u ) : flat( across, u ), gap = step( Math.max( - 1.2 * r, far - one.r - two.r ), 0.01 * loose ), touch = from( p, d, far > 1e-4 ? ( one.r + ( far - one.r - two.r ) / 2 ) / far : 0.5 ), g = gap / 2;
 		if ( as === 'beside' ) {
 
 			s.place( s.kind( 'side tie', [ R, r, gap ], variants, ( mesh, seed ) => tieBeside( mesh, tie, [ evenLog( [ - 0.6, - R - g, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], 1.2, R ), evenLog( [ - 0.6, r + g, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], 1.2, r ) ], R + g, r + g, seed ), tie ), touch, s.rng() < 0.5 ? u : [ - u[ 0 ], - u[ 1 ], - u[ 2 ] ], y, { older } );
 			continue;
 
 		}
-		const z = cross( u, y ), turn = Math.atan2( dot( w, z ), dot( w, u ) ), angle = Math.max( 20, Math.min( 160, step( ( turn < 0 ? turn + Math.PI : turn ) / DEG, 15 ) ) ) * DEG, over: Vec = [ Math.cos( angle ), 0, Math.sin( angle ) ], solids: Solid[] = [ evenLog( [ - 0.6, - R - g, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], 1.2, R ), evenLog( [ - 0.6 * over[ 0 ], r + g, - 0.6 * over[ 2 ] ], over, [ 0, 1, 0 ], 1.2, r ) ];
+		const z = cross( u, y ), turn = Math.atan2( dot( w, z ), dot( w, u ) ), angle = Math.max( 20, Math.min( 160, step( ( turn < 0 ? turn + Math.PI : turn ) / DEG, 15 * loose ) ) ) * DEG, over: Vec = [ Math.cos( angle ), 0, Math.sin( angle ) ], solids: Solid[] = [ evenLog( [ - 0.6, - R - g, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], 1.2, R ), evenLog( [ - 0.6 * over[ 0 ], r + g, - 0.6 * over[ 2 ] ], over, [ 0, 1, 0 ], 1.2, r ) ];
 		s.place( s.kind( 'tie', [ R, r, gap, Math.round( angle / DEG ) ], variants, ( mesh, seed ) => tieCrossing( mesh, tie, solids, Math.max( 0.4 * R, R + g ), Math.max( 0.4 * r, r + g ), over, seed ), tie ), touch, s.rng() < 0.5 ? u : [ - u[ 0 ], - u[ 1 ], - u[ 2 ] ], y, { older } );
 
 	}
