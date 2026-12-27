@@ -54,14 +54,8 @@ fn sea_at( x: vec2f, deep: f32 ) -> vec3f {
 
 	let at = vec2f( x.x, - x.y );
 	let far = long_at( x, 0u ) * leftOf( 0, deep ) + long_at( x, 1u ) * leftOf( 1, deep );
-	let surf = surfAt( at, deep, P.time ).high;
-	// ( it runs to where it comes later )
-	let e = 4.0;
-	let uv = at / ( 2.0 * frame.world.x ) + 0.5;
-	let d = e / ( 2.0 * frame.world.x );
-	let way = vec2f( textureSampleLevel( coast, evenly, uv + vec2f( d, 0.0 ), 0.0 ).x - textureSampleLevel( coast, evenly, uv - vec2f( d, 0.0 ), 0.0 ).x, textureSampleLevel( coast, evenly, uv - vec2f( 0.0, d ), 0.0 ).x - textureSampleLevel( coast, evenly, uv + vec2f( 0.0, d ), 0.0 ).x );
-	let h = max( deep, 0.2 );
-	return vec3f( far.x + surf, far.yz / h + surf * sqrt( G / h ) * way / max( length( way ), 1e-4 ) );
+	let surf = surfAt( at, deep, P.time );
+	return vec3f( far.x + surf.high, far.yz / max( deep, 0.2 ) + vec2f( surf.runs.x, - surf.runs.y ) );
 
 }
 

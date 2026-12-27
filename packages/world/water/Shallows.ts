@@ -12,6 +12,8 @@ import type { Things } from '../things/Things.ts';
 import { TOPS } from '../things/format.ts';
 import bed from './bed.wgsl?raw';
 import outside from './outside.wgsl?raw';
+import { type Rivers, NUMBERS } from './Rivers.ts';
+import rivering from './rivers.wgsl?raw';
 import sea from './sea.wgsl?raw';
 import shown from './shown.wgsl?raw';
 import type { Swell } from './Swell.ts';
@@ -62,7 +64,7 @@ const bare = ( code: string ): string => code.replace( /\/\*[\s\S]*?\*\//g, '' )
 interface Stones { buffer: GpuBuffer; numbers: Float32Array<ArrayBuffer> }
 /** `stones`: those that lie in it; `part`: how much of it is shown, 0 to 1; `laid`: in how many of its turns its ground is looked at again. */
 interface Window { kind: WindowKind; shore: Shore; lies: GpuTexture; layer: number; stones: Stones; live: boolean; part: number; laid: number }
-export interface Grounds { /** what sea.wgsl reads ( Water.ts ) */ lies: Readonly<Record<string, GpuBuffer | GpuTexture | GpuSampler>>; heights: Float32Array; size: number; level: number; bands: GpuBuffer; pieces: number; /** where the bands lie, sixteen numbers each */ rivers: readonly number[] }
+export interface Grounds { /** what sea.wgsl reads ( Water.ts ) */ lies: Readonly<Record<string, GpuBuffer | GpuTexture | GpuSampler>>; heights: Float32Array; size: number; level: number; rivers: Rivers }
 
 export class Shallows {
 
@@ -85,7 +87,7 @@ export class Shallows {
 
 	constructor( private readonly kit: Kit, private readonly swell: Swell, private readonly things: Things, private readonly grounds: Grounds ) {
 
-		this.kernels = new Kernels( kit, { 'coast.wgsl': FRAME + bare( sea ), 'outside.wgsl': bare( outside ), 'bed.wgsl': bare( bed ), 'shown.wgsl': bare( shown ) } );
+		this.kernels = new Kernels( kit, { 'coast.wgsl': FRAME + bare( sea ), 'rivers.wgsl': bare( rivering ), 'outside.wgsl': bare( outside ), 'bed.wgsl': bare( bed ), 'shown.wgsl': bare( shown ) } );
 		const layers = WINDOWS.length, map = ( label: string, format: string, usage: number, size: readonly number[] = [ SIDE, SIDE ] ): GpuTexture => kit.texture( label, format, size, usage );
 		this.heights = map( 'window heights', 'r32float', TEXTURE.SAMPLED | TEXTURE.TARGET );
 		this.depths = map( 'window depths', 'depth32float', TEXTURE.TARGET );
@@ -120,7 +122,7 @@ export class Shallows {
 
 		const side = Math.ceil( size / SQUARE ), sea = new Uint8Array( side * side ), by = new Map<number, number[]>(), on = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + size / 2 ) / SQUARE ), 0 ), side - 1 );
 		for ( let k = 0; k < MAP * MAP; k ++ ) if ( heights[ k ] < level ) sea[ Math.floor( Math.floor( k / MAP ) / MAP * side ) * side + Math.floor( k % MAP / MAP * side ) ] = 1;
-		for ( let o = 0; o < rivers.length; o += 16 ) { const key = on( rivers[ o + 2 ] ) * side + on( rivers[ o ] ); if ( ! by.has( key ) ) by.set( key, [] ); by.get( key )!.push( o ); }
+		for ( let o = 0; o < rivers.told.length; o += NUMBERS ) { const key = on( rivers.told[ o + 2 ] ) * side + on( rivers.told[ o ] ); if ( ! by.has( key ) ) by.set( key, [] ); by.get( key )!.push( o ); }
 		return { side, sea, rivers: by };
 
 	}
@@ -128,15 +130,15 @@ export class Shallows {
 	/** Whether there is sea within so many metres of a place; and how high the nearest river stands that is, null where none is. */
 	private near( x: number, z: number, reach: number ): { sea: boolean; river: number | null } {
 
-		const { squares: { side, sea, rivers }, grounds: { size, rivers: bands } } = this, on = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + size / 2 ) / SQUARE ), 0 ), side - 1 );
+		const { squares: { side, sea, rivers }, grounds: { size, rivers: { told } } } = this, on = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + size / 2 ) / SQUARE ), 0 ), side - 1 );
 		let some = false, far = reach, river: number | null = null;
 		for ( let j = on( z - reach ); j <= on( z + reach ); j ++ ) for ( let i = on( x - reach ); i <= on( x + reach ); i ++ ) {
 
 			some ||= sea[ j * side + i ] > 0;
 			for ( const o of rivers.get( j * side + i ) ?? [] ) {
 
-				const d = Math.hypot( bands[ o ] - x, bands[ o + 2 ] - z );
-				if ( d < far ) { far = d; river = bands[ o + 1 ]; }
+				const d = Math.hypot( told[ o ] - x, told[ o + 2 ] - z );
+				if ( d < far ) { far = d; river = told[ o + 1 ]; }
 
 			}
 
@@ -203,7 +205,7 @@ export class Shallows {
 			if ( ! w.live ) continue;
 			const { shore, kind, layer, lies } = w;
 			shore.level( work, kind.on );
-			work.run( this.kernels.kernel( 'shown.wgsl' ), { P: { cells: shore.cells, cell: kind.cell, layer }, flat_: shore.flat, front: shore.front, bed: shore.bed, lies, flows_out: this.given.flows, leans_out: this.given.leans }, SIDE / 8, SIDE / 8 );
+			work.run( this.kernels.kernel( 'shown.wgsl' ), { P: { cells: shore.cells, cell: kind.cell, layer, late: settled ? time - shore.time : 0 }, flat_: shore.flat, front: shore.front, bed: shore.bed, lies, flows_out: this.given.flows, leans_out: this.given.leans }, SIDE / 8, SIDE / 8 );
 
 		}
 		work.go();
@@ -295,8 +297,8 @@ export class Shallows {
 	/** The ground under a window, as the water feels it, and how high its water stands when it is still. */
 	private lay( work: Work, w: Window ): void {
 
-		const { kernels, kit, heights, depths, beds, tops, grounds: { level, bands, pieces } } = this, { kind: { cell, deepest }, shore: { corner, cells, bed: into, now }, lies } = w, depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, count = this.gathered( w );
-		const P = { cells, cell, level, corner, rough: ROUGH, stony: STONY, deepest, from_: 0, into: 0, step: 0 }, given = { P, ...this.coast, heights, beds, lies, bed: into, water: now, tops, bands, stones: w.stones.buffer };
+		const { kernels, kit, heights, depths, beds, tops, grounds: { level, rivers } } = this, { kind: { cell, deepest }, shore: { corner, cells, bed: into, now }, lies } = w, depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, count = this.gathered( w );
+		const P = { cells, cell, level, corner, rough: ROUGH, stony: STONY, deepest, from_: 0, into: 0, step: 0 }, given = { P, ...this.coast, heights, beds, lies, bed: into, water: now, tops, ...rivers.lies, stones: w.stones.buffer };
 		kit.device.queue.writeBuffer( w.stones.buffer, 0, w.stones.numbers, 0, count * STONE );
 		const onto = ( target: GpuTexture ): object => ( { colorAttachments: [ { view: target.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: depths.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } } );
 		work.draw( onto( heights ), ( pass, set ) => {
@@ -310,9 +312,9 @@ export class Shallows {
 		}, 'window ground' );
 		work.draw( onto( lies ), ( pass, set ) => {
 
-			if ( ! pieces ) return;
-			set( kernels.drawer( 'bed.wgsl', { vertex: 'river_vs', fragment: 'river_fs', targets: [ { format: 'rgba32float' } ], depth } ), given );
-			pass.draw( 6, pieces );
+			if ( ! rivers.count ) return;
+			set( kernels.drawer( 'bed.wgsl', { vertex: 'everywhere', fragment: 'still', targets: [ { format: 'rgba32float' } ], depth: { ...depth, depthCompare: 'always' } } ), given );
+			pass.draw( 3 );
 
 		}, 'window rivers' );
 		const run = ( entry: string, more = {} ): void => { work.run( kernels.kernel( 'bed.wgsl', entry ), { ...given, P: { ...P, ...more } }, SIDE / 8, SIDE / 8 ); };

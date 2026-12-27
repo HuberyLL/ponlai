@@ -65,6 +65,8 @@ fn shallowAt( at: vec2f ) -> Shallow {
 		lean = mix( mix( textureLoad( leans, e, k, 0 ), textureLoad( leans, e + vec2i( 1, 0 ), k, 0 ), f.x ), mix( textureLoad( leans, e + vec2i( 0, 1 ), k, 0 ), textureLoad( leans, e + vec2i( 1, 1 ), k, 0 ), f.x ), f.y );
 		let own = textureLoad( leans, c, k, 0 ).w;
 		let river = select( 0.0, 1.0, own > 1.5 );
+		// ( too wide a cell for a river: that is told by rivers.wgsl )
+		if ( river > 0.5 && w.z > 0.5 ) { continue; }
 		o.high += share * flow.x;
 		o.deep += share * flow.y;
 		o.runs += share * flow.zw;

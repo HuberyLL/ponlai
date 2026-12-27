@@ -3,6 +3,7 @@
 //
 // The windows think as the pipeline's sea does: x to the east, y to the north, heights over the still sea. The world's z goes south.
 //!use coast.wgsl
+//!use rivers.wgsl
 
 struct Lie {
 	cells: vec2u,
@@ -85,28 +86,15 @@ fn stone_fs( i: OnStone ) -> Height {
 
 // ---- the still water over it: how high it stands, how it runs, whether it is a river's
 
-@group( 0 ) @binding( 3 ) var<storage, read> bands: array<vec4f>;		// ( Water.ts )
-
-struct OnRiver { @builtin( position ) clip: vec4f, @location( 0 ) level: f32, @location( 1 ) runs: vec3f, @location( 2 ) across: f32 };
-
-@vertex
-fn river_vs( @builtin( vertex_index ) i: u32, @builtin( instance_index ) piece: u32 ) -> OnRiver {
-
-	var quad = QUAD;
-	let q = quad[ i ];
-	let end = piece * 4u + select( 0u, 2u, q.y > 0.0 );
-	let a = bands[ end ];
-	let b = bands[ end + 1u ];
-	// ( as wide as it is and some more: the banks bound it )
-	let wide = ( a.w + 1.6 ) / a.w;
-	return OnRiver( clip_at( a.xz + vec2f( - b.y, b.x ) * q.x * a.w * wide, a.y - P.level ), a.y - P.level, vec3f( b.x, - b.y, b.z ), q.x * wide );
-
-}
-
 @fragment
-fn river_fs( i: OnRiver ) -> @location( 0 ) vec4f {
+fn still( i: Whole ) -> @location( 0 ) vec4f {
 
-	return vec4f( i.level, normalize( i.runs.xy ) * i.runs.z * 1.3 * sqrt( max( 1.0 - i.across * i.across, 0.0 ) ), 1.0 );
+	let at = place_at( i.clip.xy );
+	let r = riverAt( at, frame.world.x );
+	// ( some more than it is wide: the banks bound it )
+	if ( r.past > 1.6 ) { return vec4f( 0.0 ); }
+	let runs = riverRuns( r, max( r.level - groundUnder( at ), 0.05 ) );
+	return vec4f( r.level - P.level, runs.x, - runs.y, 1.0 );
 
 }
 
