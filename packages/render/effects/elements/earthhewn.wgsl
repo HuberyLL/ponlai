@@ -1,0 +1,37 @@
+// needs: common.wgsl, lumps.wgsl
+// What a stone is like close by. Its hull has flat sides; within that it is found pixel by pixel, by walking the ray to where
+// the rock begins (Hart, Sphere Tracing, 1996): breaks that are uneven, and uneven in the same way on both sides, an outside
+// that weather has worn along its beds, edges that are chipped. All of it is told by the place in the whole that
+// the stone broke from, so that what runs through one goes on in the next.
+struct Side { faces: vec3f, off: f32, kind: f32, other: f32, sign: f32, spare: f32 }
+
+const SKIN = 0.0;
+const BREAK = 1.0;
+/** How far a break goes to either side of its plane, over how wide the stone is, and at the most, metres (EarthCut.ts `RELIEF`). */
+const RELIEF = 0.1;
+const RELIEVED = 0.012;
+/** Half how wide a joint is that is shut. */
+const JOINT = 0.0006;
+
+/** What is uneven at a place in the whole, all that the shape of the rock asks: how far a break stands out there, and how far the weather has eaten in, metres; and the beds, about 0. */
+struct Uneven { breaks: f32, worn: f32, bed: f32, more: f32 }
+fn unevenAt( q: vec3f, wide: f32, beds: f32, across: vec3f ) -> Uneven {
+
+	let most = min( RELIEF * wide, RELIEVED );
+	let a = lumpsAt( q * 2.1 + 0.37 );
+	let up = dot( q, across );
+	let level = q - across * up;
+	// (beds: thin across and wide along, a little bent)
+	let l = lumpsAt( level * 0.9 + across * ( ( up + 0.014 * a.w ) * 0.22 / beds ) + 0.11 );
+	// a break is flat, and here and there climbs from one bed to the next in a sharp step
+	let climbs = 1.5 * a.x + 0.4 * l.y;
+	let steps = floor( climbs ) + smoothstep( 0.44, 0.56, fract( climbs ) );
+	let breaks = clamp( 0.8 * steps * most + 0.24 * a.y * most + 0.12 * l.x * most, - most, most );
+	// (the soft beds are eaten out, the hard ones stand as ledges; and here and there a piece is gone)
+	let worn = most * ( 0.85 * smoothstep( - 0.12, 0.35, l.x ) + 0.7 * smoothstep( 0.0, 0.55, a.z ) );
+	return Uneven( breaks, worn, l.z, a.w );
+
+}
+
+/** What stands out most of two, and round where both do as much. */
+fn rounded( a: f32, b: f32, k: f32 ) -> f32 { let h = max( k - abs( a - b ), 0 ) / k; return max( a, b ) + h * h * k * 0.25; }
