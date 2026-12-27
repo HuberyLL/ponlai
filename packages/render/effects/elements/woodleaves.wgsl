@@ -6,10 +6,10 @@
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 3 ) var<uniform> glows: vec4f;      // xyz: the sap's colour at its brightest
 
-/** Rows along a leaf, the first of them its stalk, and squares across; so much of its length is stalk. */
-const ROWS = 13u;
-const STALKS = 2u;
-const ACROSS = 4u;
+/** Rows along a leaf, the first of them its stalk, and squares across: fewer from afar, and for the sun; so much of its length is stalk. */
+override ROWS: u32 = 13u;
+override STALKS: u32 = 2u;
+override ACROSS: u32 = 4u;
 const STALK = 0.16;
 
 struct Corner {
@@ -122,11 +122,11 @@ fn line_( d: f32, wide: f32, pixel: f32 ) -> f32 { return ( 1 - smoothstep( 0.5 
 	let swell = ( q - round( q ) ) * 2;
 	let n0 = normalize( up - normalize( i.goes ) * ( 0.22 * swell * ( 1 - abs( swell ) ) * 2 ) + side * ( 0.18 * sign( i.on.y ) * sides ) + 0.05 * ( side * net.y + i.goes * net.z ) );
 	// new leaves are bright, and some of them red as they come; old ones deep; none is one colour all over
-	let young = 1 - smoothstep( 0.3, 1.6, l.age );
-	let deep = mix( vec3f( 0.045, 0.098, 0.014 ), vec3f( 0.085, 0.15, 0.02 ), clamp( l.lot + 0.5 * uneven.z, 0, 1 ) );
-	var front = mix( deep, vec3f( 0.19, 0.27, 0.035 ), 0.85 * young );
+	let young = 1 - smoothstep( 0.4, 1.8, l.age );
+	let deep = mix( vec3f( 0.026, 0.066, 0.014 ), vec3f( 0.062, 0.115, 0.02 ), clamp( l.lot + 0.5 * uneven.z, 0, 1 ) );
+	var front = mix( deep, vec3f( 0.2, 0.235, 0.04 ), 0.85 * young );
 	front = mix( front, vec3f( 0.23, 0.085, 0.035 ), young * smoothstep( 0.45, 0.95, l.lot ) * 0.6 );
-	var through = mix( vec3f( 0.105, 0.2, 0.012 ), vec3f( 0.34, 0.43, 0.035 ), 0.8 * young );
+	var through = mix( vec3f( 0.05, 0.115, 0.01 ), vec3f( 0.27, 0.31, 0.035 ), 0.8 * young );
 	through = mix( through, vec3f( 0.42, 0.17, 0.03 ), young * smoothstep( 0.45, 0.95, l.lot ) * 0.5 );
 	let edge = smoothstep( 0.75, 1.0, abs( i.on.z ) );
 	let dries = clamp( 1.5 * l.dry + 0.35 * l.dry * uneven.w + 0.4 * l.dry * edge, 0, 1 );

@@ -118,7 +118,7 @@ fn placeAt( s: Stem, f: Form, x: f32, tip: f32, time: f32 ) -> Way_ {
 		let lot = chances( vec3u( s.own, 11, s.form ), 0 );
 		let part = f32( i - last ) / f32( TIP );
 		let rests = max( time - s.begins - s.takes, 0 );
-		let rolls = s.rolls * mix( 3.4 + 2 * lot.x, 8.5 + 3 * lot.y, exp( - rests / 0.9 ) );
+		let rolls = s.rolls * mix( 0.9 + 6 * lot.x * lot.x, 8.5 + 3 * lot.y, exp( - rests / 0.8 ) );
 		let aside = turned( p.off, p.along, ( 2 * lot.z - 1 ) * 1.1 );
 		let about = cross( p.along, aside );
 		let step_ = max( tip - foot, 1e-4 ) / f32( 2 * TIP );
@@ -139,9 +139,10 @@ fn placeAt( s: Stem, f: Form, x: f32, tip: f32, time: f32 ) -> Way_ {
 	n.age = max( time - laidAt( s, n.far ), 0 );
 	n.gone = goneAt( s, n.far, time );
 	n.sap = sapAt( s, n.far, time ) * ( 1 - n.gone );
-	// (green it is a quarter as thick as it will be; it is drawn out thin at its foot, and ends in a bud)
+	// (green it is a third as thick as it will be, and stays so toward its end; it is drawn out thin at its foot, and ends in a bud)
 	let bud = mix( 1 - 0.96 * n.tip * n.tip, 1 - 0.5 * n.tip + 0.55 * exp( - pow( ( n.tip - 0.93 ) / 0.05, 2.0 ) ), min( s.rolls, 1 ) );
-	n.wide = s.thick * mix( 0.3, 1, smoothstep( 0.0, 1.3 * s.opens, n.age ) ) * bud * smoothstep( 0.0, 1.0, ( n.far + 0.004 ) / ( 14 * s.thick ) ) * ( 1 - 0.45 * n.gone ) * select( 1.0, 0.25, i == s.many - 1 );
+	let slim = max( n.tip, 0.8 * s.ends * smoothstep( 0.55, 1.0, n.far / s.reaches ) );
+	n.wide = s.thick * mix( 0.3, 1, smoothstep( 0.0, 1.3 * s.opens, n.age ) * ( 1 - 0.85 * slim ) ) * bud * smoothstep( 0.0, 1.0, ( n.far + 0.004 ) / ( 14 * s.thick ) ) * ( 1 - 0.45 * n.gone ) * select( 1.0, 0.25, i == s.many - 1 );
 	nodes[ id.x ] = n;
 
 }

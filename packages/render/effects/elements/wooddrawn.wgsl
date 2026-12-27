@@ -37,7 +37,7 @@ fn onPipe( v: u32, k: u32, least: f32 ) -> Corner {
 	if ( c == 2 || c == 4 || c == 5 ) { n = two; }
 	let a = 2 * PI * f32( v / 6 + select( 0u, 1u, c == 1 || c == 2 || c == 4 ) ) / f32( SIDES );
 	let off = n.off * cos( a ) + cross( n.goes, n.off ) * sin( a );
-	let old = smoothstep( 0.5, 1.6, n.age ) * ( 1 - n.tip );
+	let old = smoothstep( 0.5, 1.6, n.age / stems[ n.stem ].opens ) * ( 1 - n.tip );
 	let round = swollen( a, n.far, n.stem, old );
 	let wide = max( n.wide, least );
 	let steep = ( swollen( a + 0.05, n.far, n.stem, old ) - swollen( a - 0.05, n.far, n.stem, old ) ) * 10;
@@ -81,10 +81,11 @@ fn barkAt( q: vec3f ) -> vec2f {
 	let e = powers[ s.form ];
 	let v = normalize( eye.at.xyz - i.at );
 	let lot = chances( vec3u( i.who.x, 29, 1 ), 0 );
-	if ( i.cover < 0.98 ) {
+	// (down to half a pixel it may be drawn too wide: to leave some of it out shows more, as a line of dots)
+	if ( i.cover < 0.5 ) {
 
 		let grain = chances( vec3u( vec2u( i.clip.xy ), bitcast<u32>( eye.jitter.x ) ), 0 ).x;
-		if ( grain > i.cover ) { discard; }
+		if ( grain > 2 * i.cover ) { discard; }
 
 	}
 	var n = normalize( i.off );
@@ -92,7 +93,7 @@ fn barkAt( q: vec3f ) -> vec2f {
 	let round = cross( goes, n );
 	let age = i.state.x;
 	let gone = i.state.y;
-	let old = smoothstep( 0.55, 1.5, age + 0.5 * lumpsAt( i.skin * vec3f( 9, 9, 3 ) + lot ).z ) * ( 1 - i.state.z ) * smoothstep( 0.0015, 0.004, s.thick );
+	let old = smoothstep( 0.55, 1.5, age / s.opens + 0.5 * lumpsAt( i.skin * vec3f( 9, 9, 3 ) + lot ).z ) * ( 1 - i.state.z ) * smoothstep( 0.0015, 0.004, s.thick );
 	let h = 0.0006;
 	let bark = barkAt( i.skin );
 	let around = vec3f( - i.skin.y, i.skin.x, 0 ) / max( length( i.skin.xy ), 1e-5 );
