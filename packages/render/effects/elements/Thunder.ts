@@ -12,7 +12,7 @@ import type { Drawer, Lent, Moment, Over, Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
 import { nightly } from '../energies.ts';
 import { muchOf, placesOn } from '../Held.ts';
-import type { Shape } from '../Shape.ts';
+import { blade, going, outward, ring, type Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { BLOCK, OF_AIR, OF_A_SHAPE, airs, knotAt, strokesAt, waysOver, writtenDown, type Air, type Stroke, type Ways } from './ThunderStrikes.ts';
 import { STRETCH } from './ThunderTrees.ts';
@@ -27,21 +27,26 @@ import drawn from './thunderdrawn.wgsl?raw';
 
 /** What an energy says of it beside what every energy says (Energy.ts). */
 export interface Discharged {
-	/** how bright the arc is that goes all along the shape and is never out, over a trunk when it strikes; 0: there is none */
+	/** how bright the arc is that goes all along each part of the shape and is never out, over a trunk when it strikes; 0: there is none; and the most fainter ones that go off it along the ribs of a part, as along the feathers of a wing */
 	spine: number;
+	ribs: number;
+	/** what part of those that leap only dart out over an edge ahead and back, as far as a brush is long; what then still leaps far leaves at the end of the shape */
+	darts: number;
 	/** how many places strike by turns: over the shape, off it into the air, in webs on its skin, in brushes at its tips; and how fast one follows another there, over how fast they do by themselves, as a time: 2 is half as often */
 	strikes: number;
 	leaps: number;
 	ferns: number;
 	brushes: number;
 	each: number;
-	/** how far one leaps, and how long a brush is, at most; how high one that runs over the shape may stand off it halfway; metres */
+	/** how far one leaps, and how long a brush is, at most; how high one bows that leaps to another part of it, over how far that is; how high one that runs over the shape may stand off it halfway; metres */
 	far: number;
 	tall: number;
+	bows: number;
 	lifts: number;
-	/** half how wide the core of a trunk is, metres; and how far apart the knots are that its way over a shape goes by */
+	/** half how wide the core of a trunk is, metres; how far apart the knots are that its way over a shape goes by; and how far the arcs that tell the shape stray from the straight way, 0 not at all */
 	wide: number;
 	knots: number;
+	strays: number;
 	/** how bright a trunk is when it strikes; how bright webs and brushes are over that; how much its coat of air shines, and what glows on, over that; how fast it thins out toward the hairs, less is more even; how crooked it is */
 	bright: number;
 	faint: number;
@@ -58,7 +63,7 @@ export interface Discharged {
 }
 
 export const thunder = element<Discharged>( 'thunder', {
-	spine: 0.2, strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, lifts: 0.05, wide: 0.0005, knots: 0.02,
+	spine: 0.2, ribs: 4, darts: 0, strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, bows: 0.25, lifts: 0.05, wide: 0.0005, knots: 0.02, strays: 1,
 	bright: 0.35, faint: 0.2, coats: 1.8, glows: 0.05, silks: 0.03, hairs: 0.8, kinks: 0.75, drifts: 0.3,
 	hot: [ 0.86, 0.9, 1 ], cool: [ 0.26, 0.13, 1 ], after: [ 0.75, 0.2, 0.8 ], gives: 0.012, lives: 0.2,
 } );
@@ -68,10 +73,12 @@ export const thunderOn: Fits<typeof thunder> = {
 	// (a ball has no end to go to, and somebody is told by his own body)
 	ball: [ { what: { spine: 0 } } ],
 	person: [ { what: { spine: 0 } } ],
-	// (its great arc runs along both edges and turns at the point: little beside that, so slim it is)
-	blade: [ { what: { spine: 0.18, strikes: 1, ferns: 8, brushes: 20, far: 0.35, lifts: 0.03, kinks: 1 } } ],
-	// (a skin that runs out, round as a ball is, and gone in a moment: arcs and webs all over it, one hard after another)
-	wave: [ { what: { spine: 0, strikes: 10, leaps: 2, ferns: 20, each: 0.6, faint: 0.3 } } ],
+	// (one arc from hilt to point, as crooked as a discharge and yet straight; what makes it as broad as a blade are short arcs that dart out of that)
+	blade: [ { where: blade( 1.1, 0.03 ), what: { knots: 0.03, strays: 0.3, spine: 0.35, strikes: 0, leaps: 44, darts: 0.95, ferns: 2, brushes: 4, tall: 0.14, far: 0.6, kinks: 0.9 } } ],
+	// (arcs along its wings, its feathers, its body and its tail tell the bird, and all else is far less)
+	phoenix: [ { what: { spine: 0.35, ribs: 4, strikes: 0, leaps: 6, darts: 0.8, tall: 0.2, ferns: 4, brushes: 6 } }, { what: { spine: 0.35, ribs: 1, strikes: 0, leaps: 2, ferns: 4, brushes: 4 } }, { what: { spine: 0.3, ribs: 2, strikes: 0, leaps: 4, darts: 0.8, tall: 0.2, ferns: 3, brushes: 5 } } ],
+	// (a ring that runs out over the ground: its front is one arc, others leave it in high bows, and hairs creep behind)
+	wave: [ { where: going( ring( 0.3, 0.03 ), outward( 0.87 ) ), what: { spine: 0.6, strikes: 0, leaps: 24, ferns: 8, brushes: 6, far: 0.7, bows: 0.9, each: 0.5 } } ],
 };
 
 /** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
@@ -80,7 +87,9 @@ const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, COATED = 4, NUMBERS 
 export class Thunder implements Drawer {
 
 	private all: readonly Own[] = [];
-	private readonly ways = new Map<Shape, Ways & { from: number }>();
+	private readonly ways = new Map<Shape, ( Ways & { from: number; by: string } )[]>();
+	/** how many shapes there are ways over */
+	private forms = 0;
 	private readonly air: Air;
 	/** all stretches and knots there are */
 	private readonly grown: number[] = [];
@@ -111,18 +120,19 @@ export class Thunder implements Drawer {
 	/** The ways over a shape, grown when it is first seen. */
 	private over( one: Own[ 'one' ] ): Ways & { from: number } {
 
-		const { shape, held: { what } } = one, known = this.ways.get( shape );
+		const { shape, held: { what } } = one, own = what as unknown as Discharged, by = `${ own.knots } ${ own.strays }`, all = this.ways.get( shape ) ?? [], known = all.find( ( w ) => w.by === by );
 		if ( known ) return known;
-		const ways = { ...waysOver( shape, ( what as unknown as Discharged ).knots, this.grown ), from: this.knots.length / 4 };
+		const ways = { ...waysOver( shape, own, this.grown ), from: this.knots.length / 4, by };
 		this.knots = this.knots.concat( Array.from( ways.cloud.told ) );
-		this.ways.set( shape, ways );
+		this.ways.set( shape, [ ...all, ways ] );
+		this.forms ++;
 		return ways;
 
 	}
 
 	hold( all: readonly Own[] ): void {
 
-		const { lent: { kit } } = this, before = this.ways.size, numbers = new Float32Array( ENERGIES * NUMBERS );
+		const { lent: { kit } } = this, before = this.forms, numbers = new Float32Array( ENERGIES * NUMBERS );
 		this.all = all.slice( 0, ENERGIES );
 		this.all.forEach( ( { one }, i ) => {
 
@@ -132,10 +142,10 @@ export class Thunder implements Drawer {
 
 		} );
 		kit.device.queue.writeBuffer( this.energies, 0, numbers );
-		if ( this.held.knots && this.ways.size === before ) return;
+		if ( this.held.knots && this.forms === before ) return;
 		this.held.stretches?.destroy();
 		this.held.knots?.destroy();
-		this.held = { stretches: kit.buffer( 'stretches of arcs', ( OF_AIR + this.ways.size * OF_A_SHAPE ) * STRETCH * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), knots: kit.filled( 'knots of arcs', Float32Array.from( this.knots ) ) };
+		this.held = { stretches: kit.buffer( 'stretches of arcs', ( OF_AIR + this.forms * OF_A_SHAPE ) * STRETCH * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), knots: kit.filled( 'knots of arcs', Float32Array.from( this.knots ) ) };
 		this.written = 0;
 
 	}

@@ -10,7 +10,7 @@ struct Stroke {
 	second: f32,      // when the shape is asked where it is
 	surge: f32,       // how far along its trunk light is that runs along it, metres; as hot as `limbs`
 	front: f32,       // how far along its ways it has come, metres
-	lift: f32,        // how high it stands off the shape halfway
+	lift: f32,        // how high it stands off the shape halfway; in the air how flat it lies on the ground, 0 or 1
 	knot: u32,        // where it begins, and where it ends if that is a knot too
 	other: u32,
 	seed: u32,
@@ -71,7 +71,8 @@ fn roomOf( s: Stroke ) -> Room {
 
 		let q = spotAt( s, s.other );
 		to = q.at + q.off * 0.004;
-		aside += q.off;
+		// (hot air rises, and the arc with it)
+		aside += q.off + vec3f( 0, 1.5, 0 );
 
 	} else if ( s.goes != TO_PLACE ) { to = from_ + p.off * s.to.x + p.along * s.to.y + cross( p.along, p.off ) * s.to.z; }
 	let y = to - from_;
@@ -104,6 +105,8 @@ fn placeOf( s: Stroke, room: Room, knot: u32, along: f32 ) -> vec3f {
 		let u = normalize( cross( t, vec3f( 1, 0, 0.3 ) ) );
 		let own = vec3f( dot( q, u ), dot( q, t ), dot( q, cross( u, t ) ) ) / s.reach;
 		at = room.at + room.x * own.x + room.y * own.y + room.z * own.z + room.bows * ( 4 * clamp( own.y, 0, 1 ) * ( 1 - clamp( own.y, 0, 1 ) ) );
+		// (what creeps over the ground lies flat on it)
+		at.y = mix( at.y, room.at.y + room.y.y * own.y + 0.08 * abs( at.y - room.at.y - room.y.y * own.y ), s.lift );
 
 	}
 	// (the air it has made hot is carried off and curls)

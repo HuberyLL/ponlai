@@ -285,13 +285,13 @@ function told( { at }: Cloud, grown: readonly number[], parent: ReadonlyMap<numb
 
 }
 
-/** The easiest ways from a knot to all others, `hard` telling how hard it is to pass one: how far it is to each that way, and from which one comes to it; the last that is come to, and how many are. */
-function easiest( { count, at, near, gap }: Cloud, from: number, hard: ( n: number ) => number ): { long: Float32Array; by: Int32Array; last: number; met: number } {
+/** The easiest ways from some knots to all others, `hard` telling how hard it is to pass one: how far it is to each that way, and from which one comes to it; the last that is come to, and how many are. */
+function easiest( { count, at, near, gap }: Cloud, from: readonly number[], hard: ( n: number ) => number ): { long: Float32Array; by: Int32Array; last: number; met: number } {
 
 	// (sorted roughly, by a third of a gap: what comes a little too late is put right when it does)
-	const long = new Float32Array( count ).fill( Infinity ), by = new Int32Array( count ).fill( - 1 ), shelves: number[][] = [ [ from ] ], done = new Uint8Array( count );
-	let last = from, met = 0;
-	long[ from ] = 0;
+	const long = new Float32Array( count ).fill( Infinity ), by = new Int32Array( count ).fill( - 1 ), shelves: number[][] = [ [ ...from ] ], done = new Uint8Array( count );
+	let last = from[ 0 ], met = 0;
+	for ( const n of from ) long[ n ] = 0;
 	for ( let shelf = 0; shelf < shelves.length; shelf ++ ) for ( const n of shelves[ shelf ] ?? [] ) {
 
 		if ( done[ n ] ) continue;
@@ -317,47 +317,81 @@ function easiest( { count, at, near, gap }: Cloud, from: number, hard: ( n: numb
 
 const back = ( by: Int32Array, to: number ): number[] => { const way = [ to ]; while ( by[ way[ way.length - 1 ] ] >= 0 ) way.push( by[ way[ way.length - 1 ] ] ); return way.reverse(); };
 
-/** Of each part of a cloud that hangs together and is no mere bit of it the two knots that are farthest from each other over it, the first where its lines begin. */
-export function ends( cloud: Cloud ): [ number, number ][] {
+/** The easiest way from one knot to another; where the shape closes on itself it comes back the other way. */
+function there( cloud: Cloud, a: number, b: number, hard: ( n: number ) => number ): number[] {
 
-	const { count, along, at } = cloud, even = () => 1, seen = new Uint8Array( count ), out: [ number, number ][] = [];
+	const { count, at } = cloud, goes = easiest( cloud, [ a ], hard ), out = back( goes.by, b ), far = out.map( () => 0 );
+	for ( let i = 1; i < out.length; i ++ ) far[ i ] = far[ i - 1 ] + apart( at, out[ i - 1 ], out[ i ] );
+	const whole = far[ out.length - 1 ], posts = out.filter( ( _, i ) => i % 3 === 0 && Math.abs( far[ i ] / whole - 0.5 ) < 0.28 ), shut = Uint8Array.from( { length: count }, ( _, n ) => posts.some( ( p ) => apart( at, n, p ) < 0.14 * whole ) ? 1 : 0 );
+	const home = easiest( cloud, [ b ], ( n ) => hard( n ) * ( shut[ n ] ? 40 : 1 ) );
+	return home.long[ a ] < 3 * goes.long[ b ] ? [ ...out, ...back( home.by, a ).slice( 1 ) ] : out;
+
+}
+
+/** What each part of a cloud is told by, if it hangs together and is no mere bit of it: the two knots that are farthest from each other over it, the first where its lines begin; and the ends of what stands off the way between them, the longest first, as the feathers do of a wing (after Sato, Bitter, Bender, Kaufman and Nakajima, TEASAR: Tree-structure Extraction Algorithm for Accurate and Robust Skeletons, 2000). */
+export type Frame = readonly { a: number; b: number; ribs: readonly number[] }[];
+/** The most ribs of a part, and how long the shortest is, over the longest way there. */
+const RIBS = 8, SHORTEST = 0.15;
+export function framed( cloud: Cloud ): Frame {
+
+	const { count, along, at } = cloud, even = () => 1, seen = new Uint8Array( count ), out: { a: number; b: number; ribs: number[] }[] = [];
 	for ( let n = 0; n < count; n ++ ) {
 
 		if ( seen[ n ] ) continue;
-		const all = easiest( cloud, n, even );
+		const all = easiest( cloud, [ n ], even );
 		all.long.forEach( ( far, m ) => { if ( far < Infinity ) seen[ m ] = 1; } );
 		if ( all.met < 0.04 * count ) continue;
-		const a = all.last, { last: b, by } = easiest( cloud, a, even ), way = back( by, b );
+		const a = all.last, { last: b, by, long } = easiest( cloud, [ a ], even ), way = back( by, b );
 		const goes = along ? way.slice( 1 ).reduce( ( sum, n, i ) => sum + [ 0, 1, 2 ].reduce( ( s, k ) => s + along[ n * 3 + k ] * ( at[ n * 3 + k ] - at[ way[ i ] * 3 + k ] ), 0 ), 0 ) : 1;
-		out.push( goes < 0 ? [ b, a ] : [ a, b ] );
+		const told = there( cloud, a, b, even ), ribs: number[] = [];
+		while ( ribs.length < RIBS ) {
+
+			const off = easiest( cloud, told, even );
+			if ( off.long[ off.last ] < SHORTEST * long[ b ] ) break;
+			ribs.push( off.last );
+			told.push( ...back( off.by, off.last ) );
+
+		}
+		out.push( goes < 0 ? { a: b, b: a, ribs } : { a, b, ribs } );
 
 	}
 	return out;
 
 }
 
-/** One arc from one end of a cloud to the other, or of each of its parts: the easiest way where it is by chance hard or easy to pass each knot, so that it is as crooked as a discharge and yet goes where the shape goes. Where the shape closes on itself it comes back the other way. */
-export function spined( cloud: Cloud, parts: readonly ( readonly [ number, number ] )[], lot: () => number, list: number[] ): Tree {
+/** One arc of those a shape is told by: `rib`: 0 for one that goes all along a part, else the how manyth rib of it. */
+export interface Bone { tree: Tree; rib: number }
+/** An arc along each part of a cloud, and those that go off it along its ribs: the easiest way where it is by chance hard or easy to pass each knot, so that it is as crooked as a discharge and yet goes where the shape goes; `strays`: how much that is so, 0 not at all. It rather keeps off edges. */
+export function boned( cloud: Cloud, frame: Frame, strays: number, lot: () => number, list: number[] ): Bone[] {
 
-	const { count, at } = cloud, hard = Float32Array.from( { length: count }, () => 0.3 + 3 * lot() ** 3 ), first = list.length / STRETCH, all: number[] = [];
-	let long = 0;
-	for ( const [ a, b ] of parts ) {
+	const { count, at, sharp } = cloud, hard = Float32Array.from( { length: count }, ( _, n ) => ( 1 + strays * ( 3 * lot() ** 3 - 0.7 ) ) * ( 1 + 5 * sharp[ n ] ) ), passes = ( n: number ) => hard[ n ];
+	const drawn = ( way: readonly number[], rib: number ): Bone => {
 
-		const there = easiest( cloud, a, ( n ) => hard[ n ] ), out = back( there.by, b ), far = out.map( () => 0 );
-		for ( let i = 1; i < out.length; i ++ ) far[ i ] = far[ i - 1 ] + apart( at, out[ i - 1 ], out[ i ] );
-		const whole = far[ out.length - 1 ], posts = out.filter( ( _, i ) => i % 3 === 0 && Math.abs( far[ i ] / whole - 0.5 ) < 0.28 ), shut = Uint8Array.from( { length: count }, ( _, n ) => posts.some( ( p ) => apart( at, n, p ) < 0.14 * whole ) ? 1 : 0 );
-		const home = easiest( cloud, b, ( n ) => hard[ n ] * ( shut[ n ] ? 40 : 1 ) ), way = home.long[ a ] < 3 * there.long[ b ] ? [ ...out, ...back( home.by, a ).slice( 1 ) ] : out;
-		for ( let i = 1; i < way.length; i ++ ) {
+		const first = list.length / STRETCH, many = way.length - 1;
+		let long = 0;
+		for ( let i = 1; i <= many; i ++ ) {
 
 			const far = apart( at, way[ i - 1 ], way[ i ] );
 			list.push( way[ i - 1 ], way[ i ], Math.floor( lot() * 65536 ), 1, 1, 1, long, long + far );
 			long += far;
 
 		}
-		all.push( ...way );
+		return { rib, tree: { root: way[ 0 ], tip: way[ many ], first, count: many, thins: [ many ], long, reach: apart( at, way[ 0 ], way[ many ] ), way } };
 
-	}
-	const many = list.length / STRETCH - first, root = all[ 0 ] ?? 0, tip = all[ all.length - 1 ] ?? 0;
-	return { root, tip, first, count: many, thins: [ many ], long, reach: apart( at, root, tip ), way: all };
+	};
+	return frame.flatMap( ( { a, b, ribs } ) => {
+
+		const told = there( cloud, a, b, passes ), out = [ drawn( told.slice(), 0 ) ];
+		ribs.forEach( ( end, i ) => {
+
+			const way = back( easiest( cloud, told, passes ).by, end );
+			if ( way.length < 2 ) return;
+			out.push( drawn( way, i + 1 ) );
+			told.push( ...way );
+
+		} );
+		return out;
+
+	} );
 
 }
