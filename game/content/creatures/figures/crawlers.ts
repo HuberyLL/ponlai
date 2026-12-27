@@ -1,6 +1,7 @@
 // Frogs, lizards, newts: what goes on four legs that stand out from its sides, each a scan of its own.
 import type { Leather, Triple } from '../../../../packages/render/creatures.ts';
 import type { Crawler } from '../Figure.ts';
+import { STUFFS } from '../Coats.ts';
 
 const WET = ( skin: Triple, lid: Triple, wet = 0.7 ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.42, grain: [ 1, 2.2 ], wet }, lid: { colour: lid, rough: 0.3, wet }, mouth: { colour: [ 0.42, 0.16, 0.14 ], rough: 0.4, wet: 0.7 } } );
 
@@ -36,6 +37,7 @@ export const CRAWLERS: readonly Crawler[] = [
 		flesh: { tones: { dark: [ 0.03, 0.026, 0.02 ] }, paint: [ { tones: { dark: 1 } } ] },
 		eyes: { iris: [ 0.2, 0.09, 0.02 ], inner: [ 0.42, 0.24, 0.06 ], broad: 0.94, pupil: [ 0.4, 0.4 ], white: [ 0.03, 0.024, 0.018 ], threads: 1 },
 		hide: { skin: { colour: [ 0.03, 0.026, 0.02 ], rough: 0.6, grain: [ 0.4, 1.4 ] }, lid: { colour: [ 0.06, 0.05, 0.04 ], rough: 0.5 }, mouth: { colour: [ 0.42, 0.17, 0.16 ], rough: 0.4, wet: 0.7 } },
+		horn: STUFFS,
 	},
 	// The Nile crocodile ( Crocodylus niloticus ): olive and black above, its scutes its own, straw beneath, its mouth open.
 	{
