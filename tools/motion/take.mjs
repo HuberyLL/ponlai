@@ -58,7 +58,7 @@ SOURCES[ 'accad.fighter' ] = SOURCES[ 'accad.man' ];
 SOURCES[ '100style' ] = { names: { hips: 'Hips', spine: 'Chest', chest: 'Chest4', neck: 'Neck', head: 'Head', ...sided( { Shoulder: 'Collar', UpperArm: 'Shoulder', LowerArm: 'Elbow', Hand: 'Wrist', UpperLeg: 'Hip', LowerLeg: 'Knee', Foot: 'Ankle', Toes: 'Toe' } ) }, unit: 0.01, first: false, suit: true };
 SOURCES.haley = { names: { hips: 'Hip', spine: 'LowerSpine', chest: 'Chest', neck: 'Neck', head: 'Head', ...Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( { Shoulder: 'Clavicle', UpperArm: 'Shoulder', LowerArm: 'Forearm', Hand: 'Hand', UpperLeg: 'Thigh', LowerLeg: 'Shin', Foot: 'Foot', Toes: 'Toe' } ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + name ] ) ) ) }, unit: 0.01, first: false, axes: Z_UP };
 // (what the converters in tools/motion/convert write)
-SOURCES.rocketbox = SOURCES.pushes = SOURCES.jbear = SOURCES.rapa = SOURCES.backalley = SOURCES.karate = SOURCES.lanna = SOURCES.emokine = { names: LAB, unit: 0.01, first: false };
+SOURCES.rocketbox = SOURCES.pushes = SOURCES.jbear = SOURCES.rapa = SOURCES.backalley = SOURCES.karate = SOURCES.lanna = SOURCES.emokine = SOURCES[ 'rapa-mage' ] = SOURCES.mixamo = { names: LAB, unit: 0.01, first: false };
 SOURCES.kickcap = { ...SOURCES.pushes, suit: true };
 SOURCES[ 'emm-upc' ] = SOURCES[ '100style' ];
 

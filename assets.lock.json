@@ -1,51 +1,55 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.27.6",
+	"release": "assets-2026.12.27.8",
 	"archive": {
-		"name": "ponlai-assets-2026.12.27.6.tar.gz",
-		"size": 365314750,
-		"sha256": "d36474e442f1b2ddbead0d1e6ad6d0078a425922f98abe804a2e72feae8b4194"
+		"name": "ponlai-assets-2026.12.27.8.tar.gz",
+		"size": 366435804,
+		"sha256": "e8aa1b0aa9efd650b3e93e199a470c5a47656f22c9126ab86a243689c2f5e308"
 	},
 	"files": {
 		"characters/motions/blows.motion": {
-			"size": 415564,
-			"sha256": "49cda7df6d6b01921390962b2e991fa0d91bfe1e266a8854512c718eaac4ecda"
+			"size": 585564,
+			"sha256": "39fb8723cf37a5de5e349fd58dae9a1af9df862949203db2164d35a048944786"
 		},
 		"characters/motions/bouts.motion": {
-			"size": 5707637,
-			"sha256": "857888f556f331017009334fa46893b1848e55ba62391b975bd20b0609ec9314"
+			"size": 5707694,
+			"sha256": "6c05069af63b8c256c315db699c01e6cd5989683eda471c900e0f6eb3439b8b8"
 		},
 		"characters/motions/dances.motion": {
-			"size": 1360036,
-			"sha256": "5088b5d91829b1eba7b68ff76f95df247eb3202959c0859df1abfbf5791a0947"
+			"size": 1360149,
+			"sha256": "1a71db83ac58d4d0ad16191e1929de3a88d0ac3eb61431d5fbfc8ded7987e325"
 		},
 		"characters/motions/feats.motion": {
-			"size": 16018586,
-			"sha256": "a558c0d81de5bf74de965871f2240ee7b0a227fc86f065c8a5833f2e30df5316"
+			"size": 16018660,
+			"sha256": "0654b3882a642465886c8f3811650da6321f2003f54f79b41a4939f2248016af"
 		},
 		"characters/motions/man.more.motion": {
-			"size": 13760682,
-			"sha256": "d9db256b17f46217ff0c4bbbc2ba1b0b174ef27552d838f8ef2ca69f37ba1a67"
+			"size": 13760793,
+			"sha256": "8a8a06d24d57064b727e93808b91e30df9d1e4e3d5b925ba42d8b870f9dbd445"
 		},
 		"characters/motions/man.motion": {
-			"size": 4652719,
-			"sha256": "d5006da9896295df66a530d80b414210ae89cf0539442fe9a22eedb793d67865"
+			"size": 4652787,
+			"sha256": "82e2cfda909d648c0d8390fb6d3fe727fed1661250d5aa014ae6f83917f2ef16"
 		},
 		"characters/motions/manners.motion": {
-			"size": 9419351,
-			"sha256": "a85f0390c94547d3e1c421be592c02ca6738b6dabd828ebec64230ffb7b072fc"
+			"size": 9419560,
+			"sha256": "a16b4c9d3b773f21053f940ee406c4b14eb2f74ad839bc29dec29b749f27cd38"
+		},
+		"characters/motions/weapons.motion": {
+			"size": 950094,
+			"sha256": "f627855733d54d5c126eaaadb77c28492680a31b6496b29084fd50c8b1e7d703"
 		},
 		"characters/motions/woman.more.motion": {
-			"size": 13991691,
-			"sha256": "a4d0e15da5023849d2f368d436c1590d96e43e62d6a89fe20098c7d739afe558"
+			"size": 13991694,
+			"sha256": "c018cbe5bc0dd2898ba75786b2ebc6ad045435667f9040f53bee335b658e9fbb"
 		},
 		"characters/motions/woman.motion": {
-			"size": 4836056,
-			"sha256": "3564b3cd542776f28f3b40a05282adac9554a921e391a8f0122d40a5a92124aa"
+			"size": 4836186,
+			"sha256": "bd34417d1ae7291b7eb75d45491b0551ed1980ad88fd82709fe2abaa7ae65413"
 		},
 		"characters/motions/work.motion": {
-			"size": 1625810,
-			"sha256": "6721e138c2f05b4261d63856fd685ec0109d996ec8baece81326a1335b70749d"
+			"size": 1625886,
+			"sha256": "4f1fb52b743a5c754432d5493d0e4b7914bb2255c7bfb181c86ffd28fea7f0dd"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,

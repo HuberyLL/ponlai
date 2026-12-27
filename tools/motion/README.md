@@ -25,7 +25,9 @@ performers. A figure is given its own set and `work` together (`packages/figure/
 `man.more` and `woman.more` hold the ways nothing asks for yet (running, pushing, a load shared by
 two, dancing, fighting, balancing). `feats` holds what neither performer did and both share: a fighter's blows and
 wards, falls, climbing, swimming, tumbling and pushes. `manners` holds the manners of walking of one actor. `blows` holds what one more
-performer did for fights: being hit, a blade in one hand, spells, blows and kicks. `bouts` holds karate, alone and against
+performer did for fights: being hit, a blade in one hand, spells, blows and kicks. `weapons` holds fights with weapons: on guard, going and
+striking with a sword and a shield, a great sword, an axe, a point, a bow and a gun, magic, being hit, struck down and wounded. It is of Mixamo alone, whose terms
+let a game use it but no one hand it on, so nothing else goes in it, and it in no pack that is given away. `bouts` holds karate, alone and against
 another who was captured at once, and kickboxers who spar; `dances` holds dancers. The motion preview shows them. A
 job that comes to need one moves its stretches to a set that is loaded from the start.
 
@@ -115,7 +117,8 @@ which lies along the world's axes in the T pose.
 | `kickcap`, `emokine` | `.mvnx` and `.xlsx` of a suit of sensors | `python3 tools/motion/convert/xsens.py <folder> artifacts/motion-takes/<source>` |
 | `emm-upc` | `.bvh` with other rests | `python3 tools/motion/convert/emm-upc.py <DataEMM> artifacts/motion-takes/emm-upc` |
 | `lanna` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/lanna.py <dumps> artifacts/motion-takes/lanna` |
-| `jbear`, `rapa`, `backalley` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/vendors.py <dumps> <out>` |
+| `mixamo` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/mixamo.py <dumps> artifacts/motion-takes/mixamo` (its header says how the files are named) |
+| `jbear`, `rapa`, `rapa-mage`, `backalley` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/vendors.py <dumps> <out>` |
 
 ## From a take to the library
 

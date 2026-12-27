@@ -110,6 +110,11 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
 - *Motion Capture footage by Haley Tuffles*, [haleytuffles.com](https://haleytuffles.com/motioncapture), free to use,
   personally or commercially: `public/characters/motions/blows.motion`, whose takes `tools/motion/library.json` names;
   changed: cut, low-passed, the feet and the floor put right, fitted to one skeleton.
+- *Mixamo*, Adobe, [mixamo.com](https://www.mixamo.com), under Adobe's terms, which let its animations be used in a game but not be handed on
+  as files of their own, nor be used to train a model: `public/characters/motions/weapons.motion`, whose takes `tools/motion/library.json` names;
+  changed: parts of one movement joined, cut, low-passed, fitted to one skeleton. The file keeps these terms rather than Ponlai's.
+- Some of the spells of `public/characters/motions/blows.motion`: the mage samples of Rapa Motion,
+  [rapamotion.itch.io](https://rapamotion.itch.io/magesamples), royalty free; changed likewise.
 - Those who fight in `public/characters/motions/bouts.motion`, whose takes `tools/motion/library.json` names; changed: read as one
   skeleton's joints, cut, low-passed, the feet and the floor put right, fitted to one skeleton. *Optical motion capture dataset of
   selected techniques in beginner and advanced Kyokushin karate athletes*, Agnieszka Szczęsna, Monika Błaszczyszyn and Magdalena

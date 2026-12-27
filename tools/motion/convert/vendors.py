@@ -31,9 +31,10 @@ def least( a, b ):
     a, b = unit( a ), unit( b ); v = np.cross( a, b ); K = np.array( [ [ 0, -v[ 2 ], v[ 1 ] ], [ v[ 2 ], 0, -v[ 0 ] ], [ -v[ 1 ], v[ 0 ], 0 ] ] ); return np.eye( 3 ) + K + K @ K / ( 1 + a @ b )
 
 
-def convert( path, out ):
+def convert( d, name, out ):
+    """writes what fbx-dump.py read of one file (`d`) as the take `name`"""
 
-    d = np.load( path ); names = [ str( n ).split( ':' )[ -1 ] for n in d[ 'names' ] ]; fps = float( d[ 'fps' ] )
+    names = [ str( n ).split( ':' )[ -1 ] for n in d[ 'names' ] ]; fps = float( d[ 'fps' ] )
     bones = MANNY if 'pelvis' in names else MIXAMO; index = [ names.index( b ) for b in bones ]
     turned = lambda M: np.einsum( 'ij,...jk->...ik', AXES, M[ ..., :3, :3 ] / np.linalg.norm( M[ ..., :3, :3 ], axis = -2, keepdims = True ) )
     rest, pose = d[ 'rest' ].astype( float ), d[ 'pose' ][ :, index ].astype( float ); R0 = turned( rest[ index ] ); P0 = rest[ index ][ :, :3, 3 ] @ AXES.T; at = { n: P0[ j ] for j, n in enumerate( JOINTS ) }
@@ -54,8 +55,10 @@ def convert( path, out ):
     # an artist's first frame that is the skeleton's own pose is no part of what was done
     still = np.abs( turns[ 0 ] @ A - np.eye( 3 ) ).max() < 0.02; turns, hips = turns[ int( still ): ], hips[ int( still ): ]
     if len( turns ) < fps / 2: return
-    name = os.path.basename( path )[ :-4 ].replace( ' ', '_' ); write( os.path.join( out, name + '.bvh' ), turns, offsets, hips, fps ); print( name, len( turns ), fps, 'its first frame left out' if still else '' )
+    write( os.path.join( out, name + '.bvh' ), turns, offsets, hips, fps ); print( name, len( turns ), fps, 'its first frame left out' if still else '' )
 
 
-os.makedirs( sys.argv[ 2 ], exist_ok = True )
-for f in sorted( glob.glob( os.path.join( sys.argv[ 1 ], '*.npz' ) ) ): convert( f, sys.argv[ 2 ] )
+if __name__ == '__main__':
+
+    os.makedirs( sys.argv[ 2 ], exist_ok = True )
+    for f in sorted( glob.glob( os.path.join( sys.argv[ 1 ], '*.npz' ) ) ): convert( np.load( f ), os.path.basename( f )[ :-4 ].replace( ' ', '_' ), sys.argv[ 2 ] )
