@@ -8,7 +8,7 @@ import type { Waves } from './Waves.ts';
 
 /** How it moves: the numbers of shore.wgsl that a place may change. */
 export interface ShoreKind {
-	over: number; broken: number; calmed: number; shallow: number; soak: number; mixing: number; tumbling: number; rubbing: number; meets: number; calms: number; steepest: number; squeezed: number;
+	over: number; broken: number; calmed: number; shallow: number; soak: number; mixing: number; tumbling: number; rubbing: number; meets: number; calms: number; steepest: number; squeezed: number; keeps: number;
 	/** how often the pressure's sums are swept in a step */
 	sweeps: number;
 	/** how much of the next shorter waves comes in with the longest */
@@ -40,7 +40,7 @@ export interface ShoreOptions extends Partial<ShoreKind> {
 	outside?: ( work: Work, outer: GpuBuffer, first: number, time: number ) => void;
 }
 
-const KIND: ShoreKind = { over: 1.5, broken: 0.6, calmed: 0.3, shallow: 0.08, soak: 0.0015, mixing: 0.05, tumbling: 1, rubbing: 0.5, meets: 1, calms: 0.008, steepest: 1e9, squeezed: 0, sweeps: 10, short: 1 };
+const KIND: ShoreKind = { over: 1.5, broken: 0.6, calmed: 0.3, shallow: 0.08, soak: 0.0015, mixing: 0.05, tumbling: 1, rubbing: 0.5, meets: 1, calms: 0.008, steepest: 1e9, squeezed: 0, keeps: 0, sweeps: 10, short: 1 };
 /** Seconds of one step; and how many of them the outer sea is a straight line for. */
 const STEP = 1 / 120;
 const HOLD = 6;
@@ -193,9 +193,10 @@ export class Shore {
 
 	}
 
-	step( work: Work, times = 1 ): this {
+	/** Goes on by so many steps; `more`: what they do otherwise than the rest. */
+	step( work: Work, times = 1, more: Partial<ShoreKind> = {} ): this {
 
-		const { kernels, corner, cells, cell, sides, rim, open, hold, bed, front, own, dt, kind: { sweeps, short: _, ...kind } } = this, sea = sides.some( ( s ) => s > 0 ), k = ( entry: string ) => kernels.kernel( 'shore.wgsl', entry ), [ x, y ] = this.groups, half = cells[ 0 ] / 16;
+		const { kernels, corner, cells, cell, sides, rim, open, hold, bed, front, own, dt, kind: own_ } = this, { sweeps, short: _, ...kind } = { ...own_, ...more }, sea = sides.some( ( s ) => s > 0 ), k = ( entry: string ) => kernels.kernel( 'shore.wgsl', entry ), [ x, y ] = this.groups, half = cells[ 0 ] / 16;
 		if ( sea && ! this.known ) this.meet( work );
 		for ( let i = 0; i < times; i ++ ) {
 

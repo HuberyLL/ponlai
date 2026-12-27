@@ -37,7 +37,7 @@ export class Beds {
 	draw( work: Work, plot: Plot, coast: Given ): void {
 
 		const { kit, kernels, side, level, heights, depths, tops } = this, count = this.gathered( plot ), { corner, cell } = plot, depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' };
-		const given: Given = { ...coast, P: { cells: [ side, side ], cell, level, corner, rough: 0, stony: 0, deepest: 0, from_: 0, into: 0, step: 0 }, tops, stones: this.stones };
+		const given: Given = { ...coast, P: { cells: [ side, side ], cell, level, corner, rough: 0, stony: 0, stones: 0, deepest: 0, from_: 0, into: 0, step: 0 }, tops, stones: this.stones };
 		kit.device.queue.writeBuffer( this.stones, 0, this.numbers, 0, count * STONE );
 		work.draw( { colorAttachments: [ { view: heights.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: depths.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } }, ( pass, set ) => {
 

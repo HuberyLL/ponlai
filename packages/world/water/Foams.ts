@@ -48,7 +48,7 @@ const LEAST = 1.2, SMALLEST = 0.06;
 const MORE = 4;
 
 /** A window of water as the foam asks for it. */
-export interface Under { readonly shore: Shore; readonly live: boolean; readonly part: number }
+export interface Under { readonly shore: Shore; /** where it whitens, and how fast it rises */ readonly front: GpuBuffer; readonly live: boolean; readonly part: number }
 /** `water`, `front`: what lies under it, as one piece of shore, of so many cells so wide from a corner on */
 interface Field { kind: FieldKind; layer: number; foam: Foam; ground: GpuBuffer; wet: GpuBuffer; beds: Beds; under: { water: GpuBuffer; front: GpuBuffer; cells: number; cell: number; corner: readonly [ number, number ] }; live: boolean; part: number; looks: number }
 
@@ -165,10 +165,10 @@ export class Foams {
 		under.cell = cell;
 		under.cells = Math.min( Math.ceil( most / cell ) + 2 * more, side );
 		under.corner = foam.corner.map( ( v, k ) => finest.corner[ k ] + ( Math.floor( ( v - finest.corner[ k ] ) / cell + 1e-3 ) - more ) * cell ) as [ number, number ];
-		const shore = ( k: number ): Shore => ( windows[ k ] ?? windows[ 0 ] ).shore;
+		const one = ( k: number ): Under => windows[ k ] ?? windows[ 0 ], shore = ( k: number ): Shore => one( k ).shore;
 		work.run( kernels.kernel( 'foaming.wgsl', 'gather' ), {
 			A: { place: [ 0, 1, 2 ].map( ( k ) => counts[ k ] ? [ ...shore( k ).corner, shore( k ).cell, 1 ] : [ 0, 0, 1, 0 ] ), cells: [ under.cells, under.cells ], cell, side, corner: under.corner },
-			water_a: shore( 0 ).flat, water_b: shore( 1 ).flat, water_c: shore( 2 ).flat, front_a: shore( 0 ).front, front_b: shore( 1 ).front, front_c: shore( 2 ).front, water_out: under.water, front_out: under.front,
+			water_a: shore( 0 ).flat, water_b: shore( 1 ).flat, water_c: shore( 2 ).flat, front_a: one( 0 ).front, front_b: one( 1 ).front, front_c: one( 2 ).front, water_out: under.water, front_out: under.front,
 		}, under.cells / 8, under.cells / 8 );
 
 	}
