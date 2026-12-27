@@ -61,8 +61,8 @@ const SENT = 27, COVERS = 19, FACES = 9, LIGHT_WORDS = 4, FACE_WORDS = 2;
 const AT_ONCE = Math.max( PART[ 0 ] * PART[ 1 ] * PART[ 2 ], ...STEP.map( ( s, a ) => s * CELLS.reduce( ( n, c, b ) => b === a ? n : n * c, 1 ) ) );
 /** And the most fine cells that what stands there is counted in at a time. */
 const COUNTED = 2 ** 19;
-/** Directions of the sky a probe keeps in one number (skyopen.wgsl). */
-const OPEN_EACH = 8, OPEN = 32;
+/** So many directions of the sky are asked at a time, or some times as many, and so many a probe keeps (skyopen.wgsl). */
+const OPEN_EACH = 8, OPEN_IN_ALL = 256;
 /** How wide the gaps in a crown are that light comes through, metres. */
 const GAP = 0.1;
 /** The fewest points that stand for a small thing, as long as few of its like share a cell; and the size of the cells from which on they grow fewer, metres. */
@@ -168,7 +168,7 @@ export class Volume {
 		this.faces = kit.buffer( 'cells, the way they face', cells * LEVELS * FACE_WORDS * 4 );
 		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * COVERS, AT_ONCE * SENT ) * 4 );
 		this.glow = kit.buffer( 'cells, their light', cells * LEVELS * LIGHT_WORDS * 4 );
-		this.skyOpen = kit.buffer( 'probes, the directions they see', count * LEVELS * OPEN * 4 );
+		this.skyOpen = kit.buffer( 'probes, the directions they see', count * LEVELS * OPEN_IN_ALL / 4 );
 		this.skyPast = kit.buffer( 'some probes, the sky they see', AT_ONCE / 8 * TERMS * 16 );
 		this.sway = stuff.sway ?? STILL;
 		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
@@ -405,7 +405,7 @@ export class Volume {
 	askSky( maps: Maps, map: number, first: number, which: readonly number[] ): void {
 
 		const { count } = maps.options;
-		if ( count % OPEN_EACH > 0 || first + count > OPEN * OPEN_EACH ) throw new Error( `light: ${ count } directions of the sky after ${ first }` );
+		if ( count % OPEN_EACH > 0 || first + count > OPEN_IN_ALL ) throw new Error( `light: ${ count } directions of the sky after ${ first }` );
 		for ( const level of which ) this.level( 'sky past things', this.steps.skyopen, 'ask', new Uint32Array( [ level, count, map, first ] ), { volume: this.levels, taps: this.taps, highMaps: maps.depth, highs: maps.numbers, skyOpen: this.skyOpen }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
 
 	}

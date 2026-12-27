@@ -17,7 +17,7 @@
 	var past: array<vec4f, 9>;
 	for ( var i = 0u; i < directions; i ++ ) {
 
-		let v = f32( ( skyOpen[ probe * OPEN + i / 8 ] >> ( 4 * ( i % 8 ) ) ) & 15 ) / 15;
+		let v = f32( ( skyOpen[ probe * OPEN + i / 16 ] >> ( 2 * ( i % 16 ) ) ) & 3 ) / 3;
 		if ( v == 0 ) { continue; }
 		let d = pieces[ i * 2 ].xyz;
 		let terms = termsOf( d );

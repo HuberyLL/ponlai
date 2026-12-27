@@ -127,7 +127,7 @@ export function middleOf( eye: Vec, target: Vec, groundAt: ( x: number, z: numbe
 
 export class Light {
 
-	/** made when they are first asked for: a sunny day has no use for a great moon's maps */
+	/** made when they are first asked for, and gone when the other takes over: a sunny day has no use for a great moon's maps */
 	private sunlight: Sunlight | null = null;
 	private moonlight: Moonlight | null = null;
 	private readonly dark: Beams;
@@ -170,7 +170,7 @@ export class Light {
 		const [ lowest, highest ] = stuff.floor, relief = this.relief = highest - lowest;
 		this.floor = new Floor( kit, stuff, lowest, highest );
 		this.skylight = new Skylight( kit, stuff, { ...SKY, near: levelsOf( [ 8, 22 ], [ 4, TALL ], relief ), wide: levelsOf( RINGS, TALL, relief ), over: OVER, slack: LAGS } );
-		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( PASTS.map( ( p ) => p.reach ), PASTS.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ], coarse: PAST.coarse } );
+		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( PASTS.map( ( p ) => p.reach ), PASTS.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ], coarse: PAST.coarse, shared: true } );
 		this.volume = new Volume( kit, stuff, this.floor );
 		this.sway = stuff.sway ?? STILL;
 		this.lamps = new Lamps( kit, stuff, NONE );
@@ -262,6 +262,18 @@ export class Light {
 		}
 		if ( ! alike( shining, this.shining ) ) this.unsettled = SETTLED * PARTS;
 		const { relief } = this, far = { beyond: levelsOf( BEYOND, TALL, relief, true ), over: OVER };
+		// (what takes over from the other starts anew all the same, and only one is ever in the sky)
+		if ( sun && great( sun ) ) {
+
+			this.sunlight?.destroy();
+			this.sunlight = null;
+
+		} else if ( sun ) {
+
+			this.moonlight?.destroy();
+			this.moonlight = null;
+
+		}
 		if ( sun && great( sun ) ) this.moonlight ??= new Moonlight( kit, stuff, { ...MOON, ...far, slack: LAGS, levels: levelsOf( [ 6, ...RINGS ], [ 4, TALL, TALL, TALL ], relief ) } );
 		else if ( sun ) this.sunlight ??= new Sunlight( kit, stuff, this.floor.bindings, { ...SUN, ...far, low: levelsOf( [ 6, 20, 45 ], [ 4, 6, 8 ], relief ), high: levelsOf( RINGS, TALL, relief ), blend: 0.012, crowns: CROWNS } );
 		this.shining = shining;
