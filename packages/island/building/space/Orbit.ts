@@ -110,17 +110,22 @@ export function turningRing( { radius = 830, tube = 65, hub = 65, spokes = 6, sp
 		for ( const e of [ - 1, 1 ] ) for ( const y of [ - 1, 1 ] ) bars.bars.push( strut( 'stay', plus( [ 0, y * 40, 0 ], o, 46 ), plus( plus( [ 0, y * 30, 0 ], o, radius - tube * 0.9 ), s, e * 90 ), 1.3 ) );
 
 	}
-	// ---- mirrors over its middle, leaning, that throw the sun down on it, and the works beside
-	const lid = cornersAbout( [ 0, 330, 0 ], 400, 12 ), rim = cornersAbout( [ 0, 300, 0 ], 560, 12 );
-	bars.facets.push( ...loftedFacets( [ rim, lid ], 'mirror', { head: 'mirror' } ), ...loftedFacets( [ [ ...lid ].reverse(), [ ...rim ].reverse() ], 'mirror' ) );
-	bars.bars.push( ...run( 'great rib', rim, 5, 5, true ), ...run( 'great rib', lid, 4, 4, true ), ...lid.map( ( p, i ) => strut( 'great rib', p, rim[ i ], 4 ) ), ...times( 6, ( k ) => strut( 'stay', rim[ 2 * k ], [ 14 * Math.sin( k * Math.PI / 3 ), hub + 50, 14 * Math.cos( k * Math.PI / 3 ) ], 1.6 ) ) );
+	// ---- mirrors: a leaning one under it, as broad as the ring, that throws the sun up to its middle; a round of small ones there that throws it on into the tube
+	const low: Vec = [ 0, - 980, - 60 ], lean = unit( [ 0, 1, 0.42 ] ), r = 0.86 * radius;
+	all.push( turned( 'mirror', low, [ [ 0, r ], [ 0.1, 8 ] ], [ 50, 70 ], lean, 0.1 ), turned( 'mirror', low, [ [ - 4.1, 8 ], [ - 4, r ] ], [ 50, 70 ], lean, 0.1 ), turned( 'shield', low, [ [ - 9, r + 1 ], [ 5, r + 1 ] ], [ 14, 58 ], lean ), turned( 'shield', low, [ [ 5, r - 7 ], [ - 9, r - 7 ] ], [ 14, 58 ], lean ) );
+	for ( const [ from, to ] of [ [ 0, 1 ], [ 1, 0 ] ] ) { const line: Point[] = [ [ - 70, 250 ], [ - 10, 420 ] ]; all.push( turned( 'mirror', [ 0, 3 * from, 0 ], [ line[ from ], line[ to ] ], [ 58, 60 ], Y ) ); }
+	for ( let k = 0; k < 24; k ++ ) { const a = 2 * Math.PI * k / 24, o: Vec = [ Math.sin( a ), 0, Math.cos( a ) ]; bars.bars.push( strut( 'great rib', plus( [ 0, - 76, 0 ], o, 246 ), plus( [ 0, - 14, 0 ], o, 424 ), 4 ) ); if ( k % 4 === 2 ) bars.bars.push( strut( 'stay', plus( [ 0, - 70, 0 ], o, 250 ), [ 0, - 60, 0 ], 2 ) ); }
+	// ---- the mast that goes on up from its middle to the works, which stay away from where people live, and their plates for the heat
+	bars.bars.push( ...latticeBars( [ 0, hub + 50, 0 ], [ 0, 760, 0 ], { of: 'great rib', sides: 3, foot: 14, head: 14, bay: 26, chord: 2.4, brace: 1.2 } ) );
+	all.push( turned( 'shield', [ 0, 760, 0 ], [ [ 0, 12 ], [ 20, 38 ], [ 110, 38 ], [ 130, 12 ] ], [ 24, 26 ], Y, 0.1 ) );
+	for ( const e of [ - 1, 1 ] ) all.push( facets( boxFacets( 'shield', [ e * 130, 700, 0 ], [ 170, 200, 3 ] ) ) );
 	return gatheredOutfits( ...all, bars );
 
 }
 /** Inside the tube of such a ring, looking along it: the ground climbs before and behind, terraces with houses on both sides, a brook in its middle, daylight between the ribs overhead. A length of so many radians is laid out, its middle at 0. */
-export function insideRing( { radius = 830, tube = 65, share = 0.5 }: { radius?: number; tube?: number; share?: number } = {} ): Outfit {
+export function insideRing( { radius = 830, tube = 65, share = 1.05 }: { radius?: number; tube?: number; share?: number } = {} ): Outfit {
 
-	const all: Outfit[] = [], out = outfit(), at = ( a: number, x: number, up: number ): Vec => { const R = radius - up; return [ x, radius - R * Math.cos( a ), - R * Math.sin( a ) ]; }, n = 22, step = share / n, floor = 18;
+	const all: Outfit[] = [], out = outfit(), at = ( a: number, x: number, up: number ): Vec => { const R = radius - up; return [ x, radius - R * Math.cos( a ), - R * Math.sin( a ) ]; }, n = 46, step = share / n, floor = 18;
 	// ( across the tube from its left wall to its right: how far out, how high over the rim )
 	const wide = ( h: number ) => Math.sqrt( tube * tube - ( tube - h ) ** 2 ), terraces: ReadonlyArray<readonly [ number, number, string ]> = [ [ - wide( 46 ), 46, 'grass' ], [ - 47, 46, 'grass' ], [ - 47, 37, 'riser' ], [ - 34, 37, 'grass' ], [ - 34, 28, 'riser' ], [ - 20, 26, 'grass' ], [ - 20, floor + 2, 'riser' ], [ - 7, floor, 'grass' ], [ - 7, floor - 1.6, 'riser' ], [ 7, floor - 1.6, 'water' ], [ 7, floor, 'riser' ], [ 20, floor + 2, 'grass' ], [ 20, 26, 'riser' ], [ 34, 28, 'grass' ], [ 34, 37, 'riser' ], [ 47, 37, 'grass' ], [ 47, 46, 'riser' ], [ wide( 46 ), 46, 'grass' ] ];
 	for ( let i = - 3; i < n; i ++ ) { const a = i * step, b = a + step; for ( let j = 1; j < terraces.length; j ++ ) { const [ x0, h0 ] = terraces[ j - 1 ], [ x1, h1, of ] = terraces[ j ]; out.facets.push( { of, corners: [ at( a, x0, h0 ), at( a, x1, h1 ), at( b, x1, h1 ), at( b, x0, h0 ) ] } ); } }
@@ -129,7 +134,7 @@ export function insideRing( { radius = 830, tube = 65, share = 0.5 }: { radius?:
 	for ( let i = - 3; i <= n; i ++ ) out.bars.push( ...run( 'great rib', times( 17, ( k ) => arc( i * step, tube - 0.7, k, 16 ) ), 1.4 ) );
 	for ( const k of [ 3, 5, 6, 7, 9 ] ) out.bars.push( ...run( 'great rib', times( n + 4, ( i ) => arc( ( i - 3 ) * step, tube - 0.6, k, 12 ) ), 0.9 ) );
 	// ---- houses in rows on the terraces, of boxes set on and beside one another, white, with gardens on their roofs
-	for ( let i = - 1; i < 30; i ++ ) for ( const [ e, level, x ] of [ [ - 1, 28, 27 ], [ 1, 28, 27 ], [ - 1, 37, 41 ], [ 1, 37, 41 ], [ - 1, floor + 1.6, 14.5 ], [ 1, floor + 1.6, 14.5 ] ] as const ) {
+	for ( let i = - 1; i < 58; i ++ ) for ( const [ e, level, x ] of [ [ - 1, 28, 27 ], [ 1, 28, 27 ], [ - 1, 37, 41 ], [ 1, 37, 41 ], [ - 1, floor + 1.6, 14.5 ], [ 1, floor + 1.6, 14.5 ] ] as const ) {
 
 		const lot = ( i * 7 + level * 3 + ( e > 0 ? 5 : 0 ) ) % 11;
 		if ( lot > 7 || ( level < 25 && lot > 4 ) ) continue;
@@ -137,7 +142,9 @@ export function insideRing( { radius = 830, tube = 65, share = 0.5 }: { radius?:
 		all.push( outfitAt( house, s ) );
 
 	}
-	for ( let i = 0; i < 6; i ++ ) { const a = 0.03 + i * 0.075; all.push( outfitAt( facets( boxFacets( 'house', [ 0, 2.6, 0 ], [ 16.5, 0.4, 3 ] ), ...[ - 1, 1 ].map( ( e ) => boxFacets( 'house', [ e * 7.4, 0, 0 ], [ 0.8, 2.6, 2.4 ] ) ) ), standAt( at( a, 0, floor - 1.6 ), [ 1, 0, 0 ], [ 0, Math.cos( a ), Math.sin( a ) ] ) ) ); }
+	// ---- trees wherever there is no house: a stem, a crown of two or three rounds
+	for ( let i = - 6; i < 330; i ++ ) { const lot = ( i * 0.618034 % 1 + 1 ) % 1, e = i % 2 ? - 1 : 1, [ level, x ] = ( [ [ 28, 22.5 ], [ 37, 36.2 ], [ 46, 49.4 ], [ floor + 1, 9.4 ], [ floor + 1.8, 18.6 ] ] as const )[ ( i + 600 ) % 5 ], a = i * 0.0031 + 0.002 * lot, h = 3.4 + 3.6 * lot, stand = standAt( at( a, e * ( x + 0.8 * lot ), level - 0.4 ), [ 1, 0, 0 ], [ 0, Math.cos( a ), Math.sin( a ) ] ); all.push( outfitAt( gatheredOutfits( outfit( { bars: [ strut( 'stem', [ 0, 0, 0 ], [ 0, 0.6 * h, 0 ], 0.3 ) ] } ), ball( 'leaf', [ 0, 0.72 * h, 0 ], 0.36 * h, [ 0.5 * h, 0.6 * h ] ), ball( 'leaf', [ 0.2 * h, 0.55 * h, 0.12 * h ], 0.26 * h, [ 0.5 * h, 0.6 * h ] ) ), stand ) ); }
+	for ( let i = 0; i < 11; i ++ ) { const a = 0.03 + i * 0.075; all.push( outfitAt( facets( boxFacets( 'house', [ 0, 2.6, 0 ], [ 16.5, 0.4, 3 ] ), ...[ - 1, 1 ].map( ( e ) => boxFacets( 'house', [ e * 7.4, 0, 0 ], [ 0.8, 2.6, 2.4 ] ) ) ), standAt( at( a, 0, floor - 1.6 ), [ 1, 0, 0 ], [ 0, Math.cos( a ), Math.sin( a ) ] ) ) ); }
 	return gatheredOutfits( ...all, out );
 
 }

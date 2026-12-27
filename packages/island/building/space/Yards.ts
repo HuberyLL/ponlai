@@ -26,9 +26,9 @@ export function launchTower( { tower = 75.3, wide = 12.2, mast = 24, trench = 18
 
 	const all: Outfit[] = [], out = outfit(), P = 14.6, t = trench / 2, tx = - 31, deck = P + 6.7 + platform[ 1 ];
 	// ---- the hill in two halves, the trench between them, the wedge
-	const half = ( e: number ): Point[] => { const q: Point[] = [ [ t, 58 ], [ 44, 58 ], [ 62, 34 ], [ 62, - 34 ], [ 44, - 58 ], [ t, - 58 ] ]; return e > 0 ? q : q.map( ( [ x, z ] ): Point => [ - x, z ] ).reverse(); }, spread = ( line: Point[] ): Point[] => line.map( ( [ x, z ] ): Point => [ Math.abs( x ) <= t ? x : x * 1.62, z * 1.24 ] );
-	for ( const e of [ - 1, 1 ] ) { const top = half( e ), foot = spread( top ).map( ( p ): Point => [ Math.abs( p[ 0 ] ) <= t ? p[ 0 ] : p[ 0 ], p[ 1 ] ] ); all.push( facets( layered( ( i ) => i === 5 ? 'scorched' : 'concrete', [ [ foot, 0 ], [ top, P ] ], { head: 'apron' } ) ) ); out.facets.push( { of: 'scorched', corners: e < 0 ? [ [ - t, P - deep, 58 ], [ - t, P - deep, - 58 ], [ - t, P, - 58 ], [ - t, P, 58 ] ] : [ [ t, P - deep, - 58 ], [ t, P - deep, 58 ], [ t, P, 58 ], [ t, P, - 58 ] ] } ); }
-	out.facets.push( { of: 'scorched', corners: [ [ - t, P - deep, 74 ], [ t, P - deep, 74 ], [ t, P - deep, - 74 ], [ - t, P - deep, - 74 ] ] }, { of: 'dark', corners: [ [ - t + 0.3, P - deep, 16 ], [ t - 0.3, P - deep, 16 ], [ t - 0.3, P - 1.2, 1 ], [ - t + 0.3, P - 1.2, 1 ] ] }, { of: 'dark', corners: [ [ t - 0.3, P - deep, - 16 ], [ - t + 0.3, P - deep, - 16 ], [ - t + 0.3, P - 1.2, - 1 ], [ t - 0.3, P - 1.2, - 1 ] ] } );
+	const half = ( e: number ): Point[] => { const q: Point[] = [ [ t, 58 ], [ 44, 58 ], [ 62, 34 ], [ 62, - 34 ], [ 44, - 58 ], [ t, - 58 ] ]; return e > 0 ? q : q.map( ( [ x, z ] ): Point => [ - x, z ] ).reverse(); }, spread = ( line: Point[] ): Point[] => line.map( ( [ x, z ] ): Point => [ Math.abs( x ) <= t ? x : x * 1.45, z * 1.45 ] );
+	for ( const e of [ - 1, 1 ] ) { const top = half( e ), foot = spread( top ); all.push( facets( layered( ( i ) => i === 5 ? 'scorched' : 'concrete', [ [ foot, 0 ], [ top, P ] ], { head: 'apron' } ) ) ); out.facets.push( { of: 'scorched', corners: e < 0 ? [ [ - t, P - deep, 58 ], [ - t, P - deep, - 58 ], [ - t, P, - 58 ], [ - t, P, 58 ] ] : [ [ t, P - deep, - 58 ], [ t, P - deep, 58 ], [ t, P, 58 ], [ t, P, - 58 ] ] } ); }
+	out.facets.push( { of: 'scorched', corners: [ [ - t, P - deep, 84 ], [ t, P - deep, 84 ], [ t, P - deep, - 84 ], [ - t, P - deep, - 84 ] ] }, { of: 'dark', corners: [ [ - t + 0.3, P - deep, 16 ], [ t - 0.3, P - deep, 16 ], [ t - 0.3, P - 1.2, 1 ], [ - t + 0.3, P - 1.2, 1 ] ] }, { of: 'dark', corners: [ [ t - 0.3, P - deep, - 16 ], [ - t + 0.3, P - deep, - 16 ], [ - t + 0.3, P - 1.2, - 1 ], [ t - 0.3, P - 1.2, - 1 ] ] } );
 	for ( const e of [ - 1, 1 ] ) out.rails.push( { as: 'rail', of: 'rail', line: [ [ e * ( t + 0.6 ), P, 57 ], [ e * ( t + 0.6 ), P, 22 ] ], high: 1.1 } );
 	// ---- the platform it came on, on six feet; masts at the rocket's tail; the pipes that drown the noise in water
 	const [ pw, ph, pd ] = platform;
@@ -67,17 +67,18 @@ export function launchTower( { tower = 75.3, wide = 12.2, mast = 24, trench = 18
 }
 
 /** The other school: the rocket is brought lying down, is stood up over a pit and hangs there by its waist, held by four arms that its own weight keeps shut. When it rises they fall away like petals. Two half towers fold up round it for those who work on it, and are laid back before. */
-export function foldingPad( { high = 46.3, waist = 14, pit = 36, laid = 0.72 }: { high?: number; waist?: number; pit?: number; laid?: number } = {} ): Outfit {
+export function foldingPad( { high = 46.3, waist = 14, pit = 36, laid = 1.2 }: { high?: number; waist?: number; pit?: number; laid?: number } = {} ): Outfit {
 
 	const all: Outfit[] = [], out = outfit(), hole = 8.6;
 	// ---- a table of concrete that stands out over the pit, its hole where the rocket hangs, the chute under it
 	const ring = cornersAbout( [ 0, 0, 0 ], hole, 16 ).map( ( p ): Point => [ p[ 0 ], p[ 2 ] ] ), edge = cornersAbout( [ 0, 0, 0 ], 1, 16 ).map( ( [ x, , z ] ): Point => { const k = Math.min( 23 / Math.max( 1e-6, Math.abs( x ) ), ( z > 0 ? 18 : 24 ) / Math.max( 1e-6, Math.abs( z ) ), 27.5 / Math.hypot( x, z ) / ( Math.abs( x ) + Math.abs( z ) ) * 1.18 ); return [ x * k, z * k ]; } );
 	for ( let k = 0; k < 16; k ++ ) { const j = ( k + 1 ) % 16, P3 = ( [ x, z ]: Point, y: number ): Vec => [ x, y, z ]; out.facets.push( { of: 'apron', corners: [ P3( edge[ k ], 0 ), P3( edge[ j ], 0 ), P3( ring[ j ], 0 ), P3( ring[ k ], 0 ) ] }, { of: 'concrete', corners: [ P3( edge[ k ], - 7 ), P3( edge[ j ], - 7 ), P3( edge[ j ], 0 ), P3( edge[ k ], 0 ) ] }, { of: 'scorched', corners: [ P3( ring[ j ], - 7 ), P3( ring[ k ], - 7 ), P3( ring[ k ], 0 ), P3( ring[ j ], 0 ) ] }, { of: 'scorched', corners: [ P3( ring[ k ], - 7 ), P3( ring[ j ], - 7 ), P3( edge[ j ], - 7 ), P3( edge[ k ], - 7 ) ] } ); }
 	const chute: ReadonlyArray<readonly [ number, number, number ]> = [ [ - 12, - 7, 16 ], [ - 6, - 20, 18 ], [ 12, - 31, 24 ], [ 40, - pit, 34 ], [ 90, - pit + 6, 52 ] ];
-	for ( let i = 1; i < chute.length; i ++ ) { const [ z0, y0, w0 ] = chute[ i - 1 ], [ z1, y1, w1 ] = chute[ i ]; out.facets.push( { of: 'scorched', corners: [ [ - w1, y1, z1 ], [ w1, y1, z1 ], [ w0, y0, z0 ], [ - w0, y0, z0 ] ] } ); for ( const e of [ - 1, 1 ] ) { const a: Vec = [ e * w0, y0, z0 ], b: Vec = [ e * w1, y1, z1 ], u: Vec = [ e * ( w0 + 6 ), i > 1 ? - 0.4 : - 1, z0 ], v: Vec = [ e * ( w1 + 9 ), - 0.4, z1 ]; out.facets.push( { of: 'concrete', corners: e < 0 ? [ b, a, u, v ] : [ a, b, v, u ] } ); } }
-	for ( const e of [ - 1, 1 ] ) out.facets.push( { of: 'apron', corners: e > 0 ? [ [ 22, - 0.4, 90 ], [ 110, - 0.4, 90 ], [ 110, - 0.4, - 60 ], [ 22, - 0.4, - 60 ] ].map( ( p ): Vec => [ Math.max( p[ 0 ], p[ 2 ] > 0 ? 61 : 22 ), p[ 1 ], p[ 2 ] ] ) as [ Vec, Vec, Vec, Vec ] : [ [ - 110, - 0.4, 90 ], [ - 61, - 0.4, 90 ], [ - 22, - 0.4, - 60 ], [ - 110, - 0.4, - 60 ] ] } );
-	out.facets.push( { of: 'apron', corners: [ [ - 23, - 0.05, - 18 ], [ 23, - 0.05, - 18 ], [ 23, - 0.05, - 60 ], [ - 23, - 0.05, - 60 ] ] } );
-	for ( const e of [ - 1, 1 ] ) { out.bars.push( strut( 'rail', [ e * 1.6, 0.1, - 9 ], [ e * 1.6, 0.1, - 60 ], 0.2, 0.14, false ), strut( 'column', [ e * 15, - 7, 6 ], [ e * 17, - 26, 8 ], 2.2, 2.2, false ) ); }
+	for ( let i = 1; i < chute.length; i ++ ) { const [ z0, y0, w0 ] = chute[ i - 1 ], [ z1, y1, w1 ] = chute[ i ]; out.facets.push( { of: 'scorched', corners: [ [ - w1, y1, z1 ], [ w1, y1, z1 ], [ w0, y0, z0 ], [ - w0, y0, z0 ] ] } ); for ( const e of [ - 1, 1 ] ) { const a: Vec = [ e * w0, y0, z0 ], b: Vec = [ e * w1, y1, z1 ], u: Vec = [ e * ( w0 + 8 ), - 0.4, z0 ], v: Vec = [ e * ( w1 + 8 ), - 0.4, z1 ], far = e * 130, ground: [ Vec, Vec, Vec, Vec ] = [ v, [ far, - 0.4, z1 ], [ far, - 0.4, z0 ], u ]; out.facets.push( { of: 'concrete', corners: e < 0 ? [ b, a, u, v ] : [ a, b, v, u ] }, { of: 'apron', corners: e > 0 ? ground : [ ground[ 1 ], ground[ 0 ], ground[ 3 ], ground[ 2 ] ] } ); } }
+	out.facets.push( { of: 'concrete', corners: [ [ - 24, - 7, - 12 ], [ 24, - 7, - 12 ], [ 24, - 0.4, - 12 ], [ - 24, - 0.4, - 12 ] ] } );
+	for ( const e of [ - 1, 1 ] ) out.facets.push( { of: 'apron', corners: ( e > 0 ? [ [ 23, - 0.4, - 12 ], [ 130, - 0.4, - 12 ], [ 130, - 0.4, - 80 ], [ 23, - 0.4, - 80 ] ] : [ [ - 130, - 0.4, - 12 ], [ - 23, - 0.4, - 12 ], [ - 23, - 0.4, - 80 ], [ - 130, - 0.4, - 80 ] ] ) as [ Vec, Vec, Vec, Vec ] } );
+	out.facets.push( { of: 'apron', corners: [ [ - 23, - 0.05, - 18 ], [ 23, - 0.05, - 18 ], [ 23, - 0.05, - 80 ], [ - 23, - 0.05, - 80 ] ] } );
+	for ( const e of [ - 1, 1 ] ) { out.bars.push( strut( 'rail', [ e * 1.6, 0.1, - 9 ], [ e * 1.6, 0.1, - 80 ], 0.2, 0.14, false ), strut( 'column', [ e * 15, - 7, 6 ], [ e * 17, - 26, 8 ], 2.2, 2.2, false ) ); }
 	out.rails.push( { as: 'rail', of: 'rail', line: edge.slice( 0, 16 ).concat( [ edge[ 0 ] ] ).map( ( [ x, z ] ): Vec => [ 0.985 * x, 0, 0.985 * z ] ), high: 1.1 } );
 	// ---- the rocket: a slim stem, four cones leaning on it, their feet below the floor
 	const foot = - 7.4, stem: Point[] = [ [ 0, 1.03 ], [ 16, 1.03 ], [ 20.5, 1.48 ], [ 27.6, 1.33 ], [ 28.2, 1.33 ], [ 35, 1.33 ], [ 36, 1.5 ], [ high - 3.2, 1.5 ], [ high - 1.4, 0.8 ], [ high - 0.8, 0.35 ], [ high + 3.4, 0.22 ], [ high + 3.6, 0.01 ] ];
@@ -100,10 +101,10 @@ export function foldingPad( { high = 46.3, waist = 14, pit = 36, laid = 0.72 }: 
 		for ( const x of [ - w, w ] ) o.bars.push( ...latticeBars( [ x, 0, 5.4 ], [ x, n * step + 1, 5.4 ], { of: 'lattice', sides: 4, foot: 0.9, bay: 1.5, chord: 0.18, brace: 0.09 } ) );
 		for ( let k = 1; k <= n; k ++ ) { const y = k * step, r = k < 4 ? 3.4 : 1.9, far = 5.2; for ( let q = 0; q < 6; q ++ ) { const at = ( j: number, R: number ): Vec => { const a = - Q + Math.PI * j / 6; return [ R * Math.sin( a ), y, R * Math.cos( a ) ]; }; o.facets.push( { of: 'deck', corners: [ at( q, far ), at( q + 1, far ), at( q + 1, r ), at( q, r ) ] }, { of: 'deck', corners: [ at( q, r ), at( q + 1, r ), at( q + 1, far ), at( q, far ) ] } ); } o.bars.push( ...run( 'joist', times( 7, ( j ): Vec => { const a = - Q + Math.PI * j / 6; return [ 5.2 * Math.sin( a ), y - 0.12, 5.2 * Math.cos( a ) ]; } ), 0.24, 0.16 ), ...run( 'pipe', times( 7, ( j ): Vec => { const a = - Q + Math.PI * j / 6; return [ 5.1 * Math.sin( a ), y + 1.1, 5.1 * Math.cos( a ) ]; } ), 0.05 ), ...times( 7, ( j ) => { const a = - Q + Math.PI * j / 6; return strut( 'pipe', [ 5.1 * Math.sin( a ), y, 5.1 * Math.cos( a ) ], [ 5.1 * Math.sin( a ), y + 1.1, 5.1 * Math.cos( a ) ], 0.05 ); } ), strut( 'joist', [ - w, y, 5.4 ], [ w, y, 5.4 ], 0.3, 0.2, false ) ); if ( k < n ) o.bars.push( strut( 'web', [ - w, y, 5.4 ], [ w, y + step, 5.4 ], 0.14 ) ); }
 		const c = Math.cos( laid ), s = Math.sin( laid );
-		all.push( outfitAt( o, { at: [ e * 7.4, 1.2, 0 ], x: [ 0, 0, - e ], y: [ e * s, c, 0 ], z: [ e * c, - s, 0 ] } ) );
+		all.push( outfitAt( o, { at: [ e * ( 13 - 5.9 * c ), 1.4 + 5.9 * s, 0 ], x: [ 0, 0, - e ], y: [ e * s, c, 0 ], z: [ e * c, - s, 0 ] } ) );
 		// ( the rams that lift it )
-		for ( const z of [ - 2.6, 2.6 ] ) out.bars.push( strut( 'girder', [ e * 21, 0.4, z ], plus( [ e * ( 7.4 + 5.4 * c ), 1.2 - 5.4 * s, z ], [ e * s, c, 0 ], 13 ), 0.55, 0.55 ), strut( 'pipe', [ e * 21, 0.4, z ], plus( [ e * ( 7.4 + 5.4 * c ), 1.2 - 5.4 * s, z ], [ e * s, c, 0 ], 6 ), 0.75 ) );
-		all.push( facets( boxFacets( 'grey', [ e * 21.5, 0, 0 ], [ 2.4, 1, 7 ] ) ) );
+		for ( const z of [ - 2.6, 2.6 ] ) for ( const [ far, thick ] of [ [ 12, 0.5 ], [ 6.5, 0.75 ] ] ) out.bars.push( strut( thick > 0.6 ? 'pipe' : 'girder', [ e * 17.5, 0.4, z ], mid( [ e * 17.5, 0.4, z ], [ e * ( 13 + 12 * s ), 1.4 + 12 * c, z ], far / 12 ), thick ) );
+		all.push( facets( boxFacets( 'grey', [ e * 17.5, 0, 0 ], [ 2.4, 1, 7 ] ) ) );
 
 	}
 	// ---- the mast with the cables, the towers that take the lightning, lamps
@@ -148,7 +149,7 @@ export function drillPlatform( { deck = [ 76, 64 ], air = 17, high = 9, derrick 
 	for ( let k = 0; k < 5; k ++ ) all.push( turned( 'grey', [ 32, top, - 22 + 5.2 * k ], [ [ 0, 1.2 ], [ 1.6, 2 ], [ 7, 2 ], ...bulge( 2, 0.8, 7 ).slice( 1 ) ], [ 2.4, 2.4 ] ) );
 	{ const a: Vec = [ W / 2, top - 1, 14 ], b: Vec = [ W / 2 + 30, top + 6, 19 ]; out.bars.push( ...latticeBars( a, b, { of: 'red', sides: 3, foot: 1.4, head: 0.7, bay: 2.4, chord: 0.2, brace: 0.11 } ), strut( 'cable', [ W / 2 - 4, top + 14, 14 ], b, 0.08 ), strut( 'girder', [ W / 2 - 4, top, 14 ], [ W / 2 - 4, top + 14, 14 ], 0.5, 0.5 ) ); out.things.push( thingAt( 'jets', b, [ 1.4, 1.4, 0.6 ], [ 1, 0, 0 ] ) ); }
 	for ( let k = 0; k < 12; k ++ ) out.things.push( thingAt( 'crate', [ 2 + 3.1 * ( k % 6 ), top + ( k > 5 ? 2.6 : 0 ) * ( k % 2 ), 22 + 3 * ( k > 5 ? 1 : 0 ) ], [ 2.6, 2.4, 2.5 ], [ 0, 1, 0 ], [ 1, 0, 0 ], k ) );
-	for ( const [ x, z ] of [ [ 9.4, 9.4 ], [ - 9.4, 9.4 ], [ 9.4, - 9.4 ], [ - 9.4, - 9.4 ] ] ) out.things.push( thingAt( 'floods', [ x * 0.86, f + 12, z * 0.86 ], [ 2, 1.2, 0.5 ], unit( [ x, - 0.4, z ] ), [ z, 0, - x ] ) );
+	for ( const [ x, z ] of [ [ 9.4, 9.4 ], [ - 9.4, 9.4 ], [ 9.4, - 9.4 ], [ - 9.4, - 9.4 ] ] ) out.things.push( thingAt( 'floods', [ x * 0.64, f + 11, z * 0.64 ], [ 2, 1.2, 0.5 ], unit( [ x, - 0.4, z ] ), [ z, 0, - x ] ) );
 	return gatheredOutfits( ...all, out );
 
 }
@@ -271,7 +272,7 @@ function shipBlocks( dock: number ): Outfit[] {
 }
 
 /** Where two rays meet deep under the ground: rings of iron as tall as a house, plates that watch what passes between them, a cold drum that makes the field, and at each end a wheel of petals that can be drawn aside on rails. Here one stands open. */
-export function detectorHall( { radius = 7.3, rings = 5, ring = 2.55, sides = 12, open = 5.4 }: { radius?: number; rings?: number; ring?: number; sides?: number; open?: number } = {} ): Outfit {
+export function detectorHall( { radius = 7.3, rings = 5, ring = 2.55, sides = 12, open = 17 }: { radius?: number; rings?: number; ring?: number; sides?: number; open?: number } = {} ): Outfit {
 
 	const all: Outfit[] = [], out = outfit(), axis = 8.8, lay = ( o: Outfit, z: number ): Outfit => outfitAt( o, { at: [ 0, axis, z ], x: [ 1, 0, 0 ], y: [ 0, 0, 1 ], z: [ 0, - 1, 0 ] } );
 	// ( told as if the beam went up: rings one on the other )
@@ -295,14 +296,17 @@ export function detectorHall( { radius = 7.3, rings = 5, ring = 2.55, sides = 12
 	const z0 = open;
 	for ( const [ k, [ r, h ] ] of ( [ [ radius - 0.1, 0.6 ], [ radius - 0.25, 0.6 ] ] as const ).entries() ) { const y = z0 + 1.6 + 1.5 * k; const face = ( q: number ) => cornersAbout( [ 0, q, 0 ], r / Math.cos( Math.PI / sides ), sides ); all.push( lay( facets( loftedFacets( [ face( y ), face( y + h ) ], 'iron', { foot: 'iron', head: 'iron' } ) ), 0 ) ); for ( const e of [ - 1, 1 ] ) all.push( facets( layered( 'iron', [ [ oblong( 1.4, 1, e * 5.4, y + 0.3 ), 0.9 ], [ oblong( 1.4, 0.7, e * 4, y + 0.3 ), axis - radius * 0.7 ] ] ), boxFacets( 'grey', [ e * 5.4, 0.25, y + 0.3 ], [ 2.4, 0.7, 1.4 ] ) ) ); }
 	all.push( lay( gatheredOutfits( outfitAt( gatheredOutfits( wedge( 1.5, 3.9, 0, 0.22, 18, 'chamber' ), wedge( 3.95, radius - 0.4, 0.08, 0.22, 36, 'copper' ) ), { at: [ 0, z0 + 1.5, 0 ], x: [ 1, 0, 0 ], y: [ 0, - 1, 0 ], z: [ 0, 0, - 1 ] } ), wedge( 1.5, 3.9, z0 + 3.7, 0.22, 18, 'chamber' ), wedge( 3.95, radius - 0.4, z0 + 3.78, 0.22, 36, 'copper' ), turned( 'copper', [ 0, z0 - 0.4, 0 ], [ [ 0, 1.2 ], [ - 0.02, 2.5 ] ], [ 0.6, 0.7 ], UP ), turned( 'copper', [ 0, z0 - 0.4, 0 ], [ [ 0, 2.5 ], [ 2, 2.9 ] ], [ 1.1, 0.9 ], UP ) ), 0 ) );
+	// ---- a stand on rails from which they reach the inside, bright so that nobody walks into it
+	all.push( steelTower( [ 3.4, 4.2 ], [ 6.4, 3 ], [ 0.2, 3, 5.8 ], { of: 'lime', thick: 0.24, bays: [ 2, 1 ] } ), facets( boxFacets( 'lime', [ - 1.4, 5.7, 4.2 ], [ 4, 0.14, 2.2 ] ) ) );
+	out.rails.push( { as: 'rail', of: 'lime rail', line: [ [ 0.2, 5.85, 5.3 ], [ - 3.4, 5.85, 5.3 ], [ - 3.4, 5.85, 3.1 ] ], high: 1.1 } );
 	// ---- the hall: walls of concrete, a crane under its roof, floors of green steel on both sides, cables in bundles
-	const W = 26.5, H = 23, L = 34, far = - 21;
+	const W = 26.5, H = 23, L = 52, far = - 21;
 	out.facets.push( { of: 'concrete', corners: [ [ - W / 2, 0, far ], [ W / 2, 0, far ], [ W / 2, H, far ], [ - W / 2, H, far ] ] }, { of: 'concrete', corners: [ [ - W / 2, 0, far + L ], [ - W / 2, 0, far ], [ - W / 2, H, far ], [ - W / 2, H, far + L ] ] }, { of: 'concrete', corners: [ [ W / 2, 0, far ], [ W / 2, 0, far + L ], [ W / 2, H, far + L ], [ W / 2, H, far ] ] }, { of: 'apron', corners: [ [ - W / 2, 0, far + L ], [ W / 2, 0, far + L ], [ W / 2, 0, far ], [ - W / 2, 0, far ] ] } );
 	for ( const x of [ - 5.8, 5.8 ] ) for ( const e of [ - 0.4, 0.4 ] ) out.bars.push( strut( 'rail', [ x + e, 0.12, far + 1 ], [ x + e, 0.12, far + L - 1 ], 0.24, 0.16, false ) );
 	for ( const e of [ - 1, 1 ] ) { const x = e * ( W / 2 - 2.1 ); all.push( steelTower( [ x, - 7 ], [ 3.6, 17 ], [ 0, 3.4, 6.8, 10.2, 13.6, 17 ], { of: 'green', thick: 0.26, bays: [ 1, 4 ] } ) ); out.bars.push( strut( 'beam', [ e * ( W / 2 - 0.7 ), H - 3.6, far ], [ e * ( W / 2 - 0.7 ), H - 3.6, far + L ], 1, 0.5, false ) ); }
 	for ( const z of [ 1, 3.4 ] ) all.push( facets( boxFacets( 'yellow', [ 0, H - 3, z ], [ W - 1.4, 1.6, 0.8 ] ) ) );
 	all.push( facets( boxFacets( 'yellow', [ 3, H - 1.4, 2.2 ], [ 3.4, 1.2, 3 ] ) ) );
-	for ( let k = 0; k < sides; k ++ ) for ( let q = 0; q < 5; q ++ ) { const a = 2 * Math.PI * ( k + 0.12 * ( q - 2 ) ) / sides, r = [ radius - 2.8, radius - 1.6, radius - 0.4, radius + 0.55 ], p = ( R0: number, z: number, t = 0 ): Vec => [ R0 * Math.sin( a + t ), axis - R0 * Math.cos( a + t ), z ]; out.vessels.push( { as: 'main', of: `${ q % 2 ? 'blue' : 'grey' } cord`, line: [ p( R - 0.2, 0.42 ), p( r[ 0 ], 0.3, 0.02 * ( q - 2 ) ), p( r[ 1 ], 0.34, - 0.02 * ( q % 3 ) ), p( r[ 2 ], 0.28 ), p( r[ 3 ], - 0.4 ), p( r[ 3 ], - 5 ) ], radius: 0.05 + 0.02 * ( q % 2 ), bend: 0.3, every: 90 } ); }
+	for ( let k = 0; k < sides; k ++ ) for ( let q = 0; q < 5; q ++ ) { const a = 2 * Math.PI * ( k + 0.09 * ( q - 2 ) + 0.03 * ( k % 3 ) ) / sides, r = [ radius - 2.8, radius - 1.6, radius - 0.4, radius + 0.55 ], p = ( R0: number, z: number, t = 0 ): Vec => [ R0 * Math.sin( a + t ), axis - R0 * Math.cos( a + t ), z ]; out.vessels.push( { as: 'main', of: [ 'blue cord', 'grey cord', 'blue cord', 'red cord', 'green cord' ][ q ], line: [ p( R - 0.2, 0.42 ), p( r[ 0 ], 0.3, 0.02 * ( q - 2 ) ), p( r[ 1 ], 0.34, - 0.02 * ( q % 3 ) ), p( r[ 2 ], 0.28 ), p( r[ 3 ], - 0.4 ), p( r[ 3 ], - 5 ) ], radius: 0.05 + 0.02 * ( q % 2 ), bend: 0.3, every: 90 } ); }
 	return gatheredOutfits( ...all, out );
 
 }
@@ -334,7 +338,7 @@ export function polarStation( { rooms = 8, wide = 9.6, long = 14.4, high = 5.6, 
 	const street = dockedModules( modules, links, standAt( [ 0, y, 0 ] ) ), out = outfit(), all: Outfit[] = [ bodiesOfModules( street ) ];
 	// ---- the end that looks out: a window that leans, a landing with its stair, a mast; then what lies about on the ice
 	const x0 = - long / 2, floor = y - high / 2 + 0.5;
-	for ( const e of [ - 1, 1 ] ) { const f = ( u: number, v: number ): Vec => [ x0 + 0.75 + ( v < 0 ? - 0.1 : 0.12 ), y + 0.95 + 0.62 * v, e * 2.9 + 1.05 * u ]; out.facets.push( { of: 'glass', corners: [ f( - 1, - 1 ), f( 1, - 1 ), f( 1, 1 ), f( - 1, 1 ) ].map( ( p ): Vec => [ p[ 0 ] - 0.68, p[ 1 ], p[ 2 ] ] ) as [ Vec, Vec, Vec, Vec ] } ); }
+	for ( const e of [ - 1, 1 ] ) { const f = ( u: number, v: number ): Vec => [ x0 + MODULE_DOOR.deep - 0.03, y + 0.75 + 0.6 * v, e * 2.3 + 0.75 * u ]; out.facets.push( { of: 'glass', corners: [ f( - 1, - 1 ), f( 1, - 1 ), f( 1, 1 ), f( - 1, 1 ) ] } ); }
 	all.push( facets( boxFacets( 'grey', [ x0 - 1.2, floor - 0.5, 0 ], [ 2.6, 0.12, 4.4 ] ), boxFacets( 'grey', [ x0 - 1.2, floor - 3.6, 3 ], [ 1.8, 0.1, 1.6 ] ) ), gatheredOutfits( ironLadder( [ x0 - 1, 0.1, 2.3 ], [ - 1, 0, 0 ], floor + 0.4, { wide: 0.6 } ) ) );
 	out.rails.push( { as: 'rail', of: 'rail', line: [ [ x0 - 0.1, floor - 0.38, - 2.15 ], [ x0 - 2.45, floor - 0.38, - 2.15 ], [ x0 - 2.45, floor - 0.38, 2.15 ] ], high: 1.1 } );
 	for ( const e of [ - 1, 1 ] ) out.bars.push( strut( 'brace', [ x0 + 0.4, floor - 2.4, e * 1.6 ], [ x0 - 2.2, floor - 0.55, e * 1.6 ], 0.14, 0.14, false ) );

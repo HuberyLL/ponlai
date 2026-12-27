@@ -142,7 +142,8 @@ export function wrappedShell( s: Structure, vessel: ShellOf, kit: Wrap ): void {
 
 				// ( where rain and dust fall on it depends on which side it is of a drum that lies: told in three steps )
 				const face = lies && ( kit.dust || kit.wear ) ? Math.round( z[ 1 ] * 1.5 ) : 0, up: Vec = lies ? [ 0, 0, face ? Math.sign( face ) : 0 ] : [ 0, Math.sign( axis[ 1 ] ) || 1, 0 ];
-				s.place( s.kind( `wrap ${ kit.form.as }`, [ ...shape, m, face, keyOf( kit ), coarse ], kit.form.as === 'blanket' ? 5 : 3, ( mesh, own ) => { growWrap( mesh, kit, patch, own, coarse, up ); if ( kit.under ) growWrap( mesh, { ...kit, look: kit.under, form: { as: 'sheet' }, gap: 0, thick: - 0.004, screws: undefined, odd: undefined, dust: undefined, fine: 0.3 }, patch, own + 1, 1 ); } ), plus( at, axis, x0 ), x, axis, { older: jog( s, 0.12 ) } );
+				// ( what shows in the gaps lies as far in as a coarse piece cuts across the round of the body )
+				s.place( s.kind( `wrap ${ kit.form.as }`, [ ...shape, m, face, keyOf( kit ), coarse ], kit.form.as === 'blanket' ? 5 : 3, ( mesh, own ) => { growWrap( mesh, kit, patch, own, coarse, up ); if ( kit.under ) growWrap( mesh, { ...kit, look: kit.under, form: { as: 'sheet' }, gap: 0, thick: - 0.004 - Math.min( 0.11 * widest * coarse ** 0.5, patch.wide / 4 ) ** 2 / 6 / widest, screws: undefined, odd: undefined, dust: undefined, fine: 0.3 }, patch, own + 1, 1 ); } ), plus( at, axis, x0 ), x, axis, { older: jog( s, 0.12 ) } );
 
 			}
 
@@ -151,7 +152,7 @@ export function wrappedShell( s: Structure, vessel: ShellOf, kit: Wrap ): void {
 	}
 
 }
-/** Covers a flat side, in as many pieces as go into it. */
+/** Covers a side with four corners, in as many pieces as go into it. Where they do not lie in a plane it is bent evenly between them. */
 export function wrappedFacet( s: Structure, { corners }: Facet, kit: Wrap ): void {
 
 	const [ p, q, r, t ] = corners, coarse = coarseOf( s ), wide = Math.max( Math.hypot( ...plus( q, p, - 1 ) ), Math.hypot( ...plus( r, t, - 1 ) ) ), high = Math.max( Math.hypot( ...plus( t, p, - 1 ) ), Math.hypot( ...plus( r, q, - 1 ) ) ), [ long, broad ] = kit.size ?? [ high, wide ], nu = Math.max( 1, Math.round( wide / broad ) ), nv = Math.max( 1, Math.round( high / long ) ), on = ( u: number, v: number ): Vec => plus( plus( [ 0, 0, 0 ], plus( plus( [ 0, 0, 0 ], p, 1 - u ), q, u ), 1 - v ), plus( plus( [ 0, 0, 0 ], t, 1 - u ), r, u ), v );
@@ -159,8 +160,8 @@ export function wrappedFacet( s: Structure, { corners }: Facet, kit: Wrap ): voi
 	const along = Math.hypot( ...plus( q, p, - 1 ) ) > 0.05 ? plus( q, p, - 1 ) : plus( r, t, - 1 ), out = unit( cross( along, plus( plus( t, p, - 1 ), plus( r, q, - 1 ) ) ) ), x = unit( along ), y = cross( out, x );
 	for ( let j = 0; j < nv; j ++ ) for ( let i = 0; i < nu; i ++ ) {
 
-		const four = [ on( i / nu, j / nv ), on( ( i + 1 ) / nu, j / nv ), on( ( i + 1 ) / nu, ( j + 1 ) / nv ), on( i / nu, ( j + 1 ) / nv ) ], mid = four.reduce( ( a, b ): Vec => plus( a, b, 0.25 ), [ 0, 0, 0 ] as Vec ), own4 = four.map( ( c ) => { const d = plus( c, mid, - 1 ); return [ d[ 0 ] * x[ 0 ] + d[ 1 ] * x[ 1 ] + d[ 2 ] * x[ 2 ], d[ 0 ] * y[ 0 ] + d[ 1 ] * y[ 1 ] + d[ 2 ] * y[ 2 ] ].map( tidy ) as unknown as Point; } ), w = Math.max( own4[ 1 ][ 0 ] - own4[ 0 ][ 0 ], own4[ 2 ][ 0 ] - own4[ 3 ][ 0 ] ), h = Math.max( own4[ 3 ][ 1 ] - own4[ 0 ][ 1 ], own4[ 2 ][ 1 ] - own4[ 1 ][ 1 ] ), up: Vec = [ x[ 1 ], y[ 1 ], out[ 1 ] ].map( ( v ) => Math.round( v * 2 ) / 2 ) as Vec;
-		const patch: Patch = { wide: w, high: h, at: ( a, b, o ) => { const u = a / w + 0.5, v = b / h + 0.5, e = ( k: 0 | 1 ) => ( own4[ 0 ][ k ] * ( 1 - u ) + own4[ 1 ][ k ] * u ) * ( 1 - v ) + ( own4[ 3 ][ k ] * ( 1 - u ) + own4[ 2 ][ k ] * u ) * v; return [ e( 0 ), e( 1 ), o ]; } };
+		const four = [ on( i / nu, j / nv ), on( ( i + 1 ) / nu, j / nv ), on( ( i + 1 ) / nu, ( j + 1 ) / nv ), on( i / nu, ( j + 1 ) / nv ) ], mid = four.reduce( ( a, b ): Vec => plus( a, b, 0.25 ), [ 0, 0, 0 ] as Vec ), own4 = four.map( ( c ) => { const d = plus( c, mid, - 1 ); return [ x, y, out ].map( ( e ) => tidy( d[ 0 ] * e[ 0 ] + d[ 1 ] * e[ 1 ] + d[ 2 ] * e[ 2 ] ) ) as Vec; } ), off = ( i: number, k: number ) => Math.hypot( ...plus( own4[ k ], own4[ i ], - 1 ) ), w = Math.max( off( 0, 1 ), off( 3, 2 ) ), h = Math.max( off( 0, 3 ), off( 1, 2 ) ), up: Vec = [ x[ 1 ], y[ 1 ], out[ 1 ] ].map( ( v ) => Math.round( v * 2 ) / 2 ) as Vec;
+		const patch: Patch = { wide: w, high: h, at: ( a, b, o ) => { const u = a / w + 0.5, v = b / h + 0.5, e = ( k: 0 | 1 | 2 ) => ( own4[ 0 ][ k ] * ( 1 - u ) + own4[ 1 ][ k ] * u ) * ( 1 - v ) + ( own4[ 3 ][ k ] * ( 1 - u ) + own4[ 2 ][ k ] * u ) * v; return [ e( 0 ), e( 1 ), e( 2 ) + o ]; } };
 		s.place( s.kind( `side ${ kit.form.as }`, [ ...own4.flat(), ...up, keyOf( kit ), coarse ], kit.form.as === 'blanket' ? 4 : 2, ( mesh, own ) => { growWrap( mesh, kit, patch, own, coarse, up ); if ( kit.under ) growWrap( mesh, { ...kit, look: kit.under, form: { as: 'sheet' }, gap: 0, thick: - 0.004, screws: undefined, odd: undefined, dust: undefined, fine: 0.4 }, patch, own + 1, 1 ); } ), mid, x, y, { older: jog( s, 0.12 ) } );
 
 	}

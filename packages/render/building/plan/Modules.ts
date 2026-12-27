@@ -140,12 +140,14 @@ export function dockedModules( modules: Readonly<Record<string, Module>>, links:
 
 	}
 	for ( const n of names ) if ( ! ( n in placed ) ) throw new Error( `${ n } is joined to nothing` );
-	names.forEach( ( n, i ) => { for ( const m of names.slice( i + 1 ) ) for ( const a of hullsOf( placed[ n ] ) ) for ( const b of hullsOf( placed[ m ] ) ) if ( apart( a, b ) < a.radius + b.radius - 0.1 ) throw new Error( `${ n } and ${ m } stand in one another` ); } );
+	names.forEach( ( n, i ) => { for ( const m of names.slice( i + 1 ) ) for ( const a of hullsOf( placed[ n ] ).map( kernel ) ) for ( const b of hullsOf( placed[ m ] ).map( kernel ) ) if ( apart( a, b ) < a.radius + b.radius - 0.1 ) throw new Error( `${ n } and ${ m } stand in one another` ); } );
 	const free: Record<string, Door> = {};
 	for ( const n of names ) for ( const d of Object.keys( placed[ n ].is.doors ) ) if ( ! used.has( `${ n }.${ d }` ) ) free[ `${ n }.${ d }` ] = doorIn( placed[ n ], d, n );
 	return { modules: placed, free, joints };
 
 }
+/** what a hull surely fills: a drum's corners are left out, since two drums end to end touch with their flat ends */
+const kernel = ( h: Hull ): Hull => { const v = along( h.to, h.from, - 1 ), long = Math.hypot( ...v ), r = long ? Math.min( h.radius, long / 2 ) : h.radius; return long ? { ...h, from: along( h.from, v, r / long ), to: along( h.to, v, - r / long ), radius: r } : h; };
 const hullsOf = ( { is, stand }: Placed ): Hull[] => is.hulls.map( ( h ) => ( { ...h, from: placeIn( stand, h.from ), to: placeIn( stand, h.to ) } ) );
 /** All that earth is heaped over, or that something else must not run into. */
 export const hullsOfModules = ( d: Docked ): Hull[] => Object.values( d.modules ).flatMap( hullsOf );
