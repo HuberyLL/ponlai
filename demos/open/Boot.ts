@@ -17,7 +17,7 @@ export interface Job extends Partial<Sight> { name?: string; x: number; z: numbe
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[] }>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -206,10 +206,12 @@ async function start(): Promise<void> {
 		return { ...DEFAULTS, ...job, eye: [ x, y, z ], turn: mid( job.turn ?? 0, to.turn ), lift: mid( job.lift ?? 0, to.lift ) };
 
 	};
-	/** Pictures taken on the way from one view to another, and each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
-	async function film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[] }> {
+	/** Pictures taken on the way from one view to another, each handed over at once, and, but for `stands: false`, each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
+	async function film( job: Job ): Promise<object> {
 
-		const { width, height, scale = 1, frames = 60, keep = 6 } = job, moving: string[] = [], still: string[] = [], told: object[] = [];
+		const { width, height, scale = 1, frames = 60, keep = 6, stands = true } = job;
+		let missing = 0;
+		const take = async ( name: string ): Promise<void> => window.__TAKE__?.( name, await printed( world.shown ) );
 		const at = wayOf( job );
 		const settle = async ( t: number, clock: number ): Promise<void> => {
 
@@ -222,12 +224,15 @@ async function start(): Promise<void> {
 
 			world.draw( { ...at( k / frames ), time: k / 60 }, width, height, scale );
 			await tick();
-			if ( k % keep === 0 ) { moving.push( await printed( world.shown ) ); told.push( { ...await world.things.tell(), missing: world.tiles.missing + world.things.missing } ); }
+			if ( k % keep ) continue;
+			await take( `m${ k / keep - 1 }` );
+			missing = Math.max( missing, world.tiles.missing + world.things.missing );
 
 		}
-		for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k / 60 ); still.push( await printed( world.shown ) ); }
+		const told = { ...await world.things.tell(), missing };
+		if ( stands ) for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k / 60 ); await take( `s${ k / keep - 1 }` ); }
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { moving, still, told };
+		return told;
 
 	}
 	/** The same way gone once with the upscaler and once with the truth it is measured against ( Gathers.ts ), second for second alike, the clouds too. The truth stops at each picture that is kept until it is the mean of enough. */

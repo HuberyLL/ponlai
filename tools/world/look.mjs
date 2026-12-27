@@ -5,7 +5,7 @@
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
 // answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
 // With "keep": n it is a film: the eye goes on to the job's "to" in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
-// s<k>.png once more after standing there. "js" is run in the page before a job, to turn a part off.
+// s<k>.png once more after standing there, but for "stands": false. "js" is run in the page before a job, to turn a part off.
 // With "stops": n it is measured how steady the picture is on that way ( demos/open/Ruler.ts ): the share, in hundredths, that leaps by more
 // than 2, 4, 8, 16 and 32 of 255 from one stop to the next; <name>/where.png shows where, and with "keep" also the two worst.
 // With "by": [ "upscaler", "truth" ] the way to "to" is gone once as it is shown and once with what that is measured against ( packages/world/picture/Gathers.ts ), every
@@ -77,10 +77,9 @@ try {
 		}
 		if ( job.keep ) {
 
-			const t0 = Date.now(), { moving, still, told } = await page.evaluate( ( j ) => window.__WORLD__.film( j ), job ), to = path.join( out, job.name );
-			mkdirSync( to, { recursive: true } );
-			moving.forEach( ( p, k ) => { writeFileSync( path.join( to, `m${ k }.png` ), Buffer.from( p, 'base64' ) ); writeFileSync( path.join( to, `s${ k }.png` ), Buffer.from( still[ k ], 'base64' ) ); } );
-			console.log( job.name, JSON.stringify( told[ told.length - 1 ] ), `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
+			const t0 = Date.now();
+			into = path.join( out, job.name );
+			console.log( job.name, JSON.stringify( await page.evaluate( ( j ) => window.__WORLD__.film( j ), job ) ), `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
 			continue;
 
 		}
