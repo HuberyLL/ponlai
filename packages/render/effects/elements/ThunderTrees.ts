@@ -14,7 +14,7 @@ import { lots, type Shape } from '../Shape.ts';
 /** Knots strewn evenly, and those round each. `told`: what the shaders read of one, four numbers: a place in the open air, or which line of a shape it is on and how far along (then `at` is where that is at rest). */
 export interface Cloud { count: number; at: Float32Array; off: Float32Array | null; along: Float32Array | null; told: Float32Array; near: Int32Array; gap: number; /** how sharp the shape is there: 0 flat, 1 a tip */ sharp: Float32Array }
 /** Of all stretches those that are one tree's: the largest first, so that a part of them is the same tree with fewer hairs. `thins`: how many of them carry at least a half of all, a quarter, and so on, the trunk's own counted always. `long`: how far it is to its farthest tip along it, and `reach`: how far off that is, metres. */
-export interface Tree { root: number; tip: number; first: number; count: number; thins: readonly number[]; long: number; reach: number }
+export interface Tree { root: number; tip: number; first: number; count: number; thins: readonly number[]; long: number; reach: number; /** the knots of its trunk, from its root on */ way: readonly number[] }
 
 /** How one grows: how many stretches, how strongly it keeps to the best place (a whole number), how much rather it goes one way (`toward`: that way; without, the way the shape's lines go, or against it if below 0), how straight it goes on, how many of a knot's neighbours may be its own, and how far off its root it has done, metres. */
 export interface Growth { many: number; keeps: number; drawn: number; straight: number; toward?: readonly [ number, number, number ]; crowded: number; until?: number }
@@ -121,7 +121,16 @@ export function over( { at, off, long, moments = 1 }: Shape, gap: number, most: 
 
 	}
 	let k = 0;
-	return strewn( gap, most, whole.length, () => { const n = whole[ k ++ ]; return { at: of( all.at, n ), off: of( all.off!, n ), along: of( all.along!, n ), told: of( all.told, n, 4 ) }; } );
+	const cloud = strewn( gap, most, whole.length, () => { const n = whole[ k ++ ]; return { at: of( all.at, n ), off: of( all.off!, n ), along: of( all.along!, n ), told: of( all.told, n, 4 ) }; } );
+	// (lines that lie side by side now and draw apart at another moment, as those of two feathers do, are not one skin)
+	const { told, near } = cloud, between = ( now: number, one: number, other: number, i: number ) => apart( at, ( now * lines + one ) * long + i, ( now * lines + other ) * long + i ), often = moments > 1 ? [ 0.12, 0.3, 0.7, 0.88 ].map( ( part ) => Math.floor( part * moments ) ) : [];
+	for ( let i = 0; i < near.length; i ++ ) if ( near[ i ] >= 0 ) {
+
+		const n = Math.floor( i / NEAR ) * 4, one = told[ n ], other = told[ near[ i ] * 4 ], where = Math.round( told[ n + 1 ] * ( long - 1 ) );
+		if ( one !== other && often.some( ( now ) => Math.abs( between( now, one, other, where ) - between( moments >> 1, one, other, where ) ) > 4 * gap ) ) near[ i ] = - 1;
+
+	}
+	return cloud;
 
 }
 
@@ -235,7 +244,8 @@ function told( { at }: Cloud, grown: readonly number[], parent: ReadonlyMap<numb
 		if ( far( n, root ) > far( tip, root ) ) tip = n;
 
 	}
-	for ( let n = tip; n !== root; n = parent.get( n )! ) trunk.add( n );
+	const way = [ root ];
+	for ( let n = tip; n !== root; n = parent.get( n )! ) { trunk.add( n ); way.splice( 1, 0, n ); }
 	// (the largest limb goes on as wide as what it comes from; the others begin as narrow as they are)
 	for ( const n of others ) { const p = parent.get( n )!, h = heir.get( p ); if ( h === undefined || trunk.has( n ) || ( ! trunk.has( h ) && carries.get( n )! > carries.get( h )! ) ) heir.set( p, n ); }
 	const first = list.length / STRETCH;
@@ -246,6 +256,69 @@ function told( { at }: Cloud, grown: readonly number[], parent: ReadonlyMap<numb
 
 	}
 	const thins = Array.from( { length: 10 }, ( _, k ) => others.filter( ( n ) => trunk.has( n ) || carries.get( n )! / all >= 0.5 ** ( k + 1 ) ).length );
-	return { root, tip, first, count: others.length, thins, long: Math.max( ...long.values() ), reach: far( root, tip ) };
+	return { root, tip, first, count: others.length, thins, long: Math.max( ...long.values() ), reach: far( root, tip ), way };
+
+}
+
+/** The easiest ways from a knot to all others, `hard` telling how hard it is to pass one: how far it is to each that way, and from which one comes to it; the last that is come to, and how many are. */
+function easiest( { count, at, near, gap }: Cloud, from: number, hard: ( n: number ) => number ): { long: Float32Array; by: Int32Array; last: number; met: number } {
+
+	// (sorted roughly, by a third of a gap: what comes a little too late is put right when it does)
+	const long = new Float32Array( count ).fill( Infinity ), by = new Int32Array( count ).fill( - 1 ), shelves: number[][] = [ [ from ] ], done = new Uint8Array( count );
+	let last = from, met = 0;
+	long[ from ] = 0;
+	for ( let shelf = 0; shelf < shelves.length; shelf ++ ) for ( const n of shelves[ shelf ] ?? [] ) {
+
+		if ( done[ n ] ) continue;
+		done[ n ] = 1;
+		met ++;
+		last = n;
+		for ( let k = 0; k < NEAR; k ++ ) {
+
+			const m = near[ n * NEAR + k ];
+			if ( m < 0 || done[ m ] ) continue;
+			const way = long[ n ] + apart( at, n, m ) * hard( m );
+			if ( way >= long[ m ] ) continue;
+			long[ m ] = way;
+			by[ m ] = n;
+			( shelves[ Math.max( Math.floor( 3 * way / gap ), shelf ) ] ??= [] ).push( m );
+
+		}
+
+	}
+	return { long, by, last, met };
+
+}
+
+const back = ( by: Int32Array, to: number ): number[] => { const way = [ to ]; while ( by[ way[ way.length - 1 ] ] >= 0 ) way.push( by[ way[ way.length - 1 ] ] ); return way.reverse(); };
+
+/** The two knots of a cloud that are farthest from each other over it, the first where its lines begin. */
+export function ends( cloud: Cloud ): [ number, number ] {
+
+	const { count, along, at } = cloud, even = () => 1;
+	let most = easiest( cloud, 0, even );
+	for ( const n of [ count >> 2, count >> 1, 3 * count >> 2 ] ) { const other = easiest( cloud, n, even ); if ( other.met > most.met ) most = other; }
+	const a = most.last, { last: b, by } = easiest( cloud, a, even ), way = back( by, b );
+	const goes = along ? way.slice( 1 ).reduce( ( sum, n, i ) => sum + [ 0, 1, 2 ].reduce( ( s, k ) => s + along[ n * 3 + k ] * ( at[ n * 3 + k ] - at[ way[ i ] * 3 + k ] ), 0 ), 0 ) : 1;
+	return goes < 0 ? [ b, a ] : [ a, b ];
+
+}
+
+/** One arc from one end of a cloud to the other: the easiest way where it is by chance hard or easy to pass each knot, so that it is as crooked as a discharge and yet goes where the shape goes. Where the shape closes on itself it comes back the other way. */
+export function spined( cloud: Cloud, [ a, b ]: readonly [ number, number ], lot: () => number, list: number[] ): Tree {
+
+	const { count, at } = cloud, hard = Float32Array.from( { length: count }, () => 0.3 + 3 * lot() ** 3 ), there = easiest( cloud, a, ( n ) => hard[ n ] ), out = back( there.by, b ), far = out.map( () => 0 );
+	for ( let i = 1; i < out.length; i ++ ) far[ i ] = far[ i - 1 ] + apart( at, out[ i - 1 ], out[ i ] );
+	const all = far[ out.length - 1 ], posts = out.filter( ( _, i ) => i % 3 === 0 && Math.abs( far[ i ] / all - 0.5 ) < 0.28 ), shut = Uint8Array.from( { length: count }, ( _, n ) => posts.some( ( p ) => apart( at, n, p ) < 0.14 * all ) ? 1 : 0 );
+	const home = easiest( cloud, b, ( n ) => hard[ n ] * ( shut[ n ] ? 40 : 1 ) ), way = home.long[ a ] < 3 * there.long[ b ] ? [ ...out, ...back( home.by, a ).slice( 1 ) ] : out, first = list.length / STRETCH;
+	let long = 0;
+	for ( let i = 1; i < way.length; i ++ ) {
+
+		const far = apart( at, way[ i - 1 ], way[ i ] );
+		list.push( way[ i - 1 ], way[ i ], Math.floor( lot() * 65536 ), 1, 1, 1, long, long + far );
+		long += far;
+
+	}
+	return { root: a, tip: b, first, count: way.length - 1, thins: [ way.length - 1 ], long, reach: apart( at, a, b ), way };
 
 }

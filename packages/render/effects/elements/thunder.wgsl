@@ -8,7 +8,7 @@ struct Stroke {
 	end: u32,         // past its last stretch
 	goes: u32,        // over the shape, or through the air: to another knot, to a place, or off (ThunderStrikes.ts)
 	second: f32,      // when the shape is asked where it is
-	long: f32,
+	surge: f32,       // how far along its trunk light is that runs along it, metres; as hot as `limbs`
 	front: f32,       // how far along its ways it has come, metres
 	lift: f32,        // how high it stands off the shape halfway
 	knot: u32,        // where it begins, and where it ends if that is a knot too
@@ -120,6 +120,14 @@ fn torn( a: vec3f, b: vec3f, who: vec3u, much: f32 ) -> vec3f {
 
 }
 
+/** How much of the light that runs along a trunk is at a place of it: a short head and a longer tail. */
+fn running( s: Stroke, along: f32 ) -> f32 {
+
+	let x = ( along - s.surge ) / ( 0.05 * s.all );
+	return exp( - select( - 0.4 * x, x * x, x > 0 ) );
+
+}
+
 /** By night pictures are balanced for the light of a fire, and the eye is wide open; by day neither is so. A discharge looks blue and white in both. */
 fn asSeen( c: vec3f ) -> vec3f {
 
@@ -158,6 +166,7 @@ fn asSeen( c: vec3f ) -> vec3f {
 	let last = chances( vec3u( t.b, s.seed, 11 ), 0 );
 	let trunk = t.trunk == 1;
 	let main_ = select( 0.0, s.white, trunk );
+	let runs = s.limbs * main_ * running( s, 0.5 * ( t.near + t.far ) );
 	for ( var p = 0u; p < POINTS; p ++ ) {
 
 		let x = f32( p ) / 8;
@@ -167,7 +176,7 @@ fn asSeen( c: vec3f ) -> vec3f {
 		let seen = 1 - smoothstep( s.front - 0.02 * s.all, s.front, along );
 		// (what has arrived carries all it has through all of its trunk; in what has not, it thins out toward every tip)
 		let share = mix( pow( carries, e.hairs ), 1, main_ );
-		let heat = mix( s.limbs * mix( 1, 0.4, s.white ), s.trunk, main_ ) * share * ( 0.55 + 0.9 * lot.x );
+		let heat = mix( s.limbs * mix( 1, 0.4, s.white ), s.trunk + s.limbs * running( s, along ), main_ ) * share * ( 0.55 + 0.9 * lot.x );
 		let head = exp( - ( s.front - along ) / ( 0.05 * s.all ) ) * select( 0.0, 1.0, s.front < s.all );
 		let colour = mix( e.cool, e.hot, clamp( main_ + 0.5 * share * s.white, 0, 1 ) );
 		let breaks = smoothstep( 1.5 * s.apart - 0.35, 1.5 * s.apart + 0.15, fract( lot.y + 0.3 * lot.z ) );
@@ -177,7 +186,7 @@ fn asSeen( c: vec3f ) -> vec3f {
 	}
 	let own = vec2f( first.z, last.z );
 	let wide = s.wide * mix( clamp( 1.3 * pow( vec2f( t.from_, t.to_ ), vec2f( 0.45 ) ), vec2f( 0.12 ), vec2f( 1 ) ), 0.4 + 1.3 * own * own, main_ );
-	cores[ slot ] = vec4u( bitcast<vec2u>( wide ), squeezed( asSeen( e.cool ) * ( e.bright * e.halo * main_ * s.trunk * select( 0.0, 1.0, t.far <= s.front ) * KEPT ) ),
+	cores[ slot ] = vec4u( bitcast<vec2u>( wide ), squeezed( asSeen( e.cool ) * ( e.bright * e.halo * ( main_ * s.trunk + runs ) * select( 0.0, 1.0, t.far <= s.front ) * KEPT ) ),
 		squeezed( asSeen( e.after ) * ( e.bright * e.silks * s.glow * pow( 0.5 * ( t.from_ + t.to_ ), 0.5 ) * select( 0.0, 1.0, t.far <= s.front ) * KEPT ) ) );
 
 }

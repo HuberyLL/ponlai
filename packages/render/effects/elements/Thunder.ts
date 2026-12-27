@@ -27,6 +27,8 @@ import drawn from './thunderdrawn.wgsl?raw';
 
 /** What an energy says of it beside what every energy says (Energy.ts). */
 export interface Discharged {
+	/** how bright the arc is that goes all along the shape and is never out, over a trunk when it strikes; 0: there is none */
+	spine: number;
 	/** how many places strike by turns: over the shape, off it into the air, in webs on its skin, in brushes at its tips; and how fast one follows another there, over how fast they do by themselves, as a time: 2 is half as often */
 	strikes: number;
 	leaps: number;
@@ -56,13 +58,19 @@ export interface Discharged {
 }
 
 export const thunder = element<Discharged>( 'thunder', {
-	strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, lifts: 0.05, wide: 0.0006, knots: 0.02,
+	spine: 0.2, strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, lifts: 0.05, wide: 0.0006, knots: 0.02,
 	bright: 0.35, faint: 0.2, coats: 0.2, glows: 0.08, silks: 0.03, hairs: 0.8, kinks: 0.75, drifts: 0.3,
 	hot: [ 0.86, 0.9, 1 ], cool: [ 0.3, 0.2, 1 ], after: [ 0.75, 0.2, 0.8 ], gives: 0.012, lives: 0.2,
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
-export const thunderOn: Fits<typeof thunder> = {};
+export const thunderOn: Fits<typeof thunder> = {
+	// (a ball has no end to go to, and somebody is told by his own body)
+	ball: [ { what: { spine: 0 } } ],
+	person: [ { what: { spine: 0 } } ],
+	// (its great arc runs along both edges and turns at the point: little beside that, so slim it is)
+	blade: [ { what: { spine: 0.25, strikes: 1, ferns: 4, brushes: 14, far: 0.35, lifts: 0.03 } } ],
+};
 
 /** The most blocks of stretches at a time, and energies; nine points to a stretch; numbers to an energy; and the spots its light comes from. */
 const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, NUMBERS = 16, SPOTS = 16;
@@ -206,9 +214,11 @@ export class Thunder implements Drawer {
 			const ways = this.over( one ), places = placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground( x, z ) + 0.06 ), z ] as Vec, much: 0.35 * there / SPOTS } ) );
 			for ( const s of strokesAt( one, i, form, ways, this.air, time, 1 / 60, ground ) ) {
 
-				const strong = s.white * s.trunk * s.wide;
+				// (what goes all along the shape lights all of it, and what runs along that, where it is just now)
+				const { way, long } = s.tree, along = s.surge >= 0, part = along ? s.surge / long : 0.4, strong = along ? ( part < 1 ? 0.6 * s.limbs : 0 ) : s.white * s.trunk * s.wide;
+				if ( along ) for ( const p of places ) p.much += s.trunk / SPOTS;
 				if ( strong < 0.01 ) continue;
-				const { at } = knotAt( one, ways.cloud, s.knot, s.copy, s.second ), off = places.map( ( p ) => 1 / ( Math.hypot( ...p.at.map( ( v, a ) => v - at[ a ] ) ) ** 2 + 0.02 ) ), all = off.reduce( ( a, b ) => a + b );
+				const { at } = knotAt( one, ways.cloud, s.air ? s.knot : way[ Math.floor( part * ( way.length - 1 ) ) ], s.copy, s.second ), off = places.map( ( p ) => 1 / ( Math.hypot( ...p.at.map( ( v, a ) => v - at[ a ] ) ) ** 2 + 0.02 ) ), all = off.reduce( ( a, b ) => a + b );
 				off.forEach( ( o, k ) => { places[ k ].much += 0.9 * strong * o / all; } );
 
 			}

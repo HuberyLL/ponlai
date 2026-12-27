@@ -16,7 +16,7 @@ const KEPT = 64.0;
 /** The least half width that is drawn, pixels; and how far out, over that. */
 const LEAST = 0.45;
 /** How much fainter what is thinner than that becomes: 1 by as much as it is, 0 not at all. */
-const FAR = 0.55;
+const FAR = 0.7;
 const EDGE = 2.6;
 
 struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) at: vec2f, @location( 1 ) sends: vec3f, @location( 2 ) @interpolate( flat ) shape: vec4f }
@@ -146,7 +146,7 @@ struct Fold { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f }
 	let streak = chances( vec3u( block.y + slot % BLOCK, k % PIECES, 23 ), 0 );
 	let c = eye.toClip * vec4f( p, 1 );
 	out.clip = vec4f( c.xy + eye.jitter.xy * c.w, c.zw );
-	out.sends = opened( cores[ of_ ].w ) / KEPT * ( leftOf( p ) * ( 0.15 + 1.7 * streak.x * streak.x ) * 0.02 / ( 0.02 + far ) / max( faces, 0.2 ) );
+	out.sends = opened( cores[ of_ ].w ) / KEPT * ( leftOf( p ) * ( 0.5 + streak.x * streak.x ) * 0.02 / ( 0.02 + far ) / max( faces, 0.2 ) );
 	return out;
 
 }

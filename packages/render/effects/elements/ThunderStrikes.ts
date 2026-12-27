@@ -7,23 +7,24 @@
 //
 // There are four kinds: one that runs over the shape, one that leaps off it, through the air to another part of it or to
 // the ground, webs that creep on its skin, and brushes at its tips. Each has a few slots; a slot is one event after another,
-// told by its number alone. The slots of a kind take turns, so that at any moment something of each kind is there.
+// told by its number alone. The slots of a kind take turns, so that at any moment something of each kind is there. And one
+// arc goes all along the shape and is never out: by it the shape is told at any moment.
 import type { Vec } from '../../light/Directions.ts';
 import { lots } from '../Shape.ts';
 import { muchOf, standsAt, type Holding } from '../Held.ts';
 import type { Discharged } from './Thunder.ts';
-import { above, branched, over, type Cloud, type Growth, type Tree } from './ThunderTrees.ts';
+import { above, branched, ends, over, spined, type Cloud, type Growth, type Tree } from './ThunderTrees.ts';
 
 /** Where a stroke goes: over the shape itself; to another knot of it; to a place in the world; or so far off it, along the way off it there, the way it runs and the way across. */
 export const OVER = 0, TO_KNOT = 1, TO_PLACE = 2, AWAY = 3;
-/** One stroke as it is just now: `front`: how far it has felt its way, over its own length; `trunk` and `limbs`: how hot they are; `glow`: what glows on after it; `apart`: how far it has broken up; `count`: how many of its tree's stretches are bright enough to be seen. */
-export interface Stroke { of: number; count: number; form: number; copy: number; tree: Tree; air: boolean; second: number; seed: number; goes: number; knot: number; to: Vec; long: number; bow: number; lift: number; front: number; trunk: number; limbs: number; glow: number; apart: number; lies: Vec; age: number; wide: number; white: number }
+/** One stroke as it is just now: `front`: how far it has felt its way, over its own length; `trunk` and `limbs`: how hot they are; `surge`: how far along its trunk something as hot as its limbs would be just now runs, metres; `glow`: what glows on after it; `apart`: how far it has broken up; `count`: how many of its tree's stretches are bright enough to be seen. */
+export interface Stroke { of: number; count: number; form: number; copy: number; tree: Tree; air: boolean; second: number; surge: number; seed: number; goes: number; knot: number; to: Vec; bow: number; lift: number; front: number; trunk: number; limbs: number; glow: number; apart: number; lies: Vec; age: number; wide: number; white: number }
 
 /** Numbers to a stroke (thunder.wgsl `Stroke`), and stretches to a block of work. */
 export const STROKE = 32, BLOCK = 16;
 
 /** What a shape's discharges can take: the knots over it, all trees that have grown there, by kind, and the knots that others leap off, each far from those before it; and how much room there is on it, over that on a ball in a hand, no less than 1. */
-export interface Ways { cloud: Cloud; strikes: Grown; ferns: Grown; tips: number[]; room: number }
+export interface Ways { cloud: Cloud; spines: Grown; strikes: Grown; ferns: Grown; tips: number[]; room: number }
 /** And those of the open air. */
 export interface Air { cloud: Cloud; leaps: Grown; brushes: Grown }
 /** So many trees of a kind, of which each turn has the next. One grows when it is first asked for, always the same whenever that is: no picture has to wait for all of them. */
@@ -35,12 +36,14 @@ function grown( many: number, grow: ( n: number ) => Tree ): Grown {
 
 }
 /** How many of each kind there are, and the most stretches of those of the open air and of those of one shape. */
-const TREES = { leaps: 14, brushes: 14, strikes: 20, ferns: 40 };
+const TREES = { leaps: 14, brushes: 14, spines: 8, strikes: 20, ferns: 40 };
 
+/** The most stretches of an arc that goes all along a shape. */
+const MOST_LONG = 2000;
 /** How each kind grows. */
 const STRIKES: Growth = { many: 330, keeps: 3, drawn: 1.2, straight: 4, crowded: 2 }, FERNS: Growth = { many: 260, keeps: 2, drawn: 0.5, straight: 2, crowded: 3 };
 const LEAPS: Growth = { many: 420, keeps: 3, drawn: 0.7, straight: 4, crowded: 2, toward: [ 0, 1, 0 ], until: 1 }, BRUSHES: Growth = { many: 520, keeps: 1, drawn: 0.6, straight: 3, crowded: 3, toward: [ 0, 1, 0 ], until: 1 };
-export const OF_AIR = TREES.leaps * LEAPS.many + TREES.brushes * BRUSHES.many, OF_A_SHAPE = TREES.strikes * STRIKES.many + TREES.ferns * FERNS.many;
+export const OF_AIR = TREES.leaps * LEAPS.many + TREES.brushes * BRUSHES.many, OF_A_SHAPE = TREES.spines * MOST_LONG + TREES.strikes * STRIKES.many + TREES.ferns * FERNS.many;
 
 /** The trees of the open air, the same for all. */
 export function airs( list: number[] ): Air {
@@ -81,7 +84,8 @@ export function waysOver( shape: Holding[ 'shape' ], knots: number, list: number
 		return grown( many, ( n ) => branched( cloud, roots[ n ], n % 3 === 2 ? { ...how, drawn: - how.drawn } : how, lots( own + n ), list ) );
 
 	};
-	return { cloud, strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), tips: spread( cloud, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
+	let far: [ number, number ] | null = null;
+	return { cloud, spines: grown( TREES.spines, ( n ) => spined( cloud, far ??= ends( cloud ), lots( 500 + n ), list ) ), strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), tips: spread( cloud, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
 
 }
 
@@ -103,86 +107,127 @@ const fades = ( age: number, long: number, lasts: number ) => { const a = Math.m
 
 /** How long it feels its way, how long until a third is left of a stroke's flash, of what still flows after it and of its afterglow, and how long after that nothing is seen, seconds. */
 const FEELS = 0.05, FLASH = 0.016, FLOWS = 0.05, GLOWS = 0.09, OUT = 0.36;
+/** How long the arc that goes all along a shape keeps to one way, how often it is struck anew where the shape is by then, and how long what runs along it takes. */
+const KEEPS = 0.55, ANEW = 0.05, RUNS = 0.16;
 /** What is fainter than this, over a trunk when it strikes, is not seen. */
 const SEEN = 0.0015;
+/** While one great arc is young no other strikes where it is: how long that is, seconds. */
+const YOUNG = 0.2;
+/** The kinds, in the order their slots are told in; those before the webs are great. */
+const STRIKE = 0, FERN = 2, BRUSH = 3, SPINE = 4;
 
-/** All strokes of one energy that are seen while a frame is open round a second. `ground`: how high it is somewhere. */
+/** One discharge: when it begins, and all of it that does not change while it goes on. */
+interface Strike { kind: number; start: number; strong: number; at: Vec[]; stroke: Omit<Stroke, 'count' | 'front' | 'trunk' | 'limbs' | 'glow' | 'apart' | 'lies' | 'age' | 'second' | 'surge'>; lot: () => number }
+
+/** All strokes of one energy that are seen while a frame is open round a second, those that matter most first. `ground`: how high it is somewhere. */
 export function strokesAt( one: Holding, of: number, form: number, ways: Ways, air: Air, time: number, long: number, ground: ( x: number, z: number ) => number ): Stroke[] {
 
-	const { held: { what }, shape, of: { seed }, begins, size, much: whole } = one, own = what as unknown as Discharged, copies = shape.ways?.length ?? 1, out: Stroke[] = [], { cloud } = ways, root = Math.sqrt( size );
-	const { room, tips } = ways, kinds = [ [ own.strikes * room ** 0.45, 0.5 ], [ own.leaps * room ** 0.4, 0.42 ], [ own.ferns * room ** 0.6, 0.5 ], [ own.brushes * room ** 0.6, 0.3 ] ] as const;
+	const { held: { what }, shape, of: { seed }, begins, size, much: whole } = one, own = what as unknown as Discharged, copies = shape.ways?.length ?? 1, { cloud, room, tips } = ways, root = Math.sqrt( size ), out: Stroke[] = [];
+	const base = { of, form, bow: 0, lift: 0, to: [ 0, 0, 0 ] as Vec }, pick = <T>( all: ArrayLike<T>, lot: number ): T => all[ Math.min( Math.floor( lot * all.length ), all.length - 1 ) ];
+	const keeps = KEEPS * own.each * root, spine = ( second: number ) => ways.spines( Math.max( Math.floor( ( second - begins ) / keeps ), 0 ) + ( seed & 1023 ) );
+
+	/** a discharge of a kind, the `turn`th at one of its places; null where there is none */
+	const struck = ( kind: number, slot: number, turn: number, many: number, start: number, id: number, lot: () => number ): Strike | null => {
+
+		// (only as many as there is of it by then)
+		const there = muchOf( one, start );
+		if ( start < begins || ( slot * 0.618034 + 0.2 ) % 1 >= there * 1.2 ) return null;
+		// (those that strike one after another take places far apart: `spread`)
+		const copy = Math.min( Math.floor( lot() * copies ), copies - 1 ), turns = turn * many + slot + ( seed & 1023 ), strong = ( 0.45 + 0.55 * lot() ) * Math.min( there, 1 ) ** 0.5 * ( kind < FERN ? 1 : own.faint ), stands = ( n: number ) => knotAt( one, cloud, n, copy, start );
+		if ( kind === STRIKE || kind === FERN ) {
+
+			const web = kind === FERN, tree = ( web ? ways.ferns : ways.strikes )( turns );
+			return { kind, start, strong, lot, at: web ? [] : [ 0.05, 0.3, 0.5, 0.7, 0.95 ].map( ( x ) => stands( pick( tree.way, x ) ).at ), stroke: { ...base, copy, seed: id, tree, air: false, goes: OVER, knot: tree.root, lift: web ? 0 : own.lifts * lot() ** 2, wide: web ? 0.5 : 1, white: web ? 0.25 : 1 } };
+
+		}
+		const brush = kind === BRUSH, knot = own.spine > 0 && ! brush ? pick( spine( start ).way, lot() ) : tips[ turns % tips.length ], from = stands( knot ), far = ( brush ? own.tall : own.far ) * size * ( 0.4 + 0.6 * lot() ), aside = brush ? 0.5 : 0.9;
+		// (to where another part of it faces this one, or to the ground if that is near; else it ends in the air)
+		let goes = AWAY, to: Vec = [ brush ? 1 : 0.5 + 0.8 * lot(), ( 2 * lot() - 1 ) * aside, ( 2 * lot() - 1 ) * aside ];
+		const high = from.at[ 1 ] - ground( from.at[ 0 ], from.at[ 2 ] );
+		if ( ! brush && high > 0.08 && high < 1.5 * own.far * size && lot() < 0.45 ) {
+
+			const a = 2 * Math.PI * lot(), off = 0.45 * high * lot() + 0.1, x = from.at[ 0 ] + Math.cos( a ) * off + 0.3 * high * from.off[ 0 ], z = from.at[ 2 ] + Math.sin( a ) * off + 0.3 * high * from.off[ 2 ];
+			goes = TO_PLACE;
+			to = [ x, ground( x, z ), z ];
+
+		} else if ( ! brush ) for ( let k = 0; k < 24 && goes === AWAY; k ++ ) {
+
+			const n = Math.min( Math.floor( lot() * cloud.count ), cloud.count - 1 ), other = stands( n ), way = other.at.map( ( v, a ) => v - from.at[ a ] ), d = Math.hypot( ...way ), faces = ( off: Vec, s: number ) => s * ( off[ 0 ] * way[ 0 ] + off[ 1 ] * way[ 1 ] + off[ 2 ] * way[ 2 ] ) / Math.max( d, 1e-6 );
+			if ( d > 0.45 * own.far * size && d < 1.2 * own.far * size && faces( from.off, 1 ) > - 0.25 && faces( other.off, - 1 ) > - 0.25 ) { goes = TO_KNOT; to = [ n, d, 0 ]; }
+
+		}
+		if ( goes === AWAY ) { const d = Math.hypot( ...to ) / far; to = to.map( ( v ) => v / d ) as unknown as Vec; }
+		return { kind, start, strong, lot, at: brush ? [] : [ from.at ], stroke: { ...base, copy, seed: id, tree: ( brush ? air.brushes : air.leaps )( turns ), air: true, goes, knot, to, bow: goes === TO_KNOT ? 0.12 + 0.25 * lot() : goes === TO_PLACE ? 0.1 * lot() : 0, wide: brush ? 0.35 : goes === AWAY ? 0.7 : 1, white: goes === AWAY ? ( brush ? 0 : 0.35 ) : 1 } };
+
+	};
+	/** adds one as it is just now, if there is anything of it to be seen */
+	const put = ( stroke: Strike[ 'stroke' ], now: Omit<Stroke, keyof Strike[ 'stroke' ] | 'count' | 'apart'> ) => {
+
+		const { tree } = stroke, { trunk, limbs, glow, age } = now, most = Math.max( trunk, limbs, own.glows * glow );
+		if ( age > OUT * root || most < SEEN ) return;
+		// (the hairs that are too thin and faint to be seen are left out)
+		const thins = tree.thins[ Math.min( Math.floor( - Math.log2( SEEN / most ) / ( own.hairs + 0.45 ) ), tree.thins.length - 1 ) ];
+		out.push( { ...stroke, ...now, count: Math.min( Math.ceil( thins / BLOCK ) * BLOCK, tree.count ), apart: Math.min( age / ( OUT * root ), 1 ) } );
+
+	};
+
+	// The arc that goes all along the shape is never out: it keeps to one way for a while, is struck anew again and again where
+	// that is by then, and light runs along it. What it leaves behind where it was glows on.
+	if ( own.spine > 0 ) for ( let copy = 0; copy < copies; copy ++ ) for ( let turn = Math.max( Math.floor( ( time - begins ) / keeps ) - 1, 0 ); turn * keeps <= time + long / 2 - begins; turn ++ ) {
+
+		const id = hashed( seed, SPINE, copy, turn ), lot = lots( id ), start = begins + turn * keeps, runs = RUNS * root, over = start + keeps + runs, tree = spine( start ), before = Math.min( Math.max( ( time + long / 2 - start ) / runs, 0 ), 1 );
+		const times: number[] = [ start ], again = start + runs + ( keeps - runs ) * lot(), surge = ( time < again ? ( time - start ) / runs : ( time - again ) / runs ) * tree.long, blown: Vec = [ lot() - 0.5, lot() - 0.3, lot() - 0.5 ];
+		while ( times[ times.length - 1 ] < Math.min( time + long / 2, over ) ) times.push( times[ times.length - 1 ] + ANEW * root * ( 0.7 + 0.6 * lot() ) );
+		times.pop();
+		for ( let k = times.length - 1; k >= Math.max( times.length - 5, 0 ); k -- ) {
+
+			const at = times[ k ], age = Math.max( time - at, 0 ), there = Math.min( muchOf( one, Math.min( at, over ) ), 1 ) ** 0.5, now = k === times.length - 1, gone = now ? fades( Math.max( time - over, 0 ), long, FLOWS * root ) : 0;
+			put( { ...base, copy, seed: id, tree, air: false, goes: OVER, knot: tree.root, wide: 0.8, white: 1 }, {
+				second: at, front: before, surge, trunk: own.spine * there * gone * ( 0.7 + 0.5 * fades( time - at, long, FLASH * root ) ), limbs: now ? there * 0.8 * gone : 0, glow: 0.35 * there * fades( time - at, long, GLOWS * root ), age, lies: blown.map( ( v ) => v * age * 0.5 ) as unknown as Vec,
+			} );
+
+		}
+
+	}
+
+	const kinds = [ [ own.strikes * room ** 0.45, 0.5 ], [ own.leaps * room ** 0.4, 0.42 ], [ own.ferns * room ** 0.6, 0.5 ], [ own.brushes * room ** 0.6, 0.3 ] ] as const, all: Strike[] = [];
 	kinds.forEach( ( [ slots, each_ ], kind ) => {
 
 		const each = each_ * own.each * root, many = Math.round( slots * Math.min( Math.sqrt( whole ), 2 ) );
 		for ( let slot = 0; slot < many; slot ++ ) {
 
 			const phase = ( slot + 0.7 * lots( hashed( seed, kind, slot ) )() ) / Math.max( many, 1 ), now = Math.floor( ( time - begins ) / each + phase );
-			for ( let turn = now - Math.ceil( OUT / each_ ); turn <= now; turn ++ ) {
+			for ( let turn = now - Math.ceil( ( OUT + YOUNG ) / each_ ); turn <= now; turn ++ ) {
 
-				const id = hashed( seed, kind, slot, turn ), lot = lots( id ), start = begins + ( turn - phase + 0.25 * lot() ) * each;
-				if ( time + long / 2 < start || start < begins ) continue;
-				// (only as many as there is of it by then)
-				const there = muchOf( one, start );
-				if ( ( slot * 0.618034 + 0.2 ) % 1 >= there * 1.2 ) continue;
-				// (those that strike one after another take places far apart: `spread`)
-				const copy = Math.min( Math.floor( lot() * copies ), copies - 1 ), turns = turn * many + slot + ( seed & 1023 ), strong = ( 0.45 + 0.55 * lot() ) * Math.min( there, 1 ) ** 0.5 * ( kind < 2 ? 1 : own.faint );
-				let stroke: Omit<Stroke, 'count' | 'front' | 'trunk' | 'limbs' | 'glow' | 'apart' | 'lies' | 'age' | 'second'>;
-				const base = { of, form, copy, seed: id, bow: 0, lift: 0, to: [ 0, 0, 0 ] as Vec };
-				if ( kind === 0 || kind === 2 ) {
-
-					const tree = ( kind ? ways.ferns : ways.strikes )( turns );
-					stroke = { ...base, tree, air: false, goes: OVER, knot: tree.root, long: tree.long, lift: kind ? 0 : own.lifts * lot() ** 2, wide: kind ? 0.5 : 1, white: kind ? 0.25 : 1 };
-
-				} else {
-
-					const any = () => Math.min( Math.floor( lot() * cloud.count ), cloud.count - 1 );
-					const knot = tips[ turns % tips.length ], from = knotAt( one, cloud, knot, copy, start ), far = ( kind === 3 ? own.tall : own.far ) * size * ( 0.4 + 0.6 * lot() );
-					// (to where another part of it faces this one, or to the ground if that is near; else it ends in the air)
-					let goes = AWAY, to: Vec = [ 0.5 + 0.8 * lot(), ( 2 * lot() - 1 ) * 0.9, ( 2 * lot() - 1 ) * 0.9 ];
-					if ( kind === 1 ) {
-
-						const high = from.at[ 1 ] - ground( from.at[ 0 ], from.at[ 2 ] );
-						if ( high > 0.08 && high < 1.5 * own.far * size && lot() < 0.45 ) {
-
-							const a = 2 * Math.PI * lot(), aside = 0.45 * high * lot() + 0.1, x = from.at[ 0 ] + Math.cos( a ) * aside + 0.3 * high * from.off[ 0 ], z = from.at[ 2 ] + Math.sin( a ) * aside + 0.3 * high * from.off[ 2 ];
-							goes = TO_PLACE;
-							to = [ x, ground( x, z ), z ];
-
-						} else for ( let k = 0; k < 24 && goes === AWAY; k ++ ) {
-
-							const other = any(), there = knotAt( one, cloud, other, copy, start ), way = there.at.map( ( v, a ) => v - from.at[ a ] ), d = Math.hypot( ...way ), faces = ( off: Vec, s: number ) => s * ( off[ 0 ] * way[ 0 ] + off[ 1 ] * way[ 1 ] + off[ 2 ] * way[ 2 ] ) / Math.max( d, 1e-6 );
-							if ( d > 0.45 * own.far * size && d < 1.2 * own.far * size && faces( from.off, 1 ) > - 0.25 && faces( there.off, - 1 ) > - 0.25 ) { goes = TO_KNOT; to = [ other, d, 0 ]; }
-
-						}
-
-					} else to = [ 1, ( 2 * lot() - 1 ) * 0.5, ( 2 * lot() - 1 ) * 0.5 ];
-					if ( goes === AWAY ) { const d = Math.hypot( ...to ) / far; to = to.map( ( v ) => v / d ) as unknown as Vec; }
-					stroke = { ...base, tree: ( kind === 1 ? air.leaps : air.brushes )( turns ), air: true, goes, knot, to, long: 1, bow: goes === TO_KNOT ? 0.12 + 0.25 * lot() : goes === TO_PLACE ? 0.1 * lot() : 0, wide: kind === 3 ? 0.35 : goes === AWAY ? 0.7 : 1, white: goes === AWAY ? ( kind === 3 ? 0 : 0.35 ) : 1 };
-
-				}
-				const feels = FEELS * root * ( 0.6 + 0.8 * lot() ), again = 2 + Math.floor( 3 * lot() ), blown: Vec = [ lot() - 0.5, lot() - 0.3, lot() - 0.5 ], struck = [ { at: start + feels, strength: strong } ];
-				for ( let k = 0; k < again; k ++ ) struck.push( { at: struck[ k ].at + ( 0.03 + 0.035 * lot() ) * root, strength: struck[ k ].strength * ( 0.5 + 0.35 * lot() ) } );
-				// All of it takes the one way there was when it struck, wherever the shape goes meanwhile: only the air it has made hot is carried off.
-				// What shines is the last it did; of those before only what glows on is left
-				const last = struck.filter( ( { at } ) => at - long / 2 < time ).length - 1, adds = ( lasts: number ) => struck.reduce( ( sum, { at, strength } ) => sum + strength * fades( time - at, long, lasts * root ), 0 );
-				const flash = adds( FLASH ), flows = adds( FLOWS ), before = Math.min( Math.max( 1 + ( time + long / 2 - struck[ 0 ].at ) / feels, 0 ), 1 ), feeling = time < struck[ 0 ].at ? 0.12 * before : 0;
-				for ( let k = Math.max( last, 0 ); k >= 0; k -- ) {
-
-					const { at, strength } = struck[ k ], age = Math.max( time - at, 0 ), now = k === Math.max( last, 0 ), limbs = now ? 0.6 * flash + 0.4 * flows + feeling : 0;
-					const trunk = now ? stroke.white * ( 0.8 * flash + 0.2 * flows + feeling ) + ( 1 - stroke.white ) * limbs * 0.6 : 0, glow = strength * fades( time - at, long, GLOWS * root );
-					const most = Math.max( trunk, limbs, own.glows * glow );
-					if ( age > OUT * root || most < SEEN ) continue;
-					// (the hairs that are too thin and faint to be seen are left out)
-					const { tree } = stroke, thins = tree.thins[ Math.min( Math.floor( - Math.log2( SEEN / most ) / ( own.hairs + 0.45 ) ), tree.thins.length - 1 ) ], count = Math.min( Math.ceil( thins / BLOCK ) * BLOCK, tree.count );
-					out.push( { ...stroke, count, second: struck[ 0 ].at, front: before, trunk, limbs, glow, apart: Math.min( age / ( OUT * root ), 1 ), lies: blown.map( ( v ) => v * ( at - struck[ 0 ].at ) ) as unknown as Vec, age, wide: stroke.wide * ( 0.7 + 0.3 * strength / strong ) } );
-
-				}
+				const id = hashed( seed, kind, slot, turn ), lot = lots( id ), start = begins + ( turn - phase + 0.25 * lot() ) * each, one = time + long / 2 < start ? null : struck( kind, slot, turn, many, start, id, lot );
+				if ( one ) all.push( one );
 
 			}
 
 		}
 
 	} );
+	const apart = 0.22 * Math.sqrt( room * 0.2 ) * size, great = all.filter( ( { at } ) => at.length > 0 );
+	for ( const { kind, start, strong: full, at: places, stroke, lot } of all ) {
+
+		// (one that strikes where another has just struck is no more than a hair)
+		const beside = kind < FERN && great.some( ( o ) => o.start < start && o.start > start - YOUNG * root && o.stroke.copy === stroke.copy && o.at.some( ( p ) => places.some( ( q ) => Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) < apart ) ) ), strong = full * ( beside ? own.faint : 1 );
+		const feels = FEELS * root * ( 0.6 + 0.8 * lot() ), again = 2 + Math.floor( 3 * lot() ), blown: Vec = [ lot() - 0.5, lot() - 0.3, lot() - 0.5 ], times = [ { at: start + feels, strength: strong } ];
+		for ( let k = 0; k < again; k ++ ) times.push( { at: times[ k ].at + ( 0.03 + 0.035 * lot() ) * root, strength: times[ k ].strength * ( 0.5 + 0.35 * lot() ) } );
+		// All of it takes the one way there was when it struck, wherever the shape goes meanwhile: only the air it has made hot is carried off.
+		// What shines is the last it did; of those before only what glows on is left
+		const second = times[ 0 ].at, last = Math.max( times.filter( ( { at } ) => at - long / 2 < time ).length - 1, 0 ), adds = ( lasts: number ) => times.reduce( ( sum, { at, strength } ) => sum + strength * fades( time - at, long, lasts * root ), 0 );
+		const front = Math.min( Math.max( 1 + ( time + long / 2 - second ) / feels, 0 ), 1 ), flash = adds( FLASH ), flows = adds( FLOWS ), feeling = time < second ? 0.12 * front * strong : 0, limbs = 0.6 * flash + 0.4 * flows + feeling, { white } = stroke;
+		for ( let k = last; k >= 0; k -- ) {
+
+			const { at, strength } = times[ k ], now = k === last ? 1 : 0;
+			put( { ...stroke, wide: stroke.wide * ( 0.7 + 0.3 * strength / strong ) * ( beside ? 0.5 : 1 ) }, {
+				second, front, surge: - 1e3, trunk: now * ( white * ( 0.8 * flash + 0.2 * flows + feeling ) + ( 1 - white ) * limbs * 0.6 ), limbs: now * limbs, glow: strength * fades( time - at, long, GLOWS * root ), age: Math.max( time - at, 0 ), lies: blown.map( ( v ) => v * ( at - second ) ) as unknown as Vec,
+			} );
+
+		}
+
+	}
 	return out;
 
 }
@@ -197,7 +242,7 @@ export function writtenDown( strokes: readonly Stroke[], energies: readonly { wh
 		if ( work.length / 4 + own > blocks ) return;
 		const older = next?.seed === s.seed && work.length / 4 + own + Math.ceil( next.count / BLOCK ) <= blocks ? next.count : 0;
 		whole.set( [ s.form, s.copy, first + count, s.goes ], o );
-		numbers.set( [ s.second, s.long, s.front * s.tree.long, s.lift ], o + 4 );
+		numbers.set( [ s.second, s.surge, s.front * s.tree.long, s.lift ], o + 4 );
 		whole.set( [ from + s.knot, s.goes === TO_KNOT ? from + s.to[ 0 ] : 0, s.seed, s.of ], o + 8 );
 		numbers.set( [ ...( s.goes === TO_KNOT ? [ 0, 0, 0 ] : s.to ), s.bow ], o + 12 );
 		numbers.set( [ s.trunk, s.limbs, s.glow, s.white ], o + 16 );
