@@ -32,11 +32,12 @@ const FIELDS: readonly FieldKind[] = [
 /** The boils that they share, by size, metres. */
 const SIZES = [ 3, 1.3, 0.43, 0.21, 0.105 ];
 /** Foam that a gentle swell leaves on sand, and what is otherwise on a river: the numbers of the accepted cove and brook ( demos/scenes/cove/coasts.ts, demos/scenes/glade/waters.ts ); a river's layer counts in the sea's `full`. */
-const SEA: Partial<FoamOptions> = { yields: 0.026, rise: 4.5, lean: 0.1, long: 1.2, streak: 4, weak: 1.5, burst: 0.2, thin: 5, sharp: 1, keep: 1, swept: 2, calm: 1, press: 0.0008, broad: 5, filmy: 0.3, slip: 0.4, drags: 2.2, way: Math.PI / 2 };
+const SEA: Partial<FoamOptions> = { yields: 0.026, rise: 4.5, lean: 0.1, long: 1.2, streak: 4, weak: 1.5, burst: 0.2, thin: 5, sharp: 1, keep: 1, swept: 2, calm: 1, press: 0.0008, broad: 5, filmy: 0.3, slip: 0.4, drags: 2.2, rides: 3, way: Math.PI / 2 };
 const RIVER = { yields: 0.17, rise: 1.2, burst: 2.2, calm: 1.6, boil: 0.7, broad: 1 };
 const BOILS = { spread: 0.35, pace: 0.9, seed: 5 };
 const CARRIES = { ...CARRY, lip: 0.5, film: 6, ragged: 0.5, uneven: 0.08, torn: 0.08, rubs: 0.01, rivers: 1, river: [ 0.02, 0.5, 1, 0 ], ride: [ 0, 3.13 ] };
-const COVERS = { white: 0.3, one: 0.85, heaped: 22, whole: 0.55, air: 0.15 };
+/** ( pricked with holes and frayed as from near by: it is looked at from where one stands ) */
+const COVERS = { white: 0.3, one: 0.88, heaped: 14, whole: 0.7, air: 0.15, edge: 1, grainy: 0.7, holed: 2, ragged: 0.02, grains: 0.08 };
 /** So high the sea has come at an open coast in the last hours, metres over its rest. */
 const REACH = 0.8;
 /** Ground that only dries is run over once in so many steps; its own ground is looked at again once in so many. */
@@ -75,7 +76,8 @@ export class Foams {
 		this.fields = FIELDS.map( ( kind, layer ) => {
 
 			const foam = new Foam( kernels, { ...SEA, corner: [ 0, 0 ], cells: [ SIDE, SIDE ], cell: kind.cell, subs: kind.subs, lively: kind.every / 30, every: DRIES, shared: this.boils, larger: kind.larger, other: RIVER } );
-			for ( const b of [ foam.deep ] ) b.destroy();
+			// ( until a shore gives them it has only one value for each )
+			foam.deep.destroy();
 			foam.deep = kit.buffer( 'foam depth', cells * 8 );
 			foam.before = kit.buffer( 'foam depth before', cells * 8 );
 			return { kind, layer, foam, ground: kit.buffer( 'ground under the foam', cells * 4 ), wet: kit.buffer( 'wet ground', cells * 8 ), beds: new Beds( kit, kernels, things, SIDE, sea, tops ), under: { water: kit.buffer( 'water under the foam', side * side * 16 ), front: kit.buffer( 'fronts under the foam', side * side * 8 ), cells: side, cell: 1, corner: [ 0, 0 ] as const }, live: false, part: 0, looks: 0 };
