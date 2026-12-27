@@ -1,0 +1,41 @@
+// needs: common.wgsl
+// Ink that sinks, as sheets: what one place of a shape lets go in a while, a net of corners round it and along it.
+// All that draw it share how it is kept.
+struct Brew {
+	form: u32,        // which shape holds it, and which energy it is
+	many: u32,        // how many sheets it has
+	thick: f32,       // how much light one stops face on, when it is let go: an optical depth
+	sinks: f32,       // how fast it comes to sink, metres a second
+	rolls: f32,       // how much its heads roll up, over how fast they go
+	veils: f32,       // what part of the sheets hang open, as cloth does; the others close round as a finger does
+	glow: f32,        // how brightly it glows where it is thin
+	fine: f32,        // how much of it lies in fine streaks
+	body: vec3f,      // the light it turns back where it is thick
+	blisters: f32,    // how large its largest bubble is, across, metres
+	takes: vec3f,     // how much it takes of red, green and blue, over `thick`
+	sheen: f32,       // how wet it looks
+}
+/** One of its sheets, one of its bubbles or one of its drops, and which of these it is. */
+struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }
+const SHEET = 0u;
+const BUBBLE = 1u;
+const DROP = 2u;
+/** Where a corner is, and how much ink a sheet has there, as it was let go: less than 0 on one that hangs open, whose first and last corners round it are its edges. */
+struct Corner { at: vec3f, ink: f32 }
+/** The way it faces there, and how much it stops face on. */
+struct Skin { faces: u32, thick: f32 }
+/** The cells in which it shades itself: their low corner, and how wide one is, metres. */
+struct Box { low: vec3f, cell: f32 }
+
+/** Corners round a sheet, and along it, from what was let go first to what has just been. */
+const ROUND = 24u;
+const ALONG = 32u;
+const CORNERS = ROUND * ALONG;
+/** Places along a sheet at which light is asked for. */
+const ASKS = 4u;
+const CELLS_ = 48u;
+
+/** How far ahead it turns light where it is thin. */
+const AHEAD = 0.45;
+/** Slices from the nearest of it to the farthest, in which each pixel knows how much of it lies before what. */
+const SLICES = 8.0;
