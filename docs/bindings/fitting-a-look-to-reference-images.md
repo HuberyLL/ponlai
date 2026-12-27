@@ -34,7 +34,8 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 
 - The parameters, what each does on screen and where it is read: the skill's
   [look-parameters.md](../../skills/fitting-a-look-to-reference-images/look-parameters.md).
-- Ponlai's own values are in `packages/island/look/`; write fitted values there.
+- The render pipeline holds a neutral set (`packages/render/look/NeutralLook.ts`); fitted values are a set of
+  the app's own, handed to the pipeline where the page starts.
 - To try values without a rebuild, use the tunable parameters (`docs/reference/url-options.md`,
   Tunable parameters). At run time, call `__PONLAI__.tune.set( { name: value } )` (`P.tune` in a
   probe or in a capture's `--eval`). Before load, pass `tune=<base64 JSON>`, which
@@ -43,7 +44,7 @@ Rules): keep them and the run's notes in the task's artifacts folder.
   neutral look, the parameters that vary by time of day have one daytime keyframe, `@day`, and
   `@night`.
 - For a short run on the render pipeline alone, use the test scenes (`tools/render/scenes.mjs`,
-  `--q` for the tunable parameters, `--look ponlai` for Ponlai's values). They load in seconds.
+  `--q` for the tunable parameters). They load in seconds.
 
 ## Judge
 
@@ -57,7 +58,7 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 
 ## Record
 
-- Write fitted values in `packages/island/look/`, with the reason in the module's header comment,
+- Write fitted values in the app's own set, with the reason in the module's header comment,
   in the project's own terms.
 - Never write in the repository which images a value was fitted to.
 
@@ -69,7 +70,6 @@ Rules): keep them and the run's notes in the task's artifacts folder.
   neutral look, every gain 1 and every offset 0 (`packages/render/look/NeutralLook.ts`). The scene
   `ball` holds an 18 % grey card, a white card, a row of albedos from 0.03 to 0.8 and a row of
   roughness values; `empty` is level grey ground under the sky (`docs/reference/url-options.md`, The
-  test scenes). Capture and read them with `tools/render/scenes.mjs`; `--look ponlai` loads
-  Ponlai's look instead.
+  test scenes). Capture and read them with `tools/render/scenes.mjs`.
 - Where a material's code goes and how it is lit by the shared lighting model:
   [writing-tsl-and-passes](writing-tsl-and-passes.md#materials).

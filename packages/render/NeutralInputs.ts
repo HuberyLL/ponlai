@@ -2,7 +2,7 @@
 //
 // They are in the formats a world gives them in, and describe the plainest worlds there are: level
 // ground of one albedo under an open sky, or the open sea far from any shore over a level floor,
-// and fields that hold one value everywhere. The test scenes are built on them (app/scenes/); a
+// and fields that hold one value everywhere. The test scenes are built on them (demos/scenes/); a
 // world of its own (the island) gives its own and loads none of this.
 //
 // - The probes (`neutralLattice`): every probe sees the whole sky over the horizon and the level

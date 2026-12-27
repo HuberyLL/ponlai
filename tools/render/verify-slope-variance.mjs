@@ -63,7 +63,7 @@ import { slopeDensity, seaState } from '../../packages/render/ocean/OceanSpectru
 import { SLOPE_ENTRIES, slopeTable, fillSlopeEntries, readSlopeEntries, cascadeLevel } from '../../packages/render/ocean/UnresolvedSlopes.ts';
 import { CASCADE_SIZES, FFT_SIZE, cascadeBands, slopeBudget } from '../../packages/render/ocean/OceanFFT.ts';
 import { WIND_LEVELS } from '../../packages/render/sky/Weather.ts';
-import { SEA } from '../../packages/island/look/Sea.ts';
+import { TEST_LOOK } from './test-look.mjs';
 
 const N = FFT_SIZE;
 const SYSTEM = { windSpeed: 3.8, windDirection: 0, fetch: seaState( 3.8 ).fetch, spread: 0.85, swell: 0.05, peakEnhancement: 3.3, shortWavesFade: 0.01 };
@@ -285,7 +285,7 @@ for ( const [ level, { windSpeed } ] of Object.entries( WIND_LEVELS ) ) {
 	const sea = seaState( windSpeed );
 	const systems = [
 		{ ...SYSTEM, windSpeed, fetch: sea.fetch },
-		{ ...SEA.swell, scale: sea.swell, windDirection: SEA.swell.directionOffset },
+		{ ...TEST_LOOK.sea.swell, scale: sea.swell, windDirection: TEST_LOOK.sea.swell.directionOffset },
 	];
 	let scale = Infinity;
 	for ( const share of SHARES ) {

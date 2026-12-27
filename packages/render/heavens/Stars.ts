@@ -1,4 +1,4 @@
-// The stars: the Yale Bright Star Catalogue (public/sky/stars.bin, packed by tools/island/build-star-catalog.mjs), and many too
+// The stars: the Yale Bright Star Catalogue (public/sky/stars.bin, packed by tools/render/build-star-catalog.mjs), and many too
 // faint for it, thickest in the Milky Way. They are small points, most of them dim and a few bright, white to a cold blue; none
 // twinkles.
 //

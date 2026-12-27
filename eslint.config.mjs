@@ -14,7 +14,7 @@
 import tseslint from 'typescript-eslint';
 import ponlai from './tools/repo/lint/plugin.mjs';
 
-const CODE = [ 'packages/**/*.ts', 'app/**/*.ts' ];
+const CODE = [ 'packages/**/*.ts', 'game/content/**/*.ts', 'game/npc/**/*.ts', 'demos/**/*.ts' ];
 
 export default [
 	{ ignores: [ 'dist/**', 'public/**', 'node_modules/**', 'artifacts/**', 'local/**', '.claude/**', 'tools/repo/lint/fixtures/**' ] },

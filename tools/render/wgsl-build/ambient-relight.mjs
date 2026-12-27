@@ -16,7 +16,7 @@ import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 
 export default function ( { renderer } ) {
 
@@ -32,7 +32,7 @@ export default function ( { renderer } ) {
 	source.minFilter = source.magFilter = THREE.LinearFilter;
 	const sky = new AmbientSky( renderer );
 	const { rows, groups, finish } = sky.build( source );
-	const relight = new AmbientRelight( { renderer, volume, shared, sky, weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ) } );
+	const relight = new AmbientRelight( { renderer, volume, shared, sky, weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), dayWindows: createDayWindows( NEUTRAL_LOOK.day ), grade: createAmbientTables( NEUTRAL_LOOK.ambient ) } );
 	const view = volume.buildView();
 	return [
 		[ 'AmbientSky.Rows', rows ],

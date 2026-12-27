@@ -2,7 +2,7 @@
 // follows the bones.
 //
 // It is not grown here. A sculpted animal is pulled into the creature's measures beforehand
-// ( tools/island/creature/pull.mjs ) and comes in a file of its own. A body is the same on both sides, so
+// ( game/tools/creatures/pull.mjs ) and comes in a file of its own. A body is the same on both sides, so
 // the file holds the left half, and the right one is made of it when it is read.
 import { skeletonOf, type Bone, type Skeleton } from './Bones.ts';
 import type { Vec } from './Vec.ts';

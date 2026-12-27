@@ -275,7 +275,7 @@ export class Library {
 		for ( const { branch, dir } of trees ) {
 
 			let files = [];
-			try { files = execFileSync( 'git', [ 'ls-files', '-z', 'app', 'packages', 'tools' ], { cwd: dir, encoding: 'utf8', maxBuffer: 1e8 } ).split( '\0' ); } catch { /* a worktree on its way out */ }
+			try { files = execFileSync( 'git', [ 'ls-files', '-z', 'app', 'demos', 'game', 'packages', 'tools' ], { cwd: dir, encoding: 'utf8', maxBuffer: 1e8 } ).split( '\0' ); } catch { /* a worktree on its way out */ }
 			for ( const file of files ) if ( TEXT.test( file ) ) look( path.join( dir, file ), `${ branch }: ${ file }` );
 
 		}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Pictures of the open world: node tools/world/look.mjs [--out=dir] '<job>' ['<job>' …] or @jobs.json
 //
-// A job is app/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
+// A job is demos/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
 // answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
 // With "keep": n it is a film: the eye goes on to the job's "to" in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as

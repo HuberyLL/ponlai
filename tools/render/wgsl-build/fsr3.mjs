@@ -16,7 +16,7 @@ import * as H from '../../../packages/render/post/fsr3/Host.ts';
 import * as R from '../../../packages/render/post/fsr3/Resources.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { loadTier } from '../../../packages/render/Quality.ts';
-import { GRAPHICS } from '../../../app/Graphics.ts';
+import { GRAPHICS } from '../../../demos/Graphics.ts';
 
 function input( name, format, type ) {
 

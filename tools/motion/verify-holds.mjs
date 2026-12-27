@@ -1,6 +1,6 @@
 // Checks that things of every shape, size and weight are held as people hold them, with no browser.
 //
-// A body of the motion library takes up each thing of a general set (app/motions/things.ts: a nut to a crate, with
+// A body of the motion library takes up each thing of a general set (demos/motions/things.ts: a nut to a crate, with
 // a handle and without) from the ground, walks off with it round two corners, and puts it down (packages/motion/):
 // a grown man and woman, a left-handed man and a child (BODIES). No thing says how it is held; the check reads
 // every frame what would be drawn, and holds that
@@ -47,7 +47,7 @@
 import '../kit/help.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { THINGS, fits } from '../../app/motions/things.ts';
+import { THINGS, fits } from '../../demos/motions/things.ts';
 import { MotionChoice, Performer, holdOf, readLibrary, singly } from '../../packages/motion/index.ts';
 import { BONES } from '../../packages/motion/Fingers.ts';
 import { J, STANDARD } from '../../packages/motion/Skeleton.ts';

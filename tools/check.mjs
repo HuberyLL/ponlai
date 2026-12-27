@@ -11,7 +11,7 @@
 //
 // A mistake that a revert takes back is worth seconds of waiting, never minutes: a new check joins the
 // list when it needs no GPU and takes a few seconds. A check's planted faults are in no list:
-// whoever writes or changes the check runs them (tools/npc/planted-faults.mjs).
+// whoever writes or changes the check runs them (game/tools/npc/planted-faults.mjs).
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version (tools/repo/pass-record.mjs). And a check whose verdict is the
@@ -60,7 +60,8 @@ for ( let i = 2; i < process.argv.length; i ++ ) {
 
 }
 
-const node = ( tool, ...args ) => [ process.execPath, [ `tools/${ tool }`, ...args ] ];
+// (the tools of the game's own part are beside it, in game/tools/)
+const node = ( tool, ...args ) => [ process.execPath, [ tool.startsWith( 'game/' ) ? tool : `tools/${ tool }`, ...args ] ];
 const npm = ( script ) => [ 'npm', [ 'run', '--silent', script ] ];
 
 function markdownStaged() {
@@ -108,7 +109,7 @@ const byFiles = ( folder, ...names ) => checks( folder, ...names ).map( ( [ name
 
 // the longest first
 const all = [
-	...byFiles( 'npc', 'npc' ),
+	...byFiles( 'game/tools/npc', 'npc' ),
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
 	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && if [ -z "$PONLAI_WITHOUT_ASSETS" ]; then npm run --silent build:template; else npx tsc -p templates/blank && node -e "$TEMPLATE"; fi' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],

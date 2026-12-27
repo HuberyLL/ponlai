@@ -11,7 +11,7 @@
 // its bars are apart and what is zinc.
 //
 // Bars here have a height, a breadth and a name; whether they are rolled, built of plates and angles with rivets
-// or welded tubes is for a list to say ( packages/island/building/Riveted.ts ).
+// or welded tubes is for a list to say ( game/content/buildings/Riveted.ts ).
 import type { Point } from '../Drawing.ts';
 import { type Vec, cross, unit } from '../../vegetation/grown/Axis.ts';
 import { gridded, parted } from './Front.ts';

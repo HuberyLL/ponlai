@@ -23,7 +23,6 @@ export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.
 export { People, readPerson, readShared } from './people/People.ts';
 export type { PersonFile, SharedFile } from './people/PeopleFile.ts';
 export { TEMPORAL } from './post/Antialiasing.ts';
-export type { DayKey } from './post/DayKeys.ts';
 export { motionNode, motionState, velocityOutput } from './post/Motion.ts';
 export { declareSceneEvents, renderEvent } from './post/SceneEvents.ts';
 export { shared } from './shared.ts';

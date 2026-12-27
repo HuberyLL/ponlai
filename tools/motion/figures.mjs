@@ -370,11 +370,11 @@ export async function openFigures() {
 	// (the settings before any module that reads them, and the shared uniforms before the characters' materials)
 	const { installSettings, parseSettings } = await page( 'packages/render/Settings.ts' );
 	installSettings( parseSettings( '' ) );
-	const { createShared, installShared } = await page( 'packages/render/shared.ts' ), { ISLAND_LOOK } = await page( 'packages/island/look/IslandLook.ts' );
-	installShared( createShared( ISLAND_LOOK ) );
+	const { createShared, installShared } = await page( 'packages/render/shared.ts' ), { NEUTRAL_LOOK } = await page( 'packages/render/look/NeutralLook.ts' );
+	installShared( createShared( NEUTRAL_LOOK ) );
 	const [ { loadFigure }, { figureLook }, { KIT_RIG, loadMotions } ] = await Promise.all( [ 'Figure', 'looks', 'Motions' ].map( ( name ) => page( `packages/figure/${ name }.ts` ) ) );
 	return {
-		/** One as the motion preview shows it (app/motions/MotionPage.ts). */
+		/** One as the motion preview shows it (demos/motions/MotionPage.ts). */
 		async load( sex, age ) {
 
 			return new Figured( await loadFigure( figureLook( 0 ), { sex, age } ), KIT_RIG, await loadMotions( sex, true ) );

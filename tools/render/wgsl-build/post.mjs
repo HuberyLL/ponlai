@@ -17,7 +17,7 @@ import { LocalTone } from '../../../packages/render/post/LocalTone.ts';
 import { vignetteFactor } from '../../../packages/render/post/PipelineDisplay.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { createDisplayTables } from '../../../packages/render/look/DisplayLook.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 
 function resource( name, format, type ) {
 
@@ -75,7 +75,7 @@ export default function ( { renderer } ) {
 
 	const exposure = exp2( textureLoad( texture( exposureState ), ivec2( 0 ) ).x ).mul( preExposure.inverse );
 
-	const display = createDisplayTables( ISLAND_LOOK.display );
+	const display = createDisplayTables( NEUTRAL_LOOK.display );
 
 	const isSky = ( at ) => select( textureLoad( texture( surfaceDepth ), ivec2( at.mul( renderSize ) ) ).x.lessThan( - 9e4 ), float( 1 ), float( 0 ) );
 	const bloom = new PhysicalBloom( display, graph, texture( hdr ), exposure, isSky, ( at, strength ) => at.xyx.div( strength ) );

@@ -29,7 +29,7 @@ it (`packages/render/Extensions.ts`):
 
 | Field | Value | Meaning |
 | --- | --- | --- |
-| `cost` | a field of a layer's quality table (the render pipeline's is `packages/render/Quality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The kind has no version per tier: the shared code that draws its kind applies the setting. A new setting is a new field in the table of the layer that reads it; the app merges the layers' tables (`app/Graphics.ts`). |
+| `cost` | a field of a layer's quality table (the render pipeline's is `packages/render/Quality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The kind has no version per tier: the shared code that draws its kind applies the setting. A new setting is a new field in the table of the layer that reads it; the app merges the layers' tables (`demos/Graphics.ts`). |
 | `testMode` | `'stateless'`, or `{ held, by, settled }` | Its test-mode behaviour. `'stateless'` when what it draws is a function of the scene alone, with no history. Otherwise: whether the test mode freezes it or turns it off (`held`), the switch or site that does so (`by`), and what the page's `settled` signal waits for (`settled`). |
 
 The declarations are statements that the registry checks for, not hooks. A history-dependent
@@ -50,7 +50,7 @@ The type is `VegetationKind` in `packages/render/vegetation/Registry.ts`. Its fi
 | `rainBake` | Whether it is baked into the rain's collision map. |
 | `cost`, `testMode` | [The two declarations](#the-two-declarations). |
 
-The test scene `app/scenes/plants.ts` registers a kind without art of its own:
+The test scene `demos/scenes/plants.ts` registers a kind without art of its own:
 
 ```ts
 {
@@ -66,7 +66,7 @@ The registry:
   the order the scene draws them. `placeVegetation` (`packages/render/RenderStages.ts`) places the
   kinds and closes the registry; a kind added after it throws.
 - On the test scenes' page, a
-  scene returns its kinds from `build()` as `plants`, and `app/scenes/ScenePage.ts` adds them.
+  scene returns its kinds from `build()` as `plants`, and `demos/scenes/ScenePage.ts` adds them.
 - A kind drawn with the default plant (`packages/render/vegetation/DefaultPlant.ts`) is a merged
   mesh of leaf cards: it does not move in the wind or thin with
   distance. A kind that does has a `root` of its own.
@@ -127,7 +127,7 @@ render.campfires.remove( fire );
 - The fire's flame, smoke and sparks play from the scene clock, so it declares
   `testMode: 'stateless'`; its cost is the march's samples (`campfireSteps` in
   `packages/render/Quality.ts`), and grows with the screen area the fires cover.
-- The test scene `campfire` (`app/scenes/campfire.ts`) shows one by night and by day.
+- The test scene `campfire` (`demos/scenes/campfire.ts`) shows one by night and by day.
 
 ## Extra passes
 
@@ -186,7 +186,7 @@ The render pipeline's table of how each history is cleared is `render.history`
 - `npm run check` runs `tools/render/verify-extensions.mjs`. It registers definitions of its own at
   every point, checks that one without its declarations is refused, and searches the registries'
   owners for the names of a scene's definitions: a registry that names a kind fails it.
-- The same tool reads every definition in `packages/` and `app/`: a `cost` that names no field of a
+- The same tool reads every definition in `packages/`, `game/` and `demos/`: a `cost` that names no field of a
   layer's quality table fails it, and so does a bare `'none'` in a file that reads a quality setting
   (its header lists the readers it recognises).
 - The small scenes and the captures that show a definition:

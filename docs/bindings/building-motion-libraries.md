@@ -12,7 +12,7 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 
 - The ways of moving, each with what the body does in it: `ways` in `tools/motion/library.json`.
 - Who moves a figure gives its `Performer` an intent (`packages/motion/Performer.ts`): the way, the
-  place, the pace and what is carried. The motion page does so in `app/motions/MotionPlay.ts`.
+  place, the pace and what is carried. The motion page does so in `demos/motions/MotionPlay.ts`.
 
 ## Takes
 
@@ -48,7 +48,7 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 - `node tools/motion/verify-moves.mjs` plays every way, every thing carried and all that two do together on the project's own figures and reads
   their skin: what is in what, how the feet stand, what starts too suddenly. `--all --table` prints the worst
   moment of each, for finding what to mend first; `--faults` runs its planted faults. `npm run check` runs it.
-- `node tools/motion/verify-holds.mjs` has bodies of four kinds carry each thing of `app/motions/things.ts`;
+- `node tools/motion/verify-holds.mjs` has bodies of four kinds carry each thing of `demos/motions/things.ts`;
   `--table` prints what it reads of each, `--trace` a play, `--faults` its planted faults. `npm run check` runs
   it too.
 

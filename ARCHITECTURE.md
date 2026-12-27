@@ -26,15 +26,18 @@ or a check of its own, and the render pipeline with its test scenes. `/` is a pl
 
 ### The layers
 
-The code has three layers, lowest first. The first two are packages, each a folder under `packages/`;
-the third, the app layer, is `app/`. A file's folder is its layer. A layer imports only from itself
+The code has four layers, lowest first. The first two are the technology's packages, each a folder
+under `packages/`; the third is the game, in `game/`; the fourth, the app layer, is `demos/`. A file's
+folder is its layer. A layer imports only from itself
 and the layers below it (rule 10), and imports a package only through that package's entry points
 (rule 11). The packages of one layer do not import each other: the lowest holds the render pipeline,
-the motion library, the camera system, the interface system, the terrain generator and the NPCs'
-minds; above them stand the island's content, the figures and the open world.
+the motion library, the camera system, the interface system and the terrain generator; above
+them stand the figures and the open world; above those the game's content and its NPCs' minds. The
+packages are under the MIT licence and the game is not ([LICENSE](LICENSE)), so no package imports
+from `game/`.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
-  specific to this island. It owns the environment (the sky, the day cycle, the weather and the
+  specific to one world. It owns the environment (the sky, the day cycle, the weather and the
   wind, the sea, the shared lighting that every material receives, the generic materials, and what
   every plant kind shares). It owns the frame (a frame graph of passes, from the scene's passes to
   the display), the look's parameter tables, the settings schema, the quality tiers and every use of
@@ -58,7 +61,7 @@ minds; above them stand the island's content, the figures and the open world.
   Its tools (`tools/terrain/`) and the open world's (`tools/world/`) use it.
 - **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
   (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
-  and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through
+  and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
   it. It has a frame of its own on WebGPU, without three.js, and takes the detail system and the
   sky that runs (`packages/render/heavens/`) from the render pipeline: the land's light, its haze,
   the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). Its sea moves by the
@@ -74,7 +77,7 @@ minds; above them stand the island's content, the figures and the open world.
   page is `scenes.html?scene=ui`.
 - **The motion library** (`packages/motion/`) moves a figure of a person by captured motion
   ([README.md](packages/motion/README.md)). It is plain TypeScript without three.js.
-- **The NPCs' minds** (`packages/npc/`) let language models decide for a game's characters: who is asked
+- **The NPCs' minds** (`game/npc/`) let language models decide for a game's characters: who is asked
   what and when (`mind/`), which model answers (`brain/`), what an NPC reads (`page/`) and in which
   words (`words/`). They know no world. A world gives them an object of the shape in `World.ts`, tells
   them every event as it happens, registers the kinds of things it has (`kinds.ts`) and carries out what
@@ -82,17 +85,16 @@ minds; above them stand the island's content, the figures and the open world.
   models' keys stay on a server's side (`brain/Server.ts`, `server.ts`): a page's client
   (`brain/Remote.ts`) posts each question there, so no key reaches the page. It is plain TypeScript
   without three.js, and nothing in the repository gives it a world yet.
-- **The island's content** (`packages/island/`) is what an island is made of, as numbers for the render
-  pipeline's makers: the plants (`flora/`), the ground (`ground/`), the sea floor (`reef/`), the
-  buildings of many ages (`building/`), the creatures (`creature/`) and the values of its look
-  (`look/`).
+- **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
+  pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
+  buildings of many ages (`buildings/`) and the creatures (`creatures/`).
 - **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
   camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
-- **The app layer** (`app/`) is the one place that assembles the packages into pages (rule 12), a folder
+- **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage, installs the settings and picks the look. Its
-  pages on the render pipeline build through the pipeline's assembly: the test scenes (`app/scenes/`)
-  on neutral data and the neutral look, the motion preview (`app/motions/`) and the camera page
-  (`app/cameras/`) on the same with figures in them. The open world's page (`app/open/`) has a frame of
+  pages on the render pipeline build through the pipeline's assembly: the test scenes (`demos/scenes/`)
+  on neutral data and the neutral look, the motion preview (`demos/motions/`) and the camera page
+  (`demos/cameras/`) on the same with figures in them. The open world's page (`demos/open/`) has a frame of
   its own.
 
 ### Why the layers are split this way
@@ -106,7 +108,7 @@ its entry points, so what it offers is a list that can be read and reviewed.
 
 ### Main flows
 
-- **A load.** A page's entry module (`app/*Boot.ts`) parses the URL once, reports options that no layer
+- **A load.** A page's entry module (`demos/*Boot.ts`) parses the URL once, reports options that no layer
   declared, chooses the quality tier and installs the settings before any other module loads (rule 14).
   The page then picks the look and passes its content to the render pipeline's assembly. The assembly
   calls the render pipeline's stages in one fixed order, and the page's own in the slots between them.
@@ -138,13 +140,13 @@ The folders, with what each holds. For the files in a folder, run
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app layer: each page's entry module, and the layers' quality merged with the graphics menu's records. |
-| `app/open/` | The open world's page, `world.html`. |
-| `app/scenes/` | The test scenes, `scenes.html`. |
-| `app/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
+| `demos/` | The app layer: each page's entry module, and the layers' quality merged with the graphics menu's records. |
+| `demos/open/` | The open world's page, `world.html`. |
+| `demos/scenes/` | The test scenes, `scenes.html`. |
+| `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
-| `app/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
-| `app/ui/` | The interface system's page, `scenes.html?scene=ui`: ten interfaces of different games, played by hand or by a script. |
+| `demos/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
+| `demos/ui/` | The interface system's page, `scenes.html?scene=ui`: ten interfaces of different games, played by hand or by a script. |
 | `packages/ui/` | The interface system: the sentences, their layout and what they answer, the letters and strokes, the ink style and the shaders. |
 | `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
@@ -156,14 +158,14 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, and their skin, eyes, hair and what they wear, each person a file of numbers. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
-| `packages/render/clouds/` | The new clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. They stand on their own, on a page of their own (`app/scenes/sky/`), until they take the place of the clouds in `sky/`. |
+| `packages/render/clouds/` | The new clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. They stand on their own, on a page of their own (`demos/scenes/sky/`), until they take the place of the clouds in `sky/`. |
 | `packages/render/heavens/` | The rest of the new sky, beside them until then: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
-| `packages/render/light/` | The new light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. It stands on its own, on a page of its own (`app/scenes/wood/`), until it takes the place of `lighting/`. |
-| `packages/render/sea/` | The new water: the waves of a sea or a pool, one foam for all of it, how it runs up a shore, down a brook and over a fall, and the light on it, in it and through it. It stands on its own, on pages of its own (`app/scenes/cove/`, `app/scenes/glade/`), until it takes the place of `ocean/`. |
-| `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. Lit by the new light, and like it on the page `app/scenes/wood/` alone for now. |
+| `packages/render/light/` | The new light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. It stands on its own, on a page of its own (`demos/scenes/wood/`), until it takes the place of `lighting/`. |
+| `packages/render/sea/` | The new water: the waves of a sea or a pool, one foam for all of it, how it runs up a shore, down a brook and over a fall, and the light on it, in it and through it. It stands on its own, on pages of its own (`demos/scenes/cove/`, `demos/scenes/glade/`), until it takes the place of `ocean/`. |
+| `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. Lit by the new light, and like it on the page `demos/scenes/wood/` alone for now. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion, and how a plant is grown from numbers (`grown/`). |
-| `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart. It stands on its own, on a page of its own (`app/scenes/detail/`). |
+| `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart. It stands on its own, on a page of its own (`demos/scenes/detail/`). |
 | `packages/render/post/` | The frame's passes: the scene's passes, anti-aliasing, upscaling, exposure, bloom, the lens's optional effects and the display chain. |
 | `packages/render/post/graph/` | The frame graph, which declares every pass and its targets and precompiles their pipelines. |
 | `packages/render/post/fsr3/` | The FSR 3 upscaler, and its specialisation for this renderer: its TAA. |
@@ -178,19 +180,18 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky as the world takes it, and the haze. |
 | `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
-| `packages/island/flora/`, `packages/island/ground/`, `packages/island/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
-| `packages/island/building/` | The parts and houses of many ages, a folder an age. |
-| `packages/island/creature/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
-| `packages/island/look/` | The island's values for the look's tables. |
+| `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
+| `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
+| `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
-| `packages/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
-| `packages/npc/mind/` | Who is asked what and when, what is said and heard, what is remembered. |
-| `packages/npc/brain/` | The decision model, the language models, and the server's side that holds their keys. |
-| `packages/npc/page/`, `packages/npc/words/` | The page an NPC reads, and the words it is written in, in each language. |
+| `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
+| `game/npc/mind/` | Who is asked what and when, what is said and heard, what is remembered. |
+| `game/npc/brain/` | The decision model, the language models, and the server's side that holds their keys. |
+| `game/npc/page/`, `game/npc/words/` | The page an NPC reads, and the words it is written in, in each language. |
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/island/`, `tools/npc/` | The tools and checks for each package. |
+| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

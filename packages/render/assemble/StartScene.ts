@@ -2,7 +2,7 @@
 //
 // `startScene( host, options, content )` calls the render pipeline's stages (RenderStages.ts) in the
 // one order they run in, and the caller's content (`SceneContent`) in the slots between them. The
-// test scenes (app/scenes/ScenePage.ts) are assembled by it.
+// test scenes (demos/scenes/ScenePage.ts) are assembled by it.
 // - The order is part of the image: the frame graph's build order and the order materials first compile
 //   in decide a few bytes of the frame (docs/reference/three-behaviour.md, Build order). New content
 //   goes in the slot its statements belong to.

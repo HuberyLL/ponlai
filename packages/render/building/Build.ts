@@ -63,7 +63,7 @@ export class Stock {
 
 	}
 
-	/** Grows it. A stock that keeps its parts from one run to the next looks here first ( tools/island/building/export.mjs ). */
+	/** Grows it. A stock that keeps its parts from one run to the next looks here first ( game/tools/buildings/export.mjs ). */
 	protected grown( name: string, grow: Grow, _numbers?: string ): Kept {
 
 		const mesh = new GrownMesh();

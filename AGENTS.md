@@ -25,11 +25,15 @@ more: an unlicensed asset, a secret or a binary in git.
   seed, the scene clock and the calls, never of the wall clock, the frame rate or the path taken
   (`docs/reference/architecture-rules.md`, rule 4). A picture has no such promise beyond looking the
   same.
-- **Three layers, one direction.** At the bottom `packages/render/` (the render pipeline) and, beside
-  it, `motion/` (how people move), `camera/`, `ui/` (the interface system), `terrain/` (the terrain
-  generator) and `npc/` (the NPCs' minds, headless). On them `packages/island/` (what grows, stands and
-  lives in a scene, as numbers), `figure/` and `world/` (the open world). On those `app/`, the pages,
-  which alone touches the browser's globals. A package is imported through its entry points.
+- **Four layers, one direction.** At the bottom `packages/render/` (the render pipeline) and, beside
+  it, `motion/` (how people move), `camera/`, `ui/` (the interface system) and `terrain/` (the
+  terrain generator); on them `figure/` and `world/` (the open world). On those `game/`: `content/`
+  (what grows, stands and lives in a world, as numbers) and `npc/` (the NPCs' minds, headless). On top
+  `demos/`, the pages, which alone touch the browser's globals. A package is imported through its entry
+  points.
+- **The folder says the licence.** `game/` is the game's own, for no commercial use; everything else is
+  technology, MIT. What a completely different game would still use is technology, and no package
+  imports from `game/`.
 - What is placed in a world derives from the land and seeded fields, never from coordinates typed by
   hand.
 - A character the game plays is an NPC, in code, docs and the words its mind reads about.

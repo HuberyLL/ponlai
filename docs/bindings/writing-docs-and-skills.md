@@ -14,7 +14,7 @@ each kind lives in this repository:
 
 | Kind | Here |
 | --- | --- |
-| Rules file | The root `AGENTS.md` (the index and the rules every change follows) and one in `packages/render/`, `packages/island/` and `tools/` (the rules of that folder alone); a `CLAUDE.md` beside each imports it, and the root's keeps Claude-only notes |
+| Rules file | The root `AGENTS.md` (the index and the rules every change follows) and one in `packages/render/`, `game/content/` and `tools/` (the rules of that folder alone); a `CLAUDE.md` beside each imports it, and the root's keeps Claude-only notes |
 | Skill | `skills/<name>/` (`SKILL.md`, `background.md`, reference files) |
 | Binding | `docs/bindings/<name>.md` |
 | Tool manual | The tool's header, printed by `--help`; `docs/reference/tools.md` indexes the tools by question |
@@ -22,7 +22,7 @@ each kind lives in this repository:
 | Reference page | `docs/reference/` |
 | Folder README | A `README.md` in the folder it documents: what the folder holds and one task's steps on it that no skill covers (`tools/kit/`, `tools/kit/parity/`, `packages/render/three/`, `templates/blank/`); a method used across tasks is a skill |
 | Translation | `<name>.zh-CN.md` beside its English page, for the root `README.md` and the blank project's only; the English page is the source, and a change to it is made in the translation in the same commit (`tools/repo/verify-translations.mjs`) |
-| Module header | The header comment of each file under `packages/` and `app/` |
+| Module header | The header comment of each file under `packages/`, `game/` and `demos/` |
 | Third-party sources whose licence asks for a notice or credit | `CREDITS.md` |
 | A file's copyright and licence | SPDX tags in its `/*! ... */` notice, `REUSE.toml`, `LICENSES/` |
 | A technique, paper or talk | A comment where it is used |

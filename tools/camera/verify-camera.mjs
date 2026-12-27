@@ -12,7 +12,7 @@
 //                  after and before (its place, its turn, its lens), and where that was
 //
 // It needs no GPU and no browser: it steps packages/camera/ in Node.js, in the yard of the trial page
-// (app/cameras/yard.ts). Run it after a change to packages/camera/; it is part of `npm run check`.
+// (demos/cameras/yard.ts). Run it after a change to packages/camera/; it is part of `npm run check`.
 //
 // Guarantees, each a failure (exit 1) when broken:
 // - pictures: a framing's camera shows the anchor where the framing says, as large as it says, and a
@@ -48,7 +48,7 @@ import { scout } from '../../packages/camera/land/scout.ts';
 import { Reel, jars } from '../../packages/camera/Reel.ts';
 import { frameOf, framing, poseOf, faceBoth } from '../../packages/camera/Framing.ts';
 import { sweep } from '../../packages/camera/Sight.ts';
-import { ROUND, groundHeight, walk, yard } from '../../app/cameras/yard.ts';
+import { ROUND, groundHeight, walk, yard } from '../../demos/cameras/yard.ts';
 
 const { values: options } = parseArgs( { options: { walks: { type: 'string', default: '6' }, walk: { type: 'string' }, only: { type: 'string' }, tell: { type: 'string' } } } );
 

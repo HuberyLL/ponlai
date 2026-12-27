@@ -6,7 +6,7 @@
 // leaves' flutter at a fixed rate, the gusts' scroll and time, a deterministic seek, and the
 // previous frame's wind that motion vectors read (rendered frames, seek, cut, `windFreeze`, and the
 // wrapped clocks read only through periodic functions). For the last it also scans every `.ts`
-// file under packages/ and app/: a read of a wind clock outside `wave()`, or of the gusts' scroll
+// file under packages/, game/ and demos/: a read of a wind clock outside `wave()`, or of the gusts' scroll
 // or time outside Wind.ts, fails. Run it after a change to the wind or to a shader that reads it;
 // it is part of `npm run check`.
 //
@@ -28,12 +28,12 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { Wind, createWindUniforms as windUniforms, flutterWave, plantRate, plantWave, wave, weatherWind, windResponse, CLOCK_PERIOD, GUST_TILE, GUST_TRAVEL, GUST_TIME_PERIOD, GUST_EVOLUTION, PLANT_RATE_BANDS, REFERENCE_SPEED, REFERENCE_GUSTINESS, plantSpeedOf as speedOf } from '../../packages/render/weather/Wind.ts';
-import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
+import { TEST_LOOK } from './test-look.mjs';
 import { Weather, WIND_LEVELS, PREVAILING_HEADING } from '../../packages/render/sky/Weather.ts';
 import { debugFlags } from '../../packages/render/debug/DebugFlags.ts';
 import { ROOT } from '../kit/root.mjs';
 
-const response = windResponse( ISLAND_LOOK.wind );
+const response = windResponse( TEST_LOOK.wind );
 const createWindUniforms = () => windUniforms( response );
 const plantSpeedOf = ( u10 ) => speedOf( response, u10 );
 const PLANT_RATE_SPREAD = response.plantRateSpread;
@@ -120,7 +120,7 @@ for ( let i = 0; i < 600; i ++ ) ran.update( 1 / 60, 11 );
 const sought = new Wind( createWindUniforms(), { speed: 11, time: 40 } );
 veg( ran ).forEach( ( v, i ) => near( v, veg( sought )[ i ], 1e-6 ) );
 assert.equal( sought.uniforms.breeze.value, 11 / 3.8 );
-for ( const [ u, p ] of [ [ 0, 0 ], [ 1.5, 4 ], [ 3.8, 9.5 ], [ 7, 13 ], [ 11, 17 ], [ 5.4, 11.25 ], [ 15, 21 ] ] ) near( plantSpeedOf( u ), p, 1e-9 );
+for ( const [ u, p ] of [ [ 0, 0 ], [ 2, 4 ], [ 6, 10 ], [ 11, 15 ], [ 4, 7 ], [ 15, 19 ] ] ) near( plantSpeedOf( u ), p, 1e-9 );
 assert.equal( sought.uniforms.plantSpeed.value, plantSpeedOf( 11 ) );
 const long = new Wind( createWindUniforms(), { speed: 11, time: 86400 * 3 + 0.5 } );
 const [ clock, gustTravel, gustTime, plantClock ] = veg( long );
@@ -188,7 +188,8 @@ const root = ROOT;
 const sources = [];
 const walk = ( dir ) => { for ( const e of readdirSync( dir, { withFileTypes: true } ) ) { const f = path.join( dir, e.name ); if ( e.isDirectory() ) walk( f ); else if ( f.endsWith( '.ts' ) ) sources.push( [ path.relative( root, f ), readFileSync( f, 'utf8' ) ] ); } };
 walk( path.join( root, 'packages' ) );
-walk( path.join( root, 'app' ) );
+walk( path.join( root, 'game' ) );
+walk( path.join( root, 'demos' ) );
 let reads = 0;
 for ( const [ file, text ] of sources ) {
 

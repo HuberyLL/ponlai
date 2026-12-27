@@ -36,7 +36,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // -7 degrees (DayCycle.ts `displayNight`), but its reflection there is of a warm or a deep sky: on
 // the island view the rock's mean C is 0.022 to 0.028 from -7 to -10 degrees, under a clear
 // morning's 0.035 to 0.042 at -8 and -9 with the reflection held at 0.1. A clear morning takes the
-// day's exposure long before the sun (DayCycle.ts `displayNight`, the island's look/Exposure.ts
+// day's exposure long before the sun (DayCycle.ts `displayNight`, the look's exposure
 // `dawn`), and under it the night's full reflection of a bright, saturated sky lit the rock's
 // ledges and the leaves cyan (at -8 degrees the cliff's brightest tenth L 0.33, C 0.11 with it,
 // 0.19, 0.03 without), so the rising sun's rows (the table's `gradeRising`) hold the clear and the

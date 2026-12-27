@@ -1,16 +1,16 @@
 // Vite plugin: the NPCs' minds for a page, asked by the development and the preview servers.
 //
-// Mounts the minds' routes (packages/npc/brain/Server.ts) at MINDS on `vite` and `vite preview`,
-// so a page (packages/npc/brain/Remote.ts) can have the models asked without holding a key: the
-// server alone reads the keys, from the main checkout's .env (tools/npc/model-keys.mjs). A build
+// Mounts the minds' routes (game/npc/brain/Server.ts) at MINDS on `vite` and `vite preview`,
+// so a page (game/npc/brain/Remote.ts) can have the models asked without holding a key: the
+// server alone reads the keys, from the main checkout's .env (game/tools/npc/model-keys.mjs). A build
 // carries nothing of this.
 //
 // Server.ts answers only the page's own requests (its header, from the server's own origin); this
 // passes it the headers that say so. Once the questions have cost PONLAI_MINDS_BUDGET US dollars
 // since the server's start, a page is refused.
-import { HEADER, mindsServer } from '../../packages/npc/server.ts';
-import { costOf, hasPrice } from '../npc/model-prices.mjs';
-import { readKeys } from '../npc/model-keys.mjs';
+import { HEADER, mindsServer } from '../../game/npc/server.ts';
+import { costOf, hasPrice } from '../../game/tools/npc/model-prices.mjs';
+import { readKeys } from '../../game/tools/npc/model-keys.mjs';
 
 export const MINDS = '/__minds/';
 /** bytes: the largest of some 120,000 recorded questions read about 38 KB (a waking on the fourth

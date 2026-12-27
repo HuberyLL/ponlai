@@ -19,7 +19,7 @@ import type { WeatherName, WindLevel } from './sky/Weather.ts';
 //   merged table does not declare and each value outside its range (`settingProblems`: a console
 //   warning `?name=value: why`, the option keeping whatever its reader makes of it), chooses the
 //   quality tier and installs both (`installSettings`) before any other module loads. No other
-//   module parses the address. (This repository's entries: app/*Boot.ts.)
+//   module parses the address. (This repository's entries: demos/*Boot.ts.)
 // - Where nobody installed them (node under the tools, Vite's server-side loads, a worker), every
 //   option reads as absent: each reader takes its own default, as on a page without the option, and
 //   nothing throws. A tool that builds what a page with options builds installs them first

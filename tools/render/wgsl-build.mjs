@@ -56,10 +56,10 @@
 // dev server loads the page's modules: TypeScript, `import.meta.env`, the plugins' virtual
 // modules), with the query's options installed first as the page's entry installs them
 // (packages/render/Settings.ts `installSettings`), then the scene's uniforms
-// (packages/render/shared.ts `installShared`), made from the island's look; any browser global a
+// (packages/render/shared.ts `installShared`), made from the neutral look; any browser global a
 // module touches as it loads fails the run. It imports what it builds from `packages/` and three as
 // usual (Vite leaves three to node, so the tool and the entry share one three) and hands the
-// island's look to what it makes, as the page's stages do. Its default export, given `{ renderer }`,
+// neutral look to what it makes, as the page's stages do. Its default export, given `{ renderer }`,
 // returns the shaders (or a promise of them) as `[ name, shader ]` pairs or an object of them, in
 // the order the page first builds them (docs/reference/three-behaviour.md, Build order). A shader is:
 //   - a ComputeNode (`Fn( ... )().compute( ... )`): written as <name>.wgsl;
@@ -531,8 +531,8 @@ try {
 	const { installSettings, parseSettings } = await server.ssrLoadModule( '/packages/render/Settings.ts' );
 	installSettings( parseSettings( opts.q ?? '' ) );
 	const { createShared, installShared } = await server.ssrLoadModule( '/packages/render/shared.ts' );
-	const { ISLAND_LOOK } = await server.ssrLoadModule( '/packages/island/look/IslandLook.ts' );
-	installShared( createShared( ISLAND_LOOK ) );
+	const { NEUTRAL_LOOK } = await server.ssrLoadModule( '/packages/render/look/NeutralLook.ts' );
+	installShared( createShared( NEUTRAL_LOOK ) );
 	const mod = await server.ssrLoadModule( entry.url );
 	if ( typeof mod.default !== 'function' ) throw new Error( `${ entry.url } has no default export function` );
 	list = await mod.default( { renderer } );

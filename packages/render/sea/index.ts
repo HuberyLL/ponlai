@@ -1,7 +1,7 @@
 // The render pipeline's sea entry point: the new water, its waves, its foam, its light, and the pictures of it.
 //
 // It stands beside the sea that runs (ocean/) and takes nothing from it, and the game does not load it: the pages it
-// is built on do (app/scenes/cove/, app/scenes/glade/), and the open world takes its waves (packages/world/water/Swell.ts).
+// is built on do (demos/scenes/cove/, demos/scenes/glade/), and the open world takes its waves (packages/world/water/Swell.ts).
 // Its shaders are .wgsl files that the bundler brings in, so it does not load in plain node. It holds re-exports only.
 export { Kernels, level, pour, pyramid, type Block, type Drawer, type Given, type Work } from './Kernels.ts';
 export { Breakers, type WaterBody, type BreakersOptions } from './Breakers.ts';

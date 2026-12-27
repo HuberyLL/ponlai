@@ -2,9 +2,7 @@ Ponlai is licensed in two parts. REUSE.toml says which file belongs to which.
 
 1. The technology: every file that part 2 does not name, under the MIT License, below.
 
-2. The game's content: packages/island/ (but packages/island/look/, which is technology),
-   packages/npc/, tools/island/ and tools/npc/, and Ponlai's own work in the assets release, under
-   the PolyForm Noncommercial License 1.0.0: LICENSES/PolyForm-Noncommercial-1.0.0.txt, or
+2. The game's content: the folder game/, and Ponlai's own work in the assets release, under the PolyForm Noncommercial License 1.0.0: LICENSES/PolyForm-Noncommercial-1.0.0.txt, or
    https://polyformproject.org/licenses/noncommercial/1.0.0
 
    Required Notice: Copyright 2026 Hubery (https://github.com/HuberyLL/ponlai)

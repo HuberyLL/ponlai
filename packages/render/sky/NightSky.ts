@@ -9,7 +9,7 @@
  * SPDX-License-Identifier: MIT
  *
  * The moon's colour and heights come from NASA's Scientific Visualization Studio CGI Moon Kit
- * (public domain), processed by tools/island/build-moon-textures.py.
+ * (public domain), processed by tools/render/build-moon-textures.py.
  */
 
 import * as THREE from 'three/webgpu';
@@ -36,7 +36,7 @@ type V3 = THREE.Node<'vec3'>;
 // points with a natural spread of brightness, kept below white except the brightest few; only those
 // near the horizon scintillate. The night is art-directed:
 // the sky's colours are drawn as authored, and any night-vision shift is the post chain's
-// (Purkinje.ts, at the look's strength: on at night in the island's look, off in the render
+// (Purkinje.ts, at the look's strength: off in the render
 // pipeline's neutral look), over the whole frame.
 
 // The drawn disk's angular radius: five times the true moon's (Radiometry.ts MOON_GLINT_RADIUS,
@@ -257,7 +257,7 @@ const starLayer = ( c: V3, footprint: F, conserve: boolean, cells: number, occup
 // The CGI Moon Kit's mean lunar radius in metres: heights over it give slopes on the unit sphere.
 const LUNAR_RADIUS = 1737400;
 // Mean linear luminance of the colour map's near side, weighted by projected area on the disk
-// (printed by tools/island/build-moon-textures.py). Dividing by it keeps the disk's brightness in
+// (printed by tools/render/build-moon-textures.py). Dividing by it keeps the disk's brightness in
 // moonColor, so the map only redistributes it into maria, highlands and craters.
 const NEAR_SIDE_LUMINANCE = 0.397;
 // Oren-Nayar (roughness 1) radiance at normal incidence and view: the full moon's centre.
@@ -371,7 +371,7 @@ export class NightSky {
 	readonly relief = uniform( 1.4 );
 	// Strength of the earthshine over a-starry-sky's (an art control).
 	readonly earthshine = uniform( 1 );
-	// The near side's colour and LOLA heights (see tools/island/build-moon-textures.py). Loading
+	// The near side's colour and LOLA heights (see tools/render/build-moon-textures.py). Loading
 	// starts with the sky; the first bake waits for it, so no frame shows an untextured moon.
 	readonly colorMap: THREE.Texture;
 	readonly heightMap: THREE.Texture;

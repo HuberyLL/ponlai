@@ -4,11 +4,11 @@
 // state changes.
 
 import { OceanFFT } from '../../../packages/render/ocean/OceanFFT.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 
 export default function ( { renderer } ) {
 
-	const fft = new OceanFFT( renderer, { windSpeed: 5, windDirection: 0, distantSwell: ISLAND_LOOK.sea.swell } );
+	const fft = new OceanFFT( renderer, { windSpeed: 5, windDirection: 0, distantSwell: NEUTRAL_LOOK.sea.swell } );
 	const names = [ 'evolve', 'rows', 'columns', 'fields', ...Array.from( { length: 8 }, ( _, l ) => `mip-${ l + 1 }` ) ];
 	const kernels = fft.passes.shared;
 	if ( kernels.length !== names.length ) throw new Error( `the FFT's frame is ${ kernels.length } kernels, the entry names ${ names.length }` );

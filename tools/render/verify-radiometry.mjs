@@ -54,7 +54,7 @@ try {
 	page.on( 'pageerror', e => errors.push( e.message ) );
 	page.on( 'console', m => { if ( m.type() === 'error' ) errors.push( m.text() ); } );
 	page.on( 'requestfailed', r => errors.push( r.url() ) );
-	await page.goto( pageUrl( `${ process.argv[ 2 ] || 'http://127.0.0.1:5190' }/?debug&paused&t=12&dpr=1&renderLook=ponlai` ) );
+	await page.goto( pageUrl( `${ process.argv[ 2 ] || 'http://127.0.0.1:5190' }/?debug&paused&t=12&dpr=1` ) );
 	await page.waitForFunction( () => window.__PONLAI__?.applySun && window.__THREE_GAME_DIAGNOSTICS__?.frame > 30, null, { timeout: 90000 } );
 	const measurements = await page.evaluate( async ( displayRadius ) => {
 

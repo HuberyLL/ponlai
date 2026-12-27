@@ -3,9 +3,9 @@
 // captured person did not make, a twitch he did not have. No browser.
 //
 // The figures (figures.mjs), a grown man, a grown woman and a boy (FIGURES), play what the preview plays
-// (app/motions/MotionPlay.ts): each way of moving of the libraries, and each thing of the general set (app/motions/things.ts)
+// (demos/motions/MotionPlay.ts): each way of moving of the libraries, and each thing of the general set (demos/motions/things.ts)
 // taken up, carried off and put down; and each capture of what two do together, by it and another of them
-// (app/motions/TogetherPlay.ts). The captured people went through nothing, so what a figure goes through came of giving
+// (demos/motions/TogetherPlay.ts). The captured people went through nothing, so what a figure goes through came of giving
 // it their movement (packages/motion/README.md). The check reads the skin that is drawn, and holds that
 // - no part of the body is seen in another: deeper than SEEN for at most the share THROUGH of a play and ALL_THROUGH of all
 //   of them, and never deeper than DEEP; nor in what it holds. The hands that hold it, whose skin gives way to it, are read
@@ -71,9 +71,9 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from '../../app/motions/MotionPlay.ts';
-import { TogetherPlay, actsOf } from '../../app/motions/TogetherPlay.ts';
-import { THINGS, fits } from '../../app/motions/things.ts';
+import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from '../../demos/motions/MotionPlay.ts';
+import { TogetherPlay, actsOf } from '../../demos/motions/TogetherPlay.ts';
+import { THINGS, fits } from '../../demos/motions/things.ts';
 import { MotionChoice, Performer } from '../../packages/motion/index.ts';
 import { newPose } from '../../packages/motion/Library.ts';
 import { COUNT, J, JOINTS, MIRROR, STANDARD, chain } from '../../packages/motion/Skeleton.ts';

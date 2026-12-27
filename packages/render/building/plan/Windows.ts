@@ -9,7 +9,7 @@
 // go from below upward; for the frame they are read from the opening's edge outward, each how broad it is and how
 // far it stands out of the wall where it ends.
 //
-// Nothing here is a material and nothing is a form in space: that is packages/island/building/Windows.ts.
+// Nothing here is a material and nothing is a form in space: that is game/content/buildings/Windows.ts.
 import type { Point } from '../Drawing.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { type ArchShape, outlineOf } from './Arches.ts';

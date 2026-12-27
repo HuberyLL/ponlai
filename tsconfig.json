@@ -17,5 +17,5 @@
 		"incremental": true,
 		"tsBuildInfoFile": "artifacts/.tsbuildinfo"
 	},
-	"include": [ "packages", "app", "vite.config.ts" ]
+	"include": [ "packages", "game/content", "game/npc", "demos", "vite.config.ts" ]
 }

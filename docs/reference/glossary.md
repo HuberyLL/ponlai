@@ -64,7 +64,7 @@ Lookdev
 
 NPC
 : A character of a game that the player does not play. What decides for one is its mind
-  (`packages/npc/`), a language model that reads a page and answers with an act or a line said.
+  (`game/npc/`), a language model that reads a page and answers with an act or a line said.
 
 Parked
 : Kept compiling and loadable by name, but out of the default checks until revived as its own
@@ -78,7 +78,7 @@ Pre-exposure
 Quality tier
 : A named set of the settings that a frame's cost depends on, one row in each layer's quality
   table (`packages/render/Quality.ts`), merged by the app
-  (`app/Graphics.ts`): ultra (the reference), high, medium and low. A
+  (`demos/Graphics.ts`): ultra (the reference), high, medium and low. A
   lower tier may draw with a cheaper method.
 
 Scene jump

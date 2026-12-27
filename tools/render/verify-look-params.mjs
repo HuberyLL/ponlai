@@ -1,7 +1,7 @@
 // Checks that each system which takes its look tables at creation reads its own and moves no other's.
 //
-// It makes each system from the island's look (packages/island/look/IslandLook.ts), the render
-// pipeline's neutral look (packages/render/look/NeutralLook.ts) and a changed copy of the island's,
+// It makes each system from a look made up for the checks (tools/render/test-look.mjs), the render
+// pipeline's neutral look (packages/render/look/NeutralLook.ts) and a changed copy of the first,
 // in one process, and fails when one does not read its own table, when making one moves another's
 // numbers, or when the changed copy does not differ where its table does. In plain node: the
 // exposure, the day's windows, the wind on the plants, the ambient light's tables, the haze's, the
@@ -51,7 +51,7 @@ import { MIX_SKIES, WEATHER_PRESETS } from '../../packages/render/sky/Weather.ts
 import { FOG_NOISE } from '../../packages/render/weather/FogNoise.ts';
 import * as THREE from 'three/webgpu';
 import { float, texture, uniform } from 'three/tsl';
-import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
+import { TEST_LOOK } from './test-look.mjs';
 import { NEUTRAL_LOOK } from '../../packages/render/look/NeutralLook.ts';
 import { ROOT } from '../kit/root.mjs';
 
@@ -66,10 +66,10 @@ const near = ( actual, expected, what, tolerance = 1e-12 ) => assert.ok( Math.ab
 // - Each exposure reads its own table: its day, night, night sky, night gain and night lift, its
 //   base exposure at every row's elevation and held beyond the ends, and its keys' elevations and
 //   values (a shared value reading the key it names).
-// - Making the others leaves the island's exposure as it was: its base exposure and its keys for a
+// - Making the others leaves the test look's exposure as it was: its base exposure and its keys for a
 //   frame (`keysAt`) over a grid of elevations, night weights, skies and the rising sun are the same
 //   numbers bit for bit before and after.
-// - The changed copy differs from the island's by exactly its changes: twice the base exposure
+// - The changed copy differs from the test look's by exactly its changes: twice the base exposure
 //   everywhere, a stop more in the keys' `key` for every sky (overcast's terms included), the other
 //   keys unchanged.
 // - The day cycle (packages/render/sky/DayCycle.ts) reads the exposure it is given.
@@ -160,21 +160,21 @@ function ownTable( x, t, name ) {
 
 }
 
-const islandTables = tables( ISLAND_LOOK ), neutralTables = tables( NEUTRAL_LOOK ), changedTables = changed( ISLAND_LOOK );
-const island = createExposure( islandTables );
-const before = readings( island );
+const testTables = tables( TEST_LOOK ), neutralTables = tables( NEUTRAL_LOOK ), changedTables = changed( TEST_LOOK );
+const test = createExposure( testTables );
+const before = readings( test );
 const neutral = createExposure( neutralTables );
 const shifted = createExposure( changedTables );
-const after = readings( island );
+const after = readings( test );
 
-ownTable( island, islandTables, 'island' );
+ownTable( test, testTables, 'test' );
 ownTable( neutral, neutralTables, 'neutral' );
 ownTable( shifted, changedTables, 'changed' );
 
 assert.equal( after.length, before.length );
-for ( let i = 0; i < before.length; i ++ ) assert.ok( Object.is( after[ i ], before[ i ] ), `island reading ${ i } moved: ${ before[ i ] } -> ${ after[ i ] }` );
+for ( let i = 0; i < before.length; i ++ ) assert.ok( Object.is( after[ i ], before[ i ] ), `test reading ${ i } moved: ${ before[ i ] } -> ${ after[ i ] }` );
 
-assert.ok( readings( neutral ).some( ( v, i ) => v !== before[ i ] ), 'the neutral exposure reads as the island\'s' );
+assert.ok( readings( neutral ).some( ( v, i ) => v !== before[ i ] ), 'the neutral exposure reads as the test look\'s' );
 
 const per = 1 + NIGHTS.length * SKIES.length * 2 * keyNames.length;
 const moved = readings( shifted );
@@ -187,17 +187,17 @@ for ( let i = 0; i < before.length; i ++ ) {
 
 }
 
-const islandWindows = createDayWindows( ISLAND_LOOK.day );
+const testWindows = createDayWindows( TEST_LOOK.day );
 for ( const hour of [ 3, 7, 12, 18.5 ] ) {
 
-	const a = new DayCycle( island, islandWindows, { hour, paused: true } ).snapshot(), b = new DayCycle( shifted, islandWindows, { hour, paused: true } ).snapshot();
-	assert.equal( a.exposure, island.at( a.elevation ), `day cycle at ${ hour }: island` );
+	const a = new DayCycle( test, testWindows, { hour, paused: true } ).snapshot(), b = new DayCycle( shifted, testWindows, { hour, paused: true } ).snapshot();
+	assert.equal( a.exposure, test.at( a.elevation ), `day cycle at ${ hour }: test` );
 	assert.equal( b.exposure, shifted.at( b.elevation ), `day cycle at ${ hour }: changed` );
-	assert.equal( b.exposure, 2 * a.exposure, `day cycle at ${ hour }: changed over island` );
+	assert.equal( b.exposure, 2 * a.exposure, `day cycle at ${ hour }: changed over test` );
 
 }
 
-console.log( `Exposure: three exposures from three tables, each its own (${ before.length } readings), the island's unmoved by the others, the changed copy off by its changes alone, the day cycle reading its own: passed.` );
+console.log( `Exposure: three exposures from three tables, each its own (${ before.length } readings), the test look's unmoved by the others, the changed copy off by its changes alone, the day cycle reading its own: passed.` );
 
 // ---- the day's windows
 //
@@ -208,11 +208,11 @@ console.log( `Exposure: three exposures from three tables, each its own (${ befo
 // - Each set holds its own table's numbers: the handoff's top, the moon key's top, every dusk
 //   window (the moon key's and the handoff's made from the two tops), the clouded daylight's window,
 //   the depths and the ease.
-// - Making the others leaves the island's as it was: every night share of the day cycle (the
+// - Making the others leaves the test look's as it was: every night share of the day cycle (the
 //   display's, the exposure's, the stars', the sky's, the ambient's, the yunpeng's, the clouds'
 //   moonlight, the moon's key) over a grid of elevations, sides, clouded shares and daylights is the
 //   same number bit for bit before and after.
-// - Every share read with the changed copy differs from the island's somewhere, and the neutral
+// - Every share read with the changed copy differs from the test look's somewhere, and the neutral
 //   set's somewhere.
 // - The day cycle reads the windows it is given: its handoff and the moon's key gain are its own
 //   set's, and differ under the changed copy.
@@ -273,26 +273,26 @@ function shareReadings( w ) {
 
 }
 
-const dayLooks = { island: ISLAND_LOOK.day, neutral: NEUTRAL_LOOK.day, changed: changedDay( ISLAND_LOOK ) };
-const islandDayBefore = shareReadings( islandWindows );
-const windowSets = { island: islandWindows, neutral: createDayWindows( dayLooks.neutral ), changed: createDayWindows( dayLooks.changed ) };
+const dayLooks = { test: TEST_LOOK.day, neutral: NEUTRAL_LOOK.day, changed: changedDay( TEST_LOOK ) };
+const testDayBefore = shareReadings( testWindows );
+const windowSets = { test: testWindows, neutral: createDayWindows( dayLooks.neutral ), changed: createDayWindows( dayLooks.changed ) };
 for ( const [ name, w ] of Object.entries( windowSets ) ) assert.deepEqual( windowNumbers( w ), dayNumbers( dayLooks[ name ] ), `${ name } windows: the table's numbers` );
 const dayRead = Object.fromEntries( Object.entries( windowSets ).map( ( [ name, w ] ) => [ name, shareReadings( w ) ] ) );
 let shareCount = 0;
-for ( const [ share, values ] of Object.entries( islandDayBefore ) ) {
+for ( const [ share, values ] of Object.entries( testDayBefore ) ) {
 
-	values.forEach( ( v, i ) => assert.ok( Object.is( dayRead.island[ share ][ i ], v ), `island ${ share } share moved at reading ${ i }: ${ v } -> ${ dayRead.island[ share ][ i ] }` ) );
-	assert.ok( dayRead.changed[ share ].some( ( v, i ) => v !== values[ i ] ), `changed: the ${ share } share reads as the island's` );
+	values.forEach( ( v, i ) => assert.ok( Object.is( dayRead.test[ share ][ i ], v ), `test ${ share } share moved at reading ${ i }: ${ v } -> ${ dayRead.test[ share ][ i ] }` ) );
+	assert.ok( dayRead.changed[ share ].some( ( v, i ) => v !== values[ i ] ), `changed: the ${ share } share reads as the test look's` );
 	shareCount += values.length;
 
 }
-assert.ok( Object.keys( islandDayBefore ).some( ( share ) => dayRead.neutral[ share ].some( ( v, i ) => v !== islandDayBefore[ share ][ i ] ) ), 'the neutral windows read as the island\'s' );
+assert.ok( Object.keys( testDayBefore ).some( ( share ) => dayRead.neutral[ share ].some( ( v, i ) => v !== testDayBefore[ share ][ i ] ) ), 'the neutral windows read as the test look\'s' );
 
 let cycleMoved = false;
 for ( const elevation of [ 1, - 0.5, - 1, - 1.5, - 2.5, - 3, - 4, - 6 ] ) for ( const hour of [ eveningHour( elevation ), morningHour( elevation ) ] ) {
 
-	const a = new DayCycle( island, islandWindows, { hour, paused: true } ).snapshot(), b = new DayCycle( island, windowSets.changed, { hour, paused: true } ).snapshot();
-	for ( const [ name, w, snap ] of [ [ 'island', islandWindows, a ], [ 'changed', windowSets.changed, b ] ] ) {
+	const a = new DayCycle( test, testWindows, { hour, paused: true } ).snapshot(), b = new DayCycle( test, windowSets.changed, { hour, paused: true } ).snapshot();
+	for ( const [ name, w, snap ] of [ [ 'test', testWindows, a ], [ 'changed', windowSets.changed, b ] ] ) {
 
 		assert.equal( snap.handoff, rampIn( snap.elevation, w.dusk.handoff ), `day cycle at ${ hour }: ${ name } handoff` );
 		assert.equal( snap.moonKeyGain, moonKeyShare( w, snap.elevation ) * snap.moonVisibility, `day cycle at ${ hour }: ${ name } moon key` );
@@ -301,9 +301,9 @@ for ( const elevation of [ 1, - 0.5, - 1, - 1.5, - 2.5, - 3, - 4, - 6 ] ) for ( 
 	cycleMoved ||= a.handoff !== b.handoff || a.moonKeyGain !== b.moonKeyGain;
 
 }
-assert.ok( cycleMoved, 'the day cycle reads the island\'s windows under the changed copy' );
+assert.ok( cycleMoved, 'the day cycle reads the test look\'s windows under the changed copy' );
 
-console.log( `Day windows: three sets from three tables, each its own (${ Object.keys( windowNumbers( islandWindows ) ).length } numbers, ${ shareCount } share readings), the island's unmoved by the others, the changed copy and the neutral set off the island's, the day cycle reading its own: passed.` );
+console.log( `Day windows: three sets from three tables, each its own (${ Object.keys( windowNumbers( testWindows ) ).length } numbers, ${ shareCount } share readings), the test look's unmoved by the others, the changed copy and the neutral set off the test look's, the day cycle reading its own: passed.` );
 
 // ---- the wind's look
 //
@@ -311,7 +311,7 @@ console.log( `Day windows: three sets from three tables, each its own (${ Object
 // has every number changed. Guarantees, each a failure:
 // - Each response holds its own table's numbers, and the plants' speed by the wind (`plantSpeedOf`)
 //   follows its own table.
-// - Making the others leaves the island's as it was.
+// - Making the others leaves the test look's as it was.
 // - A wind made on a response (`Wind`, `createWindUniforms`) sets the plants' speed from that
 //   response at every wind, and the previous frame's uniforms hold the same response.
 
@@ -344,10 +344,10 @@ function tableSpeed( table, u ) {
 	return Math.max( 0, k[ i - 1 ][ 1 ] + ( k[ i ][ 1 ] - k[ i - 1 ][ 1 ] ) * ( u - k[ i - 1 ][ 0 ] ) / ( k[ i ][ 0 ] - k[ i - 1 ][ 0 ] ) );
 
 }
-const windLooks = { island: ISLAND_LOOK.wind, neutral: NEUTRAL_LOOK.wind, changed: changedWind( ISLAND_LOOK ) };
-const islandResponse = windResponse( windLooks.island );
-const islandWindBefore = responseReadings( islandResponse );
-const responses = { island: islandResponse, neutral: windResponse( windLooks.neutral ), changed: windResponse( windLooks.changed ) };
+const windLooks = { test: TEST_LOOK.wind, neutral: NEUTRAL_LOOK.wind, changed: changedWind( TEST_LOOK ) };
+const testResponse = windResponse( windLooks.test );
+const testWindBefore = responseReadings( testResponse );
+const responses = { test: testResponse, neutral: windResponse( windLooks.neutral ), changed: windResponse( windLooks.changed ) };
 for ( const [ name, r ] of Object.entries( responses ) ) {
 
 	const table = windLooks[ name ], read = responseReadings( r );
@@ -360,10 +360,10 @@ for ( const [ name, r ] of Object.entries( responses ) ) {
 	for ( const u of [ 0.5, 3.8, 7, 11, 15 ] ) assert.equal( new Wind( createWindUniforms( r ), { speed: u } ).uniforms.plantSpeed.value, plantSpeedOf( r, u ), `${ name } wind: the wind's plants' speed at ${ u } m/s` );
 
 }
-assert.deepEqual( responseReadings( islandResponse ), islandWindBefore, 'the island\'s wind moved' );
-for ( const k of Object.keys( islandWindBefore ) ) assert.notDeepEqual( responseReadings( responses.changed )[ k ], islandWindBefore[ k ], `changed wind: ${ k } reads as the island's` );
+assert.deepEqual( responseReadings( testResponse ), testWindBefore, 'the test look\'s wind moved' );
+for ( const k of Object.keys( testWindBefore ) ) assert.notDeepEqual( responseReadings( responses.changed )[ k ], testWindBefore[ k ], `changed wind: ${ k } reads as the test look's` );
 
-console.log( `Wind: three responses from three tables, each its own (${ WIND_SPEEDS.length } plants' speeds each), the island's unmoved by the others, the wind and its previous frame on their own response: passed.` );
+console.log( `Wind: three responses from three tables, each its own (${ WIND_SPEEDS.length } plants' speeds each), the test look's unmoved by the others, the wind and its previous frame on their own response: passed.` );
 
 // ---- the ambient light's look
 //
@@ -378,10 +378,10 @@ console.log( `Wind: three responses from three tables, each its own (${ WIND_SPE
 //   below the first, the key's own elevation well above the last, and none at all from the neutral
 //   set (every elevation shading as itself: its single row's slopes and its corner of no width
 //   divide by nothing).
-// - Making the others leaves the island's as it was: the grade over a grid of elevations, skies and
+// - Making the others leaves the test look's as it was: the grade over a grid of elevations, skies and
 //   both sides, and the lift over a grid of elevations, are the same numbers bit for bit before and
 //   after.
-// - The changed copy differs from the island's in every parameter and every gain, and in the lift.
+// - The changed copy differs from the test look's in every parameter and every gain, and in the lift.
 // - The lifted key (packages/render/lighting/KeyLift.ts) follows the lift it is given: its height
 //   and its direction's elevation for a sun key are the lift's shading elevation, the key's own
 //   under the neutral set.
@@ -449,32 +449,32 @@ function ownAmbient( tables, lift, table, name ) {
 
 }
 
-const ambientLooks = { island: ISLAND_LOOK.ambient, neutral: NEUTRAL_LOOK.ambient, changed: changedAmbient( ISLAND_LOOK ) };
+const ambientLooks = { test: TEST_LOOK.ambient, neutral: NEUTRAL_LOOK.ambient, changed: changedAmbient( TEST_LOOK ) };
 const makeAmbient = ( table ) => ( { tables: createAmbientTables( table ), lift: createKeyLift( table.keyLift ) } );
-const islandAmbient = makeAmbient( ambientLooks.island );
-const islandAmbientBefore = ambientReadings( islandAmbient.tables, islandAmbient.lift );
-const ambients = { island: islandAmbient, neutral: makeAmbient( ambientLooks.neutral ), changed: makeAmbient( ambientLooks.changed ) };
+const testAmbient = makeAmbient( ambientLooks.test );
+const testAmbientBefore = ambientReadings( testAmbient.tables, testAmbient.lift );
+const ambients = { test: testAmbient, neutral: makeAmbient( ambientLooks.neutral ), changed: makeAmbient( ambientLooks.changed ) };
 for ( const [ name, { tables, lift } ] of Object.entries( ambients ) ) ownAmbient( tables, lift, ambientLooks[ name ], name );
-ambientReadings( islandAmbient.tables, islandAmbient.lift ).forEach( ( v, i ) => assert.ok( Object.is( v, islandAmbientBefore[ i ] ), `the island's ambient reading ${ i } moved: ${ islandAmbientBefore[ i ] } -> ${ v }` ) );
+ambientReadings( testAmbient.tables, testAmbient.lift ).forEach( ( v, i ) => assert.ok( Object.is( v, testAmbientBefore[ i ] ), `the test look's ambient reading ${ i } moved: ${ testAmbientBefore[ i ] } -> ${ v }` ) );
 for ( const e of LIFT_ELEVATIONS ) assert.equal( ambients.neutral.lift( e ), e, `neutral lift: at ${ e }` );
 {
 
-	const params = { ...DEFAULT_AMBIENT_SETTINGS }, island = { ...DEFAULT_AMBIENT_SETTINGS };
+	const params = { ...DEFAULT_AMBIENT_SETTINGS }, test = { ...DEFAULT_AMBIENT_SETTINGS };
 	for ( const k of AMBIENT_SETTINGS ) {
 
 		const moved = ELEVATIONS.some( ( e ) => AMBIENT_SKIES.some( ( sky ) => {
 
 			ambients.changed.tables.evaluate( e, sky, params );
-			islandAmbient.tables.evaluate( e, sky, island );
-			return params[ k ] !== island[ k ];
+			testAmbient.tables.evaluate( e, sky, test );
+			return params[ k ] !== test[ k ];
 
 		} ) );
-		assert.ok( moved, `changed ambient: ${ k } reads as the island's` );
+		assert.ok( moved, `changed ambient: ${ k } reads as the test look's` );
 
 	}
-	for ( const g of [ 'sunBounceGain', 'overcastLand' ] ) assert.notEqual( ambients.changed.tables[ g ](), islandAmbient.tables[ g ](), `changed ambient: ${ g } reads as the island's` );
-	assert.notEqual( ambients.changed.tables.overcastMoonLand, islandAmbient.tables.overcastMoonLand, 'changed ambient: overcastMoonLand reads as the island\'s' );
-	assert.ok( LIFT_ELEVATIONS.some( ( e ) => ambients.changed.lift( e ) !== islandAmbient.lift( e ) ), 'changed lift reads as the island\'s' );
+	for ( const g of [ 'sunBounceGain', 'overcastLand' ] ) assert.notEqual( ambients.changed.tables[ g ](), testAmbient.tables[ g ](), `changed ambient: ${ g } reads as the test look's` );
+	assert.notEqual( ambients.changed.tables.overcastMoonLand, testAmbient.tables.overcastMoonLand, 'changed ambient: overcastMoonLand reads as the test look\'s' );
+	assert.ok( LIFT_ELEVATIONS.some( ( e ) => ambients.changed.lift( e ) !== testAmbient.lift( e ) ), 'changed lift reads as the test look\'s' );
 
 }
 let liftedKeys = 0;
@@ -489,13 +489,13 @@ for ( const [ name, { lift } ] of Object.entries( ambients ) ) for ( const e of 
 	liftedKeys ++;
 
 }
-assert.ok( [ 0.5, 3, 5.5 ].every( ( e ) => islandAmbient.lift( e ) !== e ), 'the island\'s lift lifts a low sun' );
+assert.ok( [ 0.5, 3, 5.5 ].every( ( e ) => testAmbient.lift( e ) !== e ), 'the test look\'s lift lifts a low sun' );
 
-console.log( `Ambient light: three sets from three tables, each its own (${ islandAmbientBefore.length } readings), the island's unmoved by the others, the changed copy off the island's in every parameter, gain and the lift, the neutral set lifting nothing, the lifted key on its own lift (${ liftedKeys } keys): passed.` );
+console.log( `Ambient light: three sets from three tables, each its own (${ testAmbientBefore.length } readings), the test look's unmoved by the others, the changed copy off the test look's in every parameter, gain and the lift, the neutral set lifting nothing, the lifted key on its own lift (${ liftedKeys } keys): passed.` );
 
-// the island's sky tables, made here for the haze's key, which reads their clouds' base
-const islandSkyWritten = structuredClone( ISLAND_LOOK.sky );
-const islandSkyTables = createSkyTables( ISLAND_LOOK.sky );
+// the test look's sky tables, made here for the haze's key, which reads their clouds' base
+const testSkyWritten = structuredClone( TEST_LOOK.sky );
+const testSkyTables = createSkyTables( TEST_LOOK.sky );
 
 // ---- the haze's look
 //
@@ -514,9 +514,9 @@ const islandSkyTables = createSkyTables( ISLAND_LOOK.sky );
 //   sky's scales; under a cloudy sky alone, at each clouded setting row's, that row's key with the
 //   cloudy sky's scales; with the day's fog off it holds the table's fog layer where a key holds none; with
 //   the sea fog on, the table's sea fog.
-// - Making the others leaves the island's as it was: the haze's key over a grid of elevations,
+// - Making the others leaves the test look's as it was: the haze's key over a grid of elevations,
 //   sides, skies, winds, rains and fog switches is the same numbers bit for bit before and after.
-// - The changed copy differs from the island's somewhere in every field of the key the look gives
+// - The changed copy differs from the test look's somewhere in every field of the key the look gives
 //   (all but the deck's two shares, which are the weather's), and the neutral set somewhere.
 
 function changedHaze( look ) {
@@ -569,9 +569,9 @@ function ownHaze( tables, table, name ) {
 
 }
 
-const HAZE_WINDOWS = createDayWindows( ISLAND_LOOK.day );
+const HAZE_WINDOWS = createDayWindows( TEST_LOOK.day );
 const CLEAR = [ 1, 0, 0, 0 ];
-const keyAt = ( tables, elevation, rising, sky = CLEAR, wind = 0, rain = 0, dayFog = 1, seaFog = 0, fogWeather = 0, skyTables = islandSkyTables ) =>
+const keyAt = ( tables, elevation, rising, sky = CLEAR, wind = 0, rain = 0, dayFog = 1, seaFog = 0, fogWeather = 0, skyTables = testSkyTables ) =>
 	hazeKeyAt( tables, HAZE_WINDOWS, skyTables, elevation, rising, sky, wind, rain, dayFog, seaFog, fogWeather, {} );
 const nearHaze = ( actual, expected, what ) => near( actual, expected, what, 1e-12 * Math.max( 1, Math.abs( expected ) ) );
 
@@ -594,7 +594,7 @@ function hazeKeyReadsOwn( tables, name ) {
 			desaturate: 1 - ( 1 - k.desaturate ) * tables.keep[ 0 ], gain: tables.gain[ 0 ], mist: k.mist,
 			sunRayleigh: 1 - ( 1 - k.sunRayleigh ) * ( 1 - tables.sunRayleigh[ 0 ] ), rayleighWeight: k.rayleighWeight, mieWeight: k.mieWeight, skyDepth: k.skyDepth, groundLight: k.groundLight,
 			aerosolShare: shape.aerosolShare * scale.aerosolScale, aerosolHeight: shape.aerosolHeight * scale.aerosolHeight,
-			aerosolTop: tables.decked[ 0 ] ? cloudBase( islandSkyTables, 0 ) : Infinity,
+			aerosolTop: tables.decked[ 0 ] ? cloudBase( testSkyTables, 0 ) : Infinity,
 			top: shape.top * scale.topScale * ( 1 - fog.fogLayer ) + fog.fogTop * fog.fogLayer,
 			width: shape.width * scale.widthScale * ( 1 - fog.fogLayer ) + fog.fogWidth * fog.fogLayer,
 			fogLayer: fog.fogLayer, droplet: fog.fogLayer, neutral: fog.neutral, scatter: fog.scatter, fogTop: fog.fogTop, fogWidth: fog.fogWidth, visibility: fog.visibility,
@@ -631,7 +631,7 @@ function hazeKeyReadsOwn( tables, name ) {
 const HAZE_ELEVATIONS = [];
 for ( let e = - 20; e <= 70; e += 0.5 ) HAZE_ELEVATIONS.push( e );
 const HAZE_SKIES = [ ...ONE_SKY, [ 0.4, 0.1, 0.3, 0.2 ], [ 0.5, 0.5, 0, 0 ] ];
-const HAZE_FIELDS = Object.keys( ISLAND_LOOK.haze.keys.day ).filter( ( f ) => f !== 'deck' && f !== 'overcastDeck' );
+const HAZE_FIELDS = Object.keys( TEST_LOOK.haze.keys.day ).filter( ( f ) => f !== 'deck' && f !== 'overcastDeck' );
 function hazeReadings( tables ) {
 
 	const out = Object.fromEntries( HAZE_FIELDS.map( ( f ) => [ f, [] ] ) );
@@ -646,11 +646,11 @@ function hazeReadings( tables ) {
 
 }
 
-const hazeLooks = { island: ISLAND_LOOK.haze, neutral: NEUTRAL_LOOK.haze, changed: changedHaze( ISLAND_LOOK ) };
-const islandHazeWritten = structuredClone( ISLAND_LOOK.haze );
-const islandHaze = createHazeTables( hazeLooks.island );
-const islandHazeBefore = hazeReadings( islandHaze );
-const hazes = { island: islandHaze, neutral: createHazeTables( hazeLooks.neutral ), changed: createHazeTables( hazeLooks.changed ) };
+const hazeLooks = { test: TEST_LOOK.haze, neutral: NEUTRAL_LOOK.haze, changed: changedHaze( TEST_LOOK ) };
+const testHazeWritten = structuredClone( TEST_LOOK.haze );
+const testHaze = createHazeTables( hazeLooks.test );
+const testHazeBefore = hazeReadings( testHaze );
+const hazes = { test: testHaze, neutral: createHazeTables( hazeLooks.neutral ), changed: createHazeTables( hazeLooks.changed ) };
 let hazeRows = 0;
 for ( const [ name, tables ] of Object.entries( hazes ) ) {
 
@@ -658,24 +658,24 @@ for ( const [ name, tables ] of Object.entries( hazes ) ) {
 	hazeRows += hazeKeyReadsOwn( tables, name );
 
 }
-assert.deepEqual( ISLAND_LOOK.haze, islandHazeWritten, 'the island\'s haze table moved' );
-const islandHazeAfter = hazeReadings( islandHaze );
+assert.deepEqual( TEST_LOOK.haze, testHazeWritten, 'the test look\'s haze table moved' );
+const testHazeAfter = hazeReadings( testHaze );
 let hazeNumbers = 0;
-for ( const f of HAZE_FIELDS ) islandHazeAfter[ f ].forEach( ( v, i ) => {
+for ( const f of HAZE_FIELDS ) testHazeAfter[ f ].forEach( ( v, i ) => {
 
-	assert.ok( Object.is( v, islandHazeBefore[ f ][ i ] ), `the island's haze ${ f } reading ${ i } moved: ${ islandHazeBefore[ f ][ i ] } -> ${ v }` );
+	assert.ok( Object.is( v, testHazeBefore[ f ][ i ] ), `the test look's haze ${ f } reading ${ i } moved: ${ testHazeBefore[ f ][ i ] } -> ${ v }` );
 	hazeNumbers ++;
 
 } );
 {
 
 	const changed = hazeReadings( hazes.changed ), neutral = hazeReadings( hazes.neutral );
-	for ( const f of HAZE_FIELDS ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, islandHazeBefore[ f ][ i ] ) ), `changed haze: ${ f } reads as the island's` );
-	assert.ok( HAZE_FIELDS.some( ( f ) => neutral[ f ].some( ( v, i ) => ! Object.is( v, islandHazeBefore[ f ][ i ] ) ) ), 'neutral haze: reads as the island\'s' );
+	for ( const f of HAZE_FIELDS ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, testHazeBefore[ f ][ i ] ) ), `changed haze: ${ f } reads as the test look's` );
+	assert.ok( HAZE_FIELDS.some( ( f ) => neutral[ f ].some( ( v, i ) => ! Object.is( v, testHazeBefore[ f ][ i ] ) ) ), 'neutral haze: reads as the test look\'s' );
 
 }
 
-console.log( `Haze: three sets from three tables, each its own, the haze's key on its own tables (${ hazeRows } rows), the island's unmoved by the others (${ hazeNumbers } readings), the changed copy off the island's in every field the look gives: passed.` );
+console.log( `Haze: three sets from three tables, each its own, the haze's key on its own tables (${ hazeRows } rows), the test look's unmoved by the others (${ hazeNumbers } readings), the changed copy off the test look's in every field the look gives: passed.` );
 
 // ---- the display's look
 //
@@ -687,9 +687,9 @@ console.log( `Haze: three sets from three tables, each its own, the haze's key o
 //   weather (the shadow contrast, the desaturation, the white balance, the bloom: DayKeys.ts
 //   `keyed`) read at every key's elevation on both sides, under a full cloud at every clouded key
 //   and at full night is that key's, the clouded day's and the night's values.
-// - Making the others leaves the island's as it was: its table, and every keyed table over a grid of
+// - Making the others leaves the test look's as it was: its table, and every keyed table over a grid of
 //   elevations, nights, clouds and both sides and every other field, the same numbers bit for bit.
-// - The changed copy differs from the island's in every field, and the neutral set somewhere.
+// - The changed copy differs from the test look's in every field, and the neutral set somewhere.
 
 const DISPLAY_KEYED = [ 'shadowContrast', 'desaturation', 'whiteBalance', 'bloom' ];
 const DISPLAY_PLAIN = [ 'coolShare', 'highlightGrey', 'strengths', 'vignette', 'whiteOvercast', 'toneCurve', 'bloomStart', 'purkinje' ];
@@ -786,31 +786,31 @@ function ownDisplay( t, table, name ) {
 
 }
 
-const displayLooks = { island: ISLAND_LOOK.display, neutral: NEUTRAL_LOOK.display, changed: changedDisplay( ISLAND_LOOK ) };
-const islandDisplayWritten = structuredClone( ISLAND_LOOK.display );
-const islandDisplay = createDisplayTables( displayLooks.island );
-const islandDisplayBefore = displayReadings( islandDisplay );
-const displays = { island: islandDisplay, neutral: createDisplayTables( displayLooks.neutral ), changed: createDisplayTables( displayLooks.changed ) };
+const displayLooks = { test: TEST_LOOK.display, neutral: NEUTRAL_LOOK.display, changed: changedDisplay( TEST_LOOK ) };
+const testDisplayWritten = structuredClone( TEST_LOOK.display );
+const testDisplay = createDisplayTables( displayLooks.test );
+const testDisplayBefore = displayReadings( testDisplay );
+const displays = { test: testDisplay, neutral: createDisplayTables( displayLooks.neutral ), changed: createDisplayTables( displayLooks.changed ) };
 let displayReads = 0;
 for ( const [ name, t ] of Object.entries( displays ) ) displayReads += ownDisplay( t, displayLooks[ name ], name );
-assert.deepEqual( ISLAND_LOOK.display, islandDisplayWritten, 'the island\'s display table moved' );
-const islandDisplayAfter = displayReadings( islandDisplay );
+assert.deepEqual( TEST_LOOK.display, testDisplayWritten, 'the test look\'s display table moved' );
+const testDisplayAfter = displayReadings( testDisplay );
 let displayNumbers = 0;
-for ( const f of DISPLAY_FIELDS ) islandDisplayAfter[ f ].forEach( ( v, i ) => {
+for ( const f of DISPLAY_FIELDS ) testDisplayAfter[ f ].forEach( ( v, i ) => {
 
-	assert.ok( Object.is( v, islandDisplayBefore[ f ][ i ] ), `the island's display ${ f } reading ${ i } moved: ${ islandDisplayBefore[ f ][ i ] } -> ${ v }` );
+	assert.ok( Object.is( v, testDisplayBefore[ f ][ i ] ), `the test look's display ${ f } reading ${ i } moved: ${ testDisplayBefore[ f ][ i ] } -> ${ v }` );
 	displayNumbers ++;
 
 } );
 {
 
 	const changed = displayReadings( displays.changed ), neutral = displayReadings( displays.neutral );
-	for ( const f of DISPLAY_FIELDS ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, islandDisplayBefore[ f ][ i ] ) ), `changed display: ${ f } reads as the island's` );
-	assert.ok( DISPLAY_FIELDS.some( ( f ) => neutral[ f ].length !== islandDisplayBefore[ f ].length || neutral[ f ].some( ( v, i ) => ! Object.is( v, islandDisplayBefore[ f ][ i ] ) ) ), 'neutral display: reads as the island\'s' );
+	for ( const f of DISPLAY_FIELDS ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, testDisplayBefore[ f ][ i ] ) ), `changed display: ${ f } reads as the test look's` );
+	assert.ok( DISPLAY_FIELDS.some( ( f ) => neutral[ f ].length !== testDisplayBefore[ f ].length || neutral[ f ].some( ( v, i ) => ! Object.is( v, testDisplayBefore[ f ][ i ] ) ) ), 'neutral display: reads as the test look\'s' );
 
 }
 
-console.log( `Display: three sets from three tables, each its own (${ displayReads } readings of a table), the island's unmoved by the others (${ displayNumbers } readings), the changed copy off the island's in every field: passed.` );
+console.log( `Display: three sets from three tables, each its own (${ displayReads } readings of a table), the test look's unmoved by the others (${ displayNumbers } readings), the changed copy off the test look's in every field: passed.` );
 
 // ---- the sky's look
 //
@@ -819,7 +819,7 @@ console.log( `Display: three sets from three tables, each its own (${ displayRea
 // shell written out where a row stands in the cloud model's own. Guarantees, each a failure:
 // - Each set holds its own table's numbers: every field as the table wrote it (a tint at unit
 //   luminance), and each function that reads them at every row of the table that row's numbers: the
-//   light lent to the island (`landSky`) at every setting row, every clouded row under a full
+//   light lent to the test (`landSky`) at every setting row, every clouded row under a full
 //   cloud and every rising row, under no cloud and a full one; the low key's rows;
 //   the sky's light, the clear day's gain and the cirrus colours (DayKeys.ts `keyed`) at every key
 //   on both sides, under a full cloud at every clouded key and at full night; the clouds' rows and
@@ -827,12 +827,12 @@ console.log( `Display: three sets from three tables, each its own (${ displayRea
 //   range (`storeNight`) under each sky alone and with no blend; the sea's knee, the key under cloud
 //   and the key's hue's numbers, and the key's hue (`keyHue`) and the moon's (`moonHue`) worked out
 //   from the table.
-// - Making the others leaves the island's as it was: every reading over a grid of elevations, sides,
+// - Making the others leaves the test look's as it was: every reading over a grid of elevations, sides,
 //   clouds, nights, skies and transmittances, and every field, the same numbers bit for bit.
-// - The changed copy differs from the island's in every field the look gives (all but the shadow's
+// - The changed copy differs from the test look's in every field the look gives (all but the shadow's
 //   share, the weather's), and the neutral set somewhere.
 // - The haze's key reads the sky's tables it is given (weather/HazeKeys.ts `hazeKeyAt`): under each
-//   decked sky alone its aerosol ends at that set's cloud base, the changed set's off the island's.
+//   decked sky alone its aerosol ends at that set's cloud base, the changed set's off the test look's.
 // The sky's state for a frame and its bakes (sky/SkyTrack.ts `trackSky`, sky/SkyBake.ts), which
 // read the tables the sky holds (sky/Sky.ts `look`), are not run: they need a renderer and the
 // sky's nodes; the sky stage hands the sky its tables (RenderStages.ts `createSky`).
@@ -962,7 +962,7 @@ function ownSky( t, table, name ) {
 
 	}
 	assert.deepEqual( t.landSky, table.landSky, `${ name } sky: landSky` );
-	// the light lent to the island; a rising row under a full cloud has the clouded setting side's
+	// the light lent to the land; a rising row under a full cloud has the clouded setting side's
 	// gain
 	const tint = new THREE.Vector4(), clouded = new THREE.Vector4();
 	for ( const [ side, rising, cloud ] of [ [ 'setting', false, 0 ], [ 'clouded', false, 1 ], [ 'rising', true, 0 ], [ 'rising', true, 1 ] ] ) table.landSky[ side ].forEach( ( row, i ) => {
@@ -1047,17 +1047,17 @@ function ownSky( t, table, name ) {
 
 }
 
-const islandSkyBefore = skyReadings( islandSkyTables );
-const skyLooks = { island: ISLAND_LOOK.sky, neutral: NEUTRAL_LOOK.sky, changed: changedSky( ISLAND_LOOK ) };
-const skies = { island: islandSkyTables, neutral: createSkyTables( skyLooks.neutral ), changed: createSkyTables( skyLooks.changed ) };
+const testSkyBefore = skyReadings( testSkyTables );
+const skyLooks = { test: TEST_LOOK.sky, neutral: NEUTRAL_LOOK.sky, changed: changedSky( TEST_LOOK ) };
+const skies = { test: testSkyTables, neutral: createSkyTables( skyLooks.neutral ), changed: createSkyTables( skyLooks.changed ) };
 let skyReads = 0;
 for ( const [ name, t ] of Object.entries( skies ) ) skyReads += ownSky( t, skyLooks[ name ], name );
-assert.deepEqual( ISLAND_LOOK.sky, islandSkyWritten, 'the island\'s sky table moved' );
-const islandSkyAfter = skyReadings( islandSkyTables );
+assert.deepEqual( TEST_LOOK.sky, testSkyWritten, 'the test look\'s sky table moved' );
+const testSkyAfter = skyReadings( testSkyTables );
 let skyNumbers = 0;
-for ( const f of SKY_FIELDS ) islandSkyAfter[ f ].forEach( ( v, i ) => {
+for ( const f of SKY_FIELDS ) testSkyAfter[ f ].forEach( ( v, i ) => {
 
-	assert.ok( Object.is( v, islandSkyBefore[ f ][ i ] ), `the island's sky ${ f } reading ${ i } moved: ${ islandSkyBefore[ f ][ i ] } -> ${ v }` );
+	assert.ok( Object.is( v, testSkyBefore[ f ][ i ] ), `the test look's sky ${ f } reading ${ i } moved: ${ testSkyBefore[ f ][ i ] } -> ${ v }` );
 	skyNumbers ++;
 
 } );
@@ -1065,28 +1065,28 @@ for ( const f of SKY_FIELDS ) islandSkyAfter[ f ].forEach( ( v, i ) => {
 
 	// the clouds' shadow's share is the weather's, the same in every set
 	const changed = skyReadings( skies.changed ), neutral = skyReadings( skies.neutral );
-	for ( const f of SKY_FIELDS ) if ( f !== 'shadowDensity' ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, islandSkyBefore[ f ][ i ] ) ), `changed sky: ${ f } reads as the island's` );
-	assert.ok( SKY_FIELDS.some( ( f ) => neutral[ f ].length !== islandSkyBefore[ f ].length || neutral[ f ].some( ( v, i ) => ! Object.is( v, islandSkyBefore[ f ][ i ] ) ) ), 'neutral sky: reads as the island\'s' );
+	for ( const f of SKY_FIELDS ) if ( f !== 'shadowDensity' ) assert.ok( changed[ f ].some( ( v, i ) => ! Object.is( v, testSkyBefore[ f ][ i ] ) ), `changed sky: ${ f } reads as the test look's` );
+	assert.ok( SKY_FIELDS.some( ( f ) => neutral[ f ].length !== testSkyBefore[ f ].length || neutral[ f ].some( ( v, i ) => ! Object.is( v, testSkyBefore[ f ][ i ] ) ) ), 'neutral sky: reads as the test look\'s' );
 
 }
 let skyHaze = 0;
-islandHaze.decked.forEach( ( decked, s ) => {
+testHaze.decked.forEach( ( decked, s ) => {
 
 	if ( ! decked ) return;
 	const mix = ONE_SKY[ s ];
 	for ( const [ name, t ] of Object.entries( skies ) ) {
 
 		// one over its inverse: equal to the last bits
-		near( keyAt( islandHaze, 30, false, mix, 0, 0, 1, 0, 0, t ).aerosolTop, cloudBase( t, s ), `${ name } sky: the haze's aerosol top under ${ MIX_SKIES[ s ] }`, 1e-12 * cloudBase( t, s ) );
+		near( keyAt( testHaze, 30, false, mix, 0, 0, 1, 0, 0, t ).aerosolTop, cloudBase( t, s ), `${ name } sky: the haze's aerosol top under ${ MIX_SKIES[ s ] }`, 1e-12 * cloudBase( t, s ) );
 		skyHaze ++;
 
 	}
-	assert.notEqual( keyAt( islandHaze, 30, false, mix, 0, 0, 1, 0, 0, skies.changed ).aerosolTop, keyAt( islandHaze, 30, false, mix ).aerosolTop, `changed sky: the haze's aerosol top under ${ MIX_SKIES[ s ] }` );
+	assert.notEqual( keyAt( testHaze, 30, false, mix, 0, 0, 1, 0, 0, skies.changed ).aerosolTop, keyAt( testHaze, 30, false, mix ).aerosolTop, `changed sky: the haze's aerosol top under ${ MIX_SKIES[ s ] }` );
 
 } );
-assert.ok( skyHaze > 0, 'no decked sky in the island\'s haze' );
+assert.ok( skyHaze > 0, 'no decked sky in the test look\'s haze' );
 
-console.log( `Sky: three sets from three tables, each its own (${ skyReads } readings of a table), the island's unmoved by the others (${ skyNumbers } readings), the changed copy off the island's in every field the look gives, the haze's aerosol top on its own sky's cloud base (${ skyHaze } readings): passed.` );
+console.log( `Sky: three sets from three tables, each its own (${ skyReads } readings of a table), the test look's unmoved by the others (${ skyNumbers } readings), the changed copy off the test look's in every field the look gives, the haze's aerosol top on its own sky's cloud base (${ skyHaze } readings): passed.` );
 
 // ---- the systems that load through Vite's SSR loader
 //
@@ -1099,18 +1099,18 @@ console.log( `Sky: three sets from three tables, each its own (${ skyReads } rea
 // `createAmbientGrade`: the tables it holds and the grade it writes into the lighting models'
 // uniforms). The ambient light's relight (lighting/AmbientRelight.ts) is not made: it needs a
 // renderer and the probes' volume; it reads the controller's tables. Each system is made from the
-// island's look, the neutral one and a copy of the island's with every one of these numbers
+// test look's look, the neutral one and a copy of the test look's with every one of these numbers
 // changed, in that order. Guarantees, each a failure:
 // - Each reads its own table's numbers, equal to the table's and none from another.
-// - Making the others leaves the island's as it was.
+// - Making the others leaves the test look's as it was.
 // - The three differ wherever their tables do (the changed copy everywhere).
 //
 // The bloom (packages/render/post/PhysicalBloom.ts), made on the display's tables of the same three
 // looks over a stand-in graph: its uniforms start at its own table's `bloomStart`, not a tunable,
 // so read against the look's table itself; `update` writes its own tables' keys over a few frames
-// (tunables, shared by name here: read against the tables it holds, and for the island's, made
-// first, against the look's table at its last key); the island's readings are unmoved by the
-// others, and the others' starts differ from the island's. The frame's passes
+// (tunables, shared by name here: read against the tables it holds, and for the test look's, made
+// first, against the look's table at its last key); the test look's readings are unmoved by the
+// others, and the others' starts differ from the test look's. The frame's passes
 // (packages/render/post/Pipeline.ts), which read the rest of the display's tables, are not made:
 // they need a renderer.
 
@@ -1196,10 +1196,10 @@ try {
 		};
 
 	};
-	const looks = { island: ISLAND_LOOK, neutral: NEUTRAL_LOOK, changed: changedSystems( ISLAND_LOOK ) };
-	const islandMade = make( looks.island );
-	const islandBefore = systemReadings( islandMade );
-	const made = { island: islandMade, neutral: make( looks.neutral ), changed: make( looks.changed ) };
+	const looks = { test: TEST_LOOK, neutral: NEUTRAL_LOOK, changed: changedSystems( TEST_LOOK ) };
+	const testMade = make( looks.test );
+	const testBefore = systemReadings( testMade );
+	const made = { test: testMade, neutral: make( looks.neutral ), changed: make( looks.changed ) };
 	const read = Object.fromEntries( Object.entries( made ).map( ( [ name, m ] ) => [ name, systemReadings( m ) ] ) );
 	for ( const name of Object.keys( looks ) ) {
 
@@ -1208,15 +1208,15 @@ try {
 		for ( const [ k, v ] of Object.entries( want ) ) assert.equal( read[ name ][ k ], v, `${ name }: ${ k }` );
 
 	}
-	for ( const [ k, v ] of Object.entries( islandBefore ) ) assert.ok( Object.is( read.island[ k ], v ), `island ${ k } moved: ${ v } -> ${ read.island[ k ] }` );
-	for ( const k of Object.keys( islandBefore ) ) {
+	for ( const [ k, v ] of Object.entries( testBefore ) ) assert.ok( Object.is( read.test[ k ], v ), `test ${ k } moved: ${ v } -> ${ read.test[ k ] }` );
+	for ( const k of Object.keys( testBefore ) ) {
 
-		assert.notEqual( read.changed[ k ], read.island[ k ], `changed: ${ k } reads as the island's` );
-		const differs = tableReadings( looks.neutral )[ k ] !== tableReadings( looks.island )[ k ];
-		if ( differs ) assert.notEqual( read.neutral[ k ], read.island[ k ], `neutral: ${ k } reads as the island's` );
+		assert.notEqual( read.changed[ k ], read.test[ k ], `changed: ${ k } reads as the test look's` );
+		const differs = tableReadings( looks.neutral )[ k ] !== tableReadings( looks.test )[ k ];
+		if ( differs ) assert.notEqual( read.neutral[ k ], read.test[ k ], `neutral: ${ k } reads as the test look's` );
 
 	}
-	systems = Object.keys( islandBefore ).length;
+	systems = Object.keys( testBefore ).length;
 
 	// The ambient grade's controller holds the look's tables (the moon's part of the key's bounce
 	// from the rows at the moon's height). Its two gains are tunables, shared by name here, so they
@@ -1243,9 +1243,9 @@ try {
 
 	} );
 	const gradeTables = Object.fromEntries( Object.entries( looks ).map( ( [ name, look ] ) => [ name, ssrAmbientTables( look.ambient ) ] ) );
-	const islandGrade = createAmbientGrade( gradeTables.island );
-	const islandGradeBefore = gradeReadings( islandGrade );
-	const gradeMade = { island: islandGrade, neutral: createAmbientGrade( gradeTables.neutral ), changed: createAmbientGrade( gradeTables.changed ) };
+	const testGrade = createAmbientGrade( gradeTables.test );
+	const testGradeBefore = gradeReadings( testGrade );
+	const gradeMade = { test: testGrade, neutral: createAmbientGrade( gradeTables.neutral ), changed: createAmbientGrade( gradeTables.changed ) };
 	const gradeRead = {};
 	for ( const [ name, grade ] of Object.entries( gradeMade ) ) {
 
@@ -1254,9 +1254,9 @@ try {
 		assert.deepEqual( gradeRead[ name ], gradeWanted( gradeTables[ name ] ), `${ name } grade: the table and the uniforms it writes` );
 
 	}
-	assert.deepEqual( gradeReadings( islandGrade ), islandGradeBefore, 'the island\'s grade moved' );
-	assert.notDeepEqual( gradeRead.changed.map( ( r ) => r.table ), islandGradeBefore.map( ( r ) => r.table ), 'changed grade: reads as the island\'s' );
-	assert.notDeepEqual( gradeRead.neutral.map( ( r ) => r.table ), islandGradeBefore.map( ( r ) => r.table ), 'neutral grade: reads as the island\'s' );
+	assert.deepEqual( gradeReadings( testGrade ), testGradeBefore, 'the test look\'s grade moved' );
+	assert.notDeepEqual( gradeRead.changed.map( ( r ) => r.table ), testGradeBefore.map( ( r ) => r.table ), 'changed grade: reads as the test look\'s' );
+	assert.notDeepEqual( gradeRead.neutral.map( ( r ) => r.table ), testGradeBefore.map( ( r ) => r.table ), 'neutral grade: reads as the test look\'s' );
 	grades = GRADE_INPUTS.length;
 
 	const { createDisplayTables: ssrDisplayTables } = await load( 'packages/render/look/DisplayLook.ts' );
@@ -1273,7 +1273,7 @@ try {
 		return bloomNumbers( bloom );
 
 	} );
-	const bloomLooks = { island: ISLAND_LOOK.display, neutral: NEUTRAL_LOOK.display, changed: changedDisplay( ISLAND_LOOK ) };
+	const bloomLooks = { test: TEST_LOOK.display, neutral: NEUTRAL_LOOK.display, changed: changedDisplay( TEST_LOOK ) };
 	const makeBloom = ( tables ) => new PhysicalBloom( tables, graph, texture( new THREE.Texture() ), float( 1 ), () => float( 0 ) );
 	const bloomTables = {}, blooms = {};
 	for ( const [ name, table ] of Object.entries( bloomLooks ) ) {
@@ -1283,7 +1283,7 @@ try {
 		assert.deepEqual( BLOOM_NAMES.map( ( k ) => blooms[ name ].uniforms[ k ].value ), BLOOM_NAMES.map( ( k ) => table.bloomStart[ k ] ), `${ name } bloom: its start` );
 
 	}
-	const islandBloomBefore = bloomReadings( blooms.island );
+	const testBloomBefore = bloomReadings( blooms.test );
 	for ( const [ name, bloom ] of Object.entries( blooms ) ) {
 
 		const tables = bloomTables[ name ];
@@ -1292,18 +1292,18 @@ try {
 		assert.deepEqual( bloomNumbers( bloom ), bloomWanted( keyed( tables.bloom, 70, 0, {} ) ), `${ name } bloom: the high sun` );
 
 	}
-	const high = bloomLooks.island.bloom.day.at( - 1 );
-	blooms.island.update( high.at, 0, 0 );
-	bloomNumbers( blooms.island ).forEach( ( v, i ) => near( v, bloomWanted( high.values )[ i ], `island bloom: its last key's ${ i }` ) );
-	assert.deepEqual( bloomReadings( makeBloom( bloomTables.island ) ), islandBloomBefore, 'the island\'s bloom moved' );
-	assert.deepEqual( bloomReadings( blooms.island ), islandBloomBefore, 'the island\'s bloom moved' );
+	const high = bloomLooks.test.bloom.day.at( - 1 );
+	blooms.test.update( high.at, 0, 0 );
+	bloomNumbers( blooms.test ).forEach( ( v, i ) => near( v, bloomWanted( high.values )[ i ], `test bloom: its last key's ${ i }` ) );
+	assert.deepEqual( bloomReadings( makeBloom( bloomTables.test ) ), testBloomBefore, 'the test look\'s bloom moved' );
+	assert.deepEqual( bloomReadings( blooms.test ), testBloomBefore, 'the test look\'s bloom moved' );
 	const started = ( name ) => BLOOM_NAMES.map( ( k ) => makeBloom( bloomTables[ name ] ).uniforms[ k ].value );
-	started( 'island' ).forEach( ( v, i ) => {
+	started( 'test' ).forEach( ( v, i ) => {
 
-		assert.notEqual( started( 'changed' )[ i ], v, `changed bloom: its start's ${ BLOOM_NAMES[ i ] } reads as the island's` );
+		assert.notEqual( started( 'changed' )[ i ], v, `changed bloom: its start's ${ BLOOM_NAMES[ i ] } reads as the test look's` );
 
 	} );
-	assert.notDeepEqual( started( 'neutral' ), started( 'island' ), 'neutral bloom: its start reads as the island\'s' );
+	assert.notDeepEqual( started( 'neutral' ), started( 'test' ), 'neutral bloom: its start reads as the test look\'s' );
 	bloomCount = BLOOM_INPUTS.length;
 
 } finally {
@@ -1311,7 +1311,7 @@ try {
 	await server.close();
 
 }
-console.log( `Shared uniforms (the wind's look among them), local lights, sea detail and swell: three of each from three tables, each its own (${ systems } numbers), the island's unmoved by the others: passed.` );
-console.log( `Ambient grade: three controllers on three tables, each holding and writing its own (${ grades } frames), the island's unmoved by the others: passed.` );
-console.log( `Bloom: three on three display tables, each starting at its own and writing its own keys (${ bloomCount } frames), the island's unmoved by the others: passed.` );
+console.log( `Shared uniforms (the wind's look among them), local lights, sea detail and swell: three of each from three tables, each its own (${ systems } numbers), the test look's unmoved by the others: passed.` );
+console.log( `Ambient grade: three controllers on three tables, each holding and writing its own (${ grades } frames), the test look's unmoved by the others: passed.` );
+console.log( `Bloom: three on three display tables, each starting at its own and writing its own keys (${ bloomCount } frames), the test look's unmoved by the others: passed.` );
 console.log( `verify-look-params: ${ assertions() } assertions passed` );

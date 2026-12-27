@@ -13,7 +13,7 @@ The rules an agent or a contributor follows, loaded as the work reaches their fo
 - [AGENTS.md](../AGENTS.md): the index and the rules every change follows.
 - [The render pipeline's rules](../packages/render/AGENTS.md): the shader and pass rules of
   `packages/render/` alone, and its checks run by hand.
-- [The island's rules](../packages/island/AGENTS.md): content told in numbers.
+- [The content's rules](../game/content/AGENTS.md): content told in numbers.
 - [The tools' rules](../tools/AGENTS.md): what a new tool in `tools/` does first.
 - [Joining in](../.github/CONTRIBUTING.md): where to report, ask and chat, and how to send a change.
 
