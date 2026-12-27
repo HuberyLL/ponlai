@@ -1,5 +1,5 @@
 // pick.wgsl: where a picture has only just come into sight, one look at a tile is too few: it says which tiles get more in this frame, and
-// which get none, since what stands before the sky covers them.
+// which get none, since what stands before the sky covers them. Those seen through gaps between leaves take turns.
 //!use common.wgsl
 //!use sea.wgsl
 //!use sight.wgsl
@@ -10,10 +10,11 @@
 @group( 0 ) @binding( 59 ) var<storage, read_write> shots: array<vec4u>;			// glance.wgsl
 struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// m, under which there is no cloud; what a depth of 1 stands for, m; so many squares round a tile have to be covered too; and no farther than so many m
 @group( 0 ) @binding( 78 ) var<uniform> C: Covers;
-@group( 0 ) @binding( 79 ) var<storage, read> covers: array<f32>;					// covers.wgsl
+@group( 0 ) @binding( 79 ) var<storage, read> covers: array<vec2f>;					// covers.wgsl
 override COVERED: bool = false;														// whether anything stands before the sky
 
 const KNOWN = 1.2;
+const GAPS = vec2f( 0.6, 0.25 );														// where less than so much round a tile is open sky it is looked at in every second frame, or in every fourth
 
 // Whether something stands before the sky all over a tile and round it, and no cloud before that: none hangs so low.
 fn hidden( tile: vec2u ) -> bool {
@@ -24,7 +25,7 @@ fn hidden( tile: vec2u ) -> bool {
 
 		let q = mid + vec2i( i, j );
 		if ( any( q < vec2i( 0 ) ) || any( q >= n ) ) { continue; }
-		let depth = covers[ u32( q.y * n.x + q.x ) ];
+		let depth = covers[ u32( q.y * n.x + q.x ) ].x;
 		if ( depth <= 0.0 ) { return false; }
 		// ( by its upper edge )
 		let far = C.near / depth;
@@ -34,6 +35,17 @@ fn hidden( tile: vec2u ) -> bool {
 
 	} }
 	return true;
+
+}
+
+// In every how many frames a tile is looked at, by how much of what lies round it is open sky.
+fn turns_of( tile: vec2u ) -> u32 {
+
+	let n = vec2i( ( E.size + 7u ) / 8u );
+	let mid = vec2i( tile / 2u );
+	var open = 0.0;
+	for ( var k = 0; k < 9; k ++ ) { let q = clamp( mid + vec2i( k % 3, k / 3 ) - 1, vec2i( 0 ), n - 1 ); open += covers[ u32( q.y * n.x + q.x ) ].y / 9.0; }
+	return select( select( 1u, 2u, open < GAPS.x ), 4u, open < GAPS.y );
 
 }
 
@@ -64,7 +76,16 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 
 	let i = g.y * E.tiles.x + g.x;
 	crowded[ i ] = 0u;
-	if ( known >= KNOWN ) { return; }
+	// ( and one of those needs to know no more than it comes to in that way )
+	let turns = select( 1u, turns_of( g.xy ), COVERED );
+	if ( known >= KNOWN / f32( turns ) ) {
+
+		// ( of the sixteen places that its looks go through those whose first bits are as the next: they lie in all quarters of it )
+		let i = place_of( g.xy, 0u, E.frame );
+		if ( ( ( i ^ ( i >> 2u ) ) & ( turns - 1u ) ) != 0u ) { shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame ); }
+		return;
+
+	}
 	let n = atomicAdd( &rays[ 1 ], FEW - 1u );
 	if ( n + FEW - 1u > E.most ) { return; }
 	crowded[ i ] = 1u;

@@ -59,7 +59,7 @@ interface Sized {
 	shots: GpuBuffer;
 	rays: GpuBuffer;
 	crowded: GpuBuffer;
-	/** how deep what stands before the sky lies in every square of eight by eight */
+	/** how deep what stands before the sky lies in every square of eight by eight, and how much of that is open */
 	covers: GpuBuffer;
 	/** how much more the looks of every tile found than the picture had, and what of that is added to it */
 	news: GpuBuffer;
@@ -112,7 +112,7 @@ export class Sight {
 				shots: kit.buffer( 'clouds, looks', all * FEW * 16 ),
 				rays: kit.buffer( 'clouds, where to look', ( 2 + most ) * 4 ),
 				crowded: kit.buffer( 'clouds, where to look more', all * 4 ),
-				covers: kit.buffer( 'clouds, how deep it lies before them', columns[ 0 ] * columns[ 1 ] * 4 ),
+				covers: kit.buffer( 'clouds, how deep it lies before them', columns[ 0 ] * columns[ 1 ] * 8 ),
 				news: kit.buffer( 'clouds, what is new', all * 64 ),
 				shifts: [ 0, 1, 2 ].map( () => kit.texture( 'clouds, how that shifts it', 'rgba16float', tiles, TEXTURE.SAMPLED | TEXTURE.STORAGE ) ),
 				veils: [ 0, 1 ].map( () => kit.texture( 'clouds, shade in the air', 'rgba16float', [ ...columns, 2 * SLICES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) ),

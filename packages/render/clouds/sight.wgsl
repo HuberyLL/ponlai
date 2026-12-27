@@ -42,10 +42,11 @@ fn way_at( q: vec2f ) -> vec3f {
 }
 
 // Where a look falls in the picture, in texels: the n-th at a tile in a frame. Sixteen frames go through all of a tile's texels, any four in a row are far apart.
+fn place_of( tile: vec2u, n: u32, frame: u32 ) -> u32 { return ( frame + n + hash3( vec3u( tile, 5u ) ).x ) & 15u; }
+
 fn spot( tile: vec2u, n: u32, frame: u32 ) -> vec2f {
 
-	let own = hash3( vec3u( tile, 5u ) ).x;
-	let i = ( frame + n + own ) & 15u;
+	let i = place_of( tile, n, frame );
 	let b = vec4u( i, i >> 1u, i >> 2u, i >> 3u ) & vec4u( 1u );
 	let p = vec2u( 2u * ( b.x ^ b.y ) + ( b.z ^ b.w ), 2u * b.x + b.z );
 	return vec2f( tile * SIDE + p ) + unit3( vec3u( tile.x | ( n << 16u ), tile.y, frame ) ).xy;
