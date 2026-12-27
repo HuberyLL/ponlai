@@ -6,10 +6,9 @@ import { TONES } from '../Palette.ts';
 export const MALE_LION: Card = {
 	name: 'malelion', tall: 1.15,
 	body: {
-		// ( of the sculpted one what a male has of his own: the brow, the broad muzzle, the chin )
-		parts: { body: { lioness: 0.85, tiger: 0.15 }, head: { leo: 0.5, lioness: 0.5 }, brow: { leo: 0.6, lioness: 0.4 }, nose: { roarer: 0.6, leo: 0.2, lioness: 0.2 }, muzzle: { leo: 0.7, lioness: 0.3 }, eye: { leo: 0.5, lioness: 0.5 }, chin: { leo: 0.6, lioness: 0.4 }, skull: 'lioness', cheek: 'lioness', ear: 'lioness', tail: 'lioness' },
-		grow: { head: 1.16, front: 1.08, ear: 0.7, fore: 1.04, eye: 1.16, nose: 0.92, muzzle: 1.2, chin: 1.08 },
-		feet: 'lioness', paws: 1.16, neck: 32, nose: 14, eyes: { long: 1.16, open: 0.66, slant: 9 },
+		// ( of the sculpted heads what a male has of his own: the brow, the broad muzzle, the chin )
+		host: 'lioness', pull: { body: [ 'tiger', 0.15 ], head: [ 'leo', 0.5, { eye: 0.2, ear: 0, skull: 0.15 } ] },
+		grow: { head: 1.18, ear: 0.7, paws: 1.1 }, flews: 0.05, neck: 32, nose: 14, eyes: { long: 1.2, open: 0.62, slant: 8 },
 		build: { girth: { chest: [ 1.06, 1.06 ], neck1: 1.08, neck2: 1.1, neck3: 1.1, radius: 1.08 } },
 	},
 	coat: { tones: TONES, fur: fur( CLOSE, 1, { long: { chin: 26 }, tufts: [ ...collar( 104, { hang: 0.55 } ), ...fringe( 96 ), ...tassel( 52, 0.86 ) ] } ), paint: [

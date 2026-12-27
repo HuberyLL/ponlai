@@ -10,15 +10,13 @@ export const TAOTIE: Card = {
 	name: 'taotie', tall: 1.3,
 	body: {
 		// ( the guardian's head, drawn larger; under it all shoulder )
-		parts: { body: { bull: 0.55, bear: 0.45 }, neck: { bear: 0.6, bull: 0.4 }, legs: { bear: 0.6, lioness: 0.4 }, head: 'guardian', ear: { cat: 0.5, bear: 0.5 }, tail: 'cat' },
-		grow: { head: 1.34, front: 1.1, neck: 1.12, ear: 0.7, tail: 0.8, legs: 0.96, rump: 0.96 },
-		feet: 'lioness', paws: 1.3, neck: 20, nose: 6, teeth: true, eyes: { long: 1.1, open: 0.62, slant: 12 },
+		host: 'lioness', pull: { body: [ 'bear', 0.8 ] }, head: 'guardian',
+		grow: { head: 1.5, ear: 0.7, tail: 0.8, paws: 1.2 }, neck: 20, nose: 6, eyes: { long: 1.1, open: 0.62, slant: 12 },
 		horns: [
 			// ( out of the skull, up, back, down and forward again )
 			{ stuff: 'horn', bone: 'head', cell: 2.6, furrow: 0.16, many: 3, long: 2.4, beams: [ { path: [ [ 24, 520, 372 ], [ 44, 544, 360 ], [ 66, 558, 334 ], [ 84, 550, 300 ], [ 92, 520, 282 ], [ 92, 490, 292 ], [ 88, 474, 318 ], [ 86, 478, 342 ] ], r: [ 17, 17.5, 16.5, 14.5, 12, 9, 5.6, 1.2 ], flat: 0.8 } ] },
 			{ stuff: 'tusk', bone: 'jaw', cell: 1.2, beams: [ { path: [ [ 12, 417, 448 ], [ 15, 427, 460 ], [ 17.5, 436, 465 ], [ 18.4, 446, 464 ] ], r: [ 4.8, 4.6, 3.2, 0.5 ] } ] },
 		],
-		build: { girth: { ...Object.fromEntries( Array.from( { length: 8 }, ( _, k ) => [ `tail${ k + 1 }`, 0.9 - 0.05 * k ] ) ) } },
 	},
 	// ( bare but for the mane, the brows, the beard and the tail's end )
 	coat: { tones: { ...TONES, soot: SOOT }, fur: fur( BRISTLES, 0.9, { only: true, tufts: [ { where: [ { on: 'head', along: [ 1.2, 2 ], high: [ [ [ 1.2, 0.8 ], [ 1.45, 0.3 ], [ 1.7, - 0.5 ], [ 2, - 1 ] ], 1 ], soft: 0.08, ragged: 0.12 }, { on: 'neck' }, { on: 'trunk', along: [ 0, 0.09 ], high: [ - 1, 1 ], soft: 0.06, ragged: 0.1 } ], long: 78, hang: 0.55, but: { lift: 0.7, lock: 1.8 } }, ...crest( 104, 0.6 ), ...tassel( 80, 0.6 ), ...beard( 84, 30 ), { where: { on: 'ear', inner: true }, long: 16 } ] } ), paint: [ { tones: { soot: 0.8, black: 0.2 } } ] },

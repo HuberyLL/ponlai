@@ -1,4 +1,4 @@
-// The head of a tiger that roars: sculpted bare, its brows drawn down over its eyes. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ).
+// The head of a tiger that roars: sculpted bare, its brows drawn down over its eyes. x to its left, y up, z ahead. Its head alone is used.
 export default {
 	file: 'thin/roarer-even.mesh',
 	credit: '"Tiger head" by Pedro B. Goulart ( CC BY 4.0 )',
@@ -28,5 +28,4 @@ export default {
 		ear: [ [ 43.5, 41.7, 35.4 ], [ 50.5, 54.2, 32.3 ], [ 61.7, 57.5, 30.4 ], [ 59.7, 52.8, 32.4 ], [ 44.7, 32, 25 ] ],
 	},
 	beyond: [ { at: [ 0, - 67.9, 12.7 ], way: [ 0, - 1, 0 ] }, { at: [ 0, - 4.2, - 29.7 ], way: [ 0, 0, - 1 ] } ],
-	tail: false,
 };

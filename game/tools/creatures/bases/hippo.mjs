@@ -1,4 +1,4 @@
-// The hippopotamus: a modelled bare skin, standing, its mouth open. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ).
+// The hippopotamus: a modelled bare skin, standing, its mouth open. x to its left, y up, z ahead.
 export default {
 	file: 'thin/hippo-even.mesh',
 	credit: '"Hippo (downloadable, revised)" by Andrey ( CC BY 4.0 )',
@@ -46,6 +46,4 @@ export default {
 		nose: [ [ 0, 374.5, 527.9 ], [ 0, 341.8, 556 ], [ 0, 324.3, 556.3 ], [ 37.8, 353.4, 535.1 ] ],
 		ear: [ [ 48.8, 434.1, 350.2 ], [ 37.8, 448, 341.3 ], [ 48.6, 455.6, 333.1 ], [ 55.3, 437, 331.9 ], [ 64.7, 421.2, 331.2 ] ],
 	},
-	paws: false,
-	tail: false,
 };

@@ -1,4 +1,4 @@
-// The tiger: a modelled bare skin, standing with one side a step before the other, its mouth a little open. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ).
+// The tiger: a modelled bare skin, standing with one side a step before the other, its mouth a little open. x to its left, y up, z ahead.
 export default {
 	file: 'thin/tiger-even.mesh',
 	credit: '"White Tiger (RIGGED ANIMATED)" by MotionStreamStudios ( CC BY 4.0 )',

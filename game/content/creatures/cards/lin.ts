@@ -19,7 +19,7 @@ const BLAZE: Tone = { at: [ 0, 0.25, 0.6, 0.85, 1 ], along: [ [ 0.03, 0.01, 0.00
 export const LIN: Card = {
 	name: 'lin', tall: 1.4, hips: 400, hooved: true,
 	body: {
-		parts: { body: { horse: 0.55, goat: 0.45 }, tail: 'cat', head: 'dragon' }, size: 110, cell: 2.8, grow: { head: 1.6 }, line: { neck: [ 48, 62 ] },
+		parts: { body: { horse: 0.55, goat: 0.45 }, tail: 'lioness', head: 'dragon' }, size: 110, cell: 2.8, grow: { head: 1.6 }, line: { neck: [ 48, 62 ] },
 		eyes: { size: 1.12, long: 1.4, open: 0.4, proud: 0.26, slant: 18 },
 		horns: [ ANTLERS, SPIKES ], limbs: [ WHISKER ],
 	},

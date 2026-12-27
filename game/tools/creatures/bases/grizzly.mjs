@@ -1,4 +1,4 @@
-// The bear's head: from a bear that stands up and roars. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ).
+// The bear's head: from a bear that stands up and roars. x to its left, y up, z ahead. Its head alone is used.
 export default {
 	file: 'thin/grizzly-even.mesh',
 	credit: '"Strong Bear" by Pedro B. Goulart ( CC BY 4.0 )',
@@ -28,5 +28,4 @@ export default {
 		ear: [ [ 55.2, 41.4, 18.6 ], [ 54.9, 63.7, 13.1 ], [ 65.3, 67.5, 10.2 ], [ 74.3, 48.7, 7.6 ], [ 68.1, 31.3, 7.8 ] ],
 	},
 	beyond: [ { at: [ 0, - 105.3, 32.9 ], way: [ 0, - 1, 0 ] }, { at: [ 0, - 13.2, - 49.4 ], way: [ 0, 0, - 1 ] } ],
-	tail: false,
 };

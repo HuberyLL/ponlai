@@ -5,7 +5,7 @@
 //   head: nose ( its tip ), lip and under ( the front of the upper and the lower one, `under` only of an open mouth ), corner ( of the mouth ), chin, eye ( its middle ), ear ( where it stands ), tip ( of the ear ), skull ( where the neck meets it ), jaw ( its joint )
 //   body, unless `only`: tail ( [ root, …, tip ] ), croup, blade ( the top of the shoulder ), root ( of the neck ), shoulder, elbow, wrist, knuckle, finger, hip, knee, hock, ball, toe
 // `beyond` ( [ [ z, y ], [ dz, dy ] ]: what lies past that plane is not followed ) and `away` ( [ z, y, reach ], in the middle of what is met there; with a fourth, x ) are told on the same scale.
-// Whatever else a table holds ( `only`, `hooves`, `tail`, `paws`, … ) goes into it as it stands under `also`, in the table's units; `without`: what the model does not have of `nostril` and, of a head alone, `ear`; `places`: single ones found wrong on the picture, by name and number ( "eye.3": [ x, y, z ] ), in those units too.
+// Whatever else a table holds ( `bare`, `soft`, `sawn`, … ) goes into it as it stands under `also`, in the table's units; `without`: what the model does not have of `nostril` and, of a head alone, `ear`; `places`: single ones found wrong on the picture, by name and number ( "eye.3": [ x, y, z ] ), in those units too.
 //
 // The head of `like` is brought to the new one by the places seen, and then drawn onto it by what lies nearest, bending less and less stiffly; so it carries its own lids, lips, nostrils and the rims of its ears there. Each of those lines then moves to
 // the sharp edge close by it, as a whole. The joints of the legs go to the middle of the leg where they were seen, those of the spine and the neck lie as deep under the back as they do on `like`.
@@ -20,9 +20,10 @@ import { join } from 'node:path';
 import { add, cross, dot, size, squareTo, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { alike, apart, bent } from './alike.mjs';
 import { largest, readBase, welded } from './base.mjs';
+import { eyeOf, rimOf } from './eye.mjs';
 import { treeOf } from './near.mjs';
 import { readMesh } from './scan.mjs';
-import { HIGH, eyeOf, lined, rimOf } from './shared.mjs';
+import { HIGH, lined } from './yardstick.mjs';
 
 const args = process.argv.slice( 2 ), option = ( name ) => { const i = args.indexOf( name ); return i < 0 ? null : args.splice( i, 2 )[ 1 ]; }, folder = option( '--from' ), out = option( '--out' ), marksTo = option( '--marks' ), [ name ] = args;
 if ( ! name || ! folder || ! existsSync( join( folder, 'seen', `${ name }.json` ) ) ) throw new Error( 'the manual is this file\'s header' );

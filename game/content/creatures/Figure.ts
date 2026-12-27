@@ -4,9 +4,9 @@
 import type { EyeLook, Creature, Leather, Plumage, Scales, ShellLook, HornLook, Trail, Triple } from '../../../packages/render/creatures.ts';
 import { fly, perch, spread, type Carries } from './Birds.ts';
 
-/** Beasts on four legs that share one skin, and those of which there are the heads alone: mixed with each other, any part of any of them, down to the nose ( game/tools/creatures/mixed.mjs ). */
+/** Beasts on four legs, each on the skin that it was sculpted with ( game/tools/creatures/beast.mjs ), and those of which there are the heads alone. */
 export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'fennec' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
-export type Head = 'lion' | 'leo' | 'roarer' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
+export type Head = 'lion' | 'leo' | 'roarer' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'pixiu';
 /** Those that were scanned with all they have ( whole.mjs ); one of them that nothing is mixed into keeps its own skin. */
 export type Scan = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite' | 'dragon';
 /** Long bodies cleaned of what is made anew on them: snakes, turtles, fish, birds ( unroll.mjs ). */
@@ -18,19 +18,17 @@ export type Pair = 'fore' | 'hind';
 export type Part = Stretch | Pair | 'ear' | 'barbel' | 'shell';
 /** How many bones each stretch of a body has that bends along its spine alone. */
 export interface Links { trunk: number; neck: number; tail: number }
-/** What a card can name of a beast on four legs besides: a part of its trunk or of its face. */
-export type Region = 'front' | 'belly' | 'rump' | 'nose' | 'muzzle' | 'chin' | 'eye' | 'brow' | 'cheek' | 'skull';
 /** An animal of the library, or shares of several. One may be more than all of it against others below nought, which makes what tells it from them stronger than it ever was. */
 export type Of = Animal | Partial<Record<Animal, number>>;
 
 /**
  * A body made of any animals of the library. `body` speaks for every part that is not named, `legs` for both pairs; without a `body` it has the legs, the ears and the shell that are named.
- * Beasts on four legs are mixed on the skin that they share; whatever else there is, is joined by its bones ( game/tools/creatures/spliced.mjs ).
+ * They are joined by their bones ( game/tools/creatures/spliced.mjs ). A beast on four legs that one animal can lend its own skin to is told otherwise ( Card.ts, Hosted ).
  */
 export interface Spliced {
-	parts: Partial<Record<'body' | 'legs' | Part, Of> & Record<Region, Shape | Partial<Record<Shape, number>>>>;
+	parts: Partial<Record<'body' | 'legs' | Part, Of>>;
 	/** how much larger each part is than on them, and how much longer; of a leg or a shell `grow` may be a list, place by place along it, that makes it thicker alone; `legs`: all of them */
-	grow?: Partial<Record<Part | 'legs', number | number[]> & Record<Region, number>>;
+	grow?: Partial<Record<Part | 'legs', number | number[]>>;
 	long?: Partial<Record<Part, number>>;
 	/** how far along the trunk its legs stand, 0 at its front; a leg moved from there; and its foot moved from under it */
 	at?: Partial<Record<Pair, number>>;
@@ -54,7 +52,7 @@ export interface Spliced {
 	naked?: Record<string, Part[]>;
 	/** claws round the ends of its legs: so many, so far to either side of straight ahead, how long and how thick at the root, how much their tips are drawn down */
 	claws?: Partial<Record<Pair, { many?: number; spread?: number; long: number; r: number; droop?: number; stuff?: string }>>;
-	/** what stands in its skin and does not bend, each beam from its root under the skin to its tip ( antler.mjs ): told on the skin that beasts on four legs share, or on the scan it is `of`, in the numbers of that one with its middle at nought */
+	/** what stands in its skin and does not bend, each beam from its root under the skin to its tip ( antler.mjs ): told on the cat ( game/tools/creatures/yardstick.mjs ), or on the scan it is `of`, in the numbers of that one with its middle at nought */
 	horns?: { of?: Scan; stuff: string; bone: 'head' | 'jaw'; beams: Beam[]; cell: number; furrow?: number; many?: number; long?: number; burr?: number; at?: number; join?: number }[];
 	/** what grows out of its skin and bends: barbels, more tails ( sprout.mjs ) */
 	limbs?: { of?: Scan; name: string; parent: string; from: Triple; way: Triple; rest: Triple; long: number; links: number; r: number[]; hole: number; step: number }[];

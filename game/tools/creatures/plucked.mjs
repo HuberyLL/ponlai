@@ -108,7 +108,7 @@ const [ SHOULDER, ...ARM ] = raven.joints.wing, FROM = ( p ) => sub( p, SHOULDER
 /** The bones of a wing's long feathers. `place`: where a place of the raven's wing lies on this one, `k` times as large. */
 const pinionsOf = ( place, k, { hand, broad, many } ) => raven.fans.filter( ( f ) => f.quill !== 'rectrix' ).flatMap( ( f, q ) => quillsOf( { ...f, many: many[ q ], root: f.root.map( place ), long: f.long.map( ( [ s, l ] ) => [ s, l * k * ( q ? broad : hand ) ] ) } ) );
 
-/** The same wing for a body on the skin that all beasts on four legs share: its arm is a limb that grows out of the withers ( sprout.mjs ), behind the shoulder blade, told on that skin. */
+/** The same wing for a beast on four legs: its arm is a limb that grows out of the withers ( sprout.mjs ), behind the shoulder blade, told on the cat ( yardstick.mjs ). */
 export function sproutedWing( { long, hand = 1, broad = 1, many = [ 10, 11, 3 ], flesh = 0.4 }, root = [ 26, 452, 176 ] ) {
 
 	const k = long / REACH, r = [ 27, 24, 21, 19, 17, 14, 11, 8, 5 ].map( ( v ) => v * k * flesh );

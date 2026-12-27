@@ -1,4 +1,4 @@
-// A lion that sits: a male one's head in its mane, its mouth shut. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ).
+// A lion that sits: a male one's head in its mane, its mouth shut. x to its left, y up, z ahead. Its head alone is used.
 export default {
 	file: 'thin/lion-even.mesh',
 	credit: '"Seated Lion" by Rigsters ( CC BY 4.0 )',
@@ -24,5 +24,4 @@ export default {
 		ear: [ [ 45.5, 27.8, 48.7 ], [ 36.8, 51.5, 37.5 ], [ 53.8, 55.1, 28.2 ], [ 57.5, 40.1, 14.5 ], [ 54.7, 19.6, 21.3 ] ],
 	},
 	beyond: [ { at: [ 0, - 2, - 8.1 ], way: [ 0, 0, - 1 ] }, { at: [ 0, - 73.1, 81.3 ], way: [ 0, - 1, 0 ] } ],
-	tail: false,
 };

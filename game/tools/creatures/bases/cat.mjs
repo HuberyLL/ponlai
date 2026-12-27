@@ -19,7 +19,7 @@ export default {
 	neck: { withers: [ 0, 465, 238 ], breast: [ 0, 343, 270 ], poll: [ 0, 540, 352 ], throat: [ 0, 411, 380 ] },
 	marks: { nose: [ '', 0, 443, 487 ], chin: [ '', 0, 410, 460 ], corner: [ '', 27, 422, 431 ], head: [ '', 0, 478, 460 ] },
 	eye: { at: [ 35.2, 474.9, 439 ], ball: 16.3 },
-	// places that every shape has that the shared skin is laid onto ( lay.mjs ): the lids' edge, from the inner corner over the top to the outer one and
+	// places that every beast's table names: the lids' edge, from the inner corner over the top to the outer one and
 	// back below; the nose's upper edge, its tip, its foot, its side; the nostril's inner end, its roof, its outer end, its floor; the ear's rim: where it begins before, its
 	// front edge, the tip, the outer edge, the notch
 	places: {

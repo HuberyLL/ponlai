@@ -45,9 +45,8 @@ export const NINE_TAILS: Card = {
 	name: 'jiuwei', tall: 0.78,
 	body: {
 		// ( the fennec's small face and fine nose, with as much of the dog's muzzle as makes a grown fox of it )
-		parts: { body: { dog: 0.55, fennec: 0.25, cat: 0.2 }, head: { fennec: 0.66, dog: 0.34 }, muzzle: { fennec: 0.55, dog: 0.45 }, eye: { fennec: 0.5, dog: 0.5 }, ear: 'dog', tail: 'cat' },
-		grow: { head: 0.96, ear: 1.5, legs: 1.06, muzzle: 0.94, nose: 0.9 },
-		neck: 54, nose: 16, eyes: { long: 1.3, open: 0.6, slant: 15 },
+		host: 'dog', pull: { body: [ 'fennec', 0.4 ], head: [ 'fennec', 0.6, { ear: 0 } ] },
+		grow: { head: 0.96, ear: 1.5, legs: 1.06 }, neck: 54, nose: 16, eyes: { long: 1.3, open: 0.6, slant: 15 },
 		limbs: others.map( ( { name, rest, long }, i ) => { const a = [ 18, 36, 59, 88 ][ i ] * Math.PI / 180; return { name, parent: 'pelvis', from: [ 0, 404, - 236 ], way: [ Math.sin( a ), 0.75 * Math.cos( a ), - 0.8 ], rest, long, links: LINKS, r: [ 6.4, 6, 5.6, 5.2, 4.8, 4.3, 3.7, 3, 2.2 ], hole: 5.2, step: 4 }; } ),
 		first: { long: brush( 'tail', OWN.map( () => 2.2 ) ) },
 		build: {

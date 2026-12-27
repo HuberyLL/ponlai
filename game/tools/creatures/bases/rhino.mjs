@@ -1,13 +1,14 @@
-// The rhinoceros: a modelled bare skin, standing, its mouth shut. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ); its two horns are not followed.
+// The rhinoceros: a modelled bare skin, standing, its mouth shut. x to its left, y up, z ahead. Its two horns belong to its skin.
 export default {
 	file: 'thin/rhino-even.mesh',
 	credit: '"Animated 3D Grey Rhino Running Loop" by LasquetiSpice ( CC BY 4.0 )',
 	near: 0.4,
 	one: true,
 	ridges: {
-		upperLip: [ [ 0, 160.8, 497.5 ], [ 7.3, 160.6, 496.8 ], [ 15.6, 164.4, 498.2 ], [ 33.2, 169.3, 491.1 ], [ 42, 172.3, 478 ], [ 47.4, 171.8, 468.7 ], [ 51.8, 168.1, 460.3 ], [ 48.7, 157, 447.9 ], [ 48.1, 163.1, 438.1 ] ],
-		lowerLip: [ [ 0, 152.4, 496.3 ], [ 7.7, 149.6, 493.7 ], [ 21.9, 154.8, 492 ], [ 33.8, 152.1, 474.6 ], [ 48.8, 156.8, 465.6 ], [ 44.9, 157.1, 450.4 ], [ 48.1, 163.1, 438.1 ] ],
+		upperLip: [ [ 0, 146, 489 ], [ 14, 147.2, 486.5 ], [ 26, 149, 482 ], [ 34, 151.3, 478.5 ], [ 40, 153, 469 ], [ 44, 153, 463 ], [ 45.5, 158, 450.5 ], [ 46.2, 164, 440 ] ],
+		lowerLip: [ [ 0, 163, 481 ], [ 14, 161, 479 ], [ 26, 163, 472 ], [ 34, 163, 467 ], [ 40, 166, 458 ], [ 44, 166.5, 447.5 ], [ 46.2, 164, 440 ] ],
 	},
+	inside: { at: [ 0, 178, 450 ], within: [ 'upperLip', 'lowerLip' ] },
 	joints: {
 		nose: [ 0, 192, 498.4 ],
 		jaw: [ 0, 246.8, 375.1 ],
@@ -44,6 +45,5 @@ export default {
 		ear: [ [ 62.2, 381, 373.8 ], [ 82.9, 412.5, 400.5 ], [ 106.5, 427.9, 390.2 ], [ 107.3, 397, 376.9 ], [ 57.9, 344.9, 360 ] ],
 	},
 	away: [ { at: [ 0, 304, 532 ], reach: 46.4 }, { at: [ 0, 318.4, 464.8 ], reach: 33.6 } ],
-	paws: false,
-	tail: false,
+	bare: { horn: [ { kind: 'cord', name: 'fore', points: [ [ 0, 238, 506 ], [ 0, 270, 530 ], [ 0, 305, 552 ], [ 0, 342, 572 ] ], r: [ 31, 23, 14, 9 ], base: true }, { kind: 'cord', name: 'hind', points: [ [ 0, 292, 452 ], [ 0, 312, 466 ], [ 0, 336, 482 ] ], r: [ 20, 14, 8 ], base: true } ] }, soft: { horn: 4 },
 };

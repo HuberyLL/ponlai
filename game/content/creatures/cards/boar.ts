@@ -6,15 +6,14 @@ import { TONES } from '../Palette.ts';
 export const BOAR: Card = {
 	name: 'boar', tall: 0.88, hooved: true,
 	body: {
-		// ( a pig drawn high in front and narrow behind, on a goat's drier legs )
-		parts: { body: 'pig', legs: { pig: 0.65, goat: 0.35 }, tail: 'cat' },
-		grow: { head: 1.2, front: 1.05, rump: 0.92, ear: 0.72, tail: 0.5, belly: 0.94 },
-		feet: 'pig', neck: 0, nose: 34, eyes: { long: 1, open: 1 },
+		host: 'pig',
+		grow: { head: 1.2, ear: 0.72 }, neck: 0, nose: 34, eyes: { long: 1.15, open: 1.9 },
 		horns: [
 			{ stuff: 'tusk', bone: 'jaw', cell: 1.2, beams: [ { path: [ [ 14, 420, 448 ], [ 23, 424, 453 ], [ 30, 436, 454 ], [ 32, 451, 448 ] ], r: [ 4.6, 4.4, 3.2, 0.5 ] } ] },
 			{ stuff: 'tusk', bone: 'head', cell: 1.2, beams: [ { path: [ [ 16, 426, 440 ], [ 24, 422, 444 ], [ 29, 430, 448 ] ], r: [ 4, 3.6, 0.8 ] } ] },
 		],
-		build: { girth: { chest: [ 0.92, 1.12 ], back: [ 0.86, 1 ], loin: [ 0.82, 0.92 ], pelvis: [ 0.86, 0.94 ], neck1: [ 0.94, 1.14 ], neck2: [ 0.96, 1.14 ], neck3: [ 0.98, 1.1 ], tail1: 0.6, tail2: 0.55, tail3: 0.5, tail4: 0.5, tail5: 0.5, tail6: 0.5, tail7: 0.5, tail8: 0.5 } },
+		// ( a pig drawn high in front and narrow behind )
+		build: { girth: { chest: [ 0.92, 1.12 ], back: [ 0.86, 1 ], loin: [ 0.82, 0.92 ], pelvis: [ 0.86, 0.94 ], neck1: [ 0.94, 1.14 ], neck2: [ 0.96, 1.14 ], neck3: [ 0.98, 1.1 ] } },
 	},
 	coat: { tones: TONES, fur: fur( BRISTLES, 1, { tufts: [ ...crest( 62 ), ...tassel( 44, 0.72 ) ] } ), paint: [
 		{ tones: { grizzle: 0.75, umber: 0.25 } },
