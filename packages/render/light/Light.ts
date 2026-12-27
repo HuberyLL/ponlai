@@ -88,10 +88,13 @@ export interface Piece { name: string; run(): void }
 
 /** Directions over the sun's disc; over a great moon's; over the sky, as each place in the picture asks them, and as the
  * probes do, so many at a time; and texels across their maps.
- * `coarse`: so many texels may what is drawn into those lie from the finest there is: a probe takes many of them together. */
-const SUN = { directions: 16, size: 1024, fallen: 2048 }, MOON = { directions: 64, size: 512 }, SKY = { directions: 64, size: 512 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 3 };
-/** How far round the middle each level of the maps goes with which the probes ask the sky, metres, how high over it, and which levels' probes ask it: all they stand among is in it. */
-const PASTS: readonly { reach: number; tall: number; serves: readonly number[] }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ] }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ] }, { reach: 464, tall: 26, serves: [ 5, 6 ] }, { reach: 1856, tall: 26, serves: [ 7, 8 ] } ];
+ * `coarse`: so many texels may what is drawn into those lie from the finest there is: a probe takes many of them together. `most`: so many of them are drawn for a picture at the most. */
+const SUN = { directions: 16, size: 1024, fallen: 2048 }, MOON = { directions: 64, size: 512 }, SKY = { directions: 64, size: 512 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 3, most: 4 };
+/** How far round the middle each level of the maps goes with which the probes ask the sky, metres, how high over it, and which levels' probes ask it: all they stand among is in it. `round`: over so many
+ * metres of the camera's way all its directions are asked anew. Till its turn comes, what has just come in sees the sky that a level round it saw there: only the finer half of what tells one place from the next is wanting. */
+const PASTS: readonly { reach: number; tall: number; serves: readonly number[]; round: number }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ], round: 6 }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ], round: 24 }, { reach: 464, tall: 26, serves: [ 5, 6 ], round: 192 }, { reach: 1856, tall: 26, serves: [ 7, 8 ], round: 768 } ];
+/** A camera that goes on by less than so far from one picture to the next stands still, metres. */
+const RESTS = 0.004;
 /** Those directions of the sky, in the order the probes ask them: each time some that lie far apart. */
 const ASKED = ( ( all ) => all.map( ( _, i ) => all[ i % PAST.together * PAST.directions / PAST.together + Math.floor( i / PAST.together ) ] ) )( skyDirections( PAST.directions ) );
 /** So many maps go after the camera, the sun and the moon with each picture, whichever lag farthest behind for what they may. */
@@ -153,10 +156,14 @@ export class Light {
 	private readonly sway: Sway;
 	private middle: Vec = [ 0, 0, 0 ];
 	private moved = true;
-	/** for each level of the maps with which the probes ask the sky: how many more times it is to be asked, some directions each time, and which are next; and which level was asked last */
+	/** for each level of the maps with which the probes ask the sky: how many more times it is to be asked, some directions each time, and which are next; how many directions the camera's way
+	 * asks for that have not been drawn; and those that are being drawn: of which level, from which on, and how many are there */
 	private readonly asks: number[];
 	private readonly next: number[];
-	private asked = 0;
+	private readonly owed: number[];
+	private begun: { map: number; first: number; drawn: number } | null = null;
+	/** where the middle was for the last picture */
+	private passed: Vec = [ 0, 0, 0 ];
 	/** how many parts of the volume yet are to go on, each in its turn, since something has changed, and how many of them soon; which turn was the last; how many parts of each level have had theirs; and the half that is left of the last one */
 	private unsettled = 0;
 	private hurried = 0;
@@ -185,6 +192,7 @@ export class Light {
 		this.pasts = PASTS.map( ( p ) => ( { ...p, serves: p.serves.filter( ( level ) => level < all.length ) } ) ).filter( ( p ) => p.serves.length > 0 );
 		this.asks = this.pasts.map( () => 0 );
 		this.next = this.pasts.map( () => 0 );
+		this.owed = this.pasts.map( () => 0 );
 		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( this.pasts.map( ( p ) => p.reach ), this.pasts.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ], coarse: PAST.coarse, shared: true } );
 		this.sway = stuff.sway ?? STILL;
 		this.lamps = new Lamps( kit, stuff, NONE );
@@ -356,12 +364,12 @@ export class Light {
 
 		} );
 		// the probes ask the sky in more directions than the picture does, some at a time
-		const askPast = ( map: number, first: number ) => {
+		const drawPast = ( map: number, first: number, from: number, to: number ) => {
 
-			past.want( ASKED.slice( first, first + PAST.together ), ASKED.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, { only: map } );
+			past.want( ASKED.slice( first, first + PAST.together ), ASKED.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, { only: map, some: [ from, to ] } );
 			past.aim();
 			past.draw();
-			volume.askSky( past, map, first, this.pasts[ map ].serves );
+			if ( to === PAST.together ) volume.askSky( past, map, first, this.pasts[ map ].serves );
 
 		};
 		if ( moved ) {
@@ -372,9 +380,9 @@ export class Light {
 				volume.fill();
 
 			} );
-			for ( let first = 0; first < ASKED.length; first += PAST.together ) this.pasts.forEach( ( _, map ) => piece( 'sky past', () => askPast( map, first ) ) );
-			this.asks.fill( 0 );
-			this.next.fill( 0 );
+			for ( let first = 0; first < ASKED.length; first += PAST.together ) this.pasts.forEach( ( _, map ) => piece( 'sky past', () => drawPast( map, first, 0, PAST.together ) ) );
+			for ( const all of [ this.asks, this.next, this.owed ] ) all.fill( 0 );
+			this.begun = null;
 
 		} else {
 
@@ -386,18 +394,24 @@ export class Light {
 			} );
 			piece( 'sky past', () => {
 
-				// (one level of the maps for a picture, each in its turn)
-				const { asks, next } = this, map = this.pasts.map( ( _, i ) => ( this.asked + 1 + i ) % this.pasts.length ).find( ( i ) => asks[ i ] > 0 );
-				if ( map === undefined ) return;
-				askPast( map, next[ map ] );
+				// (as many as the way since the last picture asks for, so that they are spread evenly over it; and the rest when the camera stands)
+				const { asks, next, owed } = this, { together, directions, most } = PAST, way = Math.hypot( ...middle.map( ( m, i ) => m - this.passed[ i ] ) );
+				this.pasts.forEach( ( { round }, map ) => { owed[ map ] = asks[ map ] === 0 ? 0 : way < RESTS ? together : Math.min( owed[ map ] + directions * way / round, directions ); } );
+				const all = Math.floor( owed.reduce( ( a, b ) => a + b, 0 ) );
+				if ( all === 0 ) return;
+				const behind = owed.indexOf( Math.max( ...owed ) ), { map, first, drawn } = this.begun ?? { map: behind, first: next[ behind ], drawn: 0 }, to = Math.min( drawn + Math.min( all, most ), together );
+				drawPast( map, first, drawn, to );
+				owed[ map ] = Math.max( 0, owed[ map ] - ( to - drawn ) );
+				this.begun = to < together ? { map, first, drawn: to } : null;
+				if ( to < together ) return;
 				asks[ map ] --;
-				next[ map ] = ( next[ map ] + PAST.together ) % ASKED.length;
-				this.asked = map;
+				next[ map ] = ( first + together ) % ASKED.length;
 				this.unsettled = Math.max( this.unsettled, 2 * this.parts );
 
 			} );
 
 		}
+		piece( 'on', () => { this.passed = middle; } );
 		this.moved = false;
 		piece( 'lamps', () => {
 

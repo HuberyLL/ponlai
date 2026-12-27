@@ -159,14 +159,14 @@ export class Maps {
 
 	}
 
-	/** Says where the maps are wanted: `light` is what each direction brings to a card that faces it. `only`: one level's alone, the others are not to be asked; `turns`: so far may a direction have turned, radians, where that is more than its texels tell. Hands back how far each lags behind that, over how far it may. */
-	want( directions: readonly Vec[], light: readonly Vec[], middle: Vec, { only, turns = 0 }: { only?: number; turns?: number } = {} ): number[] {
+	/** Says where the maps are wanted: `light` is what each direction brings to a card that faces it. `only`: one level's alone, the others are not to be asked; `some`: from one direction up to another; `turns`: so far may a direction have turned, radians, where that is more than its texels tell. Hands back how far each lags behind that, over how far it may. */
+	want( directions: readonly Vec[], light: readonly Vec[], middle: Vec, { only, some: [ first, end ] = [ 0, Infinity ], turns = 0 }: { only?: number; some?: readonly [ number, number ]; turns?: number } = {} ): number[] {
 
 		const { size, count, slack = SLACK } = this.options, { stands } = this;
 		this.light = light;
 		this.wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
 
-			if ( only !== undefined && Math.floor( layer / count ) !== only ) return [];
+			if ( only !== undefined && Math.floor( layer / count ) !== only || i < first || i >= end ) return [];
 			const d = directions[ i ], was = stands[ layer ], { u, v } = frameOf( d ), turned = was ? Math.hypot( ...d.map( ( a, k ) => a - was.d[ k ] ) ) : Infinity;
 			const c = onTexels( [ middle[ 0 ], middle[ 1 ] - deep + high / 2, middle[ 2 ] ], u, v, halfOf( d, reach, high ).map( ( h ) => 2 * h / size ), turned < TURNED ? was.c : undefined );
 			// (1: as far as it may, so that what stands high still throws its shade within a texel of its place)
