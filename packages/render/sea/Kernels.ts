@@ -7,7 +7,6 @@
 // error with its name in it.
 import { BUFFER, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderState, type RenderStep, type Resource } from '../detail/Gpu.ts';
 import type { Tiles } from './Lively.ts';
-import type { Timing } from './Timing.ts';
 
 export type Value = number | readonly number[] | Float32Array | readonly ( readonly number[] )[];
 /** A uniform block's numbers, by their names in its struct. */
@@ -206,10 +205,14 @@ export class Work {
 
 	private readonly encoder: { now: Encoder };
 	private pass: ComputePass | null = null;
+	/** someone times the passes: then each kernel has one of its own, by its own name */
+	private readonly apart: boolean;
 
 	constructor( private readonly kernels: Kernels, private readonly label: string ) {
 
-		this.encoder = { now: kernels.kit.device.createCommandEncoder( { label } ) };
+		const { kit: { device, watch } } = kernels, encoder = device.createCommandEncoder( { label } );
+		this.apart = !! watch;
+		this.encoder = { now: watch?.( encoder, label ) ?? encoder };
 
 	}
 
@@ -217,9 +220,9 @@ export class Work {
 	run( kernel: Kernel, given: Given, x: number, y = 1, z = 1 ): this {
 
 		const bindings = kernel.program.bound( given, this.put );
-		this.pass ??= this.encoder.now.beginComputePass( { label: this.label, ...this.kernels.timing?.of( kernel.name ) } );
+		this.pass ??= this.encoder.now.beginComputePass( { label: this.apart ? kernel.name : this.label } );
 		kernel.step.run( this.pass, bindings, Math.ceil( x ), Math.ceil( y ), Math.ceil( z ) );
-		if ( this.kernels.timing ) this.shut();
+		if ( this.apart ) this.shut();
 		return this;
 
 	}
@@ -228,10 +231,10 @@ export class Work {
 	over( kernel: Kernel, given: Given, { list, groups }: Tiles ): this {
 
 		const bindings = kernel.program.bound( { ...given, tiles: list }, this.put );
-		this.pass ??= this.encoder.now.beginComputePass( { label: this.label, ...this.kernels.timing?.of( kernel.name ) } );
+		this.pass ??= this.encoder.now.beginComputePass( { label: this.apart ? kernel.name : this.label } );
 		kernel.step.set( this.pass, bindings );
 		( this.pass as Told ).dispatchWorkgroupsIndirect( groups, 0 );
-		if ( this.kernels.timing ) this.shut();
+		if ( this.apart ) this.shut();
 		return this;
 
 	}
@@ -249,7 +252,7 @@ export class Work {
 
 		// (the numbers go first: a full buffer of them would break the pass off)
 		this.shut();
-		const pass = this.encoder.now.beginRenderPass( { label: name, ...descriptor, ...this.kernels.timing?.of( name ) } );
+		const pass = this.encoder.now.beginRenderPass( { label: name, ...descriptor } );
 		paint( pass, ( drawer, given ) => drawer.step.set( pass, drawer.program.bound( given, this.put ) ) );
 		pass.end();
 		return this;
@@ -336,8 +339,6 @@ export class Kernels {
 	private from = 0;
 	private to = 0;
 	private held = 0;
-	/** set while the time of each step is asked for */
-	timing: Timing | null = null;
 
 	/** `more`: shaders of other folders that these may name. */
 	constructor( readonly kit: Kit, private readonly more: Readonly<Record<string, string>> = {} ) {

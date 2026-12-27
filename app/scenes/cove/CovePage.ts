@@ -5,7 +5,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, gpuDevice, type Device } from '../../../packages/render/detail/index.ts';
 import type { Vec } from '../../../packages/render/light/index.ts';
-import { ALL, Breakers, WaterDepths, Flying, Heaven, Kernels, lawn, lightOf, narrow, pour, Sea, WaterSheet, Surf, Timing, WaterView, Waves, Whitecaps, type FanOptions, type Heights, type WaterParts, type Photo } from '../../../packages/render/sea/index.ts';
+import { ALL, Breakers, WaterDepths, Flying, Heaven, Kernels, lawn, lightOf, narrow, pour, Sea, WaterSheet, Surf, WaterView, Waves, Whitecaps, type FanOptions, type Heights, type WaterParts, type Photo } from '../../../packages/render/sea/index.ts';
 import { grow, runs } from './coasts.ts';
 import { Bed, Ground, Relief } from './Ground.ts';
 import ground from './ground.wgsl?raw';
@@ -14,6 +14,7 @@ import { Saved } from './Saved.ts';
 import { SHOTS } from './shots.ts';
 import { Stone, Stones } from './Stones.ts';
 import stones from './stones.wgsl?raw';
+import { Times } from '../timed.ts';
 
 export interface Job {
 	/** the picture's file */
@@ -33,7 +34,7 @@ export interface Job {
 	/** so many pictures, one every `each` seconds: `name`/000 and so on */
 	frames?: number;
 	each?: number;
-	/** tells how long each step kept the GPU, of all pictures but the first, if there are more ( Timing.ts ) */
+	/** tells how long each step kept the GPU, of all pictures but the first, if there are more ( timed.ts ) */
 	timed?: boolean;
 	/** other numbers for the grid of the water than the shot's own: a fan's, and a plain grid's */
 	grid?: FanOptions & { step?: number };
@@ -113,11 +114,11 @@ export async function startCove( address: string ): Promise<void> {
 		// (where no ground is in sight the water stands over a flat one far down)
 		const floor: Heights = { corner: [ - 1e4, - 1e4 ], cell: 1e4, cells: [ 2, 2 ], heights: kit.buffer( 'far down', 16, BUFFER.STORAGE | BUFFER.COPY_DST ), low: - 100, tall: - 100 };
 		pour( kit, floor.heights, new Float32Array( 4 ).fill( - 100 ) );
-		let started = t0;
+		let started = t0, times: Times | null = null;
 		for ( let frame = 0; frame < frames; frame ++ ) {
 
 			const time = from + frame * each;
-			if ( timed && frame === Math.min( frames - 1, 1 ) ) kernels.timing = new Timing( device );
+			if ( timed && frame === Math.min( frames - 1, 1 ) ) times = new Times( kit );
 			if ( frame > 0 && coast instanceof Breakers ) await coast.go( each );
 			if ( whitecaps ) await whitecaps.go( time );
 			waves.at( time );
@@ -138,16 +139,14 @@ export async function startCove( address: string ): Promise<void> {
 			const standing = [ ...( stood ? [ stood ] : [] ), ...( bed && lit ? [ new Ground( kernels, bed, heaven, { ...below, around: lit.shade.land.around }, surf?.left( shot.water, { foam: parts?.foam } ), shot.vines ) ] : [] ) ];
 			await device.queue.onSubmittedWorkDone();
 			const ready = now(), picture = await sea.take( { view, heaven, water: shot.water, waves, shares: shot.shares, sheet, foam: surf?.given( shot.water, heaven ) ?? whitecaps?.cover.given, standing, flying, depths, shade, passes, facets, parts } );
+			await times?.read();
 			await send( frames > 1 ? `${ name }/${ String( frame ).padStart( 3, '0' ) }` : name, picture, heaven.white );
 			told.push( { time, ready: Math.round( ready - started ), taken: Math.round( now() - ready ) } );
 			started = now();
 
 		}
 		for ( const thing of [ heaven, coast, waves, sheet, whitecaps, surf, flying, depths, over, lit, shot.shaded ? shade?.map : undefined, floor.heights ] ) thing?.destroy();
-		const times = await kernels.timing?.told();
-		kernels.timing?.destroy();
-		kernels.timing = null;
-		return { size: [ width, height ], points: sheet.points, height: tall, slopes: waves.steepness.reduce( ( a, b ) => a + b ), ...told[ 0 ], ...( frames > 1 ? { frames: told } : {} ), times, errors: errors.splice( 0 ) };
+		return { size: [ width, height ], points: sheet.points, height: tall, slopes: waves.steepness.reduce( ( a, b ) => a + b ), ...told[ 0 ], ...( frames > 1 ? { frames: told } : {} ), times: times?.told(), errors: errors.splice( 0 ) };
 
 	}
 

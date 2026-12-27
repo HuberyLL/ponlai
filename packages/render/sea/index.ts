@@ -18,6 +18,5 @@ export { WaterSheet } from './Sheet.ts';
 export type { ShoreOptions } from './Shore.ts';
 export { Surf, type Coast, type SurfLook } from './Surf.ts';
 export { lawn, WaterView, type Camera, type FanOptions } from './View.ts';
-export { Timing } from './Timing.ts';
 export { ALL, Waves, type Shares, type WavesOptions } from './Waves.ts';
 export { WEATHERS, type SeaWeather } from './weathers.ts';

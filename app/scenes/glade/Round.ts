@@ -41,6 +41,8 @@ export class Round {
 	/** uneven air, a block that goes on without a seam */
 	private readonly cloud: GpuTexture | null = null;
 	private view: WaterView | null = null;
+	/** which of its pictures is being made, for whoever times the steps */
+	drawing: '' | 'mirrored: ' | 'sunken: ' = '';
 
 	constructor( private readonly kernels: Kernels, place: Place, private readonly width: number, private readonly height: number, { beside = Math.ceil( width / 6 ), edge = Math.ceil( width / 16 ), breath = null }: { beside?: number; edge?: number; breath?: Breath | null } = {} ) {
 
@@ -113,7 +115,13 @@ export class Round {
 		};
 		if ( ! view ) throw new Error( 'glade: there is no eye yet' );
 		// (the wood's pictures move up where the water's move down)
-		for ( const { things } of [ standing, twin, inside ] ) things.draw( x, - y );
+		for ( const [ things, name ] of [ [ standing.things, '' ], [ twin.things, 'mirrored: ' ], [ inside.things, 'sunken: ' ] ] as const ) {
+
+			this.drawing = name;
+			things.draw( x, - y );
+
+		}
+		this.drawing = 'mirrored: ';
 		light.shade( twin.things, twin.lit, { turn, over: () => { if ( vapour ) light.wisps( vapour, twin.things, twin.lit, turn ); } } );
 		if ( fly ) {
 
@@ -126,6 +134,7 @@ export class Round {
 		const near = kernels.work( 'how near what is mirrored stands' );
 		this.near.take( near, twin.things.depth );
 		near.go();
+		this.drawing = 'sunken: ';
 		light.shade( inside.things, inside.lit, { turn, backdrop: false, beam: false, sway: this.unbent, over: () => {
 
 			const { things: { width, height, depth: far, front, facing } } = inside, P: Block = { to_wide: TO_WIDE, to_screen: TO_SCREEN, open: [ ...heaven.sky, 0 ], size: [ width, height ], pad: [ inside.pad, inside.pad ], thick: mist?.thick ?? 0 };
@@ -133,6 +142,7 @@ export class Round {
 
 		} } );
 		take( inside, this.sunken, this.none );
+		this.drawing = '';
 		light.shade( standing.things, standing.lit, { turn, over: () => {
 
 			over?.();

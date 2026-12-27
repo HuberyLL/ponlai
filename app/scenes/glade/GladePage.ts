@@ -5,7 +5,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, TEXTURE, gpuDevice, type Device, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import { Light, middleOf, sunward, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
-import { WaterDepths, Kernels, lawn, lightOf, places, WaterSheet, Surf, Surface, Timing, type Breakers, type Heaven, type WaterParts, type SurfLook, type SeaWeather, type Work } from '../../../packages/render/sea/index.ts';
+import { WaterDepths, Kernels, lawn, lightOf, places, WaterSheet, Surf, Surface, type Breakers, type Heaven, type WaterParts, type SurfLook, type SeaWeather, type Work } from '../../../packages/render/sea/index.ts';
 import { Day } from '../wood/Day.ts';
 import { Place, type PlaceView } from '../wood/Place.ts';
 import type { Weathered } from '../wood/Weather.ts';
@@ -21,6 +21,7 @@ import lay from './lay.wgsl?raw';
 import { Round } from './Round.ts';
 import { heavenOf } from './skies.ts';
 import { BREEZE, BROOK, CALM, GREAT, inModel, LOOK, merged, RIPPLES, RUFFLED, SPRAY, WATERS, type WaterName } from './waters.ts';
+import { Times } from '../timed.ts';
 
 export interface Job {
 	/** the picture's file */
@@ -58,7 +59,7 @@ export interface Job {
 	/** so many pictures one after the other, name/000 and so on, and how many seconds lie between two */
 	frames?: number;
 	each?: number;
-	/** tells how long each step of the water kept the GPU, of all pictures but the first ( Timing.ts ) */
+	/** tells how long each step kept the GPU, of all pictures but the first ( timed.ts ) */
 	timed?: boolean;
 }
 /** A sky of the wood's lab: what the sun or the moon sends, how high it stands and which way; a great moon has a face, that wide, degrees, and the eye sees no more than a share of such a night's sky. */
@@ -261,10 +262,11 @@ export async function startGlade( address: string ): Promise<void> {
 			far = Math.hypot( ...[ 0, 1 ].map( ( i ) => Math.max( Math.abs( corner[ i ] - view.camera.at[ i ] ), Math.abs( corner[ i ] + cells[ i ] * cell - view.camera.at[ i ] ) ) ) ), sheet = new WaterSheet( kernels, view.fan( { along: 1.3, across: 0.9, finest: 0.006, far } ) ), over = new WaterSheet( kernels, lawn( [ corner[ 0 ] + wide / 2, corner[ 1 ] + wide / 2 ], rows[ 0 ], rows[ 1 ], wide, true ) );
 		const canopied = new Canopy( kernels, corner, rows, wide, level ), depths = new WaterDepths( kernels, heaven, kind, deep, { ground: basin, size, blur: 0.02 } ), { falls, breath } = brook, airy = falls && wet ? new Airlight( kernels, heaven, falls.from, falls.to ) : null;
 		const seen = kit.texture( 'the water seen', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), flying = kit.texture( 'the water that flies', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), all = kit.buffer( 'the picture', width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC );
+		let times: Times | null = null;
 		airy?.ask( light, shines, basin );
 		for ( let frame = 0; frame < frames; frame ++ ) {
 
-			if ( timed && frame === 1 ) kernels.timing = new Timing( device );
+			if ( timed && frame === 1 ) times = new Times( kit, () => round.drawing );
 			if ( frame > 0 ) {
 
 				await brook.go( each );
@@ -319,15 +321,13 @@ export async function startGlade( address: string ): Promise<void> {
 
 			}
 			await device.queue.onSubmittedWorkDone();
+			await times?.read();
 			if ( fields ) for ( const [ what, from ] of Object.entries( { twin: round.twin.lit, inside: round.inside.lit, skin: over.water } ) ) await keep( `${ name }-${ what }`, new Float32Array( await kit.read( from ) ) );
 			await send( frames > 1 ? `${ name }/${ String( frame ).padStart( 3, '0' ) }` : name, all );
 			surface.destroy();
 
 		}
 		step( 'frames' );
-		const times = await kernels.timing?.told();
-		kernels.timing?.destroy();
-		kernels.timing = null;
 		if ( fields ) {
 
 			await keep( `${ name }-water`, new Float32Array( await kit.read( brook.water ) ) );
@@ -345,7 +345,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 		}
 		for ( const thing of [ heaven, round, surf, sheet, over, canopied, airy, depths, seen, flying, all ] ) thing?.destroy();
-		return { size: [ width, height ], level: full, points: sheet.points, falls: told, took, times, errors: errors.splice( 0 ) };
+		return { size: [ width, height ], level: full, points: sheet.points, falls: told, took, times: times?.told(), errors: errors.splice( 0 ) };
 
 	}
 
