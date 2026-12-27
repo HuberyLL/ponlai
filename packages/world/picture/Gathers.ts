@@ -1,14 +1,12 @@
-// How the pictures, each shifted by a part of a pixel, become one that is steady and has no steps: which way of it is used, and what each
-// needs. All of them take the same of a drawn picture: its light, its depth, and how far what is there has gone.
-import type { Bindings, GpuTexture, Kit } from '../../render/detail/index.ts';
+// How the pictures, each shifted by a part of a pixel, become one that is steady and has no steps: by the upscaler, or for a tool by the
+// plain mean that the upscaler is measured against. Both take the same of a drawn picture: its light, its depth, and how far what is there has gone.
+import { TEXTURE, type Bindings, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { halton, type Vec } from '../maths.ts';
 import back from './back.wgsl?raw';
 import frame from './frame.wgsl?raw';
 import soft from './soft.wgsl?raw';
+import truth from './truth.wgsl?raw';
 import went from './went.wgsl?raw';
-
-/** `own`: steady.wgsl and sharp.wgsl; `upscaler`: the one that is handed in ( Upscales ); `truth`: the plain mean of pictures that stand still, to measure the others against. */
-export type Way = 'own' | 'upscaler' | 'truth';
 
 /** An upscaler that makes its passes itself ( render/post/fsr3/Alone.ts ): `inputs` are written before it runs, `output` holds what comes of them. */
 export interface Upscales {
@@ -21,27 +19,28 @@ export interface Upscales {
 	destroy(): void;
 }
 interface Size { width: number; height: number }
+interface Seen { eye: Vec; toward: Vec; angle: number; near: number }
 export type MakesUpscaler = ( drawn: Size, shown: Size ) => Upscales;
 
-/** How far Halton's numbers shift a picture, in parts of it. */
-export function shiftOf( n: number, many: number, width: number, height: number ): [ number, number ] {
-
-	const k = n % many + 1;
-	return [ ( halton( k, 2 ) - 0.5 ) / width, ( halton( k, 3 ) - 0.5 ) / height ];
-
+export interface Gathers {
+	/** Before a picture is drawn: how far to shift it, in parts of it. */
+	begin( drawn: Size, shown: Size, seen: Seen, time: number, step: number ): [ number, number ];
+	/** Gathers what was drawn into `gathered`, as large as it is shown. */
+	run( lies: Bindings, gathered: GpuTexture ): void;
+	/** All that was gathered is forgotten. */
+	jump(): void;
 }
+const same = ( a: Size, b: Size ): boolean => a.width === b.width && a.height === b.height;
 
-/** The upscaler for the size that is drawn just now. */
-export class Upscaled {
+/** The upscaler for the size that is drawn just now: another size is another upscaler, whose shaders are made anew. */
+export class Upscaled implements Gathers {
 
 	private one: { by: Upscales; drawn: Size; shown: Size } | null = null;
 
 	constructor( private readonly kit: Kit, private readonly make: MakesUpscaler ) {}
 
-	/** Before a picture is drawn: how far to shift it, in parts of it. */
-	begin( drawn: Size, shown: Size, { eye, toward, angle, near }: { eye: Vec; toward: Vec; angle: number; near: number }, time: number, step: number ): [ number, number ] {
+	begin( drawn: Size, shown: Size, { eye, toward, angle, near }: Seen, time: number, step: number ): [ number, number ] {
 
-		const same = ( a: Size, b: Size ): boolean => a.width === b.width && a.height === b.height;
 		if ( ! this.one || ! same( this.one.drawn, drawn ) || ! same( this.one.shown, shown ) ) {
 
 			this.one?.by.destroy();
@@ -53,16 +52,50 @@ export class Upscaled {
 
 	}
 
-	/** All that was gathered is forgotten. */
 	jump(): void { this.one?.by.reset(); }
 
-	/** Gathers what was drawn into `sharp`, as large as it is shown. */
-	run( lies: Bindings, sharp: GpuTexture ): void {
+	run( lies: Bindings, gathered: GpuTexture ): void {
 
 		const { kit } = this, { by: { inputs, output }, drawn: { width, height }, shown } = this.one!;
 		kit.computing( 'went', ( pass ) => kit.compute( 'went', [ frame, soft, went ] ).run( pass, { ...lies, colour: inputs.colour as GpuTexture, ahead: inputs.depth as GpuTexture, went: inputs.moved as GpuTexture }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		kit.others( 'upscaler', () => this.one!.by.run() );
-		kit.computing( 'back', ( pass ) => kit.compute( 'back', [ frame, soft, back ] ).run( pass, { ...lies, gathered: output as GpuTexture, sharp }, Math.ceil( shown.width / 8 ), Math.ceil( shown.height / 8 ) ) );
+		kit.computing( 'back', ( pass ) => kit.compute( 'back', [ frame, soft, back ] ).run( pass, { ...lies, upscaled: output as GpuTexture, gathered }, Math.ceil( shown.width / 8 ), Math.ceil( shown.height / 8 ) ) );
+
+	}
+
+}
+
+/** The plain mean of all pictures since it began, while nothing in them moves but their shift ( truth.wgsl ). */
+export class Mean implements Gathers {
+
+	/** how many pictures it is the mean of */
+	count = 0;
+	private kept: GpuTexture[] = [];
+
+	constructor( private readonly kit: Kit ) {}
+
+	begin( { width, height }: Size, shown: Size ): [ number, number ] {
+
+		if ( ! this.kept[ 0 ] || ! same( this.kept[ 0 ], shown ) ) {
+
+			for ( const one of this.kept ) one.destroy();
+			this.kept = [ 0, 1 ].map( ( k ) => this.kit.texture( `mean ${ k }`, 'rgba16float', [ shown.width, shown.height ], TEXTURE.SAMPLED | TEXTURE.STORAGE ) );
+			this.count = 0;
+
+		}
+		const k = this.count + 1;
+		return [ ( halton( k, 2 ) - 0.5 ) / width, ( halton( k, 3 ) - 0.5 ) / height ];
+
+	}
+
+	jump(): void { this.count = 0; }
+
+	run( lies: Bindings, gathered: GpuTexture ): void {
+
+		const { kit, kept: [ last, mean ] } = this;
+		kit.computing( 'mean', ( pass ) => kit.compute( 'mean', [ frame, soft, truth ] ).run( pass, { ...lies, last, mean, gathered }, Math.ceil( mean.width / 8 ), Math.ceil( mean.height / 8 ) ) );
+		this.kept.reverse();
+		this.count ++;
 
 	}
 

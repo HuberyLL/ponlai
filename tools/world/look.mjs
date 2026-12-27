@@ -8,8 +8,8 @@
 // s<k>.png once more after standing there. "js" is run in the page before a job, to turn a part off.
 // With "stops": n it is measured how steady the picture is on that way ( demos/open/Ruler.ts ): the share, in hundredths, that leaps by more
 // than 2, 4, 8, 16 and 32 of 255 from one stop to the next; <name>/where.png shows where, and with "keep" also the two worst.
-// With "by": [ "own", "upscaler", "truth" ] the way to "to" is gone once for each of these ways to gather the pictures ( packages/world/picture/Gathers.ts ), every
-// "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept. A "clock" job takes "gathers" for one way.
+// With "by": [ "upscaler", "truth" ] the way to "to" is gone once as it is shown and once with what that is measured against ( packages/world/picture/Gathers.ts ), every
+// "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept.
 // "clock": true tells how long the graphics card takes for each pass, by its own clock. Where every job is one, the card is taken alone.
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,6 @@ try {
 	for ( const job of jobs ) {
 
 		if ( job.js ) await page.evaluate( job.js );
-		if ( job.gathers ) await page.evaluate( async ( way ) => { if ( way === 'upscaler' ) await window.__WORLD__.upscaler(); window.__WORLD__.world.gathers = way; }, job.gathers );
 		if ( job.clock ) {
 
 			const told = Object.entries( await page.evaluate( ( j ) => window.__WORLD__.time( j ), job ) ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );

@@ -31,12 +31,8 @@ import light from './light/light.wgsl?raw';
 import shadows from './light/shadows.wgsl?raw';
 import { type Matrix, planesOf, type Vec, viewFrom } from './maths.ts';
 import frame from './picture/frame.wgsl?raw';
-import { type MakesUpscaler, shiftOf, Upscaled, type Way } from './picture/Gathers.ts';
+import { type MakesUpscaler, Mean, Upscaled } from './picture/Gathers.ts';
 import print from './picture/print.wgsl?raw';
-import sharp from './picture/sharp.wgsl?raw';
-import soft from './picture/soft.wgsl?raw';
-import steady from './picture/steady.wgsl?raw';
-import truth from './picture/truth.wgsl?raw';
 import { Far, STILL } from './things/Far.ts';
 import { SQUARES, Squares } from './light/Squares.ts';
 import { SUNS, type Things } from './things/Things.ts';
@@ -67,7 +63,7 @@ export interface FromAbove { height: Float32Array; above: Uint8Array; /** how th
 
 /** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. */
 interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
-interface Whole { width: number; height: number; steady: GpuTexture[]; /** what is known of each place of those ( steady.wgsl ) */ knows: GpuTexture[]; sharp: GpuTexture; shown: GpuTexture }
+interface Whole { width: number; height: number; gathered: GpuTexture; shown: GpuTexture }
 
 const free = ( of: object ): void => { for ( const t of Object.values( of ).flat() ) if ( typeof t === 'object' && t ) ( t as GpuTexture ).destroy(); };
 
@@ -103,19 +99,22 @@ export class OpenWorld {
 	/** the last picture's hollows, in whatever size that was */
 	private hollowed: GpuTexture | null = null;
 	private count = 0;
-	/** how the pictures are gathered into one; `truth` begins again with each `anew` */
-	gathers: Way = 'own';
-	private upscaled: Upscaled | null = null;
-	private means = 0;
+	private readonly upscaled: Upscaled;
+	/** what the upscaler is measured against ( Gathers.ts ) */
+	readonly mean: Mean;
+	/** for a tool: the pictures are gathered into their plain mean, not by the upscaler */
+	plain = false;
 	private last: { still: Matrix; shift: [ number, number ]; time: number } | null = null;
 
-	constructor( kit: Kit, cooked: Cooked, list: readonly Tile[], read: Read, from: FromAbove, surfaces: Surfaces, things: Things, green: readonly number[], sky: Sky, swell: Swell ) {
+	constructor( kit: Kit, cooked: Cooked, list: readonly Tile[], read: Read, from: FromAbove, surfaces: Surfaces, things: Things, green: readonly number[], sky: Sky, swell: Swell, upscaler: MakesUpscaler ) {
 
 		this.kit = kit;
 		this.surfaces = surfaces;
 		this.cooked = cooked;
 		this.tiles = new Tiles( kit, list, cooked.size, read );
 		this.sky = sky;
+		this.upscaled = new Upscaled( kit, upscaler );
+		this.mean = new Mean( kit );
 		this.from = from;
 		this.frame = kit.buffer( 'frame', 4 * ( 16 * 4 + 4 * 8 + 20 * SQUARES.length + 16 ), BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.smoothly = kit.sampler( 'smoothly', true );
@@ -147,7 +146,7 @@ export class OpenWorld {
 
 	}
 
-	/** `width`, `height`: what is drawn; `wide`, `high`: the finished picture. The size that is drawn may be another in each picture: what is gathered stays. */
+	/** `width`, `height`: what is drawn; `wide`, `high`: the finished picture. */
 	private sized( width: number, height: number, wide: number, high: number ): Drawn & Whole {
 
 		const { kit } = this, own = TEXTURE.SAMPLED | TEXTURE.STORAGE, texture = ( name: string, format: string, k = 1, usage: number = own, w = width, h = height ): GpuTexture => kit.texture( name, format, [ Math.max( 1, Math.ceil( w / k ) ), Math.max( 1, Math.ceil( h / k ) ) ], usage );
@@ -159,7 +158,7 @@ export class OpenWorld {
 			const large = ( name: string, format: string, usage = own ): GpuTexture => texture( name, format, 1, usage, wide, high );
 			this.last = null;
 			this.whole = {
-				width: wide, height: high, steady: [ 0, 1 ].map( ( k ) => large( `steady ${ k }`, 'rgba16float' ) ), knows: [ 0, 1 ].map( ( k ) => large( `known ${ k }`, 'rgba16float' ) ), sharp: large( 'sharp', 'rgba16float' ), shown: large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ),
+				width: wide, height: high, gathered: large( 'gathered', 'rgba16float' ), shown: large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ),
 			};
 
 		}
@@ -171,18 +170,12 @@ export class OpenWorld {
 
 	}
 
-	/** Hands in what gathers the pictures where `gathers` is 'upscaler'. */
-	upscales( make: MakesUpscaler ): void { this.upscaled = new Upscaled( this.kit, make ); }
-
-	/** The plain mean of all pictures ( `gathers`: 'truth' ) begins again. */
-	anew(): void { this.means = 0; }
-
 	/** All that was gathered from the last pictures is forgotten. */
 	jump(): void {
 
 		this.last = null;
-		this.means = 0;
-		this.upscaled?.jump();
+		this.upscaled.jump();
+		this.mean.jump();
 		this.tiles.jump();
 		this.things.jump();
 		this.sky.jump();
@@ -210,8 +203,7 @@ export class OpenWorld {
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
 		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
-		// ( so many shifts that each pixel of the finished picture is looked into about twelve times )
-		const { gathers } = this, upscaled = gathers === 'upscaler' ? this.upscaled : null, shift = upscaled ? upscaled.begin( { width, height }, { width: wide, height: high }, { ...still, angle: look.angle }, look.time, gone ) : gathers === 'truth' ? shiftOf( this.means, Infinity, width, height ) : shiftOf( n, Math.max( 16, Math.ceil( 12 / scale ** 2 ) ), width, height ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift );
+		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { ...still, angle: look.angle }, look.time, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift );
 		// ( the clock begins before all that the card does for a picture )
 		kit.submit( 'begins', ( encoder ) => { encoder.beginComputePass( { label: 'begins', ...this.told.first } ).end(); } );
 		sky.adapt( this.crownsAt( look.eye ), gone );
@@ -222,7 +214,7 @@ export class OpenWorld {
 		const turns = this.squares.turn( still, sun, n, ! last ), { shown: squares } = this.squares;
 		const numbers = [
 			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, sunWide, 0, 0, 0, sky.gain, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
-			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, 0, 0, last ? 1 : 0, ...BLOWS, 1, look.mist, ...squares.flatMap( ( s ) => [ ...s.matrix ] ), ...squares.flatMap( ( s ) => [ 2 * SQUARES[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), last?.time ?? look.time, this.means, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
+			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, 0, 0, last ? 1 : 0, ...BLOWS, 1, look.mist, ...squares.flatMap( ( s ) => [ ...s.matrix ] ), ...squares.flatMap( ( s ) => [ 2 * SQUARES[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), last?.time ?? look.time, this.mean.count, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
 		];
 		kit.device.queue.writeBuffer( uniform, 0, Float32Array.from( numbers ) );
 		this.last = { still: still.clip, shift, time: look.time };
@@ -285,7 +277,6 @@ export class OpenWorld {
 			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
 
 		} );
-		if ( gathers === 'truth' ) this.means ++;
 		const beyond = sky.beyondIt( view, shift, [ width, height ] );
 		// ( several passes in one; where they are timed, one for each )
 		const passes = ( encoder: Encoder, label: string, fill: ( within: <T>( label: string, go: ( pass: ComputePass ) => T ) => T, run: ( name: string, code: Parameters<Kit[ 'compute' ]>[ 1 ], bindings: Bindings, x: number, y: number, z?: number, entry?: string, constants?: Record<string, number> ) => void ) => void ): void => {
@@ -302,7 +293,7 @@ export class OpenWorld {
 			all?.end();
 
 		}, [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ], over = [ Math.ceil( wide / 8 ), Math.ceil( high / 8 ) ] as const;
-		kit.submit( 'light', ( encoder ) => passes( encoder, 'light', ( _, run ) => {
+		kit.submit( 'light', ( encoder ) => passes( encoder, 'light', ( within, run ) => {
 
 			const aloft = [ ALOFT, frame, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
 			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds }, 40, 23, 24, 'fill', RIMS );
@@ -313,23 +304,13 @@ export class OpenWorld {
 			run( 'water', [ ...aloft, kinds, wet ], { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			run( 'heaven', [ ...aloft, heaven ], { fronts: t.front, before: t.wetted, after: t.lit, ...beyond }, ...whole, 1, 'main', RIMS );
-
-		} ) );
-		// ( from here on the picture is as large as it is shown )
-		upscaled?.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves }, t.sharp );
-		kit.submit( 'gather', ( encoder ) => passes( encoder, 'gather', ( within, run ) => {
-
-			if ( gathers === 'own' ) {
-
-				run( 'steady', [ frame, soft, steady ], { lit: t.lit, depths: t.front, moves: t.moves, last: t.steady[ was ], steady: t.steady[ now ], knew: t.knows[ was ], knows: t.knows[ now ] }, ...over );
-				run( 'sharp', [ frame, sharp ], { steady: t.steady[ now ], sharp: t.sharp }, ...over );
-
-			} else if ( gathers === 'truth' ) run( 'truth', [ frame, soft, truth ], { lit: t.lit, last: t.steady[ was ], steady: t.steady[ now ], sharp: t.sharp }, ...over );
 			within( 'level', ( pass ) => sky.level( pass ) );
 
 		} ) );
+		// ( from here on the picture is as large as it is shown )
+		gathers.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves }, t.gathered );
 		sky.measure();
-		const developed = sky.develop( t.sharp );
+		const developed = sky.develop( t.gathered );
 		kit.submit( 'print', ( encoder ) => {
 
 			const pass = encoder.beginComputePass( { label: 'print', ...this.told.last } );
@@ -340,13 +321,6 @@ export class OpenWorld {
 		} );
 		this.told.ask();
 		return { quads };
-
-	}
-
-	/** Which of the two gathered pictures is the last one. */
-	get shownIn(): number {
-
-		return ( this.count - 1 ) % 2 ? 0 : 1;
 
 	}
 

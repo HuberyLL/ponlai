@@ -1,11 +1,10 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
-// `gathers=upscaler` gathers its pictures by FSR 3 in place of its own way (packages/world/picture/Gathers.ts).
 //
 // It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, Swell, type Way } from '../../packages/world/index.ts';
+import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, Swell } from '../../packages/world/index.ts';
 import type { SkyName } from '../../packages/render/heavens/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
 import { Clock } from '../scenes/Clock.ts';
@@ -14,11 +13,11 @@ import { Ruler } from './Ruler.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: Way[]; means?: number; from?: number }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number }
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[] }>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; upscaler(): Promise<void>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[] }>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -82,19 +81,10 @@ async function start(): Promise<void> {
 	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, await some( 'things.bin', 0, large * ONE * 4 ), ( from, bytes ) => some( 'things.bin', from, bytes ) );
 	// ( the grown clouds of the sky lie beside the worlds: 0.7 GB that no release holds yet )
 	const book = 'artifacts/world/sky/packed/', sky = await Sky.over( kit, JSON.parse( new TextDecoder().decode( await file( 'index.json', {}, book ) ) ) as BookFile, bookAt( new URL( book, location.href ).href ), await file( 'stars.bin', {}, `${ import.meta.env.BASE_URL }sky/` ) );
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ) );
-
-	let larger: Promise<void> | null = null;
-	/** Brings in the upscaler ( FSR 3 ), which makes its shaders with three.js on the same device. */
-	const upscaler = (): Promise<void> => larger ??= ( async () => {
-
-		const [ { WebGPURenderer }, { Alone } ] = await Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] ), renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
-		await renderer.init();
-		// ( the clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
-		world.upscales( ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ) );
-
-	} )();
-	if ( query.get( 'gathers' ) === 'upscaler' ) { await upscaler(); world.gathers = 'upscaler'; }
+	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
+	const [ { WebGPURenderer }, { Alone } ] = await Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] ), renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
+	await renderer.init();
+	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ) );
 
 	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
 	context.configure( { device, format, alphaMode: 'opaque' } );
@@ -223,16 +213,15 @@ async function start(): Promise<void> {
 		return { moving, still, told };
 
 	}
-	/** The same way gone once for each way to gather the pictures, second for second alike, the clouds too. The truth stops at each picture that is kept until it is the mean of enough. */
+	/** The same way gone once with the upscaler and once with the truth it is measured against ( Gathers.ts ), second for second alike, the clouds too. The truth stops at each picture that is kept until it is the mean of enough. */
 	async function beside( job: Job ): Promise<number> {
 
-		const { width, height, scale = 1, frames = 60, keep = 1, by = [ 'own', 'upscaler', 'truth' ], means = 128, from = 1, warm = 40, stands = false } = job, at = wayOf( job );
+		const { width, height, scale = 1, frames = 60, keep = 1, by = [ 'upscaler', 'truth' ], means = 128, from = 1, warm = 40, stands = false } = job, at = wayOf( job );
 		let kept = 0;
-		await upscaler();
 		for ( const way of by ) {
 
 			const picture = ( k: number ): void => { world.draw( { ...at( Math.max( 0, k ) / frames ), time: ( stands ? 0 : k ) / 60, still: stands }, width, height, scale ); };
-			world.gathers = way;
+			world.plain = way === 'truth';
 			world.sky.again();
 			await skied( at( 0 ), width, height, scale );
 			world.jump();
@@ -246,7 +235,7 @@ async function start(): Promise<void> {
 				if ( k < from || k % keep ) continue;
 				if ( way === 'truth' ) {
 
-					world.anew();
+					world.mean.jump();
 					for ( let n = 0; n < means; n ++ ) { picture( k ); if ( n % 4 === 3 ) await device.queue.onSubmittedWorkDone(); }
 
 				}
@@ -256,7 +245,7 @@ async function start(): Promise<void> {
 			}
 
 		}
-		world.gathers = 'own';
+		world.plain = false;
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
 		return kept;
 
@@ -286,7 +275,7 @@ async function start(): Promise<void> {
 
 			let look = at( 0 );
 			for ( let n = 0; n < warm; n ++ ) { picture( k / Math.max( 1, stops - 1 ) ); if ( n % 8 === 7 ) await tick(); }
-			for ( let n = 0; n < gather; n ++ ) { look = picture( k / Math.max( 1, stops - 1 ) ); ruler.gather( made.get( `steady ${ world.shownIn }` )!, world.sky.gain, gather ); }
+			for ( let n = 0; n < gather; n ++ ) { look = picture( k / Math.max( 1, stops - 1 ) ); ruler.gather( made.get( 'gathered' )!, world.sky.gain, gather ); }
 			const got = await ruler.compare( look, made.get( 'front' )! );
 			if ( job.keep ) {
 
@@ -329,7 +318,7 @@ async function start(): Promise<void> {
 		return out;
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, film, beside, upscaler, measure, time, peek, world };
+	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, time, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };

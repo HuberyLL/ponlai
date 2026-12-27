@@ -68,17 +68,17 @@ from `game/`.
 - **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
   (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
   and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
-  it. It has a frame of its own on WebGPU, without three.js, and takes the detail system and the
-  sky that runs (`packages/render/heavens/`) from the render pipeline: the land's light, its haze,
-  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). Whatever it draws hands
-  over the same of each pixel: its colour, which way it faces, how far off it is and how far it has
-  moved. The light is laid on that, and the last pictures are gathered into one as large as it is
-  shown, by its own way or by the FSR 3 upscaler (`picture/Gathers.ts`). Its sea moves by the
+  it. It has a frame of its own on WebGPU, without three.js but for the upscaler, and takes the
+  detail system, the sky that runs (`packages/render/heavens/`) and FSR 3 from the render pipeline:
+  the land's light, its haze, the clouds' shade and the exposure all come from that sky
+  (`air/Sky.ts`). Whatever it draws hands over the same of each pixel: its colour, which way it
+  faces, how far off it is and how far it has moved. The light is laid on that, and FSR 3 gathers
+  the last pictures into one as large as it is shown (`picture/Gathers.ts`). Its sea moves by the
   waves of the new water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
-  that breaks at the coast, are its own. It draws nothing
-  further than a pixel from the finest, however long a picture takes: only where a list of what is
-  drawn would run over is it coarser (`Told.ts` hears how full they were). A cooked world is never
-  in git: `tools/world/` makes it into `artifacts/world/`, where the sky's grown clouds lie too.
+  that breaks at the coast, are its own. It draws nothing further than a pixel from the finest,
+  however long a picture takes: only where a list of what is drawn would run over is it coarser
+  (`Told.ts` hears how full they were). A cooked world is never in git: `tools/world/` makes it into
+  `artifacts/world/`, where the sky's grown clouds lie too.
 - **The interface system** (`packages/ui/`) makes any game's interface out of sentences: what is said
   (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
   them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
