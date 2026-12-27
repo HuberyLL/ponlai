@@ -37,8 +37,8 @@ import frame from './picture/frame.wgsl?raw';
 import { type MakesUpscaler, Mean, Upscaled } from './picture/Gathers.ts';
 import print from './picture/print.wgsl?raw';
 import { Far, STILL } from './things/Far.ts';
-import { SQUARES, Squares } from './light/Squares.ts';
-import { SUNS, type Things } from './things/Things.ts';
+import { SQUARES, Squares, SUNS } from './light/Squares.ts';
+import type { Things } from './things/Things.ts';
 import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
@@ -46,8 +46,6 @@ import kinds from './water/kinds.wgsl?raw';
 import type { Swell } from './water/Swell.ts';
 import wet from './water/water.wgsl?raw';
 
-/** the first of the sun's squares that has all trees as their pictures and nothing whole */
-const FAR = 1;
 /** how far what is drawn may lie from the finest, pixels: always the same, however long the card takes. Only where the lists of what is drawn are fuller than FULL would something be left out: there it is more, at most AT_ALL, until they are emptier than NEARLY */
 const LIMIT = 0.7, FULL = 0.92, NEARLY = 0.75, AT_ALL = 6;
 /** the side of the square of lots that the ground wanders by ( shares.wgsl ) */
@@ -241,15 +239,14 @@ export class OpenWorld {
 
 			for ( const { k, matrix, planes } of turns ) {
 
-				far.find( encoder, name( k ), matrix, still, k >= FAR );
+				far.find( encoder, name( k ), matrix, still, true );
 				const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
 				kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
 				this.tiles.draw( pass, planes );
-				far.draw( pass, name( k ), uniform, smoothly, k, k >= FAR );
+				far.draw( pass, name( k ), uniform, smoothly, k, true );
 				pass.end();
 
 			}
-			things.shade( encoder, turns.filter( ( { k } ) => k < FAR ).map( ( { k, matrix, planes } ) => ( { matrix, planes, texel: 2 * SQUARES[ k ].half / SUNS, view: this.sunViews[ k ] } ) ), sun, still, this.fine );
 
 		} );
 		things.blow( BLOWS, 1, look.time, look.eye, view.focal );

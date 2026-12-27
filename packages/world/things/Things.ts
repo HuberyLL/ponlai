@@ -20,8 +20,6 @@ export interface Built { side: number; sheets: number; things: { name: string; k
 export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
 /** any other is drawn until it is so many pixels wide, and no farther than its crowd is fetched, metres */
 const SMALLEST = 7, FETCHED = [ 0, 280, 130 ];
-/** how many times as coarse as for the eye a thing may be that throws a shadow */
-const SHADED = 1;
 /** no stone and no trunk reaches farther from its middle than this, metres */
 const WIDE = 5;
 /** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
@@ -30,11 +28,8 @@ const THINS = 1.3;
 const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
 const AT_ONCE = 1200;
-/** the sides of the sun's squares, texels ( light/Squares.ts ), and how much deeper than it lies a surface that slants is drawn there, that it does not shade itself */
-export const SUNS = 2048;
-const SLOPE = 1.5;
-/** how much room there is for what is picked for the eye, and for the sun's squares */
-const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 }, SUN = { queue: 6e6, picks: 6e6, places: 2.4e6 };
+/** how much room there is for what is picked for the eye */
+const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 };
 /** in how many pictures what is fetched on the way grows to its size */
 const GROWS = 90;
 
@@ -82,8 +77,6 @@ const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 *
 
 export class Things {
 
-	/** how many times as coarse as for the eye a thing may be that throws a shadow */
-	shaded = SHADED;
 	readonly detail: Detail;
 	readonly built: Built;
 	readonly sheets: GpuTexture;
@@ -103,13 +96,11 @@ export class Things {
 	/** the same lots by their cell */
 	private readonly standing = new Map<number, Lot[]>();
 	private readonly eyes: Picks;
-	private readonly suns: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
 	private target: Target | null = null;
 	/** one for each size a picture is drawn in */
 	private readonly targets = new Sizes<Target>( ( { ids, depths, own } ) => { ids.destroy(); depths.texture.destroy(); own?.destroy(); } );
-	private square: Sorted | null = null;
 	/** whether triangles are looked at before the card has them */
 	sorts = true;
 	/** the last picture, for whoever asks what it hides */
@@ -146,7 +137,6 @@ export class Things {
 		built.materials.forEach( ( m, k ) => skins.set( skinOf( m.surface, k ), k * SKIN ) );
 		this.skins = kit.uniform( 'skins', skins );
 		this.eyes = new Picks( kit, 'eye', EYE );
-		this.suns = new Picks( kit, 'suns', SUN );
 		for ( let k = 0; k < list.length; k += ENTRY ) {
 
 			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false, grown: 0 };
@@ -348,33 +338,6 @@ export class Things {
 
 	}
 
-	/** Draws what is near into the sun's squares, over the ground that is there already. */
-	shade( encoder: Encoder, squares: readonly { matrix: Matrix; /** of what is to be drawn of it */ planes: Float32Array; texel: number; view: object }[], sun: Vec, view: View, limit: number ): void {
-
-		if ( ! this.near.count || ! squares.length ) return;
-		const { kit, detail, suns, sorts } = this, side = SUNS;
-		detail.pick( encoder, suns, this.near, squares.map( ( { planes, texel } ) => ( { planes, eye: view.eye, focal: view.focal, limit: limit * this.shaded, flat: texel, near: view.near, sorts } ) ) );
-		const own = this.square ??= new Sorted( kit, 'square', side, side, false, LEFT );
-		squares.forEach( ( { matrix, view: target }, k ) => {
-
-			const look = this.look( `sun look ${ k }`, matrix, [ ...sun, 0 ], suns.begins( 1, k, squares.length ), side, side );
-			if ( sorts ) {
-
-				own.clear( encoder, true );
-				const by = encoder.beginComputePass( { label: 'sort' } );
-				detail.sort( by, suns, look, own, 1, k, SLOPE );
-				by.end();
-
-			}
-			const pass = encoder.beginRenderPass( { label: 'things', colorAttachments: [], depthStencilAttachment: { view: target, depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			detail.draw( pass, suns, look, false, 1, k, { depth: { depthBias: - 1, depthBiasSlopeScale: - SLOPE }, close: sorts } );
-			if ( sorts ) detail.drawSorted( pass, suns, look, own, { depthBias: - 1, depthBiasSlopeScale: - SLOPE } );
-			pass.end();
-
-		} );
-
-	}
-
 	/** Draws what is near over the ground: which triangle each pixel sees. */
 	draw( encoder: Encoder, view: View, depth: GpuTexture, limit: number ): void {
 
@@ -440,18 +403,18 @@ export class Things {
 
 	}
 
-	/** the lists of what is drawn, of the eye and of the sun */
+	/** the lists of what is drawn */
 	get lists(): readonly Picks[] {
 
-		return [ this.eyes, this.suns ];
+		return [ this.eyes ];
 
 	}
 
 	/** What was picked last; an error where there was no room for all of it. */
-	async tell(): Promise<{ things: number; places: number; blocks: number; triangles: number; sun: number }> {
+	async tell(): Promise<{ things: number; places: number; blocks: number; triangles: number }> {
 
-		const eye = await this.eyes.count(), sun = await this.suns.count();
-		return { things: this.near.count, places: eye.places, blocks: eye.blocks, triangles: eye.triangles, sun: sun.triangles };
+		const eye = await this.eyes.count();
+		return { things: this.near.count, places: eye.places, blocks: eye.blocks, triangles: eye.triangles };
 
 	}
 

@@ -430,11 +430,14 @@ export class Volume {
 
 	}
 
-	/** Which cells of a level its i-th part has, by their numbers in the world. */
-	part( level: number, i: number ): Box {
+	/** Which cells of a level its i-th part has, or that part's first or second half, by their numbers in the world. */
+	part( level: number, i: number, half: 0 | 1 | null = null ): Box {
 
 		const { low, size } = this.windows[ level ], [ x, y ] = CELLS.map( ( c, a ) => c / PART[ a ] ), at = [ i % x, Math.floor( i / x ) % y, Math.floor( i / x / y ) ];
-		return { from: low.map( ( l, a ) => l + at[ a ] * PART[ a ] ) as unknown as Vec, to: low.map( ( l, a ) => l + Math.min( size[ a ], ( at[ a ] + 1 ) * PART[ a ] ) ) as unknown as Vec };
+		const from = low.map( ( l, a ) => l + at[ a ] * PART[ a ] ), to = low.map( ( l, a ) => l + Math.min( size[ a ], ( at[ a ] + 1 ) * PART[ a ] ) ), middle = from[ 2 ] + PART[ 2 ] / 2;
+		if ( half === 0 ) to[ 2 ] = middle;
+		if ( half === 1 ) from[ 2 ] = middle;
+		return { from: from as unknown as Vec, to: to as unknown as Vec };
 
 	}
 

@@ -6,8 +6,10 @@
 // of them has its turn.
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 
+/** along each side of one, texels */
+export const SUNS = 2048;
 /** half the side of each, metres, and after how many pictures each should be drawn anew */
-export const SQUARES: readonly { half: number; lasts: number }[] = [ { half: 220, lasts: 2 }, { half: 900, lasts: 8 }, { half: 4600, lasts: 32 } ];
+export const SQUARES: readonly { half: number; lasts: number }[] = [ { half: 900, lasts: 8 }, { half: 4600, lasts: 32 } ];
 /** how far over and under what a square shows something may stand that shades it, metres */
 const OVER = 2600;
 /** by how much more a square is wanted anew for lying wholly beside where it should than for having waited its time */

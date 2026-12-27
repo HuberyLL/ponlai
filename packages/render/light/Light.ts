@@ -100,6 +100,8 @@ const MOST = 3;
 const LAGS = 0.12;
 /** After so many rounds light has gone from thing to thing often enough: what another one adds is not seen. */
 const SETTLED = 8;
+/** By so much of itself what shines may be another than it was, and it still changes gently. */
+const LITTLE = 0.05;
 /** Which level goes on with a picture, one part of it: the three finest, which lie before the eye, twice as often as the next three and four times as often as the widest, where light changes only as slowly as the sun goes. */
 const TURNS = [ 2, 1, 0, 5, 4, 3, 8, 2, 1, 0, 7, 6, 2, 1, 0, 5, 4, 3, 2, 1, 0 ];
 /** How high trees stand, and how far round the middle the maps of them reach, metres: a branch's shadow is lost where a texel is as wide as the branch. */
@@ -155,8 +157,10 @@ export class Light {
 	private readonly asks: number[];
 	private readonly next: number[];
 	private asked = 0;
-	/** how many parts of the volume yet are to go on, each in its turn, since something has changed; which turn was the last; and how many parts of each level have had theirs */
+	/** how many parts of the volume yet are to go on, each in its turn, since something has changed, and how many of them soon; which turn was the last; how many parts of each level have had theirs; and the half that is left of the last one */
 	private unsettled = 0;
+	private hurried = 0;
+	private left: Due | null = null;
 	private turned = 0;
 	private readonly served: number[];
 	/** the parts of all levels, and which of them goes on with a picture */
@@ -270,7 +274,12 @@ export class Light {
 			if ( seen?.face ) kit.device.queue.writeTexture( { texture: this.face }, seen.face.data, { bytesPerRow: seen.face.size * 8 }, [ seen.face.size, seen.face.size ] );
 
 		}
-		if ( ! alike( shining, this.shining ) ) this.unsettled = SETTLED * this.parts;
+		if ( ! alike( shining, this.shining ) ) {
+
+			this.unsettled = SETTLED * this.parts;
+			if ( ! gently( shining, this.shining ) ) this.hurried = this.unsettled;
+
+		}
 		const { relief } = this, far = { beyond: levelsOf( BEYOND, TALL, relief, true ), over: OVER };
 		// (what takes over from the other starts anew all the same, and only one is ever in the sky)
 		if ( sun && great( sun ) ) {
@@ -290,16 +299,22 @@ export class Light {
 
 	}
 
-	/** The part of a level whose light is to go on with this picture: each has its turn until all have had enough, and none while nothing changes. */
-	private due(): { level: number; part: number } | null {
+	/** The part of a level whose light is to go on with this picture: each has its turn until all have had enough, and none while nothing changes.
+	 * While it changes only as the sky does by itself, half of a part is enough for a picture. */
+	private due(): Due | null {
 
 		// (what glows waxes and wanes all the time)
-		if ( this.glows.any ) this.unsettled = SETTLED * this.parts;
+		if ( this.glows.any ) this.hurried = this.unsettled = SETTLED * this.parts;
+		const { left } = this;
+		this.left = null;
+		if ( left && this.hurried === 0 ) return left;
 		if ( this.unsettled === 0 ) return null;
-		this.unsettled --;
 		this.turned = ( this.turned + 1 ) % this.turns.length;
-		const level = this.turns[ this.turned ];
-		return { level, part: this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL };
+		const level = this.turns[ this.turned ], part = this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL, calm = this.hurried === 0;
+		this.unsettled --;
+		if ( ! calm ) this.hurried --;
+		else this.left = { level, part, half: 1 };
+		return { level, part, half: calm ? 0 : null };
 
 	}
 
@@ -404,15 +419,16 @@ export class Light {
 			const rounds = bounces > 0 ? bounces + 2 : 6;
 			// (the widest cells first: the finer ones' rays end there)
 			for ( let k = 0; k < rounds; k ++ ) for ( const level of [ ...volume.all ].reverse() ) piece( 'passes', () => { for ( let n = 0; n < PARTS_OF_A_LEVEL; n ++ ) volume.pass( level, volume.part( level, n ), { alone: k === 0, still: bounces === 0 } ); } );
-			this.unsettled = 0;
+			this.unsettled = this.hurried = 0;
+			this.left = null;
 
 		} else piece( 'passes', () => {
 
-			// what has just come in gets its first light from round it
+			// what has just come in gets its first light from round it, and is enough for this picture where nothing is in a hurry
 			if ( came ) volume.pass( came.level, came.box );
 			volume.known();
-			const due = this.due();
-			if ( due ) volume.pass( due.level, volume.part( due.level, due.part ) );
+			const due = came && this.hurried === 0 ? null : this.due();
+			if ( due ) volume.pass( due.level, volume.part( due.level, due.part, due.half ) );
 
 		} );
 		return pieces;
@@ -545,6 +561,9 @@ export class Light {
 
 }
 
+/** Some of a level's cells, by the part they are in, and which half of it, if not all. */
+interface Due { level: number; part: number; half: 0 | 1 | null }
+
 /** How many groups of eight by eight ask for one pixel in two by two. */
 const quarter = ( { width, height }: Seen ) => [ Math.ceil( width / 16 ), Math.ceil( height / 16 ) ] as const;
 const great = ( { half = DISC }: Beam ) => half > GREAT;
@@ -555,6 +574,20 @@ function alike( a: Shining, b: Shining ): boolean {
 
 	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun, mist, lamps ] ), above = b.sky.data;
 	return ( a.sky.data === above || a.sky.data.length === above.length && a.sky.data.every( ( v, i ) => v === above[ i ] ) ) && ( a.glows ?? NONE ) === ( b.glows ?? NONE ) && said( a ) === said( b );
+
+}
+
+/** Whether what shines has only gone on a little, as the sky does by itself from one asking to the next: nothing was lit or put out. */
+function gently( a: Shining, b: Shining ): boolean {
+
+	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun?.half ?? null, mist, lamps ] ), near = ( x: ArrayLike<number>, y: ArrayLike<number> ) => {
+
+		let off = 0, all = 0;
+		for ( let i = 0; i < x.length; i ++ ) { off += Math.abs( x[ i ] - y[ i ] ); all += Math.abs( y[ i ] ); }
+		return off <= LITTLE * all;
+
+	};
+	return ( a.glows ?? NONE ) === ( b.glows ?? NONE ) && said( a ) === said( b ) && ( ! a.sun || ! b.sun || near( a.sun.light, b.sun.light ) && near( a.sun.toward, b.sun.toward ) ) && a.sky.data.length === b.sky.data.length && near( a.sky.data, b.sky.data );
 
 }
 

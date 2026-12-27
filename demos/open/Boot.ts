@@ -213,7 +213,7 @@ async function start(): Promise<void> {
 		const at = wayOf( job );
 		const settle = async ( t: number, clock: number ): Promise<void> => {
 
-			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.lit && world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
 
 		};
 		await anew( at( 0 ), width, height, scale );
@@ -366,7 +366,7 @@ async function start(): Promise<void> {
 			most = Math.max( most, missing );
 			// ( but not for ever: what comes late comes in sight )
 			begun ||= ms;
-			ready = world.tiles.shown.length > 0 && ( missing === 0 || ms - begun > 20000 );
+			ready = world.tiles.shown.length > 0 && ( missing === 0 && world.lit || ms - begun > 20000 );
 			canvas.style.opacity = ready ? '1' : '0';
 			says.textContent = `Loading ${ Math.round( 100 * ( 1 - missing / most ) ) } %`;
 			return;

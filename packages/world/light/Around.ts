@@ -5,7 +5,7 @@
 // This says to that light what stands there: things as they rest, the ground as it is drawn, what the clouds hold back, and how
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
-import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Panorama, type Piece, type Plane, type Reader, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type Panorama, type Piece, type Plane, type Reader, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -71,6 +71,8 @@ export class Around implements Stuff<Found>, Stands {
 	readonly fine: ByDetail;
 	/** how much of the lamp's light gets to the fog's near cells ( beams.wgsl ) */
 	readonly airs: GpuTexture;
+	/** the fires and lamps that burn near by; another list only when another one burns ( render/light/Lamps.ts ) */
+	lamps: readonly Lamp[] = [];
 	private readonly light: Light;
 	private readonly asks: GpuBuffer;
 	private readonly gives: GpuBuffer;
@@ -213,7 +215,7 @@ export class Around implements Stuff<Found>, Stands {
 		const { sky: panorama_, lamp } = this.heard;
 		if ( this.left.length === 0 ) {
 
-			light.shine( { sun: Math.max( ...lamp ) > 0 ? { toward, light: lamp.map( ( c ) => c / Math.PI ) as unknown as Vec, half } : null, sky: panorama_ } );
+			light.shine( { sun: Math.max( ...lamp ) > 0 ? { toward, light: lamp.map( ( c ) => c / Math.PI ) as unknown as Vec, half } : null, sky: panorama_, lamps: this.lamps } );
 			if ( this.starts ) {
 
 				light.stand( middle );
