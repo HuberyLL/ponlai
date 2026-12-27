@@ -5,23 +5,15 @@
 // The smith had no screws and welded only in the fire: what crosses is riveted, what touches is held by a
 // band closed round it hot, and what lies on wood is nailed. A bell's lip is a thirteenth of its mouth
 // thick, and its height without the crown is five sixths of that mouth.
-import type { MasonryBlock as Block, Carved, Carving, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Carved, Carving, Form, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, disc, growBlock, laid, pathOf, petal, scroll, touched } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, boarded, carved, jog, laidInCourses, standing, timber } from '../Laying.ts';
-import { CAST, GREEN_BRONZE, JOINER, METAL, type Mineral, OAK, TARNISH, TONES, box, bright, forged, hoop, outward, sharp, wood } from '../Making.ts';
+import { CAST, GREEN_BRONZE, JOINER, TARNISH, TONES, box, bright, forged, hoop, outward, sharp } from '../Making.ts';
 import { sized } from '../china/Beasts.ts';
 
-const { dressed, mortar, nail } = COMMON, plainIron = COMMON.materials.iron as Mineral, [ CHAR, CHAR_END ] = wood( [ 0.03, 0.027, 0.025 ], [ 0.022, 0.02, 0.019 ], [ 0.05, 0.046, 0.043 ], [ 0.015, 0.014, 0.013 ], { streaks: 0.3, gloss: 0.8 } ), BURNT = { soft: [ 0.02, 0.018, 0.017 ], hard: [ 0.05, 0.047, 0.045 ] } as const;
-const MATERIALS: Record<string, PartMaterial> = {
-	oak: { ...OAK[ 0 ], weathering: { ...OAK[ 0 ].weathering, strips: 0.12 } }, oakEnd: OAK[ 1 ], stone: COMMON.materials.stone, lime: COMMON.materials.lime, bronze: METAL.bronze, gilt: METAL.gilt, steel: METAL.steel,
-	// iron that is oiled or blackened every few years: hardly any of its rust is red
-	iron: { ...plainIron, weathering: { ...plainIron.weathering, grime: { colour: [ 0.085, 0.048, 0.03 ], open: 0.3, low: 0.7 } } },
-	char: { ...CHAR, weathering: { ...CHAR.weathering, browned: BURNT, greyed: { soft: [ 0.06, 0.057, 0.054 ], hard: [ 0.16, 0.155, 0.15 ] } } }, charEnd: { ...CHAR_END, weathering: { ...CHAR_END.weathering, browned: BURNT, greyed: BURNT } },
-	leather: { ...COMMON.materials.lime as Mineral, shine: 0.3 },
-};
-
+const { dressed, mortar, nail } = COMMON;
 /** Oak out of doors: its boards cut toward the heart. */
 const oak = ( size: Vec, more: Partial<Timber> = {} ): Timber => ( { ...JOINER, wood: 'oak', end: 'oakEnd', size, stem: { ...JOINER.stem, year: 0.0017 }, wears: 0.14, edge: [ 0.0014, 0.0055 ], ...more } );
 const BOARD = oak( [ 0.9, 0.034, 0.24 ], { heart: { up: [ - 0.16, - 0.06 ], across: [ - 0.07, 0.07 ] }, checks: { per: 3, long: [ 0.06, 0.5 ], wide: [ 0.0005, 0.0022 ], deep: [ 0.1, 0.5 ] } } );
@@ -367,7 +359,7 @@ const COCK = ( () => {
 
 } )();
 
-export const EUROPE_METALS = { materials: MATERIALS, board: BOARD, jamb: oak( [ 0.92, 0.09, 0.16 ], { edge: [ 0.003, 0.01 ] } ), nails: { small: domed( 0.0135 ), middle: domed( 0.0195 ), round: domed( 0.025 ), great: { ...rose( 0.048, 0.016 ), edge: 0.002 }, stud: { ...rose( 0.029, 0.01 ), edge: 0.0014 } }, hinge: HINGE, pintle: PINTLE, ring: RING, lock: LOCK, grille: GRILLE, port: PORT, cresset: CRESSET, bell: BELL, cock: COCK, mortar: { ...mortar, size: [ 1, 1, 0.16 ] } as typeof mortar };
+export const EUROPE_METALS = { board: BOARD, jamb: oak( [ 0.92, 0.09, 0.16 ], { edge: [ 0.003, 0.01 ] } ), nails: { small: domed( 0.0135 ), middle: domed( 0.0195 ), round: domed( 0.025 ), great: { ...rose( 0.048, 0.016 ), edge: 0.002 }, stud: { ...rose( 0.029, 0.01 ), edge: 0.0014 } }, hinge: HINGE, pintle: PINTLE, ring: RING, lock: LOCK, grille: GRILLE, port: PORT, cresset: CRESSET, bell: BELL, cock: COCK, mortar: { ...mortar, size: [ 1, 1, 0.16 ] } as typeof mortar };
 
 /** Nails driven in: heads at places of a plane that looks toward z, no two turned alike. */
 function nailed( s: Structure, name: string, n: Carved, at: readonly Point[], [ x, y, z ]: Vec, turn = 0.5 ): void {

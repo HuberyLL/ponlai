@@ -9,7 +9,7 @@ const DARK: Colour = [ 0.03, 0.095, 0.022 ], MID: Colour = [ 0.055, 0.15, 0.03 ]
 /** One leaf from its foot: the way it sets out, how long and how broad, how far it hangs over ( 1: its tip points at the ground ), how broad where along it. */
 function grown( g: Grow, c: Colour, at: Readonly<Vec>, [ x, y, z ]: Readonly<Vec>, long: number, wide: number, hangs: number, shape: ( t: number ) => number, fold = 0.25 ): void {
 
-	const m = g.mesh.surface( 'leafage' ), n = Math.max( 3, Math.min( 7, Math.round( long / ( 1.6 * g.cell ) ) ) ), k = 0.8 + 0.45 * g.rng(), gone = g.rng() < 0.06, tone: [ number, number, number, number ] = gone ? [ 0.2, 0.13, 0.04, 0.8 ] : [ c[ 0 ] * k, c[ 1 ] * k, c[ 2 ] * k, 0.42 ], l0 = Math.hypot( x, z ) || 1, side: Vec = [ - z / l0, 0, x / l0 ], first = m.count;
+	const m = g.mesh.surface( 'plasticLeaf' ), n = Math.max( 3, Math.min( 7, Math.round( long / ( 1.6 * g.cell ) ) ) ), k = 0.8 + 0.45 * g.rng(), gone = g.rng() < 0.06, tone: [ number, number, number, number ] = gone ? [ 0.2, 0.13, 0.04, 0.8 ] : [ c[ 0 ] * k, c[ 1 ] * k, c[ 2 ] * k, 0.42 ], l0 = Math.hypot( x, z ) || 1, side: Vec = [ - z / l0, 0, x / l0 ], first = m.count;
 	let p: Vec = [ ...at ], up = Math.atan2( y, l0 );
 	for ( let i = 0; i <= n; i ++ ) {
 

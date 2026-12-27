@@ -6,21 +6,12 @@
 // water has carried rust and dust down for years.
 //
 // The neon sign is dark: what burns in its tubes belongs to the light, not to the parts.
-import type { Carved, Colour, PartMaterial, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Carved, Colour, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, touched, wayOf } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
-import { COMMON } from '../Common.ts';
 import { type Sample, X, Y } from '../Laying.ts';
-import { type Mineral, RUST, TONES, box, bright, enamelled, outward, sharp } from '../Making.ts';
-import { type Mesh, type Sides, CITY_GLASS, EVEN, RUBBER, SHARED, alone, bell, DUST, clamped, dusted, growBar, growFrame, growLight, growStrands, growWall, milled, oblong, plastic, rendered, rimmed, rusted, shaded, sheeted, threads, tinted, uneven } from './Glass.ts';
-
-const clay = COMMON.materials.clay as Mineral;
-const MATERIALS: Record<string, PartMaterial> = {
-	...SHARED, bare: CITY_GLASS.materials.bare, clear: CITY_GLASS.materials.clear,
-	brick: { ...clay, weathering: { ...clay.weathering, grime: { colour: [ 0.075, 0.068, 0.058 ], open: 0.14, low: 0.5 }, lichen: { ...clay.weathering.lichen, share: 0 }, moss: 0.3 } },
-	// a glass tube, white from the powder that lines it
-	tube: { ...( SHARED.plastic as Mineral ), shine: 0.5, finish: { shine: 0.62, grain: 0 } },
-};
+import { RUST, TONES, box, bright, enamelled, outward, sharp } from '../Making.ts';
+import { type Mesh, type Sides, EVEN, RUBBER, alone, bell, DUST, clamped, dusted, growBar, growFrame, growLight, growStrands, growWall, milled, oblong, plastic, rendered, rimmed, rusted, shaded, sheeted, threads, tinted, uneven } from './Glass.ts';
 
 // ---- the numbers
 
@@ -67,9 +58,9 @@ const bricked = ( x: number, y: number ): { back: number; which: number; u: numb
 	return { back: back * smoothstep( - 0.0016, 0.0016, out ) + 0.001 * smoothstep( 0.001, 0.0048, out ) + 0.0014 * ( which - 0.5 ) * smoothstep( 0.0016, - 0.0016, out ) + grain, which: out > - 0.0001 ? - 1 : which, u, v };
 
 };
-const BRICKWORK: ThinSheet = { ...rendered( [ [ 0.32, 0.12, 0.075 ] ] ), surface: 'brick', thick: 0, fine: 0.0014, along: 0.0014, waves: [ { long: 0.5, wide: 0.5, high: 0.0016 } ], face: {} };
+const BRICKWORK: ThinSheet = { ...rendered( [ [ 0.32, 0.12, 0.075 ] ] ), surface: 'pressedBrick', thick: 0, fine: 0.0014, along: 0.0014, waves: [ { long: 0.5, wide: 0.5, high: 0.0016 } ], face: {} };
 /** What stands behind that face, which is only a skin: the wall's own depth, seen at its ends. */
-const core = ( wide: number, high: number, hole?: Sides ): Carved => milled( { kind: 'joined', of: [ box( [ wide - 0.001, high - 0.001, 0.1 ], [ 0, high / 2, - 0.0555 ] ), ...hole ? [ box( [ hole[ 1 ] - hole[ 0 ], hole[ 3 ] - hole[ 2 ], 0.2 ], [ ( hole[ 0 ] + hole[ 1 ] ) / 2, ( hole[ 2 ] + hole[ 3 ] ) / 2, - 0.05 ], true ) ] : [] ] }, { surface: 'brick', skin: rendered( [ [ 0.25, 0.11, 0.075 ], [ 0.22, 0.095, 0.066 ] ] ).skin }, { fine: 0.004, edge: 0.002 } );
+const core = ( wide: number, high: number, hole?: Sides ): Carved => milled( { kind: 'joined', of: [ box( [ wide - 0.001, high - 0.001, 0.1 ], [ 0, high / 2, - 0.0555 ] ), ...hole ? [ box( [ hole[ 1 ] - hole[ 0 ], hole[ 3 ] - hole[ 2 ], 0.2 ], [ ( hole[ 0 ] + hole[ 1 ] ) / 2, ( hole[ 2 ] + hole[ 3 ] ) / 2, - 0.05 ], true ) ] : [] ] }, { surface: 'pressedBrick', skin: rendered( [ [ 0.25, 0.11, 0.075 ], [ 0.22, 0.095, 0.066 ] ] ).skin }, { fine: 0.004, edge: 0.002 } );
 const FIRED: readonly Colour[] = [ [ 0.3, 0.115, 0.073 ], [ 0.27, 0.098, 0.064 ], [ 0.33, 0.14, 0.088 ], [ 0.24, 0.09, 0.066 ], [ 0.31, 0.122, 0.072 ], [ 0.185, 0.08, 0.066 ] ];
 /** The colours of the bricks and their mortar, given to a face that `bricked` has shaped. */
 function coursed( p: Place, own: number ): void {
@@ -86,7 +77,7 @@ function coursed( p: Place, own: number ): void {
 const growBricks = ( mesh: Mesh, n: ThinSheet, wide: number, high: number, own: number, touch: ( p: Place ) => void, hole?: Sides ): void => {
 
 	growSheet( mesh, n, [ wide, high ], ( u, v ) => [ u, high / 2 - v, - bricked( u, high / 2 - v ).back ], own, hole && ( ( u, v ) => Math.min( u - hole[ 0 ], hole[ 1 ] - u, high / 2 - v - hole[ 2 ], hole[ 3 ] - high / 2 + v ) ) );
-	touched( mesh, 'brick', ( p ) => { coursed( p, own % 30 ); touch( p ); } );
+	touched( mesh, 'pressedBrick', ( p ) => { coursed( p, own % 30 ); touch( p ); } );
 	growCarved( mesh, core( wide, high, hole ), own );
 
 };
@@ -101,9 +92,9 @@ const LOUVRE = {
 const SIGN = {
 	size: [ 1.12, 0.54, 0.09 ] as Vec, at: [ 0, 0.62, 0.045 ] as Vec, off: 0.036, tube: 0.006, high: 0.225, word: - 0.055, arrow: - 0.18,
 	box: milled( { kind: 'joined', of: [ { form: { kind: 'box', size: [ 1.12, 0.54, 0.09 ] } }, box( [ 1.096, 0.516, 0.02 ], [ 0, 0, 0.0505 ], true ) ] }, enamelled( [ [ 0.022, 0.05, 0.072 ], [ 0.02, 0.046, 0.067 ], [ 0.025, 0.055, 0.077 ] ], { gone: 0, rough: 0.42 } ), { fine: 0.0021, edge: 0.0016, warped: { length: 0.3, high: 0.0016 } } ),
-	glass: sheeted( { ...plastic( [ [ 0.7, 0.685, 0.65 ], [ 0.69, 0.675, 0.64 ] ], 0.07 ), surface: 'tube' }, { fine: 0.0011, along: 0.0014 } ), open: { ...sheeted( { ...plastic( [ [ 0.5, 0.5, 0.5 ] ] ), surface: 'clear' } ), thick: 0.0011, fine: 0.0011, along: 0.002 } as ThinSheet,
-	post: milled( { kind: 'turned', line: [ [ - 0.036, 0 ], ...sharp( [ - 0.036, 0.0066 ] ), [ - 0.032, 0.0064 ], [ - 0.028, 0.0036 ], [ - 0.014, 0.0031 ], [ - 0.0095, 0.0048 ], ...sharp( [ - 0.0062, 0.0072 ], [ - 0.0052, 0.0066 ] ), [ - 0.0066, 0 ] ] }, { ...plastic( [ [ 0.5, 0.5, 0.5 ] ] ), surface: 'clear' }, { fine: 0.0006 } ), clip: milled( { kind: 'joined', of: [ outward( sharp( [ - 0.0368, 0 ], [ - 0.0368, 0.0105 ], [ - 0.0358, 0.0105 ], [ - 0.0358, 0 ] ) ), { form: { kind: 'turned', hollow: true, straight: true, line: [ [ - 0.0358, 0.0068 ], [ - 0.0315, 0.0068 ], [ - 0.0315, 0.0076 ], [ - 0.0358, 0.0076 ] ] }, turn: [ 0, - Math.PI / 2, 0 ] } ] }, ZINC, { fine: 0.0006, edge: 0.0003 } ),
-	bush: milled( { kind: 'turned', line: [ [ - 0.004, 0 ], ...sharp( [ - 0.004, 0.0165 ] ), [ 0.0015, 0.016 ], [ 0.003, 0.0125 ], [ 0.0105, 0.0115 ], [ 0.0125, 0.0092 ], [ 0.0125, 0 ] ] }, { ...plastic( [ [ 0.66, 0.65, 0.61 ] ], 0.14 ), surface: 'tube' }, { fine: 0.0007 } ),
+	glass: sheeted( { ...plastic( [ [ 0.7, 0.685, 0.65 ], [ 0.69, 0.675, 0.64 ] ], 0.07 ), surface: 'lampTube' }, { fine: 0.0011, along: 0.0014 } ), open: { ...sheeted( { ...plastic( [ [ 0.5, 0.5, 0.5 ] ] ), surface: 'windowpane' } ), thick: 0.0011, fine: 0.0011, along: 0.002 } as ThinSheet,
+	post: milled( { kind: 'turned', line: [ [ - 0.036, 0 ], ...sharp( [ - 0.036, 0.0066 ] ), [ - 0.032, 0.0064 ], [ - 0.028, 0.0036 ], [ - 0.014, 0.0031 ], [ - 0.0095, 0.0048 ], ...sharp( [ - 0.0062, 0.0072 ], [ - 0.0052, 0.0066 ] ), [ - 0.0066, 0 ] ] }, { ...plastic( [ [ 0.5, 0.5, 0.5 ] ] ), surface: 'windowpane' }, { fine: 0.0006 } ), clip: milled( { kind: 'joined', of: [ outward( sharp( [ - 0.0368, 0 ], [ - 0.0368, 0.0105 ], [ - 0.0358, 0.0105 ], [ - 0.0358, 0 ] ) ), { form: { kind: 'turned', hollow: true, straight: true, line: [ [ - 0.0358, 0.0068 ], [ - 0.0315, 0.0068 ], [ - 0.0315, 0.0076 ], [ - 0.0358, 0.0076 ] ] }, turn: [ 0, - Math.PI / 2, 0 ] } ] }, ZINC, { fine: 0.0006, edge: 0.0003 } ),
+	bush: milled( { kind: 'turned', line: [ [ - 0.004, 0 ], ...sharp( [ - 0.004, 0.0165 ] ), [ 0.0015, 0.016 ], [ 0.003, 0.0125 ], [ 0.0105, 0.0115 ], [ 0.0125, 0.0092 ], [ 0.0125, 0 ] ] }, { ...plastic( [ [ 0.66, 0.65, 0.61 ] ], 0.14 ), surface: 'lampTube' }, { fine: 0.0007 } ),
 	metal: sheeted( bright( TONES.steel, { gone: 0.1, flake: 0.003, rough: 0.4 } ), { fine: 0.0008, along: 0.002 } ), copper: sheeted( bright( TONES.copper, { gone: 0.3, flake: 0.002, length: 0.01, rough: 0.4 } ), { fine: 0.0005, along: 0.001 } ), cable: sheeted( RUBBER, { fine: 0.0012, along: 0.003 } ), screw: SCREW, wall: BRICKWORK,
 };
 
@@ -136,7 +127,7 @@ const METER = {
 	wall: rendered( [ [ 0.55, 0.42, 0.33 ], [ 0.53, 0.4, 0.31 ], [ 0.57, 0.44, 0.35 ] ] ),
 };
 
-export const CITY_UNITS = { materials: MATERIALS, unit: UNIT, louvre: LOUVRE, sign: SIGN, meter: METER, rust: RUST };
+export const CITY_UNITS = { unit: UNIT, louvre: LOUVRE, sign: SIGN, meter: METER, rust: RUST };
 
 /** Dirt of the street on a painted case: thin threads, smears, a grey foot. */
 function grubby( p: Place, own: number, much = 1 ): void {
@@ -306,7 +297,7 @@ export const CITY_UNIT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_UNITS
 			{ x: 0.5 * gap - 0.065, bend: 0.0125, held: [ [ 0, 0.25 ], [ 0, 0.78 ] ], line: [ [ 0.13, H, face - 0.01 ], [ 0.13, H, z ], [ 0, H, z ], [ 0, H / 2 + 0.001, z ], [ 0.105, H / 2 + 0.001, z ], [ 0.108, H / 2 - 0.001, back ], [ 0.012, H / 2 - 0.004, back ], [ 0, H / 2 - 0.012, z - 0.001 ], [ 0, 0, z ], [ 0.13, 0, z ], [ 0.13, 0, face - 0.01 ] ] },
 			{ x: 1.5 * gap - 0.065, bend: 0.013, held: [ [ 0, 0.4 ], [ 0.95, 0.6 ] ], line: [ [ 0, 0, face - 0.01 ], [ 0, 0, z ], [ 0, H, z ], [ 0.14, 0, z ], [ 0.14, H, z ], [ 0.14, H, face - 0.01 ] ] },
 		];
-		const post = s.kind( 'post', [], 1, ( mesh, own ) => { growCarved( mesh, n.post, own ); touched( mesh, 'clear', ( p ) => { p.r = 0.12; } ); } ), clip = s.kind( 'clip', [], 1, ( mesh, own ) => growCarved( mesh, n.clip, own ) ), bush = s.kind( 'bush', [], 1, ( mesh, own ) => { growCarved( mesh, n.bush, own ); touched( mesh, 'tube', ( p ) => tinted( p, [ 0.2, 0.185, 0.15 ], 0.25 * clamped( 0.4 + uneven( p.x / 0.01, p.y / 0.01, p.z / 0.01 ) ), 0.4 ) ); } );
+		const post = s.kind( 'post', [], 1, ( mesh, own ) => { growCarved( mesh, n.post, own ); touched( mesh, 'windowpane', ( p ) => { p.r = 0.12; } ); } ), clip = s.kind( 'clip', [], 1, ( mesh, own ) => growCarved( mesh, n.clip, own ) ), bush = s.kind( 'bush', [], 1, ( mesh, own ) => { growCarved( mesh, n.bush, own ); touched( mesh, 'lampTube', ( p ) => tinted( p, [ 0.2, 0.185, 0.15 ], 0.25 * clamped( 0.4 + uneven( p.x / 0.01, p.y / 0.01, p.z / 0.01 ) ), 0.4 ) ); } );
 		const stand = ( x: number, y: number ): void => { s.place( post, [ C[ 0 ] + x, C[ 1 ] + y, C[ 2 ] + z ], Z, X ); s.place( clip, [ C[ 0 ] + x, C[ 1 ] + y, C[ 2 ] + z ], X, Y ); }, enters = ( x: number, y: number ) => s.place( bush, [ C[ 0 ] + x, C[ 1 ] + y, C[ 2 ] + face ], Z, X );
 		letters.forEach( ( { x, line, bend, held }, k ) => {
 
@@ -315,7 +306,7 @@ export const CITY_UNIT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_UNITS
 
 				// (where it was bent in the flame the wall has drawn thin and the bore is a hair wider or narrower)
 				growPipe( mesh, n.glass, wayOf( moved, [ 0.002, 0.001, - 1 ] ), tube, own, ( q ) => tube * ( 1 + 0.03 * noise3( q / 0.02, k, o ) ) );
-				touched( mesh, 'tube', ( p ) => {
+				touched( mesh, 'lampTube', ( p ) => {
 
 					// (black paint on every stretch that is not to be read)
 					const rag = 0.0016 * noise3( p.x / 0.005, p.y / 0.005, p.z / 0.005 ), hid = smoothstep( z - 0.0035, z - 0.005, p.z + rag );
@@ -334,7 +325,7 @@ export const CITY_UNIT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_UNITS
 		const line = [ [ - 0.44, arrow, face - 0.01 ], [ - 0.44, arrow, z ], [ 0.36, arrow, z ], [ 0.36, arrow, face - 0.01 ] ] as Vec[], tip = [ [ 0.335, arrow + 0.055, face - 0.01 ], [ 0.335, arrow + 0.055, z ], [ 0.42, arrow, z ], [ 0.335, arrow - 0.055, z ], [ 0.335, arrow - 0.055, face - 0.01 ] ] as Vec[];
 		[ line, tip ].forEach( ( l, k ) => {
 
-			s.place( s.kind( 'arrow', [ k ], 1, ( mesh, own ) => { growPipe( mesh, n.open, wayOf( bentAt( l, 0.012, 10 ), [ 0.002, 0.001, - 1 ] ), tube, own ); touched( mesh, 'clear', ( p ) => { p.r = clamped( 0.75 * smoothstep( 0.1, 1, p.ny ) + 0.25 + 0.2 * noise3( p.x / 0.02, p.y / 0.02, o ) ); } ); for ( const e of [ 0, l.length - 1 ] ) { const [ x, y ] = l[ e ]; growPipe( mesh, n.metal, wayOf( [ [ x, y, face + 0.001 ], [ x, y, face + 0.01 ], [ x, y, face + 0.02 ] ] ), 0.0035, own + e, drawnIn( 0.0035, 0.019, 0.001 ) ); } } ), C, X, Y );
+			s.place( s.kind( 'arrow', [ k ], 1, ( mesh, own ) => { growPipe( mesh, n.open, wayOf( bentAt( l, 0.012, 10 ), [ 0.002, 0.001, - 1 ] ), tube, own ); touched( mesh, 'windowpane', ( p ) => { p.r = clamped( 0.75 * smoothstep( 0.1, 1, p.ny ) + 0.25 + 0.2 * noise3( p.x / 0.02, p.y / 0.02, o ) ); } ); for ( const e of [ 0, l.length - 1 ] ) { const [ x, y ] = l[ e ]; growPipe( mesh, n.metal, wayOf( [ [ x, y, face + 0.001 ], [ x, y, face + 0.01 ], [ x, y, face + 0.02 ] ] ), 0.0035, own + e, drawnIn( 0.0035, 0.019, 0.001 ) ); } } ), C, X, Y );
 			for ( const e of [ 0, l.length - 1 ] ) enters( l[ e ][ 0 ], l[ e ][ 1 ] );
 
 		} );
@@ -365,7 +356,7 @@ export const CITY_UNIT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_UNITS
 			const at: Sides = [ win[ 0 ], win[ 1 ], win[ 2 ] + C[ 1 ], win[ 3 ] + C[ 1 ] ], z = front + 0.0148, glass: Sides = [ at[ 0 ] + 0.002, at[ 1 ] - 0.002, at[ 2 ] + 0.002, at[ 3 ] - 0.002 ], edge = rimmed( [ at[ 0 ] + 0.007, at[ 1 ] - 0.007, at[ 2 ] + 0.007, at[ 3 ] - 0.007 ], o, 0.022, 0.01 );
 			growFrame( mesh, n.black, [ [ - 0.004, - 0.007 ], [ 0.0012, - 0.007 ], [ 0.0036, - 0.003 ], [ 0.0036, 0.003 ], [ 0.0012, 0.007 ], [ - 0.004, 0.007 ] ], at, z, own, 0.0012 );
 			touched( mesh, 'plastic', ( p ) => { dusted( p, 0.8, o ); tinted( p, [ 0.12, 0.12, 0.115 ], 0.35, 0.8 ); } );
-			growLight( mesh, { surface: 'bare', thick: 0.003, fine: [ 0.003, 0.003 ], bow: ( x, y ) => 0.00012 * noise3( x / 0.06, y / 0.06, o ), dust: ( x, y ) => clamped( edge( x, y ) + 0.3 * threads( x, y, o, 0.01 ) ) }, glass, z - 0.001, o );
+			growLight( mesh, { surface: 'floatGlass', thick: 0.003, fine: [ 0.003, 0.003 ], bow: ( x, y ) => 0.00012 * noise3( x / 0.06, y / 0.06, o ), dust: ( x, y ) => clamped( edge( x, y ) + 0.3 * threads( x, y, o, 0.01 ) ) }, glass, z - 0.001, o );
 
 		} );
 		for ( const y of hung ) put( `hinge ${ y }`, n.hinge, [ door[ 0 ] - 0.0055, C[ 1 ] + y, front + 0.0075 ], ( p ) => rusted( p, 0.5 * clamped( 0.6 + noise3( p.x / 0.01, p.y / 0.01, y ) ), o ), Y, Z );
@@ -377,7 +368,7 @@ export const CITY_UNIT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_UNITS
 		put( 'meter', n.meter, M, ( p ) => dusted( p, 0.6, 2 ) );
 		put( 'face', n.face, [ M[ 0 ], M[ 1 ] + 0.018, M[ 2 ] + 0.0256 ], () => {} );
 		put( 'disc', n.disc, [ M[ 0 ], M[ 1 ] + 0.0072, M[ 2 ] - 0.0055 ], () => {}, Y, X );
-		alone( s, 'meter glass', ( mesh ) => growLight( mesh, { surface: 'clear', thick: 0.002, fine: [ 0.02, 0.02 ] }, [ M[ 0 ] - 0.06, M[ 0 ] + 0.06, M[ 1 ] - 0.042, M[ 1 ] + 0.078 ], M[ 2 ] + 0.036, 3 ) );
+		alone( s, 'meter glass', ( mesh ) => growLight( mesh, { surface: 'windowpane', thick: 0.002, fine: [ 0.02, 0.02 ] }, [ M[ 0 ] - 0.06, M[ 0 ] + 0.06, M[ 1 ] - 0.042, M[ 1 ] + 0.078 ], M[ 2 ] + 0.036, 3 ) );
 		// pipes in at the foot and out at the head
 		const low = C[ 1 ] - h / 2, high = C[ 1 ] + h / 2, pipes: ReadonlyArray<{ line: Vec[]; nut: Vec; down: boolean }> = [
 			{ line: [ [ - 0.14, low - 0.012, 0.075 ], [ - 0.14, low - 0.1, 0.075 ], [ - 0.14, low - 0.17, 0.018 ], [ - 0.14, 0, 0.018 ] ], nut: [ - 0.14, low, 0.075 ], down: true }, { line: [ [ - 0.06, low - 0.012, 0.075 ], [ - 0.06, low - 0.1, 0.075 ], [ - 0.06, low - 0.17, 0.018 ], [ - 0.06, 0, 0.018 ] ], nut: [ - 0.06, low, 0.075 ], down: true },

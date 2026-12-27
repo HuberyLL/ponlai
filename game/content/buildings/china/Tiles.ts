@@ -4,20 +4,15 @@
 // Sizes are those of the Qing rules (a foot of 320 mm): grey tiles of the second number, glazed ones of
 // the seventh grade. Every tile lies along x, its lower end at 0 and its upper toward x, its round
 // side toward y and the top of that at 0.
-import type { MasonryBlock as Block, StructureBuild as Build, Carved, Carving, Colour, Form, PartMaterial, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, StructureBuild as Build, Carved, Carving, Colour, Form, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { cloud, flower, laid, lobedPetal, peony, peonyLeaf, vine } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, from, jog } from '../Laying.ts';
-import { FIRED, GLAZE, glazed } from '../Making.ts';
+import { FIRED, glazed } from '../Making.ts';
 import { RIDGE_BEASTS, hornedBeast, ridgeEater, sized } from './Beasts.ts';
 import { ENDS, TONGUES, bordered, fanLine, tongueLine } from './Patterns.ts';
 
 const { greyTile } = COMMON;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	clay: COMMON.materials.clay, lime: COMMON.materials.lime,
-	glaze: GLAZE,
-};
 
 /** A round tile: how long it is without its neck, its radius and how thick it is, metres. */
 const roundTile = ( long: number, r: number, t: number, neck = 0.022 ): Form => ( { kind: 'turned', arc: Math.PI, straight: true, line: [ [ 0, r ], [ long, r ], [ long, r - 0.8 * t ], [ long + neck, r - 0.9 * t ], [ long + neck, r - 1.8 * t ], [ long - 0.4 * neck, r - 1.7 * t ], [ long - neck, r - t ], [ 0, r - t ] ] } );
@@ -148,7 +143,7 @@ const TALL = 0.27, BEASTS = {
 	eater: { ...MODELLED, fine: 0.0021, edge: 0.004, form: { kind: 'joined', soft: 0.01, of: ridgeEater() } } as Carved,
 };
 
-export const TILES = { beasts: BEASTS, materials: MATERIALS, grey: GREY, yellow: YELLOW, glazes: GLAZES, found: FOUND, small: greyTile, smallEnds: small(), smallSet: smallSet(), ridge: RIDGE, finial: FINIAL };
+export const TILES = { beasts: BEASTS, grey: GREY, yellow: YELLOW, glazes: GLAZES, found: FOUND, small: greyTile, smallEnds: small(), smallSet: smallSet(), ridge: RIDGE, finial: FINIAL };
 
 /** A roof seen at its eave: `across` rows of tiles, `up` round ones to a row. */
 function eave( build: Build, set: TileSet, seed: number, across: number, up: number, bearing: { age: number; damp: number }, { pitch = 0.46, capped = false } = {} ): void {

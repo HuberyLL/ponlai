@@ -1,7 +1,7 @@
 // The palette of a modern city: metals and paints by their colours, render, plaster, tile, felt, glass, and the
 // sections that most of its things are drawn, rolled or folded to. The lists of its structures are written in
 // these words, so that a colour or a profile is changed in one place.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Carved, Colour, Point, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Look, type Member, type Strip, channel, oblong, rolled, strip, tube } from '../Drawn.ts';
 import type { CoatedTimber } from '../Laying.ts';
@@ -10,18 +10,10 @@ import { JOINER, TONES, bright, enamelled, plainSkin } from '../Making.ts';
 import type { Glazing } from '../Panes.ts';
 import type { Cast, Set, Spread } from '../Skins.ts';
 import type { Wear } from '../Wear.ts';
-import { CITY_BOARDS } from './Boards.ts';
 import './Cast.ts';
 import { BARE, CITY_CONCRETE } from './Concrete.ts';
-import { CITY_GLASS, plastic, rendered, sheeted } from './Glass.ts';
-import { CITY_GROUNDS } from './Grounds.ts';
-import { CITY_METALS } from './Metals.ts';
-import { CITY_PLASTICS } from './Plastics.ts';
+import { plastic, rendered, sheeted } from './Glass.ts';
 import { CITY_TILES } from './Tiles.ts';
-import { CITY_UNITS } from './Units.ts';
-
-/** Every surface a building of the city may have. ( cast glass and glass blocks have names of their own beside pressed concrete and window glass ) */
-export const CITY_SURFACES: Readonly<Record<string, PartMaterial>> = { ...COMMON.materials, ...CITY_UNITS.materials, ...CITY_BOARDS.materials, ...CITY_PLASTICS.materials, ...CITY_METALS.materials, ...CITY_GLASS.materials, ...CITY_TILES.materials, ...CITY_GROUNDS.materials, ...CITY_CONCRETE.materials, rolledGlass: CITY_GLASS.materials.pressed, blockGlass: CITY_TILES.materials.glass };
 
 const about = ( c: Colour, k = 0.05 ): Colour[] => [ c, c.map( ( v ) => v * ( 1 - k ) ) as unknown as Colour, c.map( ( v ) => v * ( 1 + k ) ) as unknown as Colour ];
 /** Paint on steel or on a folded sheet: whole, or `gone` with the rust under it. */
@@ -67,7 +59,7 @@ export const TILED = {
 	/** 227 × 60, the size of a brick's side */
 	long: setOf( 'long tile', sized( strips.tile, [ 0.227, 0.06, 0.011 ], 0.0022 ), 0.008, { shift: 0.5 } ), slate: setOf( 'long tile', sized( glazedIn( strips.tile, [ 0.13, 0.115, 0.1 ], 0.25 ), [ 0.227, 0.06, 0.011 ], 0.0022 ), 0.008, { shift: 0.5 } ),
 	square: setOf( 'white tile', whites.tile, 0.0028, { variants: 6 } ), wide: setOf( 'wall tile', sized( whites.tile, [ 0.3, 0.6, 0.009 ], 0.004 ), 0.003, { variants: 6 } ), subway: setOf( 'wall tile', sized( whites.tile, [ 0.15, 0.075, 0.008 ], 0.0018 ), 0.003, { shift: 0.5 } ),
-	floor: setOf( 'floor tile', sized( glazedIn( { ...whites.tile, surface: 'satin' }, [ 0.42, 0.4, 0.36 ], 0.05 ), [ 0.3, 0.3, 0.009 ], 0.004 ), 0.004, { from: 'middle', loose: [ 0.0004, 0.0003, 0.001 ] } ), redfloor: setOf( 'floor tile', sized( glazedIn( { ...whites.tile, surface: 'satin' }, [ 0.25, 0.09, 0.055 ], 0.12 ), [ 0.15, 0.15, 0.01 ], 0.003 ), 0.006, { from: 'middle' } ), largefloor: setOf( 'floor tile', sized( glazedIn( { ...whites.tile, surface: 'satin' }, [ 0.5, 0.48, 0.44 ], 0.03 ), [ 0.6, 0.6, 0.01 ], 0.008 ), 0.002, { from: 'middle', loose: [ 0.0003, 0.0002, 0.0006 ] } ),
+	floor: setOf( 'floor tile', sized( glazedIn( { ...whites.tile, surface: 'satinGlaze' }, [ 0.42, 0.4, 0.36 ], 0.05 ), [ 0.3, 0.3, 0.009 ], 0.004 ), 0.004, { from: 'middle', loose: [ 0.0004, 0.0003, 0.001 ] } ), redfloor: setOf( 'floor tile', sized( glazedIn( { ...whites.tile, surface: 'satinGlaze' }, [ 0.25, 0.09, 0.055 ], 0.12 ), [ 0.15, 0.15, 0.01 ], 0.003 ), 0.006, { from: 'middle' } ), largefloor: setOf( 'floor tile', sized( glazedIn( { ...whites.tile, surface: 'satinGlaze' }, [ 0.5, 0.48, 0.44 ], 0.03 ), [ 0.6, 0.6, 0.01 ], 0.008 ), 0.002, { from: 'middle', loose: [ 0.0003, 0.0002, 0.0006 ] } ),
 } as const satisfies Record<string, Set>;
 /** What tiles are pressed into, and the mortar that shows between them. */
 export const TILE_BED = spread( 'tile bed', sheeted( { surface: 'cement', skin: whites.bed.skin } ), 0.004, { cell: 0.04, wear: { rain: 0.3 } } );
@@ -100,7 +92,7 @@ export const BRICKED = {
 // ---- glass
 
 export const PANES = {
-	clear: { surface: 'clear', thick: 0.006, dust: 0.45 }, bare: { surface: 'bare', thick: 0.004, dust: 0.6, bow: 0.001 }, coated: { surface: 'coated', thick: 0.008, dust: 0.3, bow: 0.002, tilt: 0.003 }, wired: { surface: 'wired', thick: 0.006 }, rolled: { surface: 'rolledGlass', thick: 0.005 }, safe: { surface: 'clear', thick: 0.012, dust: 0.35, bow: 0.0002 },
+	clear: { surface: 'windowpane', thick: 0.006, dust: 0.45 }, bare: { surface: 'floatGlass', thick: 0.004, dust: 0.6, bow: 0.001 }, coated: { surface: 'coatedGlass', thick: 0.008, dust: 0.3, bow: 0.002, tilt: 0.003 }, wired: { surface: 'wiredGlass', thick: 0.006 }, rolled: { surface: 'rolledGlass', thick: 0.005 }, safe: { surface: 'windowpane', thick: 0.012, dust: 0.35, bow: 0.0002 },
 } as const satisfies Record<string, Glazing>;
 
 // ---- sections
@@ -122,4 +114,4 @@ export const coping = ( look: Look, wide: number, high = 0.06, over = 0.05, wear
 /** Wood for a frame, a rail or a tread: planed, painted if a colour is said. */
 export const planed = ( size: Vec, c?: Colour, gone = 0.02 ): CoatedTimber => ( { ...JOINER, size, fine: [ 0.02, 0.004 ], ...c && { coat: { ...BARE, ...enamelled( about( c ), { gone, rough: 0.5 } ), face: {}, edge: 0.0025, wears: 0.05, fine: 0.006 } as Omit<Carved, 'form'> } } );
 /** Panel, shutter and cloth. */
-export const CLOTHS = { white: sheeted( { surface: 'cloth', skin: plainSkin( about( [ 0.62, 0.6, 0.55 ], 0.03 ) ) }, { fine: 0.02, along: 0.02 } ), sand: sheeted( { surface: 'cloth', skin: plainSkin( about( [ 0.5, 0.42, 0.3 ], 0.05 ) ) }, { fine: 0.02, along: 0.02 } ), blue: sheeted( { surface: 'cloth', skin: plainSkin( about( [ 0.12, 0.17, 0.25 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ), red: sheeted( { surface: 'cloth', skin: plainSkin( about( [ 0.3, 0.07, 0.05 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ), green: sheeted( { surface: 'cloth', skin: plainSkin( about( [ 0.1, 0.19, 0.12 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ) } as const;
+export const CLOTHS = { white: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.62, 0.6, 0.55 ], 0.03 ) ) }, { fine: 0.02, along: 0.02 } ), sand: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.5, 0.42, 0.3 ], 0.05 ) ) }, { fine: 0.02, along: 0.02 } ), blue: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.12, 0.17, 0.25 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ), red: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.3, 0.07, 0.05 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ), green: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.1, 0.19, 0.12 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ) } as const;

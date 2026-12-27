@@ -4,15 +4,13 @@ import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../
 import { Leads } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { ledIn } from '../Led.ts';
-import { CITY_SURFACES } from '../city/Looks.ts';
 import { type Hour, crowded } from './Building.ts';
 import { type Place, barAlley, capsuleTower, crateHomes, foodStall, grownOver, hillRail, railArches, roofTown, signCorner, towerFoot, towerYard, walkStreet, walledBlock, wornHouse } from './Houses.ts';
 import { DENSE_LISTS } from './Lists.ts';
 import { shoneAlong, signed } from './Signs.ts';
-import { DENSE_MATERIALS } from './Stuffs.ts';
 import { stood } from './Things.ts';
 
-export const DENSE_WORKS = { materials: { ...CITY_SURFACES, ...DENSE_MATERIALS }, ...DENSE_LISTS };
+export const DENSE_WORKS = { ...DENSE_LISTS };
 type Numbers = typeof DENSE_WORKS;
 const put = ( build: Build, numbers: Numbers, seed: number, list: keyof typeof DENSE_LISTS, plan: () => Place, hour: Hour = {}, bearing: Partial<Bearing> = {} ): void => crowded( build, { age: 0.5, damp: hour.wet ? 0.55 : 0.05, coarse: 2.4, ...bearing }, seed, plan(), numbers[ list ], hour );
 const NIGHT: Hour = { lit: 0.42 }, RAIN: Hour = { lit: 0.42, wet: 1 }, WET: Hour = { lit: 0.2, wet: 1 };

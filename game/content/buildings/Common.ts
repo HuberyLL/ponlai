@@ -2,70 +2,7 @@
 // split wood, lime and iron. An age adds its own to these and lays them its own way.
 //
 // Lengths are metres, colours linear reflectances measured against photographs of the real thing.
-import type { MasonryBlock as Block, Cane, Cloth, PlasterCoat as Coat, Nail, Pane, PartMaterial, Strap, Timber } from '../../../packages/render/making.ts';
-
-const LICHEN = { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0.35 } as const;
-
-const MATERIALS = {
-	// fired clay: grains of sand in it, holes where something burnt out
-	clay: {
-		kind: 'mineral', shine: 0.25,
-		grain: { side: 0.12, texels: 1024, rough: { length: 0.0045, high: 0.00026, fall: 0.72 }, grains: [ { size: 0.0008, high: 0.0002, differ: 0.22, share: 0.7 }, { size: 0.0021, high: 0.0003, differ: 0.3, share: 0.14 } ], pits: [ { every: 0.0045, radius: [ 0.0002, 0.0011 ], deep: 0.8, share: 0.35 } ], shade: 0.3, stain: 0.06 },
-		weathering: { grime: { colour: [ 0.055, 0.05, 0.043 ], open: 0.18, low: 0.8 }, lichen: LICHEN, soaked: [ 0.5, 0.46, 0.44 ], slick: 0.3, moss: 0.8 },
-	},
-	stone: {
-		kind: 'mineral', shine: 0.4,
-		grain: { side: 0.2, texels: 1024, rough: { length: 0.012, high: 0.0006, fall: 0.7 }, grains: [ { size: 0.0013, high: 0.00026, differ: 0.24, share: 0.8 }, { size: 0.005, high: 0.0003, differ: 0.14, share: 0.35 } ], pits: [ { every: 0.008, radius: [ 0.0004, 0.002 ], deep: 0.7, share: 0.3 } ], shade: 0.38, stain: 0.14 },
-		weathering: { grime: { colour: [ 0.06, 0.055, 0.042 ], open: 0.3, low: 0.8 }, lichen: LICHEN, soaked: [ 0.52, 0.5, 0.48 ], slick: 0.35, moss: 0.8 },
-	},
-	earth: {
-		kind: 'mineral', shine: 0.15,
-		grain: { side: 0.16, texels: 1024, rough: { length: 0.012, high: 0.0007, fall: 0.6 }, grains: [ { size: 0.0012, high: 0.0003, differ: 0.2, share: 0.7 }, { size: 0.0038, high: 0.0007, differ: 0.24, share: 0.2 } ], pits: [ { every: 0.006, radius: [ 0.0003, 0.0016 ], deep: 0.8, share: 0.35 } ], cracks: { size: 0.02, width: 0.00025, deep: 0.0005, share: 0.35 }, shade: 0.35, stain: 0.1 },
-		weathering: { grime: { colour: [ 0.09, 0.075, 0.055 ], open: 0.2, low: 0.6 }, lichen: { ...LICHEN, share: 0.1 }, soaked: [ 0.42, 0.38, 0.35 ], slick: 0.4, moss: 0.7 },
-	},
-	// slaked lime with sharp sand in it, brushed over with lime again every few years
-	lime: {
-		kind: 'mineral', shine: 0.2,
-		grain: { side: 0.14, texels: 1024, rough: { length: 0.006, high: 0.0003, fall: 0.7 }, grains: [ { size: 0.0009, high: 0.0002, differ: 0.1, share: 0.6 }, { size: 0.0022, high: 0.0003, differ: 0.12, share: 0.12 } ], pits: [ { every: 0.006, radius: [ 0.0002, 0.0012 ], deep: 0.7, share: 0.25 } ], cracks: { size: 0.03, width: 0.0002, deep: 0.0004, share: 0.3 }, shade: 0.22, stain: 0.05 },
-		weathering: { grime: { colour: [ 0.24, 0.205, 0.15 ], open: 0.1, low: 0.6 }, lichen: { ...LICHEN, share: 0.05 }, soaked: [ 0.5, 0.47, 0.44 ], slick: 0.3, moss: 0.9 },
-	},
-	// forged iron: the black scale of the fire, and the rust that comes through it
-	iron: {
-		kind: 'mineral', shine: 0.5,
-		grain: { side: 0.05, texels: 1024, rough: { length: 0.003, high: 0.00009, fall: 0.75 }, grains: [ { size: 0.0005, high: 0.00005, differ: 0.35, share: 0.6 }, { size: 0.0013, high: 0.00008, differ: 0.35, share: 0.2 } ], pits: [ { every: 0.0022, radius: [ 0.0001, 0.0006 ], deep: 0.6, share: 0.4 } ], shade: 0.35, stain: 0.2 },
-		weathering: { grime: { colour: [ 0.15, 0.062, 0.03 ], open: 0.6, low: 0.75 }, lichen: { ...LICHEN, share: 0 }, soaked: [ 0.5, 0.45, 0.42 ], slick: 0.35, moss: 0 },
-	},
-	// the wood of a pine: pale outside, tawny at the heart
-	timber: {
-		kind: 'wood', gloss: 0.62, shine: 0.32, relief: { years: [ 0.00012, 0.0011 ], fibres: 0.00022 },
-		paint: { kind: 'years', years: 32, late: 0.36, proud: 1, fibres: 0, long: 1, cracks: 0.35, streaks: 0.5, rays: 0, clear: 0, size: 2048 },
-		fibre: { kind: 'grain', fibres: 110, long: 11, cracks: 30, dark: 0.9, streaks: 0.6, holes: 0, size: 1024 },
-		colours: { sap: [ 0.62, 0.49, 0.33 ], heart: [ 0.5, 0.33, 0.185 ], knot: [ 0.19, 0.085, 0.038 ], dark: [ 0.035, 0.024, 0.017 ], hard: [ 0.66, 0.48, 0.34 ], streaks: 0.45 },
-		weathering: { browned: { soft: [ 0.2, 0.1, 0.045 ], hard: [ 0.43, 0.26, 0.125 ] }, greyed: { soft: [ 0.088, 0.077, 0.067 ], hard: [ 0.3, 0.27, 0.228 ] }, strips: 0.8, soaked: [ 0.42, 0.38, 0.35 ], slick: 0.35, moss: 0.7 },
-	},
-	timberEnd: {
-		kind: 'wood', gloss: 0.8, shine: 0.16, relief: { years: [ 0.0002, 0.0008 ], fibres: 0.0003 },
-		paint: { kind: 'years', years: 32, late: 0.36, proud: 0.8, fibres: 5, long: 1.5, cracks: 0.2, streaks: 0.5, rays: 110, clear: 0.7, size: 2048 },
-		fibre: { kind: 'grain', fibres: 60, long: 1, cracks: 8, dark: 0.3, streaks: 0.5, holes: 0, size: 512 },
-		colours: { sap: [ 0.47, 0.33, 0.195 ], heart: [ 0.36, 0.205, 0.105 ], knot: [ 0.15, 0.07, 0.034 ], dark: [ 0.03, 0.021, 0.015 ], hard: [ 0.6, 0.44, 0.32 ], streaks: 0.5 },
-		weathering: { browned: { soft: [ 0.2, 0.115, 0.06 ], hard: [ 0.12, 0.066, 0.036 ] }, greyed: { soft: [ 0.16, 0.145, 0.125 ], hard: [ 0.085, 0.077, 0.068 ] }, strips: 0, soaked: [ 0.4, 0.36, 0.33 ], slick: 0.3, moss: 0.8 },
-	},
-	// a climbing cane: tan where its skin has flaked off, red-brown to violet where it has stayed
-	cane: {
-		kind: 'rind', gloss: 0.52, shine: 0.42, relief: 0.00016, mottle: 0.26,
-		ages: [ [ 0.54, 0.39, 0.22 ], [ 0.44, 0.265, 0.13 ], [ 0.29, 0.14, 0.075 ], [ 0.155, 0.074, 0.05 ], [ 0.075, 0.042, 0.036 ], [ 0.025, 0.017, 0.015 ] ],
-		paint: { kind: 'grain', fibres: 46, long: 16, cracks: 14, dark: 0.7, streaks: 0.5, holes: 0, size: 1024 },
-		weathering: { ages: 0.3, bleached: [ 0.33, 0.29, 0.235 ], bleach: 0.55, mould: { colour: [ 0.2, 0.19, 0.115 ], share: 0.35, long: 0.1, wide: 0.018 }, soaked: [ 0.44, 0.4, 0.37 ], slick: 0.3, moss: 0.4 },
-	},
-	// linen spun and woven by hand, washed often
-	linen: {
-		kind: 'sheet', gloss: 0.88, matt: 0.88, shine: 0.16, pale: 1, relief: 0.00022, mottle: 0.14, through: [ 1.02, 0.94, 0.8 ], share: 0.26, vein: [ 0.42, 0.37, 0.3 ],
-		ages: [ [ 0.77, 0.695, 0.575 ], [ 0.66, 0.57, 0.44 ], [ 0.5, 0.415, 0.3 ], [ 0.36, 0.285, 0.2 ], [ 0.2, 0.155, 0.11 ], [ 0.07, 0.055, 0.042 ] ],
-		paint: { kind: 'weave', warp: 120, weft: 112, full: 0.88, uneven: 0.5, slubs: 0.22, size: 2048 },
-		weathering: { ages: 0.35, bleached: [ 0.56, 0.52, 0.45 ], bleach: 0.5, mould: { colour: [ 0.2, 0.16, 0.115 ], share: 0.12, long: 0.12, wide: 0.12 }, soaked: [ 0.5, 0.46, 0.42 ], slick: 0.2, moss: 0.1 },
-	},
-	glass: { kind: 'glass', clear: [ 0.32, 0.62, 0.5 ], bends: 1.52, weathering: { dust: { colour: [ 0.36, 0.33, 0.28 ], open: 0.1, rim: 0.55 } } },
-} satisfies Record<string, PartMaterial>;
+import type { MasonryBlock as Block, Cane, Cloth, PlasterCoat as Coat, Nail, Pane, Strap, Timber } from '../../../packages/render/making.ts';
 
 /** Brick thrown into a mould by hand and fired in a clamp: no two of one colour. */
 const BRICK: Block = {
@@ -275,4 +212,4 @@ const PUTTY: Block = {
 	skin: { ...MORTAR.skin, beds: [ [ 0.52, 0.48, 0.41 ], [ 0.46, 0.42, 0.35 ], [ 0.57, 0.54, 0.47 ] ] }, fresh: { colour: [ 0.6, 0.57, 0.5 ], share: 0.6 }, fine: 0.0009,
 };
 
-export const COMMON = { materials: MATERIALS as Record<string, PartMaterial>, brick: BRICK, greyBrick: GREY_BRICK, hollowTile: HOLLOW_TILE, greyTile: GREY_TILE, flatTile: FLAT_TILE, rubble: RUBBLE, dressed: DRESSED, slab: SLAB, mudBrick: MUD_BRICK, mortar: MORTAR, lime: LIME, nail: NAIL, strap: STRAP, beam: BEAM, plank: PLANK, shingle: SHINGLE, cane: CANE, linen: LINEN, pane: PANE, putty: PUTTY };
+export const COMMON = { brick: BRICK, greyBrick: GREY_BRICK, hollowTile: HOLLOW_TILE, greyTile: GREY_TILE, flatTile: FLAT_TILE, rubble: RUBBLE, dressed: DRESSED, slab: SLAB, mudBrick: MUD_BRICK, mortar: MORTAR, lime: LIME, nail: NAIL, strap: STRAP, beam: BEAM, plank: PLANK, shingle: SHINGLE, cane: CANE, linen: LINEN, pane: PANE, putty: PUTTY };

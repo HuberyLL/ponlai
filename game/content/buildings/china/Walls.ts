@@ -3,27 +3,14 @@
 //
 // Courses of rammed earth are 60 to 120 mm high and the rammer's prints 40 to 60 mm broad, as dug up at the
 // city walls of Chang'an.
-import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, PartMaterial } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour } from '../../../../packages/render/making.ts';
 import { disc, growCoat } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, bedded, block, carved, jog, laidInCourses, lying, spot, standing, timber, woven } from '../Laying.ts';
-import { WASH, coatedWall, washed } from '../Making.ts';
+import { coatedWall, washed } from '../Making.ts';
 import { BRICKS } from './Bricks.ts';
-import { WOODS } from './Woods.ts';
 
 const { mudBrick, lime, mortar, greyBrick } = COMMON;
-type Mineral = Extract<PartMaterial, { kind: 'mineral' }>;
-const plain = COMMON.materials.lime as Mineral, bark = COMMON.materials.cane as Extract<PartMaterial, { kind: 'rind' }>;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	clay: COMMON.materials.clay, rubbed: BRICKS.materials.rubbed, lime: plain, timber: WOODS.materials.pine, timberEnd: WOODS.materials.pineEnd,
-	// loess is all dust: it takes no moss where it is dry
-	earth: { ...COMMON.materials.earth as Mineral, weathering: { ...( COMMON.materials.earth as Mineral ).weathering, grime: { colour: [ 0.13, 0.1, 0.07 ], open: 0.12, low: 0.45 }, moss: 0.4 } },
-	wash: WASH,
-	// rods with their bark on, cut in the hedge
-	rod: { ...bark, gloss: 0.72, shine: 0.3, ages: [ [ 0.42, 0.31, 0.19 ], [ 0.31, 0.215, 0.13 ], [ 0.215, 0.15, 0.1 ], [ 0.15, 0.108, 0.076 ], [ 0.095, 0.07, 0.052 ], [ 0.03, 0.022, 0.018 ] ] },
-};
-
 const LOESS: readonly Colour[] = [ [ 0.42, 0.31, 0.2 ], [ 0.36, 0.262, 0.165 ], [ 0.465, 0.355, 0.238 ], [ 0.38, 0.272, 0.168 ] ];
 /** One course of a rammed wall: beaten hard and smooth at its top, loose and crumbling at its foot, with the pebbles that were in the ground. */
 const COURSE: Carved = {
@@ -44,7 +31,7 @@ const DAUB: Coat = {
 	cracks: { size: 0.15, wide: 0.0019, deep: 0.005, share: 0.36, even: 0.08 }, straw: { per: 9500, long: [ 0.008, 0.05 ], wide: [ 0.0012, 0.0038 ], colours: [ [ 0.62, 0.5, 0.3 ], [ 0.7, 0.59, 0.38 ], [ 0.52, 0.4, 0.22 ] ] }, skin: { ...mudBrick.skin, beds: [ [ 0.4, 0.275, 0.17 ], [ 0.35, 0.235, 0.145 ], [ 0.45, 0.32, 0.205 ] ] }, fresh: { colour: [ 0.34, 0.225, 0.135 ], share: 0.4 }, fine: 0.0015,
 	layers: [ { thick: 0.0016, levels: 0.45, off: { share: 0.36, flake: 0.03, length: 0.3, ragged: 0.7, rubbed: 0.3 }, skin: { ...lime.skin, coats: [ { colour: [ [ 0.56, 0.47, 0.35 ], [ 0.47, 0.38, 0.27 ] ], share: 0.3, cover: 0.55, length: 0.16, roughness: 0.94 } ] } } ],
 };
-const ROD: Cane = { ...COMMON.cane, surface: 'rod', oval: 0.06, skin: { share: 0.85, long: 0.2, wide: 0.012, thick: 0.0004 }, wood: [ 0.05, 0.25 ], bark: [ 0.4, 0.85 ] };
+const ROD: Cane = { ...COMMON.cane, surface: 'hedgeRod', oval: 0.06, skin: { share: 0.85, long: 0.2, wide: 0.012, thick: 0.0004 }, wood: [ 0.05, 0.25 ], bark: [ 0.4, 0.85 ] };
 
 /** The white walls of the south: under the coping the rain has drawn black tongues down them, and damp climbs from the foot. */
 const WHITE: Coat = {
@@ -65,7 +52,7 @@ const FLOOR: Block = {
 	skin: { ...mortar.skin, beds: [ [ 0.44, 0.33, 0.235 ], [ 0.38, 0.28, 0.195 ], [ 0.5, 0.39, 0.285 ] ], drift: [ 0.2, 0.2 ], coats: [ { colour: [ [ 0.26, 0.195, 0.14 ], [ 0.2, 0.15, 0.11 ] ], share: 0.35, cover: 0.55, length: 0.22, roughness: 0.7 }, { colour: [ [ 0.6, 0.55, 0.47 ], [ 0.68, 0.64, 0.56 ] ], share: 0.16, cover: 0.55, length: 0.05, sharp: 2, roughness: 0.92 } ], roughness: [ 0.76, 0.25 ] }, fine: 0.0022,
 };
 
-export const WALLS = { materials: MATERIALS, course: COURSE, holed: HOLED, beaten: BEATEN, daub: DAUB, rod: ROD, white: WHITE, red: RED, yellow: YELLOW, floor: FLOOR, brick: { ...greyBrick, size: [ 0.255, 0.048, 0.125 ] } as Block, mortar: { ...mortar, size: [ 1, 1, 0.07 ] } as Block, fitted: BRICKS.fitted, slurry: BRICKS.slurry, post: { ...COMMON.beam, size: [ 1.05, 0.11, 0.1 ] } as typeof COMMON.beam };
+export const WALLS = { course: COURSE, holed: HOLED, beaten: BEATEN, daub: DAUB, rod: ROD, white: WHITE, red: RED, yellow: YELLOW, floor: FLOOR, brick: { ...greyBrick, size: [ 0.255, 0.048, 0.125 ] } as Block, mortar: { ...mortar, size: [ 1, 1, 0.07 ] } as Block, fitted: BRICKS.fitted, slurry: BRICKS.slurry, post: { ...COMMON.beam, size: [ 1.05, 0.11, 0.1 ] } as typeof COMMON.beam };
 
 type Numbers = typeof WALLS;
 

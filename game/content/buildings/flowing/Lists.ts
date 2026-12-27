@@ -14,7 +14,7 @@ import { coated, sheetOf, stripOf, DARK_METAL, FIBRE_ROSE, FIBRE_SAND, FIBRE_WHI
 
 const PAINT: Cover = { look: PAINTED, fine: 0.09, wear: { rain: 0.3, dust: 0.2, worn: 0.5 }, marks: 0.7, more: TROWELLED }, RAW: Cover = { look: POURED, fine: 0.09, wear: { rain: 0.35, dust: 0.25, worn: 0.6 }, marks: 0.7, more: TROWELLED };
 const METALLIC: Panelled = { look: WHITE_METAL, long: 3.6, tall: 1.5, joint: 0.02, thick: 0.05, fine: 0.14, round: 0.012, wear: { rain: 0.3, dust: 0.12 }, marks: 0.4 };
-const GLASS: CellPane = { surface: 'clear', thick: 0.012, dust: 0.3, fine: 0.3 }, DARK_GLASS: CellPane = { ...GLASS, surface: 'coated', dust: 0.25 };
+const GLASS: CellPane = { surface: 'windowpane', thick: 0.012, dust: 0.3, fine: 0.3 }, DARK_GLASS: CellPane = { ...GLASS, surface: 'coatedGlass', dust: 0.25 };
 const bar = ( look: RibKit[ 'look' ], high: number, wide: number, more: Partial<NonNullable<NetKit[ 'bar' ]>> = {} ) => ( { look, high, wide, ...more } );
 const glazedNet = ( look: RibKit[ 'look' ], high = 0.12, wide = 0.06, glass = GLASS ): NetKit => ( { bar: bar( look, high, wide ), cell: { as: 'pane', glass, at: - 0.02, gap: wide / 2 - 0.008 } } );
 

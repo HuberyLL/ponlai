@@ -86,7 +86,7 @@ function pier( s: Structure, { at, out, along, wide, reach, top }: Pier, coping:
 
 }
 
-export const GABLES = { materials: { ...ROOFS.materials, ...MASONRIES.materials }, roof: ROOFS.grey, wall: MASONRIES.courtyard, coping: GREY_COPING };
+export const GABLES = { roof: ROOFS.grey, wall: MASONRIES.courtyard, coping: GREY_COPING };
 
 export const GABLE_SAMPLES: Readonly<Record<string, Sample<typeof GABLES>>> = {
 	// one bay of a courtyard's house: its roof between two gables of brick

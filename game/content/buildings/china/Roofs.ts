@@ -497,7 +497,6 @@ export function edged( kit: RoofKit, glaze: Omit<Carved, 'form' | 'marks'>, wide
 const inGlaze = ( n: Carved ): Carved => inStuff( n, TILES.glazes.yellow ), glazedRidge = ( { core, flat: f, bull, high }: RidgeKit, ends?: Carved ): RidgeKit => ( { core: { ...core, skin: TILES.yellow.fill.skin }, flat: inGlaze( f ), bull: inGlaze( bull ), high, ends } );
 const { eave } = WOODS, WOOD: RoofWood = { round: eave.round, square: { ...eave.square, form: undefined }, board: eave.board, strip: eave.strip, purlin: eave.purlin, post: WOODS.column };
 export const ROOFS = {
-	materials: { ...WOODS.materials, ...TILES.materials },
 	grey: {
 		set: TILES.grey, wood: WOOD, hip: GREY_HIP, ridge: GREY_RIDGE,
 		beasts: { file: TILES.beasts.file.slice( 0, 4 ).map( grey ), horned: grey( TILES.beasts.horned ), size: 0.72 }, finial: { part: grey( TILES.finial ), size: 0.95 },

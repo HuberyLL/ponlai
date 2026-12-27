@@ -3,11 +3,11 @@
 //
 // Wood is hardly ever painted. It goes grey in the rain, brown in the smoke, and only a shrine's gate and a hall in
 // the old court's manner are red; what is white is lime, and it lies over the very rafters where fire is feared.
-import type { Carved, PartMaterial, Point } from '../../../../packages/render/making.ts';
+import { woodOf } from '../../materials/index.ts';
+import type { Carved, Point } from '../../../../packages/render/making.ts';
 import { type CoatedTimber, treated } from '../Laying.ts';
-import { ADZED, kept, wood } from '../Making.ts';
+import { ADZED } from '../Making.ts';
 import type { RoofKit as Covering } from '../europe/Coverings.ts';
-import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import type { HouseKit } from '../china/Building.ts';
 import { CAPS } from '../china/Caps.ts';
 import type { Joinery } from '../china/Joinery.ts';
@@ -22,36 +22,11 @@ import { JAPAN_COVERS } from './Covers.ts';
 import { JAPAN_STONES } from './Stones.ts';
 import { JAPAN_ROOFS } from './Tiles.ts';
 
-const WOOD = {
-	// planed and never oiled, a few winters old; the same after a thousand years; smoked and wiped with soot in oil; burnt black so that it neither burns nor rots
-	Fresh: wood( [ 0.6, 0.46, 0.29 ], [ 0.5, 0.35, 0.2 ], [ 0.62, 0.46, 0.29 ], [ 0.2, 0.1, 0.05 ], { late: 0.2, proud: 0.6, streaks: 0.25, gloss: 0.55, shine: 0.34 } ),
-	Grey: wood( [ 0.3, 0.245, 0.185 ], [ 0.235, 0.18, 0.13 ], [ 0.32, 0.255, 0.19 ], [ 0.09, 0.06, 0.04 ], { late: 0.34, proud: 1.2, streaks: 0.45 } ),
-	Old: wood( [ 0.17, 0.115, 0.075 ], [ 0.115, 0.075, 0.05 ], [ 0.165, 0.11, 0.072 ], [ 0.045, 0.028, 0.02 ], { late: 0.36, proud: 1.2, streaks: 0.5 } ),
-	Smoked: wood( [ 0.088, 0.054, 0.036 ], [ 0.058, 0.035, 0.025 ], [ 0.082, 0.05, 0.034 ], [ 0.022, 0.014, 0.01 ], { late: 0.2, proud: 0.7, streaks: 0.4, gloss: 0.5, shine: 0.36 } ),
-	Charred: wood( [ 0.022, 0.021, 0.021 ], [ 0.015, 0.0145, 0.015 ], [ 0.03, 0.029, 0.029 ], [ 0.012, 0.011, 0.011 ], { late: 0.5, proud: 2.2, streaks: 0.3, gloss: 0.5, shine: 0.4 } ),
-	Vermilion: wood( [ 0.47, 0.082, 0.028 ], [ 0.4, 0.062, 0.022 ], [ 0.45, 0.076, 0.027 ], [ 0.17, 0.034, 0.016 ], { late: 0.06, streaks: 0.22 } ),
-	Bark: wood( [ 0.135, 0.092, 0.064 ], [ 0.096, 0.064, 0.045 ], [ 0.15, 0.105, 0.075 ], [ 0.05, 0.034, 0.025 ], { late: 0.5, proud: 1.6, streaks: 0.7, fibres: 60 } ),
-	Shingle: wood( [ 0.235, 0.2, 0.165 ], [ 0.18, 0.15, 0.12 ], [ 0.25, 0.215, 0.175 ], [ 0.08, 0.06, 0.05 ], { late: 0.4, proud: 1.2, streaks: 0.7 } ),
-};
-type Kind = keyof typeof WOOD;
-type Aged = { soft: readonly [ number, number, number ]; hard: readonly [ number, number, number ] };
-/** What each comes to: dry under an eave, and out in the rain. Soot, coal and cinnabar stay what they are, only duller. */
-const AGED: Partial<Record<Kind, readonly [ dry: Aged, rained: Aged ]>> = {
-	Fresh: [ { soft: [ 0.36, 0.235, 0.13 ], hard: [ 0.43, 0.29, 0.165 ] }, { soft: [ 0.29, 0.25, 0.2 ], hard: [ 0.4, 0.35, 0.285 ] } ],
-	Grey: [ { soft: [ 0.2, 0.158, 0.115 ], hard: [ 0.285, 0.23, 0.17 ] }, { soft: [ 0.17, 0.155, 0.136 ], hard: [ 0.3, 0.276, 0.244 ] } ],
-	Old: [ { soft: [ 0.095, 0.06, 0.039 ], hard: [ 0.15, 0.098, 0.063 ] }, { soft: [ 0.105, 0.088, 0.073 ], hard: [ 0.2, 0.17, 0.14 ] } ],
-	Smoked: [ { soft: [ 0.05, 0.031, 0.022 ], hard: [ 0.084, 0.053, 0.037 ] }, { soft: [ 0.07, 0.056, 0.047 ], hard: [ 0.13, 0.107, 0.09 ] } ],
-	Charred: [ { soft: [ 0.017, 0.0165, 0.017 ], hard: [ 0.031, 0.03, 0.03 ] }, { soft: [ 0.028, 0.027, 0.027 ], hard: [ 0.055, 0.053, 0.052 ] } ],
-	Vermilion: [ { soft: [ 0.38, 0.06, 0.021 ], hard: [ 0.43, 0.075, 0.027 ] }, { soft: [ 0.36, 0.085, 0.045 ], hard: [ 0.42, 0.115, 0.066 ] } ],
-	Bark: [ { soft: [ 0.085, 0.056, 0.039 ], hard: [ 0.135, 0.093, 0.066 ] }, { soft: [ 0.092, 0.079, 0.066 ], hard: [ 0.165, 0.145, 0.122 ] } ],
-};
-const grownOld = ( name: Kind, side: Parameters<typeof kept>[ 0 ] ): PartMaterial => { const n = kept( side ), aged = AGED[ name ]; return aged ? { ...n, weathering: { ...n.weathering, browned: aged[ 0 ], greyed: aged[ 1 ] } } : n; };
-// (straw that has lain in the rain for ten winters: grey, a little brown where it is torn)
-const DRY = ( name: 'straw' | 'strawLeaf' ): PartMaterial => { const n = EUROPE_ROOFS.materials[ name ] as Extract<PartMaterial, { kind: 'rind' }>; return { ...n, weathering: { ...n.weathering, bleached: [ 0.3, 0.275, 0.232 ], bleach: 1.2, ages: 0.12 }, ages: [ [ 0.55, 0.47, 0.34 ], [ 0.5, 0.42, 0.3 ], [ 0.43, 0.352, 0.25 ], [ 0.35, 0.284, 0.205 ], [ 0.25, 0.202, 0.15 ], [ 0.12, 0.096, 0.074 ] ] } as PartMaterial; };
-const MATERIALS: Record<string, PartMaterial> = Object.fromEntries( Object.entries( WOOD ).flatMap( ( [ name, [ side, end ] ] ) => [ [ `japan${ name }`, grownOld( name as Kind, side ) ], [ `japan${ name }End`, end ] ] ) );
+/** The woods of this age, by what follows `wood` in their names. */
+type Kind = 'Fresh' | 'Grey' | 'Old' | 'Smoked' | 'Charred' | 'Vermilion' | 'Bark' | 'Shingle';
 /** Taken out of the red lacquer it was drawn in, and cut from another wood. */
 const cutFrom = <T extends CoatedTimber>( { coat: _coat, ...n }: T, name: Kind ): T => treated( n as T, of( name ) );
-const of = ( name: Kind ) => ( { wood: `japan${ name }`, end: `japan${ name }End` } ), piece = ( name: Kind, high = 0.1, wide = 0.1 ): CoatedTimber => ( { ...PIECE, ...of( name ), size: [ 1, high, wide ] } );
+const of = ( name: Kind ) => woodOf( `wood${ name }` ), piece = ( name: Kind, high = 0.1, wide = 0.1 ): CoatedTimber => ( { ...PIECE, ...of( name ), size: [ 1, high, wide ] } );
 const timbers = ( main: Kind, small: Kind = main ): RoofWood => { const { round, square, board, strip, purlin, post } = ROOFS.grey.wood; return { squared: true, round: treated( round, of( small ) ), square: treated( square, of( small ) ), board: treated( board, of( small ) ), strip: treated( strip, of( small ) ), purlin: treated( purlin, of( main ) ), post: treated( post, of( main ) ) }; };
 /** Lime over the rafters, the boards on them and the strips along the eave; the posts stay bare. */
 const limedOver = ( n: RoofWood ): RoofWood => { const on = <T extends CoatedTimber>( t: T ): T => treated( t, JAPAN_ROOFS.lime ); return { ...n, round: on( n.round ), square: on( n.square ), board: on( n.board ), strip: on( n.strip ), purlin: on( n.purlin ) }; };
@@ -78,7 +53,7 @@ const PENDANT: Carved = ( () => {
 
 } )();
 /** The same cut from a board. */
-const boarded = ( name: Kind ): Carved => ( { ...PENDANT, surface: `japan${ name }` } );
+const boarded = ( name: Kind ): Carved => ( { ...PENDANT, surface: `wood${ name }` } );
 
 const { framed, old } = HOUSES, LANE = JAPAN_ROOFS.house, white = wall( WHITE );
 const covered = ( name: Exclude<keyof typeof JAPAN_COVERS, 'deep' | 'shrine'> | 'deep' | 'shrine', more: Omit<Covering, 'cover'> = {} ): Omit<Covering, 'rafter'> => ( { cover: JAPAN_COVERS[ name ], ...more } );
@@ -101,7 +76,6 @@ const stock = ( name: Kind ): Pick<JapanKit, 'rampart' | 'timber' | 'bark' | 'st
 const temple = ( name: Kind ): HouseKit => { const base = plain( name, name, {} ); return { ...base, roof: { ...JAPAN_ROOFS.temple, wood: { ...timbers( name ), squared: undefined } }, sets: { ...old.sets, arm: of( name ), block: of( name ) }, walls: white, below: wall( planks( name ) ), ground: old.ground, between: old.between, trim: { bells: true }, joinery: { ...joinery( name ), lattice: 'grid', paper: undefined, skirt: 0.3 } }; };
 
 export const JAPAN = {
-	materials: { ...HOUSES.materials, ...JAPAN_ROOFS.materials, ...JAPAN_STONES.materials, ...MATERIALS, japanStraw: DRY( 'straw' ), japanStrawLeaf: DRY( 'strawLeaf' ) },
 	/** a castle: white lime from the foot to the ridge, over the eaves too, on dry stone; gates of bare timber */
 	castle: { house: plain( 'Old', 'Old', { roof: { ...JAPAN_ROOFS.castle, wood: limedOver( timbers( 'Old' ) ) }, ground: ALOFT } ), square: true, plastered: true, ...stock( 'Old' ), bars: { of: treated( piece( 'Old' ), JAPAN_ROOFS.lime ), wide: 0.085, apart: 0.17 }, pendant: { of: PENDANT, wide: 5 } } as JapanKit,
 	/** a temple: cypress gone brown, brackets with lime between them, round tiles */

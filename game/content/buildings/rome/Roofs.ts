@@ -12,7 +12,7 @@ import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import { ROME_STONES } from './Stones.ts';
 
 const { brick } = COMMON, SHOWS = 0.47;
-const CLAY: Look = { surface: 'tile', skin: { ...brick.skin, beds: [ [ 0.38, 0.17, 0.09 ], [ 0.34, 0.135, 0.07 ], [ 0.43, 0.225, 0.13 ], [ 0.3, 0.12, 0.068 ], [ 0.4, 0.2, 0.115 ] ], differ: 0.15, drift: [ 0.09, 0.16 ], grime: { colour: [ 0.08, 0.06, 0.045 ], most: 0.7, from: 0.14 }, edge: 0.12, coats: [ { colour: [ [ 0.18, 0.135, 0.1 ], [ 0.11, 0.09, 0.072 ] ], share: 0.5, cover: 0.55, length: 0.12, gather: [ 0.2, 0.6 ], roughness: 0.93 }, { colour: [ [ 0.4, 0.36, 0.27 ], [ 0.47, 0.42, 0.3 ] ], share: 0.14, cover: 0.55, length: 0.04, sharp: 2.4, gather: [ 0.12, 0.8 ], roughness: 0.95 } ] } };
+const CLAY: Look = { surface: 'roofClay', skin: { ...brick.skin, beds: [ [ 0.38, 0.17, 0.09 ], [ 0.34, 0.135, 0.07 ], [ 0.43, 0.225, 0.13 ], [ 0.3, 0.12, 0.068 ], [ 0.4, 0.2, 0.115 ] ], differ: 0.15, drift: [ 0.09, 0.16 ], grime: { colour: [ 0.08, 0.06, 0.045 ], most: 0.7, from: 0.14 }, edge: 0.12, coats: [ { colour: [ [ 0.18, 0.135, 0.1 ], [ 0.11, 0.09, 0.072 ] ], share: 0.5, cover: 0.55, length: 0.12, gather: [ 0.2, 0.6 ], roughness: 0.93 }, { colour: [ [ 0.4, 0.36, 0.27 ], [ 0.47, 0.42, 0.3 ] ], share: 0.14, cover: 0.55, length: 0.04, sharp: 2.4, gather: [ 0.12, 0.8 ], roughness: 0.95 } ] } };
 const { marble } = ROME_STONES, WHITE: Look = { surface: marble.cut.surface, skin: { ...marble.cut.skin, coats: [ ...marble.cut.skin.coats ?? [], { colour: [ [ 0.3, 0.28, 0.23 ], [ 0.2, 0.19, 0.16 ] ], share: 0.34, cover: 0.5, length: 0.12, roughness: 0.94 } ] } };
 /** The flat one with its edges, and the narrow one over its left edge: the first number up from the roof's outer side, the second to the left. */
 const pair = ( look: Look, crested: boolean ): Member => {
@@ -34,7 +34,7 @@ const FIRED: Omit<Carved, 'form'> = ( () => { const { form: _form, ...own } = EU
 const round = ( look: Look, r = 0.13 ): Member => [ strip( look, [ ...Array.from( { length: 9 }, ( _, k ): Point => { const a = Math.PI * k / 8; return [ r * Math.cos( a ), 0.02 + 0.8 * r * Math.sin( a ) ]; } ), [ - r, - 0.06 ], [ r, - 0.06 ] ], undefined, 0.004, { fine: 0.014, along: 0.08 } ) ];
 const kit = ( look: Look, stone: Omit<Carved, 'form'>, crested: boolean, ends = true ): PitchedKit => ( { cover: { as: 'lines', name: crested ? 'marble tile' : 'roof tile', member: pair( look, crested ), thick: 0.1, shows: SHOWS, most: 0.66, lap: 0.07, step: 0.026, older: 0.22, variants: 6 }, ridge: round( look ), hip: round( look ), most: 0.6, ...ends ? { heads: { of: shield( stone ), apart: SHOWS } } : {} } );
 
-export const ROME_ROOFS = { materials: { ...EUROPE_ROOFS.materials, ...ROME_STONES.materials }, clay: kit( CLAY, FIRED, false ), plain: kit( CLAY, FIRED, false, false ), marble: kit( WHITE, marble.cut, true ), shield: shield( FIRED ) };
+export const ROME_ROOFS = { clay: kit( CLAY, FIRED, false ), plain: kit( CLAY, FIRED, false, false ), marble: kit( WHITE, marble.cut, true ), shield: shield( FIRED ) };
 type Numbers = typeof ROME_ROOFS;
 
 const eave = ( of: 'clay' | 'marble' ): Sample<Numbers> => ( build, n, seed ) => { const s = build.structure( { age: 0.55, damp: 0.12 }, seed ); for ( const r of roofed( [ [ - 1.2, 1.2 ], [ 1.2, 1.2 ], [ 1.2, - 1.2 ], [ - 1.2, - 1.2 ] ], 0.5, { closing: { as: 'gables', over: 0.02 }, pitch: 22, eave: 0.2, rafter: 0.08, cover: 0.1 } ).roofs ) pitched( s, r, n[ of ] ); };

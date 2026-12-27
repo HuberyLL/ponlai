@@ -5,25 +5,12 @@
 // so the back of a pipe is still white; dust lies on every collar, and a cable hangs by its own weight from clip
 // to clip. Tubes are sheets rolled round a line ( `growPipe` ), whose radius may change on the way: a socket, a
 // taped joint and a ribbed hose are the same maker with another radius.
-import type { Carved, Colour, PartMaterial, TouchedPlace as Place, Placed, Point, Run, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Carved, Colour, TouchedPlace as Place, Placed, Point, Run, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, touched, wayOf } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
-import { COMMON } from '../Common.ts';
 import { type Sample, X, Y } from '../Laying.ts';
-import { type Mineral, TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
-import { type Light, type Mesh, type Sides, EVEN, ORIGIN, RUBBER, SHARED, alone, bell, DUST, clamped, dusted, growBar, growLight, growWall, milled, oblong, plastic, rendered, rusted, shaded, sheeted, threads, tinted, uneven } from './Glass.ts';
-
-const lime = COMMON.materials.lime as Mineral, NONE = { ...lime.weathering.lichen, share: 0 };
-const MATERIALS: Record<string, PartMaterial> = {
-	...SHARED,
-	// polycarbonate: it bends light more than glass does; what lies in its channels is dust that algae have got into
-	cellular: { kind: 'glass', clear: [ 0.5, 0.6, 0.55 ], bends: 1.585, stained: [ 0.93, 0.95, 0.92 ], weathering: { dust: { colour: [ 0.33, 0.34, 0.23 ], open: 0.2, rim: 0.95 } } },
-	// crushed slate pressed into bitumen
-	felt: { ...lime, shine: 0.3, grain: { side: 0.12, texels: 1024, rough: { length: 0.004, high: 0.0002, fall: 0.7 }, grains: [ { size: 0.0012, high: 0.00042, differ: 0.6, share: 0.92 }, { size: 0.0007, high: 0.00018, differ: 0.4, share: 0.7 } ], pits: [], shade: 0.45, stain: 0.06 }, weathering: { grime: { colour: [ 0.13, 0.115, 0.085 ], open: 0.25, low: 0.5 }, lichen: NONE, soaked: [ 0.6, 0.58, 0.55 ], slick: 0.3, moss: 0.4 } },
-	bitumen: { ...lime, shine: 0.55, grain: { ...lime.grain, rough: { length: 0.006, high: 0.00008, fall: 0.8 }, grains: [ { size: 0.001, high: 0.00004, differ: 0.12, share: 0.2 } ], pits: [], cracks: undefined, shade: 0.1, stain: 0.05 }, weathering: { grime: { colour: [ 0.13, 0.115, 0.09 ], open: 0.2, low: 0.6 }, lichen: NONE, soaked: [ 0.8, 0.8, 0.8 ], slick: 0.2, moss: 0 } },
-	// acrylic canvas: light comes through its colour
-	canvas: { ...lime, shine: 0.18, grain: { side: 0.05, texels: 1024, rough: { length: 0.003, high: 0.00003, fall: 0.8 }, grains: [ { size: 0.0006, high: 0.00005, differ: 0.16, share: 0.8 } ], pits: [], shade: 0.14, stain: 0.03 }, through: { colour: [ 0.96, 0.93, 0.8 ], share: 0.4 }, weathering: { grime: { colour: [ 0.2, 0.18, 0.135 ], open: 0.12, low: 0.4 }, lichen: NONE, soaked: [ 0.6, 0.58, 0.55 ], slick: 0.1, moss: 0 } },
-};
+import { TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
+import { type Light, type Mesh, type Sides, EVEN, ORIGIN, RUBBER, alone, bell, DUST, clamped, dusted, growBar, growLight, growWall, milled, oblong, plastic, rendered, rusted, shaded, sheeted, threads, tinted, uneven } from './Glass.ts';
 
 // ---- what is long and round
 
@@ -96,7 +83,7 @@ const SHEETS = {
 const SLATE = plainSkin( [ [ 0.112, 0.115, 0.112 ], [ 0.103, 0.106, 0.103 ], [ 0.121, 0.124, 0.12 ] ], { drift: [ 0.3, 0.08 ], mottle: [ [ 0.05, 0.05 ], [ 0.012, 0.06 ], [ 0.004, 0.08 ] ], grime: { colour: [ 0.1, 0.09, 0.07 ], most: 0.4, from: 0.2 }, coats: [ { colour: [ [ 0.17, 0.162, 0.14 ], [ 0.2, 0.19, 0.16 ] ], share: 0.35, cover: 0.32, length: 0.16, roughness: 0.95 } ], roughness: [ 0.92, 0.35 ] } );
 const FELT = {
 	wide: 1.7, deep: 1.25, up: 0.26, cove: 0.045, thick: 0.0045,
-	sheet: sheeted( { surface: 'felt', skin: SLATE }, { fine: 0.0021, along: 0.0021, waves: [ { long: 0.35, wide: 0.3, high: 0.003 }, { long: 0.08, wide: 0.1, high: 0.0007 }, { long: 0.02, wide: 0.02, high: 0.0002 } ] } ),
+	sheet: sheeted( { surface: 'roofingFelt', skin: SLATE }, { fine: 0.0021, along: 0.0021, waves: [ { long: 0.35, wide: 0.3, high: 0.003 }, { long: 0.08, wide: 0.1, high: 0.0007 }, { long: 0.02, wide: 0.02, high: 0.0002 } ] } ),
 	bead: sheeted( { surface: 'bitumen', skin: plainSkin( [ [ 0.014, 0.0135, 0.013 ], [ 0.018, 0.017, 0.016 ] ], { roughness: [ 0.34, 0.2 ], coats: [ { colour: [ [ 0.05, 0.046, 0.04 ], [ 0.07, 0.064, 0.055 ] ], share: 0.4, cover: 0.5, length: 0.03, roughness: 0.75 } ] } ) }, { fine: 0.0012, along: 0.0016 } ),
 	bar: sheeted( bright( TONES.aluminium, { gone: 0, rough: 0.42 } ), { fine: 0.001, along: 0.004, waves: [ { long: 0.25, wide: 0.1, high: 0.0006 } ] } ), sealant: sheeted( GREY, { fine: 0.0012, along: 0.002, waves: [ { long: 0.02, wide: 0.02, high: 0.0007 } ] } ),
 	screw: milled( { kind: 'joined', of: [ screwHead( 0.006 ) ] }, ZINC, { fine: 0.0005, edge: 0.0003 } ),
@@ -138,7 +125,7 @@ const CABLES = {
 	head: milled( { kind: 'box', size: [ 0.0062, 0.0055, 0.0045 ] }, plastic( [ [ 0.6, 0.59, 0.55 ] ] ), { fine: 0.0005, edge: 0.0005 } ),
 };
 
-export const CITY_PLASTICS = { materials: MATERIALS, pipes: PIPES, sheets: SHEETS, felt: FELT, awning: AWNING, cables: CABLES };
+export const CITY_PLASTICS = { pipes: PIPES, sheets: SHEETS, felt: FELT, awning: AWNING, cables: CABLES };
 
 /** A sleeve over a pipe: it begins and ends on it with a step, and over a rubber ring near each mouth it swells. */
 const sleeve = ( r: number, over: number, long: number, rings: readonly number[] ) => ( s: number ): number => r + over * Math.min( smoothstep( 0, 0.0022, s ), smoothstep( 0, 0.0022, long - s ) ) + rings.reduce( ( t, at ) => t + 0.0036 * Math.exp( - ( ( ( s - at ) / 0.0085 ) ** 4 ) ), 0 );
@@ -224,11 +211,11 @@ export const CITY_PLASTIC_SAMPLES: Readonly<Record<string, Sample<typeof CITY_PL
 			const x0 = e < 0 ? - wide - 0.004 : 0.004, count = Math.floor( wide / rib ), o = own % 60, chance = ( k: number, m: number ) => { const v = Math.sin( ( k + 1 ) * 12.9898 + m * 78.233 + o ) * 43758.5453; return v - Math.floor( v ); };
 			// (in one channel it has crept far up, in the next hardly at all)
 			const dirt = ( x: number, y: number ) => { const k = Math.floor( ( x - x0 ) / rib ), far = 0.05 + 0.75 * chance( k, 1 ) ** 3 + 0.12 * ( 1 + noise3( k / 9, o, 1 ) ), t = ( y + H ) / far; return clamped( ( 0.85 - 0.35 * chance( k, 2 ) ) * smoothstep( 1.1, 0.1, t + 0.25 * noise3( k * 3.1, y / 0.04, o ) ) + 0.5 * smoothstep( 0.05, 0, H - y ) ); };
-			const bow = ( x: number, y: number ) => 0.0022 * noise3( x / 0.35 + o, y / 0.45, 1 ), at: Sides = [ x0, x0 + count * rib, - H, H ], light: Light = { surface: 'cellular', thick: skin, fine: [ rib / 4, 0.02 ], bow };
+			const bow = ( x: number, y: number ) => 0.0022 * noise3( x / 0.35 + o, y / 0.45, 1 ), at: Sides = [ x0, x0 + count * rib, - H, H ], light: Light = { surface: 'polycarbonate', thick: skin, fine: [ rib / 4, 0.02 ], bow };
 			growLight( mesh, { ...light, dust: ( x, y ) => 0.32 * clamped( 0.6 + uneven( x / 0.12 + o, y / 0.3, 2 ) ) + 0.3 * smoothstep( 0.1, 0, y + H ) }, at, thick - skin / 2, o );
 			growLight( mesh, { ...light, dust: dirt }, at, skin / 2, o );
 			// the ribs between the two skins
-			const m = mesh.surface( 'cellular' ), steps = 28;
+			const m = mesh.surface( 'polycarbonate' ), steps = 28;
 			for ( let k = 0; k <= count; k ++ ) for ( const f of [ - 1, 1 ] ) {
 
 				const x = x0 + k * rib + f * 0.00022, first = m.count;
@@ -285,7 +272,7 @@ export const CITY_PLASTIC_SAMPLES: Readonly<Record<string, Sample<typeof CITY_PL
 		alone( s, 'felt', ( mesh, own ) => {
 
 			growSheet( mesh, n.sheet, [ wide, long ], ( u, v ) => lies( u, v + long / 2 ), own );
-			touched( mesh, 'felt', ( p ) => {
+			touched( mesh, 'roofingFelt', ( p ) => {
 
 				const d = p.z > back + cove ? p.z - back - cove + up + quarter : up + quarter * 0.5 - ( p.y - 0.02 ), f = rolls.map( ( g ) => g( p.x, d ) ), fresh = step( f[ 3 ] );
 				shaded( p, 1 - 0.38 * fresh );

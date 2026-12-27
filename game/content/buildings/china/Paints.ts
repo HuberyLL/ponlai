@@ -3,7 +3,7 @@
 //
 // The coat under the lacquer is put on in five layers with hemp between them, 8 to 12 mm in all; new wood
 // is first scarred with an axe so that it holds.
-import type { Carved, Colour, PartMaterial } from '../../../../packages/render/making.ts';
+import type { Carved, Colour } from '../../../../packages/render/making.ts';
 import { cloud, laid, vine } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, carved } from '../Laying.ts';
@@ -13,19 +13,9 @@ import { DYES, ceilingBar, ceilingField, dragonBeam, flowerBeam, signs, whorlBea
 import { ENDS } from './Patterns.ts';
 import { STONES } from './Stones.ts';
 
-type Mineral = Extract<PartMaterial, { kind: 'mineral' }>;
 type Layer = NonNullable<Carved[ 'layers' ]>[ number ];
 type Skin = Carved[ 'skin' ];
-const clay = COMMON.materials.clay as Mineral, { mortar } = COMMON, NONE = { ...clay.weathering.lichen, share: 0 };
-
-const FINE = { ...clay.grain, rough: { length: 0.006, high: 0.00006, fall: 0.7 }, grains: [ { size: 0.0006, high: 0.00004, differ: 0.1, share: 0.6 } ], pits: [ { every: 0.008, radius: [ 0.0002, 0.0007 ], deep: 0.6, share: 0.12 } ], shade: 0.2, stain: 0.04 } as const satisfies Mineral[ 'grain' ];
-const MATERIALS: Record<string, PartMaterial> = {
-	...Object.fromEntries( [ 'granite', 'stone', 'marble' ].map( ( k ) => [ k, STONES.materials[ k ] ] ) ),
-	// (hairlines run through the hard coat, finer than any point of its mesh)
-	lacquer: { ...clay, shine: 0.22, grain: { ...FINE, cracks: { size: 0.05, width: 0.0004, deep: 0.0003, share: 0.32 } }, finish: { shine: 0.62, grain: 0.06 }, weathering: { grime: { colour: [ 0.13, 0.1, 0.075 ], open: 0.12, low: 0.5 }, lichen: NONE, soaked: [ 0.62, 0.6, 0.58 ], slick: 0.12, moss: 0 } },
-	// what is painted is dull, and the gold on it bright
-	paint: { ...clay, shine: 0.16, grain: FINE, finish: { shine: 0.5, grain: 0.3, metal: true }, weathering: { grime: { colour: [ 0.1, 0.08, 0.06 ], open: 0.16, low: 0.45 }, lichen: NONE, soaked: [ 0.6, 0.58, 0.56 ], slick: 0.12, moss: 0 } },
-};
+const { mortar } = COMMON;
 
 const GOLD: Colour = [ 0.93, 0.6, 0.215 ];
 export const VERMILION: readonly Colour[] = [ [ 0.215, 0.0165, 0.0105 ], [ 0.19, 0.0145, 0.0095 ], [ 0.24, 0.02, 0.012 ] ];
@@ -69,7 +59,7 @@ const painted = ( gone: number, gesso = 0.03 ): Layer[] => [
 function beam( long: number, tall: number, deep: number, front: ReturnType<typeof whorlBeam>, dye: number, gone: number ): Carved {
 
 	const whole = ( a: number, b: number ) => [ { line: [ [ - a, - b ], [ a, - b ], [ a, b ], [ - a, b ] ], straight: true, filled: true, high: 0, paint: [ [ dye, 1 ] ] } as const ];
-	return { ...COATED, surface: 'paint', form: { kind: 'box', size: [ long, tall, deep ] }, edge: 0.007, layers: painted( gone ), fine: 0.0012, carved: [ { on: 'front', of: front, paints: PAINTS, ground: dye }, ...( [ 'top', 'under' ] as const ).map( ( on ) => ( { on, of: whole( long, deep ), paints: PAINTS, ground: dye } ) ), ...( [ 'near', 'far' ] as const ).map( ( on ) => ( { on, of: whole( deep, tall ), paints: PAINTS, ground: DYES.green } ) ) ] };
+	return { ...COATED, surface: 'gildedPaint', form: { kind: 'box', size: [ long, tall, deep ] }, edge: 0.007, layers: painted( gone ), fine: 0.0012, carved: [ { on: 'front', of: front, paints: PAINTS, ground: dye }, ...( [ 'top', 'under' ] as const ).map( ( on ) => ( { on, of: whole( long, deep ), paints: PAINTS, ground: dye } ) ), ...( [ 'near', 'far' ] as const ).map( ( on ) => ( { on, of: whole( deep, tall ), paints: PAINTS, ground: DYES.green } ) ) ] };
 
 }
 
@@ -83,7 +73,7 @@ const lower = ( of: ReturnType<typeof laid>, k: number ) => of.map( ( s ) => ( {
 const frame = ( w: number, h: number ) => ( [ 0, 0.016 ] as const ).map( ( d ) => ( { line: [ [ - w + d, - h + d ], [ w - d, - h + d ], [ w - d, h - d ], [ - w + d, h - d ], [ - w + d, - h + d ] ] as Array<[ number, number ]>, straight: true, wide: d ? 0.0018 : 0.0045, high: d ? 0.0016 : 0.004, paint: [ [ DYES.gold, 1 ] ] as const } ) );
 /** The lower panel of a palace door: a dragon in a ring, clouds in the corners, all of it gold on red. */
 const GILDED: Carved = {
-	...COATED, surface: 'paint', form: { kind: 'box', size: [ 0.62, 0.7, 0.03 ] }, edge: 0.002, marks: [], cracks: undefined, fine: 0.0011, layers: painted( 0.035, 0 ),
+	...COATED, surface: 'gildedPaint', form: { kind: 'box', size: [ 0.62, 0.7, 0.03 ] }, edge: 0.002, marks: [], cracks: undefined, fine: 0.0011, layers: painted( 0.035, 0 ),
 	carved: [ { on: 'front', paints: [ ...PAINTS.slice( 0, DYES.red ), { colour: [ 0.36, 0.034, 0.018 ] }, ...PAINTS.slice( DYES.red + 1 ) ], ground: DYES.red, of: [ all( DYES.red ), ...frame( 0.285, 0.325 ), ...lower( laid( dyed( ENDS.coiled, DYES.gold ), { size: 0.225 } ), 0.45 ), ...[ - 1, 1 ].flatMap( ( e ) => [ - 1, 1 ].flatMap( ( f ) => laid( dyed( [ ...cloud( 0.2, 0.05, 0 ), ...laid( cloud( 0.2, 0.05, 0 ), { at: [ 0.6, - 0.5 ], turn: - 0.7, size: 0.8 } ) ], DYES.gold ), { at: [ e * 0.2, f * 0.25 ], turn: e * f > 0 ? 0.6 : - 0.6, size: 0.12, flip: e > 0 } ) ) ) ] } ],
 };
 
@@ -92,24 +82,24 @@ const BOARD = { wide: 1.02, high: 0.36, rim: 0.085 };
 const rail = ( long: number, waves: number ): Carved => {
 
 	const wave = long / waves;
-	return { ...COATED, surface: 'paint', marks: [], cracks: undefined, edge: 0.004, fine: 0.0011, layers: painted( 0.05, 0 ), form: { kind: 'box', size: [ long, BOARD.rim, 0.05 ] }, carved: [ { on: 'front', paints: PAINTS, ground: DYES.gold, of: [
+	return { ...COATED, surface: 'gildedPaint', marks: [], cracks: undefined, edge: 0.004, fine: 0.0011, layers: painted( 0.05, 0 ), form: { kind: 'box', size: [ long, BOARD.rim, 0.05 ] }, carved: [ { on: 'front', paints: PAINTS, ground: DYES.gold, of: [
 		all( DYES.gold ), { line: [ [ - long, 0 ], [ long, 0 ] ], straight: true, wide: 0.0315, high: 0.007, cut: true, swell: 'flat', over: 0.006 }, ...Array.from( { length: waves }, ( _, k ) => k - ( waves - 1 ) / 2 ).flatMap( ( k ) => laid( dyed( vine( wave, 0.058, { high: 0.0085, wide: 0.0024, bloom: true } ), DYES.gold ), { at: [ k * wave, 0 ] } ) ),
 	] } ] };
 
 };
 const PLAQUE = {
 	...BOARD,
-	board: { ...COATED, surface: 'paint', marks: [], cracks: undefined, edge: 0.002, fine: 0.0012, layers: painted( 0.05, 0.01 ), form: { kind: 'box', size: [ BOARD.wide, BOARD.high, 0.03 ] }, carved: [ { on: 'front', paints: [ { colour: [ 0.009, 0.02, 0.068 ] }, ...PAINTS.slice( 1 ) ], ground: 0, of: [ all( 0 ), ...signs( 0.2, 0.235, 0.006 ) ] } ] } as Carved,
+	board: { ...COATED, surface: 'gildedPaint', marks: [], cracks: undefined, edge: 0.002, fine: 0.0012, layers: painted( 0.05, 0.01 ), form: { kind: 'box', size: [ BOARD.wide, BOARD.high, 0.03 ] }, carved: [ { on: 'front', paints: [ { colour: [ 0.009, 0.02, 0.068 ] }, ...PAINTS.slice( 1 ) ], ground: 0, of: [ all( 0 ), ...signs( 0.2, 0.235, 0.006 ) ] } ] } as Carved,
 	across: rail( BOARD.wide + 2 * BOARD.rim, 6 ), upright: rail( BOARD.high, 2 ),
 };
 
 /** A ceiling in fields between bars, all painted before it was put up. */
 const FIELD = 0.5, BAR = 0.075, CEILING = {
-	...( [ [ 'dragon', true ], [ 'lotus', false ] ] as const ).reduce( ( all, [ name, dragons ] ) => ( { ...all, [ name ]: { ...COATED, surface: 'paint', marks: [], cracks: undefined, edge: 0.001, fine: 0.0015, layers: painted( 0.06, 0.01 ), form: { kind: 'box', size: [ FIELD, 0.02, FIELD ] }, carved: [ { on: 'under', paints: PAINTS, ground: DYES.green, of: ceilingField( FIELD, dragons ) } ] } } ), {} as Record<'dragon' | 'lotus', Carved> ),
-	bar: { ...COATED, surface: 'paint', marks: [], cracks: undefined, edge: 0.005, fine: 0.0013, layers: painted( 0.05, 0.02 ), form: { kind: 'box', size: [ FIELD + BAR, 0.075, BAR ] }, carved: [ { on: 'under', paints: PAINTS, ground: DYES.green, of: ceilingBar( FIELD + BAR, BAR ) }, ...( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, paints: PAINTS, ground: DYES.green, of: [ all( DYES.green ), { line: [ [ - 1, - 0.024 ], [ 1, - 0.024 ] ] as Array<[ number, number ]>, straight: true, wide: 0.0019, high: 0.0022, paint: [ [ DYES.gold, 1 ] ] as const } ] } ) ) ] } as Carved,
+	...( [ [ 'dragon', true ], [ 'lotus', false ] ] as const ).reduce( ( all, [ name, dragons ] ) => ( { ...all, [ name ]: { ...COATED, surface: 'gildedPaint', marks: [], cracks: undefined, edge: 0.001, fine: 0.0015, layers: painted( 0.06, 0.01 ), form: { kind: 'box', size: [ FIELD, 0.02, FIELD ] }, carved: [ { on: 'under', paints: PAINTS, ground: DYES.green, of: ceilingField( FIELD, dragons ) } ] } } ), {} as Record<'dragon' | 'lotus', Carved> ),
+	bar: { ...COATED, surface: 'gildedPaint', marks: [], cracks: undefined, edge: 0.005, fine: 0.0013, layers: painted( 0.05, 0.02 ), form: { kind: 'box', size: [ FIELD + BAR, 0.075, BAR ] }, carved: [ { on: 'under', paints: PAINTS, ground: DYES.green, of: ceilingBar( FIELD + BAR, BAR ) }, ...( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, paints: PAINTS, ground: DYES.green, of: [ all( DYES.green ), { line: [ [ - 1, - 0.024 ], [ 1, - 0.024 ] ] as Array<[ number, number ]>, straight: true, wide: 0.0019, high: 0.0022, paint: [ [ DYES.gold, 1 ] ] as const } ] } ) ) ] } as Carved,
 };
 
-export const PAINTINGS = { materials: MATERIALS, column: NEW_COLUMN, oldColumn: OLD_COLUMN, base: STONES.bases[ 0 ], whorls: beam( 1.7, 0.34, 0.24, whorlBeam( 1.7, 0.34 ), DYES.green, 0.09 ), dragons: beam( 1.7, 0.34, 0.24, dragonBeam( 1.7, 0.34 ), DYES.green, 0.05 ), flowers: beam( 1.5, 0.3, 0.2, flowerBeam( 1.5, 0.3 ), DYES.green, 0.14 ), gilded: GILDED, plaque: PLAQUE, ceiling: CEILING, mortar };
+export const PAINTINGS = { column: NEW_COLUMN, oldColumn: OLD_COLUMN, base: STONES.bases[ 0 ], whorls: beam( 1.7, 0.34, 0.24, whorlBeam( 1.7, 0.34 ), DYES.green, 0.09 ), dragons: beam( 1.7, 0.34, 0.24, dragonBeam( 1.7, 0.34 ), DYES.green, 0.05 ), flowers: beam( 1.5, 0.3, 0.2, flowerBeam( 1.5, 0.3 ), DYES.green, 0.14 ), gilded: GILDED, plaque: PLAQUE, ceiling: CEILING, mortar };
 
 export const PAINT_SAMPLES: Readonly<Record<string, Sample<typeof PAINTINGS>>> = {
 	redcolumn: ( build, { column, base }, seed ) => {

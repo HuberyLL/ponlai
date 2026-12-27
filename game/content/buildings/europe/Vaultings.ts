@@ -16,7 +16,6 @@ const WEB: Block = { ...vault.web, marks: vault.web.marks.map( ( m ) => ( { ...m
 const STONE: VaultKit = { stone: WEB, bed: joint, joint: 0.009, back: 0.006, long: [ 0.7, 0.85, 1, 1.2, 1.4 ], loose: [ 0.001, 0.0016, 0.006 ] };
 
 export const EUROPE_VAULTINGS = {
-	materials: { ...EUROPE_STONES.materials, ...EUROPE_BRICKS.materials },
 	/** small stones on ribs */
 	ribbed: { ...STONE, rib: { diagonal: RIB, side: RIB, high: 0.21 }, boss: { stone: vault.boss, under: 0, half: 0.115 } } as VaultKit,
 	stone: STONE,

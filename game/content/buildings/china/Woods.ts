@@ -3,39 +3,18 @@
 //
 // A bracket is measured in parts, a fifteenth of the height of one of its arms, as the Song rules
 // have it; a lattice's sticks are 19 by 26 mm and stand three breadths apart, as the Qing rules have it.
-import type { Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Form, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, ringed, scroll } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Line, type Plane, type Sample, X, Y, Z, block, boarded, framed, jog, spot, standing, timber } from '../Laying.ts';
-import { ADZED, GREAT_STEM, JOINER, PLANED, SAWN, type Wood, box, kept, sharp, wood } from '../Making.ts';
+import { woodOf } from '../../materials/index.ts';
+import { ADZED, GREAT_STEM, JOINER, PLANED, SAWN, box, sharp } from '../Making.ts';
 import { peonyBranch } from './Patterns.ts';
 
 const { plank } = COMMON;
-const pine = COMMON.materials.timber as Wood, pineEnd = COMMON.materials.timberEnd as Wood;
-
-const SPECIES = {
-	pine: [ pine, pineEnd ] as [ Wood, Wood ],
-	// a red heart in white sapwood, light and straight: columns and boards
-	fir: wood( [ 0.66, 0.5, 0.34 ], [ 0.42, 0.21, 0.115 ], [ 0.6, 0.38, 0.25 ], [ 0.13, 0.05, 0.026 ], { late: 0.3, streaks: 0.35 } ),
-	cypress: wood( [ 0.68, 0.53, 0.33 ], [ 0.56, 0.37, 0.18 ], [ 0.72, 0.54, 0.34 ], [ 0.2, 0.09, 0.04 ], { late: 0.22, proud: 0.7, streaks: 0.25, gloss: 0.52, shine: 0.38 } ),
-	// gold that shifts to green: the columns of palaces
-	nanmu: wood( [ 0.46, 0.335, 0.17 ], [ 0.3, 0.205, 0.092 ], [ 0.42, 0.31, 0.16 ], [ 0.11, 0.06, 0.03 ], { late: 0.28, proud: 0.6, streaks: 0.5, fibres: 140, gloss: 0.45, shine: 0.42 } ),
-	elm: wood( [ 0.54, 0.38, 0.22 ], [ 0.3, 0.165, 0.08 ], [ 0.44, 0.27, 0.15 ], [ 0.11, 0.052, 0.028 ], { late: 0.52, proud: 1.4, streaks: 0.6, fibres: 70 } ),
-	// so heavy that it sinks: polished with rushes and wax
-	rosewood: wood( [ 0.34, 0.16, 0.07 ], [ 0.115, 0.032, 0.017 ], [ 0.17, 0.055, 0.028 ], [ 0.03, 0.01, 0.007 ], { late: 0.4, proud: 0.4, streaks: 0.9, fibres: 180, gloss: 0.3, shine: 0.5 } ),
-} as const;
-/** Wood with a colour brushed on thin, long ago, so that it has gone dull: an earth red; the red, green and blue of a palace, and the gold leaf of what hangs over a throne. */
-const STAINED = {
-	red: wood( [ 0.34, 0.05, 0.028 ], [ 0.26, 0.034, 0.02 ], [ 0.3, 0.043, 0.025 ], [ 0.09, 0.02, 0.013 ], { late: 0.1, streaks: 0.3 } ),
-	green: wood( [ 0.05, 0.17, 0.11 ], [ 0.034, 0.125, 0.08 ], [ 0.045, 0.15, 0.098 ], [ 0.02, 0.045, 0.03 ], { late: 0.1, streaks: 0.4 } ),
-	blue: wood( [ 0.045, 0.105, 0.24 ], [ 0.032, 0.075, 0.18 ], [ 0.04, 0.09, 0.21 ], [ 0.017, 0.03, 0.06 ], { late: 0.1, streaks: 0.4 } ),
-	gilt: wood( [ 0.6, 0.315, 0.085 ], [ 0.48, 0.235, 0.058 ], [ 0.55, 0.28, 0.072 ], [ 0.16, 0.075, 0.03 ], { late: 0.05, streaks: 0.25, gloss: 0.36, shine: 0.55 } ),
-	washed: wood( [ 0.27, 0.128, 0.072 ], [ 0.17, 0.07, 0.04 ], [ 0.24, 0.112, 0.064 ], [ 0.055, 0.022, 0.013 ], { late: 0.16, streaks: 0.5 } ),
-} as const;
-const MATERIALS: Record<string, PartMaterial> = { ...Object.fromEntries( Object.entries( { ...SPECIES, ...STAINED } ).flatMap( ( [ name, [ side, end ] ] ) => [ [ name, kept( side ) ], [ `${ name }End`, end ] ] ) ), stone: COMMON.materials.stone, clay: COMMON.materials.clay };
-
-export const of = ( name: keyof typeof SPECIES | keyof typeof STAINED ) => ( { wood: name, end: `${ name }End` } );
-export const PIECE: Timber = { ...JOINER, ...of( 'fir' ) };
+/** The woods of a joiner's workshop, side by side. */
+const SPECIES = [ 'pine', 'fir', 'cypress', 'nanmu', 'elm', 'rosewood' ] as const;
+export const PIECE: Timber = { ...JOINER, ...woodOf( 'fir' ) };
 /** A squared beam with the heart of its tree inside it: the thicker it is, the greater the tree. */
 export function beamOf( long: number, high: number, wide: number, n: Timber = PIECE ): Timber {
 
@@ -107,7 +86,7 @@ const RAFTER = 0.1, WAVE = 0.2;
 const EAVE = {
 	round: { ...PIECE, stem: { ...GREAT_STEM, radius: 0.075, year: 0.0032, knots: { per: 5, radius: [ 0.004, 0.012 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.006, 0.006 ], across: [ - 0.006, 0.006 ] }, broad: { ...ADZED, deep: 0.0007 }, bowed: 0.003, form: { kind: 'turned', straight: true, line: [ [ - 0.55, RAFTER / 2 ], [ 0.55, RAFTER / 2 ] ] }, checks: { per: 4, long: [ 0.1, 0.8 ], wide: [ 0.0008, 0.0045 ], deep: [ 0.3, 0.9 ] }, fine: [ 0.003, 0.0014 ] } as Timber,
 	square: { ...PIECE, stem: { ...GREAT_STEM, radius: 0.12 }, heart: { up: [ - 0.03, 0.03 ], across: [ - 0.03, 0.03 ] }, size: [ 0.9, 0.092, 0.092 ], broad: { ...ADZED, deep: 0.0006 }, narrow: { ...ADZED, deep: 0.0006 }, checks: { per: 4, long: [ 0.08, 0.6 ], wide: [ 0.0007, 0.0035 ], deep: [ 0.2, 0.8 ] } } as Timber,
-	board: { ...plank, ...of( 'fir' ), size: [ 1.3, 0.02, 0.16 ], broad: SAWN, narrow: SAWN, differ: [ 0, 0.05, 0 ] } as Timber,
+	board: { ...plank, ...woodOf( 'fir' ), size: [ 1.3, 0.02, 0.16 ], broad: SAWN, narrow: SAWN, differ: [ 0, 0.05, 0 ] } as Timber,
 	strip: { ...PIECE, size: [ 1.3, 0.035, 0.1 ] } as Timber,
 	great: { ...PIECE, form: { kind: 'run', long: 1.3, straight: true, line: [ [ - 0.06, 0 ], [ 0.05, 0 ], [ 0.05, 0.06 ], [ - 0.02, 0.095 ], [ - 0.06, 0.06 ] ] } } as Timber,
 	// (cut to the round of the hollow tiles)
@@ -134,7 +113,7 @@ const JOINTS = ( () => {
 /** The sticks of a lattice, and its frame. */
 const STICK: Timber = { ...PIECE, stem: { ...GREAT_STEM, knots: { ...GREAT_STEM.knots, per: 0.2, radius: [ 0.002, 0.006 ] } }, size: [ 1, 0.019, 0.026 ], edge: [ 0.0009, 0.0034 ], wears: 0.06, bowed: 0.0012, checks: { per: 1.2, long: [ 0.03, 0.2 ], wide: [ 0.0003, 0.0013 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0024, 0.0008 ] };
 const STILE: Timber = { ...PIECE, size: [ 1, 0.06, 0.07 ], edge: [ 0.0014, 0.005 ] };
-const SHEET: Timber = { ...plank, ...of( 'fir' ), stem: { ...plank.stem, radius: 0.3, knots: { per: 1, radius: [ 0.008, 0.02 ], slope: [ 0.15, 0.5 ] } }, broad: PLANED, narrow: PLANED, fine: [ 0.0026, 0.0011 ] };
+const SHEET: Timber = { ...plank, ...woodOf( 'fir' ), stem: { ...plank.stem, radius: 0.3, knots: { per: 1, radius: [ 0.008, 0.02 ], slope: [ 0.15, 0.5 ] } }, broad: PLANED, narrow: PLANED, fine: [ 0.0026, 0.0011 ] };
 
 /** The part of a line inside a rectangle about 0, if there is one. */
 function within( [ [ ax, ay ], [ bx, by ] ]: Line, w: number, h: number ): Line | null {
@@ -231,14 +210,14 @@ export function sixPetals( w: number, h: number, a: number ): Stroke[] {
 /** A brace under a beam's end, cut through: a peony on its stem in a rolled border. */
 const wing = ( long: number, high: number ): Point[] => [ ...sharp( [ 0, 0 ], [ long, 0 ], [ long, - 0.05 ] ), [ 0.93 * long, - 0.085 ], [ 0.83 * long, - 0.075 ], [ 0.79 * long, - 0.115 ], [ 0.68 * long, - 0.15 ], [ 0.58 * long, - 0.14 ], [ 0.52 * long, - 0.185 ], [ 0.38 * long, - 0.215 ], [ 0.28 * long, - 0.2 ], [ 0.2 * long, - 0.235 ], [ 0.1 * long, - high ], ...sharp( [ 0, - high ] ) ];
 const BRACE_LINE = wing( 0.62, 0.27 );
-const BRACE: Timber = { ...PIECE, ...of( 'pine' ), form: { kind: 'pierced', thick: 0.04, of: [
+const BRACE: Timber = { ...PIECE, ...woodOf( 'pine' ), form: { kind: 'pierced', thick: 0.04, of: [
 	{ line: [ ...BRACE_LINE, BRACE_LINE[ 0 ] ], straight: false, wide: 0.0075, high: 0.006, swell: 'flat' }, ...( [ [ [ 0.02, - 0.24 ], [ 0.07, - 0.16 ], [ 0.16, - 0.13 ], [ 0.27, - 0.155 ], [ 0.36, - 0.11 ], [ 0.46, - 0.075 ], [ 0.6, - 0.03 ] ], [ [ 0.05, - 0.19 ], [ 0.045, - 0.1 ], [ 0.06, - 0.02 ] ], [ [ 0.22, - 0.14 ], [ 0.24, - 0.07 ], [ 0.21, - 0.01 ] ], [ [ 0.33, - 0.125 ], [ 0.36, - 0.05 ], [ 0.4, - 0.01 ] ] ] as Point[][] ).map( ( line ): Stroke => ( { line, wide: 0.0075, high: 0.008 } ) ),
 	...( [ [ 0.05, - 0.075, 2.2, 0.095 ], [ 0.05, - 0.06, 0.4, 0.09 ], [ 0.05, - 0.145, - 2.4, 0.075 ], [ 0.2, - 0.155, - 1.8, 0.085 ], [ 0.23, - 0.06, 2.4, 0.085 ], [ 0.24, - 0.055, 0.7, 0.08 ], [ 0.3, - 0.15, - 1.4, 0.075 ], [ 0.36, - 0.07, 2.3, 0.075 ], [ 0.4, - 0.09, - 1.1, 0.07 ], [ 0.44, - 0.075, 1.2, 0.075 ], [ 0.49, - 0.065, - 0.7, 0.07 ], [ 0.52, - 0.05, 0.25, 0.08 ], [ 0.12, - 0.2, - 0.7, 0.08 ], [ 0.04, - 0.21, 0.6, 0.06 ] ] as Array<[ number, number, number, number ]> ).flatMap( ( [ x, y, turn, size ] ) => laid( peonyLeaf( 0.14 ), { at: [ x, y ], turn, size } ) ),
 	...laid( peony( 1, 0.26, 3 ), { at: [ 0.135, - 0.085 ], size: 0.066 } ), ...laid( peony( 1, 0.26, 8 ), { at: [ 0.315, - 0.09 ], size: 0.05 } ), ...laid( peony( 1, 0.26, 6 ), { at: [ 0.075, - 0.215 ], size: 0.036 } ),
 ] }, edge: [ 0.0012, 0.003 ], bowed: 0, wound: 0, checks: { per: 2, long: [ 0.05, 0.3 ], wide: [ 0.0005, 0.0016 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0014, 0.0011 ] };
 /** A panel for the waist of a door, and the end of a post that hangs, a lotus not yet open. */
-const WAIST: Timber = { ...PIECE, ...of( 'pine' ), form: { kind: 'box', size: [ 0.56, 0.4, 0.034 ] }, carved: [ { on: 'front', of: [ { line: [ [ - 0.255, - 0.175 ], [ 0.255, - 0.175 ], [ 0.255, 0.175 ], [ - 0.255, 0.175 ] ], straight: true, filled: true, high: 0.013, over: 0.004, cut: true, swell: 'flat' }, ...laid( peonyBranch( 0.036 ), { size: 0.46 } ) ] } ], bowed: 0, wound: 0, heart: { up: [ - 0.05, 0.05 ], across: [ - 0.16, - 0.1 ] }, checks: { per: 2, long: [ 0.05, 0.3 ], wide: [ 0.0004, 0.0013 ], deep: [ 0.1, 0.4 ] }, fine: [ 0.0014, 0.0011 ] };
-const HANGING: Timber = { ...COLUMN, ...of( 'pine' ), stem: { ...COLUMN.stem, radius: 0.11 }, broad: PLANED, form: { kind: 'turned', line: [ [ - 0.03, 0 ], [ - 0.026, 0.02 ], [ - 0.01, 0.034 ], [ 0.01, 0.045 ], [ 0.02, 0.047 ], [ 0.03, 0.055 ], [ 0.05, 0.078 ], [ 0.085, 0.091 ], [ 0.125, 0.086 ], [ 0.15, 0.066 ], [ 0.158, 0.056 ], [ 0.158, 0.056 ], [ 0.166, 0.062 ], [ 0.176, 0.064 ], [ 0.186, 0.058 ], [ 0.188, 0.05 ], [ 0.188, 0.05 ], [ 0.2, 0.05 ], [ 0.2, 0.05 ], [ 0.42, 0.05 ], [ 0.42, 0.05 ] ] }, carved: [
+const WAIST: Timber = { ...PIECE, ...woodOf( 'pine' ), form: { kind: 'box', size: [ 0.56, 0.4, 0.034 ] }, carved: [ { on: 'front', of: [ { line: [ [ - 0.255, - 0.175 ], [ 0.255, - 0.175 ], [ 0.255, 0.175 ], [ - 0.255, 0.175 ] ], straight: true, filled: true, high: 0.013, over: 0.004, cut: true, swell: 'flat' }, ...laid( peonyBranch( 0.036 ), { size: 0.46 } ) ] } ], bowed: 0, wound: 0, heart: { up: [ - 0.05, 0.05 ], across: [ - 0.16, - 0.1 ] }, checks: { per: 2, long: [ 0.05, 0.3 ], wide: [ 0.0004, 0.0013 ], deep: [ 0.1, 0.4 ] }, fine: [ 0.0014, 0.0011 ] };
+const HANGING: Timber = { ...COLUMN, ...woodOf( 'pine' ), stem: { ...COLUMN.stem, radius: 0.11 }, broad: PLANED, form: { kind: 'turned', line: [ [ - 0.03, 0 ], [ - 0.026, 0.02 ], [ - 0.01, 0.034 ], [ 0.01, 0.045 ], [ 0.02, 0.047 ], [ 0.03, 0.055 ], [ 0.05, 0.078 ], [ 0.085, 0.091 ], [ 0.125, 0.086 ], [ 0.15, 0.066 ], [ 0.158, 0.056 ], [ 0.158, 0.056 ], [ 0.166, 0.062 ], [ 0.176, 0.064 ], [ 0.186, 0.058 ], [ 0.188, 0.05 ], [ 0.188, 0.05 ], [ 0.2, 0.05 ], [ 0.2, 0.05 ], [ 0.42, 0.05 ], [ 0.42, 0.05 ] ] }, carved: [
 	{ on: 'round', times: 8, of: [ ...laid( lobedPetal( 0, 1, 0.42, 0.1 ), { at: [ Math.PI * 0.091 / 8, 0.158 ], turn: Math.PI, size: 0.11 } ), ...laid( lobedPetal( 0, 1, 0.42, 0.1 ), { at: [ - Math.PI * 0.091 / 8, 0.158 ], turn: Math.PI, size: 0.11 } ), ...laid( lobedPetal( 0, 1, 0.4, 0.16 ), { at: [ 0, 0.158 ], turn: Math.PI, size: 0.115 } ) ] }, { on: 'round', times: 16, of: [ disc( 0, 0.177, 0.012, { high: 0.005 } ) ] },
 ], edge: [ 0.001, 0.003 ], checks: { per: 5, long: [ 0.05, 0.3 ], wide: [ 0.0005, 0.0018 ], deep: [ 0.2, 0.7 ] }, bowed: 0, fine: [ 0.0014, 0.0012 ] };
 
@@ -250,7 +229,7 @@ const ENDS = ( () => {
 	const fist: Point[] = [ ...sharp( [ - 0.3, h / 2 ] ), ...knuckles.slice( 0, 2 ), [ 0.31, 0.083 ], [ 0.345, 0.0795 ], ...knuckles.slice( 2 ), [ 0.29, - 0.062 ], [ 0.265, - 0.08 ], [ 0.262, - h / 2 ], [ 0.262, - h / 2 ], ...sharp( [ - 0.3, - h / 2 ] ) ];
 	const roll: Point[] = [ ...sharp( [ - 0.3, h / 2 ] ), [ 0.12, h / 2 ], [ 0.2, h / 2 + 0.004 ], [ 0.29, h / 2 - 0.008 ], [ 0.345, 0.055 ], [ 0.355, 0.012 ], [ 0.33, - 0.022 ], [ 0.3, - 0.03 ], [ 0.3, - 0.03 ], [ 0.31, - 0.055 ], [ 0.285, - 0.082 ], [ 0.245, - 0.085 ], [ 0.215, - 0.066 ], [ 0.215, - 0.066 ], [ 0.195, - 0.09 ], [ 0.16, - h / 2 ], ...sharp( [ - 0.3, - h / 2 ] ) ];
 	const both = ( of: Stroke[] ) => ( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, of: on === 'front' ? of : of.map( ( s ): Stroke => ( { ...s, line: s.line.map( ( [ x, y ] ): Point => [ - x, y ] ) } ) ) } ) ), cut = { high: 0.006, cut: true, swell: 'crest' } as const;
-	const piece = { ...PIECE, ...of( 'pine' ), stem: { ...GREAT_STEM, radius: 0.17 }, heart: { up: [ - 0.02, 0.02 ], across: [ - 0.02, 0.02 ] }, checks: { per: 4, long: [ 0.1, 0.5 ], wide: [ 0.0008, 0.0045 ], deep: [ 0.3, 0.9 ] }, fine: [ 0.0022, 0.0013 ] } as Timber;
+	const piece = { ...PIECE, ...woodOf( 'pine' ), stem: { ...GREAT_STEM, radius: 0.17 }, heart: { up: [ - 0.02, 0.02 ], across: [ - 0.02, 0.02 ] }, checks: { per: 4, long: [ 0.1, 0.5 ], wide: [ 0.0008, 0.0045 ], deep: [ 0.3, 0.9 ] }, fine: [ 0.0022, 0.0013 ] } as Timber;
 	return [
 		{ ...piece, form: { kind: 'sawn', line: fist, thick: 0.13 }, carved: both( [ { line: [ [ - 0.29, 0.07 ], [ 0.25, 0.07 ] ], wide: 0.003, ...cut }, { line: [ [ - 0.29, - 0.07 ], [ 0.23, - 0.07 ] ], wide: 0.003, ...cut } ] ) },
 		{ ...piece, form: { kind: 'sawn', line: roll, thick: 0.13 }, carved: both( [ { line: scroll( 0.275, 0.032, 0.05, 0.008, 1.9, - 1.6 ), wide: 0.0045, ...cut, high: 0.009 }, { line: scroll( 0.262, - 0.05, 0.022, 0.006, 0.9, - 1.2 ), wide: 0.0038, ...cut, high: 0.008 }, { line: [ [ 0.26, 0.082 ], [ 0.19, 0.06 ], [ 0.15, 0.0 ], [ 0.17, - 0.05 ], [ 0.21, - 0.062 ] ], wide: 0.0042, ...cut, high: 0.008 }, { line: [ [ 0.13, 0.085 ], [ 0.1, 0.03 ], [ 0.1, - 0.04 ], [ 0.13, - 0.085 ] ], wide: 0.004, ...cut, high: 0.008 } ] ) },
@@ -261,13 +240,13 @@ const ENDS = ( () => {
 
 /** A bench along a gallery: its back leans out over the water in long slow bends. */
 const BENCH = {
-	seat: { ...plank, ...of( 'fir' ), size: [ 1.3, 0.045, 0.32 ], stem: { ...plank.stem, radius: 0.34 }, broad: PLANED, edge: [ 0.003, 0.011 ] } as Timber, rail: { ...PIECE, size: [ 1.36, 0.05, 0.06 ], edge: [ 0.005, 0.013 ] } as Timber,
+	seat: { ...plank, ...woodOf( 'fir' ), size: [ 1.3, 0.045, 0.32 ], stem: { ...plank.stem, radius: 0.34 }, broad: PLANED, edge: [ 0.003, 0.011 ] } as Timber, rail: { ...PIECE, size: [ 1.36, 0.05, 0.06 ], edge: [ 0.005, 0.013 ] } as Timber,
 	rib: { ...PIECE, size: [ 1, 1, 1 ], edge: [ 0.0016, 0.005 ], form: { kind: 'sawn', thick: 0.026, line: ( () => { const mid: Array<readonly [ number, number, number ]> = [ [ 0, 0, 0.02 ], [ 0.02, 0.08, 0.02 ], [ 0.055, 0.17, 0.018 ], [ 0.07, 0.26, 0.017 ], [ 0.1, 0.35, 0.017 ], [ 0.16, 0.43, 0.018 ], [ 0.2, 0.47, 0.018 ] ]; return [ ...sharp( [ mid[ 0 ][ 0 ] + 0.02, 0 ] ), ...mid.slice( 1, - 1 ).map( ( [ x, y, r ] ): Point => [ x + r, y - 0.25 * r ] ), ...sharp( [ 0.214, 0.459 ], [ 0.188, 0.483 ] ), ...mid.slice( 1, - 1 ).reverse().map( ( [ x, y, r ] ): Point => [ x - r, y + 0.25 * r ] ), ...sharp( [ - 0.02, 0 ] ) ]; } )() } } as Timber,
 };
 
-const BOARDS = ( Object.keys( SPECIES ) as Array<keyof typeof SPECIES> ).map( ( name, k ): Timber => ( { ...SHEET, ...of( name ), size: [ 0.62, 0.026, 0.15 ], differ: [ 0, 0, 0 ], stem: { ...plank.stem, radius: 0.24, year: [ 0.003, 0.0034, 0.0014, 0.0022, 0.0042, 0.0016 ][ k ], knots: { per: [ 3, 2, 3, 0.6, 1, 0.5 ][ k ], radius: [ 0.004, 0.012 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.07, - 0.05 ], across: [ - 0.03, 0.03 ] }, checks: { ...plank.checks, per: 1 } } ) );
+const BOARDS = SPECIES.map( ( name, k ): Timber => ( { ...SHEET, ...woodOf( name ), size: [ 0.62, 0.026, 0.15 ], differ: [ 0, 0, 0 ], stem: { ...plank.stem, radius: 0.24, year: [ 0.003, 0.0034, 0.0014, 0.0022, 0.0042, 0.0016 ][ k ], knots: { per: [ 3, 2, 3, 0.6, 1, 0.5 ][ k ], radius: [ 0.004, 0.012 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.07, - 0.05 ], across: [ - 0.03, 0.03 ] }, checks: { ...plank.checks, per: 1 } } ) );
 
-export const WOODS = { materials: MATERIALS, column: COLUMN, bracket: BRACKET, eave: EAVE, joints: JOINTS, stick: STICK, stile: STILE, sheet: SHEET, flowers: { ...STICK, ...of( 'pine' ), form: { kind: 'pierced', thick: 0.016, of: sixPetals( 0.2, 0.26, 0.083 ) }, edge: [ 0.0008, 0.0022 ], bowed: 0, wound: 0, fine: [ 0.0013, 0.001 ] } as Timber, brace: BRACE, waist: WAIST, hanging: HANGING, ends: ENDS, bench: BENCH, boards: BOARDS, brick: { ...COMMON.greyBrick, size: [ 0.21, 0.015, 0.105 ], chips: { ...COMMON.greyBrick.chips, broken: 0, per: 10 } } as typeof COMMON.greyBrick, base: { ...COMMON.dressed, size: [ 0.5, 0.09, 0.5 ] } as typeof COMMON.dressed };
+export const WOODS = { column: COLUMN, bracket: BRACKET, eave: EAVE, joints: JOINTS, stick: STICK, stile: STILE, sheet: SHEET, flowers: { ...STICK, ...woodOf( 'pine' ), form: { kind: 'pierced', thick: 0.016, of: sixPetals( 0.2, 0.26, 0.083 ) }, edge: [ 0.0008, 0.0022 ], bowed: 0, wound: 0, fine: [ 0.0013, 0.001 ] } as Timber, brace: BRACE, waist: WAIST, hanging: HANGING, ends: ENDS, bench: BENCH, boards: BOARDS, brick: { ...COMMON.greyBrick, size: [ 0.21, 0.015, 0.105 ], chips: { ...COMMON.greyBrick.chips, broken: 0, per: 10 } } as typeof COMMON.greyBrick, base: { ...COMMON.dressed, size: [ 0.5, 0.09, 0.5 ] } as typeof COMMON.dressed };
 
 /** A set of brackets of two steps on a lintel, looking toward z. */
 const FEN = 0.0078;

@@ -7,7 +7,7 @@ import type { Lay } from '../desert/Fields.ts';
 import { EARTH_PAINT } from './Stuffs.ts';
 
 const tint = ( colours: InlayTint[ 'colours' ] ): InlayTint => ( { colours, rough: 0.93, gone: 1 } ), TINTS = [ tint( EARTH_PAINT.red ), tint( EARTH_PAINT.black ), tint( EARTH_PAINT.white ) ], RED = 0, BLACK = 1, WHITE = 2;
-const of = ( size: readonly [ number, number ], pieces: InlayPiece[] ): Inlay => ( { surface: 'clayearth', size, pieces, tints: TINTS, bed: { surface: 'clayearth', colour: [ 0.2, 0.11, 0.065 ], deep: 0.002 }, joint: 0.0012, edge: [ 0.004, 0.0012 ], leans: 0.003, differ: 0.12 } ), lay = ( inlay: Inlay ): Lay => ( { of: inlay, proud: 0.012 } );
+const of = ( size: readonly [ number, number ], pieces: InlayPiece[] ): Inlay => ( { surface: 'clayPlaster', size, pieces, tints: TINTS, bed: { surface: 'clayPlaster', colour: [ 0.2, 0.11, 0.065 ], deep: 0.002 }, joint: 0.0012, edge: [ 0.004, 0.0012 ], leans: 0.003, differ: 0.12 } ), lay = ( inlay: Inlay ): Lay => ( { of: inlay, proud: 0.012 } );
 const oblong = ( x0: number, y0: number, x1: number, y1: number, tint: number, over?: number ): InlayPiece => ( { line: [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], tint, over } );
 /** A net of lozenges, each cut in four, light against dark. */
 const NETS = ( () => { const W = 0.44, H = 0.56, n = 2, w = W / n, h = H / n, out: InlayPiece[] = []; for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < n; j ++ ) { const x = - W / 2 + i * w, y = - H / 2 + j * h, m: Point = [ x + w / 2, y + h / 2 ], c: Point[] = [ [ x, y ], [ x + w, y ], [ x + w, y + h ], [ x, y + h ] ]; c.forEach( ( p, k ) => out.push( { line: [ p, c[ ( k + 1 ) % 4 ], m ], tint: k % 2 ? ( i + j ) % 2 ? RED : BLACK : WHITE } ) ); } return of( [ W, H ], out ); } )();

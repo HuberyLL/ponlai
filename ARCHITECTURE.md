@@ -87,7 +87,8 @@ from `game/`.
   without three.js, and nothing in the repository gives it a world yet.
 - **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
   pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
-  buildings of many ages (`buildings/`) and the creatures (`creatures/`).
+  materials things are made of (`materials/`), the buildings of many ages (`buildings/`) and the
+  creatures (`creatures/`).
 - **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
   camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
@@ -182,6 +183,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky as the world takes it, and the haze. |
 | `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
+| `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
 | `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |

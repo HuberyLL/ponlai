@@ -9,7 +9,7 @@ import type { Lines, Set } from '../Skins.ts';
 import { CITY_BOARDS } from './Boards.ts';
 import { type CityKit, built } from './Building.ts';
 import { PAVER, PEBBLE } from './Concrete.ts';
-import { ALLOY, CASTS, CAST_GREY, CITY_SURFACES, COLOURS, GREY_FACE, PALE_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin, PANES } from './Looks.ts';
+import { ALLOY, CASTS, CAST_GREY, COLOURS, GREY_FACE, PALE_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin, PANES } from './Looks.ts';
 import { CITY_PLASTICS } from './Plastics.ts';
 import { FLIGHTS, RAILS } from './Stairs.ts';
 
@@ -47,7 +47,6 @@ export const FLOORS = {
 
 const kerb = frameBar( ALLOY, 0.06, 0.05 );
 export const CITY_FLOORS = {
-	materials: CITY_SURFACES,
 	/** the roof of a block: felt between low walls, a glass light over the stair */
 	roof: { floors: { other: FLOORS.felted }, walls: { parapet: { front: RENDERS.cream, back: { ...PALE_FACE, wear: { rain: 0.6 } }, lines: [ { at: 0, member: UPSTAND, side: 'back' } ], coping: coping( STONE_GREY, 0.2 ) }, kerb: { front: RENDERS.grey, back: PLASTER, lines: [ { at: 0, member: UPSTAND, side: 'front' } ] } }, fronts: { other: { rim: kerb, upright: lineBar( ALLOY, 0.05, 0.05 ), cells: {}, other: { as: 'pane', glass: PANES.wired, at: 0.02 } } } } as CityKit,
 	gravelled: { floors: { other: FLOORS.gravel }, walls: { other: { front: CASTS.pebbles, bed: GREY_FACE, back: PALE_FACE, lines: [ { at: 0, member: UPSTAND, side: 'back' } ], coping: folded( ZINC, 0.2, 0.08 ) } } } as CityKit,

@@ -3,29 +3,19 @@
 // the light through, straw under a net, shells in mud, stones of the reef, feet that stand in the water.
 import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
 import { type Decay, type Skeleton, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { COMMON } from '../Common.ts';
 import type { Sample } from '../Laying.ts';
-import { TRIBE } from '../Tribe.ts';
-import { HOUSES } from '../china/Lists.ts';
-import { CITY_SURFACES } from '../city/Looks.ts';
-import { DESERT_WORKS } from '../desert/Works.ts';
 import { greened } from '../green/Building.ts';
 import type { GreenPlace } from '../green/Place.ts';
-import { GREEN_SURFACES } from '../green/Stuffs.ts';
-import { JAPAN } from '../japan/Lists.ts';
-import { OTHERS_MATERIALS } from '../others/Stuffs.ts';
 import { TRIBE_PLACES } from './Between.ts';
 import { builtByHand } from './Building.ts';
 import { TRIBE_HOUSES } from './Houses.ts';
 import { leftReef } from './Left.ts';
 import { TRIBE_LISTS } from './Lists.ts';
 import { decked, ladder, longRoof, lying, put, upright, wallOf } from './Planning.ts';
-import { TRIBE_WORK_MATERIALS } from './Stuffs.ts';
 
 /** The lists with the materials of every trade they take from. */
-export const TRIBE_WORKS = { materials: { ...TRIBE.materials, ...COMMON.materials, ...HOUSES.materials, ...JAPAN.materials, ...DESERT_WORKS.materials, ...OTHERS_MATERIALS, ...TRIBE_WORK_MATERIALS }, ...TRIBE_LISTS };
+export const TRIBE_WORKS = { ...TRIBE_LISTS };
 /** The same, and what a place needs that plants live on. */
-export const TRIBE_GREEN_WORKS = { materials: { ...CITY_SURFACES, ...GREEN_SURFACES, ...TRIBE_WORKS.materials } };
 
 type Told = { turn?: number; decay?: Decay } & Partial<Bearing>;
 const piece = ( build: Build, numbers: typeof TRIBE_WORKS, seed: number, list: keyof typeof TRIBE_LISTS, plan: () => Skeleton, { turn = 0, coarse = 1.6, age = 0.4, damp = 0.08, decay }: Told = {} ): void => builtByHand( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ], decay );
@@ -84,11 +74,7 @@ const samples = {
 	tribefields: ( build, numbers, seed ) => whole( build, numbers, seed, 'stonefields', { coarse: 4, age: 0.7 } ),
 	tribewatervillage: ( build, numbers, seed ) => whole( build, numbers, seed, 'watervillage', { coarse: 7 } ),
 	tribebeachvillage: ( build, numbers, seed ) => whole( build, numbers, seed, 'beachvillage', { coarse: 7 } ),
-} as const satisfies Record<string, Sample<typeof TRIBE_WORKS>>;
-export const TRIBE_WORK_SAMPLES: Readonly<Record<keyof typeof samples, Sample<typeof TRIBE_WORKS>>> = samples;
-
-const green = {
 	// ---- long after the last one went: the roof is gone, the walls stand as high as the wind left them
 	tribereefleft: ( build, _numbers, seed ) => left( build, seed, leftReef, 3 ),
-} as const satisfies Record<string, Sample<typeof TRIBE_GREEN_WORKS>>;
-export const TRIBE_GREEN_SAMPLES: Readonly<Record<keyof typeof green, Sample<typeof TRIBE_GREEN_WORKS>>> = green;
+} as const satisfies Record<string, Sample<typeof TRIBE_WORKS>>;
+export const TRIBE_WORK_SAMPLES: Readonly<Record<keyof typeof samples, Sample<typeof TRIBE_WORKS>>> = samples;

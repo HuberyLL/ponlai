@@ -116,4 +116,4 @@ export const PATTERNS = {
 	french: { sill: 0.2, plate: 0.18, post: 0.2, stud: 0.14, rail: 0.14, brace: 0.14, bays: 2.4, apart: 0.55, rails: [ 0.36 ], through: 'studs', braces: { ends: 'long' }, low: 'cross', gable: { apart: 0.5, every: 1.3 } },
 } satisfies Readonly<Record<string, Pattern>>;
 export const DAUBED: Filling = { as: 'coat', coat: panel, core: within, sunk: 0.012 };
-export const EUROPE_FRAMES = { materials: EUROPE_WOODS.materials, wood: beam as CoatedTimber, bent: bentWood, peg, patterns: PATTERNS as Readonly<Record<string, Pattern>>, daub: DAUBED };
+export const EUROPE_FRAMES = { wood: beam as CoatedTimber, bent: bentWood, peg, patterns: PATTERNS as Readonly<Record<string, Pattern>>, daub: DAUBED };

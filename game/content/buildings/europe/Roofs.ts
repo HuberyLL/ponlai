@@ -4,38 +4,17 @@
 // What hangs in courses is laid by its lower end: that rests on the course below, and so each piece lies
 // flatter than the roof by as much as it is thick. Every such piece lies along x, its lower end at 0, up
 // the roof toward x, the side the rain falls on toward y.
-import type { MasonryBlock as Block, StructureBuild as Build, Cane, Carved, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, StructureBuild as Build, Cane, Carved, Form, Placed, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import type { Thatch } from '../../../../packages/render/building.ts';
 import { growCane, growSheet } from '../../../../packages/render/making.ts';
 import { thatch } from '../../../../packages/render/building.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, block, carved, jog, sloping, spot, timber, way } from '../Laying.ts';
-import { FIRED, GLAZE, GREAT_STEM, JOINER, METAL, type Mineral, OAK, SAWN, type Wood, glazed, sharp } from '../Making.ts';
+import { FIRED, GREAT_STEM, JOINER, SAWN, glazed, sharp } from '../Making.ts';
 import { TRIBE } from '../Tribe.ts';
 
-const { brick, cane, mortar, shingle, slab } = COMMON, clay = COMMON.materials.clay as Mineral, stone = COMMON.materials.stone as Mineral, earth = COMMON.materials.earth as Mineral, rind = COMMON.materials.cane as Extract<PartMaterial, { kind: 'rind' }>;
-const straw = TRIBE.materials.stalk as Extract<PartMaterial, { kind: 'rind' }>, leaf = TRIBE.materials.blade as Extract<PartMaterial, { kind: 'sheet' }>;
-
-/** straw a few years on the roof: grey-brown where rain and sun get at it, gold where they do not */
-const OLD_STRAW = { ages: 0.34, bleached: [ 0.225, 0.194, 0.155 ], bleach: 0.8, mould: { colour: [ 0.1, 0.082, 0.058 ], share: 0.34, long: 0.14, wide: 0.05 }, soaked: [ 0.45, 0.4, 0.36 ], slick: 0.25, moss: 0.35 } as const;
-const silver = ( w: Wood ): Wood => ( { ...w, relief: { years: [ 0.0002, 0.0013 ], fibres: 0.0003 }, weathering: { ...w.weathering, strips: 0.45, greyed: { soft: [ 0.17, 0.162, 0.145 ], hard: [ 0.37, 0.355, 0.325 ] }, moss: 0.6 } } );
-const ROOF_STONE: PartMaterial = { ...stone, weathering: { ...stone.weathering, lichen: { colours: [ [ 0.46, 0.46, 0.4 ], [ 0.4, 0.33, 0.15 ] ], share: 0.36 }, moss: 1 } };
-const MATERIALS: Record<string, PartMaterial> = {
-	// clay on a roof: lichen on what faces the sky, moss where it stays wet
-	tile: { ...clay, weathering: { ...clay.weathering, lichen: { colours: [ [ 0.36, 0.37, 0.3 ], [ 0.46, 0.4, 0.2 ] ], share: 0.13 }, moss: 1 } },
-	lime: COMMON.materials.lime,
-	stone: ROOF_STONE,
-	glaze: GLAZE,
-	moss: { ...earth, shine: 0.05, weathering: { ...earth.weathering, grime: { colour: [ 0.03, 0.035, 0.012 ], open: 0.05, low: 0.6 }, lichen: { ...earth.weathering.lichen, share: 0 }, moss: 0 } },
-	lead: { ...METAL.steel, shine: 0.4, finish: undefined, weathering: { ...METAL.steel.weathering, grime: { colour: [ 0.1, 0.1, 0.098 ], open: 0.08, low: 0.5 }, moss: 0.25 } },
-	oak: silver( OAK[ 0 ] ), oakEnd: silver( OAK[ 1 ] ),
-	// (in a whole building the wood and the stone of its roof weather more than those of its walls: they have names of their own)
-	roofOak: silver( OAK[ 0 ] ), roofOakEnd: silver( OAK[ 1 ] ), roofStone: ROOF_STONE,
-	straw: { ...straw, weathering: OLD_STRAW }, strawLeaf: { ...leaf, weathering: OLD_STRAW },
-	hazel: { ...rind, ages: [ [ 0.5, 0.37, 0.22 ], [ 0.42, 0.29, 0.165 ], [ 0.3, 0.19, 0.11 ], [ 0.19, 0.115, 0.07 ], [ 0.1, 0.065, 0.045 ], [ 0.03, 0.022, 0.018 ] ], weathering: { ...rind.weathering, bleached: [ 0.3, 0.27, 0.225 ], bleach: 0.45 } },
-	wood: TRIBE.materials.wood, end: TRIBE.materials.end, bark: TRIBE.materials.bark, yarn: TRIBE.materials.yarn, fibre: TRIBE.materials.fibre,
-};
+const { brick, cane, mortar, shingle, slab } = COMMON;
 
 // ---- clay
 
@@ -55,7 +34,7 @@ const flatTile = ( long: number ): Form => {
 
 };
 const PLAIN: Carved = {
-	...FIRED, surface: 'tile', form: flatTile( FLAT.long ), edge: 0.0022, warped: { length: 0.11, high: 0.0021 }, chips: { per: 7, deep: [ 0.0006, 0.0075 ], long: [ 3, 9 ] }, cracks: { size: 0.08, wide: 0.0009, deep: 0.002, share: 0.16 },
+	...FIRED, surface: 'roofClay', form: flatTile( FLAT.long ), edge: 0.0022, warped: { length: 0.11, high: 0.0021 }, chips: { per: 7, deep: [ 0.0006, 0.0075 ], long: [ 3, 9 ] }, cracks: { size: 0.08, wide: 0.0009, deep: 0.002, share: 0.16 },
 	face: { grain: { length: 0.05, high: 0.001, fall: 0.65, least: 0.0014 }, pits: [ { every: 0.015, radius: [ 0.0005, 0.002 ], deep: 0.7, share: 0.22, crowd: 0.06 } ] }, grit: { every: 0.0018, size: 0.0009, colour: [ 0.42, 0.27, 0.18 ], share: 0.3 },
 	marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0036, long: 0.12, high: 0.00035, grit: { per: 20, long: 0.08, deep: 0.0007 } } ], skin: TILE_SKIN, burnt: { colour: [ 0.085, 0.05, 0.045 ], share: 0.2, shaded: 0 }, fresh: { colour: [ 0.36, 0.13, 0.06 ], share: 0.7 }, fine: 0.0013,
 };
@@ -151,7 +130,7 @@ const RIDGE_LIME = {
 };
 
 export const EUROPE_ROOFS = {
-	materials: MATERIALS, plain: { tile: PLAIN, short: { ...PLAIN, form: flatTile( 0.16 ) } as Carved, lath: LATH }, monks: MONKS, moss: MOSS, riven: RIVEN, slates: SLATES, cleft: CLEFT,
+	plain: { tile: PLAIN, short: { ...PLAIN, form: flatTile( 0.16 ) } as Carved, lath: LATH }, monks: MONKS, moss: MOSS, riven: RIVEN, slates: SLATES, cleft: CLEFT,
 	straw: { roof: STRAW, ridge: RIDGE_STRAW, hazel: HAZEL }, lead: { sheet: LEAD, bays: BAYS, board: { ...LATH, size: [ 2.4, 0.03, 0.12 ] } as Timber }, ridge: { tile: RIDGE, lime: RIDGE_LIME },
 };
 

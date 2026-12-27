@@ -57,7 +57,7 @@ export const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, mor
 const bricked = ( quarry: Quarry, walls: By<Masonry | NonNullable<EuropeKit[ 'walls' ][ string ]>>, more: Partial<EuropeKit> = {}, plainColumns = false ): EuropeKit => { const own = built( quarry, { plainColumns } ); return { ...own, ...more, walls: { ...own.walls, ...walls }, posts: { ...own.posts, ...more.posts }, floors: { ...own.floors, ...more.floors }, bands: { ...own.bands, ...more.bands }, corbels: { ...own.corbels, ...more.corbels } }; };
 /** Lead gone pale, over a dome: sheets that lap, all of one grey. */
 const SHEET: Stone = { ...concrete, skin: { ...concrete.skin, beds: [ [ 0.33, 0.34, 0.34 ], [ 0.345, 0.352, 0.35 ], [ 0.32, 0.33, 0.33 ] ] } };
-const NETTED = { as: 'skins', front: net, ends: net } as const, STUCCO: Stone = { ...limestone.cut, surface: 'wash', skin: { ...limestone.cut.skin, beds: [ [ 0.67, 0.61, 0.5 ], [ 0.62, 0.56, 0.455 ] ] } }, DYED: Stone = { ...STUCCO, skin: { ...STUCCO.skin, beds: [ [ 0.34, 0.07, 0.038 ], [ 0.39, 0.095, 0.05 ] ] } };
+const NETTED = { as: 'skins', front: net, ends: net } as const, STUCCO: Stone = { ...limestone.cut, surface: 'limewash', skin: { ...limestone.cut.skin, beds: [ [ 0.67, 0.61, 0.5 ], [ 0.62, 0.56, 0.455 ] ] } }, DYED: Stone = { ...STUCCO, skin: { ...STUCCO.skin, beds: [ [ 0.34, 0.07, 0.038 ], [ 0.39, 0.095, 0.05 ] ] } };
 const FRONT = painted( [ 1.45, 'red' ], [ undefined, 'white' ] ), ROOM = painted( [ 0.55, 'black' ], [ 2.4, 'red' ], [ undefined, 'white' ] ), WALK: FloorKit = slabs( travertine, [ 0.9, 0.6 ], 'walk slab' );
 
 export const ROME_LISTS: Readonly<Record<string, EuropeKit>> = {

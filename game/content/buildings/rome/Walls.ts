@@ -2,11 +2,11 @@
 // was the mould it was poured in. The face says when it was built: small stones set on their corners like the
 // meshes of a net, or long thin bricks with mortar as thick as they are. Over most of them went plaster, painted
 // in broad fields with thin lines.
-import { type MasonryBlock as Block, type Carved, type PlasterCoat as Coat, type Colour, type PartMaterial, type Point, type DrawnStroke as Stroke, type Structure, type MadeVec as Vec, disc } from '../../../../packages/render/making.ts';
+import { type MasonryBlock as Block, type Carved, type PlasterCoat as Coat, type Colour, type Point, type DrawnStroke as Stroke, type Structure, type MadeVec as Vec, disc } from '../../../../packages/render/making.ts';
 import type { Stretch } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, block, carved, cutBlock, jog } from '../Laying.ts';
-import { METAL, WASH, washed } from '../Making.ts';
+import { washed } from '../Making.ts';
 import { type Band, type Masonry, masoned } from '../Masonry.ts';
 import type { Stone } from '../Orders.ts';
 import type { Set } from '../Skins.ts';
@@ -17,8 +17,6 @@ import { EUROPE_STONES } from '../europe/Stones.ts';
 import { ROME_STONES } from './Stones.ts';
 
 const { brick, mortar } = COMMON, { gothic } = EUROPE_BRICKS, { rubble } = EUROPE_MASONRIES;
-const MATERIALS: Record<string, PartMaterial> = { ...EUROPE_MASONRIES.materials, ...ROME_STONES.materials, clay: COMMON.materials.clay, wash: WASH, bronze: METAL.bronze };
-
 // ---- brick
 /** The brick of the city: a great flat tile broken in triangles, its long side out: from the yellow of straw to a dull red. */
 const ROMAN: Block = {
@@ -34,7 +32,7 @@ const GREAT: Masonry = { ...BRICK, bands: [ { ...BRICKED, name: 'great thin bric
 
 // ---- the net
 /** A small pyramid of tufa, its square foot outward. */
-const TUFA: Block = { ...EUROPE_STONES.ashlar, surface: 'romeShell', size: [ 0.076, 0.076, 0.07 ], askew: 0.02, edge: [ 0.003, 0.009 ], ragged: { size: 0.01, high: 0.0012 }, marks: [], chips: { per: 7, deep: [ 0.001, 0.008 ], long: [ 3, 7 ], corners: 0.4, corner: [ 0.004, 0.014 ] }, fine: 0.0022, skin: { ...EUROPE_STONES.ashlar.skin, beds: [ [ 0.3, 0.235, 0.155 ], [ 0.25, 0.195, 0.13 ], [ 0.35, 0.285, 0.195 ], [ 0.27, 0.24, 0.185 ], [ 0.22, 0.165, 0.11 ] ], coats: [ { colour: [ [ 0.17, 0.15, 0.12 ], [ 0.11, 0.1, 0.082 ] ], share: 0.3, cover: 0.45, length: 0.18, streak: 2, roughness: 0.94 } ] }, fresh: { colour: [ 0.4, 0.33, 0.23 ], share: 0.5 } };
+const TUFA: Block = { ...EUROPE_STONES.ashlar, surface: 'shellstone', size: [ 0.076, 0.076, 0.07 ], askew: 0.02, edge: [ 0.003, 0.009 ], ragged: { size: 0.01, high: 0.0012 }, marks: [], chips: { per: 7, deep: [ 0.001, 0.008 ], long: [ 3, 7 ], corners: 0.4, corner: [ 0.004, 0.014 ] }, fine: 0.0022, skin: { ...EUROPE_STONES.ashlar.skin, beds: [ [ 0.3, 0.235, 0.155 ], [ 0.25, 0.195, 0.13 ], [ 0.35, 0.285, 0.195 ], [ 0.27, 0.24, 0.185 ], [ 0.22, 0.165, 0.11 ] ], coats: [ { colour: [ [ 0.17, 0.15, 0.12 ], [ 0.11, 0.1, 0.082 ] ], share: 0.3, cover: 0.45, length: 0.18, streak: 2, roughness: 0.94 } ] }, fresh: { colour: [ 0.4, 0.33, 0.23 ], share: 0.5 } };
 const NET: Set = { as: 'set', name: 'net stone', block: TUFA, thick: 0.07, back: 0.007, joint: [ 0.013, 0.013 ], askew: true, variants: 24, loose: [ 0.0014, 0.002, 0.02 ], older: 0.25 };
 
 // ---- plaster and its colours
@@ -51,7 +49,7 @@ const stalk = ( x: number, y0: number, y1: number ): Stroke[] => [ oblong( x - 0
 const garland = ( x0: number, x1: number, y: number, sag: number ): Stroke[] => { const n = 26, at = ( t: number ): Point => [ x0 + ( x1 - x0 ) * t, y - sag * 4 * t * ( 1 - t ) ]; return [ { line: Array.from( { length: 13 }, ( _, k ) => at( k / 12 ) ), wide: 0.0032, high: 0, paint: [ [ GREEN, 1 ] ] }, ...Array.from( { length: n }, ( _, k ): Stroke => { const [ x, v ] = at( ( k + 0.5 ) / n ), e = k % 2 ? 1 : - 1; return { line: [ [ x, v ], [ x + 0.008, v + e * 0.016 ], [ x + 0.02, v + e * 0.024 ] ], wide: [ 0.002, 0.006, 0.0015 ], high: 0, paint: [ [ k % 5 === 2 ? PINK : GREEN, 1 ] ] }; } ) ]; };
 const bird = ( x: number, y: number, k: number ): Stroke[] => [ { line: [ [ x - 0.05 * k, y ], [ x - 0.015 * k, y + 0.014 ], [ x + 0.02 * k, y + 0.02 ], [ x + 0.034 * k, y + 0.036 ], [ x + 0.05 * k, y + 0.032 ], [ x + 0.03 * k, y + 0.004 ], [ x, y - 0.014 ] ], filled: true, ...flat, paint: [ [ BLUE, 0.006 ], [ WHITE, 1 ] ] }, rule( [ [ x + 0.004 * k, y - 0.01 ], [ x + 0.006 * k, y - 0.034 ] ], 0.0016, GOLD ), { line: [ [ x - 0.03 * k, y + 0.004 ], [ x - 0.07 * k, y - 0.012 ] ], wide: [ 0.008, 0.003 ], high: 0, paint: [ [ BLUE, 1 ] ] } ];
 const W = 2.2, H = 2.5, FRESCO: Carved = {
-	surface: 'wash', face: { grain: { length: 0.09, high: 0.0006, fall: 0.75, least: 0.002 } }, torn: { grain: { length: 0.02, high: 0.0012, fall: 0.6, least: 0.002 } }, marks: [], cracks: { size: 0.34, wide: 0.0007, deep: 0.0018, share: 0.2 }, fresh: { colour: [ 0.6, 0.53, 0.42 ], share: 0.8 }, edge: 0.004, wears: 0.3, warped: { length: 0.5, high: 0.0022 }, chips: { per: 3, deep: [ 0.002, 0.014 ], long: [ 4, 12 ] }, fine: 0.0032,
+	surface: 'limewash', face: { grain: { length: 0.09, high: 0.0006, fall: 0.75, least: 0.002 } }, torn: { grain: { length: 0.02, high: 0.0012, fall: 0.6, least: 0.002 } }, marks: [], cracks: { size: 0.34, wide: 0.0007, deep: 0.0018, share: 0.2 }, fresh: { colour: [ 0.6, 0.53, 0.42 ], share: 0.8 }, edge: 0.004, wears: 0.3, warped: { length: 0.5, high: 0.0022 }, chips: { per: 3, deep: [ 0.002, 0.014 ], long: [ 4, 12 ] }, fine: 0.0032,
 	skin: { beds: [ [ 0.6, 0.53, 0.42 ], [ 0.55, 0.48, 0.375 ] ], band: 40, differ: 0.03, drift: [ 0.3, 0.08 ], mottle: [ [ 0.05, 0.05 ], [ 0.01, 0.04 ] ], grime: { colour: [ 0.2, 0.16, 0.12 ], most: 0.4, from: 0.15 }, edge: 0.05, top: 0, coats: [], roughness: [ 0.7, 0.3 ] },
 	layers: [ { thick: 0.0004, off: { share: 0.09, flake: 0.018, length: 0.3, ragged: 0.9, rubbed: 0.2 }, skin: { beds: [ DYES[ RED ] ], band: 40, differ: 0.05, drift: [ 0.3, 0.1 ], mottle: [ [ 0.06, 0.08 ], [ 0.012, 0.05 ] ], grime: { colour: [ 0.12, 0.08, 0.06 ], most: 0.4, from: 0.2 }, edge: 0.03, top: 0, coats: [ { colour: [ [ 0.62, 0.55, 0.46 ], [ 0.68, 0.61, 0.52 ] ], share: 0.14, cover: 0.3, length: 0.16, roughness: 0.93 } ], roughness: [ 0.6, 0.3 ] } } ],
 	form: { kind: 'box', size: [ W, H, 0.05 ] },
@@ -73,7 +71,7 @@ const BRICK_STONE: Stone = { ...ROME_STONES.travertine.cut, surface: 'clay', ski
 /** What a mason leaves of concrete cast on boards: the marks of the boards, stones that show. */
 const CONCRETE: Stone = { ...ROME_STONES.travertine.cut, surface: 'lime', skin: { ...POZZOLAN.skin, beds: [ [ 0.42, 0.355, 0.265 ], [ 0.37, 0.31, 0.23 ], [ 0.46, 0.4, 0.31 ] ], coats: [ { colour: [ [ 0.26, 0.225, 0.17 ], [ 0.18, 0.155, 0.12 ] ], share: 0.4, cover: 0.45, length: 0.4, streak: 2, roughness: 0.94 } ] }, face: { grain: { length: 0.08, high: 0.003, fall: 0.8, least: 0.003 }, pits: [ { every: 0.03, radius: [ 0.001, 0.007 ], deep: 0.6, share: 0.3, crowd: 0.1 } ] }, edge: 0.012, fine: 0.006 };
 
-export const ROME_WALLS = { materials: MATERIALS, brick: BRICK, great: GREAT, net: NET, bed: POZZOLAN, thin: ROMAN, painted, colours: COLOURS, fresco: FRESCO, brickwork: BRICK_STONE, concrete: CONCRETE };
+export const ROME_WALLS = { brick: BRICK, great: GREAT, net: NET, bed: POZZOLAN, thin: ROMAN, painted, colours: COLOURS, fresco: FRESCO, brickwork: BRICK_STONE, concrete: CONCRETE };
 type Numbers = typeof ROME_WALLS;
 
 const wall = ( from: Vec, to: Vec, thick: number, high: number, holes: Stretch[ 'holes' ] = [] ): Stretch => ( { from, to, thick, head: [ [ 0, high ], [ 99, high ] ], holes } );

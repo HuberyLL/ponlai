@@ -3,21 +3,14 @@
 //
 // The studs of a great door are hemispheres 100 mm across and stand one breadth apart; the plates on its
 // corners are 2 mm thick, as broad as the frame they hold.
-import type { Carved, PartMaterial, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Carved, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, cloud, disc, laid, petal, ringed } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, boarded, carved, jog, standing } from '../Laying.ts';
-import { BRASS, CAST, DARK_BRONZE, GREEN_BRONZE, METAL, forged, hoop, outward, sharp } from '../Making.ts';
+import { BRASS, CAST, DARK_BRONZE, GREEN_BRONZE, forged, hoop, outward, sharp } from '../Making.ts';
 import { curled, lionHead, sized } from './Beasts.ts';
 import { dragon } from './Dragon.ts';
 import { COATED, PAINTINGS, VERMILION, lacquered } from './Paints.ts';
-
-type Mineral = Extract<PartMaterial, { kind: 'mineral' }>;
-const { lacquer, paint } = PAINTINGS.materials, iron = COMMON.materials.iron as Mineral;
-const MATERIALS: Record<string, PartMaterial> = {
-	lacquer, paint, iron, timber: COMMON.materials.timber, timberEnd: COMMON.materials.timberEnd,
-	gilt: METAL.gilt, bronze: METAL.bronze,
-};
 
 const STUD: Carved = { ...CAST, form: { kind: 'turned', line: [ [ 0, 0 ], ...sharp( [ 0, 0.056 ], [ 0.0035, 0.056 ], [ 0.0045, 0.05 ] ), ...arc( 0.004, 0, 0.05, Math.PI / 2, 0, 8 ).slice( 1 ) ] } };
 const DOOR: Carved = { ...COATED, form: { kind: 'box', size: [ 1.24, 1.02, 0.07 ] }, layers: lacquered( VERMILION, { gesso: 0, lacquer: 0.025, dull: 0.4, rough: 0.27 } ), fine: 0.0019 };
@@ -88,7 +81,7 @@ const IRONWORK = {
 	board: { ...COMMON.plank, size: [ 0.86, 0.03, 0.2 ] } as typeof COMMON.plank,
 };
 
-export const METALS = { materials: MATERIALS, stud: STUD, door: DOOR, knocker: KNOCKER, plates: PLATES, stile: LEAF( [ 0.098, 0.72, 0.06 ] ), rail: LEAF( [ 0.72, 0.098, 0.058 ] ), field: LEAF( [ 0.7, 0.62, 0.02 ] ), bell: BELL, spire: SPIRE, ironwork: IRONWORK };
+export const METALS = { stud: STUD, door: DOOR, knocker: KNOCKER, plates: PLATES, stile: LEAF( [ 0.098, 0.72, 0.06 ] ), rail: LEAF( [ 0.72, 0.098, 0.058 ] ), field: LEAF( [ 0.7, 0.62, 0.02 ] ), bell: BELL, spire: SPIRE, ironwork: IRONWORK };
 
 export const METAL_SAMPLES: Readonly<Record<string, Sample<typeof METALS>>> = {
 	studs: ( build, { stud, door }, seed ) => {

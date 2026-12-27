@@ -5,19 +5,13 @@
 // A post is 170 to 240 mm square, a stud 150 to 200 broad; a peg is an inch thick and its hole in the tenon
 // is bored 3 mm nearer the shoulder, so that it draws the joint shut. A panel of linenfold is about 0.41 by
 // 0.33 m, a door's planks 25 to 32 mm thick, a floor's 200 to 320 broad.
-import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, Form, Paint, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, Form, Paint, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, disc, growCoat, growNail, laid, ringed } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, jog, timber } from '../Laying.ts';
-import { ADZED, GREAT_STEM, JOINER, type Mineral, OAK, PLANED, SAWN, box, forged, hoop, outward, sharp } from '../Making.ts';
+import { ADZED, GREAT_STEM, JOINER, PLANED, SAWN, box, forged, hoop, outward, sharp } from '../Making.ts';
 
-const { lime, mudBrick, mortar, nail, dressed } = COMMON, clay = COMMON.materials.clay as Mineral;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	oak: OAK[ 0 ], oakEnd: OAK[ 1 ], earth: COMMON.materials.earth, lime: COMMON.materials.lime, stone: COMMON.materials.stone, iron: COMMON.materials.iron,
-	// colours ground in size and laid on chalk: they are as dull as dust
-	distemper: { ...clay, shine: 0.14, grain: { ...clay.grain, rough: { length: 0.006, high: 0.00006, fall: 0.7 }, grains: [ { size: 0.0006, high: 0.00004, differ: 0.1, share: 0.6 } ], pits: [ { every: 0.008, radius: [ 0.0002, 0.0007 ], deep: 0.6, share: 0.12 } ], shade: 0.2, stain: 0.05 }, weathering: { ...clay.weathering, grime: { colour: [ 0.075, 0.056, 0.04 ], open: 0.2, low: 0.5 }, lichen: { ...clay.weathering.lichen, share: 0 }, moss: 0 } },
-};
+const { lime, mudBrick, mortar, nail, dressed } = COMMON;
 
 // ---- ornament
 
@@ -380,7 +374,7 @@ const PAINTED = ( () => {
 
 } )();
 
-export const EUROPE_WOODS = { materials: MATERIALS, frame: FRAME, joint: JOINT, corner: CORNER, door: DOOR, fold: { ...FOLD, ...PANELS }, floor: FLOOR, screen: SCREEN, painted: PAINTED };
+export const EUROPE_WOODS = { frame: FRAME, joint: JOINT, corner: CORNER, door: DOOR, fold: { ...FOLD, ...PANELS }, floor: FLOOR, screen: SCREEN, painted: PAINTED };
 
 type Numbers = typeof EUROPE_WOODS;
 

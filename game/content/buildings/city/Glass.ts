@@ -10,34 +10,16 @@
 // has left on a part depends on where it stands, so it is laid on once the part is grown ( `touched` ).
 //
 // The plastics and what hangs on the walls ( Plastics.ts, Units.ts ) take these makers from here.
-import type { Carved, Colour, Form, PartMaterial, TouchedPlace as Place, Point, Run, Structure, ThinSheet, Touch, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Carved, Colour, Form, TouchedPlace as Place, Point, Run, Structure, ThinSheet, Touch, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, growCarved, growSheet, runsAt, touched } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
-import { COMMON } from '../Common.ts';
 import { bell, clamped, dusted, rusted, threads, tinted, uneven } from '../Wear.ts';
 import { type Sample, X, Y } from '../Laying.ts';
-import { METAL, type Mineral, TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
+import { TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
 
 export { DUST, bell, clamped, dusted, rusted, shaded, threads, tinted, uneven } from '../Wear.ts';
 export type Mesh = Parameters<typeof growSheet>[ 0 ];
 export type Look = Pick<Carved, 'surface' | 'skin' | 'layers'>;
-
-const lime = COMMON.materials.lime as Mineral, NONE = { ...lime.weathering.lichen, share: 0 };
-/** What is moulded or cast in one go: hardly a grain, a soft shine. */
-const PLASTIC: Mineral = { ...lime, shine: 0.45, grain: { ...lime.grain, rough: { length: 0.003, high: 0.000012, fall: 0.8 }, grains: [ { size: 0.0006, high: 0.000008, differ: 0.05, share: 0.4 } ], pits: [], cracks: undefined, shade: 0.06, stain: 0.02 }, weathering: { grime: { colour: [ 0.16, 0.14, 0.11 ], open: 0.1, low: 0.45 }, lichen: NONE, soaked: [ 0.8, 0.78, 0.75 ], slick: 0.1, moss: 0 } };
-const float = ( stained: Colour | undefined, bends: number, open: number, rim: number, colour: Colour = [ 0.42, 0.39, 0.34 ] ): PartMaterial => ( { kind: 'glass', clear: [ 0.34, 0.68, 0.56 ], bends, stained, weathering: { dust: { colour, open, rim } } } );
-export const SHARED: Record<string, PartMaterial> = {
-	steel: METAL.steel, enamel: METAL.enamel, plastic: PLASTIC,
-	// a wall's render under a masonry paint that a roller has laid on
-	render: { ...lime, shine: 0.18, grain: { ...lime.grain, rough: { length: 0.005, high: 0.00022, fall: 0.75 }, grains: [ { size: 0.0012, high: 0.00016, differ: 0.06, share: 0.6 }, { size: 0.0032, high: 0.00022, differ: 0.05, share: 0.3 } ], cracks: undefined, shade: 0.16, stain: 0.04 }, weathering: { grime: { colour: [ 0.17, 0.155, 0.125 ], open: 0.14, low: 0.5 }, lichen: NONE, soaked: [ 0.6, 0.58, 0.55 ], slick: 0.2, moss: 0.3 } },
-};
-const MATERIALS: Record<string, PartMaterial> = {
-	...SHARED,
-	// a coat of metal thinner than a wave of light mirrors eight times what bare glass does, and greys what comes through
-	coated: float( [ 0.5, 0.6, 0.57 ], 3.8, 0.06, 0.55 ), clear: float( [ 0.86, 0.92, 0.89 ], 1.52, 0.05, 0.55 ), bare: float( undefined, 1.52, 0.1, 0.6 ),
-	wired: float( [ 0.74, 0.84, 0.78 ], 1.52, 0.1, 0.65 ), pressed: float( [ 0.84, 0.91, 0.87 ], 1.52, 0.1, 0.6 ),
-	cloth: { ...lime, shine: 0.15, grain: { ...lime.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0007, high: 0.00004, differ: 0.12, share: 0.6 } ], pits: [], cracks: undefined, shade: 0.12, stain: 0.04 }, through: { colour: [ 0.92, 0.88, 0.78 ], share: 0.35 }, weathering: { grime: { colour: [ 0.3, 0.26, 0.2 ], open: 0.1, low: 0.3 }, lichen: NONE, soaked: [ 0.7, 0.68, 0.64 ], slick: 0.1, moss: 0 } },
-};
 
 // ---- the makers
 
@@ -209,7 +191,7 @@ const WALL = {
 	step: 0.92, count: 3, rows: [ 0.03, 0.98, 1.62, 2.6 ], cap: 0.025, proud: 0.021, joint: 0.016, spandrel: 1,
 	bar: sheeted( SILVER, { fine: 0.0011, along: 0.006, waves: [ { long: 0.5, wide: 0.1, high: 0.0002 } ] } ), box: sheeted( ANODISED, { fine: 0.003, along: 0.02 } ), black: sheeted( RUBBER, { fine: 0.0012, along: 0.005, waves: [ { long: 0.03, wide: 0.01, high: 0.00025 } ] } ),
 	behind: sheeted( enamelled( [ [ 0.042, 0.05, 0.054 ], [ 0.038, 0.046, 0.05 ] ], { gone: 0, rough: 0.5 } ), { fine: 0.01, along: 0.01 } ),
-	blind: sheeted( { surface: 'cloth', skin: plainSkin( [ [ 0.62, 0.6, 0.55 ], [ 0.6, 0.58, 0.53 ] ] ) }, { fine: 0.006, along: 0.006, waves: [ { long: 0.3, wide: 0.9, high: 0.002 } ] } ),
+	blind: sheeted( { surface: 'curtain', skin: plainSkin( [ [ 0.62, 0.6, 0.55 ], [ 0.6, 0.58, 0.53 ] ] ) }, { fine: 0.006, along: 0.006, waves: [ { long: 0.3, wide: 0.9, high: 0.002 } ] } ),
 	bow: [ 0.0018, 0.005 ], tilt: 0.011, roll: 0.00022, wave: 0.0009,
 };
 
@@ -220,7 +202,7 @@ const WINDOW = {
 	sill: milled( { kind: 'box', size: [ 1.33, 0.032, 0.14 ] }, { surface: 'render', skin: rendered( [ [ 0.42, 0.41, 0.385 ], [ 0.39, 0.38, 0.36 ] ] ).skin }, { edge: 0.003, fine: 0.002, chips: { per: 5, deep: [ 0.0006, 0.004 ], long: [ 2, 6 ] } } ),
 	bar: sheeted( bright( [ [ 0.55, 0.555, 0.56 ], [ 0.52, 0.525, 0.53 ] ], { gone: 0, rough: 0.42 } ), { fine: 0.0009, along: 0.004, waves: [ { long: 0.4, wide: 0.1, high: 0.00015 } ] } ), black: sheeted( RUBBER, { fine: 0.0009, along: 0.004, waves: [ { long: 0.05, wide: 0.01, high: 0.0003 } ] } ),
 	putty: sheeted( plastic( [ [ 0.5, 0.49, 0.455 ], [ 0.44, 0.43, 0.39 ] ], 0.5 ), { fine: 0.0012, along: 0.003, waves: [ { long: 0.03, wide: 0.02, high: 0.0009 }, { long: 0.12, wide: 0.02, high: 0.0008 } ] } ),
-	curtain: sheeted( { surface: 'cloth', skin: plainSkin( [ [ 0.6, 0.53, 0.4 ], [ 0.57, 0.5, 0.37 ] ] ) }, { fine: 0.004, along: 0.006 } ),
+	curtain: sheeted( { surface: 'curtain', skin: plainSkin( [ [ 0.6, 0.53, 0.4 ], [ 0.57, 0.5, 0.37 ] ] ) }, { fine: 0.004, along: 0.006 } ),
 	// the hand grip let into the meeting stile, with a black bolt that a thumb draws down
 	latch: milled( { kind: 'joined', of: [ box( [ 0.024, 0.125, 0.004 ], [ 0, 0, 0.002 ] ), { form: { kind: 'sawn', line: [ [ - 0.0075, - 0.03 ], [ 0.0075, - 0.03 ], [ 0.0075, 0.03 ], [ - 0.0075, 0.03 ] ], thick: 0.02 }, less: true, at: [ 0, 0.018, 0.006 ] }, box( [ 0.011, 0.02, 0.009 ], [ 0, 0.008, 0.0035 ] ), outward( sharp( [ 0.003, 0 ], [ 0.003, 0.0034 ], [ 0.005, 0.0028 ], [ 0.005, 0 ] ), [ 0, 0.055, 0 ] ), outward( sharp( [ 0.003, 0 ], [ 0.003, 0.0034 ], [ 0.005, 0.0028 ], [ 0.005, 0 ] ), [ 0, - 0.053, 0 ] ) ] }, plastic( [ [ 0.03, 0.03, 0.031 ] ], 0.45 ), { fine: 0.0006 } ),
 	mesh: { apart: 0.0015, wire: 0.00013 },
@@ -239,7 +221,7 @@ const DOOR = {
 	hinge: milled( { kind: 'joined', of: [ { form: { kind: 'turned', line: sharp( [ - 0.055, 0 ], [ - 0.055, 0.0075 ], [ - 0.0012, 0.0085 ], [ - 0.0012, 0.007 ], [ 0.0012, 0.007 ], [ 0.0012, 0.0085 ], [ 0.055, 0.0075 ], [ 0.055, 0 ] ) } } ] }, DOOR_PAINT, { fine: 0.0009 } ),
 };
 
-export const CITY_GLASS = { materials: MATERIALS, wall: WALL, window: WINDOW, door: DOOR };
+export const CITY_GLASS = { wall: WALL, window: WINDOW, door: DOOR };
 
 /** The rolled pattern of cast glass: blisters some millimetres across, no two alike, a sharp valley between them. */
 const hammered = ( own: number ) => ( x: number, y: number ): number => {
@@ -269,8 +251,8 @@ export const CITY_GLASS_SAMPLES: Readonly<Record<string, Sample<typeof CITY_GLAS
 			const lip: Sides = [ x0, x1, rows[ j ] + cap + 0.006, rows[ j + 1 ] - cap - 0.004 ], edge = rimmed( lip, o, 0.03, 0.008 );
 			alone( s, `pane ${ i } ${ j }`, ( mesh ) => {
 
-				growLight( mesh, { surface: 'coated', thick: 0.006, fine: [ 0.01, 0.006 ], bow: blown( 1 ), dust: ( x, y ) => clamped( edge( x, y ) + 0.3 * threads( x, y, o, 0.02 ) * smoothstep( 0.4, 0, y1 - y ) ) }, sides, - 0.003, o );
-				if ( ! dark ) growLight( mesh, { surface: 'clear', thick: 0.006, fine: [ 0.03, 0.03 ], bow: blown( - 1 ) }, sides, - 0.025, o + 1 );
+				growLight( mesh, { surface: 'coatedGlass', thick: 0.006, fine: [ 0.01, 0.006 ], bow: blown( 1 ), dust: ( x, y ) => clamped( edge( x, y ) + 0.3 * threads( x, y, o, 0.02 ) * smoothstep( 0.4, 0, y1 - y ) ) }, sides, - 0.003, o );
+				if ( ! dark ) growLight( mesh, { surface: 'windowpane', thick: 0.006, fine: [ 0.03, 0.03 ], bow: blown( - 1 ) }, sides, - 0.025, o + 1 );
 
 			} );
 			if ( dark ) alone( s, `behind ${ i }`, ( mesh, own ) => growBar( mesh, wall.behind, oblong( - 0.05, - 0.034, y0, y1 ), { from: [ x0, 0, 0 ], to: [ x1, 0, 0 ], a: Z, b: Y }, own ) );
@@ -361,7 +343,7 @@ export const CITY_GLASS_SAMPLES: Readonly<Record<string, Sample<typeof CITY_GLAS
 				growFrame( mesh, w.black, oblong( - 0.0062, 0.0062, w.stile - 0.002, w.stile + 0.0042 ), sides, z + d, own );
 				touched( mesh, 'plastic', ( p ) => dusted( p, 0.8, own % 30 ) );
 				const edge = rimmed( [ a + 0.052, b - 0.052, low + 0.052, high - 0.052 ], o, 0.05, 0.014 );
-				growLight( mesh, { surface: 'bare', thick: 0.005, fine: [ 0.006, 0.004 ], bow: ( x, y ) => lean * ( y - 0.8 ) + 0.0003 * noise3( x / 0.3 + o, y / 0.25, 1 ), dust: ( x, y ) => clamped( edge( x, y ) + 0.4 * threads( x, y, o, 0.014 ) * clamped( 0.2 + noise3( x / 0.2, y / 0.3, o ) ) ) }, g, z + d, o );
+				growLight( mesh, { surface: 'floatGlass', thick: 0.005, fine: [ 0.006, 0.004 ], bow: ( x, y ) => lean * ( y - 0.8 ) + 0.0003 * noise3( x / 0.3 + o, y / 0.25, 1 ), dust: ( x, y ) => clamped( edge( x, y ) + 0.4 * threads( x, y, o, 0.014 ) * clamped( 0.2 + noise3( x / 0.2, y / 0.3, o ) ) ) }, g, z + d, o );
 
 			} );
 
@@ -413,9 +395,9 @@ export const CITY_GLASS_SAMPLES: Readonly<Record<string, Sample<typeof CITY_GLAS
 			const at: Sides = [ p + 0.004, q - 0.004, u + 0.004, v - 0.004 ], o = 60 * s.rng(), dust = rimmed( [ p + 0.012, q - 0.012, u + 0.012, v - 0.012 ], o, 0.05, 0.02 );
 			alone( s, name, ( mesh, own ) => {
 
-				if ( name === 'hammered' ) return growLight( mesh, { surface: 'pressed', thick: 0.005, fine: [ 0.0011, 0.0011 ], relief: hammered( o ), dust }, at, 0, o );
-				if ( name === 'reeded' ) return growLight( mesh, { surface: 'pressed', thick: 0.005, fine: [ 0.0006, 0.02 ], relief: ( x ) => 0.0014 * Math.sqrt( Math.max( 0, 1 - ( 2 * ( ( x + 9 ) / 0.0125 % 1 ) - 1 ) ** 2 * 0.96 ) ), dust }, at, 0, o );
-				growLight( mesh, { surface: 'wired', thick: 0.0065, fine: [ 0.0022, 0.0022 ], bow: ( x, y ) => 0.00004 * noise3( x / 0.018 + o, y / 0.018, 3 ), relief: ( x, y ) => 0.000035 * noise3( x / 0.011, y / 0.014 + o, 7 ), dust }, at, 0, o );
+				if ( name === 'hammered' ) return growLight( mesh, { surface: 'rolledGlass', thick: 0.005, fine: [ 0.0011, 0.0011 ], relief: hammered( o ), dust }, at, 0, o );
+				if ( name === 'reeded' ) return growLight( mesh, { surface: 'rolledGlass', thick: 0.005, fine: [ 0.0006, 0.02 ], relief: ( x ) => 0.0014 * Math.sqrt( Math.max( 0, 1 - ( 2 * ( ( x + 9 ) / 0.0125 % 1 ) - 1 ) ** 2 * 0.96 ) ), dust }, at, 0, o );
+				growLight( mesh, { surface: 'wiredGlass', thick: 0.0065, fine: [ 0.0022, 0.0022 ], bow: ( x, y ) => 0.00004 * noise3( x / 0.018 + o, y / 0.018, 3 ), relief: ( x, y ) => 0.000035 * noise3( x / 0.011, y / 0.014 + o, 7 ), dust }, at, 0, o );
 				// (the net was rolled into it while it was soft, so its lines wander)
 				const { apart, thick } = d.wire, lines: Vec[][] = [], sway = ( x: number, y: number ): Vec => [ x + 0.0011 * noise3( x / 0.2, y / 0.13 + o, 1 ), y + 0.0011 * noise3( x / 0.13 + o, y / 0.2, 5 ), 0.0004 * noise3( x / 0.1, y / 0.1, own % 7 ) ];
 				for ( let x = at[ 0 ] + 0.006; x < at[ 1 ]; x += apart ) lines.push( Array.from( { length: 31 }, ( _, k ) => sway( x, at[ 2 ] + 0.001 + ( at[ 3 ] - at[ 2 ] - 0.002 ) * k / 30 ) ) );

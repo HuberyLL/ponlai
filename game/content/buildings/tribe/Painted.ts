@@ -8,7 +8,7 @@ import type { Lay } from '../desert/Fields.ts';
 import { EARTH_PAINT } from '../others/Stuffs.ts';
 
 const tint = ( colours: readonly Colour[] ): InlayTint => ( { colours, rough: 0.95, gone: 1 } as InlayTint ), TINTS = [ tint( EARTH_PAINT.red ), tint( EARTH_PAINT.black ), tint( EARTH_PAINT.white ), tint( [ [ 0.42, 0.27, 0.075 ], [ 0.37, 0.235, 0.06 ] ] ) ], RED = 0, BLACK = 1, WHITE = 2, YELLOW = 3;
-const lay = ( size: readonly [ number, number ], pieces: InlayPiece[] ): Lay => ( { of: { surface: 'clayearth', size, pieces, tints: TINTS, bed: { surface: 'clayearth', colour: [ 0.17, 0.11, 0.07 ], deep: 0.002 }, joint: 0.006, edge: [ 0.004, 0.0012 ], leans: 0.003, differ: 0.16 } as Inlay, proud: 0.014 } );
+const lay = ( size: readonly [ number, number ], pieces: InlayPiece[] ): Lay => ( { of: { surface: 'clayPlaster', size, pieces, tints: TINTS, bed: { surface: 'clayPlaster', colour: [ 0.17, 0.11, 0.07 ], deep: 0.002 }, joint: 0.006, edge: [ 0.004, 0.0012 ], leans: 0.003, differ: 0.16 } as Inlay, proud: 0.014 } );
 const oblong = ( x0: number, y0: number, x1: number, y1: number, t: number, over?: number ): InlayPiece => ( { line: [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ], tint: t, over } );
 const oval = ( x: number, y: number, a: number, b: number, t: number, over: number, turn = 0 ): InlayPiece => ( { line: Array.from( { length: 20 }, ( _, k ): Point => { const u = Math.PI * k / 10, p = a * Math.cos( u ), q = b * Math.sin( u ); return [ x + p * Math.cos( turn ) - q * Math.sin( turn ), y + p * Math.sin( turn ) + q * Math.cos( turn ) ]; } ), tint: t, over } );
 /** A seed, pointed above and below, or lying on its side: `fat`, how round it is. */

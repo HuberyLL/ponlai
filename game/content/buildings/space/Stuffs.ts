@@ -34,7 +34,7 @@ export const COATS = {
 } as const satisfies Record<string, Look>;
 export const VISOR = foil( [ 0.78, 0.46, 0.13 ], 0.09, 0.02 ), BLUE_CELL = enamelled( [ [ 0.012, 0.018, 0.06 ], [ 0.009, 0.013, 0.045 ], [ 0.018, 0.024, 0.075 ], [ 0.014, 0.014, 0.05 ] ], { gone: 0, rough: 0.14 } ), DARK_CELL = enamelled( [ [ 0.014, 0.014, 0.02 ], [ 0.018, 0.017, 0.022 ] ], { gone: 0, rough: 0.16 } ), DARK_GLASS = enamelled( [ [ 0.01, 0.013, 0.018 ] ], { gone: 0, rough: 0.06 } ), GOLD_BACK = enamelled( about( [ 0.33, 0.17, 0.05 ], 0.1 ), { gone: 0, rough: 0.35 } );
 /** panes one sees through */
-export const CLEAR: Look = { ...enamelled( [ [ 0.8, 0.82, 0.82 ] ], { gone: 0, rough: 0.05 } ), surface: 'clear' };
+export const CLEAR: Look = { ...enamelled( [ [ 0.8, 0.82, 0.82 ] ], { gone: 0, rough: 0.05 } ), surface: 'windowpane' };
 /** Dust of a world without air: grey as cement, and the red of one with a little. */
 const earth = ( c: Colour, k: number ): Look => ( { surface: 'cement', skin: plainSkin( about( c, k ), { roughness: [ 0.96, 0.04 ], mottle: [ [ 0.3, 0.08 ], [ 0.05, 0.07 ], [ 0.012, 0.06 ] ] } ) } );
 export const EARTHS = { moon: earth( [ 0.155, 0.15, 0.142 ], 0.1 ), moonprinted: earth( [ 0.21, 0.205, 0.195 ], 0.06 ), mars: earth( [ 0.37, 0.19, 0.1 ], 0.12 ), marsprinted: earth( [ 0.42, 0.23, 0.13 ], 0.08 ), scorched: earth( [ 0.11, 0.1, 0.09 ], 0.25 ), concrete: earth( [ 0.34, 0.33, 0.305 ], 0.1 ), gravel: earth( [ 0.42, 0.36, 0.27 ], 0.12 ), peat: earth( [ 0.05, 0.035, 0.024 ], 0.3 ) } as const satisfies Record<string, Look>;

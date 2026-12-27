@@ -4,33 +4,14 @@
 // about a tenth of that thick. They are cut green, go straw-yellow within months, brown over a hearth and grey in
 // the rain. A half of one is a gutter and a tile, a slat of it a lath, and its skin, shaved to a millimetre, what
 // mats and ties are made of.
-import type { PlasterCoat as Coat, Culm, CulmCoat, CulmPiece, LaidRope, PartMaterial, Solid, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { PlasterCoat as Coat, Culm, CulmCoat, CulmPiece, LaidRope, Solid, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { growCoat, growCulm, growPipe, layLine, layRope, limp, wayOf } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, jog, sloping, spot, standing, timber, way } from '../Laying.ts';
-import { type Mineral, THIN, kept, plainSkin } from '../Making.ts';
+import { THIN, plainSkin } from '../Making.ts';
 import { TRIBE } from '../Tribe.ts';
 import { WALLS } from './Walls.ts';
 import { WOODS } from './Woods.ts';
-
-type Rind = Extract<PartMaterial, { kind: 'rind' }>;
-type Timbered = Extract<PartMaterial, { kind: 'wood' }>;
-const lime = COMMON.materials.lime as Mineral, yarn = TRIBE.materials.yarn as Rind, fibre = TRIBE.materials.fibre as Rind;
-
-/** Its skin mirrors like varnish where it is whole; split, sawn or weathered it is as dull as any wood. */
-const BAMBOO: Mineral = {
-	...lime, shine: 0.28, finish: { shine: 0.5, grain: 0.12 },
-	grain: { side: 0.05, texels: 1024, rough: { length: 0.003, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0006, high: 0.00003, differ: 0.12, share: 0.5 } ], pits: [], shade: 0.12, stain: 0.05 },
-	weathering: { grime: { colour: [ 0.07, 0.052, 0.034 ], open: 0.12, low: 0.6 }, lichen: { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0 }, soaked: [ 0.52, 0.46, 0.4 ], slick: 0.3, moss: 0.6 },
-};
-/** The fibre of a palm's trunk: nearly black, and it does not rot. */
-const PALM: Rind = { ...yarn, ages: [ [ 0.075, 0.05, 0.036 ], [ 0.05, 0.034, 0.026 ], [ 0.034, 0.024, 0.02 ], [ 0.024, 0.018, 0.015 ], [ 0.015, 0.012, 0.01 ], [ 0.008, 0.007, 0.006 ] ], weathering: { ...yarn.weathering, bleached: [ 0.12, 0.1, 0.085 ], bleach: 0.4 } };
-
-const MATERIALS: Record<string, PartMaterial> = {
-	bamboo: BAMBOO, yarn, fibre, palm: PALM, palmFibre: { ...fibre, ages: PALM.ages, weathering: { ...fibre.weathering, bleached: [ 0.14, 0.12, 0.1 ], bleach: 0.4 } },
-	earth: WALLS.materials.earth, lime, pine: kept( WOODS.materials.pine as Timbered ), pineEnd: WOODS.materials.pineEnd,
-	thread: { ...lime, shine: 0.3, grain: { ...BAMBOO.grain }, weathering: BAMBOO.weathering },
-};
 
 // ---- the cane, as it is cut and as the years leave it
 
@@ -106,7 +87,7 @@ const MATTED = stripOf( { ...CURED, skin: { ...CURED.skin, beds: [ [ 0.5, 0.33, 
 
 const ROPE: LaidRope = { ...TRIBE.rope, thick: 0.0062, yarns: 13, fine: 0.0012, frayed: 0.014, age: 0.42, fuzz: { per: 1500, length: [ 0.002, 0.009 ], thick: 0.00011 } };
 /** two strands of palm fibre, as thick as a pencil's lead */
-const BLACK_ROPE: LaidRope = { ...ROPE, yarn: 'palm', fibre: 'palmFibre', thick: 0.0042, strands: 2, pitch: 3.2, yarns: 9, age: 0.3, fuzz: { per: 2200, length: [ 0.002, 0.007 ], thick: 0.00012 } };
+const BLACK_ROPE: LaidRope = { ...ROPE, yarn: 'palmHair', fibre: 'palmFibre', thick: 0.0042, strands: 2, pitch: 3.2, yarns: 9, age: 0.3, fuzz: { per: 2200, length: [ 0.002, 0.007 ], thick: 0.00012 } };
 /** cotton or hemp, twice as thick as sewing thread */
 const THREAD: ThinSheet = { ...THIN, surface: 'thread', waves: [], skin: plainSkin( [ [ 0.13, 0.035, 0.03 ], [ 0.1, 0.028, 0.025 ] ] ), fine: 0.0005, along: 0.0008 };
 
@@ -114,7 +95,7 @@ const THREAD: ThinSheet = { ...THIN, surface: 'thread', waves: [], skin: plainSk
 const MUD: Coat = { ...WALLS.daub, thick: 0.02, waves: { length: 0.24, high: 0.005 }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.09, long: 0.3, high: 0.0007, lines: { apart: 0.006, deep: 0.0004 } } ], off: { piece: 0.06, share: 0.16, length: 0.3, ragged: 0.005 }, layers: [ { ...WALLS.daub.layers![ 0 ], thick: 0.003, levels: 0.85, off: { share: 0.33, flake: 0.035, length: 0.34, ragged: 0.7, rubbed: 0.04 } } ] };
 
 export const BAMBOOS = {
-	materials: MATERIALS, green: GREEN, cured: CURED, smoked: SMOKED, greyed: GREYED, worn: WORN, matted: MATTED,
+	green: GREEN, cured: CURED, smoked: SMOKED, greyed: GREYED, worn: WORN, matted: MATTED,
 	splint: stripOf( { ...CURED, skin: { ...CURED.skin, beds: [ ...CURED.skin.beds, [ 0.3, 0.165, 0.06 ], [ 0.24, 0.125, 0.048 ] ], streaks: 0.1 } }, [ 0.006, 0.0007 ] ), lath: stripOf( { ...WORN, bowed: 0.002 }, [ 0.005, 0.001 ] ), tie: stripOf( WORN, [ 0.003, 0.0009 ] ),
 	rope: ROPE, black: BLACK_ROPE, thread: THREAD, mud: MUD,
 	post: { ...COMMON.beam, wood: 'pine', end: 'pineEnd', size: [ 1.2, 0.09, 0.09 ] } as Timber, stile: { ...WOODS.stile, wood: 'pine', end: 'pineEnd', size: [ 1, 0.06, 0.07 ] } as Timber,

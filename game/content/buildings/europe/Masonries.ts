@@ -4,7 +4,7 @@
 import type { MasonryBlock as Block, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Hole, type Stretch, roundRun } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { ADZED, GREAT_STEM, JOINER, OAK } from '../Making.ts';
+import { ADZED, GREAT_STEM, JOINER } from '../Making.ts';
 import { type Band, type Masonry, masoned } from '../Masonry.ts';
 import type { Rough } from '../Rubble.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
@@ -29,7 +29,6 @@ const LINTEL: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', stem: GREAT_STEM
 const STONE_HOLES = { lintel: LINTEL as Timber | Block, lintels: 0.28, voussoir: { ...SQUARE, size: [ 0.3, 0.2, 0.26 ] } as Block, wedges: { joint: 0.007, deep: 0.3, variants: 2 }, sill: { block: { ...SQUARE, size: [ 1, 0.12, 0.5 ] } as Block, high: 0.13, out: 0.03 } };
 
 export const EUROPE_MASONRIES = {
-	materials: { ...EUROPE_STONES.materials, ...EUROPE_BRICKS.materials, oak: OAK[ 0 ], oakEnd: OAK[ 1 ] },
 	rubble: { ...STONE_HOLES, bands: [ RUBBLE ] } as Masonry,
 	flint: { ...STONE_HOLES, bands: [ FLINTS ] } as Masonry,
 	/** squared stone all through, on a foot that leans in */

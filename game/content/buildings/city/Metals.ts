@@ -8,27 +8,15 @@
 //
 // Tubes, wires and bars are sheets rolled round a line ( `growPipe` ), so that a wire may be woven, a tube bent
 // and a bar carry ribs without the cost of asking a lattice.
-import type { Carved, Colour, Form, Pane, PartMaterial, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, Structure, ThinSheet, Touch, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Carved, Colour, Form, Pane, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, Structure, ThinSheet, Touch, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, bentAt, drawnIn, growCarved, growPane, growPipe, growSheet, runsAt, touched, wayOf } from '../../../../packages/render/making.ts';
 import { mulberry32, noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, carved, jog, sloping, spot, timber } from '../Laying.ts';
-import { METAL, type Mineral, RUST, TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
+import { RUST, TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
 
 type Mesh = Parameters<typeof growSheet>[ 0 ];
 type Look = Pick<Carved, 'surface' | 'skin' | 'layers'>;
-
-const lime = COMMON.materials.lime as Mineral;
-const MATERIALS: Record<string, PartMaterial> = {
-	steel: METAL.steel, enamel: METAL.enamel,
-	// zinc in the open air: a grey bloom grows over it that mirrors nothing
-	zinc: { ...METAL.steel, grain: { ...METAL.steel.grain, shade: 0.05 }, finish: { shine: 0.5, grain: 0.25, metal: true }, weathering: { ...METAL.steel.weathering, grime: { colour: [ 0.3, 0.305, 0.305 ], open: 0.3, low: 0.2 } } },
-	// flakes of aluminium in a smooth lacquer
-	silver: { ...METAL.steel, shine: 0.5, grain: { ...METAL.steel.grain, rough: { length: 0.004, high: 0.000004, fall: 0.75 }, pits: [], shade: 0.02, stain: 0 }, finish: { shine: 0.5, grain: 0.05, metal: true } }, timber: COMMON.materials.timber, timberEnd: COMMON.materials.timberEnd,
-	concrete: { ...lime, shine: 0.25, weathering: { ...lime.weathering, grime: { colour: [ 0.13, 0.12, 0.105 ], open: 0.2, low: 0.55 }, lichen: { ...lime.weathering.lichen, share: 0 }, moss: 0.3 } },
-	// float glass: flat, clear, green only through its edge
-	glass: { kind: 'glass', clear: [ 0.34, 0.68, 0.56 ], bends: 1.52, stained: [ 0.87, 0.95, 0.92 ], weathering: { dust: { colour: [ 0.4, 0.38, 0.34 ], open: 0.3, rim: 0.7 } } },
-};
 
 // ---- looks
 
@@ -268,7 +256,7 @@ const GRATE = {
 };
 
 /** A coil lacquered in the works: one colour from end to end, no stains of its own. */
-const SILVER: Look = { surface: 'silver', skin: RUST, layers: [ { thick: 0.00002, off: { share: 0, flake: 0.01, length: 0.1 }, skin: { ...plainSkin( [ [ 0.6, 0.612, 0.625 ], [ 0.59, 0.602, 0.615 ] ], { drift: [ 0.5, 0.012 ], mottle: [] } ), grime: { colour: [ 0.2, 0.19, 0.17 ], most: 0.2, from: 0.3 }, roughness: [ 0.1, 0.1 ] } } ] };
+const SILVER: Look = { surface: 'aluminiumPaint', skin: RUST, layers: [ { thick: 0.00002, off: { share: 0, flake: 0.01, length: 0.1 }, skin: { ...plainSkin( [ [ 0.6, 0.612, 0.625 ], [ 0.59, 0.602, 0.615 ] ], { drift: [ 0.5, 0.012 ], mottle: [] } ), grime: { colour: [ 0.2, 0.19, 0.17 ], most: 0.2, from: 0.3 }, roughness: [ 0.1, 0.1 ] } } ] };
 const CASSETTE = {
 	joint: 0.014, fold: 0.03, bend: 0.0026, bulge: 0.0016, columns: [ 0.8, 0.6 ], rows: [ 0.5, 0.42, 0.34 ],
 	panel: sheeted( SILVER, { thick: 0.003, fine: 0.0021, waves: [ { long: 0.3, wide: 0.2, high: 0.00042 }, { long: 0.1, wide: 0.09, high: 0.00006 } ] } ),
@@ -314,7 +302,7 @@ const RAIL = {
 	clamp: milled( { kind: 'joined', soft: 0.001, of: [ { form: { kind: 'sawn', thick: 0.026, line: [ ...sharp( [ 0, - 0.022 ], [ 0.024, - 0.022 ] ), [ 0.04, - 0.0155 ], [ 0.046, 0 ], [ 0.04, 0.0155 ], ...sharp( [ 0.024, 0.022 ], [ 0, 0.022 ] ) ] } }, box( [ 0.05, 0.06, 0.0125 ], [ 0.037, 0, 0 ], true ), ...[ outward( sharp( [ 0.0115, 0 ], [ 0.0115, 0.0048 ], [ 0.016, 0.0048 ], [ 0.016, 0 ] ), [ 0.027, 0, 0 ], { less: true } ) ] ] }, STAINLESS, { fine: 0.0008, edge: 0.0012 } ),
 	collar: milled( { kind: 'turned', line: [ [ - 0.001, 0 ], ...sharp( [ - 0.001, 0.0105 ], [ 0.004, 0.0105 ] ), [ 0.0085, 0.0085 ], ...sharp( [ 0.0095, 0 ] ) ] }, STAINLESS, { fine: 0.0007 } ),
 	plug: milled( { kind: 'turned', line: [ [ - 0.002, 0 ], ...sharp( [ - 0.002, 0.0213 ] ), [ 0.002, 0.0208 ], [ 0.0052, 0.0155 ], [ 0.0065, 0 ] ] }, STAINLESS, { fine: 0.0008 } ),
-	pane: { surface: 'glass', thick: 0.01, waves: [ { apart: 0.4, long: 2, high: 0.00002 } ], bubbles: { per: 0, long: [ 0.001, 0.002 ], slim: 3 }, rim: 0.02, fine: 0.006 } as Pane,
+	pane: { surface: 'glassBlock', thick: 0.01, waves: [ { apart: 0.4, long: 2, high: 0.00002 } ], bubbles: { per: 0, long: [ 0.001, 0.002 ], slim: 3 }, rim: 0.02, fine: 0.006 } as Pane,
 	floor: { ...CONCRETE, form: { kind: 'box', size: [ 1.72, 0.1, 0.42 ] } } as Carved,
 };
 
@@ -354,7 +342,7 @@ const BARS = {
 	block: { ...CONCRETE, form: { kind: 'box', size: [ 0.045, 0.03, 0.045 ] }, fine: 0.0014 } as Carved, floor: { ...CONCRETE, form: { kind: 'box', size: [ 1.7, 0.05, 1.3 ] }, chips: undefined, fine: 0.0034 } as Carved,
 };
 
-export const CITY_METALS = { materials: MATERIALS, joint: JOINT, waved: WAVED, tread: TREAD, grate: GRATE, cassette: CASSETTE, screen: SCREEN, curtain: CURTAIN, fence: FENCE, rail: RAIL, stage: STAGE, seamed: SEAMED, bars: BARS };
+export const CITY_METALS = { joint: JOINT, waved: WAVED, tread: TREAD, grate: GRATE, cassette: CASSETTE, screen: SCREEN, curtain: CURTAIN, fence: FENCE, rail: RAIL, stage: STAGE, seamed: SEAMED, bars: BARS };
 
 // ---- the pieces to look at
 
@@ -609,7 +597,7 @@ export const CITY_METAL_SAMPLES: Readonly<Record<string, Sample<typeof CITY_META
 					}, g, ( u, v ) => Math.min( Math.abs( u ) - ( b - n.bend + B ), Math.abs( v ) - ( a - n.bend + B ) ) );
 					// (rain gathers in the joint above and comes out at its ends and where a stiffener lies)
 					const runs: Run[] = [ - 0.96, - 0.31, 0.3, 0.95, 0.62 * Math.sin( o ) ].map( ( e, q ) => ( { at: [ e * a, b ], long: 0.08 + 0.05 * ( ( o * ( q + 2 ) ) % 5 ), wide: 0.008 + 0.004 * ( ( o + q ) % 4 ), much: j ? 0.42 : 0.28 } ) );
-					touched( mesh, 'silver', ( p ) => {
+					touched( mesh, 'aluminiumPaint', ( p ) => {
 
 						// (a part of its light the lacquer scatters)
 						p.gone = 0.16;

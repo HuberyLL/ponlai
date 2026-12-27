@@ -8,7 +8,7 @@ import type { Sample } from '../Laying.ts';
 import type { RailKit } from '../Rails.ts';
 import type { StairKit } from '../Stairs.ts';
 import { type CityKit, built } from './Building.ts';
-import { ALLOY, CAST_GREY, CITY_SURFACES, COLOURS, INOX, PANES, PLASTER, REDDISH, STONE_GREY, TILED, ZINC, beam, flatBar, paint, pipe, planed, trough } from './Looks.ts';
+import { ALLOY, CAST_GREY, COLOURS, INOX, PANES, PLASTER, REDDISH, STONE_GREY, TILED, ZINC, beam, flatBar, paint, pipe, planed, trough } from './Looks.ts';
 
 const USED = { dust: 0.45, worn: 0.5 }, GREY = paint( COLOURS.grey, 0.02 ), GREEN = paint( COLOURS.green, 0.03 ), BLACK = paint( COLOURS.dark, 0.03 );
 /** How a flight is made. */
@@ -58,7 +58,6 @@ export const LANDINGS = {
 } as const satisfies Record<string, FloorKit>;
 
 export const CITY_STAIRS = {
-	materials: CITY_SURFACES,
 	/** a stair in a block of flats, an escape at the back of a hall, one for engineers, one in a villa */
 	block: { flights: { other: FLIGHTS.faced }, floors: { other: LANDINGS.faced }, rails: { other: RAILS.wooden } } as CityKit,
 	escape: { flights: { other: FLIGHTS.plate }, floors: { other: LANDINGS.plate }, rails: { other: RAILS.bars }, posts: { other: { member: beam( GREY, 0.14, 0.14, 0.007, 0.012, { rust: 0.2, rain: 0.3 } ) } } } as CityKit,

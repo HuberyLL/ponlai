@@ -37,7 +37,7 @@ export const JAPAN_PART_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> 
 	charred: ( build, { village, castle }, seed ) => {
 
 		const s = build.structure( { age: 0.3, damp: 0.05 }, seed ), n = 7;
-		for ( let i = 0; i < n; i ++ ) s.place( timber( s, 'charred board', { ...village.house.joinery.plank, wood: 'japanCharred', end: 'japanCharredEnd', size: [ 1.4, 0.022, 0.18 ] }, 4 ), [ ( i - ( n - 1 ) / 2 ) * 0.183, 0.7, 0 ], Y, [ 0, 0, 1 ] );
+		for ( let i = 0; i < n; i ++ ) s.place( timber( s, 'charred board', { ...village.house.joinery.plank, wood: 'woodCharred', end: 'woodCharredEnd', size: [ 1.4, 0.022, 0.18 ] }, 4 ), [ ( i - ( n - 1 ) / 2 ) * 0.183, 0.7, 0 ], Y, [ 0, 0, 1 ] );
 		s.place( carved( s, 'pendant', castle.pendant!.of, 1 ), [ 0.1, 0.52, 0.1 ], [ 1, 0.06, 0 ], [ 0, 1, - 0.12 ] );
 
 	},

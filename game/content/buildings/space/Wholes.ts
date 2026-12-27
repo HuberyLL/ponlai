@@ -3,8 +3,6 @@
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Outfit, outfitAt } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
-import { MATERIALS_1500 } from '../europe1500/Stones.ts';
 import { assembled } from './Building.ts';
 import { firstLander, moonBase, redSettlement } from './Grounds.ts';
 import { type SpaceList, SPACE_LISTS } from './Lists.ts';
@@ -43,7 +41,7 @@ export const SPACE_WHOLES = {
 } as const satisfies Readonly<Record<string, SeenPlace>>;
 
 /** The lists with the materials they name. */
-export const SPACE_WORKS = { materials: { ...MATERIALS_1500, ...DENSE_MATERIALS }, lists: SPACE_LISTS };
+export const SPACE_WORKS = { lists: SPACE_LISTS };
 type Laid = Sample<typeof SPACE_WORKS>;
 /** One of them laid out, or what of it stands near. */
 export const asPlace = ( { list, plan, coarse = 5, near, age = 0.4 }: SeenPlace ): Laid => ( build, { lists }, seed ) => {

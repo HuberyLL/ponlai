@@ -122,7 +122,6 @@ export function crowned( build: Build, bearing: Bearing, seed: number, skeleton:
 
 /** The set of the hall of 782: two arms out, the first with nothing across; and one of a Qing palace, three steps, two of them beaks. */
 export const SETS = {
-	materials: WOODS.materials,
 	nanchan: hallSet( 0.0165, 2 ),
 	palace: palaceSet( 0.08, 2 ),
 	gate: palaceSet( 0.05, 1 ),

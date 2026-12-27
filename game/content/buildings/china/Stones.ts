@@ -4,7 +4,7 @@
 // Sizes are those of the Qing and Song rules: a post two elevenths of its height square, its head four; a
 // moulded plinth of 51 parts, 10, 8, 7, 10, 7 and 9 of them to its courses; a base twice its column's
 // breadth.
-import type { MasonryBlock as Block, Carved, Carving, Colour, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Carved, Carving, Colour, Form, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, petal, ring, scroll, vine } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, way } from '../Laying.ts';
@@ -12,17 +12,6 @@ import { LION, crouching, sized, spout } from './Beasts.ts';
 import { ENDS } from './Patterns.ts';
 
 const { dressed, slab, mortar, greyTile } = COMMON;
-const stone = COMMON.materials.stone as Extract<PartMaterial, { kind: 'mineral' }>;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	stone, clay: COMMON.materials.clay, lime: COMMON.materials.lime, earth: COMMON.materials.earth,
-	// marble, dull and a little like sugar where the rain has been at it
-	marble: { ...stone, shine: 0.45, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00012, fall: 0.75 }, grains: [ { size: 0.0008, high: 0.00007, differ: 0.07, share: 0.9 }, { size: 0.0021, high: 0.00006, differ: 0.045, share: 0.3 } ], pits: [ { every: 0.009, radius: [ 0.0003, 0.0011 ], deep: 0.7, share: 0.16 } ], shade: 0.16, stain: 0.08 }, weathering: { grime: { colour: [ 0.17, 0.155, 0.125 ], open: 0.12, low: 0.7 }, lichen: { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0.12 }, soaked: [ 0.62, 0.6, 0.57 ], slick: 0.3, moss: 0.6 } },
-	// black and white and rust grains side by side
-	granite: { ...stone, shine: 0.45, grain: { ...stone.grain, side: 0.16, rough: { length: 0.008, high: 0.0004, fall: 0.8 }, grains: [ { size: 0.0024, high: 0.0003, differ: 0.62, share: 0.85 }, { size: 0.0042, high: 0.0003, differ: 0.4, share: 0.4 }, { size: 0.0012, high: 0.00015, differ: 0.5, share: 0.5 } ], pits: [ { every: 0.007, radius: [ 0.0003, 0.0015 ], deep: 0.7, share: 0.25 } ] } },
-	// a dense blue-grey limestone, rubbed on the heights by hands and sleeves
-	bluestone: { ...stone, shine: 0.5, weathering: { ...stone.weathering, lichen: { ...stone.weathering.lichen, share: 0.22 * stone.weathering.lichen.share } }, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00014, fall: 0.7 }, grains: [ { size: 0.0008, high: 0.00008, differ: 0.12, share: 0.7 } ], pits: [ { every: 0.009, radius: [ 0.0002, 0.0009 ], deep: 0.7, share: 0.2 } ], shade: 0.3, stain: 0.12 }, finish: { shine: 0.3, grain: 0.5 } },
-};
 
 type Marks = Block[ 'marks' ];
 /** fine rows of the axe, or of the chisel, all one way */
@@ -233,7 +222,7 @@ const SPOUT: Carved = { ...MARBLE, chips: { per: 1.4, deep: [ 0.0008, 0.01 ], lo
 	skin: { ...WHITE, grime: { colour: [ 0.13, 0.115, 0.09 ], most: 0.75, from: 0.1 }, coats: [ WHITE.coats[ 1 ], { colour: [ [ 0.06, 0.06, 0.055 ], [ 0.035, 0.035, 0.032 ] ], share: 0.13, cover: 0.8, length: 0.007, sharp: 2.6, gather: [ 0.12, 0.7 ], up: 0.5, hollow: 0.9, roughness: 0.95 } ] },
 	 form: { kind: 'joined', soft: 0.008, of: sized( spout(), 0.36 ) } };
 
-export const STONES = { materials: MATERIALS, post: POST, hood: HOOD, cloudBoard: CLOUD_BOARD, panel: PANEL_STONE, sill: SILL, plinth: PLINTH, bases: BASES, flagstone: FLAGSTONE, earth: JOINT_EARTH, step: STEP, cheek: CHEEK, drum: DRUM, lion: GATE_LION, spout: SPOUT, lake: [ lakeStone( 1.35, 1 ), lakeStone( 0.62, 5 ) ], pebbles: PEBBLES, column: { ...MARBLE, surface: 'granite', form: { kind: 'box', size: [ 1, 1, 1 ] } } as Carved };
+export const STONES = { post: POST, hood: HOOD, cloudBoard: CLOUD_BOARD, panel: PANEL_STONE, sill: SILL, plinth: PLINTH, bases: BASES, flagstone: FLAGSTONE, earth: JOINT_EARTH, step: STEP, cheek: CHEEK, drum: DRUM, lion: GATE_LION, spout: SPOUT, lake: [ lakeStone( 1.35, 1 ), lakeStone( 0.62, 5 ) ], pebbles: PEBBLES, column: { ...MARBLE, surface: 'granite', form: { kind: 'box', size: [ 1, 1, 1 ] } } as Carved };
 
 export const STONE_SAMPLES: Readonly<Record<string, Sample<typeof STONES>>> = {
 	// two posts with their panel, on the sill that carries them

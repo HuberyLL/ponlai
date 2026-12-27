@@ -4,50 +4,15 @@
 // Sizes: plywood 18 mm of nine plies, its screws 150 mm apart; oak blocks 280 by 70 mm in a herringbone;
 // deck boards 145 by 27 mm, 8 mm apart, two screws at every joist; fields of sprayed coat 480 by 340 mm with
 // joints of 14; mineral fibre tiles 594 square and 15 thick in white bars that show 24 mm.
-import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, PartMaterial, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { disc, growCarved, growCoat, growSheet, ringed } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, timber, way } from '../Laying.ts';
-import { GREAT_STEM, JOINER, METAL, type Mineral, OAK, TONES, type Wood, bright, enamelled, kept, plainSkin, sharp, wood } from '../Making.ts';
+import { GREAT_STEM, JOINER, TONES, bright, enamelled, plainSkin, sharp } from '../Making.ts';
 import { type Run, type Soil, ranDown, soiled } from './Tiles.ts';
 
-const { mortar, lime } = COMMON, plaster = COMMON.materials.lime as Mineral, NONE = { ...plaster.weathering.lichen, share: 0 };
-/** Varnish on wood: it fills the pores, and what is seen of the grain lies under it. */
-const varnished = ( w: Wood, gloss: number, shine: number, fade = 0 ): Wood => {
-
-	const pale = ( c: Colour ): Colour => [ c[ 0 ] + ( 0.33 - c[ 0 ] ) * fade, c[ 1 ] + ( 0.27 - c[ 1 ] ) * fade, c[ 2 ] + ( 0.2 - c[ 2 ] ) * fade ];
-	return { ...w, gloss, shine, relief: { years: [ 0.00001, 0.00004 ], fibres: 0.00001 + 0.00005 * fade }, colours: { ...w.colours, sap: pale( w.colours.sap ), heart: pale( w.colours.heart ), streaks: 0.6 }, weathering: { ...w.weathering, moss: 0 } };
-
-};
-/** Oak has little between its years and much in its fibres: short dark pores, all one way. One block is honey, the next nearly the brown of smoke. */
-const oakOf = ( sap: Colour, heart: Colour ): Wood => wood( sap, heart, [ 0.84, 0.78, 0.7 ], [ 0.1, 0.05, 0.025 ], { late: 0.5, streaks: 0.6, fibres: 70 } )[ 0 ];
-const FLOOR_OAK = oakOf( [ 0.35, 0.21, 0.1 ], [ 0.27, 0.15, 0.068 ] ), SMOKED_OAK = oakOf( [ 0.175, 0.105, 0.058 ], [ 0.135, 0.08, 0.046 ] );
-const VENEER = wood( [ 0.6, 0.43, 0.26 ], [ 0.56, 0.39, 0.23 ], [ 0.8, 0.71, 0.6 ], [ 0.2, 0.1, 0.05 ], { late: 0.3, proud: 0.4, streaks: 0.35, fibres: 120, gloss: 0.7, shine: 0.25 } ), LARCH = wood( [ 0.5, 0.34, 0.2 ], [ 0.42, 0.25, 0.13 ], [ 0.55, 0.4, 0.26 ], [ 0.15, 0.07, 0.035 ], { late: 0.4, streaks: 0.45 } );
-/** a ply that shows its end: brown with the glue it has drunk */
-const GLUED = wood( [ 0.29, 0.165, 0.085 ], [ 0.25, 0.14, 0.07 ], [ 0.8, 0.7, 0.6 ], [ 0.1, 0.05, 0.03 ], { streaks: 0.5, fibres: 150, gloss: 0.8, shine: 0.15 } )[ 0 ];
-/** Larch that lies open to the sun and is walked on: a pale grey, darker where the soft wood of a year has been washed out. */
-const silvered = ( w: Wood ): Wood => {
-
-	const k = kept( w );
-	return { ...k, relief: { years: [ 0.0001, 0.00045 ], fibres: 0.00018 }, colours: { ...k.colours, streaks: 0.3 }, weathering: { ...k.weathering, strips: 0.1, greyed: { soft: [ 0.19, 0.176, 0.15 ], hard: [ 0.285, 0.265, 0.222 ] }, browned: { soft: [ 0.25, 0.185, 0.125 ], hard: [ 0.33, 0.25, 0.17 ] }, moss: 0.25 } };
-
-};
-const smooth = { ...plaster.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0008, high: 0.00003, differ: 0.08, share: 0.5 } ], pits: [], cracks: undefined, shade: 0.1, stain: 0.04 } as const satisfies Mineral[ 'grain' ];
-
-const MATERIALS: Record<string, PartMaterial> = {
-	veneer: VENEER[ 0 ], veneerEnd: VENEER[ 1 ], glued: GLUED, steel: METAL.steel, enamel: METAL.enamel, lime: plaster,
-	oak: varnished( FLOOR_OAK, 0.24, 0.5 ), oakEnd: OAK[ 1 ], oakDull: varnished( FLOOR_OAK, 0.36, 0.42, 0.12 ), oakWorn: varnished( FLOOR_OAK, 0.56, 0.3, 0.34 ), oakSmoked: varnished( SMOKED_OAK, 0.3, 0.46 ),
-	larch: silvered( LARCH[ 0 ] ), larchEnd: silvered( LARCH[ 1 ] ),
-	// sand of three colours in a clear binder, thrown on with a spray gun
-	sand: { ...plaster, shine: 0.4, grain: { ...plaster.grain, side: 0.13, rough: { length: 0.003, high: 0.00016, fall: 0.6 }, grains: [ { size: 0.0011, high: 0.00024, differ: 0.62, share: 0.85 }, { size: 0.0021, high: 0.0004, differ: 0.55, share: 0.5 } ], pits: [ { every: 0.004, radius: [ 0.0002, 0.0007 ], deep: 0.7, share: 0.3 } ], cracks: undefined, shade: 0.3, stain: 0.05 }, weathering: { ...plaster.weathering, grime: { colour: [ 0.1, 0.09, 0.075 ], open: 0.12, low: 0.45 }, lichen: NONE, moss: 0.2 } },
-	// paint: on plaster dull and chalky, or a hard film of oil
-	paint: { ...plaster, shine: 0.25, grain: smooth, weathering: { ...plaster.weathering, grime: { colour: [ 0.2, 0.165, 0.115 ], open: 0.1, low: 0.4 }, lichen: NONE, moss: 0 } },
-	oil: { ...plaster, shine: 0.5, grain: smooth, weathering: { ...plaster.weathering, grime: { colour: [ 0.13, 0.115, 0.085 ], open: 0.1, low: 0.4 }, lichen: NONE, moss: 0 } },
-	// mineral wool and starch, pressed into a board and brushed over with white
-	fibre: { ...plaster, shine: 0.12, grain: { ...plaster.grain, rough: { length: 0.004, high: 0.00016, fall: 0.6 }, grains: [ { size: 0.0009, high: 0.00012, differ: 0.08, share: 0.7 } ], pits: [ { every: 0.0052, radius: [ 0.0003, 0.0009 ], deep: 1, share: 0.5 } ], cracks: undefined, shade: 0.4, stain: 0.04 }, weathering: { ...plaster.weathering, grime: { colour: [ 0.3, 0.27, 0.22 ], open: 0.06, low: 0.2 }, lichen: NONE, moss: 0 } },
-};
-
+const { mortar, lime } = COMMON;
 /** A screw's head let into a face, a star in it; it looks along x. */
 const screw = ( r: number, look: Pick<Carved, 'surface' | 'skin' | 'layers'> ): Carved => ( {
 	...look, face: {}, torn: {}, marks: [], fresh: { colour: [ 0.3, 0.3, 0.3 ], share: 0 }, edge: 0.0002, wears: 0.01, fine: 0.0004,
@@ -95,14 +60,14 @@ function plywood( s: Structure, p: Plane, n: typeof VENEERS, long: number, broad
 const BLOCK_SIZE: Vec = [ 0.28, 0.02, 0.07 ];
 const PARQUET = ( () => {
 
-	const oak: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', stem: { ...GREAT_STEM, radius: 0.45, year: 0.0022, strays: 0.012, knots: { ...GREAT_STEM.knots, per: 0 } }, size: BLOCK_SIZE, heart: { up: [ - 0.2, - 0.07 ], across: [ - 0.12, 0.12 ] }, broad: LEVEL, narrow: LEVEL, bowed: 0.0001, wound: 0.0006, edge: [ 0.0003, 0.0011 ], wears: 0.08, checks: { per: 0, long: [ 0, 0 ], wide: [ 0, 0 ], deep: [ 0, 0 ] }, fine: [ 0.0028, 0.0011 ] };
+	const oak: Timber = { ...JOINER, wood: 'oakVarnished', end: 'oakEnd', stem: { ...GREAT_STEM, radius: 0.45, year: 0.0022, strays: 0.012, knots: { ...GREAT_STEM.knots, per: 0 } }, size: BLOCK_SIZE, heart: { up: [ - 0.2, - 0.07 ], across: [ - 0.12, 0.12 ] }, broad: LEVEL, narrow: LEVEL, bowed: 0.0001, wound: 0.0006, edge: [ 0.0003, 0.0011 ], wears: 0.08, checks: { per: 0, long: [ 0, 0 ], wide: [ 0, 0 ], deep: [ 0, 0 ] }, fine: [ 0.0028, 0.0011 ] };
 	const white = plainSkin( [ [ 0.74, 0.725, 0.68 ], [ 0.72, 0.705, 0.66 ] ], { grime: { colour: [ 0.3, 0.26, 0.2 ], most: 0.4, from: 0.2 }, roughness: [ 0.36, 0.2 ] } );
 	return {
 		oak, smoked: { ...oak, wood: 'oakSmoked' } as Timber, dull: { ...oak, wood: 'oakDull' } as Timber, worn: { ...oak, wood: 'oakWorn', edge: [ 0.0006, 0.0018 ] } as Timber,
 		// (dust and wax have gone into the joints)
 		under: { ...mortar, size: [ 1, 1, 0.02 ], skin: plainSkin( [ [ 0.05, 0.035, 0.022 ], [ 0.035, 0.025, 0.017 ] ] ), fine: 0.006 } as Block,
-		skirting: { surface: 'oil', skin: white, face: { grain: { length: 0.05, high: 0.00025, fall: 0.8, least: 0.004 } }, torn: {}, marks: [ { kind: 'drawn', on: [ 'sides' ], apart: 0.0022, long: 0.12, high: 0.00005, grit: { per: 4, long: 0.05, deep: 0.0001 } } ], fresh: { colour: [ 0.45, 0.36, 0.24 ], share: 0.8 }, edge: 0.0008, wears: 0.1, chips: { per: 0.8, deep: [ 0.0004, 0.003 ], long: [ 3, 7 ] }, fine: 0.0018, form: { kind: 'run', long: 2.4, line: [ ...sharp( [ 0, 0 ], [ 0.016, 0 ], [ 0.016, 0.066 ] ), [ 0.0145, 0.073 ], [ 0.009, 0.078 ], ...sharp( [ 0.007, 0.084 ], [ 0.007, 0.09 ], [ 0, 0.09 ] ) ] } } as Carved,
-		wall: { ...lime, surface: 'paint', thick: 0.012, waves: { length: 0.4, high: 0.0015 }, off: { ...lime.off, share: - 1 }, skim: { thick: 0.0001, back: 0.006, share: - 1 }, cracks: undefined, marks: [], face: { grain: { length: 0.01, high: 0.0003, fall: 0.7, least: 0.003 } }, skin: plainSkin( [ [ 0.72, 0.7, 0.64 ], [ 0.7, 0.68, 0.62 ] ] ), fine: 0.005 } as Coat,
+		skirting: { surface: 'oilPaint', skin: white, face: { grain: { length: 0.05, high: 0.00025, fall: 0.8, least: 0.004 } }, torn: {}, marks: [ { kind: 'drawn', on: [ 'sides' ], apart: 0.0022, long: 0.12, high: 0.00005, grit: { per: 4, long: 0.05, deep: 0.0001 } } ], fresh: { colour: [ 0.45, 0.36, 0.24 ], share: 0.8 }, edge: 0.0008, wears: 0.1, chips: { per: 0.8, deep: [ 0.0004, 0.003 ], long: [ 3, 7 ] }, fine: 0.0018, form: { kind: 'run', long: 2.4, line: [ ...sharp( [ 0, 0 ], [ 0.016, 0 ], [ 0.016, 0.066 ] ), [ 0.0145, 0.073 ], [ 0.009, 0.078 ], ...sharp( [ 0.007, 0.084 ], [ 0.007, 0.09 ], [ 0, 0.09 ] ) ] } } as Carved,
+		wall: { ...lime, surface: 'wallPaint', thick: 0.012, waves: { length: 0.4, high: 0.0015 }, off: { ...lime.off, share: - 1 }, skim: { thick: 0.0001, back: 0.006, share: - 1 }, cracks: undefined, marks: [], face: { grain: { length: 0.01, high: 0.0003, fall: 0.7, least: 0.003 } }, skin: plainSkin( [ [ 0.72, 0.7, 0.64 ], [ 0.7, 0.68, 0.62 ] ] ), fine: 0.005 } as Coat,
 	};
 
 } )();
@@ -126,12 +91,12 @@ const SPRAYED = ( () => {
 	const speck: Colour = [ 0.1, 0.075, 0.058 ];
 	return {
 		field: {
-			...lime, surface: 'sand', thick: 0.0045, waves: { length: 0.16, high: 0.0007 }, off: { piece: 0.028, share: - 0.4, length: 0.2, ragged: 0.004 }, skim: { thick: 0.0001, back: 0.004, share: - 1 }, edge: 0.0011,
+			...lime, surface: 'sandCoat', thick: 0.0045, waves: { length: 0.16, high: 0.0007 }, off: { piece: 0.028, share: - 0.4, length: 0.2, ragged: 0.004 }, skim: { thick: 0.0001, back: 0.004, share: - 1 }, edge: 0.0011,
 			face: { dishes: [ { size: 0.0065, deep: - 0.0005, worn: 1 } ], grain: { length: 0.008, high: 0.0008, fall: 0.6, least: 0.0022 } }, torn: { grain: { length: 0.006, high: 0.0007, fall: 0.6, least: 0.002 } }, marks: [], cracks: undefined, grit: { every: 0.0048, size: 0.0027, colour: speck, share: 0.85 },
 			skin: { beds: [ [ 0.47, 0.37, 0.265 ], [ 0.45, 0.35, 0.245 ], [ 0.49, 0.395, 0.29 ] ], band: 40, differ: 0.05, drift: [ 0.3, 0.06 ], mottle: [ [ 0.0048, 0.2 ], [ 0.0028, 0.22 ] ], grime: { colour: [ 0.16, 0.125, 0.09 ], most: 0.45, from: 0.2 }, edge: 0.1, top: 0, coats: [], roughness: [ 0.82, 0.3 ] }, fresh: { colour: [ 0.36, 0.27, 0.18 ], share: 0.7 }, fine: 0.0011,
 		} as Coat,
 		// (the paint under it, which stays bare in the joints and where the coat has let go)
-		under: { ...mortar, surface: 'paint', size: [ 1, 1, 0.03 ], face: { grain: { length: 0.05, high: 0.0004, fall: 0.8, least: 0.003 } }, skin: plainSkin( [ [ 0.17, 0.13, 0.1 ], [ 0.15, 0.118, 0.09 ] ], { grime: { colour: [ 0.07, 0.06, 0.05 ], most: 0.5, from: 0.2 } } ), fine: 0.0024 } as Block,
+		under: { ...mortar, surface: 'wallPaint', size: [ 1, 1, 0.03 ], face: { grain: { length: 0.05, high: 0.0004, fall: 0.8, least: 0.003 } }, skin: plainSkin( [ [ 0.17, 0.13, 0.1 ], [ 0.15, 0.118, 0.09 ] ], { grime: { colour: [ 0.07, 0.06, 0.05 ], most: 0.5, from: 0.2 } } ), fine: 0.0024 } as Block,
 		dirt: [ { x: - 0.51, top: 1.08, long: 0.85, wide: 0.03, most: 1 }, { x: - 0.44, top: 1.08, long: 0.5, wide: 0.05, most: 0.7 }, { x: 0.33, top: 1.08, long: 0.7, wide: 0.022, most: 0.95 }, { x: 0.4, top: 1.08, long: 0.45, wide: 0.05, most: 0.65 }, { x: 0.05, top: 1.08, long: 0.2, wide: 0.24, most: 0.6 } ] as Run[],
 	};
 
@@ -144,7 +109,7 @@ interface Film { sheet: ThinSheet; gone: number; curl: number; low: number; high
 const PEELING = ( () => {
 
 	const film = ( surface: string, beds: Colour[], rough: number, more: Partial<ThinSheet> = {} ): ThinSheet => ( { surface, thick: 0, waves: [ { long: 0.11, wide: 0.1, high: 0.0007 }, { long: 0.02, wide: 0.02, high: 0.00022 } ], face: { grain: { length: 0.012, high: 0.00022, fall: 0.8, least: 0.004 } }, torn: {}, marks: [], cracks: { size: 0.034, wide: 0.0011, deep: 0.0004, share: 0.34, even: 0.06 }, fresh: { colour: [ 0.6, 0.56, 0.48 ], share: 0 }, skin: plainSkin( beds, { drift: [ 0.25, 0.09 ], roughness: [ rough, 0.2 ], grime: { colour: [ 0.16, 0.13, 0.09 ], most: 0.55, from: 0.14 }, edge: 0.05 } ), fine: 0.0016, ...more } );
-	const under = film( 'paint', [ [ 0.44, 0.52, 0.51 ], [ 0.41, 0.49, 0.485 ] ], 0.85 ), white = film( 'paint', [ [ 0.71, 0.69, 0.61 ], [ 0.69, 0.665, 0.58 ] ], 0.86 ), green = film( 'oil', [ [ 0.115, 0.215, 0.155 ], [ 0.105, 0.198, 0.143 ] ], 0.3, { marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0026, long: 0.12, high: 0.00007, grit: { per: 5, long: 0.05, deep: 0.0001 } } ] } );
+	const under = film( 'wallPaint', [ [ 0.44, 0.52, 0.51 ], [ 0.41, 0.49, 0.485 ] ], 0.85 ), white = film( 'wallPaint', [ [ 0.71, 0.69, 0.61 ], [ 0.69, 0.665, 0.58 ] ], 0.86 ), green = film( 'oilPaint', [ [ 0.115, 0.215, 0.155 ], [ 0.105, 0.198, 0.143 ] ], 0.3, { marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0026, long: 0.12, high: 0.00007, grit: { per: 5, long: 0.05, deep: 0.0001 } } ] } );
 	return {
 		films: [ { sheet: under, gone: 0.32, curl: 0.011, low: 0, high: 1.15, out: 0.0008 }, { sheet: white, gone: 0, curl: 0.02, low: 0.664, high: 1.15, out: 0.0024 }, { sheet: green, gone: 0, curl: 0.026, low: 0, high: 0.664, out: 0.0025 } ] as Film[],
 		wall: {
@@ -259,13 +224,13 @@ const CEILING = ( () => {
 		return { line: [ [ x - l / 2 * u, y - l / 2 * v ], [ x - 0.15 * l * u - b * v, y - 0.15 * l * v + b * u ], [ x + 0.2 * l * u + 0.6 * b * v, y + 0.2 * l * v - 0.6 * b * u ], [ x + l / 2 * u, y + l / 2 * v ] ], wide: [ 0.5 * w, w, 0.8 * w, 0.4 * w ], high: 0.0035, cut: true, swell: 'flat', over: 0.0009 };
 
 	} );
-	const tile = ( own: number ): Carved => ( { surface: 'fibre', form: { kind: 'box', size: [ 0.594, 0.015, 0.594 ] }, carved: [ { on: 'under', of: tracks( own ) } ], face: { grain: { length: 0.05, high: 0.0004, fall: 0.8, least: 0.003 }, pits: [ { every: 0.012, radius: [ 0.0007, 0.0014 ], deep: 1.2, share: 0.6, crowd: 0.2 } ] }, torn: { grain: { length: 0.006, high: 0.0006, fall: 0.6, least: 0.002 } }, marks: [], skin: plainSkin( [ [ 0.74, 0.73, 0.69 ], [ 0.72, 0.71, 0.665 ], [ 0.75, 0.745, 0.71 ] ], { differ: 0.03, grime: { colour: [ 0.2, 0.18, 0.145 ], most: 0.8, from: 0.2 }, roughness: [ 0.95, 0.1 ] } ), fresh: { colour: [ 0.5, 0.46, 0.36 ], share: 0.8 }, edge: 0.0008, wears: 0.1, chips: { per: 0.8, deep: [ 0.0006, 0.006 ], long: [ 3, 7 ] }, fine: 0.0015 } );
+	const tile = ( own: number ): Carved => ( { surface: 'fibreboard', form: { kind: 'box', size: [ 0.594, 0.015, 0.594 ] }, carved: [ { on: 'under', of: tracks( own ) } ], face: { grain: { length: 0.05, high: 0.0004, fall: 0.8, least: 0.003 }, pits: [ { every: 0.012, radius: [ 0.0007, 0.0014 ], deep: 1.2, share: 0.6, crowd: 0.2 } ] }, torn: { grain: { length: 0.006, high: 0.0006, fall: 0.6, least: 0.002 } }, marks: [], skin: plainSkin( [ [ 0.74, 0.73, 0.69 ], [ 0.72, 0.71, 0.665 ], [ 0.75, 0.745, 0.71 ] ], { differ: 0.03, grime: { colour: [ 0.2, 0.18, 0.145 ], most: 0.8, from: 0.2 }, roughness: [ 0.95, 0.1 ] } ), fresh: { colour: [ 0.5, 0.46, 0.36 ], share: 0.8 }, edge: 0.0008, wears: 0.1, chips: { per: 0.8, deep: [ 0.0006, 0.006 ], long: [ 3, 7 ] }, fine: 0.0015 } );
 	const bar = ( long: number ): Carved => ( { ...enamelled( [ [ 0.76, 0.755, 0.72 ], [ 0.745, 0.74, 0.7 ] ], { gone: 0, rough: 0.34 } ), face: { grain: { length: 0.08, high: 0.0002, fall: 0.8, least: 0.004 } }, torn: {}, marks: [], fresh: { colour: [ 0.4, 0.4, 0.4 ], share: 0 }, edge: 0.0004, wears: 0.1, fine: 0.0011, form: { kind: 'run', long, line: sharp( [ - 0.012, 0 ], [ 0.012, 0 ], [ 0.012, 0.0022 ], [ 0.0012, 0.0022 ], [ 0.0012, 0.036 ], [ - 0.0012, 0.036 ], [ - 0.0012, 0.0022 ], [ - 0.012, 0.0022 ] ) } } );
-	return { tiles: [ tile( 1 ), tile( 2 ), tile( 3 ) ], main: bar( GRID.across * GRID.step ), cross: bar( GRID.step - 0.024 ), dark: { ...mortar, surface: 'paint', size: [ 1, 0.05, 1 ], face: {}, skin: plainSkin( [ [ 0.12, 0.115, 0.105 ] ] ), fine: 0.02 } as Block, floor: { ...mortar, surface: 'paint', size: [ 3.4, 0.12, 3.4 ], face: {}, skin: plainSkin( [ [ 0.62, 0.61, 0.58 ] ] ), fine: 0.03 } as Block, stain: { x: 0.09, z: - 0.07, r: 0.16 } };
+	return { tiles: [ tile( 1 ), tile( 2 ), tile( 3 ) ], main: bar( GRID.across * GRID.step ), cross: bar( GRID.step - 0.024 ), dark: { ...mortar, surface: 'wallPaint', size: [ 1, 0.05, 1 ], face: {}, skin: plainSkin( [ [ 0.12, 0.115, 0.105 ] ] ), fine: 0.02 } as Block, floor: { ...mortar, surface: 'wallPaint', size: [ 3.4, 0.12, 3.4 ], face: {}, skin: plainSkin( [ [ 0.62, 0.61, 0.58 ] ] ), fine: 0.03 } as Block, stain: { x: 0.09, z: - 0.07, r: 0.16 } };
 
 } )();
 
-export const CITY_BOARDS = { materials: MATERIALS, veneers: VENEERS, parquet: PARQUET, deck: DECK, sprayed: SPRAYED, peeling: PEELING, ceiling: CEILING };
+export const CITY_BOARDS = { veneers: VENEERS, parquet: PARQUET, deck: DECK, sprayed: SPRAYED, peeling: PEELING, ceiling: CEILING };
 
 export const CITY_BOARD_SAMPLES: Readonly<Record<string, Sample<typeof CITY_BOARDS>>> = {
 	// two sheets screwed to a wall, and three that lie before them

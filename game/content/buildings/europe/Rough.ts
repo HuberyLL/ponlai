@@ -4,7 +4,7 @@
 // The logs of a wall are 0.18 to 0.28 m thick; each lies in the last, which is hollowed for it, and at a corner
 // they pass one another by a foot. The trunks of a stockade are as thick, side by side, their heads hewn to
 // points. Turf is cut 0.3 by 0.45 m and 0.1 thick and lies on birch bark, held by a log along the eave.
-import type { MasonryBlock as Block, Bundle, Cane, PlasterCoat as Coat, Log, PartMaterial, Timber } from '../../../../packages/render/making.ts';
+import type { MasonryBlock as Block, Bundle, Cane, PlasterCoat as Coat, Log, Timber } from '../../../../packages/render/making.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import type { Hurdled, Logged, Paled, PoleRail } from '../RoundWood.ts';
 import { TRIBE } from '../Tribe.ts';
@@ -12,13 +12,7 @@ import { COVERS, type Scales, type Turf } from './Coverings.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 
-const { log } = TRIBE, blade = TRIBE.materials.blade as Extract<PartMaterial, { kind: 'sheet' }>, { wattle } = EUROPE_WALLS;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	yarn: TRIBE.materials.yarn, fibre: TRIBE.materials.fibre,
-	// green at its foot, straw at its tips and after a dry summer
-	grass: { ...blade, gloss: 0.6, through: [ 0.75, 1, 0.3 ], share: 0.4, vein: [ 0.6, 0.72, 0.4 ], ages: [ [ 0.105, 0.17, 0.035 ], [ 0.15, 0.205, 0.05 ], [ 0.235, 0.235, 0.085 ], [ 0.345, 0.29, 0.14 ], [ 0.3, 0.235, 0.13 ], [ 0.11, 0.085, 0.055 ] ], weathering: { ...blade.weathering, bleach: 0.12, moss: 0 } },
-};
+const { log } = TRIBE, { wattle } = EUROPE_WALLS;
 
 // ---- stems
 /** Pine as it stands in a wall: hewn a little flatter on two sides, its bark in strips. */
@@ -61,4 +55,4 @@ const TURF: Turf = { as: 'turf', sods: SOD, grass: GRASS, apart: 0.064 };
 /** Riven boards of any breadth that were never planed: a wall, a floor, a door of a shed. */
 export const riven = ( wood: CoatedTimber, thick: number, broad: number ): CoatedTimber => ( { ...wood, size: [ 1, thick, broad ], differ: [ 0, 0.12, 0.12 ], broad: { kind: 'split', long: 0.4, wide: 0.02, high: 0.003 }, narrow: { kind: 'split', long: 0.3, wide: 0.012, high: 0.002 }, edge: [ 0.002, 0.008 ] } as Timber );
 
-export const EUROPE_ROUGH = { materials: MATERIALS, wallLog: WALL_LOG, trunk: TRUNK, crooked: CROOKED, pole: POLE, stake: STAKE, pale: PALE, logs: LOGS, clayedLogs: CLAYED_LOGS, palisade: PALISADE, daubed: DAUBED_HURDLES, hurdles: BARE_HURDLES, poleFence: POLE_FENCE, splitFence: SPLIT_FENCE, turf: TURF, thatch: COVERS.straw };
+export const EUROPE_ROUGH = { wallLog: WALL_LOG, trunk: TRUNK, crooked: CROOKED, pole: POLE, stake: STAKE, pale: PALE, logs: LOGS, clayedLogs: CLAYED_LOGS, palisade: PALISADE, daubed: DAUBED_HURDLES, hurdles: BARE_HURDLES, poleFence: POLE_FENCE, splitFence: SPLIT_FENCE, turf: TURF, thatch: COVERS.straw };

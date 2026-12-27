@@ -19,7 +19,7 @@ import { boardVines, budOf, cellPost, crowned, flameGable, flamePorch, giant, go
 import { type Look, crowd, cut, elephants, horses, procession } from './Figures.ts';
 import { type BayPieces, HALL_PILLARS, bay, bayFoot, boughWoman, box, gateBeam, gateElephants, gateHead, goldTip, kiosk, limb, niche, nichePeople, nicheScreen, parapetShrines, pilaster, pinnacle, railBay, restingBull, riders, roseArch, roseWindow, roundCrest, shield, shut, sided, southHead, umbrellas, wellArch, wellOriel, wellPillar, wellStairs, wheel } from './Pieces.ts';
 import { type Swept, curl, horn, neck, tongue } from './Roofs.ts';
-import { BUFFSTONE, GOLD, GREYSTONE, INDIA_MATERIALS, LAVA, MOUNDSTONE, PAINTS, REDBRICK, SOUTH_GRANITE, TUFF, WELLSTONE, WHITE_MARBLE, coated, painted } from './Stones.ts';
+import { BUFFSTONE, GOLD, GREYSTONE, LAVA, MOUNDSTONE, PAINTS, REDBRICK, SOUTH_GRANITE, TUFF, WELLSTONE, WHITE_MARBLE, coated, painted } from './Stones.ts';
 import type { Quarry } from '../ancient/Stones.ts';
 
 const hewn = ( name: string, { block }: Quarry, courses: readonly number[], long: readonly number[], more: Partial<Hewn> = {} ): Hewn => ( { as: 'hewn', name, block: { ...block, fine: 0.008 }, thick: 0.35, joint: [ 0.003, 0.003 ], courses, long, ...more } );
@@ -32,7 +32,7 @@ const piece = ( of: Carved, variants = 1 ): Several => ( { as: 'several', of: [ 
 const boards = ( look: Look ): Look => ( { ...look, fine: 0.012 } );
 /** One coat in one colour over a whole wall; what lies in the dark behind an opening; a sheet of marble, and slabs of it. */
 const spreadOf = ( name: string, colour: Colour ): Spread => ( { ...spread( name, { ...GYPSUM, skin: { ...GYPSUM.skin, beds: [ colour, colour.map( ( v ) => 0.92 * v ) as unknown as Colour, colour.map( ( v ) => 0.95 * v + 0.02 ) as unknown as Colour ] } } ), cell: 0.06 } ), DARK: Look = { ...painted( [ 0.016, 0.014, 0.012 ], 0 ), fine: 0.05 };
-const MARBLE_SHEET = { ...GYPSUM, surface: 'marble', skin: { ...GYPSUM.skin, beds: [ ...MARBLE ] } }, WHITE_SLABS: Inlay = slabbed( [ 1.1, 0.66 ], [ { colours: MARBLE, rough: 0.4, gone: 0 }, { colours: [ [ 0.7, 0.68, 0.63 ], [ 0.75, 0.72, 0.68 ] ], rough: 0.42, gone: 0 } ], { across: 4, up: 6, odd: 0.3, of: { surface: 'marble', joint: 0.0012, edge: [ 0.0016, 0.001 ], leans: 0.0012, bed: { surface: 'marble', colour: [ 0.45, 0.42, 0.36 ], deep: 0.003 }, differ: 0.05 }, lengths: [ 0.8, 1, 1.25 ], seed: 31 } );
+const MARBLE_SHEET = { ...GYPSUM, surface: 'dryMarble', skin: { ...GYPSUM.skin, beds: [ ...MARBLE ] } }, WHITE_SLABS: Inlay = slabbed( [ 1.1, 0.66 ], [ { colours: MARBLE, rough: 0.4, gone: 0 }, { colours: [ [ 0.7, 0.68, 0.63 ], [ 0.75, 0.72, 0.68 ] ], rough: 0.42, gone: 0 } ], { across: 4, up: 6, odd: 0.3, of: { surface: 'dryMarble', joint: 0.0012, edge: [ 0.0016, 0.001 ], leans: 0.0012, bed: { surface: 'dryMarble', colour: [ 0.45, 0.42, 0.36 ], deep: 0.003 }, differ: 0.05 }, lengths: [ 0.8, 1, 1.25 ], seed: 31 } );
 
 /** Lines that every tower of the first half has round it. */
 const LINES = {
@@ -99,11 +99,11 @@ const moundstone = ( () => {
 } )();
 /** A flat inlay in marble: the stones of a drawing for tiles, each colour another stone; what was the ground is the marble itself. */
 const JEWELS: InlayTint[] = [ MARBLE, [ [ 0.05, 0.16, 0.1 ], [ 0.07, 0.19, 0.12 ] ], [ [ 0.05, 0.13, 0.085 ], [ 0.09, 0.17, 0.11 ] ], [ [ 0.42, 0.09, 0.05 ], [ 0.5, 0.16, 0.07 ] ], [ [ 0.04, 0.036, 0.036 ] ], MARBLE, [ [ 0.06, 0.18, 0.1 ] ], MARBLE ].map( ( colours, k ) => ( { colours: colours as Colour[], rough: k % 5 ? 0.3 : 0.38, gone: 0 } ) );
-const inMarble = ( of: Inlay ): Inlay => ( { ...of, surface: 'marble', tints: JEWELS, joint: 0.0006, edge: [ 0.0008, 0.0006 ], leans: 0.0006, bed: { surface: 'marble', colour: [ 0.6, 0.57, 0.5 ], deep: 0.001 } } );
+const inMarble = ( of: Inlay ): Inlay => ( { ...of, surface: 'dryMarble', tints: JEWELS, joint: 0.0006, edge: [ 0.0008, 0.0006 ], leans: 0.0006, bed: { surface: 'dryMarble', colour: [ 0.6, 0.57, 0.5 ], deep: 0.001 } } );
 const marble = ( () => {
 
 	const slabs = WHITE_SLABS, wall = { as: 'faced', of: slabs, lining: MARBLE_SHEET } as const, base = DESERT_LISTS.tiled, vines = inMarble( scrolls( { wide: 2.6, ground: TILES.cobalt, vine: TILES.green, leaves: [ TILES.green, TILES.white, TILES.turquoise ], blossom: [ TILES.yellow, TILES.yellow ] } ) ), lay = ( of: Inlay, more: object = {} ) => ( { of, ...more } ), script = inMarble( garland( { wide: 1.5, ground: TILES.cobalt, vine: TILES.dark, fine: TILES.dark, leaves: [ TILES.dark, TILES.dark ], blossom: [ TILES.yellow, TILES.dark ], edge: [ TILES.dark, TILES.cobalt ] } ) ), look: Look = { ...WHITE_MARBLE.cut, chips: undefined };
-	return { ...( base as unknown as IndiaKit ), grounds: { other: mass( { as: 'inlaid', name: 'marble slab', of: slabs } ), shade: { as: 'whole', stone: DARK } }, bands: { ...lines( WHITE_MARBLE ) }, corbels: { kiosk: piece( kiosk( look ) ), pinnacle: piece( pinnacle( look ) ), 'small pinnacle': piece( pinnacle( look ) ), 'niche screen': piece( nicheScreen( look ) ) }, walls: { other: wall, niche: { ...wall, faces: 'back' } }, floors: { other: { as: 'paving', over: { of: slabs }, under: { of: slabs }, rim: { of: slabs } }, water: { as: 'paving', over: { of: STILL } } }, vaults: { other: { as: 'domed', of: slabs } }, combs: { other: { surface: 'marble', fine: 0.02, facet: [ { colour: [ 0.76, 0.74, 0.69 ], rough: 0.4, gone: 0 } ], flat: { colour: [ 0.72, 0.7, 0.65 ], rough: 0.4, gone: 0 }, uneven: 0.002 } }, panels: { other: null, spandrel: lay( vines ), 'script band': lay( script, { across: true } ), 'plain band': null, 'flower band': lay( vines ), jamb: null, dado: null, nichewall: null }, openings: { ...( base.openings as object ), rope: null, alcove: { as: 'blind', of: { of: slabs }, set: 3.1 }, screen: { ...( base.openings as Record<string, object> ).screen, look: look, plan: { on: '6', angle: 60, wide: 0.42 }, rib: 0.05, rim: 0.12, set: 0.3 } } } as unknown as IndiaKit;
+	return { ...( base as unknown as IndiaKit ), grounds: { other: mass( { as: 'inlaid', name: 'marble slab', of: slabs } ), shade: { as: 'whole', stone: DARK } }, bands: { ...lines( WHITE_MARBLE ) }, corbels: { kiosk: piece( kiosk( look ) ), pinnacle: piece( pinnacle( look ) ), 'small pinnacle': piece( pinnacle( look ) ), 'niche screen': piece( nicheScreen( look ) ) }, walls: { other: wall, niche: { ...wall, faces: 'back' } }, floors: { other: { as: 'paving', over: { of: slabs }, under: { of: slabs }, rim: { of: slabs } }, water: { as: 'paving', over: { of: STILL } } }, vaults: { other: { as: 'domed', of: slabs } }, combs: { other: { surface: 'dryMarble', fine: 0.02, facet: [ { colour: [ 0.76, 0.74, 0.69 ], rough: 0.4, gone: 0 } ], flat: { colour: [ 0.72, 0.7, 0.65 ], rough: 0.4, gone: 0 }, uneven: 0.002 } }, panels: { other: null, spandrel: lay( vines ), 'script band': lay( script, { across: true } ), 'plain band': null, 'flower band': lay( vines ), jamb: null, dado: null, nichewall: null }, openings: { ...( base.openings as object ), rope: null, alcove: { as: 'blind', of: { of: slabs }, set: 3.1 }, screen: { ...( base.openings as Record<string, object> ).screen, look: look, plan: { on: '6', angle: 60, wide: 0.42 }, rib: 0.05, rim: 0.12, set: 0.3 } } } as unknown as IndiaKit;
 
 } )();
 
@@ -182,7 +182,7 @@ const layered = ( () => {
 // ---- the island of temples
 const SOFT_BRICK: Inlay = { ...BRICKWORK.tan, tints: BRICKWORK.tan.tints.map( ( t ): InlayTint => ( { ...t, colours: [ [ 0.42, 0.165, 0.085 ], [ 0.36, 0.135, 0.07 ], [ 0.47, 0.2, 0.105 ] ] } ) ) };
 /** Tufts of the black hair of the sugar palm, as thick as an arm is long. */
-const palm = ( long: number ): Bundle => ( { ...TRIBE.thatch.tuft, blade: 'palm hair', stalk: 'palm hair', blades: 210, stalks: 0, length: [ 0.94 * long, long ], width: [ 0.003, 0.009 ], held: [ 0.11, 0.02 ], foot: [ 0.11, 0.02 ], tips: [ 0.12, 0.024 ], bevel: 0.03, locks: { count: 5, drawn: 0.15 }, age: [ 0.1, 0.8 ], over: undefined, rows: 8 } );
+const palm = ( long: number ): Bundle => ( { ...TRIBE.thatch.tuft, blade: 'palmHairMat', stalk: 'palmHairMat', blades: 210, stalks: 0, length: [ 0.94 * long, long ], width: [ 0.003, 0.009 ], held: [ 0.11, 0.02 ], foot: [ 0.11, 0.02 ], tips: [ 0.12, 0.024 ], bevel: 0.03, locks: { count: 5, drawn: 0.15 }, age: [ 0.1, 0.8 ], over: undefined, rows: 8 } );
 const tuff = ( () => {
 
 	const look: Look = { ...TUFF.cut, chips: undefined }, small = hewn( 'tuff block', TUFF, [ 0.2, 0.24 ], [ 0.4, 0.55, 0.7 ] ), one = ( of: ( look: Look ) => Carved ) => piece( of( look ) ), wood: Look = painted( [ 0.3, 0.07, 0.03 ], 0.15 );
@@ -200,4 +200,4 @@ const saddle = ( () => {
 
 } )();
 
-export const INDIA = { materials: INDIA_MATERIALS, buff, granite, paintedGate, moundstone, marble, rose, wellstone, bundles, greystone, lava, gold, layered, tuff, saddle };
+export const INDIA = { buff, granite, paintedGate, moundstone, marble, rose, wellstone, bundles, greystone, lava, gold, layered, tuff, saddle };

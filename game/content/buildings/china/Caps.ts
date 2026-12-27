@@ -126,7 +126,6 @@ export function toothed( s: Structure, rails: readonly Rail[], masonry: Masonry,
 const TAIL: Carved = { ...TILES.grey.cover, marks: [], fine: 0.0014, form: { kind: 'sawn', thick: 0.085, line: [ [ - 0.2, 0.3 ], [ - 0.2, 0.3 ], [ - 0.16, 0.33 ], [ - 0.16, 0.33 ], [ - 0.06, 0.24 ], [ 0.12, 0.17 ], [ 0.34, 0.14 ], [ 0.34, 0.14 ], [ 0.34, 0 ], [ 0.34, 0 ], [ - 0.02, 0 ], [ - 0.02, 0 ], [ - 0.1, 0.12 ] ] } };
 const { fitted, city, cityBed } = BRICKS, COURSE: Masonry = { ...MASONRIES.plain, bands: [ { name: 'cap course', block: fitted, bed: BRICKS.slurry, joint: 0.0014, back: 0.004, loose: [ 0.0003, 0.0003, 0.001 ], older: 0.2 } ] };
 export const CAPS = {
-	materials: { ...ROOFS.materials, ...MASONRIES.materials },
 	/** over a garden's or a courtyard's wall, small tiles; over that of a palace, glazed ones */
 	small: { set: TILES.smallSet, ridge: ROOFS.small.hip, brick: fitted, courses: COURSE, steps: [ 0.03, 0.06 ], out: 0.09, pitch: 0.5, ends: { ...TAIL } } as CapKit,
 	grey: { set: TILES.grey, ridge: ROOFS.grey.hip, brick: fitted, courses: COURSE, steps: [ 0.03, 0.07 ], out: 0.09, pitch: 0.55 } as CapKit,

@@ -1,8 +1,9 @@
 # The content's rules
 
 `game/content/` is what stands, lies, grows and lives in a world, each thing told in numbers: the
-plants (`plants/`), the grounds and rock faces (`ground/`), the sea floor (`reef/`), the parts and houses
-of many ages (`buildings/`) and the animals (`creatures/`). These rules apply to this folder alone; the root `AGENTS.md` holds the rules every change
+plants (`plants/`), the grounds and rock faces (`ground/`), the sea floor (`reef/`), what things are
+made of (`materials/`), the parts and houses of many ages (`buildings/`) and the animals
+(`creatures/`). These rules apply to this folder alone; the root `AGENTS.md` holds the rules every change
 follows.
 
 - A thing here is data. How a plant, a ground, a coral, a house or an animal is made from its numbers
@@ -13,5 +14,7 @@ follows.
 - Sizes, counts and colours are those of the real thing, and a file's header names it. A colour is a
   linear reflectance in white light, never one that makes up for the light of a picture.
 - What several things share has a name and is told once (`Common.ts`, `Coats.ts`, `Ground.ts`).
+- What people make names its materials from the catalogue (`materials/`) and brings none of its own. One
+  name is one material: a substance in another state (`oak`, `roofOak`, `oakVarnished`) has another name.
 - Each folder's `index.ts` lists what it holds by name; `game/tools/<folder>/export.mjs` makes any of
   it into files a modelling program opens, to be looked at.

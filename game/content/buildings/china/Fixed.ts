@@ -1,6 +1,4 @@
-// What is fixed to a finished building of old China by a rule that stands in its list of materials: dragons'
-// heads that spit the rain off a terrace, a carved slab down the middle of its stair, wings under the ties of a
-// porch, drums of stone at a gate, a board with the hall's name, bells under the corners of the eaves, lanterns,
+// What is fixed to a finished building of old China by a rule that stands in its list of bells under the corners of the eaves, lanterns,
 // hoods on the posts of an arch.
 //
 // No skeleton knows of them: they find their places from the posts, the openings, the rails and the hips that it

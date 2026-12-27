@@ -23,7 +23,7 @@ import type { Pictured } from '../Pictures.ts';
 import { ANCIENT_MOULDINGS, ANCIENT_ORDERS } from './Columns.ts';
 import { BEAM_SIGNS, CATS, COLUMN_PICTURES, FOREST_PANEL, GATE_BEASTS, GATE_BORDERS, SNAKES, TEMPLE_ROWS, TEMPLE_WALL, WINGED, COMB_LORD } from './Scenes.ts';
 import { lyingLion, seatedKing, snakeHead } from './Statues.ts';
-import { ANCIENT_MATERIALS, GRANITE, GREY_TONES, LIMESTONE, RED_GRANITE, REEDS, ROUGHSTONE, SANDSTONE, SLOPE_TONES, type Quarry } from './Stones.ts';
+import { GRANITE, GREY_TONES, LIMESTONE, RED_GRANITE, REEDS, ROUGHSTONE, SANDSTONE, SLOPE_TONES, type Quarry } from './Stones.ts';
 
 type Look = Omit<Carved, 'form'>;
 const hewn = ( name: string, { block }: Quarry, courses: readonly number[], long: readonly number[], more: Partial<Hewn> = {} ): Hewn => ( { as: 'hewn', name, block, thick: 0.4, joint: [ 0.004, 0.004 ], courses, long, ...more } );
@@ -51,7 +51,7 @@ const MAST: Rod = { as: 'rod', look: CUT_STONE, tapers: 0.45, long: 6 };
 const BURNT_BRICK: Inlay = BRICKWORK.tan, brick = { as: 'inlaid', name: 'burnt brick', of: BURNT_BRICK } as const, mud: Spread = { ...spread( 'mud coat', STRAW_MUD ), cell: 0.2 }, reed = ( look: Look, count: number, more: Partial<Rod> = {} ): Rod => ( { as: 'rod', look, ribs: { count, deep: 0.03 }, ...more } );
 const ROPE_BAND = { look: REEDS, apart: 0.55, wide: 0.09, proud: 0.02 };
 /** Brick with a blue glaze, one a little darker than the next. */
-const BLUE_BRICK: Inlay = { ...BRICKWORK.mud, surface: 'glaze', joint: 0.0022, differ: 0.3, tints: [ { colours: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.014, 0.032, 0.13 ], [ 0.02, 0.046, 0.15 ] ], rough: 0.16 }, { colours: [ [ 0.018, 0.058, 0.15 ], LAPIS[ 1 ], [ 0.03, 0.055, 0.12 ] ], rough: 0.2 } ] };
+const BLUE_BRICK: Inlay = { ...BRICKWORK.mud, surface: 'dryGlaze', joint: 0.0022, differ: 0.3, tints: [ { colours: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.014, 0.032, 0.13 ], [ 0.02, 0.046, 0.15 ] ], rough: 0.16 }, { colours: [ [ 0.018, 0.058, 0.15 ], LAPIS[ 1 ], [ 0.03, 0.055, 0.12 ] ], rough: 0.2 } ] };
 const BLUE_LOOK: Look = { ...GLAZED, skin: { ...GLAZED.skin, beds: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.016, 0.036, 0.14 ] ] }, fine: 0.012 };
 const relief = ( of: Carved, wide: number, high: number, more: Partial<Relief> = {} ): Relief => ( { as: 'relief', of, wide, high, fits: 'whole', ...more } ), ARCH = { radius: 2.25 + 0.04 + 0.31, stones: 9 }, ARCH_STONE = Math.PI * ARCH.radius / ARCH.stones;
 /** Strips of split reed plaited over and under one another, a patch along and a patch across. */
@@ -92,7 +92,6 @@ const grassy: Spread = { ...spread( 'turf', STRAW_MUD ), cell: 0.25 }, RED_PLAST
 const PLAIN: Pick<AncientKit, 'openings' | 'floors' | 'roofs'> = { openings: { other: null }, floors: { ...DESERT_LISTS.straw.floors, other: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } }, roof: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } } }, roofs: { other: null } };
 const list = ( kit: AncientKit ): AncientKit => ( { ...PLAIN, ...kit } );
 export const ANCIENT = {
-	materials: ANCIENT_MATERIALS,
 	/** the sandstone of the Nile: blocks, columns, one hollow cornice */
 	sandstone: list( { grounds: { other: mass( BLOCKS ), tower: mass( pictured( 'pictured block', TEMPLE_WALL, SANDSTONE, 0.4, 0.014 ), { top: BLOCKS, backs: { other: BLOCKS }, cheeks: BLOCKS } ), jamb: mass( pictured( 'pictured jamb', TEMPLE_ROWS, SANDSTONE, 0.3, 0.012 ), { top: BLOCKS } ), needle: whole( RED_GRANITE ), 'needle tip': whole( RED_GRANITE ), pedestal: whole( RED_GRANITE ), plinth: whole( RED_GRANITE ), seated: seatedKing( GRANITE ), sphinx: lyingLion( SANDSTONE ) }, walls: { other: walls( BLOCKS ), pictured: walls( pictured( 'pictured wall', TEMPLE_ROWS, SANDSTONE, 0.3, 0.01 ), { top: BLOCKS, cheeks: BLOCKS } ) }, posts: { other: order( ANCIENT_ORDERS.shutBud, SANDSTONE, { pictures: COLUMN_PICTURES } ), openFlower: order( ANCIENT_ORDERS.openFlower, SANDSTONE, { pictures: COLUMN_PICTURES } ), budBundle: order( ANCIENT_ORDERS.budBundle, SANDSTONE ), palm: order( ANCIENT_ORDERS.palm, SANDSTONE ) }, bars: { other: beam( SANDSTONE, { picture: BEAM_SIGNS } ), roll: { as: 'rod', look: SANDSTONE.cut, long: 1.8 }, mast: MAST }, bands: { other: hollow( SANDSTONE ) }, panels: { lattice: STONE_LATTICE, winged: relief( WINGED( { ...SANDSTONE.cut, chips: undefined, fine: 0.01 } ), 5.2, 1.1 ) } } ),
 	/** the white limestone of the west bank */
@@ -102,7 +101,7 @@ export const ANCIENT = {
 	/** burnt brick round a hill of mud brick */
 	brick: list( { fill: FILLS.mud, grounds: { other: mass( brick, { top: mud } ) }, walls: { other: DESERT_LISTS.straw.walls.other }, flights: { other: stair( brick, { slope: brick } ) } } ),
 	/** glazed brick, blue */
-	glazed: list( { walls: { other: { as: 'faced', of: BLUE_BRICK, lining: { ...STRAW_MUD, surface: 'brick' } }, merlons: { ...DESERT_LISTS.red.walls.steps, piece: { ...( DESERT_LISTS.red.walls.steps as Crest ).piece, ...BLUE_LOOK } } as Crest }, panels: { ...Object.fromEntries( Object.entries( GATE_BEASTS ).map( ( [ name, { of, wide, high } ] ) => [ name, relief( of, wide, high, { proud: 0.022, variants: 3 } ) ] ) ), flowers: relief( GATE_BORDERS.flowers, ...GATE_BORDERS.size.flowers, { fits: 'repeat', proud: 0.004, variants: 3 } ), strip: relief( GATE_BORDERS.strip, ...GATE_BORDERS.size.strip, { fits: 'repeat', proud: 0.004 } ), 'arch flowers': relief( GATE_BORDERS.arch( ARCH.radius, ARCH_STONE ), ARCH_STONE, 0.62, { proud: 0.004 } ) } } ),
+	glazed: list( { walls: { other: { as: 'faced', of: BLUE_BRICK, lining: { ...STRAW_MUD, surface: 'dryClay' } }, merlons: { ...DESERT_LISTS.red.walls.steps, piece: { ...( DESERT_LISTS.red.walls.steps as Crest ).piece, ...BLUE_LOOK } } as Crest }, panels: { ...Object.fromEntries( Object.entries( GATE_BEASTS ).map( ( [ name, { of, wide, high } ] ) => [ name, relief( of, wide, high, { proud: 0.022, variants: 3 } ) ] ) ), flowers: relief( GATE_BORDERS.flowers, ...GATE_BORDERS.size.flowers, { fits: 'repeat', proud: 0.004, variants: 3 } ), strip: relief( GATE_BORDERS.strip, ...GATE_BORDERS.size.strip, { fits: 'repeat', proud: 0.004 } ), 'arch flowers': relief( GATE_BORDERS.arch( ARCH.radius, ARCH_STONE ), ARCH_STONE, 0.62, { proud: 0.004 } ) } } ),
 	/** reed and nothing else */
 	reed: list( { grounds: { mat: { as: 'mass', face: MATS } }, walls: { other: walls( MATS ) }, panels: { 'reed lattice': REED_LATTICE }, bars: { 'reed arch': reed( REEDS, 18, { band: ROPE_BAND } ), 'reed post': reed( REEDS, 22, { band: ROPE_BAND, tapers: 0.42, long: 2.4 } ), 'reed rib': reed( REEDS, 7 ), other: null } } ),
 	/** the limestone of the forest */
@@ -117,4 +116,4 @@ export const ANCIENT = {
 	giant: list( { grounds: { other: mass( GIANTS, { top: grassy } ) }, walls: { other: walls( GIANTS ) } } ),
 	/** cables braided from grass */
 	grass: list( { grounds: { other: mass( FIELDSTONE, { top: grassy } ) }, walls: { other: walls( FIELDSTONE ) }, bars: { cable: rope( 0.18 ), 'hand rope': rope( 0.1 ), other: { as: 'rod', look: REEDS, long: 3 } } } ),
-} as const satisfies Readonly<Record<string, AncientKit | typeof ANCIENT_MATERIALS>>;
+} as const satisfies Readonly<Record<string, AncientKit>>;

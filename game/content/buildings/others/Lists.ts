@@ -1,5 +1,6 @@
 // What the five small kinds of buildings are made of: one list for each way of building, most of them the desert's
 // or medieval Europe's common stock with a few entries of their own.
+import { woodOf } from '../../materials/index.ts';
 import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, DrawnStroke as Stroke, ThinSheet } from '../../../../packages/render/making.ts';
 import { oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
@@ -18,7 +19,6 @@ import { ROOFS } from '../china/Roofs.ts';
 import type { TileSet } from '../china/Tiles.ts';
 import type { Rough } from '../Rubble.ts';
 import { WALLS } from '../china/Walls.ts';
-import { of } from '../china/Woods.ts';
 import { clapboards } from '../city/Covers.ts';
 import type { Faced } from '../desert/Building.ts';
 import { DESERT_LISTS } from '../desert/Lists.ts';
@@ -72,16 +72,16 @@ const CLOTHS: By<ClothKit> = {
 	awning: { looks: [ WHITE_COTTON, BLUE_CLOTH ], strip: { wide: 0.3, along: false, lap: 0.01 } }, 'awning skirt': { looks: [ BLUE_CLOTH ], scallop: { wide: 0.3, deep: 0.08 } }, 'stall roof': { looks: [ OCHRE_CLOTH, WHITE_COTTON ], strip: { wide: 0.33, along: false, lap: 0.01 } }, 'stall skirt': { looks: [ OCHRE_CLOTH ], scallop: { wide: 0.33, deep: 0.08 } }, shade: { looks: [ CANVAS ], strip: { wide: 0.9, along: true, lap: 0.03 }, creased: 0.03 }, sail: { looks: [ CANVAS, WHITE_COTTON ], strip: { wide: 0.6, along: true, lap: 0.03 }, creased: 0.02 }, banner: { looks: [ RED_CLOTH, OCHRE_CLOTH, RED_CLOTH ], strip: { wide: 0.34, along: true, lap: 0.01 } },
 };
 /** A carpet: bands of red, blue and white wool. */
-const RUG: FloorKit = { cover: { as: 'spread', name: 'rug', look: { ...RED_CLOTH, surface: 'felt', waves: [ { long: 0.8, wide: 0.6, high: 0.006 } ] }, thick: 0.02, cell: 0.05 } };
+const RUG: FloorKit = { cover: { as: 'spread', name: 'rug', look: { ...RED_CLOTH, surface: 'woolFelt', waves: [ { long: 0.8, wide: 0.6, high: 0.006 } ] }, thick: 0.02, cell: 0.05 } };
 const TENT = kit( { lattice: RODS }, { cloths: CLOTHS, posts: { other: PEELED, crown: CROWN, 'crown post': { ...PEELED, coat: VERMILION } }, bars: TENT_WOOD, floors: { other: FLOORED, rug: RUG, table: FLOORED }, openings: { feltdoor: WOODEN_DOOR } } );
 
 // ---- Africa
 const smooth = ( name: string, look: typeof SAVANNA_MUD ): Faced => ( { as: 'faced', of: laidOn( name, { ...look, waves: [ { long: 0.5, wide: 0.4, high: 0.004 } ] } ), lining: look, faces: 'front' } );
 const SOFT: MudKit = { as: 'mud', look: SAVANNA_MUD, swells: [ { long: 1.3, high: 0.024 }, { long: 0.4, high: 0.008 } ], lean: 0.03, round: 0.12, head: 0.15, lip: 0.05, sunk: 0.2 };
 /** Straw laid from the eave up on poles, and the bunch in which its last row is tied. */
-const STRAW_HAT: RoofKit = { cover: { ...COVERS.straw, band: 0.5 }, rafter: { wood: PEELED, apart: 0.5, wide: 0.06 } }, STRAW = solid( { surface: 'clayearth', skin: GRASS_ROPE.skin }, 0.01 );
+const STRAW_HAT: RoofKit = { cover: { ...COVERS.straw, band: 0.5 }, rafter: { wood: PEELED, apart: 0.5, wide: 0.06 } }, STRAW = solid( { surface: 'clayPlaster', skin: GRASS_ROPE.skin }, 0.01 );
 const KNOT: Finial = finial( STRAW, 0.6, { form: { kind: 'turned', ribs: { count: 22, deep: 0.02 }, line: [ [ - 0.3, 0 ], [ - 0.3, 0.3 ], [ - 0.12, 0.22 ], [ 0.02, 0.105 ], [ 0.09, 0.075 ], [ 0.15, 0.078 ], [ 0.3, 0.12 ], [ 0.47, 0.15 ], [ 0.6, 0.13 ], [ 0.58, 0.05 ], [ 0.52, 0 ] ] }, at: [ 0, 0, 0 ], turn: [ 0, 0, Math.PI / 2 ] } as Placed, { form: hoop( 0.085, 0.024 ), at: [ 0, 0.11, 0 ], turn: [ Math.PI / 2, 0, 0 ] } );
-const { cut: _cut, ...FIELDSTONE } = { cut: 0, ...solid( { surface: 'clayearth', skin: { ...SAVANNA_MUD.skin, beds: [ [ 0.24, 0.17, 0.115 ], [ 0.2, 0.135, 0.09 ], [ 0.28, 0.2, 0.14 ] ] } }, 0.014, 0.03 ) };
+const { cut: _cut, ...FIELDSTONE } = { cut: 0, ...solid( { surface: 'clayPlaster', skin: { ...SAVANNA_MUD.skin, beds: [ [ 0.24, 0.17, 0.115 ], [ 0.2, 0.135, 0.09 ], [ 0.28, 0.2, 0.14 ] ] } }, 0.014, 0.03 ) };
 const FOOTSTONE: Finial = finial( FIELDSTONE, 0.5, { form: { kind: 'ball', size: [ 0.46, 0.62, 0.4 ] }, at: [ 0, 0.2, 0 ] } );
 const HATCH = { set: 0.03, shutters: undefined, door: { ...OPENINGS.door.door, board: boards( 0.03, 0.2 ), ledge: boards( 0.03, 0.08 ), straps: 0 } } as OpeningKit;
 /** A door like a keyhole in a frame of mud: broad where the shoulders go through, narrow at the feet. */
@@ -99,7 +99,7 @@ const MAT_DOOR: Finial = { as: 'finial', high: 0.86, of: { ...solid( DARK_EARTH 
 /** Granite that splits into slabs of a hand's height, laid dry. */
 const { rubble } = EUROPE_MASONRIES, GRANITE: Block = { ...rubble.bands[ 0 ].corners!.block, size: [ 0.3, 0.125, 0.24 ], edge: [ 0.004, 0.012 ], surface: 'drystone', skin: { ...rubble.bands[ 0 ].corners!.block.skin, beds: [ [ 0.3, 0.275, 0.24 ], [ 0.25, 0.225, 0.195 ], [ 0.35, 0.32, 0.275 ], [ 0.27, 0.22, 0.17 ] ] } };
 const DRY: Masonry = { ...rubble, bands: [ { name: 'dry stone', block: GRANITE, bed: { ...rubble.bands[ 0 ].bed, surface: 'drystone', skin: { ...rubble.bands[ 0 ].bed.skin, beds: [ [ 0.05, 0.043, 0.036 ] ] } } as Block, joint: 0.005, back: 0.035, loose: [ 0.003, 0.012, 0.02 ], variants: 26, older: 0.25, batter: 0.5, stones: { long: [ 0.6, 0.75, 0.9, 1.05, 1.25, 1.45 ], high: [ 0.115, 0.1, 0.135, 0.12, 0.105, 0.145 ] } } ] }, STRAIGHT: Masonry = { ...DRY, bands: [ { ...DRY.bands[ 0 ], batter: 0 } ] };
-const EARTHEN = { bars: { other: PEELED, toron: PEELED }, posts: { other: PEELED, knot: KNOT, footstone: FOOTSTONE, keyhole: KEYHOLE, 'keyhole dark': KEYHOLE_DARK, rim: RIM, 'mat door': MAT_DOOR, palisade: { ...PEELED, wood: 'sawn' } }, roofs: { other: STRAW_HAT }, openings: { hatch: HATCH }, panels: HOUSE_PAINT } as const satisfies Partial<OthersKit>;
+const EARTHEN = { bars: { other: PEELED, toron: PEELED }, posts: { other: PEELED, knot: KNOT, footstone: FOOTSTONE, keyhole: KEYHOLE, 'keyhole dark': KEYHOLE_DARK, rim: RIM, 'mat door': MAT_DOOR, palisade: { ...PEELED, wood: 'sawnPine' } }, roofs: { other: STRAW_HAT }, openings: { hatch: HATCH }, panels: HOUSE_PAINT } as const satisfies Partial<OthersKit>;
 
 // ---- Korea
 type Coats = Parameters<typeof lacquered>[ 0 ];
@@ -119,13 +119,13 @@ const PLUGGED: TileSet = ( () => {
 } )();
 const { house: PAPERED } = JAPAN.garden, KOREAN: HouseKit = ( () => {
 
-	const base = plainly( inWood( HOUSES.framed, of( 'pine' ) ) ), foot = FOOT;
-	return { ...base, roof: { ...ROOFS.grey, set: PLUGGED, beasts: undefined, ridge: { ...ROOFS.grey.ridge!, ends: undefined }, wood: wooden( ROOFS.grey.wood, of( 'pine' ) ) }, walls: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, joinery: { ...PAPERED.joinery, paper: PAPERED.joinery.paper && { ...PAPERED.joinery.paper, surface: 'whitepaper' }, lattice: 'grid', leaf: 2.7 }, cap: CAPS.grey, ground: { ...base.ground, face: foot },
+	const base = plainly( inWood( HOUSES.framed, woodOf( 'pine' ) ) ), foot = FOOT;
+	return { ...base, roof: { ...ROOFS.grey, set: PLUGGED, beasts: undefined, ridge: { ...ROOFS.grey.ridge!, ends: undefined }, wood: wooden( ROOFS.grey.wood, woodOf( 'pine' ) ) }, walls: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, joinery: { ...PAPERED.joinery, paper: PAPERED.joinery.paper && { ...PAPERED.joinery.paper, surface: 'whitePaper' }, lattice: 'grid', leaf: 2.7 }, cap: CAPS.grey, ground: { ...base.ground, face: foot },
 		named: { ...base.named, lane: { walls: LANE }, chimney: { walls: LANE }, hearth: { walls: foot } } };
 
 } )();
 /** Rice straw, new every autumn, combed smooth: pale from its heads to its butts, with only a narrow band at the ridge. */
-const RICE = ( () => { const { straw } = COVERS, gold = ( of: typeof straw.of ) => ( { ...of, laths: 0.11, tuft: { ...of.tuft, blade: 'newstrawLeaf', stalk: 'newstraw', broken: 0.05, stray: 0.014, age: [ 0.02, 0.22 ], tipAge: 0, motley: 0.3 }, uneven: 0.008, aged: 0.02 } as typeof of ); return { ...straw, of: gold( straw.of ), ridge: gold( straw.ridge ), band: 0.42 }; } )();
+const RICE = ( () => { const { straw } = COVERS, gold = ( of: typeof straw.of ) => ( { ...of, laths: 0.11, tuft: { ...of.tuft, blade: 'newStrawLeaf', stalk: 'newStraw', broken: 0.05, stray: 0.014, age: [ 0.02, 0.22 ], tipAge: 0, motley: 0.3 }, uneven: 0.008, aged: 0.02 } as typeof of ); return { ...straw, of: gold( straw.of ), ridge: gold( straw.ridge ), band: 0.42 }; } )();
 /** what a farmer has at hand: brown stones in pale mud */
 const FARM = inMud( [ [ 0.37, 0.27, 0.165 ], [ 0.33, 0.24, 0.145 ], [ 0.41, 0.305, 0.19 ] ], 0.022, { rough: { ...BROOK, colours: [ [ [ 0.3, 0.22, 0.14 ], [ 0.36, 0.27, 0.175 ] ], [ [ 0.23, 0.17, 0.115 ], [ 0.28, 0.21, 0.14 ] ], [ [ 0.35, 0.29, 0.21 ], [ 0.3, 0.25, 0.18 ] ] ] }, stones: { long: [ 0.8, 1, 1.25, 1.5 ], high: [ 0.13, 0.1, 0.16 ] } } );
 const COTTAGE: HouseKit = { ...KOREAN, named: { ...KOREAN.named, lane: { walls: FARM }, chimney: { walls: FARM } }, roof: { ...KOREAN.roof, cover: { cover: RICE } }, walls: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 } };
