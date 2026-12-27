@@ -39,8 +39,8 @@ export class Floor {
 		// (its depth as a height: the ground is thick, and drawn that much lower)
 		const tells = REACHES.flatMap( ( _, level ) => {
 
-			const numbers = maps.numbersOf( level ), fall = - 1 / numbers[ 9 ];
-			return [ ( numbers[ 11 ] + numbers[ 23 ] ) * fall, fall, 0, 0 ];
+			const numbers = maps.numbersOf( level );
+			return [ Math.fround( numbers[ 11 ] ) + Math.fround( numbers[ 23 ] ), - numbers[ 9 ], 0, 0 ];
 
 		} );
 		kit.device.queue.writeBuffer( this.span, 0, Float32Array.from( [ ...covers, ...tells, highest, lowest, 0, 0 ] ) );
