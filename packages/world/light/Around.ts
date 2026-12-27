@@ -213,6 +213,8 @@ export class Around implements Stuff<Found>, Stands {
 		}
 		if ( ! this.heard ) return;
 		const { sky: panorama_, lamp } = this.heard;
+		// ( what it finds there when it starts it keeps for as long as the eye is near: so it waits until all of that has come )
+		if ( this.starts && ! ( this.things.whole && this.tiles.whole ) ) return;
 		if ( this.left.length === 0 ) {
 
 			light.shine( { sun: Math.max( ...lamp ) > 0 ? { toward, light: lamp.map( ( c ) => c / Math.PI ) as unknown as Vec, half } : null, sky: panorama_, lamps: this.lamps } );

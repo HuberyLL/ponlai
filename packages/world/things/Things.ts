@@ -233,6 +233,8 @@ export class Things {
 	}
 
 	private waits = 0;
+	/** Whether all is known of what stands near enough to be drawn, as `gather` found it last. */
+	whole = false;
 	/** the eye has leapt, and what is there is still being fetched */
 	private fresh = true;
 	private readonly growing = new Set<Cell>();
@@ -265,11 +267,13 @@ export class Things {
 
 		}
 		this.waits = 0;
+		this.whole = true;
 		for ( const crowd of [ 1, 2 ] ) for ( const cell of this.cells[ crowd ] ) {
 
 			const d = off( cell ), far = FETCHED[ crowd ];
 			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
 			if ( cell.held ) { if ( fresh && d < far ) this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false, cell.grown ); continue; }
+			if ( d < far ) this.whole = false;
 			if ( cell.asked ) continue;
 			if ( this.busy >= 12 ) { this.waits ++; continue; }
 			cell.asked = true;
