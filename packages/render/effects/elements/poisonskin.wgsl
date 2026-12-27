@@ -35,7 +35,7 @@ const WHOLE_ = 4096.0;
 	let faces = cross( right - left, after - before );
 	let area = 0.25 * length( faces );
 	// (as it was let go: a ring's worth round it, and as far along it as it went on the way)
-	let whole = ( 2 * PI * 0.7 * e.broad / f32( ROUND ) ) * ( 0.7 * ( e.lifts + b.sinks ) * e.long / f32( ALONG ) );
+	let whole = ( 2 * PI * 0.7 * 0.4 * e.broad / f32( ROUND ) ) * ( 0.5 * ( b.sinks + 2 * b.rolls * e.broad ) * e.long / f32( ALONG ) );
 	// (bubbles and drops say themselves how much there is of them)
 	let thick = select( abs( c.ink ), b.thick * abs( c.ink ) * min( whole / max( area, 1e-9 ), 3.5 ), own.what == SHEET );
 	skins[ id.x ] = Skin( pack2x16snorm( folded( normalize( faces + vec3f( 0, 1e-12, 0 ) ) ) ), thick );
@@ -80,7 +80,7 @@ fn between_( p: vec3f, d: vec3f, steps: u32 ) -> f32 {
 	var s: Speck;
 	if ( sheet < u32( now.y ) ) {
 
-		let row = sheet * CORNERS + ( 3 + id.x % ASKS * 9 ) * ROUND;
+		let row = sheet * CORNERS + ( ASKS_FROM + id.x % ASKS * ASKS_EACH ) * ROUND;
 		var at = vec3f( 0 );
 		var there = 0.0;
 		for ( var k = 0u; k < 4; k ++ ) {

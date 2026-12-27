@@ -6,7 +6,7 @@ struct Brew {
 	many: u32,        // how many sheets it has
 	thick: f32,       // how much light one stops face on, when it is let go: an optical depth
 	sinks: f32,       // how fast it comes to sink, metres a second
-	rolls: f32,       // how much its heads roll up, over how fast they go
+	rolls: f32,       // how fast its heads roll up, turns times 2 pi a second
 	veils: f32,       // what part of the sheets hang open, as cloth does; the others close round as a finger does
 	pools: f32,       // what part of them creeps over the ground under the shape
 	fine: f32,        // how much of it lies in fine streaks
@@ -19,15 +19,17 @@ struct Brew {
 	core: vec3f,      // and the light of the rest of it
 	rides: f32,       // what part of it stays on a shape that goes by, and is not left behind
 	among: f32,       // on how much of each line it is let go, from where that begins
+	hearts: f32,      // what part of it hardly goes anywhere, and lies thick in the middle of the shape
+	parts: f32,       // how strongly the caps come apart into smaller ones
 	spare: f32,
-	spare_: f32,
-	spare__: f32,
 }
 /** One of its sheets, one of its bubbles or one of its drops, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }
 const SHEET = 0u;
 const BUBBLE = 1u;
 const DROP = 2u;
+/** So many rows of a drop are the thread it hangs from. */
+const THREAD = 18u;
 /** Where a corner is, and how much ink a sheet has there, as it was let go: less than 0 on one that hangs open, whose first and last corners round it are its edges. */
 struct Corner { at: vec3f, ink: f32 }
 /** The way it faces there, and how much it stops face on. */
@@ -36,14 +38,16 @@ struct Skin { faces: u32, thick: f32 }
 struct Box { low: vec3f, cell: f32 }
 
 /** Corners round a sheet, and along it, from what was let go first to what has just been. */
-const ROUND = 24u;
-const ALONG = 32u;
+const ROUND = 32u;
+const ALONG = 48u;
 const CORNERS = ROUND * ALONG;
 /** As it is drawn it has one more round it: the first again where it closes, the last again where it hangs open, so that nothing lies between. */
 const DRAWN_ = ROUND + 1;
 fn cornerOf( first: u32, i: u32, j: u32, open: bool ) -> u32 { return first + j * ROUND + select( i % ROUND, min( i, ROUND - 1 ), open ); }
 /** Places along a sheet at which light is asked for. */
 const ASKS = 4u;
+const ASKS_FROM = 4u;
+const ASKS_EACH = 13u;
 const CELLS_ = 48u;
 
 /** How far ahead it turns light where it is thin. */

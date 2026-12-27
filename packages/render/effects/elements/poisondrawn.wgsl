@@ -41,7 +41,7 @@ fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELL
 	out.thick = skins[ n ].thick;
 	out.fresh = smoothstep( 0.05, 0.6, abs( corners[ n ].ink ) );
 	out.spot = vec2f( f32( i ) / f32( ROUND ), f32( j ) / f32( ALONG - 1 ) );
-	let along = clamp( ( f32( j ) - 3 ) / 9, 0, f32( ASKS - 1 ) );
+	let along = clamp( ( f32( j ) - f32( ASKS_FROM ) ) / f32( ASKS_EACH ), 0, f32( ASKS - 1 ) );
 	let a = 2 * ( sheet * ASKS + min( u32( along ), ASKS - 2 ) );
 	let t = along - f32( min( u32( along ), ASKS - 2 ) );
 	let left = textureSampleLevel( shade, softly, cellAt( out.at ), 0 );
@@ -73,7 +73,7 @@ fn deepAt( s: Shown ) -> Deep {
 	let bright = mix( 0.06, 1, smoothstep( 0.0, 0.5, lumpsAt( vec3f( s.spot.x, s.spot.y * 0.5, f32( s.which.y ) * 0.271 + 0.3 ) ).y ) );
 	// (what lies flat on the ground is all seen from the side: it would be nothing but light)
 	let lies = 1 - smoothstep( 0.8, 0.97, abs( normalize( s.faces ).y ) );
-	if ( s.which.z != SHEET ) { return Deep( s.thick / c, 0.2 * pow( 1 - faces, 3 ) * smoothstep( 0.0, 0.3, s.thick ) ); }
+	if ( s.which.z != SHEET ) { return Deep( s.thick / c, 0.07 * pow( 1 - faces, 3 ) * smoothstep( 0.0, 0.3, s.thick ) ); }
 	return Deep( thick * mix( 0.25, 1, smoothstep( - 0.6, 0.6, l ) ) / c, ( pow( 1 - faces, 5 ) * exp( - 0.8 * s.thick ) * ( 1 - exp( - 3 * s.thick ) ) * lies + 0.15 * torn ) * bright * s.fresh );
 
 }
@@ -146,7 +146,9 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	let sends = mix( grey, b.body, smoothstep( 0.1, 0.9, deep ) ) * exp( - 0.5 * deep ) * ( s.even + s.beam ) + b.core * exp( - 0.35 * deep );
 	let d = normalize( s.at - eye.at.xyz );
 	let small = s.which.z != SHEET;
-	let sheen = select( b.sheen * own, vec3f( 1 ), small ) * sheenOf( b, s, d, select( 0.0, 1.0, small ) );
+	// (a thread is too thin to mirror anything one could see)
+	let thread = s.which.z == DROP && s.spot.y < f32( THREAD ) / f32( ALONG );
+	let sheen = select( b.sheen * own, vec3f( select( 1.0, 0.06, thread ) ), small ) * sheenOf( b, s, d, select( 0.0, 1.0, small ) );
 	return vec4f( ( sends * own + b.edge * ink.edge + sheen ) * exp( - b.takes * before ), 0 );
 
 }
