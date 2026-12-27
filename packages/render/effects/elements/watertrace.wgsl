@@ -59,7 +59,6 @@ fn opened_( piece: u32 ) -> Piece {
 	// (one that is thinner than a pixel is drawn as wide as one, and fainter)
 	let least = 0.55 * 2 * length( eye.up.xyz ) / eye.up.w * length( middle );
 	let shown = max( vec3f( 0.5 * ( a.wide + b.wide ), b.wide, 0.5 * ( b.wide + c.wide ) ), vec3f( select( 0.0, least, b.wide > 0 && b.rim < 1.5 ) ) );
-	let broad = max( max( a.broad, b.broad ), c.broad );
 	var out: Piece;
 	out.a = begins;
 	out.b = 2 * ( knot - begins );
@@ -72,10 +71,10 @@ fn opened_( piece: u32 ) -> Piece {
 	out.broadA = 0.5 * ( a.broad + b.broad );
 	out.broadB = 0.5 * ( b.broad + c.broad );
 	out.middle = middle;
-	out.far = 0.5 * distance( begins, ends ) + 0.5 * distance( knot, middle ) + broad + max( max( shown.x, shown.y ), shown.z ) * ( 1.9 + 0.5 * JOINS );
+	out.far = 0.5 * distance( begins, ends ) + 0.5 * distance( knot, middle ) + reachOf( a, b, c, max( max( shown.x, shown.y ), shown.z ) );
 	out.beadsA = 0.5 * ( a.beads + b.beads );
 	out.beadsB = 0.5 * ( b.beads + c.beads );
-	out.parted = pack2x16unorm( 0.5 * vec2f( a.parted + b.parted, b.parted + c.parted ) );
+	out.parted = pack4x8unorm( vec4f( 0.5 * ( a.parted + b.parted ), 0.5 * ( b.parted + c.parted ), 0.5 * b.ripples, b.sheet ) );
 	out.long = distance( begins, ends ) + 0.3 * distance( knot, middle );
 	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0.5 * b.rim ) );
 	out.strand = k.y;
@@ -122,42 +121,52 @@ fn off( p: vec3f ) -> Near {
 /** Small waves are so much longer along a strand than across it: what flows is drawn out. */
 const LONGER = 0.15;
 
-/** Small waves on one piece: how they lean, by the slope of uneven lumps that are longer along it than across; they go with the water and slide over it. The finest are not seen from afar: what is lost of their steepness, squared, comes last. */
-fn wavesOn( q: ptr<workgroup, Piece>, p: vec3f, pixel: f32 ) -> vec4f {
+/** A place on a piece as the water counts, which moves along it: how far on, how far aside and how far out, metres; and those three ways. All that make up a sheet count as one. */
+struct Counted { at: vec3f, goes: vec3f, across: vec3f, third: vec3f }
+fn countedOn( q: ptr<workgroup, Piece>, p: vec3f ) -> Counted {
 
 	let t = nearestOn( q, p );
 	let goes = normalize( ( *q ).b + 2 * t * ( *q ).c + vec3f( 0, 1e-9, 0 ) );
 	let across = acrossAt( q, t, goes );
 	let third = cross( goes, across );
 	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
-	let at = vec3f( LONGER * mix( ( *q ).onA, ( *q ).onB, t ), dot( off, across ), dot( off, third ) ) + vec3f( 0.05, 0.03, - 0.02 ) * now.x;
+	let on = mix( ( *q ).onA, ( *q ).onB, t );
+	if ( unpack4x8unorm( ( *q ).parted ).w > 0.5 ) { return Counted( vec3f( dot( off, across ) + mix( ( *q ).beadsA, ( *q ).beadsB, t ), on, 0 ), across, goes, third ); }
+	return Counted( vec3f( on, dot( off, across ), dot( off, third ) + 1.7 * f32( ( *q ).strand ) ), goes, across, third );
+
+}
+
+/** Small waves on one piece: how they lean, by the slope of uneven lumps that are longer along it than across; they go with the water and slide over it. The finest are not seen from afar: what is lost of their steepness, squared, comes last. */
+fn wavesOn( q: ptr<workgroup, Piece>, p: vec3f, pixel: f32 ) -> vec4f {
+
+	let own = countedOn( q, p );
+	let ripples = 2 * unpack4x8unorm( ( *q ).parted ).z;
+	let at = own.at * vec3f( LONGER, 1, 1 ) + vec3f( 0.05, 0.03, - 0.02 ) * now.x;
 	var lean = vec3f( 0 );
 	var lost = 0.0;
 	var fine = 12.0;
-	var steep = 1.0;
+	var steep = ripples;
 	for ( var o = 0u; o < 3; o ++ ) {
 
 		let seen = smoothstep( 2.5, 7.0, 1 / ( fine * pixel ) );
-		if ( seen > 0 ) { lean += ( seen * steep ) * lumpsOf( at * fine + 9.1 * f32( o ) + f32( ( *q ).strand ) ).xyz; }
+		if ( seen > 0 ) { lean += ( seen * steep ) * lumpsOf( at * fine + 9.1 * f32( o ) ).xyz; }
 		lost += ( 1 - seen * seen ) * steep * steep;
 		fine *= 2.7;
 		steep *= 0.35;
 
 	}
-	return vec4f( goes * ( LONGER * lean.x ) + across * lean.y + third * lean.z, lost );
+	return vec4f( own.goes * ( LONGER * lean.x ) + own.across * lean.y + own.third * lean.z, lost );
 
 }
 
-/** How much of a place on a piece is foam, of what part of it there is any: patches that are drawn out along it, with holes in them. */
+/** How much of a place on a piece is foam, of what part of it there is any: patches that are drawn out along it, of bubbles that are seen through but for their rims. */
 fn foamOn( q: ptr<workgroup, Piece>, p: vec3f, much: f32, pixel: f32 ) -> f32 {
 
 	if ( much < 0.02 ) { return 0; }
-	let t = nearestOn( q, p );
-	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
-	let at = off + normalize( ( *q ).b + vec3f( 0, 1e-9, 0 ) ) * ( 0.35 * mix( ( *q ).onA, ( *q ).onB, t ) ) + f32( ( *q ).strand );
-	let holes = lumpsOf( at * 170 ).w * smoothstep( 1.0, 3.0, 1 / ( 170 * pixel ) );
-	let high = 0.5 + 0.5 * ( lumpsOf( at * 34 ).w + 0.7 * lumpsOf( at * 80 ).w ) - 0.5 * abs( holes );
-	return smoothstep( 0.85 - 0.7 * much, 1.2 - 0.7 * much, high );
+	let at = countedOn( q, p ).at * vec3f( 0.35, 1, 1 );
+	let there = smoothstep( 1 - much, 1.4 - much, 0.5 + 0.5 * ( lumpsOf( at * 34 ).w + 0.6 * lumpsOf( at * 80 ).w ) );
+	let rims = 1 - smoothstep( 0.05, 0.3, abs( lumpsOf( at * 190 ).w ) );
+	return there * mix( 0.4, 0.15 + 0.85 * rims, smoothstep( 1.0, 3.0, 1 / ( 190 * pixel ) ) );
 
 }
 
@@ -311,7 +320,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 		let skin = skinOf( d * t, pixel * t, clamp( - dot( faces, d ), 0.15, 1 ) );
 		// (what is no larger than a pixel sends to it what comes from everywhere round it, and no glint fills that: it is as air is, and faces the eye)
 		let whole = mix( waved( faces, skin.lean ), - d, 0.95 * skin.tiny );
-		var one = Met( t, 0, foldedAs( normalize( whole ) ), 0, pack4x8unorm( vec4f( skin.like_.xy, max( skin.like_.z, 0.35 * skin.tiny ), 0.4 * skin.like_.w ) ) );
+		var one = Met( t, 0, foldedAs( normalize( whole ) ), 0, pack4x8unorm( vec4f( skin.like_.xy, max( skin.like_.z, 0.12 * skin.tiny ), 0.4 * skin.like_.w ) ) );
 		t += max( 2 * e, 0.3 * pixel * t );
 		for ( var i = 0; i < 32 && t < to; i ++ ) {
 

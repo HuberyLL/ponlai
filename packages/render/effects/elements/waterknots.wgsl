@@ -11,6 +11,8 @@ struct Knot {
 	froth: f32,       // how much of its skin is foam
 	airy: f32,        // how much air is in it, as fine bubbles
 	on: f32,          // how far along it this is, metres, as the water itself counts, which moves
+	ripples: f32,     // how steep the small waves on it are, over what they are on running water
+	sheet: f32,       // 1: it is one of many side by side that make a sheet, across the way that the water goes; `beads` is then how far on that way this is, as the water counts, metres
 	rim: f32,         // where it is flat: 1: thin between two rims, as a veil in the air is, 0: domed; 2: it is no body but a film on what is there, `wide` thick in its middle and gone `broad` off that
 }
 /** Knots to a strand and to a drop. The curve goes smoothly past them, from the middle between two to the next middle (a quadratic spline). */
@@ -33,5 +35,12 @@ fn told( k: Knot ) -> bool { return dot( k.across, k.across ) > 0; }
 
 /** Water that meets water runs together over this much of how thick the thinner of the two is. */
 const JOINS = 1.1;
+/** How far off its curve a piece may reach, with what it runs together with: beads are thicker than their thread. */
+fn reachOf( a: Knot, b: Knot, c: Knot, wide: f32 ) -> f32 {
+
+	return max( max( a.broad, b.broad ), c.broad ) + wide * ( select( 1.25, 1.9, a.parted + b.parted + c.parted > 0 ) + 0.5 * JOINS );
+
+}
+
 /** Beads lie apart by so many times half how thick a thread is before it parts (Rayleigh, On the Instability of Jets, 1878). */
 const APART = 9.0;

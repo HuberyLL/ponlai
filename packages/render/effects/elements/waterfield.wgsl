@@ -8,7 +8,7 @@ struct Piece {
 	middle: vec3f, far: f32,      // a ball that holds all of it, with what it may run together with
 	broadA: f32, broadB: f32, beadsA: f32, beadsB: f32,
 	onA: f32, onB: f32,           // how far along it is, as the water counts
-	long: f32, parted: u32,       // how long it is; how far it has parted at both ends
+	long: f32, parted: u32,       // how long it is; how far it has parted at both ends, half of how steep its small waves are, and whether it is part of a sheet
 	acrossA: u32, acrossB: u32,   // the way in which it lies flat at both (`foldedAs`)
 	skin: u32, strand: u32,       // how much of its skin is foam, how much of a pixel it fills, how much air is in it, and what it is where it is flat (`rimOf`); which strand it is of
 }
@@ -67,7 +67,7 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 	let wide = max( mix( ( *q ).wideA, ( *q ).wideC, t ) + 2 * t * ( 1 - t ) * ( ( *q ).wideB - 0.5 * ( ( *q ).wideA + ( *q ).wideC ) ), 0 );
 	let broad = mix( ( *q ).broadA, ( *q ).broadB, t );
 	let z = dot( off, goes );
-	let ends = unpack2x16unorm( ( *q ).parted );
+	let ends = unpack4x8unorm( ( *q ).parted );
 	let parted = mix( ends.x, ends.y, t );
 	if ( parted > 0 ) {
 
@@ -86,14 +86,14 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 		return joined( Near( round_ - thread + select( 0.0, 0.02, thread <= 0 ), max( thread, 0 ) ), drop );
 
 	}
-	// a rope is not round but rounded: two ribs run along it, and three, and turn as it does. The farther it goes to its sides, the thinner
+	// a rope is not round but rounded: two ribs run along it, and three, and turn as it does, the higher the more it ripples. The farther it goes to its sides, the thinner
 	// it is between them: a veil with a rim round it, never quite flat; or it is domed and lies on something
 	let across = acrossAt( q, t, goes );
 	let x = dot( off, across );
 	let y = dot( off, cross( goes, across ) );
 	let flat_ = smoothstep( 0.2, 2.5, broad / max( wide, 1e-6 ) );
 	let r = max( length( vec2f( x, y ) ), 1e-6 );
-	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( 1 - flat_ );
+	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( ( 1 - flat_ ) * 2 * ends.z );
 	let rim = min( rimOf( ( *q ).skin ), 1 );
 	let bent = 0.3 * flat_ * rim * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
 	let k = min( abs( x ) / max( broad, 1e-5 ), 1 );

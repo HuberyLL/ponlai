@@ -6,15 +6,62 @@
 @group( 0 ) @binding( 1 ) var<storage, read> met: array<Met>;
 @group( 0 ) @binding( 2 ) var scene: texture_depth_2d;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
-@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 2>;          // what a metre of it takes of the light; w: any number, another for each frame; and the light that it gives where it is thick
+@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 2>;          // what a metre of it takes of the light; w: any number, another for each frame; and the light that it gives where it is thick; w: how much colour it has
 // LAYER: 0: the first water that a ray meets, 1: what lies behind that
 
 /** How much slower light is in water. */
 const SLOWS = 1.333;
 /** What lies under water is darker, for some of the light that it turns back never leaves the water (Lekner and Dorf, Why Some Things Are Darker When Wet, 1988). */
 const WETS = 0.72;
+/** What of the light that comes to it thick water sends back out of itself: it is why the inside of a wave is green. */
+const SENDS = vec3f( 0.009, 0.033, 0.035 );
 
 fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.right.w, eye.up.w ) ); }
+
+/** How far on along a way the picture shows something, metres: `NOWHERE`: nothing that is near. It is followed in the picture, in longer and longer steps. */
+const NOWHERE = 14.0;
+fn metAlong( p: vec3f, d: vec3f ) -> f32 {
+
+	let size = vec2f( eye.right.w, eye.up.w );
+	var far = 0.1;
+	var before = 0.04;
+	for ( var i = 0; i < 14; i ++ ) {
+
+		let q = p + d * far;
+		let st = spotIn( eye, q );
+		let deep = dot( q - eye.at.xyz, eye.ahead.xyz );
+		if ( deep < 0.1 || any( st <= vec2f( 0 ) ) || any( st >= vec2f( 1 ) ) ) { return NOWHERE; }
+		let there = eye.at.w / max( textureLoad( scene, vec2i( st * size ), 0 ), 1e-5 );
+		if ( there < deep ) {
+
+			// (what is far before it is no wall in its way: it goes on behind that)
+			if ( there > deep - 1.5 * ( far - before ) - 0.1 ) { return mix( before, far, 0.7 ); }
+
+		}
+		before = far;
+		far *= 1.42;
+
+	}
+	return NOWHERE;
+
+}
+
+/** What is seen past the water along a way: what the picture shows there. A way that leads out of the picture comes back into it as if that stood between mirrors, for nobody knows what stands beside it; only one that goes far out sees what the cells round about know. */
+fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
+
+	let far = metAlong( p, d );
+	let q = p + d * far;
+	let deep = dot( q - eye.at.xyz, eye.ahead.xyz );
+	if ( deep < 0.1 ) { return glimpse( p, d, blur ); }
+	let st = spotIn( eye, q );
+	let out_ = max( abs( st - 0.5 ) - 0.5, vec2f( 0 ) );
+	let lost = smoothstep( 0.35, 1.0, max( out_.x, out_.y ) );
+	var light = vec3f( 0 );
+	if ( lost < 1 ) { light += ( 1 - lost ) * lightBehind( 1 - abs( 1 - 2 * fract( 0.5 * st ) ), blur * far * 0.5 * eye.up.w / ( length( eye.up.xyz ) * deep ) ); }
+	if ( lost > 0 ) { light += lost * glimpse( p, d, blur ); }
+	return light;
+
+}
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -62,26 +109,26 @@ fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.ri
 	}
 	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * deep );
 	let blur = clamp( 0.5 * spread, 0.01, 0.3 );
-	var light = seenPast( eye, q, goes, select( past, 0.004, lies ), blur ) * through;
+	var light = vec3f( 0 );
+	if ( lies ) { light = seenPast( eye, q, goes, 0.004, blur ) * through; } else { light = seenThrough( q, goes, blur ) * through; }
 
 	// the sun or the moon, seen through it as through a lens: where it throws them toward the eye
-	let sharp = max( blur, 0.05 );
+	let sharp = max( blur, 0.14 );
 	let off = distance( goes, mist.toward );
 	let glow = exp( - off * off / ( sharp * sharp ) ) / ( PI * sharp * sharp );
-	if ( glow > 1e-3 && ! lies ) { light += falls * through * ( min( glow, 10 ) * veil.left ); }
+	if ( glow > 1e-3 && ! lies ) { light += falls * through * ( min( glow, 5 ) * veil.left ); }
 
-	// the air in it
+	// what of the light round about it comes back out of it: a little where it is thick, and all where it is full of air
+	let ahead = dot( d, mist.toward );
+	let about = fallsOn( near, n ) * 0.6 + fallsOn( near, - n ) * 0.4 + falls * ( 0.3 + 0.7 * pow( max( 0.5 + 0.5 * ahead, 0 ), 6 ) );
+	// (a film or a thread has no colour at all)
+	let thick = select( ( 1 - exp( - 14 * deep ) ) * smoothstep( 0.01, 0.06, deep ), 0.0, lies );
+	light += about * SENDS * ( tint[ 1 ].w * thick * ( 1 - shine.taken ) * veil.left );
 	let airy = 1 - exp( - 60 * skin.z * deep );
-	if ( airy > 0.004 ) {
-
-		let ahead = dot( d, mist.toward );
-		let about = fallsOn( near, n ) * 0.6 + fallsOn( near, - n ) * 0.4 + falls * ( 0.3 + 0.7 * pow( max( 0.5 + 0.5 * ahead, 0 ), 6 ) );
-		light = mix( light, ( about * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
-
-	}
+	light = mix( light, ( about * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
 
 	// what shines in it, more where there is air to be lit by it
-	light += tint[ 1 ].rgb * ( ( 0.4 * ( 1 - exp( - 14 * deep ) ) + airy ) * ( 1 - shine.taken ) * veil.left );
+	light += tint[ 1 ].rgb * ( ( 0.4 * thick + airy ) * ( 1 - shine.taken ) * veil.left );
 
 	// what it mirrors: near its edge what is right behind it, which the picture shows; else what is round about
 	let up = reflect( d, n );
@@ -92,7 +139,7 @@ fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.ri
 	light += mirrored_ * shine.taken + falls * ( min( glossToward( shine, mist.toward, spread ), 2.5 ) * veil.left );
 
 	// foam
-	if ( skin.x > 0 ) { light = mix( light, ( fallsOn( near, n ) + falls * max( dot( n, mist.toward ), 0.2 ) ) * ( 0.85 * veil.left ) + veil.light, 0.8 * skin.x ); }
+	if ( skin.x > 0 ) { light = mix( light, ( fallsOn( near, n ) + falls * max( dot( n, mist.toward ), 0.2 ) ) * ( 0.85 * veil.left ) + veil.light, 0.6 * skin.x ); }
 	frame[ k ] = vec4f( mix( frame[ k ].rgb, light, skin.y ), frame[ k ].a );
 
 }

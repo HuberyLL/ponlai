@@ -29,9 +29,8 @@ fn pictured( p: vec3f ) -> vec3f {
 	if ( wide <= 1e-5 || ! told( a ) || ! told( b ) || ! told( c ) ) { return; }
 	let begins = 0.5 * ( a.at + b.at );
 	let ends = 0.5 * ( b.at + c.at );
-	let broad = max( max( a.broad, b.broad ), c.broad );
 	// (its curve bows out from the straight line between its ends by no more than half as far as the knot does)
-	let far = 0.5 * distance( b.at, 0.5 * ( begins + ends ) ) + broad + wide * ( 1.9 + 0.5 * JOINS );
+	let far = 0.5 * distance( b.at, 0.5 * ( begins + ends ) ) + reachOf( a, b, c, wide );
 	let p = pictured( begins );
 	let q = pictured( ends );
 	let deep = min( p.z, q.z ) - far;
