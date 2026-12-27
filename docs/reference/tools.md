@@ -42,6 +42,7 @@ Contents:
 - [Creatures: the beasts' tools (`tools/creatures/`)](#creatures-the-beasts-tools-toolscreatures)
 - [Content: the game's content's tools (`game/tools/`)](#content-the-games-contents-tools-gametools)
 - [NPC: the minds' check (`game/tools/npc/`)](#npc-the-minds-check-gametoolsnpc)
+- [People: how the people are made (`tools/people/`)](#people-how-the-people-are-made-toolspeople)
 - [Motion: the library people move by
   (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
 - [Terrain: the terrain generator's tools
@@ -148,12 +149,24 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How a part of a building, or a piece of a roof or a wall, of `game/content/buildings/` comes out: grown there and written as raw arrays, to be looked at in Blender | `game/tools/buildings/export.mjs` |
 | How a thing people hold, of `game/content/items/`, comes out, in any of its poses (a box half open, a bow drawn): grown and written as raw arrays, to be looked at in Blender | `game/tools/items/export.mjs` |
 | Whether the things people hold weigh what such things weigh, hang together, can be held where they say and have no face turned inside out | `game/tools/items/verify-items.mjs` |
+| Deal new NPCs, strangers or the children of two, as cards with everything thrown by dice; the same names always give the same people | `game/tools/people/deal.py` |
 
 ## NPC: the minds' check (`game/tools/npc/`)
 
 | Question | Tool |
 | --- | --- |
 | Whether the NPCs' minds ask the right one at the right time, give their models what they should read, make the right thing of every answer, remember, talk and forget as they should, and keep the keys out of errors, records and the page | `game/tools/npc/verify-npc.mjs` (`--faults`: each part catches the fault planted for it) |
+
+## People: how the people are made (`tools/people/`)
+
+A person is a card of a few dozen numbers and a face of 934 (`game/content/people/`); these tools make of
+them the files `packages/render/people/` draws. They are Python and need no GPU. What each module does is in
+its header; `looks.py` is where a card's numbers get their meaning.
+
+| Question | Tool |
+| --- | --- |
+| Make people out of their cards: what everybody is made from, once, then a file for each and the one they share | `tools/people/make.py` |
+| Pack the scanned head and the two sculpted bodies everybody comes from, once, out of their own files | `tools/people/ictpack.py`, `tools/people/basepack.py` (inside Blender) |
 
 ## Motion: the library people move by (`tools/motion/`)
 

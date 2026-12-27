@@ -123,6 +123,8 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
 - *Human Base Meshes* 1.4.1, Blender Studio,
   [blender.org](https://www.blender.org/download/demo-files/#assets), CC0-1.0: the body of that mesh,
   in `public/people/`.
+- [SFHQ-T2I](https://github.com/SelfishGene/SFHQ-T2I-dataset), synthetic portraits of people who do not exist,
+  MIT: the faces of `game/content/people/faces/` were fitted to some of them, as numbers.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
   public domain: `public/characters/hanming-hips/textures/feather-atlas.png`.

@@ -27,7 +27,7 @@ Contents:
   table `tools/kit/parity/capture-set.mjs` (`--views`) and `tools/kit/parity/capture-clip.mjs` read.
   `tools/kit/probe.mjs` takes URL queries only: a view whose camera is set by an eval needs capture-set.
 - A one-off script stays in the task's folder under the git-ignored `artifacts/`; a tool goes in
-  `tools/`, in its group: `kit/` (generic, no part of this project named), `render/`, `camera/`, `terrain/`, `world/`, `state/`, `motion/` (the library people move by), `repo/` (the repository's own
+  `tools/`, in its group: `kit/` (generic, no part of this project named), `render/`, `camera/`, `terrain/`, `world/`, `state/`, `motion/` (the library people move by), `people/` (how the people are made), `repo/` (the repository's own
   checks). The tools of the game's content and minds are in `game/tools/`.
 
 ## Manual

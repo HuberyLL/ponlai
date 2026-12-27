@@ -104,7 +104,8 @@ from `game/`.
 - **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
   pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
   materials things are made of (`materials/`), the buildings of many ages (`buildings/`), the things
-  people hold and use (`items/`) and the creatures (`creatures/`).
+  people hold and use (`items/`), the creatures (`creatures/`) and the people (`people/`: a card and a face
+  each, of which `tools/people/` makes the files that `packages/render/people/` draws).
 - **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
   camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
@@ -206,6 +207,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/buildings/<age>/` | The parts, lists, plans and houses of one age. |
 | `game/content/items/` | The things people hold and use: each its pieces, how they are joined, where it is held and what use has left on it. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
+| `game/content/people/` | The people: a card each, and the library of faces they are mixed from. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
 | `game/interface/` | The game's interface: what it says, when and where, its keys, its settings, its words, and what it asks of a game (`Play.ts`). |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
@@ -216,6 +218,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
 | `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `tools/creatures/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
+| `tools/people/` | How people are made: from a card and a face to the file the render pipeline draws. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
