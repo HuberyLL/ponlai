@@ -11,6 +11,7 @@ import { X, Y, carved, from, jog, seenBy } from './Laying.ts';
 import { type Spread, skinned } from './Skins.ts';
 import type { FloorKit } from './Floors.ts';
 import { type CarriedKit, housed } from './Carried.ts';
+import { keeping } from './Kept.ts';
 import { type DomeSkin, type Frame, type Lay, combed, domeLaid, fieldLaid, isFar, keyed, roundLaid, vaultLaid } from './Fields.ts';
 import { type Blind, type Filling, fillingIn } from './Fillings.ts';
 import { type MudKit, mudded, outlineIn } from './Mud.ts';
@@ -38,22 +39,18 @@ const up = ( a: Vec, k: number ): Vec => [ a[ 0 ], a[ 1 ] + k, a[ 2 ] ], /** Wha
 	placed = <T>( all: ReadonlyArray<readonly [ Vec, T ]>, p: Vec ): T | undefined => all.find( ( [ q ] ) => Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) < 0.03 )?.[ 1 ];
 const isInlay = ( v: object ): v is Inlay => 'pieces' in v;
 
-const RINGS = new Map<string, Inlay>();
+const RINGS = keeping<Inlay>();
 /** The ring of an arch as an inlay, its springing at 0: the same number of stones inside and outside, one in the middle. */
-function ringIn( { surface, tints, turn, each, joint, bed }: Ring, { arch = 'arc', wide, rise = wide / 2, ring = 0.24 }: Hole ): Inlay {
+const ringIn = ( of: Ring, { arch = 'arc', wide: w, rise: h = w / 2, ring: t = 0.24 }: Hole ): Inlay => RINGS( of, arch, [ w, h, t ], ( [ wide, rise, ring ] ) => {
 
-	const key = keyed( [ surface, tints, turn, each, joint, arch, wide, rise, ring ] ).toString();
-	let one = RINGS.get( key );
-	if ( one ) return one;
+	const { surface, tints, turn, each, joint, bed } = of;
 	const lines = [ 0, ring ].map( ( out ) => { const right = outlineOf( { as: arch, wide, rise }, out, 0.02 ), line: Point[] = [ ...right.map( ( [ x, y ] ): Point => [ - x, y ] ), ...right.slice( 0, - 1 ).reverse() ], run = [ 0 ]; for ( let i = 1; i < line.length; i ++ ) run.push( run[ i - 1 ] + Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) ); return ( t: number ): Point => { const s = t * run[ run.length - 1 ]; let i = 1; while ( i < run.length - 1 && run[ i ] < s ) i ++; const k = ( s - run[ i - 1 ] ) / Math.max( 1e-9, run[ i ] - run[ i - 1 ] ); return [ line[ i - 1 ][ 0 ] + ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) * k, line[ i - 1 ][ 1 ] + ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) * k ]; }; } );
 	let long = 0;
 	for ( let k = 1; k <= 40; k ++ ) { const a = lines[ 0 ]( ( k - 1 ) / 40 ), b = lines[ 0 ]( k / 40 ); long += Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ); }
 	const n = 2 * Math.round( ( long / each - 1 ) / 2 ) + 1;
-	one = { surface, tints, bed: { ...bed, deep: 0.004 }, joint, edge: [ 0.004, 0.0015 ], leans: 0.004, differ: 0.14, size: [ 0.01, 0.01 ], pieces: Array.from( { length: n }, ( _, k ) => { const [ a, b ] = [ k / n, ( k + 1 ) / n ], m = ( a + b ) / 2, mid = Math.abs( k - ( n - 1 ) / 2 ); return { line: [ lines[ 0 ]( a ), lines[ 1 ]( a ), lines[ 1 ]( m ), lines[ 1 ]( b ), lines[ 0 ]( b ), lines[ 0 ]( m ) ], tint: turn[ mid % turn.length ] }; } ) };
-	RINGS.set( key, one );
-	return one;
+	return { surface, tints, bed: { ...bed, deep: 0.004 }, joint, edge: [ 0.004, 0.0015 ], leans: 0.004, differ: 0.14, size: [ 0.01, 0.01 ], pieces: Array.from( { length: n }, ( _, k ) => { const [ a, b ] = [ k / n, ( k + 1 ) / n ], m = ( a + b ) / 2, mid = Math.abs( k - ( n - 1 ) / 2 ); return { line: [ lines[ 0 ]( a ), lines[ 1 ]( a ), lines[ 1 ]( m ), lines[ 1 ]( b ), lines[ 0 ]( b ), lines[ 0 ]( m ) ], tint: turn[ mid % turn.length ] }; } ) };
 
-}
+} );
 
 /** What is seen of a wall's thickness in an opening: a sheet round its outline, from the face to so deep. */
 function lined( s: Structure, look: ThinSheet | Inlay, hole: Hole, frame: Frame, deep: number ): void {

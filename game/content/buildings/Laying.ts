@@ -1,6 +1,7 @@
 // How parts are laid beside, over and into one another, whatever the age: planes to lay them on, walls in
 // courses, floors, boards side by side.
 import { type MasonryBlock as Block, type StructureBuild as Build, type Cane, type Carved, type Culm, type Laid, type Point, type Structure, type ThinSheet, type Timber, type MadeVec as Vec, growBlock, growCane, growCarved, growCulm, growDrawn, growLeaned, growSheet, growTimber, oblongSection } from '../../../packages/render/making.ts';
+import { keeping } from './Kept.ts';
 
 /** Something small enough to judge by itself, put up from one table of numbers: a part, or a piece of a structure. */
 export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) => void;
@@ -41,17 +42,13 @@ export function cutTo( n: Carved, long: number ): Carved {
 
 }
 
-const MITRES = new WeakMap<Carved, Map<string, Carved>>();
+const MITRES = keeping<Carved>();
 /** What of a moulded part lies between two places along it: cut square, or slantwise where what it runs along turns there. `start` and `end`: the tangent of half that turn, more than 0 where the part's face is outside. */
 export function mitred( n: Carved, a: number, b: number, start = 0, end = 0 ): Carved {
 
-	const key = [ a, b, start, end ].map( ( v ) => v.toFixed( 3 ) ).join( ' ' ), whole = n.form.kind === 'joined' ? n.form : { kind: 'joined' as const, of: [ { form: n.form, carved: n.carved } ] };
-	let all = MITRES.get( n );
-	if ( ! all ) MITRES.set( n, all = new Map() );
-	let out = all.get( key );
+	const whole = n.form.kind === 'joined' ? n.form : { kind: 'joined' as const, of: [ { form: n.form, carved: n.carved } ] };
 	const off = ( at: number, e: 1 | - 1, slant: number ) => { const t = Math.atan( slant ); return { form: { kind: 'box' as const, size: [ 4, 4, 4 ] as Vec }, at: [ at + e * 2 * Math.cos( t ), 0, - 2 * Math.sin( t ) ] as Vec, turn: [ 0, e * t, 0 ] as Vec, less: true, soft: 0.001 }; };
-	if ( ! out ) all.set( key, out = { ...n, carved: n.form.kind === 'joined' ? n.carved : undefined, form: { ...whole, of: [ ...whole.of, off( a, - 1, start ), off( b, 1, end ) ] } } );
-	return out;
+	return MITRES( n, '', [ a, b, start, end ], ( [ p, q, first, last ] ) => ( { ...n, carved: n.form.kind === 'joined' ? n.carved : undefined, form: { ...whole, of: [ ...whole.of, off( p, - 1, first ), off( q, 1, last ) ] } } ) );
 
 }
 export interface Moulded { /** how long a part is as it is drawn */ long: number; /** how much larger than drawn they are laid */ size?: number; closed?: boolean; joint?: number; variants?: number; /** how far the furthest of them stands out of the line, or goes into the wall behind it */ reach?: number }

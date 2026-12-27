@@ -7,6 +7,7 @@
 import type { Carved, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Rail, type Side, type Stretch, battled, climbed, headsOf, joined, outOf, saddled, strung, trackOf } from '../../../../packages/render/building.ts';
 import { Y, block, carved, from, jog } from '../Laying.ts';
+import { keeping } from '../Kept.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { BRICKS } from './Bricks.ts';
 import { MASONRIES } from './Masonries.ts';
@@ -20,16 +21,9 @@ export interface CapKit { set: RoofKit[ 'set' ]; ridge: RidgeKit; brick: typeof 
 export interface Coped { courses: ReadonlyArray<{ of: Masonry; high: number; out: number }> }
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, level = ( line: readonly Vec[] ) => line.every( ( p ) => Math.abs( p[ 1 ] - line[ 0 ][ 1 ] ) < 1e-4 );
-const CORES = new Map<string, Carved>();
+const CORES = keeping<Carved>();
 /** What the tiles of a cap lie on, along the wall. */
-function coreOf( kit: CapKit, half: number, high: number ): Carved {
-
-	const key = `${ half.toFixed( 3 ) } ${ high.toFixed( 3 ) }`;
-	let out = CORES.get( key );
-	if ( ! out ) CORES.set( key, out = { ...kit.ridge.core, form: { kind: 'run', straight: true, long: 0.3, line: [ [ - half, 0 ], [ half, 0 ], [ 0, high ] ] } } );
-	return out;
-
-}
+const coreOf = ( { ridge: { core } }: CapKit, half: number, high: number ): Carved => CORES( core, '', [ half, high ], ( [ x, y ] ) => ( { ...core, form: { kind: 'run', straight: true, long: 0.3, line: [ [ - x, 0 ], [ x, 0 ], [ 0, y ] ] } } ) );
 
 /** Level heads at one height whose walls meet, as one that turns. */
 function chainsOf( flat: readonly Stretch[] ): Stretch[][] {

@@ -12,6 +12,7 @@ import { type Area, type WallSide, boundsOf, crossingsAt, lessBy, oblongsOf, set
 import { smoothstep } from '../../../packages/render/data.ts';
 import { type Member, type Strip, coarseOf, drawn, keyOf } from './Drawn.ts';
 import { type Fitted, type Hewn, type Quoin, fittedOn, hewnOn } from './Fitted.ts';
+import { keeping } from './Kept.ts';
 import { type CoatedTimber, type Plane, aslant, block, carved, cutBlock, jog, spot, timber, way } from './Laying.ts';
 import { type Wear, bell, tinted, weathered } from './Wear.ts';
 
@@ -251,15 +252,6 @@ function linesFrom( area: Area, shows: number ): Array<{ b: number; low: number;
 }
 const both = ( one: Array<[ number, number ]>, two: Array<[ number, number ]> ): Array<[ number, number ]> => one.flatMap( ( [ p, q ] ) => two.map( ( [ r, t ] ): [ number, number ] => [ Math.max( p, r ), Math.min( q, t ) ] ).filter( ( [ p, q ] ) => q - p > 0.01 ) );
 /** What is left of a member that is cut along, between two heights of its section. */
-const CLIPPED = new WeakMap<Member, Map<string, Member>>();
-function clippedTo( m: Member, low: number, high: number ): Member {
-
-	const key = `${ tidy( low, 200 ) } ${ tidy( high, 200 ) }`;
-	let all = CLIPPED.get( m );
-	if ( ! all ) CLIPPED.set( m, all = new Map() );
-	let out = all.get( key );
-	if ( ! out ) all.set( key, out = m.map( ( one ) => ( { ...one, line: halved( halved( one.line, low, 1 ), high, - 1 ) } ) ).filter( ( { line } ) => line.length > 2 && Math.max( ...line.map( ( q ) => q[ 1 ] ) ) - Math.min( ...line.map( ( q ) => q[ 1 ] ) ) > 0.002 ) );
-	return out;
-
-}
+const CLIPPED = keeping<Member>( 200 );
+const clippedTo = ( m: Member, from: number, to: number ): Member => CLIPPED( m, '', [ from, to ], ( [ low, high ] ) => m.map( ( one ) => ( { ...one, line: halved( halved( one.line, low, 1 ), high, - 1 ) } ) ).filter( ( { line } ) => line.length > 2 && Math.max( ...line.map( ( q ) => q[ 1 ] ) ) - Math.min( ...line.map( ( q ) => q[ 1 ] ) ) > 0.002 ) );
 const halved = ( line: Strip[ 'line' ], at: number, side: 1 | - 1 ): Strip[ 'line' ] => line.flatMap( ( p, i ) => { const q = line[ ( i + 1 ) % line.length ], a = side * ( p[ 1 ] - at ), b = side * ( q[ 1 ] - at ), cut = ( ( a < 0 ) !== ( b < 0 ) ) ? [ [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * a / ( a - b ), at ] as const ] : []; return a < 0 ? cut : [ p, ...cut ]; } );

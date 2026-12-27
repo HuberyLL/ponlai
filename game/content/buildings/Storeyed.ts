@@ -121,7 +121,7 @@ function posted( s: Structure, { foot, head, radius, wide, way = [ 1, 0, 0 ] }: 
 
 	const out: Vec = [ - way[ 2 ], 0, way[ 0 ] ], long = Math.hypot( head[ 0 ] - foot[ 0 ], head[ 1 ] - foot[ 1 ], head[ 2 ] - foot[ 2 ] );
 	if ( member ) drawn( s, 'post', member, foot, head, out );
-	else if ( look ) drawn( s, 'post', made( look, `${ radius } ${ wide?.join( ' ' ) ?? '' } ${ round }`, () => [ strip( look, wide ? oblong( - wide[ 1 ], wide[ 1 ], - wide[ 0 ], wide[ 0 ] ) : tube( radius, 0, 0, 28 ), wear, wide ? round : 0, { fine: 0.02, along: 0.06 } ) ] ), foot, head, out );
+	else if ( look ) drawn( s, 'post', made( look, `post ${ JSON.stringify( [ radius, wide, round, wear ] ) }`, [], () => [ strip( look, wide ? oblong( - wide[ 1 ], wide[ 1 ], - wide[ 0 ], wide[ 0 ] ) : tube( radius, 0, 0, 28 ), wear, wide ? round : 0, { fine: 0.02, along: 0.06 } ) ] ), foot, head, out );
 	else if ( wood ) s.place( timber( s, 'post', wood, 6, Math.round( long * 100 ) / 100 ), [ 0, 1, 2 ].map( ( e ) => ( foot[ e ] + head[ e ] ) / 2 ) as Vec, Y, out, { older: jog( s, 0.1 ) } );
 	if ( base ) fitted( s, 'base', base, foot, way, Y );
 	if ( top ) fitted( s, 'cap', top, head, way, Y );
@@ -131,7 +131,7 @@ function barred( s: Structure, { from: a, to: b, high, wide, round: turned }: Ba
 
 	const d: Vec = [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], long = Math.hypot( ...d ), flat = Math.hypot( d[ 0 ], d[ 2 ] ), out: Vec = flat > 1e-6 ? [ - d[ 2 ] / flat, 0, d[ 0 ] / flat ] : [ 0, 0, 1 ];
 	if ( member ) drawn( s, 'beam', member, a, b, out );
-	else if ( look ) drawn( s, 'beam', made( look, `beam ${ high } ${ wide } ${ round } ${ turned }`, () => [ strip( look, turned ? tube( high / 2, 0, 0, 20 ) : oblong( - wide / 2, wide / 2, - high / 2, high / 2 ) as readonly Point[], wear, turned ? 0 : round, { fine: 0.02, along: 0.06 } ) ] ), a, b, out );
+	else if ( look ) drawn( s, 'beam', made( look, `beam ${ JSON.stringify( [ high, wide, round, turned, wear ] ) }`, [], () => [ strip( look, turned ? tube( high / 2, 0, 0, 20 ) : oblong( - wide / 2, wide / 2, - high / 2, high / 2 ) as readonly Point[], wear, turned ? 0 : round, { fine: 0.02, along: 0.06 } ) ] ), a, b, out );
 	else if ( wood ) { const up: Vec = flat > 1e-6 ? [ - d[ 0 ] * d[ 1 ], flat * flat, - d[ 2 ] * d[ 1 ] ] : [ 0, 0, 1 ], l = Math.hypot( ...up ); s.place( timber( s, 'beam', wood, 6, Math.round( long * 100 ) / 100 ), [ 0, 1, 2 ].map( ( e ) => ( a[ e ] + b[ e ] ) / 2 ) as Vec, d.map( ( v ) => v / long ) as Vec, up.map( ( v ) => v / l ) as Vec, { older: jog( s, 0.1 ) } ); }
 
 }

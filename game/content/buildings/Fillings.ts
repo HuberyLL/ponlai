@@ -5,7 +5,7 @@ import { type Carved, type Inlay, type Point, type StarPlan, type DrawnStroke as
 import { type Area, type Skeleton, outlineOf } from '../../../packages/render/building.ts';
 import { type OpeningKit, opened } from './Openings.ts';
 import { type CoatedTimber, Y, carved, from, jog, seenBy, timber } from './Laying.ts';
-import { type Lay, clearAt, fieldLaid, isFar, keyed } from './Fields.ts';
+import { type Lay, clearAt, evened, fieldLaid, isFar, keyed } from './Fields.ts';
 import { outlineIn } from './Mud.ts';
 
 /** Cut through with a pattern of stars: its look, the pattern, how broad its ribs are, how thick it is, how far behind the wall's face it stands, the rim; `behind`: what is seen through it, dark or coloured. */
@@ -107,7 +107,7 @@ export function fillingIn( s: Structure, o: Opening, kit: Filling ): void {
 	}
 	if ( kit.as === 'screen' ) {
 
-		const shape = { ...hole, at: 0, head: high, foot: 0 }, key = keyed( shape );
+		const shape = evened( { ...hole, at: 0, head: high, foot: 0 } ), key = keyed( shape );
 		let all = SCREENS.get( kit );
 		if ( ! all ) SCREENS.set( kit, all = new Map() );
 		let one = all.get( key );

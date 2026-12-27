@@ -16,6 +16,8 @@ follows.
 - What several things share has a name and is told once (`Common.ts`, `Coats.ts`, `Ground.ts`).
 - A way of building stands at the root of `buildings/`, whatever age it was first made for, and imports nothing
   from an age's folder. An age's folder holds its numbers, its lists of materials, its plans and its samples.
+- A piece that is made once and used in many buildings is kept by `buildings/Kept.ts`, so that a house does not
+  hang on the houses grown before it.
 - What people make names its materials from the catalogue (`materials/`) and brings none of its own. One
   name is one material: a substance in another state (`oak`, `roofOak`, `oakVarnished`) has another name.
   What is borrowed from another age comes in that age's materials; `madeOf` gives it others.

@@ -15,6 +15,8 @@ export interface Lay { of: Inlay; across?: boolean; turned?: boolean; proud?: nu
 const cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], minus = ( a: Vec ): Vec => [ - a[ 0 ], - a[ 1 ], - a[ 2 ] ], tidy = ( v: number, by = 1000 ) => Math.round( v * by ) / by;
 /** From how far away it is seen that a joint is no longer told. */
 export const isFar = ( s: Structure ) => ( s.bearing.coarse ?? 1 ) >= 3;
+/** The same with every number in it to a millimetre, as `keyed` reads them: what is made for such a number is made of these. */
+export const evened = <T>( of: T ): T => JSON.parse( JSON.stringify( of, ( _, v ) => typeof v === 'number' ? tidy( v ) : v ) );
 /** A number for a list of numbers: fields that are alike share what is cut for them. */
 export function keyed( of: unknown ): number { let h = 2166136261; for ( const c of JSON.stringify( of, ( _, v ) => typeof v === 'number' ? tidy( v ) : v ) ) h = Math.imul( h ^ c.charCodeAt( 0 ), 16777619 ) >>> 0; return h; }
 

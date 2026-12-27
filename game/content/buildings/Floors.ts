@@ -59,7 +59,7 @@ export function floored( s: Structure, { corners, holes, top, thick, way }: Pick
 	const over = cover?.thick ?? 0, below = under?.thick ?? 0, area: Area = { corners, holes }, l = Math.hypot( way[ 0 ], way[ 2 ] ), w: Spot = [ way[ 0 ] / l, way[ 2 ] / l ], across: Spot = [ w[ 1 ], - w[ 0 ] ];
 	if ( slab ) {
 
-		const deep = thick - over - below, bed = made( slab, JSON.stringify( [ corners, ...holes ] ), () => { const [ x0, x1, z0, z1 ] = boundsOf( area ); return [ strip( slab.look, keyholed( { corners: corners.map( ( [ x, z ] ) => [ x - ( x0 + x1 ) / 2, z - ( z0 + z1 ) / 2 ] as const ), holes: holes.map( ( h ) => h.map( ( [ x, z ] ) => [ x - ( x0 + x1 ) / 2, z - ( z0 + z1 ) / 2 ] as const ) ) } ), slab.wear, slab.round ?? 0.004, { fine: 0.06, along: 0.06, ...slab.more } ) ]; } ), [ x0, x1, z0, z1 ] = boundsOf( area );
+		const deep = thick - over - below, bed = made( slab, JSON.stringify( [ corners, ...holes ] ), [], () => { const [ x0, x1, z0, z1 ] = boundsOf( area ); return [ strip( slab.look, keyholed( { corners: corners.map( ( [ x, z ] ) => [ x - ( x0 + x1 ) / 2, z - ( z0 + z1 ) / 2 ] as const ), holes: holes.map( ( h ) => h.map( ( [ x, z ] ) => [ x - ( x0 + x1 ) / 2, z - ( z0 + z1 ) / 2 ] as const ) ) } ), slab.wear, slab.round ?? 0.004, { fine: 0.06, along: 0.06, ...slab.more } ) ]; } ), [ x0, x1, z0, z1 ] = boundsOf( area );
 		drawn( s, 'slab', bed, [ ( x0 + x1 ) / 2, top - over - deep, ( z0 + z1 ) / 2 ], [ ( x0 + x1 ) / 2, top - over, ( z0 + z1 ) / 2 ], [ 1, 0, 0 ], { variants: 1 } );
 
 	}

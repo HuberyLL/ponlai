@@ -113,7 +113,7 @@ export function crowned( build: Build, bearing: Bearing, seed: number, skeleton:
 		let known = PARTS.get( kit );
 		if ( ! known ) PARTS.set( kit, known = new Map() );
 		let parts = known.get( size );
-		if ( ! parts ) known.set( size, parts = bracketsOf( plan.part, ( n, as ) => { const finish = kit[ as ]; return finish ? treated( n, finish ) : n; } ) );
+		if ( ! parts ) known.set( size, parts = bracketsOf( size, ( n, as ) => { const finish = kit[ as ]; return finish ? treated( n, finish ) : n; } ) );
 		bracketed( build, bearing, seed + 101 * i, { ...skeleton, brackets, walls: friezes.filter( ( { of } ) => of === k ).map( ( { wall } ) => wall ) }, plan, parts );
 
 	} );
