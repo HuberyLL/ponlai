@@ -1,4 +1,4 @@
-// needs: common.wgsl, lumps.wgsl, ice.wgsl, and a binding `ice`
+// needs: common.wgsl, lumps.wgsl, ice.wgsl, and the bindings `ice` and `eye`
 // What lies inside a crystal: light goes in, is bent, and is thrown back from face to face until it finds a way out; on
 // that way it meets what the ice is white with, wisps of tiny bubbles, sheets of them, and cracks. The crystal is closed by
 // flat faces, so each stretch of the way is found exactly.
@@ -43,9 +43,11 @@ fn whiteAt( which: u32, q: vec3f, lot: vec3f ) -> f32 {
 	// at its foot it is as white as it is thick there, and that thins out into wisps on the way up
 	let foot = 1 - smoothstep( 0.0, mix( 0.75, 0.42, clear ), q.z / long + 0.22 * wisps.y + 0.1 * fine.z );
 	let core = smoothstep( mix( - 0.1, 0.28, clear ), 0.6, wisps.x + 0.35 * fine.y );
+	// (up the middle runs what was frozen last, and it ends before the tip does)
+	let seam = ice[ which ].seam * ( 1 - smoothstep( 0.08, 0.32, length( q.xy ) / ice[ which ].wide + 0.12 * wisps.z ) ) * clamp( 0.8 + 1.2 * wisps.w, 0, 1 ) * ( 1 - smoothstep( 0.75, 0.95, q.z / long ) );
 	// (a plate is thin, and froze slowly: it is clear)
 	let stands_ = mix( 0.04, 1.0, standsOf( which ) );
-	return 1.3 / ice[ which ].wide * stands_ * foot * foot * clamp( 0.7 + 0.8 * fine.x, 0.1, 1.2 ) + 60 * core * mix( 1.0, 0.1, clear ) * stands_;
+	return 1.3 / ice[ which ].wide * stands_ * foot * foot * clamp( 0.7 + 0.8 * fine.x, 0.1, 1.2 ) + 60 * core * mix( 1.0, 0.1, clear ) * stands_ + seam;
 
 }
 
@@ -85,6 +87,7 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 	let long = ice[ which ].long;
 	let wide = ice[ which ].wide;
 	let stands_ = standsOf( which );
+	let pixel = distance( p, eye.at.xyz ) * 2 * length( eye.up.xyz ) / eye.up.w;
 	var out = Inner( vec3f( 0 ), vec3f( 1 ), p, d0, 0 );
 	var d = refract( d0, n, 1 / SLOWS );
 	for ( var b = 0; b < THROWN; b ++ ) {
@@ -139,7 +142,8 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 			out.left *= 1 - much;
 
 		}
-		if ( b < 2 && wide > 0.006 ) { for ( var j = 0u; j < 2; j ++ ) {
+		// (bubbles are for who stands near enough to tell them apart)
+		if ( b < 2 && ice[ which ].seam == 0 && 0.08 * wide > pixel ) { for ( var j = 0u; j < 2; j ++ ) {
 
 			let much = stringAt( a, z, wide, long, chances( seed, 11 + j ) );
 			out.milk += out.left * WHITE * much;
@@ -157,8 +161,16 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 			return out;
 
 		}
-		// (under its foot there is more ice)
-		if ( last == 12 ) { out.left *= exp( - TAKES * ice[ which ].deep ); }
+		// (under its foot there is more ice, and that is white in part)
+		if ( last == 12 ) {
+
+			let deep = ice[ which ].deep;
+			// (in some places it froze fast and is white, in others one sees deep into it)
+			let hides = ( 1 - exp( - 14 * deep ) ) * mix( 0.12, 0.95, smoothstep( 0.35, 0.65, lot.y + 0.5 * lumpsAt( z * 9 + lot ).x ) );
+			out.milk += out.left * exp( - 0.4 * TAKES * deep ) * WHITE * hides;
+			out.left *= ( 1 - hides ) * exp( - TAKES * deep );
+
+		}
 		if ( last == 12 || max( out.left.x, max( out.left.y, out.left.z ) ) < 0.02 ) { break; }
 		d = reflect( d, m );
 

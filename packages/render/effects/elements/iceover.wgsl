@@ -10,8 +10,9 @@
 @group( 0 ) @binding( 10 ) var<storage, read> ice: array<Crystal>;
 @group( 0 ) @binding( 11 ) var<uniform> asked: vec4u;                     // x: which frame of a picture it is
 
-/** How wide the sun looks through a face that is not quite flat: over so much of a turn its light is spread. */
-const SPREAD = 900.0;
+/** How the sun looks through faces that are not quite flat and ice that is not quite clear: most of its light keeps together, and some of it is spread over so much of a turn that a whole face is bright with it. */
+const KEEPS = 900.0;
+const SPREADS = 16.0;
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -38,7 +39,7 @@ const SPREAD = 900.0;
 		past = seenPast( eye, way.at, way.toward, max( behind - far - way.long, 0.05 ), 0.02 );
 		// (the sun or the moon itself, past a face that happens to throw its light this way)
 		let sharp = dot( way.toward, mist.toward );
-		if ( sharp > 0.95 ) { past += beamOn( p, asked.x * 7 + id.x + id.y * 3 ) * ( SPREAD * exp( SPREAD * ( sharp - 1 ) ) * 0.5 / PI ); }
+		if ( sharp > 0.6 ) { past += beamOn( p, asked.x * 7 + id.x + id.y * 3 ) * ( ( 0.5 * KEEPS * exp( KEEPS * ( sharp - 1 ) ) + 0.5 * SPREADS * exp( SPREADS * ( sharp - 1 ) ) ) * 0.5 / PI ); }
 
 	}
 	// (the mist before it is in what lies behind it too, and has been seen through it; what the crystal sends itself has lost by then what that takes)

@@ -15,6 +15,7 @@ struct Crystal {
 	rime: f32,        // how much frost has settled on it
 	glows: f32,       // how bright what is white in it shines by itself
 	open: f32,        // how much of the light round it reaches it, 0 to 1: less in the valleys between the herds
+	seam: f32,        // how thick the white is that runs up the middle of it, for each metre
 	corners: array<vec4f, 13>,      // six round its foot, six where its tip begins, and the tip
 	faces: array<vec4f, 13>,        // the way each faces and how far out it lies: six sides, six of the tip, the foot
 }

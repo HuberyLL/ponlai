@@ -77,14 +77,16 @@ fn iced( i: Corner, past: vec3f ) -> Solid {
 	let grain = lumpsAt( q * 23 + 0.3 );
 	let rime = ice[ which ].rime * smoothstep( 0.35, 0.75, 0.55 * ( 1 - q.z / max( ice[ which ].long, 1e-3 ) ) + 0.22 * flat_.y + 0.3 * skin.worn + 0.55 * grain.x + 0.2 * grain.z ) * mix( 1.0, 0.45, clear );
 	// (an edge is a little rough: it sends light every way, and draws the crystal's outline)
-	let edged = 0.6 * skin.worn * mix( 0.2, 1.0, standsOf( which ) );
+	// (and so do those of the sheets on very thick ice: cracks run between them)
+	// (a blade that was drawn out thin ends in white edges)
+	let edged = select( 0.45, 0.8, ice[ which ].seam > 0 ) * skin.worn * mix( 0.15, 1.0, max( standsOf( which ), 0.7 * smoothstep( 0.12, 0.2, ice[ which ].deep ) ) );
 	// (an edge that is finer than a pixel turns its light over all of that: a line then, not a row of dots. A face is as smooth as it grew: one flashes as a mirror does, another over a broad part of a turn)
 	let polished = mix( 0.1, 0.24, chances( vec3u( ice[ which ].seed, i.face, 23 ), 0 ).x );
 	// (others stand round its foot and take light from it)
 	let open = ice[ which ].open * mix( 0.45, 1.0, smoothstep( 0.0, 0.5, q.z / max( ice[ which ].long, 1e-3 ) ) );
 	let colour = mix( mix( ( within_.milk + within_.left * past ) * open, SNOW, edged ), SNOW * open, rime );
 	let wide = clamp( u32( round( 4000 * ice[ which ].wide ) ), 1, 255 ) << 8;
-	return Solid( colour * 0.55, mix( mix( polished, mix( 0.16, 0.42, skin.turns ), max( skin.worn, skin.turns ) ), 0.62, rime ), colour * 0.32, SHINE, n, flat_, LEAF | FIRM | wide, 1, within_.milk * COLD * shinesAt( which, q.z ) );
+	return Solid( colour * mix( 0.55, 0.75, edged ), mix( mix( polished, mix( 0.16, 0.42, skin.turns ), max( skin.worn, skin.turns ) ), 0.62, rime ), colour * 0.32, SHINE, n, flat_, LEAF | FIRM | wide, 1, within_.milk * COLD * shinesAt( which, q.z ) );
 
 }
 
