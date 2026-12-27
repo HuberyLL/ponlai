@@ -12,6 +12,7 @@
 import { mulberry32, type Rng } from '../util/noise.ts';
 import { type Vec, squareTo, unit } from '../vegetation/grown/Axis.ts';
 import { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
+import type { PlantPut } from './plan/Planted.ts';
 
 export interface Line {
 	part: string;
@@ -109,6 +110,8 @@ export interface Bearing {
 export class Build {
 
 	readonly lines: Line[] = [];
+	/** what grows on it: plants are no parts of it, they have a stock of their own ( vegetation/grown/ ), so they stand in a list of their own */
+	readonly plants: PlantPut[] = [];
 	readonly stock: Stock;
 	private structures = 0;
 

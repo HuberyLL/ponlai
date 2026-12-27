@@ -43,6 +43,7 @@ import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
+import { GREEN_CHINA_SAMPLES, GREEN_CHINA_WORKS, GREEN_EUROPE_SAMPLES, GREEN_EUROPE_WORKS, GREEN_STONE_SAMPLES, GREEN_STONE_WORKS, GREEN_WORKS, GREEN_WORK_SAMPLES } from './green/Works.ts';
 import { FLOWING_WORKS, FLOWING_WORK_SAMPLES } from './flowing/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
@@ -197,6 +198,7 @@ export const TABLES = apart( {
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
+	greenWorks: { numbers: GREEN_WORKS, samples: GREEN_WORK_SAMPLES }, greenStoneWorks: { numbers: GREEN_STONE_WORKS, samples: GREEN_STONE_SAMPLES }, greenEuropeWorks: { numbers: GREEN_EUROPE_WORKS, samples: GREEN_EUROPE_SAMPLES }, greenChinaWorks: { numbers: GREEN_CHINA_WORKS, samples: GREEN_CHINA_SAMPLES },
 	flowingWorks: { numbers: FLOWING_WORKS, samples: FLOWING_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
