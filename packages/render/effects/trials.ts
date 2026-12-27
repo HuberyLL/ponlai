@@ -3,10 +3,13 @@
 import { bursts, steady } from './Course.ts';
 import { like, type Energy } from './Energy.ts';
 import { flame } from './energies.ts';
-import { ELEMENTS } from './elements/index.ts';
+import { ELEMENTS, FITS } from './elements/index.ts';
 import type { Held, Kind } from './Happening.ts';
 import { ball, blade, going, ring, shell, swells } from './Shape.ts';
 import { SPELLS } from './spells.ts';
+
+/** What is other in an element on one of these, by the shape's name: for each sentence that holds it there (a ball is one, a bird three) what of its numbers, how much of it, how it comes and goes, or what else comes off it. */
+export type Fits<T extends Energy = Energy> = Readonly<Record<string, readonly ( Partial<Omit<Held, 'what' | 'where'>> & { what?: Partial<T> } )[]>>;
 
 /** The shapes, and how it comes and goes on each: `what` it is still open. */
 const SHAPES: Readonly<Record<string, readonly Omit<Held, 'what'>[]>> = {
@@ -45,6 +48,11 @@ export function tried( name: string, with_: Partial<Energy> = {} ): Kind {
 	if ( ! holds ) throw new Error( `no shape is called '${ shape }': ${ Object.keys( SHAPES ).join( ', ' ) }` );
 	if ( element === 'fire' ) return { holds: FIRE[ shape ].holds!.map( ( held ) => ( { ...held, what: like( held.what, with_ ) } ) ) };
 	if ( ! what ) throw new Error( `no element is called '${ element }': fire, ${ Object.keys( ELEMENTS ).join( ', ' ) }` );
-	return { holds: holds.map( ( { where, how, after } ) => ( { what: like( what, with_ ), where, how, after } ) ) };
+	return { holds: holds.map( ( { where, how, after }, i ) => {
+
+		const { what: own = {}, ...more } = FITS[ element ]?.[ shape ]?.[ i ] ?? {};
+		return { where, how, after, ...more, what: like( like( what, own ), with_ ) };
+
+	} ) };
 
 }
