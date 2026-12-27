@@ -1,12 +1,15 @@
-#!/usr/bin/env node
-// Strews points over what stands in the open world, for the light between things: node tools/world/strew.mjs [--look=dir]
+// Strews points over what stands in the open world, for the light between things.
+//
+// Usage:
+//   node tools/world/strew.mjs [--look=dir]     --look draws three things from their points
 //
 // Reads what tools/world/things.mjs built and writes artifacts/world/light/points.bin, eight floats a point as
 // packages/render/light/points.wgsl has them ( in the thing's own space, at size 1 ), and points.json: `sets`, runs of points over one
 // material of one thing, any first part of which is strewn evenly over it too, each with the ball it lies in ( a tree has several of a
 // material, one for each clump of its crown, that one may leave out those that are out of reach ); `kinds`, for each thing which of
 // packages/render/light/Maps.ts `Which` it is; `materials`, the numbers of packages/render/light/common.wgsl `Material`, their colours
-// the means of what packages/render/detail/paint.wgsl shows. --look draws three things from their points. Needs no graphics card.
+// the means of what packages/render/detail/paint.wgsl shows. Needs no graphics card.
+import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,12 +19,6 @@ import { glossShare } from '../../packages/render/light/Gloss.ts';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), FROM = path.join( root, 'artifacts/world/things' ), TO = path.join( root, 'artifacts/world/light' );
 const given = Object.fromEntries( process.argv.slice( 2 ).map( ( a ) => a.replace( /^--/, '' ).split( '=' ) ) );
-if ( given.help !== undefined ) {
-
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 9 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
-	process.exit( 0 );
-
-}
 
 /** What stands high: its shade is asked of the wide maps, and the low things' own do not hold it. */
 const HIGH_ONES = /^(canopy-tree|laurel-tree|umbrella-tree|giant-tree|tiered-pine|beach-palm|little-fig)$/;
