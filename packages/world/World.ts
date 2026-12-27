@@ -64,7 +64,7 @@ export interface Sight extends Weather { eye: Vec; turn: number; lift: number; a
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
 
 /** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. */
-interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; near: GpuBuffer; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
+interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; near: GpuBuffer; watered: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
 interface Whole { width: number; height: number; gathered: GpuTexture; shown: GpuTexture }
 
 const free = ( of: object ): void => { for ( const t of Object.values( of ).flat() ) if ( typeof t === 'object' && t ) ( t as GpuTexture | GpuBuffer ).destroy(); };
@@ -85,6 +85,7 @@ export class OpenWorld {
 	private readonly sunMaps: GpuTexture;
 	private readonly sunViews: GpuView[];
 	private readonly fog: GpuTexture[];
+	private readonly none: GpuTexture;
 	private readonly maps: GpuTexture;
 	/** how deep in the wood each place is, and how high it lies, for the eye */
 	private readonly from: FromAbove;
@@ -127,6 +128,7 @@ export class OpenWorld {
 		this.against = kit.device.createSampler( { label: 'against', compare: 'greater', magFilter: 'linear', minFilter: 'linear' } );
 		this.sunMaps = kit.texture( 'sun maps', 'depth32float', [ SUNS, SUNS, SQUARES.length ], TEXTURE.SAMPLED | TEXTURE.TARGET );
 		this.sunViews = Array.from( SQUARES, ( _, k ) => this.sunMaps.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
+		this.none = kit.texture( 'no light', 'rgba16float', [ 1, 1, 1 ], TEXTURE.SAMPLED, '3d' );
 		this.fog = [ 0, 1, 2 ].map( ( k ) => kit.texture( `fog ${ k }`, 'rgba16float', [ 160, 90, 96 ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) );
 		( { maps: this.maps, heights: this.heights } = this.fromAbove( from ) );
 		this.things = things;
@@ -170,15 +172,18 @@ export class OpenWorld {
 
 		}
 		const target = own | TEXTURE.TARGET, drawn = this.drawns.take( width, height, () => ( {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
 			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
 		} ) );
 		return { ...this.whole, ...drawn };
 
 	}
 
-	/** All that was gathered from the last pictures is forgotten. */
-	jump(): void {
+	/** Whether the light round the eye is all there. */
+	get lit(): boolean { return this.around?.ready ?? true; }
+
+	/** All that was gathered from the last pictures is forgotten; `light`: and the light round the eye, as when the eye leaps. */
+	jump( light = true ): void {
 
 		this.last = null;
 		this.upscaled.jump();
@@ -186,7 +191,7 @@ export class OpenWorld {
 		this.tiles.jump();
 		this.things.jump();
 		this.sky.jump();
-		this.around?.jump();
+		if ( light ) this.around?.jump();
 
 	}
 
@@ -307,12 +312,12 @@ export class OpenWorld {
 		kit.submit( 'light', ( encoder ) => passes( encoder, 'light', ( within, run ) => {
 
 			const aloft = [ ALOFT, frame, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
-			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds }, 40, 23, 24, 'fill', RIMS );
+			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds, airs: this.around?.airs ?? this.none }, 40, 23, 24, 'fill', RIMS );
 			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ] }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows }, ...half );
 			this.hollowed = hollows;
 			run( 'light', [ ...aloft, kinds, seas, WGSL.spread, light ], { ...water.lies, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', RIMS );
-			run( 'water', [ ...aloft, kinds, wet ], { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
+			run( 'water', [ ...aloft, kinds, wet ], { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			run( 'heaven', [ ...aloft, heaven ], { fronts: t.front, before: t.wetted, after: t.lit, ...beyond }, ...whole, 1, 'main', RIMS );
 			within( 'level', ( pass ) => sky.level( pass ) );

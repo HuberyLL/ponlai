@@ -4,8 +4,8 @@
 //
 // This says to that light what stands there: things as they rest, the ground as it is drawn, what the clouds hold back, and how
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
-import { PLACE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
-import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Panorama, type Piece, type Plane, type Reader, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Panorama, type Piece, type Plane, type Reader, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -16,6 +16,7 @@ import { shows, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import waters from '../water/kinds.wgsl?raw';
 import above from './above.wgsl?raw';
+import beams from './beams.wgsl?raw';
 import breeze from './breeze.wgsl?raw';
 import faces from './faces.wgsl?raw';
 import landmap from './landmap.wgsl?raw';
@@ -25,13 +26,15 @@ import veil from './veil.wgsl?raw';
 /** What the light knows of the things' surfaces ( tools/world/strew.mjs ): points strewn over them, which of them are whose, and what each material is on the whole. */
 export interface Told {
 	points: ArrayBuffer;
+	/** what the ground throws back, seen from above ( tools/world/soil.mjs ): sRGB in four bytes a place, `side` places each way, and behind them half as many and so on down to one */
+	soil: { colours: ArrayBuffer; side: number; half: number; levels: number };
 	sets: readonly { thing: number; material: number; firstPoint: number; points: number; finest: number; /** round what they lie, in the thing's own room */ ball: readonly [ number, number, number, number ] }[];
 	kinds: readonly Which[ number ][];
 	materials: readonly { front: Vec; gloss: number; through: Vec; matt: number; shine: number; kind: number; waxy: number; sheen: number }[];
 }
 interface Found { instances: GpuBuffer; strewn: Strewn[] }
 /** What of a picture this reads ( faces.wgsl, shown.wgsl ), and where it leaves the light of each pixel. */
-export interface Pictured { readonly width: number; readonly height: number; depth: GpuTexture; front: GpuTexture; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; /** ( sunken.wgsl ) */ sunken: GpuTexture; near: GpuBuffer }
+export interface Pictured { readonly width: number; readonly height: number; depth: GpuTexture; front: GpuTexture; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; /** ( sunken.wgsl ) */ sunken: GpuTexture; near: GpuBuffer; /** how much of the lamp's light gets to the water's face ( beams.wgsl ) */ watered: GpuTexture }
 
 /** the numbers of a thing's place, three rows of four */
 const ROWS = 12;
@@ -45,8 +48,10 @@ const VEIL = 1024, VEILS = 128;
 const PIECES = 12, COMES = 12;
 /** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
 const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
-/** what the ground throws back, on the whole */
-const SOIL: Vec = [ 0.13, 0.12, 0.075 ];
+/** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
+const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
+/** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
+const GIVES = [ 280, 390 ] as const;
 
 const READER: Reader = { faces, shown: waters + shown };
 
@@ -57,14 +62,18 @@ export class Around implements Stuff<Found>, Stands {
 	readonly materials: GpuBuffer;
 	readonly kinds: GpuBuffer;
 	readonly points: GpuBuffer;
-	readonly soil = SOIL;
+	readonly soil: SoilMap;
 	readonly floor: readonly [ number, number ];
 	readonly bounds: { lo: Vec; hi: Vec };
 	readonly sway: Sway;
 	readonly veil: Veil;
 	readonly detail: Detail;
 	readonly fine: ByDetail;
+	/** how much of the lamp's light gets to the fog's near cells ( beams.wgsl ) */
+	readonly airs: GpuTexture;
 	private readonly light: Light;
+	private readonly asks: GpuBuffer;
+	private readonly gives: GpuBuffer;
 	/** which points each thing has */
 	private readonly sets: Told[ 'sets' ][];
 	private readonly eye: GpuBuffer;
@@ -110,6 +119,18 @@ export class Around implements Stuff<Found>, Stands {
 		this.kinds = kit.filled( 'light, kinds', Uint32Array.from( told.materials, ( m ) => m.kind ) );
 		this.whats = kit.uniform( 'light, whats', whats );
 		this.points = kit.filled( 'light, points', new Float32Array( told.points ) );
+		const { colours, side, levels } = told.soil, map = kit.texture( 'light, soil', 'rgba8unorm-srgb', [ side, side ], TEXTURE.SAMPLED | TEXTURE.COPY_DST, '2d', levels );
+		for ( let level = 0, at = 0; level < levels; level ++ ) {
+
+			const wide = side >> level;
+			kit.device.queue.writeTexture( { texture: map, mipLevel: level }, new Uint8Array( colours, at, wide * wide * 4 ), { bytesPerRow: wide * 4 }, [ wide, wide ] );
+			at += wide * wide * 4;
+
+		}
+		this.soil = { map, half: told.soil.half };
+		this.airs = kit.texture( 'light, airs', 'rgba16float', [ ...FOG, FOGS ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
+		this.asks = kit.uniform( 'light, asks', new Float32Array( 4 ) );
+		this.gives = kit.uniform( 'light, gives', new Float32Array( 4 ) );
 		this.sets = told.kinds.map( ( _, thing ) => told.sets.filter( ( s ) => s.thing === thing ) );
 		this.here = told.kinds.map( () => [] );
 		this.which = told.kinds;
@@ -155,6 +176,9 @@ export class Around implements Stuff<Found>, Stands {
 		return middleOf( [ ...eye ], eye.map( ( e, k ) => e + toward[ k ] * off ) as unknown as Vec, ( x, z ) => this.groundAt( x, z ) );
 
 	}
+
+	/** Whether it is all there and shown: until then a tool goes on. */
+	get ready(): boolean { return this.comes === 1; }
 
 	/** Goes on with the eye and the sky by one picture: draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
 	go( view: View, sky: Sky, sea: number ): void {
@@ -212,11 +236,16 @@ export class Around implements Stuff<Found>, Stands {
 	/** Lights what a picture shows near by, into its `near`. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
 	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number ): number {
 
-		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, near } = seen;
+		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, near, watered } = seen;
 		if ( comes === 0 ) return 0;
 		eyes.set( view.clip, 0 );
 		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, 0 ], 16 );
 		kit.device.queue.writeBuffer( eye, 0, eyes );
+		const asked = { eye, asks: this.asks, gives: this.gives };
+		kit.device.queue.writeBuffer( this.asks, 0, Float32Array.of( turn, FOG_FINE, FOG_FAR, 0.05 ) );
+		kit.device.queue.writeBuffer( this.gives, 0, Float32Array.of( ...GIVES, comes, this.heard ? this.heard.lamp.reduce( ( a, b ) => a + b ) / Math.PI : 0 ) );
+		light.asking( 'beams in the air', beams, 'air', { ...asked, airs: this.airs }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
+		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		light.shade( { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER }, near, { first: true, turn } );
 		return comes;
 

@@ -19,4 +19,4 @@ export type { Casters, FineMap, Plane, Sway, Veil, Which } from './Maps.ts';
 export { Rain } from './Rain.ts';
 export type { Panorama } from './Sky.ts';
 export { Specks } from './Specks.ts';
-export type { Mist, Strewn, Stuff } from './Volume.ts';
+export type { Mist, SoilMap, Strewn, Stuff } from './Volume.ts';

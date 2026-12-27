@@ -43,7 +43,7 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 	let far = distance( p, frame.eye.xyz );
 	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
 	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
-	let close = select( 0.0, nearer.x * smoothstep( GIVES.y, GIVES.x, far ), by_near.w > 0 );
+	let close = select( 0.0, nearer.x * ( 1 - smoothstep( GIVES.x, GIVES.y, far ) ), by_near.w > 0 );
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
 	c = mix( c, by_near.rgb, close );

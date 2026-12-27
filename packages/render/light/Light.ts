@@ -497,6 +497,14 @@ export class Light {
 
 	}
 
+	/** Runs a step of the scene's own that asks what comes from the sun or the moon to where (sun.wgsl). It binds in group 0, from 24 on. */
+	asking( label: string, code: string, entry: string, bindings: Bindings, ...groups: [ number, number, number? ] ): void {
+
+		const { kit, beams, volume, sway } = this;
+		kit.computing( label, ( pass ) => kit.compute( label, [ common, volumeCode, levelsCode, mistCode, sway.code, beams.code, code ], entry ).run( pass, { ...beams.bindings, ...volume.bindings, ...sway.bindings, ...bindings }, ...groups ) );
+
+	}
+
 	/** Lights small things in the air, as `seen` sees them in one frame, by all that lights the mist. */
 	air( specks: Specks, seen: Pick<Seen, 'eye'>, turn: number ): void {
 
