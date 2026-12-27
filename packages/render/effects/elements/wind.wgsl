@@ -71,7 +71,9 @@
 		film.low = b.low;
 		film.lies = b.lies;
 		film.even = select( select( 0.0, 0.35, main ), 1.0, air );
-		film.stout = select( 1.0, 2.0, main );
+		film.stout = select( 1.0, 2.2, main );
+		film.main_ = select( 0.0, 1.0, main );
+		film.strand = select( 0.0, 2 * f32( k ) / max( b.mains - 1, 1 ) - 1, b.mains > 1 );
 		film.tall = b.tall;
 		// (what has rolled up beside an open shape is left behind where it was, as that goes on)
 		let left = rolls && ! goes && f.round == 0 && b.tips == 0 && film.orbits == 0;
@@ -197,7 +199,12 @@
 		// (a few are thick and many hardly there)
 		let lot = chances( who, 41 ).x;
 		film.much = b.thick * there * select( mix( 0.15, 1, lot * lot * lot ) * select( select( 1.0, 0.5, thread ), 2.0, rolls ), mix( 0.06, 0.14, lot ), air );
-		if ( main ) { film.much = 1.5 * b.thick * muchAt( f, since ).x; }
+		if ( main ) {
+
+			film.lift = 0;
+			film.much = 2 * b.thick * muchAt( f, since ).x;
+
+		}
 		if ( goes ) { film.much *= smoothstep( 0.0, 0.08, part ) * smoothstep( 1.0, 0.1, part ); }
 		else { film.much *= smoothstep( 0.0, 0.25, part ) * smoothstep( 1.0, 0.55, part ) * select( 1, smoothstep( 0.1, 0.8, muchAt( f, since ).x ), since > f.holds ) * smoothstep( 0.0, 0.2, since ); }
 		films[ id.x ] = film;
@@ -239,6 +246,24 @@
 		// (an open shape is thin where it begins, and its lines do not all end at one place)
 		let went = wentOf( film, along ) + select( 0.3, 0.12, film.edge > 0 ) * more.z * more.z;
 		much *= smoothstep( - 0.05, select( 0.4, 0.2, film.edge > 0 ), went - 0.3 * more.x * more.x ) * smoothstep( 1.04, 0.85, went - film.past );
+		// (and what of a path is not gone yet lies all at its first place: a line comes in from there bit by bit)
+		if ( film.orbits == 0 ) {
+
+			let before = mix( 0.4, 2.4, more.y ) * f.size;
+			let run = film.ahead + along;
+			let here = spotOf( f, film.line_, film.begins, run, film.copy, film.stands ).at;
+			much *= smoothstep( 0.05, 0.75, distance( here, spotOf( f, film.line_, film.begins, run - before, film.copy, film.stands ).at ) / before );
+
+		}
+		if ( film.main_ > 0 ) {
+
+			// Of a main strand one stretch at a time is bright, and that runs on ahead: its head is short and its tail long.
+			let length_ = 1.6;
+			let head_ = length_ * fract( 1.3 * film.beats / film.whole / length_ + 0.31 * film.strand + 0.45 ) - 0.1;
+			let after = head_ - wentOf( film, along ) + 0.12 * ( more.y - 0.5 );
+			much *= pow( swellOf( film, along ), 0.7 ) * ( 0.12 + smoothstep( - 0.1, 0.03, after ) * exp( - 3.2 * max( after, 0 ) ) );
+
+		}
 		// (nor does it hide a face)
 		if ( film.orbits > 0 ) { much *= mix( 1, 0.12, smoothstep( 0.68, 0.92, went ) ) * ( 1 - film.even * smoothstep( 0.4, 0.62, went ) ); }
 

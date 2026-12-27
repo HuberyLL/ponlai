@@ -28,7 +28,7 @@ struct Blowing {
 	trails: f32,      // how far the tail of a film has come off the shape, over how long the film is
 	glows: f32,       // how brightly it shines by itself
 	streams: f32,     // how many main streams most films keep to; 0: they are all over it
-	mains: f32,       // how many go all along the shape, one in the middle of each stream, broader in line and brighter than the others
+	mains: f32,       // how many go all along the shape, side by side, broader in line and brighter than the others
 	airs: f32,        // what part of the films are the body of air between the others: broad, even and faint
 	lies: f32,        // more than 0: what goes round a ball goes round upright, as wide as that is, and so far below its middle, metres
 	tips: f32,        // 1: what rolls up does so at the ends of an open shape
@@ -76,6 +76,8 @@ struct Film {
 	frays: f32,       // how much broader it is where an open shape begins: there it goes apart
 	glows: f32,       // how brightly it shines by itself
 	stout: f32,       // how broad its lines are, over how broad they are in the others
+	main_: f32,       // 1: it is one of the few that go all along the shape, and which of them, from - 1 on one side to 1 on the other
+	strand: f32,
 }
 
 /** Lines of a film from edge to edge, places along each, and places where it is asked how much light falls on it. */
@@ -137,6 +139,29 @@ const OPENS = 0.17;
 
 /** A place on the way of a film, so many metres from where that began: along a line of its shape; or round what it goes round. */
 fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
+
+	if ( film.main_ > 0 ) {
+
+		// Down the middle of what the lines go round, side by side: they draw apart a little where it bends, and close again.
+		let across = ( film.line_ + f.lines / 2 ) % f.lines;
+		var at = vec3f( 0 );
+		var ways: array<vec3f, 3>;
+		for ( var i = 0; i < 3; i ++ ) {
+
+			let by = run + f32( i - 1 ) * 0.3 * f.size;
+			let a = spotOf( f, film.line_, film.begins, by, film.copy, film.stands );
+			let b = spotOf( f, across, film.begins, by, film.copy, film.stands );
+			at += select( 0.25, 0.5, i == 1 ) * 0.5 * ( a.at + b.at );
+			ways[ i ] = normalize( a.along + b.along + vec3f( 0, 1e-5, 0 ) );
+
+		}
+		let way = normalize( ways[ 0 ] + 2 * ways[ 1 ] + ways[ 2 ] );
+		let bends = min( length( ways[ 2 ] - ways[ 0 ] ) / 0.6, 1.5 );
+		let side = normalize( cross( way, select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( way.y ) > 0.95 ) ) );
+		let out = normalize( side + 0.8 * cross( side, way ) );
+		return Spot( at + out * ( film.strand * f.size * ( 0.06 + 0.12 * bends ) ), out, way, vec3f( 0 ) );
+
+	}
 
 	if ( film.orbits == 0 ) {
 
@@ -211,6 +236,9 @@ fn gathered( b: Blowing, lot: vec2f ) -> f32 {
 /** How far along an open shape a place of it is, 0 where that begins to 1. */
 fn wentOf( film: Film, along: f32 ) -> f32 { return film.begins + ( film.ahead + along ) / film.whole; }
 
+/** How much of a main strand there is at a place of it: the most in its middle, and it runs out into a hair at both ends. */
+fn swellOf( film: Film, along: f32 ) -> f32 { return select( 1.0, max( sin( PI * clamp( wentOf( film, along ), 0.0, 1.0 ) ), 0.0 ), film.main_ > 0 ); }
+
 /** Where a place of a film is in the world. */
 fn filmAt( film: Film, e: Power, along: f32, across: f32 ) -> vec3f {
 
@@ -228,7 +256,7 @@ fn filmAt( film: Film, e: Power, along: f32, across: f32 ) -> vec3f {
 	// (what is thrown off is what has been there the longest: its tail)
 	let behind = clamp( 0.5 - 0.5 * along / film.half, 0, 1 );
 	let apart = 1 + film.frays * ( 1 - smoothstep( 0.0, 0.45, wentOf( film, along ) ) );
-	var aside = across * film.broad * drawn * apart;
+	var aside = across * film.broad * drawn * apart * mix( 0.1, 1, swellOf( film, along ) );
 	var stands = film.lift + film.trail * behind * behind;
 	// (from an edge it hangs back: that cuts, and what comes off it is left behind)
 	if ( film.edge > 0 ) {

@@ -9,7 +9,7 @@ struct Leaf { x: vec4f, y: vec4f, z: vec4f, spare: vec4f }       // three rows, 
 @group( 0 ) @binding( 4 ) var<storage, read_write> motes: array<Speck>;
 
 struct Borne { at: vec3f, was: vec3f, age: f32, there: f32 }
-/** Where something light is that goes along with the wind, and where it was so long before. `heavy`: how far it lags behind. */
+/** Where something light is that goes along with the wind, and where it was so long before. `heavy`: how far it lags behind: a leaf goes much more slowly than the air, and is soon left behind by a shape that moves. */
 fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Borne {
 
 	let b = blowings[ i ];
@@ -41,7 +41,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 	film.copy = min( u32( a.x * f32( f.copies ) ), f.copies - 1 );
 	film.line_ = min( u32( gathered( b, a.yx ) * f32( f.lines ) ), f.lines - 1 );
 	film.begins = a.z;
-	let run = e.runs * mix( 0.6, 1.1, c.x ) * ( 1 - 0.4 * heavy );
+	let run = e.runs * mix( 0.6, 1.1, c.x ) * ( 1 - 1.1 * heavy );
 	let wide = b.rolls * mix( 0.3, 1.1, c.y * c.y );
 	let turns = 0.55 * run / b.rolls * mix( 0.4, 1, c.z );
 	var at: array<vec3f, 2>;
@@ -51,7 +51,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		let now_ = since - f32( j ) * before;
 		let free = select( 0, now_ - max( f.until, born ), f.until > 0 && now_ > f.until );
 		let t = age - f32( j ) * before - free;
-		film.stands = f.begins + born + clung( t, e.clings );
+		film.stands = f.begins + born + clung( t, select( e.clings, min( e.clings, 0.3 ), heavy > 0.2 && f.round == 0 ) );
 		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 ) ) );
 		let side = cross( s.along, s.off );
 		let round = 2 * PI * d.x + turns * t;

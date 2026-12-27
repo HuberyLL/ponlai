@@ -24,10 +24,18 @@ fn thickAt( st: vec2f, by: vec2f ) -> f32 { return textureSampleLevel( sends, so
 	let st = ( vec2f( id.xy ) + 0.5 ) * one;
 	// (by each lock, and by all of it as a lens)
 	var slope = vec2f( 0 );
+	var near = vec2f( textureLoad( lies, id.xy, 0 ).x, own.w );
 	for ( var i = 0; i < 2; i ++ ) {
 
 		let far = f32( size.y ) * select( 0.006, 0.02, i == 1 ) * one;
 		slope += select( 1.0, 2.0, i == 1 ) * vec2f( thickAt( st, vec2f( far.x, 0 ) ) - thickAt( st, vec2f( - far.x, 0 ) ), thickAt( st, vec2f( 0, far.y ) ) - thickAt( st, vec2f( 0, - far.y ) ) );
+
+	}
+	// (how far off they are, beside them too)
+	for ( var i = 0; i < 4; i ++ ) {
+
+		let by = ( vec2f( vec2i( i & 1, i >> 1 ) ) * 2 - 1 ) * 0.015 * f32( size.y ) * one;
+		near += vec2f( textureSampleLevel( lies, softly, st + by, 0 ).x, thickAt( st, by ) );
 
 	}
 	if ( own.w <= 1e-5 && dot( slope, slope ) <= 1e-10 ) { return; }
@@ -36,7 +44,7 @@ fn thickAt( st: vec2f, by: vec2f ) -> f32 { return textureSampleLevel( sends, so
 	let toward = vec2f( dot( mist.toward, normalize( eye.right.xyz ) ), - dot( mist.toward, normalize( eye.up.xyz ) ) );
 	let shade = dot( slope, toward ) / ( 0.15 + length( slope ) );
 	let left = exp( - own.w * ( 1 + 0.8 * max( shade, 0 ) ) );
-	let off = textureLoad( lies, id.xy, 0 ).x / max( own.w, 1e-6 );
+	let off = near.x / max( near.y, 1e-6 );
 	var bent = slope * f32( size.y ) * BENDS / ( 0.5 + 2 * length( slope ) );
 	let there = vec2u( clamp( vec2f( id.xy ) + bent, vec2f( 0 ), vec2f( size ) - 1 ) );
 	bent *= smoothstep( 0.4, 4.0, min( shownAt( id.xy ), shownAt( there ) ) - off );
