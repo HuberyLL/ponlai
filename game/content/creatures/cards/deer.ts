@@ -6,17 +6,16 @@ import { TONES } from '../Palette.ts';
 export const DEER: Card = {
 	name: 'deer', tall: 0.98, hooved: true,
 	body: {
-		// ( its body lies between a goat's, a foal's and an okapi's )
-		parts: { body: { goat: 0.4, horse: 0.35, okapi: 0.25 }, head: 'stag', ear: { goat: 0.5, horse: 0.5 }, tail: 'cat' },
-		grow: { head: 0.94, ear: 1.4, tail: 0.32, legs: 1.05, belly: 0.96 },
-		feet: 'goat', neck: 58, nose: 30, eyes: { long: 1.05, open: 1.05 },
+		// ( its body lies between a goat's and a foal's )
+		host: 'goat', pull: { body: [ 'horse', 0.4 ] }, head: 'stag',
+		grow: { head: 0.94, tail: 0.8, legs: 1.05 }, neck: 58, nose: 30,
 		horns: [ { stuff: 'antler', bone: 'head', cell: 2.2, furrow: 0.1, many: 7, beams: [
 			{ path: [ [ 17, 514, 392 ], [ 22, 540, 380 ], [ 40, 598, 346 ], [ 66, 664, 324 ], [ 88, 728, 328 ], [ 94, 786, 348 ] ], r: [ 8.6, 8.4, 7.4, 6.6, 5, 0.9 ] },
 			{ path: [ [ 24, 546, 377 ], [ 28, 566, 402 ], [ 32, 598, 428 ], [ 36, 632, 440 ] ], r: [ 5.6, 5, 3.8, 0.8 ] },
 			{ path: [ [ 58, 646, 328 ], [ 62, 676, 352 ], [ 64, 716, 376 ] ], r: [ 5.2, 4.4, 0.8 ] },
 			{ path: [ [ 84, 716, 326 ], [ 100, 752, 308 ], [ 112, 790, 298 ] ], r: [ 4.4, 3.6, 0.8 ] },
 		] } ],
-		build: { girth: { neck1: 0.94, neck2: 0.88, neck3: 0.86, neck4: 0.9, radius: 0.88, hand: 0.86, tibia: 0.88, foot: 0.86, chest: [ 0.94, 1 ], loin: [ 0.94, 0.96 ] }, lean: { ear: [ 0, 0, - 14 ] } },
+		build: { girth: { radius: 0.92, hand: 0.9, tibia: 0.92, foot: 0.9 } },
 	},
 	coat: { tones: TONES, fur: fur( SHORT, 1.7, { long: { ear: 3, innerRoot: 14, innerEar: 11, innerTip: 5 }, tufts: tassel( 26, 0.1 ) } ), paint: [
 		{ tones: { roe: 0.8, fawn: 0.2 } },

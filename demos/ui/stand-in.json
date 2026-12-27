@@ -1,0 +1,64 @@
+{
+	"items": {
+		"sword": { "name": "铁剑", "picture": "sword", "kind": "武器", "weight": 3.2, "worth": 46, "about": "刃口有几处缺口，还能用。", "gives": { "harm": 34 } },
+		"spear": { "name": "长矛", "picture": "spear", "kind": "武器", "weight": 2.8, "worth": 30, "about": "够得远，出手慢。", "gives": { "harm": 41 } },
+		"bow": { "name": "木弓", "picture": "bow", "kind": "远程", "weight": 1.6, "worth": 24, "about": "下雨天射程会变短。", "gives": { "harm": 12 } },
+		"hat": { "name": "竹帽", "picture": "hat", "kind": "帽子", "weight": 0.6, "worth": 8, "about": "能挡雨，也能遮太阳。", "gives": { "guard": 5 } },
+		"robe": { "name": "布衣", "picture": "robe", "kind": "衣服", "weight": 1.8, "worth": 18, "about": "夜里比较保暖。", "gives": { "guard": 14 } },
+		"jade": { "name": "玉佩", "picture": "jade", "kind": "饰品", "weight": 0.2, "worth": 38, "about": "戴上以后，体力恢复得更快。", "gives": { "guard": 3 } },
+		"axe": { "name": "石斧", "picture": "axe", "kind": "工具", "weight": 2.4, "worth": 12, "about": "砍树用。拿来打架也行。", "gives": { "harm": 6 } },
+		"pick": { "name": "石镐", "picture": "pick", "kind": "工具", "weight": 2.9, "worth": 12, "about": "敲石头用。", "gives": { "harm": 6 } },
+		"potion": { "name": "药水", "picture": "gourd", "kind": "药品", "weight": 0.4, "worth": 12, "about": "喝下后恢复 30 点生命。", "gives": { "health": 30 } },
+		"fish": { "name": "烤鱼", "picture": "fish", "kind": "食物", "weight": 0.4, "worth": 4, "about": "趁热吃最好。", "gives": { "food": 26, "health": 5 } },
+		"mushroom": { "name": "蘑菇", "picture": "mushroom", "kind": "食物", "weight": 0.1, "worth": 2, "about": "生吃会掉一点生命，烤熟再吃。", "gives": { "food": 9, "health": -8 } },
+		"coconut": { "name": "椰子", "picture": "coconut", "kind": "食物", "weight": 1.1, "worth": 3, "about": "又能吃又能喝。", "gives": { "food": 14 } },
+		"wood": { "name": "木头", "picture": "log", "kind": "材料", "weight": 0.8, "worth": 1, "about": "盖房子、生火都要用。" },
+		"stone": { "name": "石头", "picture": "stone", "kind": "材料", "weight": 1.2, "worth": 1, "about": "河边和山脚下最多。" },
+		"bamboo": { "name": "竹子", "picture": "bamboo", "kind": "材料", "weight": 0.5, "worth": 1, "about": "比木头轻，长得也快。" },
+		"rope": { "name": "绳子", "picture": "rope", "kind": "材料", "weight": 0.3, "worth": 2, "about": "绑东西、做弓弦都用得上。" },
+		"feather": { "name": "羽毛", "picture": "feather", "kind": "材料", "weight": 0, "worth": 1, "about": "做箭用。" },
+		"lantern": { "name": "灯笼", "picture": "lantern", "kind": "杂物", "weight": 0.7, "worth": 15, "about": "点亮后能照亮周围 12 米。" }
+	},
+	"worn": { "weapon": [ "武器", "武器" ], "bow": [ "远程", "远程" ], "tool": [ "工具", "工具" ], "head": [ "头部", "帽子" ], "body": [ "身体", "衣服" ], "neck": [ "饰品", "饰品" ] },
+	"only": "这里只能放",
+	"full": "放不下了",
+	"mineOnly": "只能放你自己的东西",
+	"theirsOnly": "这是对方的东西",
+	"sites": [
+		{ "id": "camp", "name": "营地", "picture": "campfire", "kind": "休息点", "about": "可以过夜，也可以存放东西。", "at": [ 4350, 4700 ] },
+		{ "id": "village", "name": "河口村", "picture": "hut", "kind": "村子", "about": "十几户人家，靠打鱼过日子。", "at": [ 3980, 4960 ] },
+		{ "id": "pier", "name": "码头", "picture": "boat", "kind": "渡口", "about": "天亮后有船去南边的小岛。", "at": [ 5230, 5480 ] },
+		{ "id": "mine", "name": "采石场", "picture": "pick", "kind": "资源点", "about": "石头多，也有铁矿。", "at": [ 2680, 2590 ] },
+		{ "id": "den", "name": "狮子的巢穴", "picture": "danger", "kind": "危险区域", "about": "建议先准备好药水再来。", "at": [ 3120, 4090 ] },
+		{ "id": "ridge", "name": "北山口", "picture": "peak", "kind": "地点", "about": "从这里可以翻到山的北面。", "at": [ 4560, 2230 ] },
+		{ "id": "wood", "name": "老林子", "picture": "tree", "kind": "资源点", "about": "木头和蘑菇都很多。", "at": [ 4460, 4180 ] },
+		{ "id": "cape", "name": "东岬角", "picture": "peak", "kind": "地点", "about": "全岛最早看到日出的地方。", "at": [ 7880, 3420 ] },
+		{ "id": "isle", "name": "南边的小岛", "picture": "tree", "kind": "地点", "about": "没人住。听说有很多椰子。", "at": [ 5290, 7060 ] }
+	],
+	"foe": "巨狮",
+	"near": { "tree": "树", "chop": "砍树", "talk": "说话", "person": "阿沅", "pick": "捡起来" },
+	"talk": {
+		"by": "阿沅",
+		"start": "你来得正好。昨天夜里，有东西跑进村子，把鱼干全叼走了。",
+		"offers": [
+			{ "id": "what", "says": "是什么东西？", "answer": "脚印比我的手还大。我猜是林子里那头狮子。" },
+			{ "id": "help", "says": "我去看看。", "note": "接受任务", "answer": "它的窝在西边，我给你标在地图上了。多带点药水。" },
+			{ "id": "trade", "says": "看看你有什么东西。", "note": "交易" },
+			{ "id": "gift", "says": "把玉佩送给她。", "barred": "你没有玉佩" }
+		],
+		"free": [ "这个我也说不准，你可以去问问码头的老人。", "嗯，我记住了。", "你说的对，天黑以前先把门修好。" ]
+	},
+	"trade": { "by": "阿沅", "start": "随便看，看中什么就拿东西来换。", "none": "你想换什么？", "far": "差得有点多，再加点吧。", "near": "就差一点了。", "good": "可以，成交。", "much": "你给多了，我可不退啊。", "done": "还要换别的吗？", "barredNone": "还没选东西", "barredLess": "给得不够" },
+	"build": {
+		"kinds": { "wall": "墙壁", "floor": "地板", "roof": "屋顶", "home": "家具" },
+		"parts": {
+			"wall": [ [ "stoneWall", "石墙", "wall", { "stone": 6 } ], [ "woodWall", "木墙", "palisade", { "wood": 4 } ], [ "door", "木门", "door", { "wood": 3, "rope": 1 } ], [ "fence", "篱笆", "fence", { "bamboo": 3 } ] ],
+			"floor": [ [ "woodFloor", "木地板", "floor", { "wood": 3 } ], [ "stairs", "楼梯", "stairs", { "wood": 4 } ], [ "post", "柱子", "post", { "wood": 2 } ] ],
+			"roof": [ [ "thatch", "草屋顶", "roof", { "bamboo": 4, "rope": 2 } ] ],
+			"home": [ [ "bed", "床", "bed", { "wood": 5, "rope": 2 } ], [ "chest", "箱子", "chest", { "wood": 4 } ], [ "campfire", "篝火", "campfire", { "wood": 2, "stone": 4 } ], [ "well", "水井", "well", { "stone": 12, "rope": 1 } ] ]
+		},
+		"short": "材料不够", "steep": "地面太陡"
+	},
+	"lost": "你失去了一些体力",
+	"done": "已放置"
+}

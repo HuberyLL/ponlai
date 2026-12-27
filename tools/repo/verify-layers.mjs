@@ -8,14 +8,14 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with motion, camera, ui and terrain beside it; figure and world beside
+// The layers, lowest first: render with motion, camera, ui, terrain and state beside it; figure and world beside
 // each other; the game's content and npc; and app, the pages. A file's folder is its place
 // (`packages/<name>/`, `game/<name>/`, `demos/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
 // layer defines an interface and the higher one fills it.
 //
 // Each package offers entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
-// only, by side. One that no other package imports (terrain, content, npc) offers none:
+// only, by side. One that no other package imports (terrain, state, content, npc) offers none:
 // - main: for the app.
 // - headless: for the code that loads without three.js, in a worker and in node. A package
 //   that is headless throughout (motion) offers this one alone.
@@ -37,7 +37,7 @@
 // them out, so they keep chunks of their own.
 //
 // Guarantees, each a failure (exit 1) when broken:
-// - Every code file under `packages/`, `game/content/` and `game/npc/` (.ts, .mts, .js, .mjs) is in
+// - Every code file under `packages/`, `game/content/`, `game/npc/` and `game/interface/` (.ts, .mts, .js, .mjs) is in
 //   the folder of one of the packages: a new file is placed in a layer by the folder it is added to.
 // - No import goes up a layer, or to the package beside its own, except the pairs of files in
 //   KNOWN, which are printed but pass. KNOWN only shrinks: a pair in it that no longer imports
@@ -102,10 +102,10 @@ import ts from 'typescript';
 import { ROOT } from '../kit/root.mjs';
 
 const SRC = ROOT;
-const CODE_ROOTS = [ 'packages', 'game/content', 'game/npc', 'demos' ];
+const CODE_ROOTS = [ 'packages', 'game/content', 'game/npc', 'game/interface', 'demos' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, figure: 1, world: 1, content: 2, npc: 2, app: 3 };
+const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, state: 0, figure: 1, world: 1, content: 2, npc: 2, interface: 2, app: 3 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 
@@ -448,7 +448,7 @@ const failures = [];
 const layers = JSON.parse( readFileSync( TABLE, 'utf8' ) );
 const files = CODE_ROOTS.flatMap( ( root ) => walk( path.join( SRC, root ) ) ).sort();
 const table = Object.fromEntries( files.map( ( f ) => [ f, f.startsWith( 'demos/' ) ? 'app' : f.split( '/' )[ 1 ] ] ) );
-for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'demos/' ) ) failures.push( `${ f }: not in the folder of a package (${ PACKAGES.map( ( l ) => `${ l === 'content' || l === 'npc' ? 'game' : 'packages' }/${ l }/` ).join( ', ' ) })` );
+for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'demos/' ) ) failures.push( `${ f }: not in the folder of a package (${ PACKAGES.map( ( l ) => `${ RANK[ l ] === 2 ? 'game' : 'packages' }/${ l }/` ).join( ', ' ) })` );
 
 const upward = new Map();
 let edges = 0;

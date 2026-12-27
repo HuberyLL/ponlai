@@ -35,7 +35,9 @@ const AT_ONCE = 1200;
 export const SUNS = 2048;
 const SLOPE = 1.5;
 /** how much room there is for what is picked for the eye, and for the sun's squares */
-const EYE = { queue: 3e6, picks: 6e5, places: 1.6e6, late: 6e5 }, SUN = { queue: 3e6, picks: 6e5, places: 1.6e6 };
+const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 }, SUN = { queue: 6e6, picks: 6e6, places: 2.4e6 };
+/** in how many pictures what is fetched on the way grows to its size */
+const GROWS = 90;
 
 /** One of the large ones, for whoever draws it from afar. */
 export interface Stands { thing: number; at: Vec; size: number; turn: number; /** metres */ wide: number }
@@ -43,7 +45,7 @@ export interface Stands { thing: number; at: Vec; size: number; turn: number; /*
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
 interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
-interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean }
+interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number }
 
 /** What lies in which cell, for whoever asks what may reach to a place. */
 class Lying<T> {
@@ -144,7 +146,7 @@ export class Things {
 		this.suns = new Picks( kit, 'suns', SUN );
 		for ( let k = 0; k < list.length; k += ENTRY ) {
 
-			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false };
+			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false, grown: 0 };
 			this.cells[ list[ k + 2 ] ].push( cell );
 			this.byCell.put( cell.i, cell.j, cell );
 
@@ -221,22 +223,29 @@ export class Things {
 	}
 
 	private waits = 0;
+	/** the eye has leapt, and what is there is still being fetched */
+	private fresh = true;
+	private readonly growing = new Set<Cell>();
 	private readonly arrived: { cell: Cell; bytes: ArrayBuffer }[] = [];
 
 	/** Finds what stands near enough to be drawn whole, and fetches what it does not know yet. */
 	gather( eye: Vec, focal: number ): void {
 
 		const { half, from } = this;
-		let fresh = ! from || from.focal !== focal || Math.hypot( from.eye[ 0 ] - eye[ 0 ], from.eye[ 1 ] - eye[ 1 ], from.eye[ 2 ] - eye[ 2 ] ) > 0.05;
+		let fresh = ! from || from.focal !== focal || Math.hypot( from.eye[ 0 ] - eye[ 0 ], from.eye[ 1 ] - eye[ 1 ], from.eye[ 2 ] - eye[ 2 ] ) > 0.002;
 		// ( so many of them in one picture and no more, that none takes longer than the others )
 		for ( let many = 0; this.arrived.length && many < AT_ONCE; ) {
 
 			const { cell, bytes } = this.arrived.shift()!;
 			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ) );
+			// ( where the eye has only just come to nobody has seen it bare )
+			cell.grown = this.fresh ? 1 : 0;
+			if ( ! this.fresh ) this.growing.add( cell );
 			many += cell.count;
 			fresh = true;
 
 		}
+		for ( const cell of this.growing ) { cell.grown = Math.min( 1, cell.grown + 1 / GROWS ); fresh = true; if ( cell.grown === 1 ) this.growing.delete( cell ); }
 		const off = ( { i, j }: { i: number; j: number } ): number => { const x = i * CELL - half, z = j * CELL - half; return Math.hypot( Math.max( x - eye[ 0 ], 0, eye[ 0 ] - x - CELL ), Math.max( z - eye[ 2 ], 0, eye[ 2 ] - z - CELL ) ); };
 		if ( fresh ) {
 
@@ -250,7 +259,7 @@ export class Things {
 
 			const d = off( cell ), far = FETCHED[ crowd ];
 			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
-			if ( cell.held ) { if ( fresh && d < far ) this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false ); continue; }
+			if ( cell.held ) { if ( fresh && d < far ) this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false, cell.grown ); continue; }
 			if ( cell.asked ) continue;
 			if ( this.busy >= 12 ) { this.waits ++; continue; }
 			cell.asked = true;
@@ -258,11 +267,12 @@ export class Things {
 			void this.read( cell.first * ONE * 4, cell.count * ONE * 4 ).then( ( bytes ) => { this.arrived.push( { cell, bytes } ); }, () => { cell.asked = false; } ).finally( () => this.busy -- );
 
 		}
+		if ( ! this.missing ) this.fresh = false;
 
 	}
 
-	/** Adds to `near` those of a lot that are within their reach: `per` metres for each metre they are wide, at least and at most so much. `d`: how far off the lot begins. */
-	private take( lot: Lot, d: number, eye: Vec, per: number, least: number, most: number, pictured: boolean ): void {
+	/** Adds to `near` those of a lot that are within their reach: `per` metres for each metre they are wide, at least and at most so much. `d`: how far off the lot begins; `grown`: to how much of their size they have grown. */
+	private take( lot: Lot, d: number, eye: Vec, per: number, least: number, most: number, pictured: boolean, grown = 1 ): void {
 
 		if ( d >= Math.min( most, Math.max( least, lot.widest * per ) ) ) return;
 		const { near } = this, need = ( near.count + lot.count ) * PLACE;
@@ -279,7 +289,7 @@ export class Things {
 
 			const p = k * PLACE, reach = Math.min( most, Math.max( least, wides[ k ] * per ) ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], far = Math.sqrt( x * x + y * y + z * z );
 			if ( far >= reach ) continue;
-			const o = near.count * PLACE, gone = Math.max( 0, ( far / reach - BEGINS ) / ( 1 - BEGINS ) ), size = pictured ? 1 : 1 - gone;
+			const o = near.count * PLACE, gone = Math.max( 0, ( far / reach - BEGINS ) / ( 1 - BEGINS ) ), size = pictured ? 1 : ( 1 - gone ) * grown;
 			for ( let i = 0; i < 12; i ++ ) to[ o + i ] = i % 4 === 3 ? from[ p + i ] : from[ p + i ] * size;
 			words[ o + 12 ] = read[ p + 12 ];
 			to[ o + 13 ] = from[ p + 13 ];
@@ -396,6 +406,7 @@ export class Things {
 
 		this.hiding = null;
 		this.from = null;
+		this.fresh = true;
 
 	}
 

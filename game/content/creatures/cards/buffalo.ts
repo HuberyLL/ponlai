@@ -6,13 +6,12 @@ import { TONES } from '../Palette.ts';
 export const BUFFALO: Card = {
 	name: 'buffalo', tall: 1.55, hooved: true,
 	body: {
-		parts: { body: 'bull', legs: { bull: 0.8, goat: 0.2 }, tail: 'cat' },
-		grow: { head: 1.06, ear: 1.12, tail: 0.62, legs: 0.96 },
-		feet: 'goat', paws: 1.15, neck: 12, nose: 36, eyes: { long: 1.05, open: 1.05 },
+		host: 'bull',
+		grow: { head: 1.06, ear: 1.12 }, neck: 12, nose: 36, eyes: { long: 1.1, open: 1.5 },
 		horns: [ { stuff: 'horn', bone: 'head', cell: 2.6, furrow: 0.1, many: 5, long: 3, beams: [
 			{ path: [ [ 20, 532, 370 ], [ 46, 536, 364 ], [ 82, 528, 342 ], [ 110, 515, 304 ], [ 123, 505, 256 ], [ 119, 502, 212 ], [ 104, 508, 180 ] ], r: [ 15, 15, 13.8, 11.8, 8.8, 5, 1.2 ], flat: 0.66 },
 		] } ],
-		build: { girth: { tail1: 0.8, tail2: 0.7, tail3: 0.65, tail4: 0.6, tail5: 0.6, tail6: 0.6, tail7: 0.6, tail8: 0.6, neck1: [ 1, 0.92 ], neck2: [ 1, 0.9 ] }, lean: { ear: [ 0, 0, - 16 ] } },
+		build: { girth: { neck1: [ 1, 0.92 ], neck2: [ 1, 0.9 ] }, lean: { ear: [ 0, 0, - 16 ] } },
 	},
 	// ( thin hair that lets the slate of its hide through; white stockings and a white bar across the throat )
 	coat: { tones: TONES, fur: fur( SHORT, 2, { tufts: [ ...tassel( 52, 0.74 ), ...beard( 16, 26 ) ], long: { innerRoot: 16, innerEar: 12, ear: 6, crown: 10, brow: 6 } } ), paint: [

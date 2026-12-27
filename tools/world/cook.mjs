@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Cooks a world: grows all of a recipe's ground and cuts it into tiles of every fineness, for a page to load as one walks.
 //
-//   node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1]
+//   node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder]
 //
 // Writes artifacts/world/<recipe>/: world.json, tiles.bin with tiles.list ( packages/world/land/format.ts ),
 // maps.bin ( what is told of every 4 m of it ) and rivers.bin. Needs no graphics card.
@@ -26,56 +26,58 @@ const JOB = 4;
 const FAR = [ 0, 0.24, 0.07 ];
 /** below the sea by more than this the ground is not cut finer than 4, 2, 1 m, metres */
 const DEEP = [ 60, 25, 9 ];
-/** over how many of its steps a tile passes into a coarser one beside it */
-const BLEND = 8;
+/** beside a coarser tile a tile's first so many steps are the coarser one's, and over so many more it passes into its own */
+const SAME = 2, BLEND = 8;
 /** how far a river's bed shapes the ground beside it, metres */
 const REACH = 30;
 
 const clamp = ( v, a, b ) => Math.max( a, Math.min( b, v ) );
 const byte = ( v ) => Math.round( 255 * clamp( v, 0, 1 ) );
 
-/** A tile's mesh as it is written: only the vertices its quads use, and a hem round its edge. */
-function pack( mesh, level, i, j, half, tell ) {
+/** A tile as it is written: its mesh's corners as `ends` gives them, each with the coarser ground's that it goes over into, only those its quads use, the quads quarter by quarter, and a hem round its edge. */
+function pack( { pos, idx, cells }, level, i, j, half, ends ) {
 
-	const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half, { pos, nor, idx } = mesh;
-	const to = new Int32Array( pos.length / 3 ).fill( - 1 ), from = [], quads = [], edges = new Map();
+	const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half;
+	const to = new Int32Array( pos.length / 3 ).fill( - 1 ), from = [], quarters = [ [], [], [], [] ], edges = new Map();
 	const use = ( k ) => to[ k ] < 0 ? ( from.push( k ), to[ k ] = from.length - 1 ) : to[ k ];
 	for ( let q = 0; q < idx.length; q += 6 ) {
 
 		// ( a, b, c, a, c, e ) or ( a, c, b, a, e, c )
 		const turned = idx[ q + 1 ] === idx[ q + 5 ], ring = turned ? [ idx[ q ], idx[ q + 4 ], idx[ q + 1 ], idx[ q + 2 ] ] : [ idx[ q ], idx[ q + 1 ], idx[ q + 2 ], idx[ q + 5 ] ], c = ring.map( use );
-		quads.push( ...c );
+		// ( it lies round a corner of the grid: that of the last of its cells )
+		const at = ( k ) => Math.max( ...ring.map( ( r ) => cells[ r * 3 + k ] ) ) >= STEPS / 2 ? 1 : 0;
+		quarters[ at( 0 ) + 2 * at( 2 ) ].push( ...c );
 		for ( let e = 0; e < 4; e ++ ) {
 
 			const a = c[ e ], b = c[ ( e + 1 ) % 4 ], back = b * 65536 + a;
-			if ( edges.has( back ) ) edges.delete( back ); else edges.set( a * 65536 + b, [ a, b ] );
+			if ( edges.has( back ) ) edges.delete( back ); else edges.set( a * 65536 + b, [ a, b, at( 0 ) + 2 * at( 2 ) ] );
 
 		}
 
 	}
 	const hem = new Map(), down = [], n = from.length;
 	const below = ( a ) => hem.has( a ) ? hem.get( a ) : ( down.push( a ), hem.set( a, n + down.length - 1 ), n + down.length - 1 );
-	for ( const [ a, b ] of edges.values() ) quads.push( b, a, below( a ), below( b ) );
-	const count = n + down.length;
+	for ( const [ a, b, quarter ] of edges.values() ) quarters[ quarter ].push( b, a, below( a ), below( b ) );
+	const count = n + down.length, quads = quarters.flat(), gone = from.map( ends );
 	if ( count > 65535 ) throw new RangeError( `tile ${ level } ${ i } ${ j }: ${ count } vertices` );
 	const out = new Uint32Array( count * VERTEX ), step = side / ACROSS, tall = TALL * step;
 	let low = Infinity, high = - Infinity;
-	for ( const k of from ) { low = Math.min( low, pos[ k * 3 + 1 ] ); high = Math.max( high, pos[ k * 3 + 1 ] ); }
+	for ( const both of gone ) for ( const { at } of both ) { low = Math.min( low, at[ 1 ] ); high = Math.max( high, at[ 1 ] ); }
 	const base = Math.floor( ( low - 3 * v ) / tall );
-	for ( let q = 0; q < count; q ++ ) {
+	for ( let q = 0; q < count; q ++ ) gone[ q >= n ? down[ q - n ] : q ].forEach( ( { at, faces: [ nx, ny, nz ], what }, k ) => {
 
-		const hung = q >= n, k = from[ hung ? down[ q - n ] : q ], [ nx, ny, nz ] = [ nor[ k * 3 ], nor[ k * 3 + 1 ], nor[ k * 3 + 2 ] ], o = hung ? HEM * v : 0;
-		const x = pos[ k * 3 ] - nx * o, y = pos[ k * 3 + 1 ] - ny * o, z = pos[ k * 3 + 2 ] - nz * o;
+		const o = q >= n ? HEM * v : 0;
+		const x = at[ 0 ] - nx * o, y = at[ 1 ] - ny * o, z = at[ 2 ] - nz * o;
 		const qx = clamp( Math.round( ( x - x0 ) / step ) + BEFORE, 0, 65535 ), qz = clamp( Math.round( ( z - z0 ) / step ) + BEFORE, 0, 65535 ), qy = clamp( Math.round( y / tall ) - base, 0, 65535 );
 		// which way it faces, on the eight sides of an octahedron laid flat
 		const l = Math.abs( nx ) + Math.abs( ny ) + Math.abs( nz ), u = nx / l, w = nz / l, over = ny < 0;
 		const eu = over ? ( 1 - Math.abs( w ) ) * ( u < 0 ? - 1 : 1 ) : u, ew = over ? ( 1 - Math.abs( u ) ) * ( w < 0 ? - 1 : 1 ) : w;
-		out[ q * 3 ] = qx + qy * 65536;
-		out[ q * 3 + 1 ] = qz + byte( eu * 0.5 + 0.5 ) * 65536 + byte( ew * 0.5 + 0.5 ) * 16777216;
-		out[ q * 3 + 2 ] = tell( pos[ k * 3 ], pos[ k * 3 + 1 ], pos[ k * 3 + 2 ], ny );
+		out[ q * VERTEX + k * 3 ] = qx + qy * 65536;
+		out[ q * VERTEX + k * 3 + 1 ] = qz + byte( eu * 0.5 + 0.5 ) * 65536 + byte( ew * 0.5 + 0.5 ) * 16777216;
+		out[ q * VERTEX + k * 3 + 2 ] = what;
 
-	}
-	return { level, i, j, at: 0, vertices: count, quads: quads.length / 4, base: base * tall, low: low - HEM * v, high, error: 0, data: out, faces: Uint16Array.from( quads ) };
+	} );
+	return { level, i, j, at: 0, vertices: count, quads: quads.length / 4, base: base * tall, low: low - HEM * v, high, error: 0, quarters: quarters.map( ( q ) => q.length / 4 ), data: out, faces: Uint16Array.from( quads ) };
 
 }
 
@@ -99,50 +101,106 @@ if ( ! isMainThread && workerData?.cook ) {
 		return { g, bed, near, river };
 
 	};
-	/** How fine the ground is asked for at a place by a tile of a level: where the tiles beside it are of the next level only, `gone[ level ]`, it passes into what those show, so that no wall stands between them. */
-	const finenessAt = ( gone, level, x, z ) => {
+	/** The meshes of the tiles of an area, each cut when it is first asked for, and what is told of their corners. */
+	const meshesOf = ( { g, bed, near, river } ) => {
 
-		const v = cellOf( level );
-		let near = 1;
-		for ( const [ a, b ] of gone?.[ level ] ?? [] ) { const s = sideOf( level ); near = Math.min( near, Math.hypot( Math.max( a - x, 0, x - a - s ), Math.max( b - z, 0, z - b - s ) ) / ( BLEND * v ) ); }
-		return near < 1 ? v + ( finenessAt( gone, level + 1, x, z ) - v ) * ( 1 - near * near * ( 3 - 2 * near ) ) : v;
+		const all = new Map();
+		return ( level, i, j ) => {
+
+			const key = ( level * 65536 + i ) * 65536 + j;
+			if ( all.has( key ) ) return all.get( key );
+			const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half, own = nearby( g, x0 - 2 * v, z0 - 2 * v, x0 + side + 2 * v, z0 + side + 2 * v );
+			let lastX = NaN, lastZ = NaN, floor = Infinity;
+			const solid = ( x, y, z, width ) => {
+
+				if ( x !== lastX || z !== lastZ ) { floor = bed( x, z ); lastX = x; lastZ = z; }
+				const d = solidAt( own, x, y, z, width );
+				return floor < Infinity ? Math.max( d, ( y - floor ) * 0.8 ) : d;
+
+			};
+			const span = ( x, z, reach, out ) => {
+
+				spanAt( own, x, z, reach, out );
+				river( x, z, near );
+				if ( near.far < near.half + reach + 4 ) out[ 0 ] = Math.min( out[ 0 ], near.level - 0.24 * near.half - 3 - reach );
+
+			};
+			const mesh = meshTile( solid, span, x0, z0, STEPS, v, cellOf( 0 ) ), { chart: c, set } = own, { pos, nor, cells } = mesh, place = new Map(), told = new Map();
+			for ( let k = 0; k < cells.length; k += 3 ) place.set( ( cells[ k ] + 2 + ( cells[ k + 2 ] + 2 ) * 256 ) * 65536 + cells[ k + 1 ] + 32768, k / 3 );
+			/** what the ground is at a corner: how hard its bed is, a lot of its own for each bed, how likely it is loose, and how much water comes by */
+			const tell = ( k ) => {
+
+				if ( told.has( k ) ) return told.get( k );
+				const x = pos[ k * 3 ], y = pos[ k * 3 + 1 ], z = pos[ k * 3 + 2 ], up = nor[ k * 3 + 1 ], { rock } = set, bedded = rock.bed( x, y - 0.3, z ), loose = linearAt( c, c.loose, x, z ), layer = Math.floor( bedded / 65536 + 0.5 );
+				const lot = ( Math.imul( bedded, 0x9e3779b1 ) >>> 24 ) / 255;
+				const laid = layer > 0 && soft.length ? 1 : 0;
+				river( x, z, near );
+				const wet = Math.max( near.far < Infinity ? clamp( 1 - ( near.far - near.half ) / ( 2 + 1.5 * near.half ), 0, 1 ) * clamp( 1 - ( y - near.level ) / 1.2, 0, 1 ) : 0, clamp( Math.log2( linearAt( c, c.flow, x, z ) / 2000 ) / 9, 0, 0.7 ) );
+				const what = byte( rock.hardness( bedded ) ) + byte( lot ) * 256 + byte( Math.max( laid, loose / 0.6 ) * clamp( ( up - 0.5 ) / 0.2, 0, 1 ) ) * 65536 + byte( wet ) * 16777216;
+				told.set( k, what );
+				return what;
+
+			};
+			/** the corner in a cell of this tile's grid, or where there is none the nearest: over or under it before any other. - 1: none */
+			const find = ( ci, cy, cj, x, y, z ) => {
+
+				const one = ( a, b, d ) => a < - 1 || d < - 1 || a > STEPS + 1 || d > STEPS + 1 ? undefined : place.get( ( a + 2 + ( d + 2 ) * 256 ) * 65536 + b + 32768 );
+				for ( const up of [ 0, 1, - 1, 2, - 2 ] ) { const k = one( ci, cy + up, cj ); if ( k !== undefined ) return k; }
+				let best = - 1, least = Infinity;
+				for ( let d = - 2; d <= 2; d ++ ) for ( let a = - 2; a <= 2; a ++ ) for ( let b = - 3; b <= 3; b ++ ) {
+
+					const k = one( ci + a, cy + b, cj + d );
+					if ( k === undefined ) continue;
+					const far = ( pos[ k * 3 ] - x ) ** 2 + ( pos[ k * 3 + 1 ] - y ) ** 2 + ( pos[ k * 3 + 2 ] - z ) ** 2;
+					if ( far < least ) { least = far; best = k; }
+
+				}
+				return best;
+
+			};
+			const made = { ...mesh, solid, tell, find, ends: [] };
+			all.set( key, made );
+			return made;
+
+		};
 
 	};
-	const cutAt = ( { g, bed, near, river } ) => ( level, i, j, gone = null ) => {
+	const mixed = ( a, b, t ) => {
 
-		const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half, own = nearby( g, x0 - 2 * v, z0 - 2 * v, x0 + side + 2 * v, z0 + side + 2 * v );
-		let lastX = NaN, lastZ = NaN, floor = Infinity, fine = v;
-		const solid = ( x, y, z, width ) => {
+		const n = a.faces.map( ( v, k ) => v + ( b.faces[ k ] - v ) * t ), l = Math.hypot( ...n ) || 1;
+		let what = 0;
+		for ( let k = 0; k < 4; k ++ ) { const p = a.what / 256 ** k & 255, q = b.what / 256 ** k & 255; what += Math.round( p + ( q - p ) * t ) * 256 ** k; }
+		return { at: a.at.map( ( v, k ) => v + ( b.at[ k ] - v ) * t ), faces: n.map( ( v ) => v / l ), what };
 
-			if ( x !== lastX || z !== lastZ ) { floor = bed( x, z ); lastX = x; lastZ = z; if ( gone ) fine = finenessAt( gone, level, x, z ); }
-			const d = solidAt( own, x, y, z, width / v * fine );
-			return floor < Infinity ? Math.max( d, ( y - floor ) * 0.8 ) : d;
+	};
+	// ( a place is told in whole steps of its tile. Those of a coarser tile are twice as long: what is one of its places stays one )
+	const told = ( level, at ) => { const step = sideOf( level ) / ACROSS; return at.map( ( v, k ) => { const s = k === 1 ? step * TALL : step; return Math.round( v / s ) * s; } ); };
+	/** A corner of a tile's mesh as it is drawn, and the coarser ground's that it goes over into. Beside a tile of the next level only, `gone[ level ]`, it is that ground's itself. */
+	const endsOf = ( meshAt, gone, level, i, j, k ) => {
 
-		};
-		const span = ( x, z, reach, out ) => {
+		const mesh = meshAt( level, i, j );
+		if ( mesh.ends[ k ] ) return mesh.ends[ k ];
+		const { pos, nor, cells } = mesh, v = cellOf( level ), own = { at: told( level, [ pos[ k * 3 ], pos[ k * 3 + 1 ], pos[ k * 3 + 2 ] ] ), faces: [ nor[ k * 3 ], nor[ k * 3 + 1 ], nor[ k * 3 + 2 ] ], what: mesh.tell( k ) };
+		if ( level === TOP ) return mesh.ends[ k ] = [ own, own ];
+		const I = i >> 1, J = j >> 1, above = meshAt( level + 1, I, J ), find = above.find( ( ( i & 1 ) * STEPS + cells[ k * 3 ] ) >> 1, cells[ k * 3 + 1 ] >> 1, ( ( j & 1 ) * STEPS + cells[ k * 3 + 2 ] ) >> 1, ...own.at );
+		// ( a thing so small that nothing of it is left in the coarser ground shrinks to its own middle )
+		const to = find < 0 ? own : endsOf( meshAt, gone, level + 1, I, J, find )[ 0 ];
+		let near = Infinity;
+		for ( const [ a, b ] of gone?.[ level ] ?? [] ) { const s = sideOf( level ), [ x, , z ] = own.at; near = Math.min( near, Math.hypot( Math.max( a - x, 0, x - a - s ), Math.max( b - z, 0, z - b - s ) ) / v ); }
+		const t = clamp( ( SAME + BLEND - near ) / BLEND, 0, 1 );
+		const mid = t === 0 ? own : t === 1 ? to : mixed( own, to, t * t * ( 3 - 2 * t ) ), ends = [ mid === own || mid === to ? mid : { ...mid, at: told( level, mid.at ) }, to ];
+		// ( nothing goes over into the finest, so those are asked for once )
+		if ( level > 0 ) mesh.ends[ k ] = ends;
+		return ends;
 
-			spanAt( own, x, z, reach, out );
-			river( x, z, near );
-			if ( near.far < near.half + reach + 4 ) out[ 0 ] = Math.min( out[ 0 ], near.level - 0.24 * near.half - 3 - reach );
+	};
+	const cutAt = ( meshAt ) => ( level, i, j, gone = null ) => {
 
-		};
-		const mesh = meshTile( solid, span, x0, z0, STEPS, v, 1 );
-		if ( ! mesh.idx.length ) return null;
-		const { chart: c, set } = own;
-		const tell = ( x, y, z, up ) => {
-
-			const { rock } = set, bedded = rock.bed( x, y - 0.3, z ), loose = linearAt( c, c.loose, x, z ), layer = Math.floor( bedded / 65536 + 0.5 );
-			// how hard its bed is, a lot of its own for each bed, how likely it is loose, and how much water comes by
-			const lot = ( Math.imul( bedded, 0x9e3779b1 ) >>> 24 ) / 255;
-			const laid = layer > 0 && soft.length ? 1 : 0;
-			river( x, z, near );
-			const wet = Math.max( near.far < Infinity ? clamp( 1 - ( near.far - near.half ) / ( 2 + 1.5 * near.half ), 0, 1 ) * clamp( 1 - ( y - near.level ) / 1.2, 0, 1 ) : 0, clamp( Math.log2( linearAt( c, c.flow, x, z ) / 2000 ) / 9, 0, 0.7 ) );
-			return byte( rock.hardness( bedded ) ) + byte( lot ) * 256 + byte( Math.max( laid, loose / 0.6 ) * clamp( ( up - 0.5 ) / 0.2, 0, 1 ) ) * 65536 + byte( wet ) * 16777216;
-
-		};
-		const tile = pack( mesh, level, i, j, half, tell );
+		const mesh = meshAt( level, i, j ), { pos, idx, solid } = mesh, v = cellOf( level );
+		if ( ! idx.length ) return null;
+		const tile = pack( mesh, level, i, j, half, ( k ) => endsOf( meshAt, gone, level, i, j, k ) );
 		// how far the middle of a quad is from the ground seen twice as closely: nineteen of twenty are nearer
-		const off = [], { pos, idx } = mesh, stride = 6 * Math.max( 1, Math.floor( idx.length / 6 / 400 ) );
+		const off = [], stride = 6 * Math.max( 1, Math.floor( idx.length / 6 / 400 ) );
 		for ( let q = 0; q < idx.length; q += stride ) {
 
 			const a = idx[ q ] * 3, b = idx[ q + ( idx[ q + 1 ] === idx[ q + 5 ] ? 1 : 2 ) ] * 3;
@@ -153,9 +211,23 @@ if ( ! isMainThread && workerData?.cook ) {
 		return tile;
 
 	};
+	/** The widest tiles are worked out on more ground than a job has: each job of the next level takes them from there. */
+	const wide = new Map(), meshesIn = ( level, i, j ) => {
+
+		const side = sideOf( level ), x0 = i * side - half, z0 = j * side - half, ground = groundOf( x0, z0, x0 + side, z0 + side ), own = meshesOf( ground );
+		return { ground, meshAt: ( l, a, b ) => {
+
+			if ( l !== TOP || level === TOP ) return own( l, a, b );
+			const key = `${ a } ${ b }`;
+			if ( ! wide.has( key ) ) wide.set( key, meshesIn( TOP, a, b ).meshAt( TOP, a, b ) );
+			return wide.get( key );
+
+		} };
+
+	};
 	parentPort.on( 'message', ( { level, i, j, again } ) => {
 
-		const side = sideOf( level ), x0 = i * side - half, z0 = j * side - half, ground = groundOf( x0, z0, x0 + side, z0 + side ), cut = cutAt( ground ), out = [];
+		const side = sideOf( level ), x0 = i * side - half, z0 = j * side - half, { ground, meshAt } = meshesIn( level, i, j ), cut = cutAt( meshAt ), out = [];
 		if ( again ) {
 
 			for ( const t of again ) out.push( { ...cut( t.level, t.i, t.j, t.gone ), error: t.error } );
@@ -206,12 +278,12 @@ if ( isMainThread ) {
 	const [ name, ...rest ] = process.argv.slice( 2 ), given = Object.fromEntries( rest.map( ( a ) => a.replace( /^--/, '' ).split( '=' ) ) );
 	if ( ! recipes[ name ] || given.help !== undefined ) {
 
-		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
+		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
 		process.exit( name === '--help' ? 0 : 1 );
 
 	}
 	const recipe = { ...recipes[ name ], ...( given.seed ? { seed: Number( given.seed ) } : {} ) }, half = recipe.size / 2, sea = recipe.laws.sea ?? - Infinity, t0 = Date.now(), at = () => `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s`;
-	const threads = Number( given.threads ?? Math.max( 1, availableParallelism() - 2 ) ), out = new URL( `../../artifacts/world/${ name }/`, import.meta.url ).pathname;
+	const threads = Number( given.threads ?? Math.max( 1, availableParallelism() - 2 ) ), out = new URL( `../../artifacts/world/${ given.into ?? name }/`, import.meta.url ).pathname;
 	mkdirSync( out, { recursive: true } );
 	const { world, parts } = await growArea( recipe, { x0: - half, z0: - half, x1: half, z1: half }, { threads } );
 	console.log( at(), `${ parts.length } parts grown` );
@@ -261,10 +333,12 @@ if ( isMainThread ) {
 		return list;
 
 	};
-	for ( const { level, i, j, error } of tiles ) if ( level < JOB && goneBeside( level, i, j ).length ) {
+	for ( const { level, i, j, error } of tiles ) {
 
+		// ( also where only the coarser ground that it goes over into has a coarser one beside it )
 		const gone = [], up = JOB - level, key = `${ i >> up } ${ j >> up }`;
 		for ( let l = level; l < JOB; l ++ ) gone[ l ] = goneBeside( l, i >> l - level, j >> l - level );
+		if ( ! gone.some( ( g ) => g.length ) ) continue;
 		if ( ! jobs.has( key ) ) jobs.set( key, { level: JOB, i: i >> up, j: j >> up, again: [] } );
 		jobs.get( key ).again.push( { level, i, j, error, gone } );
 

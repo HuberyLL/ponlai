@@ -8,9 +8,8 @@ const TAIL = Array.from( { length: 8 }, ( _, k ) => `tail${ k + 1 }` ), all = ( 
 export const SNOW_LEOPARD: Card = {
 	name: 'snowleopard', tall: 0.62,
 	body: {
-		parts: { body: { lioness: 0.65, cat: 0.35 }, head: { lioness: 0.85, cat: 0.15 }, skull: { cat: 0.6, lioness: 0.4 }, ear: 'lioness', tail: 'cat' },
-		grow: { legs: 0.9, ear: 0.6, head: 1.04, muzzle: 1.06, nose: 1.06, chin: 1.08, eye: 1.2 },
-		paws: 1.24, neck: 24, eyes: { long: 1.12, open: 0.74, slant: 7 },
+		host: 'lioness', pull: { body: [ 'cat', 0.35 ], head: [ 'cat', 0.2, { eye: 0 } ] },
+		grow: { head: 1.04, ear: 0.6, legs: 0.92, paws: 1.2 }, flews: 0.04, neck: 24, eyes: { long: 1.16, open: 0.74, slant: 7 },
 		build: { long: all( 1.12 ), girth: { ...all( 1.5 ), neck2: 1.06, neck3: 1.08 } },
 	},
 	coat: { tones: TONES, fur: fur( WINTER, 0.46, { long: { crown: 15, cheek: 32, jowl: 32, belly: 40, bib: 38, tailRoot: 34, tail: 50, tailTip: 54, foreleg: 9, shank: 9, forefoot: 7, hindfoot: 7 }, but: { tail: { lift: 0.9, stout: 1 }, tailTip: { lift: 0.8, stout: 1 } } } ), paint: [

@@ -3,9 +3,13 @@
 // `meshTile( solid, span, x0, z0, n, v )` covers n x n steps of v metres from ( x0, z0 ). The same place
 // gives the same vertex in every tile, so tiles meet without a gap. Along each upright line the
 // distance itself says how far the next look can be, which leaves most of the rock unasked.
-// A tile ends half a step before the square does, since a vertex lies in the middle of its cell: beside a tile of
-// smaller steps that leaves a slit. `over` 1 takes the first row of the next tile along, and the slit is covered.
-export function meshTile( solid, span, x0, z0, n, v, over = 0 ) {
+// `cells` tells of each vertex which cell it lies in: along x and z from the square's corner, along y from 0.
+//
+// `signs`: how closely it is looked whether a corner of the grid is solid. Where that is the same for wider steps, a
+// wide cell has a vertex wherever its small ones have some and joins it to the same neighbours, so that small steps whose
+// vertices all go to that of the wide cell round them lie exactly as the wide steps do. A vertex is then put where
+// the surface is as wide steps see it.
+export function meshTile( solid, span, x0, z0, n, v, signs = v ) {
 
 	const m = n + 3, range = new Float64Array( 2 );
 	let lo = Infinity, hi = - Infinity;
@@ -25,14 +29,16 @@ export function meshTile( solid, span, x0, z0, n, v, over = 0 ) {
 		for ( let k = b; k < h; k ++ ) d[ o + k ] = 2 * v;
 		for ( let k = a; k < b; ) {
 
-			const s = solid( x, ( y0 + k ) * v, z, v ), skip = Math.max( 1, Math.floor( Math.abs( s ) / v * 0.5 - 1.5 ) );
+			const s = solid( x, ( y0 + k ) * v, z, signs ), skip = Math.max( 1, Math.floor( Math.abs( s ) / v * 0.5 - 1.5 ) );
 			for ( let q = 0; q < skip && k < b; q ++, k ++ ) d[ o + k ] = s;
 
 		}
 
 	}
-	const at = new Int32Array( m * m * h ).fill( - 1 ), pos = [], nor = [], idx = [];
-	const sx = h, sz = m * h;
+	const at = new Int32Array( m * m * h ).fill( - 1 ), pos = [], nor = [], idx = [], cells = [];
+	const sx = h, sz = m * h, wide = signs === v ? d : new Float32Array( m * m * h ).fill( NaN );
+	// (where there is nothing far and wide a solid may say so by a number without end)
+	const seen = ( o, i, j, k ) => Number.isNaN( wide[ o ] ) ? wide[ o ] = Math.max( - 8 * v, Math.min( 8 * v, solid( x0 + ( i - 1 ) * v, ( y0 + k ) * v, z0 + ( j - 1 ) * v, v ) ) ) : wide[ o ];
 	for ( let j = 0; j < m - 1; j ++ ) for ( let i = 0; i < m - 1; i ++ ) for ( let k = 0, o = ( j * m + i ) * h; k < h - 1; k ++, o ++ ) {
 
 		const c0 = d[ o ], c1 = d[ o + 1 ], c2 = d[ o + sx ], c3 = d[ o + sx + 1 ], c4 = d[ o + sz ], c5 = d[ o + sz + 1 ], c6 = d[ o + sz + sx ], c7 = d[ o + sz + sx + 1 ];
@@ -50,11 +56,39 @@ export function meshTile( solid, span, x0, z0, n, v, over = 0 ) {
 		cross( c0, c2, 0, 0, 0, 1, 0, 0 ); cross( c1, c3, 0, 1, 0, 1, 0, 0 ); cross( c4, c6, 0, 0, 1, 1, 0, 0 ); cross( c5, c7, 0, 1, 1, 1, 0, 0 );
 		cross( c0, c4, 0, 0, 0, 0, 0, 1 ); cross( c1, c5, 0, 1, 0, 0, 0, 1 ); cross( c2, c6, 1, 0, 0, 0, 0, 1 ); cross( c3, c7, 1, 1, 0, 0, 0, 1 );
 		at[ o ] = pos.length / 3;
-		pos.push( x0 + ( i - 1 + px / c ) * v, ( y0 + k + py / c ) * v, z0 + ( j - 1 + pz / c ) * v );
+		cells.push( i - 1, y0 + k, j - 1 );
 		const q = ( e ) => Math.max( - 1.5 * v, Math.min( 1.5 * v, e ) );
-		let nx = q( c2 ) + q( c3 ) + q( c6 ) + q( c7 ) - q( c0 ) - q( c1 ) - q( c4 ) - q( c5 ), ny = q( c1 ) + q( c3 ) + q( c5 ) + q( c7 ) - q( c0 ) - q( c2 ) - q( c4 ) - q( c6 ), nz = q( c4 ) + q( c5 ) + q( c6 ) + q( c7 ) - q( c0 ) - q( c1 ) - q( c2 ) - q( c3 );
-		const l = Math.sqrt( nx * nx + ny * ny + nz * nz ) || 1;
-		nor.push( nx / l, ny / l, nz / l );
+		let nx = 0, ny = 0, nz = 0;
+		const faces = ( e ) => { nx = ny = nz = 0; for ( let c = 0; c < 8; c ++ ) { const s = q( e[ c ] ); nx += c & 2 ? s : - s; ny += c & 1 ? s : - s; nz += c & 4 ? s : - s; } };
+		px /= c; py /= c; pz /= c;
+		faces( [ c0, c1, c2, c3, c4, c5, c6, c7 ] );
+		if ( wide !== d ) {
+
+			// (the same corners as wide steps see them: from them it is read how far the surface is from there, and which way)
+			const e = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( c ) => { const a = c >> 1 & 1, b = c >> 2, up = c & 1; return seen( o + a * sx + b * sz + up, i + a, j + b, k + up ); } );
+			let far = 0, gx = 0, gy = 0, gz = 0;
+			for ( let c = 0; c < 8; c ++ ) {
+
+				const a = c & 2 ? px : 1 - px, up = c & 1 ? py : 1 - py, b = c & 4 ? pz : 1 - pz;
+				far += e[ c ] * a * up * b;
+				gx += ( c & 2 ? e[ c ] : - e[ c ] ) * up * b; gy += ( c & 1 ? e[ c ] : - e[ c ] ) * a * b; gz += ( c & 4 ? e[ c ] : - e[ c ] ) * a * up;
+
+			}
+			const g = gx * gx + gy * gy + gz * gz;
+			// (where they see nothing there that has a surface, it stays as it is)
+			if ( g > 0.25 * v * v ) {
+
+				const go = Math.max( - 2 * v, Math.min( 2 * v, far ) ) / g;
+				px -= go * gx; py -= go * gy; pz -= go * gz;
+				faces( e );
+				if ( nx * nx + ny * ny + nz * nz < 1e-6 * v * v ) { nx = gx; ny = gy; nz = gz; }
+
+			}
+
+		}
+		pos.push( x0 + ( i - 1 + px ) * v, ( y0 + k + py ) * v, z0 + ( j - 1 + pz ) * v );
+		const l = Math.sqrt( nx * nx + ny * ny + nz * nz );
+		if ( l > 0 ) nor.push( nx / l, ny / l, nz / l ); else nor.push( 0, 1, 0 );
 
 	}
 	const quad = ( a, b, c, e, flip ) => {
@@ -63,7 +97,7 @@ export function meshTile( solid, span, x0, z0, n, v, over = 0 ) {
 		if ( flip ) idx.push( a, c, b, a, e, c ); else idx.push( a, b, c, a, c, e );
 
 	};
-	for ( let j = 1; j <= n + over; j ++ ) for ( let i = 1; i <= n + over; i ++ ) for ( let k = 1, o = ( j * m + i ) * h + 1; k < h - 1; k ++, o ++ ) {
+	for ( let j = 1; j <= n; j ++ ) for ( let i = 1; i <= n; i ++ ) for ( let k = 1, o = ( j * m + i ) * h + 1; k < h - 1; k ++, o ++ ) {
 
 		const a = d[ o ] < 0;
 		if ( a !== d[ o + 1 ] < 0 ) quad( at[ o - sx - sz ], at[ o - sz ], at[ o ], at[ o - sx ], a );
@@ -71,6 +105,6 @@ export function meshTile( solid, span, x0, z0, n, v, over = 0 ) {
 		if ( a !== d[ o + sz ] < 0 ) quad( at[ o - 1 - sx ], at[ o - sx ], at[ o ], at[ o - 1 ], a );
 
 	}
-	return { pos: Float32Array.from( pos ), nor: Float32Array.from( nor ), idx: Uint32Array.from( idx ) };
+	return { pos: Float32Array.from( pos ), nor: Float32Array.from( nor ), idx: Uint32Array.from( idx ), cells: Int32Array.from( cells ) };
 
 }

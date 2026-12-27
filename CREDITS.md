@@ -138,7 +138,7 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512). The other
   creatures: the bare bodies *Goat Model*, *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn,
   Sketchfab, each changed to the build of its creature. The beasts that are told on cards
-  (`game/content/creatures/cards/`) are mixed of those and of the shapes of: *Lioness*, Pedro B.
+  (`game/content/creatures/cards/`) stand on the skins of those and of: *Lioness*, Pedro B.
   Goulart, [Sketchfab](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677); *Bull*,
   ETH Library, Collections,
   [Sketchfab](https://sketchfab.com/3d-models/1a5e6e0b43414222b2721ed5e54d62bd); *Bear*, Pat
@@ -158,10 +158,9 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   Rhino Running Loop*, LasquetiSpice,
   [Sketchfab](https://sketchfab.com/3d-models/2345603eec5e4e54a293c39833684525); *Hippo
   (downloadable, revised)*, Андрей (andrey.),
-  [Sketchfab](https://sketchfab.com/3d-models/f3b84051e0824892ad5d551aa7040cdb); and of the heads of
-  *Stone Lion*, Game industry veteran,
-  [Sketchfab](https://sketchfab.com/3d-models/68e7b4db10214d12bf4ae6ec53bf1e4f); *Tomb Guardian*,
-  laurashea, [Sketchfab](https://sketchfab.com/3d-models/46a7591d54a443248d95a6fa394ac210);
+  [Sketchfab](https://sketchfab.com/3d-models/f3b84051e0824892ad5d551aa7040cdb); and on the heads of
+  *Tomb Guardian*, laurashea,
+  [Sketchfab](https://sketchfab.com/3d-models/46a7591d54a443248d95a6fa394ac210);
   *Mausoleum Pi Xiu Sculpture*, CGTOMY,
   [Sketchfab](https://sketchfab.com/3d-models/08b88437e45e4df893dc1ea3ca70792e); *Seated Lion*,
   Rigsters, [Sketchfab](https://sketchfab.com/3d-models/e7e957b26c4b480ab2daf47fe93beede); *Strong

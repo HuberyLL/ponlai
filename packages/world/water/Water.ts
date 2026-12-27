@@ -38,7 +38,7 @@ export class Water {
 		this.kit = kit;
 		this.swell = swell;
 		this.sea = !! tides;
-		this.nears = kit.buffer( 'nears', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.nears = kit.buffer( 'nears', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.nets = new Map( [ NET, ASKING ].map( ( n ) => [ n, kit.filled( `net ${ n }`, Uint32Array.from( { length: n * n * 6 }, ( _, k ) => { const quad = Math.floor( k / 6 ), [ x, y ] = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 0 ], [ 1, 1 ], [ 0, 1 ] ][ k % 6 ]; return ( Math.floor( quad / n ) + y ) * ( n + 1 ) + quad % n + x; } ), BUFFER.INDEX ) ] ) );
 		this.lace = kit.texture( 'lace', 'rgba8unorm', [ 512, 512 ], TEXTURE.SAMPLED | TEXTURE.STORAGE );
 		kit.computing( 'draw the foam', ( pass ) => kit.compute( 'lace', lace ).run( pass, { lace: this.lace }, 64, 64 ) );

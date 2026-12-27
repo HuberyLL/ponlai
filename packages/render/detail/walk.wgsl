@@ -48,7 +48,8 @@ struct Counts {
 	full: atomic<u32>,           // a list had no room: 1 the queue, 2 the picks, 4 the places, 16 what waits
 	late: atomic<u32>,
 	most: u32,                   // the most picks of one view in one go (rounds.wgsl)
-	spare: array<u32, 2>,
+	each: u32,                   // how many there is room for
+	spare: u32,
 	picks: array<array<atomic<u32>, 2>, VIEWS>,
 	triangles: array<atomic<u32>, VIEWS>,
 }

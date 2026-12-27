@@ -8,12 +8,23 @@
 import { normalsOf } from '../../../packages/render/creature/Skin.ts';
 import { edgesOf, solve } from './springs.mjs';
 
-/** The points along the middle from one of them to another, the two ways round. */
-function waysRound( { P, I, middle }, from, to ) {
+/** By each point of the middle's edge its neighbours along it. */
+function middleOf( { P, I, middle } ) {
 
 	const n = P.length / 3, many = new Map(), next = new Map();
 	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) { const i = I[ t + k ], j = I[ t + ( k + 1 ) % 3 ]; if ( middle[ i ] && middle[ j ] ) { const key = i < j ? i * n + j : j * n + i; many.set( key, ( many.get( key ) ?? 0 ) + 1 ); } }
 	for ( const [ key, c ] of many ) if ( c === 1 ) { const i = Math.floor( key / n ), j = key % n; for ( const [ a, b ] of [ [ i, j ], [ j, i ] ] ) { if ( ! next.has( a ) ) next.set( a, [] ); next.get( a ).push( b ); } }
+	return next;
+
+}
+
+/** Those that hang together with one: a tail that hangs down against the legs may have a piece of the middle for itself. */
+function alongMiddle( skin, from ) { const next = middleOf( skin ), seen = new Set( [ from ] ); for ( const i of seen ) for ( const j of next.get( i ) ?? [] ) seen.add( j ); return seen; }
+
+/** The points along the middle from one of them to another, the two ways round. */
+function waysRound( skin, from, to ) {
+
+	const next = middleOf( skin );
 	// ( the one way, and the other that shares no point with it: at a sharp tip a few points may hang together all round )
 	const walk = ( shut ) => {
 
@@ -103,7 +114,7 @@ export function evened( { P, I, middle }, edges, values, wide, reach, still = ( 
 export function ownOf( skin, marks ) {
 
 	const { P, I, middle, inside } = skin, n = P.length / 3, edges = edgesOf( P, I ), { a, b, w } = edges, outer = ( i ) => middle[ i ] && ! inside?.[ i ];
-	const nose = nearestOf( P, marks.nose, outer ), tip = nearestOf( P, marks.tail, outer ), ways = waysRound( skin, nose, tip ), height = ( way ) => way.reduce( ( s, i ) => s + P[ i * 3 + 1 ], 0 ) / way.length, [ top, under ] = height( ways[ 0 ] ) > height( ways[ 1 ] ) ? ways : [ ways[ 1 ], ways[ 0 ] ];
+	const nose = nearestOf( P, marks.nose, outer ), line = alongMiddle( skin, nose ), tip = nearestOf( P, marks.tail, ( i ) => outer( i ) && line.has( i ) ), ways = waysRound( skin, nose, tip ), height = ( way ) => way.reduce( ( s, i ) => s + P[ i * 3 + 1 ], 0 ) / way.length, [ top, under ] = height( ways[ 0 ] ) > height( ways[ 1 ] ) ? ways : [ ways[ 1 ], ways[ 0 ] ];
 	const held = new Float64Array( n ), r = new Float64Array( n );
 	for ( const i of under ) { held[ i ] = 1e6; r[ i ] = - 1e6; }
 	for ( const i of top ) { held[ i ] = 1e6; r[ i ] = 1e6; }

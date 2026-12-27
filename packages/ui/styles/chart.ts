@@ -42,13 +42,5 @@ function drawn( land: Land ): Chart {
 
 }
 
-/** A short touch that way, one of a line of them. */
-export function dab( angle: number, long: number, width: number ): Stroke {
-
-	const d = Math.round( angle * 12 / Math.PI ), a = d * Math.PI / 12, c = Math.cos( a ) * long / 2, s = Math.sin( a ) * long / 2;
-	return kept( `dab ${ d } ${ long } ${ width }`, () => brush( through( [ - c, - s, 0, 0, c, s ] ), width, 'leaf', 7 + ( d + 24 ) % 24 ) );
-
-}
-
 /** How strongly a touch is drawn where the player knows the land so well. */
 export const known = ( land: Land, at: readonly [ number, number ] ): number => land.known ? smoothstep( 0.05, 0.6, land.known( at[ 0 ], at[ 1 ] ) ) : 1;

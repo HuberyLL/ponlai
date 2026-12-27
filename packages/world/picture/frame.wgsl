@@ -13,10 +13,11 @@ struct Frame {
 	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
 	world: vec4f,           // half the world's side; the fourth: whether the last picture is worth anything
 	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
-	squares: array<mat4x4f, SQUARES + 1>,       // from the world into each of the sun's squares, and into the one that is being drawn
-	reach: array<vec4f, SQUARES + 1>,           // how wide a square is, metres, how deep, one over its texels, and its layer
-	was: vec4f,             // the second it was in the last picture
+	squares: array<mat4x4f, SQUARES>,           // from the world into each of the sun's squares
+	reach: array<vec4f, SQUARES>,               // how wide a square is, metres, how deep, and one over its texels
+	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl )
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
+	grounds: array<vec4f, 2>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
 }
 
 fn placeOf( f: ptr<uniform, Frame>, uv: vec2f, depth: f32 ) -> vec3f {

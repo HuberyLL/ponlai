@@ -1,0 +1,165 @@
+{
+	"person": {
+		"name": "person",
+		"facts": {
+			"looks": "text",
+			"memory": [
+				"list",
+				"text"
+			],
+			"name": "text"
+		},
+		"retired": [],
+		"conversions": []
+	},
+	"item": {
+		"name": "item",
+		"facts": {
+			"what": "text"
+		},
+		"retired": [],
+		"conversions": []
+	},
+	"gate": {
+		"name": "gate",
+		"facts": {
+			"answer": "text",
+			"last": "number",
+			"parcel": "text",
+			"there": "flag",
+			"ticket": "number",
+			"tickets": "number"
+		},
+		"retired": [],
+		"conversions": []
+	},
+	"village": {
+		"name": "village",
+		"facts": {
+			"areas": [
+				"list",
+				[
+					"record",
+					[
+						[
+							"land",
+							"text"
+						],
+						[
+							"x0",
+							"number"
+						],
+						[
+							"x1",
+							"number"
+						],
+						[
+							"z0",
+							"number"
+						],
+						[
+							"z1",
+							"number"
+						]
+					]
+				]
+			],
+			"asked": [
+				"maybe",
+				"number"
+			],
+			"at": [
+				"maybe",
+				[
+					"record",
+					[
+						[
+							"place",
+							"id"
+						],
+						[
+							"x",
+							"number"
+						],
+						[
+							"z",
+							"number"
+						]
+					]
+				]
+			],
+			"doing": [
+				"record",
+				[
+					[
+						"to",
+						"id"
+					],
+					[
+						"what",
+						[
+							"one",
+							"idle",
+							"walk",
+							"pick",
+							"sell",
+							"plant",
+							"fell",
+							"think"
+						]
+					]
+				]
+			],
+			"due": [
+				"maybe",
+				"number"
+			],
+			"felled": "flag",
+			"gold": "number",
+			"grass": [
+				"cells",
+				"f32"
+			],
+			"grown": "number",
+			"home": [
+				"record",
+				[
+					[
+						"x",
+						"number"
+					],
+					[
+						"z",
+						"number"
+					]
+				]
+			],
+			"land": "text",
+			"now": "number",
+			"picked": [
+				"maybe",
+				"number"
+			],
+			"planted": [
+				"maybe",
+				"number"
+			],
+			"seed": "text",
+			"thinks": "flag"
+		},
+		"retired": [],
+		"conversions": []
+	},
+	"isles": {
+		"name": "isles",
+		"facts": {
+			"day": "number",
+			"isle": "id",
+			"strange": "text",
+			"strength": "number",
+			"won": "number"
+		},
+		"retired": [],
+		"conversions": []
+	}
+}

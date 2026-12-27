@@ -10,6 +10,7 @@
 		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
 		"world": { "main": "packages/world/index.ts", "headless": "packages/world/data.ts" },
 		"ui": { "main": "packages/ui/index.ts", "headless": "packages/ui/sentences.ts" },
+		"interface": { "main": "game/interface/index.ts", "headless": "game/interface/data.ts" },
 		"figure": { "main": "packages/figure/index.ts", "headless": "packages/figure/data.ts" }
 	},
 	"userData": {

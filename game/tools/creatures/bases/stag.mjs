@@ -1,4 +1,4 @@
-// The stag: a sculpted head on its neck, its mouth shut; its antlers are left out. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ).
+// The stag: a sculpted head on its neck, its mouth shut; its antlers are left out. x to its left, y up, z ahead. Its head alone is used.
 export default {
 	file: 'thin/stag-even.mesh',
 	credit: '"Stag Head" by fieldworks ( CC BY 4.0 )',
@@ -25,5 +25,5 @@ export default {
 	},
 	beyond: [ { at: [ 0, 77.8, 52.3 ], way: [ 0, 1, 0 ] }, { at: [ 0, - 29.9, - 78.5 ], way: [ 0, - 0.287, - 0.958 ] }, { at: [ 0, - 112.2, 15 ], way: [ 0, - 1, 0 ] } ],
 	away: [ { at: [ 38.7, 76.6, 5.6 ], reach: 22.4 } ],
-	tail: false,
+	sawn: [ { at: [ 36, 72, 2 ], way: [ 0.35, 0.75, - 0.55 ], tip: [ 46, 129, 12.6 ] } ],
 };

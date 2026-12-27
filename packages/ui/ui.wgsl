@@ -5,8 +5,8 @@
 // uneven it is) how much of a shade the mark needs, and gives it no more. On a dark, even ground it
 // gives none.
 
-struct Frame { size: vec2f, k: f32, time: f32, crop: vec4f, still: vec4f }
-/** `m`: which kind, how large it is drawn, a seed, how deep its shade; `pane`: the window it is seen through, units, its edges as soft as `n.x`; `n.yz` a land's size, metres */
+struct Frame { size: vec2f, k: f32, time: f32, crop: vec4f, still: vec4f, edges: vec4f, more: vec4f }
+/** `m`: which kind, how large it is drawn, a seed, how deep its shade; `pane`: the window it is seen through, units, its edges as soft as `n.x`; `n.yz` a land's size, metres, or how far along a stroke another colour has come in, and which */
 struct Mark { ink: vec4f, a: vec4f, b: vec4f, m: vec4f, pane: vec4f, n: vec4f }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -62,7 +62,7 @@ fn laid( at: vec2f, ink: vec4f, cover: f32, near: f32, halo: f32 ) -> vec4f {
 
 	if ( halo <= 0. ) { let a = clamp( cover, 0., 1. ) * ink.a; return vec4f( ink.rgb * a, a ); }
 	// (over a page the ground is the world at rest, dark and even: nothing asks for a shade)
-	let awake = 1. - frame.still.a;
+	let awake = 1. - frame.still.a * mix( 1., 1. - smoothstep( .42, .95, at.x / frame.size.x ), frame.more.x );
 	let g = textureSampleLevel( ground, even, at / frame.size, 0. ) * mix( .4, 1., awake );
 	let l = luma( g.rgb ); let rough = sqrt( max( g.a - l * l, 0. ) ) * awake;
 	let pale = smoothstep( .3, .5, luma( ink.rgb ) );
@@ -113,9 +113,13 @@ fn stroke( m: Mark, v: V, aa: f32 ) -> vec4f {
 	// (hairs come of a brush that is drawn along: a small press of it, a petal, has none)
 	let drawn = max( smoothstep( 1.5, 2.5, m.a.x / wide ), smoothstep( 40., 60., wide * m.m.y ) );
 	let tone = mix( 1., ( .8 + .2 * pool ) * mix( mix( 1., .8, drawn ), 1., smoothstep( .28, .56, trace ) ), broad );
+	// another colour that comes in from the stroke's end runs ahead along some hairs and lags on others
+	let come = smoothstep( - .5, .5, ( along - m.n.y ) / ( wide * 2.6 ) + ( hair - .45 ) * 1.5 );
+	let deep = vec3f( floor( m.n.z / 65536. ), floor( m.n.z / 256. ) % 256., m.n.z % 256. ) / 255.;
+	let ink = mix( m.ink.rgb, deep, come );
 	let off = max( - within, 0. ); let past = max( m.a.y - along, along - m.a.z );
 	let far = length( vec2f( off, max( past, 0. ) ) ) / 4.;
-	return laid( v.at.xy, vec4f( m.ink.rgb * tone, m.ink.a ), cover, exp( - far * far ) * step( .01, m.a.z - m.a.y ), m.m.w * needs );
+	return laid( v.at.xy, vec4f( ink * tone, m.ink.a ), cover, exp( - far * far ) * step( .01, m.a.z - m.a.y ), m.m.w * needs );
 
 }
 
@@ -156,9 +160,9 @@ fn terrain( m: Mark, at: vec2f ) -> vec4f {
 	let g = surveyed( p / size ); let h = g.x; let steep = length( g.yz ) + 1e-5;
 	// what is not known is left empty, and the rest comes as ink runs outwards from where the player is
 	let far = distance( p, m.b.xy ) + ( noise( p / 90. ) - .5 ) * 260. + ( noise( p / 24. ) - .5 ) * 90.;
-	// (and where words begin beside it, it ends as a wash does, not along a line)
-	let s = at / frame.k; let end = m.pane.z - s.x + ( noise( s / 84. ) - .5 ) * 190. + ( noise( s / 26. ) - .5 ) * 60.;
-	let there = smoothstep( .05, .6, g.w ) * smoothstep( 0., 220., m.a.w - far ) * smoothstep( 125., 310., end );
+	// (and where words begin beside it and over it, it ends as a wash does, not along a line)
+	let s = at / frame.k; let run = ( noise( s / 84. ) - .5 ) * 190. + ( noise( s / 26. ) - .5 ) * 60.; let end = m.pane.z - s.x + run; let head = s.y - m.pane.y + run * .4;
+	let there = smoothstep( .05, .6, g.w ) * smoothstep( 0., 220., m.a.w - far ) * smoothstep( 125., 310., end ) * smoothstep( 20., 160., head );
 	if ( there <= 0. ) { return vec4f( 0. ); }
 	let q = p * .4; let grain = noise( q / 3.1 ) * .5 + noise( q / 1.3 ) * .5; let wash = noise( q / 46. ) * .6 + noise( q / 17. ) * .4;
 	var c = vec4f( 0. );

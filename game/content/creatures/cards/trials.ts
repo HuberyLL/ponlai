@@ -1,4 +1,4 @@
-// Trials of bodies put together from animals that were never laid on one another ( Figure.ts, Spliced ).
+// Trials of bodies joined from animals that are as unlike each other as can be ( Figure.ts, Spliced ).
 import { CLOSE, ears, EYES, fur, HIDES, rims, stripes, STUFFS, under, whiskers, WINTER } from '../Coats.ts';
 import type { Card } from '../Card.ts';
 import { DEER } from './deer.ts';
@@ -29,7 +29,7 @@ export const PANDA_TIGER: Card = {
 	tail: { swing: [ 3, 2 ], damp: 0.6, weight: 0.3 },
 };
 
-// A stag's antlers on a crocodile's head, hooves on a horse's legs: what one skin knows of horn, on a body that is joined by its bones.
+// A stag's antlers on a crocodile's head, hooves on a horse's legs: horn on a body that is joined by its bones.
 export const HORNED_CROCODILE: Card = {
 	name: 'trial-horned-crocodile', tall: 1.4, hips: 400, hooved: true,
 	body: { parts: { body: 'horse', head: 'crocodile', tail: 'crocodile' }, size: 110, cell: 2.8, grow: { head: 1.1 }, naked: { hide: [ 'head' ] }, horns: DEER.body.horns },

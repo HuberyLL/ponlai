@@ -1,4 +1,4 @@
-// The cheetah: a sculpted bare skin, walking, its mouth shut. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ).
+// The cheetah: a sculpted bare skin, walking, its mouth shut. x to its left, y up, z ahead.
 export default {
 	file: 'thin/cheetah-even.mesh',
 	credit: '"Cheetah" by Tomations ( CC BY 4.0 )',

@@ -1,4 +1,4 @@
-// The pixiu of a mausoleum: a winged beast of stone, its head thrown up, its mouth wide open. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ); its beard and what lies along its skull are left out.
+// The pixiu of a mausoleum: a winged beast of stone, its head thrown up, its mouth wide open. x to its left, y up, z ahead. Its head alone is used; its beard and what lies along its skull are left out.
 export default {
 	file: 'thin/pixiu-even.mesh',
 	credit: '"Mausoleum Pi Xiu Sculpture" by CGTOMY ( CC BY 4.0 )',
@@ -29,5 +29,4 @@ export default {
 	},
 	beyond: [ { at: [ 0, - 3.9, - 10.8 ], way: [ 0, 0, - 1 ] }, { at: [ 0, - 30.1, 21.6 ], way: [ 0, - 1, 0 ] } ],
 	away: [ { at: [ 0, - 30.1, 50.1 ], reach: 10 }, { at: [ 9.3, - 6.9, 62.5 ], reach: 5.4 } ],
-	tail: false,
 };

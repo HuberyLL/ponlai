@@ -1,8 +1,8 @@
-// Straightens an animal that was sculpted or scanned as it turned its head or stepped, so that its two halves are each other's mirror and it can be laid ( lay.mjs ):
+// Straightens an animal that was sculpted or scanned as it turned its head or stepped, so that its two halves are each other's mirror:
 // straight.mjs <base> --from <folder>
 //
 // `stood` in bases/<base>.mjs tells how it stands in the file: { file, scale, turn, move } bring that to x its left, y up, z ahead; `floor`: what lies below is cut off; `core`: how far below the line of its back the trunk's
-// middle lies; `spine`: its joints from the tail to the nose ( tail, croup, loin, back, nape, nose ), wherever they lie; `under`: the middle of its underside below each of those, by which it is seen how far it leans; `left`, `right`: those of its legs, blade to finger and hip to toe. A stretch of skin follows the bones near it, each counted by how thick its flesh is, and
+// middle lies; `spine`: its joints from the tail to the nose ( tail, croup, loin, back, nape, nose ), wherever they lie; `under`: the middle of its underside below each of those, by which it is seen how far it leans; `left`, `right`: those of its legs, blade to finger and hip to toe. `apart`: how much further from the middle one of these joints is to come, where it walked with one foot before the other. A stretch of skin follows the bones near it, each counted by how thick its flesh is, and
 // the bones go to where they lie in an animal that looks straight ahead and stands square: the middle ones into the middle, as long as they are, those of the legs to the middle between the left one and the right one.
 //
 // Out comes <folder>/thin/<base>-straight.mesh, which the table's `file` names. It is made of a downloaded model and stays out of git as that does.
@@ -21,7 +21,7 @@ if ( ! name || ! existsSync( table ) ) throw new Error( `no table for '${ name }
 const { default: { stood } } = await import( table );
 if ( ! stood ) throw new Error( `the table of ${ name } does not tell how it stands ( 'stood' )` );
 
-const { spine, under, left, right, floor, core } = stood, high = ( left.blade[ 1 ] + right.blade[ 1 ] ) / 2 - floor, { P, I } = largest( welded( readMesh( join( folder, stood.file ), stood ) ) ), n = P.length / 3, at = ( P, i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], mirror = ( v ) => [ - v[ 0 ], v[ 1 ], v[ 2 ] ];
+const { spine, under, left, right, floor, core, apart = {} } = stood, high = ( left.blade[ 1 ] + right.blade[ 1 ] ) / 2 - floor, { P, I } = largest( welded( readMesh( join( folder, stood.file ), stood ) ) ), n = P.length / 3, at = ( P, i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], mirror = ( v ) => [ - v[ 0 ], v[ 1 ], v[ 2 ] ];
 
 // --- its bones, as they lie and as they are to lie
 const line = [ spine.tail, spine.croup, spine.loin, spine.back, ...spine.nape, spine.nose ], names = [ 'pelvis', 'loin', 'back', 'chest', 'neck', 'neck', 'neck', 'head' ], go = [];
@@ -29,7 +29,7 @@ const line = [ spine.tail, spine.croup, spine.loin, spine.back, ...spine.nape, s
 const square = Object.fromEntries( Object.keys( left ).map( ( j ) => [ j, times( add( left[ j ], mirror( right[ j ] ) ), 0.5 ) ] ) );
 // ( the legs' own middle: the body may stand a little across )
 const across = ( j ) => ( left[ j ][ 0 ] + right[ j ][ 0 ] ) / 2;
-for ( const j of Object.keys( square ) ) square[ j ][ 0 ] = ( left[ j ][ 0 ] - right[ j ][ 0 ] ) / 2;
+for ( const j of Object.keys( square ) ) square[ j ][ 0 ] = ( left[ j ][ 0 ] - right[ j ][ 0 ] ) / 2 + ( apart[ j ] ?? 0 );
 const LEGS = [ [ 'scapula', 'blade', 'shoulder' ], [ 'humerus', 'shoulder', 'elbow' ], [ 'radius', 'elbow', 'wrist' ], [ 'hand', 'wrist', 'knuckle' ], [ 'fingers', 'knuckle', 'finger' ], [ 'femur', 'hip', 'knee' ], [ 'tibia', 'knee', 'hock' ], [ 'foot', 'hock', 'ball' ], [ 'toes', 'ball', 'toe' ] ];
 /** How thick the flesh lies round each, in shares of the shoulder's height. */
 const FLESH = { pelvis: 0.27, loin: 0.27, back: 0.28, chest: 0.27, neck: 0.17, head: 0.14, scapula: 0.07, humerus: 0.075, radius: 0.045, hand: 0.032, fingers: 0.036, femur: 0.1, tibia: 0.055, foot: 0.032, toes: 0.036 };

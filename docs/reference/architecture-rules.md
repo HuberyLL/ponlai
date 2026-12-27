@@ -14,7 +14,7 @@ Contents:
 - [Rule 5: Generic generation](#rule-5-generic-generation)
 - [Rule 7: Content is registered definitions; the core names
   none](#rule-7-content-is-registered-definitions-the-core-names-none)
-- [Rule 10: Three layers, one direction](#rule-10-three-layers-one-direction)
+- [Rule 10: Four layers, one direction](#rule-10-four-layers-one-direction)
 - [Rule 11: A package is imported through its entry
   points](#rule-11-a-package-is-imported-through-its-entry-points)
 - [Rule 12: One place assembles; each state has one
@@ -34,6 +34,7 @@ Contents:
 - [Rule 19: A source file stays under 1500 lines](#rule-19-a-source-file-stays-under-1500-lines)
 - [Rule 23: three.js internals are used in one
   place](#rule-23-threejs-internals-are-used-in-one-place)
+- [Rule 24: What lasts is a fact](#rule-24-what-lasts-is-a-fact)
 
 ## Rule 3: Outside input is checked once, at the entrance
 
@@ -138,19 +139,20 @@ an example ([sample.ts](../../game/npc/sample.ts)).
 **Came from:** with content written into the core, each new resource touched the tick, what a
 character perceived, the rules of its bag and the interface.
 
-## Rule 10: Three layers, one direction
+## Rule 10: Four layers, one direction
 
 The code has four layers. The lowest holds the render pipeline
 ([packages/render/](../../packages/render/)), the motion library
 ([packages/motion/](../../packages/motion/)), the camera system
 ([packages/camera/](../../packages/camera/)), the interface system
-([packages/ui/](../../packages/ui/)) and the terrain generator
-([packages/terrain/](../../packages/terrain/)). Above it stand the figures
+([packages/ui/](../../packages/ui/)), the terrain generator
+([packages/terrain/](../../packages/terrain/)) and the state of a world
+([packages/state/](../../packages/state/)). Above it stand the figures
 ([packages/figure/](../../packages/figure/)) and the open world
 ([packages/world/](../../packages/world/)); above those the game's content
-([game/content/](../../game/content/)) and its NPCs' minds ([game/npc/](../../game/npc/)); on top the
-app layer ([demos/](../../demos/)). A file's folder
-is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
+([game/content/](../../game/content/)), its NPCs' minds ([game/npc/](../../game/npc/)) and its
+interface ([game/interface/](../../game/interface/)); on top the app layer ([demos/](../../demos/)). A
+file's folder is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
 layer do not import each other. Where a lower layer
 needs something an upper one has (the ground's albedo for the bounced light, the land's extent for the
 sea, a pass of its own in the frame), the lower layer declares the interface and the upper one
@@ -188,8 +190,8 @@ Each package offers entry points, files that hold only re-exports
 ([tools/repo/layers.json](../../tools/repo/layers.json), `entryPoints`, lists them all): a main one
 (`index.ts`), and, where another package or Node.js needs its plain part, a headless one free of
 three.js ([render/data.ts](../../packages/render/data.ts),
-[ui/sentences.ts](../../packages/ui/sentences.ts)). The terrain generator and the NPCs' minds are not on
-the list, since only tools use them yet.
+[ui/sentences.ts](../../packages/ui/sentences.ts)). The terrain generator, the state of a world and the
+NPCs' minds are not on the list, since only tools use them yet.
 
 The render pipeline has more, for two reasons. Some hold what a page needs before the rest loads: the
 setup entry point ([render/setup.ts](../../packages/render/setup.ts)) the settings, the quality tiers
@@ -526,5 +528,25 @@ one pipeline more, is found weeks later in a capture; an error at startup is fou
 **Enforced by:** [verify-three-internals.mjs](../../tools/repo/verify-three-internals.mjs) checks
 the pin, checks the list against the installed three.js, and checks that no file outside the folder
 uses three.js internals (`TOOLS_KNOWN`, the tools' list, only shrinks).
+
+**Came from:** none on record.
+
+## Rule 24: What lasts is a fact
+
+What a game cannot work out again is a fact in the state of its world
+([packages/state/](../../packages/state/README.md)), and no system saves anything of its own. A fact
+changes only through a change of the world, which is made wholly or not at all and has a reason. What
+somebody is doing, and what is waited for, are facts too, never a timer, a promise or a reference. What
+can be worked out from facts is derived and may be dropped at any time.
+
+A fact keeps its meaning, unit and shape for as long as it has its name. One that is to mean something
+else gets a new name, the old name is retired, and a conversion makes the one from the other.
+
+**Why:** a save is then complete by itself, and a save of any age is read rightly by the rules of today,
+without a number for its version.
+
+**Enforced by:** [verify-state.mjs](../../tools/state/verify-state.mjs) for the package and its sample
+worlds, among them a changed declaration against the words as they are written down (`book`). That a
+rule keeps nothing beside the facts, and that a changed meaning gets a new name, is judgement.
 
 **Came from:** none on record.

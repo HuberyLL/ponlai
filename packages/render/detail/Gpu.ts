@@ -320,6 +320,27 @@ export class Kit {
 
 	}
 
+	/** What makes its passes itself on the same device (three.js): they are timed under one name, where passes are. */
+	others( label: string, run: () => void ): void {
+
+		const { device, watch } = this, own = Object.getOwnPropertyDescriptor( device, 'createCommandEncoder' ), make = device.createCommandEncoder;
+		if ( ! watch ) return run();
+		device.createCommandEncoder = ( ...how ) => {
+
+			const encoder = watch( make.apply( device, how ), label ), begins = encoder.beginComputePass;
+			return new Proxy( encoder, { get: ( of, name ) => {
+
+				if ( name === 'beginComputePass' ) return ( pass: object = {} ) => begins.call( of, { ...pass, label } );
+				const member = Reflect.get( of, name ) as unknown;
+				return typeof member === 'function' ? member.bind( of ) as unknown : member;
+
+			} } );
+
+		};
+		try { run(); } finally { if ( own ) device.createCommandEncoder = make; else delete ( device as Partial<Device> ).createCommandEncoder; }
+
+	}
+
 	computing( label: string, run: ( pass: ComputePass ) => void ): void {
 
 		this.submit( label, ( encoder ) => {

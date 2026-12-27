@@ -9,15 +9,13 @@
 // The sum, line by line: the forms of the animals that share a stretch, each by its share ( distance fields drawn over one another by corresponding
 // places and then added: Cohen-Or, Solomovici & Levin 1998 ); where one stretch passes into the next so do the shares. The lines are then melted into one body.
 // They are all brought to one size by how thick they are where they meet, so nothing has to be fitted.
-import { skeletonOf } from '../../../packages/render/creature/Bones.ts';
 import { add, blend, clamp, dot, mix, size, smooth, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
-import { animalOf, FINE, gridOf, LEGS, lineOf, number, on, onFour, told, wholeRecipe } from './animal.mjs';
+import { animalOf, FINE, gridOf, LEGS, lineOf, number, on, told } from './animal.mjs';
 import { clawsAt, dressOf, endOf, followed, groundOf, jointsOf, lineAlong, mapOf, skinsOf } from './dress.mjs';
-import { piecesMoved } from './horn.mjs';
-import { planted } from './mixed.mjs';
 import { melted } from './moulded.mjs';
 import { SORTS } from './sleeve.ts';
 import { bodyOf } from './whole.mjs';
+import { planted } from './yardstick.mjs';
 
 /** The spine's stretches, from the nose back; where each ends the next begins. */
 const STRETCH = [ 'head', 'neck', 'trunk', 'tail' ], F = FINE;
@@ -25,42 +23,22 @@ const STRETCH = [ 'head', 'neck', 'trunk', 'tail' ], F = FINE;
 const LIMBS = { fore: [ 0, 0, 1 ], hind: [ 0, 0, 1 ], ear: [ 0, 0, 1 ], barbel: [ 0, 1, 0 ], shell: [ 0, 1, 0 ] };
 const sumOf = ( list ) => list.reduce( ( a, b ) => a + b, 0 );
 
-/** The name that all of a body has that is of beasts on four legs which share one skin: they are mixed on that first ( animal.mjs ), and are one animal here. */
-const FOUR = 'four';
-/** What of a card is told of that skin alone, and not here. */
-const ON_SKIN = [ 'front', 'belly', 'rump', 'nose', 'muzzle', 'chin', 'eye', 'brow', 'cheek', 'skull' ];
-
 /** Whose each part of a body is, by shares, and those animals. `body` speaks for the trunk and what hangs on it, `legs` for both pairs. */
-async function sourcesOf( folder, { parts: { body, legs = body, ...own }, grow = {}, feet, paws, teeth } ) {
+async function sourcesOf( folder, { parts: { body, legs = body, ...own } } ) {
 
-	const asked = { trunk: body, fore: legs, hind: legs, ...own }, shared = { body: null }, all = {};
-	for ( const [ part, of ] of Object.entries( asked ) ) {
-
-		if ( ! of ) continue;
-		const list = Object.entries( typeof of === 'string' ? { [ of ]: 1 } : of ), sum = sumOf( list.map( ( [ , w ] ) => w ) ), four = list.filter( ( [ n ] ) => onFour( folder, n ) );
-		if ( four.length ) shared[ part ] = Object.fromEntries( four );
-		if ( ON_SKIN.includes( part ) ) { if ( four.length < list.length ) throw new Error( `the ${ part } alone can only be of a beast on four legs: name another under 'head' or 'trunk'` ); continue; }
-		all[ part ] = Object.fromEntries( list.filter( ( [ n ] ) => ! onFour( folder, n ) ).map( ( [ n, w ] ) => [ n, w / sum ] ) );
-		if ( four.length ) all[ part ][ FOUR ] = sumOf( four.map( ( [ , w ] ) => w ) ) / sum;
-
-	}
-	const names = [ ...new Set( Object.values( all ).flatMap( ( s ) => Object.keys( s ) ) ) ], A = Object.fromEntries( await Promise.all( names.filter( ( n ) => n !== FOUR ).map( async ( n ) => [ n, await animalOf( folder, n ) ] ) ) );
-	if ( names.includes( FOUR ) ) {
-
-		const main = await wholeRecipe( Object.keys( shared.trunk ?? shared.fore ?? shared.hind ?? shared.head ?? shared.tail ?? shared.ear )[ 0 ] );
-		A[ FOUR ] = await animalOf( folder, { mix: { ...main, ...shared, body: shared.trunk ?? main.body }, grow: Object.fromEntries( Object.entries( grow ).filter( ( [ k ] ) => ON_SKIN.includes( k ) ) ), feet, paws, teeth } );
-
-	}
+	const all = {};
+	for ( const [ part, of ] of Object.entries( { trunk: body, fore: legs, hind: legs, ...own } ) ) if ( of ) { const list = Object.entries( typeof of === 'string' ? { [ of ]: 1 } : of ), sum = sumOf( list.map( ( [ , w ] ) => w ) ); all[ part ] = Object.fromEntries( list.map( ( [ n, w ] ) => [ n, w / sum ] ) ); }
+	const names = [ ...new Set( Object.values( all ).flatMap( ( s ) => Object.keys( s ) ) ) ], A = Object.fromEntries( await Promise.all( names.map( async ( n ) => [ n, await animalOf( folder, n ) ] ) ) );
 	for ( const k of STRETCH ) all[ k ] ??= all.trunk;
 	// ( what has no such part gives none )
 	for ( const k of Object.keys( LIMBS ) ) if ( all[ k ] ) { const has = Object.entries( all[ k ] ).filter( ( [ n ] ) => A[ n ].lines[ k ] ), sum = sumOf( has.map( ( [ , w ] ) => w ) ); if ( has.length ) all[ k ] = Object.fromEntries( has.map( ( [ n, w ] ) => [ n, w / sum ] ) ); else delete all[ k ]; }
-	return { shares: all, A, by: A[ FOUR ] };
+	return { shares: all, A };
 
 }
 
 /**
  * `parts`: whose each stretch of the spine is ( `head`, `neck`, `trunk`, `tail` ), and whose the `fore` and the `hind` legs, the `ear` and the `shell`: an animal's name, or shares of several;
- * `body` and `legs` for several of them at once. Of beasts on four legs also a part of the face, the feet and how large they are, as mixed.mjs has it.
+ * `body` and `legs` for several of them at once.
  * `grow`, `long`: how much larger or longer than theirs; of a leg `grow` may be a list, joint by joint. `at`: how far along the trunk the legs stand ( 0 at its front ), if not where they do on the
  * animal they are of; `move` and `ends`: a leg moved from there, and its foot from under it. `section`: how much wider and higher a part is; `girth`: the same about a place of the body, from
  * another to a third. `size`: how thick its trunk is. `naked`: lines that wear a skin of their own, by the name of that skin.
@@ -70,7 +48,7 @@ async function sourcesOf( folder, { parts: { body, legs = body, ...own }, grow =
  */
 export async function splicedOf( folder, card ) {
 
-	const { grow = {}, long = {}, at: stand = {}, move = {}, ends = {}, section = {}, girth = [], line = {}, lies, eyes = {}, cell = 3, melt = 0.35, links, size: large = 100, naked = {}, claws = {} } = card, bent = typeof line === 'number' ? Object.fromEntries( STRETCH.map( ( k ) => [ k, line ] ) ) : line, { shares, A, by: four } = await sourcesOf( folder, card );
+	const { grow = {}, long = {}, at: stand = {}, move = {}, ends = {}, section = {}, girth = [], line = {}, lies, eyes = {}, cell = 3, melt = 0.35, links, size: large = 100, naked = {}, claws = {} } = card, bent = typeof line === 'number' ? Object.fromEntries( STRETCH.map( ( k ) => [ k, line ] ) ) : line, { shares, A } = await sourcesOf( folder, card );
 	const total = ( of, get ) => Object.entries( of ).reduce( ( s, [ n, w ] ) => s + w * get( A[ n ], n ), 0 );
 	// --- one size for all: each animal's trunk is 100 thick; a head or a neck of another is as thick as that is where it meets it
 	const wide = Object.fromEntries( Object.entries( A ).map( ( [ n, a ] ) => { const r = a.lines.spine.r.slice( 8 * F, 12 * F ).sort( ( x, y ) => x - y ); return [ n, large / ( a.across ?? r[ Math.floor( 0.8 * r.length ) ] ) ]; } ) ), scale = Object.fromEntries( STRETCH.map( ( k ) => [ k, Object.fromEntries( Object.keys( shares[ k ] ).map( ( n ) => [ n, wide[ n ] * ( grow[ k ] ?? 1 ) ] ) ) ] ) );
@@ -181,10 +159,10 @@ export async function splicedOf( folder, card ) {
 		if ( name === 'shell' ) chain( 'pelvis', [ 'shell' ], [ l.places[ 0 ], l.places.at( - 1 ) ] );
 
 	}
-	// --- what stands in its skin or grows out of it is told on the skin that beasts on four legs share, and stands at the same place here, whatever head that is: turned as the line is there, as deep in the skin, and as large as this animal is there against that one
+	// --- what stands in its skin or grows out of it is told on the cat's skin, as it is for every beast on four legs, and stands at the same place here, whatever head that is: turned as the line is there, as deep in the skin, and as large as this animal is there against that one
 	// ( or on the scan it is `of`, in that one's own numbers with its middle at nought )
 	const own = ( list ) => list?.filter( ( h ) => h.of ).map( ( h ) => { const { place, by: k } = A[ h.of ]; return { ...h, ...h.beams && { cell: h.cell * k, beams: h.beams.map( ( b ) => ( { ...b, path: b.path.map( place ), r: b.r.map( ( v ) => v * k ) } ) ) }, ...h.from && { from: place( h.from ), long: h.long * k, r: h.r.map( ( v ) => v * k ), hole: h.hole * k, step: h.step * k } }; } ) ?? [], others = ( list ) => { const l = list?.filter( ( h ) => ! h.of ); return l?.length ? l : undefined; };
-	const told0 = { horns: others( card.horns ), limbs: others( card.limbs ) }, ruler = ( told0.horns || told0.limbs ) && ( four ?? await animalOf( folder, 'lioness' ) ), theirs = ruler ? planted( told0, ruler.mixed ) : {}, planned = { horns: [ ...theirs.horns ?? [], ...own( card.horns ) ], limbs: [ ...theirs.limbs ?? [], ...own( card.limbs ) ] };
+	const told0 = { horns: others( card.horns ), limbs: others( card.limbs ) }, ruler = ( told0.horns || told0.limbs ) && await animalOf( folder, 'lioness' ), theirs = ruler ? planted( told0, ruler.body ) : {}, planned = { horns: [ ...theirs.horns ?? [], ...own( card.horns ) ], limbs: [ ...theirs.limbs ?? [], ...own( card.limbs ) ] };
 	const seat = ( root, of ) => {
 
 		const by = of ? A[ of ] : ruler, L = by.lines.spine, t = told( L, root ), k = number( spine.r, t.x ) / number( L.r, t.x ), f = on( L, t.x ), g = on( spine, t.x ), out = unit( add( times( g.up, t.up ), g.side, t.side ) ), turn = ( v ) => add( add( times( g.up, dot( v, f.up ) ), g.side, dot( v, f.side ) ), g.way, dot( v, f.way ) ), deep = k * by.form.at( ...root );
@@ -197,8 +175,8 @@ export async function splicedOf( folder, card ) {
 		horns: planned.horns.map( ( h ) => { const { k, go } = seat( h.beams[ 0 ].path[ 0 ], h.of ); return { ...h, cell: h.cell * k, beams: h.beams.map( ( b ) => ( { ...b, path: b.path.map( go ), r: b.r.map( ( v ) => v * k ) } ) ) }; } ),
 		limbs: planned.limbs.map( ( l ) => { const { k, go, turn } = seat( l.from, l.of ); return { ...l, from: go( l.from ), way: turn( l.way ), rest: turn( l.rest ), long: l.long * k, r: l.r.map( ( v ) => v * k ), hole: l.hole * k, step: l.step * k }; } ),
 	};
-	// ( its feet bring their claws, or are hooves )
-	const footed = lines.filter( ( l ) => isLeg( l.name ) && shares[ l.name ][ FOUR ] > 0.5 ).map( ( l ) => l.name ), hoofs = footed.filter( ( k ) => four.mixed.plan.bare.hoof?.some( ( v ) => v.name === k ) ), pieces = ( names ) => { if ( ! footed.length || Object.keys( claws ).length ) return []; const theirs = skeletonOf( four.mixed.bones ).names, legOf = ( b ) => LEGS.fore.includes( b.replace( /\.[LR]$/, '' ) ) ? 'fore' : 'hind'; return four.mixed.claws( theirs ).map( ( h ) => piecesMoved( h, ( v, b ) => footed.includes( legOf( theirs[ b ] ) ) ? carry( four, v, legOf( theirs[ b ] ) ).at : null, ( b ) => names.indexOf( theirs[ b ] ) ) ); };
+	// ( its feet are hooves where theirs are )
+	const hoofs = lines.filter( ( l ) => isLeg( l.name ) && total( shares[ l.name ], ( a ) => Number( Boolean( a.hooves?.includes( l.name ) ) ) ) > 0.5 ).map( ( l ) => l.name );
 	// ( the teeth of a head that was scanned with its mouth open )
 	const bitten = headed.length === 1 ? ( lead.teeth ?? [] ).map( ( t ) => ( { ...t, path: t.path.map( ( v ) => carry( lead, v ).at ), r: t.r.map( ( v ) => v * carry( lead, t.path[ 0 ] ).k ) } ) ) : [];
 	// ( and the claws of legs that were scanned with theirs )
@@ -230,7 +208,7 @@ export async function splicedOf( folder, card ) {
 	const headAt = on( spine, 1.6 * F ).at, headR = 2.4 * number( spine.r, 2 * F ), balls = ( name ) => { if ( name === 'head' ) { const chin = bones.find( ( b ) => b.name === 'jaw' ); return [ ...Array.from( { length: 12 }, ( _, i ) => ( { at: spine.at[ i * 5 ], r: Array( 3 ).fill( 1.5 * spine.r[ i * 5 ] ) } ) ), ...chin ? Array.from( { length: 6 }, ( _, i ) => ( { at: blend( chin.from, chin.to, i / 5 ), r: Array( 3 ).fill( 1.2 * number( spine.r, F * ( 1.6 - 0.3 * i ) ) ) } ) ) : [] ]; } const l = lines.find( ( q ) => q.name === name )?.line; return l ? l.at.filter( ( _, i ) => i % 4 === 0 ).map( ( o, i ) => ( { at: o, r: Array( 3 ).fill( ( name === 'ear' ? 1.1 : 1.9 ) * l.r[ i * 4 ] ) } ) ) : []; };
 	const body = bodyOf( {
 		form, bones, follow, cell, high: 400, sharp: 4, thick: 0.05, eye, credit: [ ...new Set( Object.values( A ).flatMap( ( a ) => a.credit ) ) ], many: sumOf( Object.values( A ).map( ( a ) => a.many ) ),
-		others: worn.bones, skins: ( names ) => skinsOf( worn.skins, names ), horns: worn.horns, claws: [ ...nails, ...bitten, ...own1 ], pieces, near: fine, ...headed.some( ( n ) => A[ n ].gapes ) && { boxes: Math.min( 1.2, 0.025 * long1 / cell ), jaws: [ spine.at[ 0 ], spine.at[ 4 * F ] ] }, // ( lips are thin )
+		others: worn.bones, skins: ( names ) => skinsOf( worn.skins, names ), horns: worn.horns, claws: [ ...nails, ...bitten, ...own1 ], near: fine, ...headed.some( ( n ) => A[ n ].gapes ) && { boxes: Math.min( 1.2, 0.025 * long1 / cell ), jaws: [ spine.at[ 0 ], spine.at[ 4 * F ] ] }, // ( lips are thin )
 		fine: [
 			{ at: headAt, reach: headR, cell: Math.min( 2.8, long1 / 90 ) }, ...thigh ? [ { at: thigh.solid.middle, reach: thigh.solid.reach, cell: 3.6 } ] : [],
 			...lines.filter( ( l ) => isLeg( l.name ) || l.name === 'shell' ).map( ( { name, line: l } ) => { const whole = name === 'shell' || alone, end = l.places.at( - 1 ); return { at: whole ? blend( l.places[ 0 ], end, 0.5 ) : l.places.at( - 2 ), reach: whole ? 0.5 * size( sub( end, l.places[ 0 ] ) ) + Math.max( ...l.r ) : 2.2 * l.r.at( - 1 ) + 20, cell: name === 'shell' ? 3.2 : 3.4 }; } ),

@@ -239,10 +239,9 @@ function betweenJaws( form, { P, N, n, start, round }, [ tip, end ] ) {
 
 /**
  * The base and what else pull.mjs asks of a body that is one form with its bones ( scanOf ). `near`: how fine it is at the eye; `boxes`: how large the boxes are that the skin is first drawn on, in cells; `jaws`: from its nose's tip to where the head ends, of a head whose mouth gapes. `follow`: how a place of the skin follows them, if not by how near it is to each through
- * the flesh; `others`: bones that its own skin does not follow; `skins`, `horns`: what is not its own skin ( dress.mjs );
- * `pieces`: horn that is there already.
+ * the flesh; `others`: bones that its own skin does not follow; `skins`, `horns`: what is not its own skin ( dress.mjs ).
  */
-export function bodyOf( { form, bones: told, others = [], follow, cell, boxes = 2.2, jaws, near = cell, high, sharp, thick, eye, credit, many, fine, claws, horns = [], pieces = () => [], skins = () => [], bare, marks }, eyes = {} ) {
+export function bodyOf( { form, bones: told, others = [], follow, cell, boxes = 2.2, jaws, near = cell, high, sharp, thick, eye, credit, many, fine, claws, horns = [], skins = () => [], bare, marks }, eyes = {} ) {
 
 	const bones = told.slice();
 	// ( where it touches itself in the middle there are not two ways round it: then it is drawn on boxes of a little other size )
@@ -283,7 +282,7 @@ export function bodyOf( { form, bones: told, others = [], follow, cell, boxes = 
 	bones.push( ...others );
 	if ( ball ) bones.push( { name: 'eye', parent: 'head', from: ball.eye.at, to: add( ball.eye.at, ball.eye.look ?? ball.look ) } );
 	return {
-		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: skins( names ), teeth: [] } ), claws: ( names ) => [ ...grownHorns( [ ...clawsOf( claws ), ...horns ], names ), ...pieces( names ) ], credit, eye: ball,
+		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: skins( names ), teeth: [] } ), claws: ( names ) => grownHorns( [ ...clawsOf( claws ), ...horns ], names ), credit, eye: ball,
 		plan: {
 			bones, cell: 1e6, fine: [ { at: [ 0, 0, 0 ], reach: 0, cell: 1e6 } ], frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } }, eye: ball?.eye, look: ball?.look, soft: Object.fromEntries( Object.keys( bare ).map( ( k ) => [ k, 1.5 * cell ] ) ),
 			bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { kind: 'ball', name: part, at, r } ) ) ] ) ),

@@ -14,7 +14,7 @@ struct Kept { @location( 0 ) high: f32, @location( 1 ) lies: vec4f }
 @fragment fn fs( i: Out ) -> Kept {
 
 	let n = normalize( i.faces );
-	let s = sharesAt( i.at, n, i.what );
+	let s = sharesAt( i.at, n, i.what, 0 );
 	// ( what is bare rock or more of something else grows none )
 	let turf = s.share[ TURF ] * smoothstep( 0.6, 0.2, s.bare ) * smoothstep( 0.1, 0.35, s.share[ TURF ] );
 	return Kept( i.at.y, vec4f( turf, n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, s.seen.y ) );

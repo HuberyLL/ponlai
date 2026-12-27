@@ -16,7 +16,15 @@ export function welded( { position: P, index: I } ) {
 		id[ i ] = at.get( key );
 
 	}
-	return { P: Float64Array.from( W ), I: Uint32Array.from( I, ( i ) => id[ i ] ) };
+	// ( two triangles on the same three points, back to back, are a flap without anything in it, over which no line can be followed )
+	const flap = new Map(), gone = new Set();
+	for ( let t = 0; t < I.length; t += 3 ) {
+
+		const c = [ id[ I[ t ] ], id[ I[ t + 1 ] ], id[ I[ t + 2 ] ] ], first = c.indexOf( Math.min( ...c ) ), [ a, p, q ] = [ 0, 1, 2 ].map( ( k ) => c[ ( first + k ) % 3 ] ), other = flap.get( `${ a },${ q },${ p }` );
+		if ( other === undefined || gone.has( other ) ) flap.set( `${ a },${ p },${ q }`, t ); else gone.add( t ).add( other );
+
+	}
+	return { P: Float64Array.from( W ), I: Uint32Array.from( I, ( i ) => id[ i ] ).filter( ( _, k ) => ! gone.has( k - k % 3 ) ) };
 
 }
 
@@ -60,12 +68,35 @@ export function leftOf( { P, I }, near ) {
 
 }
 
+/** A left half whose middle runs right round: a hole of the scan that lies across the middle is closed, or nothing could be read off along it. ( A head alone ends at its neck, and stays open there. ) */
+function mended( { P, I } ) {
+
+	const n = P.length / 3, on = new Set(), after = new Map(), ahead = new Set(), behind = new Set(), Q = Array.from( P ), tri = Array.from( I );
+	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) on.add( I[ t + k ] * n + I[ t + ( k + 1 ) % 3 ] );
+	for ( const key of on ) { const a = Math.floor( key / n ), b = key % n; if ( on.has( b * n + a ) ) continue; if ( P[ a * 3 ] === 0 && P[ b * 3 ] === 0 ) { ahead.add( a ); behind.add( b ); } else after.set( a, b ); }
+	for ( const from of behind ) {
+
+		if ( ahead.has( from ) || ! after.has( from ) ) continue;
+		const way = [ from ];
+		while ( after.has( way.at( - 1 ) ) && way.length <= after.size ) way.push( after.get( way.at( - 1 ) ) );
+		if ( way.length < 3 || P[ way.at( - 1 ) * 3 ] !== 0 ) continue;
+		const c = Q.length / 3;
+		Q.push( 0, ...[ 1, 2 ].map( ( k ) => way.reduce( ( s, i ) => s + P[ i * 3 + k ], 0 ) / way.length ) );
+		for ( let k = 1; k < way.length; k ++ ) tri.push( way[ k ], way[ k - 1 ], c );
+
+	}
+	return { P: Float64Array.from( Q ), I: Uint32Array.from( tri ) };
+
+}
+
 /** The way along the skin's edges through `points`, keeping to the sharpest ridge between them. */
 function ridge( { P, I, N, start, round, tree }, points ) {
 
 	const n = P.length / 3, sharp = new Float64Array( n );
 	for ( let i = 0; i < n; i ++ ) for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) { const j = round[ k ], x = P[ j * 3 ] - P[ i * 3 ], y = P[ j * 3 + 1 ] - P[ i * 3 + 1 ], z = P[ j * 3 + 2 ] - P[ i * 3 + 2 ]; sharp[ i ] = Math.max( sharp[ i ], - 2 * ( x * N[ i * 3 ] + y * N[ i * 3 + 1 ] + z * N[ i * 3 + 2 ] ) / ( x * x + y * y + z * z ) ); }
-	const nearest = ( p ) => { const { t, of } = tree.nearest( ...p ); return I[ t * 3 + of.indexOf( Math.max( ...of ) ) ]; }, stops = points.map( nearest ), way = [ stops[ 0 ] ];
+	// ( a place in the middle is one of the points there, or what the line closes off would be open beside it )
+	const inMiddle = ( p ) => { let best = - 1, least = Infinity; for ( let i = 0; i < n; i ++ ) if ( P[ i * 3 ] === 0 ) { const d = Math.hypot( P[ i * 3 + 1 ] - p[ 1 ], P[ i * 3 + 2 ] - p[ 2 ] ); if ( d < least ) { least = d; best = i; } } return best; };
+	const nearest = ( p ) => { if ( p[ 0 ] === 0 ) return inMiddle( p ); const { t, of } = tree.nearest( ...p ); return I[ t * 3 + of.indexOf( Math.max( ...of ) ) ]; }, stops = points.map( nearest ), way = [ stops[ 0 ] ];
 	for ( let s = 1; s < stops.length; s ++ ) {
 
 		const far = new Map( [ [ stops[ s - 1 ], 0 ] ] ), from = new Map(), open = new Set( [ stops[ s - 1 ] ] ), done = new Set();
@@ -110,7 +141,7 @@ export function opened( { P, I }, { at, reach } ) {
  */
 export function readBase( file, base ) {
 
-	const { nodes, scale, turn, move } = base, all = welded( base.volumes ? skinOf( base.volumes, base ) : file.endsWith( '.mesh' ) ? readMesh( file, { scale, turn, move } ) : readScan( file, { nodes, scale } ) ), half = leftOf( base.one ? largest( all ) : all, base.near ?? 0.3 ), { P, I } = base.hole ? opened( half, base.hole ) : half;
+	const { nodes, scale, turn, move } = base, all = welded( base.volumes ? skinOf( base.volumes, base ) : file.endsWith( '.mesh' ) ? readMesh( file, { scale, turn, move } ) : readScan( file, { nodes, scale } ) ), left = leftOf( base.one ? largest( all ) : all, base.near ?? 0.3 ), half = base.only ? left : mended( left ), { P, I } = base.hole ? opened( half, base.hole ) : half;
 	if ( base.sew ) { const { at, reach } = base.sew; for ( let k = 0; k < P.length; k += 3 ) if ( Math.hypot( P[ k ] - at[ 0 ], P[ k + 1 ] - at[ 1 ], P[ k + 2 ] - at[ 2 ] ) < reach ) P[ k ] = 0; }
 	return known( { P, I }, base );
 

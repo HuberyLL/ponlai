@@ -2,6 +2,35 @@
 export type Vec = [ number, number, number ];
 export type Matrix = Float32Array;
 
+/** A number that goes after another one without a start or a stop that is seen: how fast it goes changes by and by as well. `pace`: how much of the way it goes in a second, about. */
+export class Follows {
+
+	/** where it is; null: nowhere yet, and what it is told next is where it begins */
+	value: number | null = null;
+	private speed = 0;
+
+	constructor( private readonly pace: number ) {}
+
+	/** Forgets where it was. */
+	jump(): void {
+
+		this.value = null;
+		this.speed = 0;
+
+	}
+
+	/** ( a spring that is damped just so far that it does not swing: exact for any step ) */
+	after( goal: number, seconds: number ): number {
+
+		if ( this.value === null ) return this.value = goal;
+		const { pace, speed } = this, off = this.value - goal, on = ( speed + pace * off ) * seconds, left = Math.exp( - pace * seconds );
+		this.speed = ( speed - pace * on ) * left;
+		return this.value = goal + ( off + on ) * left;
+
+	}
+
+}
+
 export const add = ( a: Readonly<Vec>, b: Readonly<Vec>, k = 1 ): Vec => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 ] + b[ 2 ] * k ];
 export const dot = ( a: Readonly<Vec>, b: Readonly<Vec> ): number => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 export const cross = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];

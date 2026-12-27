@@ -18,13 +18,15 @@ struct Out {
 	@location( 5 ) @interpolate( flat ) inner: vec3f,        // the square that the next finer ring fills: its middle, half its side
 }
 
+/** how much of the swell at the coast is shown so far from the eye */
+fn surfs( at: vec3f ) -> f32 { return 1 - smoothstep( 500.0, 900.0, distance( at, frame.eye.xyz ) ); }
 /** where a point of the still sea is at a second */
 fn lifted( moved: texture_2d_array<f32>, rest: vec2f, wide: f32, ground: f32, time: f32 ) -> vec3f {
 
 	let level = frame.lens.w;
 	let deep = level - ground;
 	let m = seaAt( moved, rest, wide, deep );
-	let near = 1 - smoothstep( 500.0, 900.0, distance( vec3f( rest.x, level, rest.y ), frame.eye.xyz ) );
+	let near = surfs( vec3f( rest.x, level, rest.y ) );
 	var at = vec3f( rest.x + m.x, level + m.y, rest.y + m.z );
 	if ( near <= 0 || deep < -HIGHEST ) { return at; }
 	let s = surfAt( rest, deep, time );
@@ -70,8 +72,7 @@ fn lifted( moved: texture_2d_array<f32>, rest: vec2f, wide: f32, ground: f32, ti
 	let room = 1.2 * abs( o.clip.w ) + 12 + 4 * s;
 	if ( o.clip.w < -12 - 4 * s || abs( o.clip.x ) > room || abs( o.clip.y ) > room ) { return o; }
 	let wide = max( 0.2, away * 2.4 / f32( MESH ) );
-	var ground = groundUnder( rest );
-	if ( level - ground < 0.8 && away < 200 ) { ground = softly( rest, ground ); }
+	let ground = softly( rest, groundUnder( rest ) );
 	o.deep = level - ground;
 	o.at = lifted( waves, rest, wide, ground, frame.eye.w );
 	o.moved = o.at - lifted( waves_before, rest, wide, ground, frame.was.x );
@@ -136,7 +137,7 @@ struct Told {
 	let v = normalize( frame.eye.xyz - i.at );
 	// ( where the water ends, and how fast it gets deeper there: a metre from its lip is a metre on flat sand and on steep )
 	var ground = groundUnder( i.rest );
-	if ( i.flow.w < 0 && i.deep < 1.2 ) { ground = softly( i.rest, ground ); }
+	if ( i.flow.w < 0 ) { ground = softly( i.rest, ground ); }
 	let dry = i.flow.w < 0 && ground > frame.lens.w + HIGHEST;
 	let gx = dpdx( ground );
 	let gy = dpdy( ground );
@@ -157,21 +158,22 @@ struct Told {
 		}
 		for ( var k = 0; k < 4; k ++ ) { let t = tides.tiles[ k ]; foam += textureSampleGrad( waves, again, turnedBy( i.rest, -t.y ) / t.x, k, turnedBy( dx, -t.y ) / t.x, turnedBy( dy, -t.y ) / t.x ).w * leftOf( k, i.deep ) * leftOf( 0, i.deep ); }
 		foam = min( foam, 1.0 ) * 0.8;
-		if ( distance( i.at, frame.eye.xyz ) < 900 ) {
+		let shows = surfs( i.at );
+		if ( shows > 0 ) {
 
 			let surf = surfAt( i.rest, i.deep, frame.eye.w );
 			let e = 0.4;
 			let hx = surfAt( i.rest + vec2f( e, 0 ), i.deep, frame.eye.w ).high - surf.high;
 			let hz = surfAt( i.rest + vec2f( 0, e ), i.deep, frame.eye.w ).high - surf.high;
-			s += vec2f( hx, hz ) / e * smoothstep( 0.0, 0.5, i.deep );
+			s += vec2f( hx, hz ) / e * smoothstep( 0.0, 0.5, i.deep ) * shows;
 			// ( where only a sheet of it still runs up the sand its foam has torn open )
-			foam = max( foam, surf.broken * mix( 0.42, 1.0, smoothstep( -0.1, 0.7, i.deep ) ) );
+			foam = max( foam, shows * surf.broken * mix( 0.42, 1.0, smoothstep( -0.1, 0.7, i.deep ) ) );
 			// foam at the lip of what runs up, and a net of it that is left behind, which breaks up until the next one comes
-			let film = frame.lens.w + surf.ran - ground;
+			let film = frame.lens.w + surf.ran * shows - ground;
 			if ( film < 0 && i.deep < 1.2 ) { discard; }
 			let patchy = soft2( i.rest / 2.7 ) * 0.6 + soft2( i.rest / 9 + 31 ) * 0.7;
-			foam = max( foam, smoothstep( 0.9, 0.0, i.deep ) * ( ( 0.26 + 0.4 * patchy ) * smoothstep( 1.2 + patchy, 0.1, film / leans ) + 0.4 * smoothstep( 0.4, 0.05, film / leans ) ) );
-			foam = max( foam, smoothstep( 2.6, 0.3, i.deep ) * surf.left * patchy * 0.75 * smoothstep( 0.0, 0.05, film ) );
+			foam = max( foam, shows * smoothstep( 0.9, 0.0, i.deep ) * ( ( 0.26 + 0.4 * patchy ) * smoothstep( 1.2 + patchy, 0.1, film / leans ) + 0.4 * smoothstep( 0.4, 0.05, film / leans ) ) );
+			foam = max( foam, shows * smoothstep( 2.6, 0.3, i.deep ) * surf.left * patchy * 0.75 * smoothstep( 0.0, 0.05, film ) );
 
 		}
 		let away = distance( i.at, frame.eye.xyz );

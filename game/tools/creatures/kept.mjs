@@ -32,10 +32,11 @@ export function kept( file, of, also, make ) {
 	for ( const f of [ ...of, 'kept.mjs' ] ) hash.update( readFileSync( new URL( f, import.meta.url ) ) );
 	const key = hash.update( JSON.stringify( also ) ).digest( 'hex' );
 	try { const b = readFileSync( file ), k = unpacked( b ); if ( k.key === key ) return k.of; } catch { /* it is made */ }
-	const o = make(), beside = `${ file }.${ process.pid }`;
+	const made = packed( { key, of: make() } ), beside = `${ file }.${ process.pid }`;
 	mkdirSync( dirname( file ), { recursive: true } );
-	writeFileSync( beside, packed( { key, of: o } ) );
+	writeFileSync( beside, made );
 	renameSync( beside, file );
-	return o;
+	// ( as it will be read the next time, to the last digit: what is made of it is the same then )
+	return unpacked( made ).of;
 
 }

@@ -1,4 +1,4 @@
-// The wolf: a head in clear planes, sculpted for study, its mouth shut. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ).
+// The wolf: a head in clear planes, sculpted for study, its mouth shut. x to its left, y up, z ahead. Its head alone is used.
 export default {
 	file: 'thin/wolf-even.mesh',
 	credit: '"Wolf Bust Art Reference" by darkspeeds ( CC BY 4.0 )',
@@ -23,6 +23,7 @@ export default {
 		nostril: [ [ 3, - 22.8, 134.6 ], [ 6.4, - 19.6, 134 ], [ 12.2, - 22, 128.3 ], [ 9.3, - 28.5, 128.7 ] ],
 		ear: [ [ 41.2, 38.2, 31.8 ], [ 36, 71.7, 34.3 ], [ 54.6, 85.7, 35.1 ], [ 61.2, 60.8, 31.5 ], [ 53.9, 29.7, 19 ] ],
 	},
+	// ( the ruff under its throat, which runs out to a point where the bust ends )
+	sawn: [ { at: [ 0, - 66, 14 ], way: [ 0, - 1, - 0.15 ], tip: [ 0, - 200, 0 ] } ],
 	beyond: [ { at: [ 0, - 64.8, 13.9 ], way: [ 0, - 1, 0 ] }, { at: [ 0, - 9.3, - 41.6 ], way: [ 0, 0, - 1 ] } ],
-	tail: false,
 };

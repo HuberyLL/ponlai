@@ -36,8 +36,10 @@ fn takeLayer( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> Taken {
 	let uv = at / l.wide;
 	let du = dx / l.wide;
 	let dv = dy / l.wide;
-	// ( where a pixel is as wide as a quarter of the square, one look at it is all of it )
-	if ( max( dot( du, du ), dot( dv, dv ) ) > 0.0625 ) { return takeOne( layer, uv, du, dv, 0 ); }
+	// ( where a pixel is as wide as a quarter of the square, one look at it is all of it; it goes over into that little by little )
+	let whole = smoothstep( 0.03, 0.0625, max( dot( du, du ), dot( dv, dv ) ) );
+	var all: Taken;
+	if ( whole > 0 ) { all = takeOne( layer, uv, du, dv, 0 ); if ( whole >= 1 ) { return all; } }
 	// ( the three pieces that meet here )
 	let k = uv * 1.6;
 	let skew = vec2f( k.x - k.y * 0.57735027, k.y * 1.15470054 );
@@ -62,7 +64,9 @@ fn takeLayer( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> Taken {
 	// ( what is higher there is seen the more )
 	w *= vec3f( ta.high, tb.high, tc.high ) + 0.12;
 	w /= w.x + w.y + w.z;
-	return Taken( ta.colour * w.x + tb.colour * w.y + tc.colour * w.z, ta.high * w.x + tb.high * w.y + tc.high * w.z, ta.slope * w.x + tb.slope * w.y + tc.slope * w.z, ta.rough * w.x + tb.rough * w.y + tc.rough * w.z, ta.open * w.x + tb.open * w.y + tc.open * w.z );
+	let own = Taken( ta.colour * w.x + tb.colour * w.y + tc.colour * w.z, ta.high * w.x + tb.high * w.y + tc.high * w.z, ta.slope * w.x + tb.slope * w.y + tc.slope * w.z, ta.rough * w.x + tb.rough * w.y + tc.rough * w.z, ta.open * w.x + tb.open * w.y + tc.open * w.z );
+	if ( whole == 0 ) { return own; }
+	return Taken( mix( own.colour, all.colour, whole ), mix( own.high, all.high, whole ), mix( own.slope, all.slope, whole ), mix( own.rough, all.rough, whole ), mix( own.open, all.open, whole ) );
 
 }
 /** The finest relief of it, for the nearest: its slope and its tone. */
@@ -78,7 +82,8 @@ fn grainOf( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec3f {
 fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) -> Surface {
 
 	let near = 1 - smoothstep( 9.0, 22.0, far );
-	let lies = sharesAt( at, n, what );
+	let wide = max( length( dx ), length( dy ) );
+	let lies = sharesAt( at, n, what, wide );
 	var share = lies.share;
 	let bare = lies.bare;
 	let seen = lies.seen;
@@ -220,7 +225,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 		ro *= mix( 1.0, 0.55 + 0.45 * ledge.open, wall );
 		// each bed has a colour of its own; rain has drawn dark streaks down it, and what is level on it is green
 		let bedded = mix( vec3f( 0.86, 0.84, 0.82 ), vec3f( 1.16, 1.08, 0.96 ), what.y ) * mix( 0.9, 1.12, what.x );
-		let streaks = wander( vec2f( ( at.x + at.z ) * 0.9, at.y * 0.07 ), 3.0 );
+		let streaks = wanderSeen( vec2f( ( at.x + at.z ) * 0.9, at.y * 0.07 ), 3.0, wide );
 		rc *= bedded * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
 		// ( green holds in the gaps and on what is level, in patches, and leaves the open faces grey )
 		let mossy = smoothstep( 0.48, 0.95, n.y + 0.75 * ( 0.42 - rh ) + 0.3 * close + 0.22 * small + 0.35 * ( seen.z - 0.3 ) );

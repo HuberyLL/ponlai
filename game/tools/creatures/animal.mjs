@@ -1,7 +1,6 @@
 // Any animal of the library as its form and its lines, however its base tells it: what bodies are put together from ( spliced.mjs ).
 //
-// A scan or a sculpture comes with its bones ( `whole`, whole.mjs ). Beasts on four legs share one skin, and as many of them as are asked for are mixed on it first
-// ( mixed.mjs ). A long body that had to be cleaned, of fins, of legs, of what it lay on, was drawn as a map along its line ( `sleeves`, unroll.mjs );
+// A scan or a sculpture comes with its bones ( `whole`, whole.mjs ). A beast on four legs is taken as body.mjs makes it, its eyes open and its mouth shut. A long body that had to be cleaned, of fins, of legs, of what it lay on, was drawn as a map along its line ( `sleeves`, unroll.mjs );
 // with `head: true` in its base its head is the scan itself, for a mouth that gapes is more than a map can tell. Here they all become the same:
 //   form   how far any place is outside it, everywhere, on a grid ( `at` ), with no hollow in it;
 //   lines  its spine from the nose to the tip of its tail, its legs, its ears, its trunk: drawn through its bones and set in the middle of the flesh by itself, with how thick it is along them ( `r` );
@@ -10,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { add, blend, clamp, cross, dot, mix, size, smooth, squareTo, sub, times, turnBetween, turned, unit } from '../../../packages/render/creature/Vec.ts';
-import { mixedOf } from './mixed.mjs';
+import { bodyOf } from './body.mjs';
 import { readMesh } from './scan.mjs';
 import { COLUMNS, laid, leanOf, placeOn, readSleeve, ROUND, rowsOf, sleeve, SORTS, through } from './sleeve.ts';
 import { formOf, scanOf } from './whole.mjs';
@@ -30,18 +29,15 @@ function chained( bones, parent, names, line ) {
 }
 const NECK = [ 1, 2, 3, 4 ].map( ( k ) => `neck${ k }` ), TAIL = [ 1, 2, 3, 4, 5, 6, 7, 8 ].map( ( k ) => `tail${ k }` );
 
-/**
- * Beasts on four legs, mixed on the one skin that they all share ( mixed.mjs ): one animal from then on. Its face is as clean as theirs, however many it is of, because
- * there an eye lies on an eye and a lip on a lip; forms that are added know nothing of either.
- */
-async function sharing( folder, recipe ) {
+/** A beast on four legs on its own skin ( body.mjs ), a head alone on a lioness. */
+async function standing( folder, name, { only } ) {
 
-	const m = await mixedOf( folder, recipe ), { base: { I, n }, places: Q, plan } = m, P = new Float32Array( n * 6 ), J = new Uint32Array( I.length * 2 ), bones = m.bones.filter( ( b ) => b.name !== 'eye' ), ear = bones.find( ( b ) => b.name === 'ear' ), marks = Object.fromEntries( Object.entries( plan.marks ).map( ( [ k, v ] ) => [ k, v.slice( 1 ) ] ) ), cell = 2.4;
-	for ( let i = 0; i < n; i ++ ) for ( let c = 0; c < 3; c ++ ) { P[ i * 3 + c ] = Q[ i * 3 + c ]; P[ ( n + i ) * 3 + c ] = ( c ? 1 : - 1 ) * Q[ i * 3 + c ]; }
-	for ( let t = 0; t < I.length; t += 3 ) { J.set( [ I[ t ], I[ t + 1 ], I[ t + 2 ] ], t ); J.set( [ n + I[ t ], n + I[ t + 2 ], n + I[ t + 1 ] ], I.length + t ); }
+	const m = await bodyOf( folder, only ? { host: 'lioness', head: name } : { host: name } ), { base: { I, n }, places: Q, plan, animal } = m, skins = [ { P: Q, I }, ...animal.linings ], many = skins.reduce( ( s, l ) => s + l.P.length / 3, 0 ), P = [], J = [], bones = m.bones.filter( ( b ) => b.name !== 'eye' ), ear = bones.find( ( b ) => b.name === 'ear' ), marks = Object.fromEntries( Object.entries( plan.marks ).map( ( [ k, v ] ) => [ k, v.slice( 1 ) ] ) ), cell = 2.4;
+	for ( const x of [ 1, - 1 ] ) for ( const l of skins ) { const first = P.length / 3; for ( let i = 0; i < l.P.length; i += 3 ) P.push( x * l.P[ i ], l.P[ i + 1 ], l.P[ i + 2 ] ); for ( let t = 0; t < l.I.length; t += 3 ) J.push( first + l.I[ t ], first + l.I[ t + ( x > 0 ? 1 : 2 ) ], first + l.I[ t + ( x > 0 ? 2 : 1 ) ] ); }
+	if ( P.length !== many * 6 ) throw new Error( `${ name } is not whole` );
 	// ( the eye's opening is closed before the air is let in, and an ear is no thinner than can be drawn )
-	const { at, out, lid, edge } = plan.eye, half = edge.at( - 1 ).at, eye = { at: add( at, out, lid ), r: 1.05 * half }, form = formOf( { position: P, index: J }, cell, () => true, { plugs: [ { at, r: 0.98 * lid } ], leaves: [ { at: blend( ear.from, ear.to, 0.5 ), r: 0.9 * size( sub( ear.to, ear.from ) ), thick: 2.6 } ] } ), leather = plan.bare.nose[ 0 ], go = m.carry( m.nearby( leather.at ) );
-	return { form, bones, cell, eye, mixed: m, credit: m.credit, many: I.length / 3, bare: { nose: [ { at: go( leather.at ), r: leather.r.map( ( v ) => v * go.size ) } ] }, marks: { ...marks, tail: marks.tail ?? bones.findLast( ( b ) => b.name.startsWith( 'tail' ) ).to } };
+	const { at, out, lid, edge } = plan.eye, eye = { at: add( at, out, lid ), r: 1.05 * edge.at( - 1 ).at }, form = formOf( { position: Float32Array.from( P ), index: Uint32Array.from( J ) }, cell, () => true, { plugs: [ { at, r: 0.98 * lid } ], leaves: [ { at: blend( ear.from, ear.to, 0.5 ), r: 0.9 * size( sub( ear.to, ear.from ) ), thick: 2.6 } ] } ), [ row, , side ] = plan.bare.nose[ 0 ].points, high = plan.bare.nose[ 0 ].r[ 0 ];
+	return { form, bones, cell, eye, body: m, credit: m.credit, many: I.length / 3, hooves: ( plan.bare.hoof ?? [] ).map( ( h ) => h.name ), bare: { nose: [ { at: row, r: [ side[ 0 ], 1.1 * high, 1.2 * high ] } ] }, marks: { ...marks, tail: marks.tail ?? bones.findLast( ( b ) => b.name.startsWith( 'tail' ) ).to } };
 
 }
 
@@ -141,39 +137,27 @@ async function mapped( folder, name, { file, turn, sleeves, face, head } ) {
 }
 
 const known = new Map();
-/** What a base of its own tells: an animal that shares its skin with no other. */
+/** An animal by what its base says it is. */
 async function baseOf( folder, name ) {
 
 	const file = join( import.meta.dirname, 'bases', `${ name }.mjs` );
 	if ( ! existsSync( file ) ) throw new Error( `the library has no '${ name }'` );
 	const { default: base } = await import( pathToFileURL( file ).href );
-	return base.whole ? scanOf( folder, name ) : mapped( folder, name, base );
+	return base.whole ? scanOf( folder, name ) : base.sleeves ? mapped( folder, name, base ) : standing( folder, name, base );
 
 }
 
-/** Whether an animal is one of those on four legs that share one skin. */
-export const onFour = ( folder, name ) => existsSync( join( folder, 'shapes', `${ name }.shape` ) );
+/** Any animal of the library, by its name. */
+export async function animalOf( folder, name ) {
 
-/** Any animal of the library, by its name; or several that share one skin, by what mixed.mjs asks for. */
-export async function animalOf( folder, what ) {
-
-	const key = JSON.stringify( what );
-	if ( known.has( key ) ) return known.get( key );
-	const recipe = typeof what === 'string' && onFour( folder, what ) ? { mix: await wholeRecipe( what ) } : what, a = typeof recipe === 'string' ? await baseOf( folder, recipe ) : await sharing( folder, recipe );
+	if ( known.has( name ) ) return known.get( name );
+	const a = await baseOf( folder, name );
 	spread( a.form );
 	a.lines = linesOf( a );
 	a.knots = knotsOf( a );
 	a.part = { ...parted( { ...a, lines: Object.fromEntries( Object.entries( a.lines ).filter( ( [ n ] ) => ! a.own?.[ n ] ) ) } ), ...Object.fromEntries( Object.entries( a.own ?? {} ).map( ( [ n, solid ] ) => [ n, ( p ) => solid.at( ...p ) ] ) ) };
-	known.set( key, a );
+	known.set( name, a );
 	return a;
-
-}
-
-/** One of them as it is, or what it has not got of itself from another: a head has no body, and some tails and paws were not laid. */
-export async function wholeRecipe( name ) {
-
-	const { default: base } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href );
-	return { body: { [ base.only ? 'lioness' : name ]: 1 }, ...base.only && { head: { [ name ]: 1 } }, ...base.tail === false && { tail: { cat: 1 } } };
 
 }
 

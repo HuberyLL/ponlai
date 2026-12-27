@@ -1,13 +1,14 @@
-// The red panda: a modelled bare skin, standing, its mouth shut, its tail as thick as its legs. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ); its feet are blocked out only.
+// The red panda: a modelled bare skin, standing, its mouth shut, its tail as thick as its legs. x to its left, y up, z ahead. Its feet are blocked out only.
 export default {
 	file: 'thin/redpanda-even.mesh',
 	credit: '"Red Panda - Scultping Practice" by EonSculpts ( CC BY 4.0 )',
 	near: 0.4,
 	one: true,
 	ridges: {
-		upperLip: [ [ 0, 337.3, 546.3 ], [ 12.4, 333.8, 543.7 ], [ 21.8, 331.5, 536.9 ], [ 31, 332.2, 526.2 ], [ 41.8, 331.4, 512.6 ], [ 54, 326.8, 499.4 ] ],
-		lowerLip: [ [ 0, 335.7, 543.5 ], [ 8.8, 333.2, 540.1 ], [ 12.8, 335.1, 516.9 ], [ 25.3, 327.1, 515.1 ], [ 36.9, 329, 505 ], [ 54, 326.8, 499.4 ] ],
+		upperLip: [ [ 0, 340.3, 533.2 ], [ 5.8, 338.3, 534.3 ], [ 12, 335.8, 532.7 ], [ 17.8, 334.3, 526.9 ], [ 22.3, 333.9, 514.5 ], [ 27.4, 332.4, 507.2 ], [ 31.3, 329.8, 504.4 ] ],
+		lowerLip: [ [ 0, 333.4, 535.5 ], [ 8.1, 332.3, 532.9 ], [ 17, 331.1, 524.2 ], [ 22.7, 329.9, 514.6 ], [ 28.5, 328.2, 507.9 ], [ 31.3, 329.8, 504.4 ] ],
 	},
+	inside: { at: [ 0, 336, 462 ], within: [ 'upperLip', 'lowerLip' ] },
 	joints: {
 		nose: [ 0, 363.2, 557.8 ],
 		jaw: [ 0, 348.9, 401.8 ],
@@ -43,5 +44,4 @@ export default {
 		nostril: [ [ 5.3, 357.1, 557.8 ], [ 11, 360.8, 557 ], [ 19.4, 361.8, 549.9 ], [ 9.8, 351, 554.1 ] ],
 		ear: [ [ 117.2, 436.6, 385.2 ], [ 83.9, 517, 375.7 ], [ 115.1, 529.2, 352.9 ], [ 157.1, 468.3, 335.7 ], [ 145.4, 410, 361.7 ] ],
 	},
-	paws: false,
 };

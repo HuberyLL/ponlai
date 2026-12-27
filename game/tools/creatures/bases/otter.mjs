@@ -1,13 +1,14 @@
-// The otter: a modelled bare skin, standing, its mouth shut, its thick tail on the ground. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ).
+// The otter: a modelled bare skin, standing, its mouth shut, its thick tail on the ground. x to its left, y up, z ahead.
 export default {
 	file: 'thin/otter-even.mesh',
 	credit: '"River Otter" by Parker ( CC BY 4.0 )',
 	near: 0.4,
 	one: true,
 	ridges: {
-		upperLip: [ [ 0, 550.7, 590.4 ], [ 5.4, 550.2, 590.4 ], [ 17, 547.6, 585.6 ], [ 32.2, 545.1, 572.1 ], [ 34.9, 545.4, 547 ], [ 40.4, 546.5, 525.3 ] ],
-		lowerLip: [ [ 0, 550.7, 590.4 ], [ 17, 547.6, 585.6 ], [ 26.7, 546.4, 570 ], [ 34.9, 545.4, 547 ], [ 39.2, 544.9, 526.9 ], [ 40.4, 546.5, 525.3 ] ],
+		upperLip: [ [ 0, 554.1, 592 ], [ 18.1, 549.9, 585.9 ], [ 26.9, 547.2, 579.6 ], [ 33, 547, 562 ], [ 34, 546.4, 547.4 ], [ 36.5, 546.3, 536 ], [ 40.4, 546.5, 525.3 ] ],
+		lowerLip: [ [ 0, 548.7, 590.5 ], [ 10.7, 549.8, 589.4 ], [ 22.1, 547.1, 579.5 ], [ 26.7, 546.4, 570 ], [ 30.9, 545.6, 558.2 ], [ 33.8, 545.8, 548.8 ], [ 36.7, 545.4, 538.6 ], [ 40.4, 546.5, 525.3 ] ],
 	},
+	inside: { at: [ 0, 541, 560 ], within: [ 'upperLip', 'lowerLip' ] },
 	joints: {
 		nose: [ 0, 581.1, 600.1 ],
 		jaw: [ 0, 545.3, 416.3 ],
