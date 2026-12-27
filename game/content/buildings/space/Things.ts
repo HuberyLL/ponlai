@@ -1,13 +1,14 @@
 // Everything that is made by itself in a works and then only fixed to a hull, a deck or a tower, by name. Each is
 // grown to the size it is asked for, its 0 the middle of the side it is fixed by: x along it, y across, z out.
 // Every one of them was made after something real; two are not built yet, and say so.
-import type { Point, Structure, OutfitThing as Thing, BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { Point, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { OutfitThing as Thing } from '../../../../packages/render/building.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf, keyOf, oblong } from '../Drawn.ts';
 import { X, Y, Z } from '../Laying.ts';
 import { type Grow, ROUND, SQUARE, bar, body, box, growing, pane, rod } from '../dense/Shapes.ts';
 import { tinted } from '../Wear.ts';
-import { touched } from '../../../../packages/render/building.ts';
+import { touched } from '../../../../packages/render/making.ts';
 import type { Palette } from './Stuffs.ts';
 
 interface Made { /** how many of it differ */ of?: number; /** how far apart the points of its mesh lie near by */ cell: number; grow: ( g: Grow, size: Readonly<Vec>, p: Palette ) => void }

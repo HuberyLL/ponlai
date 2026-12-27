@@ -3,7 +3,8 @@
 //
 // Lengths are metres, colours linear reflectances measured against the photographs of real houses
 // of the kind.
-import type { Bundle, LaidRope, Lashing, Log, Mat, MatWall, PartMaterial, Thatch } from '../../../packages/render/building.ts';
+import type { Bundle, LaidRope, Lashing, Log, Mat, PartMaterial } from '../../../packages/render/making.ts';
+import type { MatWall, Thatch } from '../../../packages/render/building.ts';
 
 const MATERIALS = {
 	wood: {

@@ -4,7 +4,8 @@
 // from a dozen of these.
 //
 // Each stands on y = 0 with its middle over 0 and looks toward + z.
-import { type Colour, type Placed, type Point, type SteppedPlan, type DrawnStroke as Stroke, type BuildingVec as Vec, dyed, pileLine, steppedSection, tapered } from '../../../../packages/render/building.ts';
+import type { Colour, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type SteppedPlan, dyed, pileLine, steppedSection, tapered } from '../../../../packages/render/building.ts';
 
 const box = ( size: Vec, at: Vec, soft = 0, turn?: Vec ): Placed => ( { form: { kind: 'box', size }, at, soft, turn } ), ball = ( size: Vec, at: Vec, soft = 0.01 ): Placed => ( { form: { kind: 'ball', size }, at, soft } );
 /** Something turned that stands upright: its line gives heights with their radii. */

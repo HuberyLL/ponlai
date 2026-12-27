@@ -1,6 +1,6 @@
 // The stones of these ages, and the reeds: the sandstone and the limestone of the Nile, granite, the limestone of
 // the forest, each as it is cut to a form and as a block.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial } from '../../../../packages/render/making.ts';
 import { DESERT_MATERIALS } from '../desert/Stuffs.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import { EUROPE_STONES } from '../europe/Stones.ts';

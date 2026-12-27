@@ -4,7 +4,8 @@
 // A skeleton tells a rampart as rings of ground, one on the other ( rampart, Castles.ts ). Here they are read
 // again as one bowed face: its courses are as high as the stones happen to be and lean as it leans there, and only
 // where a corner is square do the long stones lie, first along the one side and then along the other.
-import { type MasonryBlock as Block, type Carved, type Corner, type Placed, type Point, type Spot, type Structure, type Skeleton, type BuildingVec as Vec, growCarved, seedOf } from '../../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type Carved, type Placed, type Point, type Structure, type MadeVec as Vec, growCarved, seedOf } from '../../../../packages/render/making.ts';
+import type { Corner, Spot, Skeleton } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import { Y, block, from, jog, seenBy } from '../Laying.ts';
 import { type Fitted, fittedOn } from '../Fitted.ts';

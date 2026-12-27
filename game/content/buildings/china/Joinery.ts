@@ -5,7 +5,8 @@
 // shared among so many leaves that each comes out about three and a half times as high as it is wide; a
 // leaf's stiles are a tenth of its breadth, six tenths of its height are lattice, and the rest is panels
 // between rails. ( the Qing rules: 清式营造则例 )
-import { type Bay, type StructureBuild as Build, type Carved, type Skeleton, type Structure, type ThinSheet, type Timber, type BuildingVec as Vec, frameOf } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, Carved, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bay, type Skeleton, frameOf } from '../../../../packages/render/building.ts';
 import { type Line, type Plane, type Sample, Y, block, carved, framed, from, jog, sheet, spot, timber, way } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { courtHouse, turned } from './Houses.ts';

@@ -1,15 +1,15 @@
 // The palette of a modern city: metals and paints by their colours, render, plaster, tile, felt, glass, and the
 // sections that most of its things are drawn, rolled or folded to. The lists of its structures are written in
 // these words, so that a colour or a profile is changed in one place.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, ThinSheet, BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Look, type Member, type Strip, channel, oblong, rolled, strip, tube } from '../Drawn.ts';
-import { type CoatedTimber } from '../Laying.ts';
-import { type Masonry } from '../Masonry.ts';
+import type { CoatedTimber } from '../Laying.ts';
+import type { Masonry } from '../Masonry.ts';
 import { JOINER, TONES, bright, enamelled, plainSkin } from '../Making.ts';
-import { type Glazing } from '../Panes.ts';
-import { type Cast, type Set, type Spread } from '../Skins.ts';
-import { type Wear } from '../Wear.ts';
+import type { Glazing } from '../Panes.ts';
+import type { Cast, Set, Spread } from '../Skins.ts';
+import type { Wear } from '../Wear.ts';
 import { CITY_BOARDS } from './Boards.ts';
 import './Cast.ts';
 import { BARE, CITY_CONCRETE } from './Concrete.ts';

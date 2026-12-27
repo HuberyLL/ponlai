@@ -1,7 +1,8 @@
 // Pieces of the villages, the stockades and the crowded streets of medieval Europe, new, worn and in ruins, and some
 // of them whole: each a skeleton under one of the lists, some with what time has done to them. One whose name ends
 // in `turned` is the same way of laying at another length, in another direction, under another seed.
-import { type Bearing, type StructureBuild as Build, type Corner, type Decay, type Opens, type Skeleton, type BuildingVec as Vec, box, carried, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Decay, type Opens, type Skeleton, box, carried, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { setDown } from '../SetDown.ts';
 import { type EuropeKit, housed } from './Building.ts';

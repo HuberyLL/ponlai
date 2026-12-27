@@ -1,7 +1,7 @@
 // What is written on the signs of the crowded city: letters as strokes on a field of nine by nine, so that the same
 // stroke can be bent from a tube of glass, cut from foil, painted with a brush or shown on a sheet of light. The
 // names are nobody's: made up of plain words for food, water, days and numbers, in Chinese, Japanese and Latin.
-import type { Point } from '../../../../packages/render/building.ts';
+import type { Point } from '../../../../packages/render/making.ts';
 
 /** Every stroke is a row of places, two digits each, along and up; between two strokes stands a gap. */
 const GLYPHS: Readonly<Record<string, string>> = {

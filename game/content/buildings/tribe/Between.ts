@@ -1,7 +1,8 @@
 // What stands between the houses of the first builders: a tower to look out from, a stockade and its gate, a landing
 // for boats, racks for fish, a net hung up to dry, a fire under a roof of its own. And two villages put together
 // from all of it, one over the water and one along a beach.
-import { type Bar, type Corner, type Post, type Roof, type Skeleton, type BuildingVec as Vec, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Corner, type Post, type Roof, type Skeleton, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { BOAT, LAKE, REEF, type TribeHouse } from './Houses.ts';
 import { DEG, type Hand, decked, door, every, handHouse, ladder, longRoof, lying, placed, put, upright, wallOf, walk } from './Planning.ts';
 

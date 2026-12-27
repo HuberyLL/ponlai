@@ -10,8 +10,8 @@
 // A wall may run in a curve about a middle: a tower, the end of a choir. Its rings then have curved sides,
 // and a course goes round one as along any other; where a curve goes on into a straight line without a
 // corner the course goes on too.
-import type { Point } from '../Drawing.ts';
-import { type Vec } from '../../vegetation/grown/Axis.ts';
+import type { Point } from '../../making/Drawing.ts';
+import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { type ArchShape, halfAt, topOf } from './Arches.ts';
 
 /** Something a wall leaves open: how far along the wall its middle is, how wide, from where to where over the wall's foot. `rise`: how much an arch over it rises above that; `ring`: how thick what closes it over is, and how far this goes into the wall on each side if it is straight. `arch`: how the arch is struck, one circle if not said; the wall's blocks are then cut to its ring. `round`: below its `head` it is the same once more, turned over: a round window. `splay`: how much wider it is to each side at the face on the left, and at that on the right, of somebody who walks along the wall. */

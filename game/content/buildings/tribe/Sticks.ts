@@ -1,7 +1,7 @@
 // Round wood as the first builders put it up: a trunk, a pole or a rod from one place to another, straight as it
 // grew or bent on purpose. Whatever is laid is kept as a stick, a line and how thick it is, and that is all the ties
 // ask for ( Ties.ts ): neither knows what house it stands in.
-import { type Cane, type Log, type StandingLog as Standing, type Structure, type BuildingVec as Vec, growCane, growLog } from '../../../../packages/render/building.ts';
+import { type Cane, type Log, type StandingLog as Standing, type Structure, type MadeVec as Vec, growCane, growLog } from '../../../../packages/render/making.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { Y, from, jog, seenBy } from '../Laying.ts';
 

@@ -2,7 +2,7 @@
 // one, fish on a rack; and the bones of great beasts, where there was no wood to build with.
 //
 // Each is drawn in its own metres and set where a post of a skeleton stands, as large as that post is high.
-import type { Carved, Form, Placed, Point, BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { Carved, Form, Placed, Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { ASH, BONE, COBBLE, EMBER, FLAG, GREY_POT, HEWN, IVORY, POT, SKIN_OF_FISH } from './Stuffs.ts';
 
 /** `high`: how high it is as it is drawn, or how long where it runs from its foot to its head. `climbs`: it does, its upper side away from what it leans on. */

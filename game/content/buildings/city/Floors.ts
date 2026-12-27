@@ -3,9 +3,9 @@
 // ( how they are laid: ../Floors.ts )
 import { bones, moved, rectangle, stairs, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
 import { type Member, strip } from '../Drawn.ts';
-import { type FloorKit } from '../Floors.ts';
-import { type Sample } from '../Laying.ts';
-import { type Lines, type Set } from '../Skins.ts';
+import type { FloorKit } from '../Floors.ts';
+import type { Sample } from '../Laying.ts';
+import type { Lines, Set } from '../Skins.ts';
 import { CITY_BOARDS } from './Boards.ts';
 import { type CityKit, built } from './Building.ts';
 import { PAVER, PEBBLE } from './Concrete.ts';

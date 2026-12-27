@@ -12,7 +12,7 @@
 // is that arch, so a ring lies as high as the arch is at that breadth.
 //
 // Told are the niches' corners; what they look like within is the maker's ( Honeycomb.ts ).
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { type ArchShape, halfAt } from './Arches.ts';
 

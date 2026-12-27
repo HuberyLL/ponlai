@@ -5,7 +5,8 @@
 // No stone is made for its place. A field has only so many shapes: a few dozen are grown, long ones and short ones, and
 // for every gap in the plan ( render/building/plan/Fitted.ts ) the one that fits it best is turned and set, as a waller
 // does with what lies about. So a house takes no more to grow than a pace of its wall.
-import { type FittedPlan, type Fixed, type Point, type Spot, type Structure, type BuildingVec as Vec, fitted, growCarved, headAt } from '../../../../packages/render/building.ts';
+import { type Point, type Structure, type MadeVec as Vec, growCarved } from '../../../../packages/render/making.ts';
+import { type FittedPlan, type Fixed, type Spot, fitted, headAt } from '../../../../packages/render/building.ts';
 import { mulberry32, noise3 } from '../../../../packages/render/data.ts';
 import { Y, from, headOf, jog, seenBy } from '../Laying.ts';
 import { type Rough, roughStone } from '../Rubble.ts';

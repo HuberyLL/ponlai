@@ -2,7 +2,8 @@
 //
 // A list says nothing of a building's size or shape ( Egypt.ts, Mesopotamia.ts, Maya.ts, Inca.ts ), only what is
 // taken for its faces, its columns, its mouldings. The two halves share no list.
-import type { Carved, Colour, Inlay, InlayPiece, Order, Placed, Point } from '../../../../packages/render/building.ts';
+import type { Carved, Colour, Inlay, InlayPiece, Placed, Point } from '../../../../packages/render/making.ts';
+import type { Order } from '../../../../packages/render/building.ts';
 import type { Fitted, Hewn } from '../Fitted.ts';
 import { box } from '../Making.ts';
 import { CORE as RUBBLE_CORE } from '../europe/Masonries.ts';

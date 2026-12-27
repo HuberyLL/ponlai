@@ -4,8 +4,10 @@
 // What hangs in courses is laid by its lower end: that rests on the course below, and so each piece lies
 // flatter than the roof by as much as it is thick. Every such piece lies along x, its lower end at 0, up
 // the roof toward x, the side the rain falls on toward y.
-import type { MasonryBlock as Block, StructureBuild as Build, Cane, Carved, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Thatch, ThinSheet, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { growCane, growSheet, thatch } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, StructureBuild as Build, Cane, Carved, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Thatch } from '../../../../packages/render/building.ts';
+import { growCane, growSheet } from '../../../../packages/render/making.ts';
+import { thatch } from '../../../../packages/render/building.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, block, carved, jog, sloping, spot, timber, way } from '../Laying.ts';

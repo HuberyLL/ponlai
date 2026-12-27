@@ -1,7 +1,8 @@
 // What the first builders put up, to look at: every house, what stands between them and the two villages ( Houses.ts,
 // Between.ts ), and pieces of two to five metres that show what this kind has of its own: things tied, walls that let
 // the light through, straw under a net, shells in mud, stones of the reef, feet that stand in the water.
-import { type Bearing, type StructureBuild as Build, type Decay, type Skeleton, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
+import { type Decay, type Skeleton, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import type { Sample } from '../Laying.ts';
 import { TRIBE } from '../Tribe.ts';

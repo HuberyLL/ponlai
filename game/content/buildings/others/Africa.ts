@@ -4,7 +4,8 @@
 //
 // Most of them are turned about a middle: a wall in a ring, a shell drawn as a line from its foot to its crown. A yard
 // is such houses joined by low walls.
-import { type Corner, type Opens, type Panel, type Point, type Post, type Skeleton, type Vault, type BuildingVec as Vec, type Wall, bones, box, carried, moved, oblongArea, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Opens, type Panel, type Post, type Skeleton, type Vault, type Wall, bones, box, carried, moved, oblongArea, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { belt, field, opens, tipped } from '../desert/Planning.ts';
 
 const on = ( [ x, z ]: Corner, y: number ): Vec => [ x, y, z ], roofFloor = ( corners: Corner[], top: number ) => ( { as: 'roof' as const, of: 'earth', corners, holes: [], top, thick: 0.28, way: [ 0, 0, 1 ] as Vec } ), circle = ( r: number, [ x, z ]: Corner = [ 0, 0 ], n = 28 ): Corner[] => Array.from( { length: n }, ( _, k ): Corner => { const a = Math.PI / 2 - 2 * Math.PI * k / n; return [ x + r * Math.cos( a ), z + r * Math.sin( a ) ]; } );

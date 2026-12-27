@@ -1,7 +1,7 @@
 // What the crowded city is of. A house is one of the modern city's own, neglected for forty years; what was added
 // to it is sheet, plank and pipe, the same everywhere. So there is one list for each coat a house may wear, and one
 // for all that was built on, whatever house carries it.
-import type { Colour } from '../../../../packages/render/building.ts';
+import type { Colour } from '../../../../packages/render/making.ts';
 import { type Member, strip } from '../Drawn.ts';
 import type { RailKit } from '../Rails.ts';
 import type { FrontKit } from '../Fronts.ts';

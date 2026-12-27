@@ -3,8 +3,8 @@
 //
 // A bracket is measured in parts, a fifteenth of the height of one of its arms, as the Song rules
 // have it; a lattice's sticks are 19 by 26 mm and stand three breadths apart, as the Qing rules have it.
-import type { Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, ringed, scroll } from '../../../../packages/render/building.ts';
+import type { Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, ringed, scroll } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Line, type Plane, type Sample, X, Y, Z, block, boarded, framed, jog, spot, standing, timber } from '../Laying.ts';
 import { ADZED, GREAT_STEM, JOINER, PLANED, SAWN, type Wood, box, kept, sharp, wood } from '../Making.ts';

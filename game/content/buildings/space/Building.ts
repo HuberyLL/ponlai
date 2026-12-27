@@ -4,7 +4,8 @@
 //
 // A list is asked for a name as it is and then for its last word, so "tower lift door" is laid as a "door" where the
 // list knows no better, and one list serves many skeletons.
-import type { Bearing, StructureBuild as Build, Outfit } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
+import type { Outfit } from '../../../../packages/render/building.ts';
 import { type HeapKit, heaped } from '../Heaped.ts';
 import { type Wrap, wrappedFacet, wrappedShell } from '../Wrapped.ts';
 import type { By } from '../europe/Building.ts';

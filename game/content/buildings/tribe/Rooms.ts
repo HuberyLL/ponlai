@@ -1,7 +1,8 @@
 // What the first builders put up that has no long ridge over two rows of posts: a hall whose ridge climbs from the
 // ground to a front as high as a tree, a hut of the bones of great beasts, a room of stone without a corner in it.
 // Each is planned from numbers and says nothing of what it is made of.
-import { type Bar, type Corner, type Floor, type Panel, type Post, type Roof, type Side, type Skeleton, type BuildingVec as Vec, type Vault, type Wall, bones, moved, roundRun, skeletonsTogether as together, walledAs } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Corner, type Floor, type Panel, type Post, type Roof, type Side, type Skeleton, type Vault, type Wall, bones, moved, roundRun, skeletonsTogether as together, walledAs } from '../../../../packages/render/building.ts';
 import { bankAt } from './Bank.ts';
 import { DEG, type Hand, door, lying, put, setAlong, upright, wallOf } from './Planning.ts';
 

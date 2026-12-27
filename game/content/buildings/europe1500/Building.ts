@@ -4,7 +4,8 @@
 //
 // What a list names one of these for is laid here; everything else in the skeleton, walls of brick and stone,
 // columns, roofs of slate, is laid the way the older ages' is.
-import type { Bearing, StructureBuild as Build, Decay, Led, Skeleton } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
+import type { Decay, Led, Skeleton } from '../../../../packages/render/building.ts';
 import { type FrontKit, fronted } from '../Fronts.ts';
 import { type LedKit, ledIn } from '../Led.ts';
 import { type Balustrade, type CastRail, balustered, castRailed } from '../Railings.ts';

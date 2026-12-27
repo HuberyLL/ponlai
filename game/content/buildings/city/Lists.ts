@@ -2,13 +2,13 @@
 // stair, a rail are of, and any skeleton can be put up by any list. What a skeleton names and a list does not
 // becomes what the list says for `other`; where it says nothing for a sort of thing, that is left out.
 import { type Member, oblong, strip } from '../Drawn.ts';
-import { type FloorKit } from '../Floors.ts';
-import { type FrontKit } from '../Fronts.ts';
-import { type RailKit } from '../Rails.ts';
-import { type Skin, type Spread } from '../Skins.ts';
-import { type By, type CityKit, type RoomKit, type WallKit } from './Building.ts';
+import type { FloorKit } from '../Floors.ts';
+import type { FrontKit } from '../Fronts.ts';
+import type { RailKit } from '../Rails.ts';
+import type { Skin, Spread } from '../Skins.ts';
+import type { By, CityKit, RoomKit, WallKit } from './Building.ts';
 import { CLAD, DARK, ROOFS, cassettes, interlocking, ribbed, storeyPanels, upright } from './Covers.ts';
-import { type Fixture } from './Fixed.ts';
+import type { Fixture } from './Fixed.ts';
 import { FLOORS } from './Floors.ts';
 import { ROOM, WINDOWS } from './Fronts.ts';
 import { ALLOY, BRICKED, BRONZED, CASTS, CAST_GREY, CAST_WHITE, CITY_SURFACES, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, PALE_FACE, STONE_GREY, TILED, TILE_BED, WHITE_FACE, ZINC, beam, coping, dyed, flatBar, folded, kept, neglected, paint, pipe, planed, plateSkin, renderOf } from './Looks.ts';

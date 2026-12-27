@@ -4,8 +4,8 @@
 // Rods in a wall are 15 to 25 mm thick, the staves they are woven round 300 mm apart, and the daub covers them
 // by an inch; a lift of cob is no higher than 0.6 m, on a foot of stone; the stones that a painter draws on a
 // plastered wall are about 0.36 by 0.18 m, their joints in two lines of red.
-import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, Paint, PartMaterial, Point, DrawnStroke as Stroke, Structure, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, growCane, growCoat, laid, ringed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, Paint, PartMaterial, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, growCane, growCoat, laid, ringed } from '../../../../packages/render/making.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, spot, standing, timber } from '../Laying.ts';

@@ -2,7 +2,7 @@
 //
 // One folder a sample and seed: parts.bin with every array one after another, and parts.json: where
 // each array lies in it (`kinds`: each part once, `lines`: the list of what stands where, as Build in
-// packages/render/building/Build.ts lays it out), the materials and their painted sheets. The sheets
+// packages/render/making/Build.ts lays it out), the materials and their painted sheets. The sheets
 // go to sheets/ as 16-bit PNGs: a painted one with its four channels (solid wood has two of them, its
 // years and its fibres, glass none), the finest grain of stone and
 // clay as its height (red: 0.5 is even, 0 and 1 the grain's `reach`, which stands with the material) and
@@ -21,8 +21,8 @@ import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { TABLES } = await import( `${ root }../game/content/buildings/index.ts` );
-const { Build, Stock } = await import( `${ root }render/building/Build.ts` );
-const { paintPart } = await import( `${ root }render/building/Paint.ts` );
+const { Build, Stock } = await import( `${ root }render/making/Build.ts` );
+const { paintPart } = await import( `${ root }render/making/Paint.ts` );
 const { growGrain } = await import( `${ root }render/ground/Grain.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
 
@@ -85,10 +85,12 @@ function turnedIn( { position, normal, index } ) {
 // (one of several that grow a sample's parts between them: which one, of how many)
 const HANDS = 4, share = process.env.SHARE?.split( '/' ).map( Number ), args = process.argv.slice( 2 ), given = [ ...args ], out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) );
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 ), read = ( f ) => readFileSync( f, 'utf8' );
+// (where a file takes something from is no part of what it does: a file that moves grows nothing anew)
+const told = ( f ) => read( f ).replace( /^import [^;]*;$/gm, '' );
 const folder = ( dir ) => readdirSync( dir ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( dir, f ) );
-const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
+const grown = join( root, 'render/vegetation/grown' ), made = join( root, 'render/making' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
 // (what only its materials are made of changes no shape, nor does the list it stands in)
-const engine = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Build|Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
+const engine = hash( ...[ ...folder( made ), ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Build|Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( told ) ), brush = hash( ...[ join( made, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
 const stored = join( out, 'kinds' );
 mkdirSync( sheets, { recursive: true } );
 mkdirSync( stored, { recursive: true } );
@@ -122,16 +124,16 @@ function judged( of, mesh ) {
 }
 
 /** The text a part's growing hangs on: the files that hold the functions it names, and every other of the render package these take something from. A way of growing that is new leaves what the others grew as it is. */
-const growers = new Map(), shapes = folder( built ).filter( ( f ) => ! basename( f ).startsWith( 'Build' ) );
+const growers = new Map(), shapes = [ ...folder( made ), ...folder( built ) ].filter( ( f ) => ! basename( f ).startsWith( 'Build' ) );
 function growerOf( grow ) {
 
 	const text = String( grow ), names = [ ...new Set( text.match( /\b(?:grow|lay|weave|hang|tie)[A-Z]\w*(?=\()/g ) ) ].sort(), key = names.join();
 	if ( ! growers.has( key ) ) {
 
 		const files = new Set( names.map( ( name ) => shapes.find( ( f ) => new RegExp( `^export function ${ name }\\(`, 'm' ).test( read( f ) ) ) ) );
-		if ( files.size === 0 || files.has( undefined ) ) throw new Error( `no file of ${ built } grows a part by '${ text }'` );
+		if ( files.size === 0 || files.has( undefined ) ) throw new Error( `no file of ${ made } or ${ built } grows a part by '${ text }'` );
 		for ( const f of files ) for ( const [ , to ] of read( f ).matchAll( /^import (?!type )[^;]*from '(\.[^']+\.ts)'/gm ) ) files.add( join( dirname( f ), to ) );
-		growers.set( key, hash( ...[ ...files ].sort().map( read ) ) );
+		growers.set( key, hash( ...[ ...files ].sort( ( a, b ) => basename( a ) < basename( b ) ? - 1 : 1 ).map( told ) ) );
 
 	}
 	return hash( growers.get( key ), text );

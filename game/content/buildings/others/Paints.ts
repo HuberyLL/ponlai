@@ -1,8 +1,8 @@
 // What is painted on a house of earth: nets, arrow heads, halves of a gourd, bands, in burnt red, black and white.
 //
-// Each is drawn as an inlay whose pieces are the painted fields ( ../../../render/building/Inlay.ts ): the lines
+// Each is drawn as an inlay whose pieces are the painted fields ( packages/render/making/Inlay.ts ): the lines
 // between them are pressed into the mud before the colour is put on, so a joint is right for that too.
-import type { Inlay, InlayPiece, InlayTint, Point } from '../../../../packages/render/building.ts';
+import type { Inlay, InlayPiece, InlayTint, Point } from '../../../../packages/render/making.ts';
 import type { Lay } from '../desert/Fields.ts';
 import { EARTH_PAINT } from './Stuffs.ts';
 

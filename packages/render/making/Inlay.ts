@@ -10,7 +10,7 @@ import { mulberry32 } from '../util/noise.ts';
 import { type Vec, cross, unit } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 import type { Point } from './Drawing.ts';
-import { insetRing } from './plan/Stars.ts';
+import { insetRing } from './Stars.ts';
 
 /** `tint`: which of the colours it has; `over`: painted on the piece before it, so many layers up; `lies`: lower ( less than 0 ) or higher than the others, metres. */
 export interface InlayPiece { line: readonly Point[]; tint: number; over?: number; lies?: number }

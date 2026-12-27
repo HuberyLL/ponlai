@@ -3,7 +3,8 @@
 //
 // It is planned as a floor is: its corners are where it runs out, its first hole is what it lies against, any other
 // is left open; its top is how high it lies there.
-import { type Bundle, type Floor, type Structure, type ThinSheet, type BuildingVec as Vec, growBundle, growSheet } from '../../../../packages/render/building.ts';
+import { type Bundle, type Structure, type ThinSheet, type MadeVec as Vec, growBundle, growSheet } from '../../../../packages/render/making.ts';
+import type { Floor } from '../../../../packages/render/building.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { Y, jog, seenBy } from '../Laying.ts';
 

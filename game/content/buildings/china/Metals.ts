@@ -3,8 +3,8 @@
 //
 // The studs of a great door are hemispheres 100 mm across and stand one breadth apart; the plates on its
 // corners are 2 mm thick, as broad as the frame they hold.
-import type { Carved, PartMaterial, Placed, Point, DrawnStroke as Stroke, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, cloud, disc, laid, petal, ringed } from '../../../../packages/render/building.ts';
+import type { Carved, PartMaterial, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, cloud, disc, laid, petal, ringed } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, boarded, carved, jog, standing } from '../Laying.ts';
 import { BRASS, CAST, DARK_BRONZE, GREEN_BRONZE, METAL, forged, hoop, outward, sharp } from '../Making.ts';

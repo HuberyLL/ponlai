@@ -4,7 +4,7 @@
 // the white lime a castle's tiles are pointed with.
 //
 // Temples and castles keep the round and the hollow tiles they came with ( ../china/Tiles.ts ), in this clay.
-import { type Carved, type Form, type Placed, type Point, type DrawnStroke as Stroke, type BuildingVec as Vec, laid } from '../../../../packages/render/building.ts';
+import { type Carved, type Form, type Placed, type Point, type DrawnStroke as Stroke, type MadeVec as Vec, laid } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { FIRED, sharp } from '../Making.ts';
 import { ROOFS, type RidgeKit, type RoofKit } from '../china/Roofs.ts';

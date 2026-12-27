@@ -154,7 +154,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
 | `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
-| `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building's parts and an animal are made from numbers. |
+| `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, what holds pieces together, what use and weather leave. |
+| `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building and an animal are made from numbers. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, and their skin, eyes, hair and what they wear, each person a file of numbers. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |

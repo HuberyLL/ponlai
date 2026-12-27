@@ -3,7 +3,8 @@
 //
 // Where each piece lies is worked out elsewhere ( packages/render/building/plan/: Framing, Trusses, Carried );
 // here it gets its wood, its size and its pegs.
-import { type Bar, type MasonryBlock as Block, type PlasterCoat as Coat, type Pattern, type Point, type Post, type Stick, type Structure, type Timber, type BuildingVec as Vec, type Wall, framedWall, growCoat, longOf } from '../../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type PlasterCoat as Coat, type Point, type Structure, type Timber, type MadeVec as Vec, growCoat } from '../../../../packages/render/making.ts';
+import { type Bar, type Pattern, type Post, type Stick, type Wall, framedWall, longOf } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, Y, block, from, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { EUROPE_WOODS } from './Woods.ts';

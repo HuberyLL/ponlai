@@ -2,7 +2,8 @@
 // faces, a mountain of terraces with bells, a tall temple, a golden bell, a hall under roofs in layers, a gate that is
 // split in two with a tower of thatch, a house whose roof is a saddle. Each is a function of its numbers; what it is
 // made of stands in a list ( Lists.ts ). Everything has its front toward + z.
-import { type Bar, type Corner, type Pile, type Point, type Roof, type Side, type Skeleton, type SteppedPlan, type BuildingVec as Vec, bones, fourfold, moved, onSide, pileHigh, piled, reachAt, roofOver, steppedRing, tapered, tipOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Corner, type Pile, type Roof, type Side, type Skeleton, type SteppedPlan, bones, fourfold, moved, onSide, pileHigh, piled, reachAt, roofOver, steppedRing, tapered, tipOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { about, flight, mass, oblong } from '../ancient/Shapes.ts';
 import { along, coursed, ngon, put, round, spread } from './Shapes.ts';
 

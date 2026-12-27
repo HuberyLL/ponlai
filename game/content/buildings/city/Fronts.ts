@@ -5,10 +5,10 @@
 // list and painted steel from another.
 import { bones, gridded, like, parted, rectangle, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
 import { type Fitting, type Look, type Member, oblong, strip } from '../Drawn.ts';
-import { type Behind, type Filling, type FrontKit, type Sash } from '../Fronts.ts';
-import { type Sample } from '../Laying.ts';
+import type { Behind, Filling, FrontKit, Sash } from '../Fronts.ts';
+import type { Sample } from '../Laying.ts';
 import { box } from '../Making.ts';
-import { type Lines } from '../Skins.ts';
+import type { Lines } from '../Skins.ts';
 import { type CityKit, type RoomKit, built } from './Building.ts';
 import { milled } from './Glass.ts';
 import { ALLOY, BRICKED, BRONZED, CASTS, CITY_SURFACES, CLOTHS, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PANES, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin } from './Looks.ts';

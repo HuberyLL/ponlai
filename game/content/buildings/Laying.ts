@@ -1,6 +1,6 @@
 // How parts are laid beside, over and into one another, whatever the age: planes to lay them on, walls in
 // courses, floors, boards side by side.
-import { type MasonryBlock as Block, type StructureBuild as Build, type Cane, type Carved, type Culm, type Laid, type Point, type Structure, type ThinSheet, type Timber, type BuildingVec as Vec, growBlock, growCane, growCarved, growCulm, growDrawn, growLeaned, growSheet, growTimber, oblongSection } from '../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type StructureBuild as Build, type Cane, type Carved, type Culm, type Laid, type Point, type Structure, type ThinSheet, type Timber, type MadeVec as Vec, growBlock, growCane, growCarved, growCulm, growDrawn, growLeaned, growSheet, growTimber, oblongSection } from '../../../packages/render/making.ts';
 
 /** Something small enough to judge by itself, put up from one table of numbers: a part, or a piece of a structure. */
 export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) => void;

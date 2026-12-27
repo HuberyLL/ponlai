@@ -4,7 +4,8 @@
 // A keep is a pile of plain storeys, each with a skirt of a roof over it, each some bays smaller than the last, and
 // on the skirts stand gables that nobody needs: they are its face. The stone foot is told as rings of ground, each
 // a little wider than the one on it; whoever lays it takes them for one face that bends.
-import { type Corner, type Hole, type Skeleton, type BuildingVec as Vec, type Wall, bones, frameOf, married, moved, rectangle, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Hole, type Skeleton, type Wall, bones, frameOf, married, moved, rectangle, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
 import { freeWall } from '../china/Gates.ts';
 import { type Opened, pierced } from '../china/Works.ts';
 import { type Home, KEN, bays, filled, home, piled, roofAt } from './Frames.ts';

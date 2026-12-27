@@ -4,8 +4,8 @@
 // Sizes are those of the Qing and Song rules: a post two elevenths of its height square, its head four; a
 // moulded plinth of 51 parts, 10, 8, 7, 10, 7 and 9 of them to its courses; a base twice its column's
 // breadth.
-import type { MasonryBlock as Block, Carved, Carving, Colour, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, petal, ring, scroll, vine } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Carving, Colour, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, petal, ring, scroll, vine } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, way } from '../Laying.ts';
 import { LION, crouching, sized, spout } from './Beasts.ts';

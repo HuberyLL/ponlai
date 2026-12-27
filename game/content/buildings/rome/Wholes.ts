@@ -1,6 +1,7 @@
 // The buildings this age was examined on: real ones by their published measures, each a skeleton with numbers
 // of its own and the name of a list. Where the numbers come from is told in the look's own notes.
-import { type StructureBuild as Build, type Decay, ORDERS, type Skeleton, type BuildingVec as Vec, box, carried } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Decay, ORDERS, type Skeleton, box, carried } from '../../../../packages/render/building.ts';
 import { type EuropeKit, housed } from '../europe/Building.ts';
 import { EUROPE_WORKS } from '../europe/Works.ts';
 import type { Sample } from '../Laying.ts';

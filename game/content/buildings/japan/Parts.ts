@@ -1,6 +1,7 @@
 // Japan's own parts by themselves, as one would lay them on a bench or see them from an arm's length: for the eye that
 // judges whether each is what it should be.
-import { type StructureBuild as Build, type Skeleton, type BuildingVec as Vec, bones, rectangle, roofOver } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Skeleton, bones, rectangle, roofOver } from '../../../../packages/render/building.ts';
 import { type Sample, X, Y, carved, timber } from '../Laying.ts';
 import { filled as joinedIn } from '../china/Joinery.ts';
 import { framedIn, roofed } from '../china/Roofs.ts';

@@ -1,5 +1,6 @@
 // The island's buildings: each age's materials, parts and plans, and small pieces of them to look at.
-import { type StructureBuild as Build, type Log, type Shaped, type Solid, type StandingLog as Standing, type BuildingVec as Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, matWall, shapeLog, thatch, tieCrossing, tieHead, weaveMat } from '../../../packages/render/building.ts';
+import { type StructureBuild as Build, type Log, type Shaped, type Solid, type StandingLog as Standing, type MadeVec as Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, shapeLog, tieCrossing, tieHead, weaveMat } from '../../../packages/render/making.ts';
+import { matWall, thatch } from '../../../packages/render/building.ts';
 import { BAMBOOS, BAMBOO_SAMPLES } from './china/Bamboos.ts';
 import { SETS, SET_SAMPLES } from './china/Brackets.ts';
 import { BRICKS, BRICK_SAMPLES } from './china/Bricks.ts';

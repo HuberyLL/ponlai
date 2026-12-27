@@ -1,11 +1,11 @@
 // What a city's roofs and the sides of its sheds are covered with: sheets with waves, with ribs, with standing
 // seams; shingles, slates and tiles; boards that lap; panels of folded metal and panels cast a storey high. Each
 // is a skin ( ../Skins.ts ), so a wall can have it as well as a roof.
-import { type Point } from '../../../../packages/render/building.ts';
+import type { Point } from '../../../../packages/render/making.ts';
 import { type Look, type Member, strip } from '../Drawn.ts';
-import { type PitchedKit } from '../Pitched.ts';
-import { type Lines, type Panels, type Spread } from '../Skins.ts';
-import { type Wear } from '../Wear.ts';
+import type { PitchedKit } from '../Pitched.ts';
+import type { Lines, Panels, Spread } from '../Skins.ts';
+import type { Wear } from '../Wear.ts';
 import { ALLOY, CAST_GREY, COLOURS, GREY_FACE, PALE_FACE, RENDERS, WHITE_FACE, ZINC, dyed, flatBar, folded, paint, planed, plateSkin, trough } from './Looks.ts';
 
 const SHEET = 0.0008;

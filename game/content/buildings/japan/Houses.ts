@@ -2,7 +2,8 @@
 // of a mountain village, a hut for four guests, a house of many blocks along a garden, an inn of three storeys.
 //
 // All of them are the one frame of thin square posts ( Frames.ts ), with paper, boards or clay between them.
-import { type Corner, type Fill, type FramePlan, type Skeleton, type BuildingVec as Vec, bones, frameOf, married, moved, rectangle, roofOver, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Fill, type FramePlan, type Skeleton, bones, frameOf, married, moved, rectangle, roofOver, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
 import { railAt } from '../china/Gates.ts';
 import { type Opened, opened, pierced } from '../china/Works.ts';
 import { gabledOn } from './Castles.ts';

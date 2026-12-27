@@ -3,7 +3,8 @@
 //
 // A tent is a few poles and one large cloth. Where the poles are is planned here; how the cloth lies over them or
 // hangs between them follows from that ( render/building/plan/Hung.ts ).
-import { type Bar, type Cord, type Hung, type Opens, type Post, type Skeleton, type BuildingVec as Vec, awning, bones, carried, curtain, edgeOf, onCloth, overPoles, sail, tautOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Cord, type Hung, type Opens, type Post, type Skeleton, awning, bones, carried, curtain, edgeOf, onCloth, overPoles, sail, tautOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 
 const RAD = Math.PI / 180;
 /** A place round the middle, `a` degrees to the right of the front. */

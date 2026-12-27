@@ -1,6 +1,6 @@
 // The buildings this age was examined on: real ones by their published measures, each a skeleton with numbers of its
 // own and the name of a list. Where the numbers come from is told in the look's own notes.
-import type { BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import type { Sample } from '../Laying.ts';
 import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
 import { type Kit1500, type Piped, raised } from './Building.ts';

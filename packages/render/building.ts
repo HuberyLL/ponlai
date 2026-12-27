@@ -1,33 +1,11 @@
-// The render pipeline's building entry point: the parts a building is put together from, and the
-// structures those parts make.
+// The render pipeline's building entry point: what only a building has. Its skeleton, how a wall, a roof, a vault
+// or a stair is laid along it out of pieces, and what the years take from it. The pieces themselves, and what
+// they are made of, are behind the making's entry point (making.ts).
 //
 // It is plain code and loads in plain node, as the plants' entry point (plants.ts) does, and it is
 // apart from the headless one (data.ts) for the same reason: the world generator's pin must not
 // move while no building of these stands in the world.
-export { growBent, growLeaned } from './building/Bend.ts';
-export { type Block as MasonryBlock, growBlock } from './building/Block.ts';
-export { type Asked, type Bearing, Build as StructureBuild, type Fate, type Line as PieceLine, type Structure, seedOf } from './building/Build.ts';
-export { type Bundle, growBundle } from './building/Bundle.ts';
-export { type Cane, growCane, sheafOf } from './building/Cane.ts';
-export { type Cloth, hangCloth } from './building/Cloth.ts';
-export { type Carved, growCarved } from './building/Carved.ts';
-export { type Coat as PlasterCoat, growCoat } from './building/Coat.ts';
-export { type Culm, type CulmCoat, type CulmPiece, growCulm } from './building/Culm.ts';
-export { growDrawn, oblongSection } from './building/Drawn.ts';
-export { type Paint, type Point, type Stroke as DrawnStroke, doubled, laid, ringed } from './building/Drawing.ts';
-export { type Carving, type Form, type Placed, lieOf } from './building/Form.ts';
-export { Heap } from './building/Heap.ts';
-export { type Nail, type Strap, growHook, growNail, growStrap } from './building/Iron.ts';
-export { type Lashing, type Standing as StandingLog, evenLog, feel, marksIn, middleOf as middleOfLog, tieBeside, tieCrossing, tieHead } from './building/Lashing.ts';
-export { type Log, type Shaped, growLog, shapeLog } from './building/Log.ts';
-export { type Mat, weaveMat } from './building/Mat.ts';
 export { type MatWall, matWall } from './building/MatWall.ts';
-export type { PartMaterial } from './building/Material.ts';
-export type { Rgb as Colour } from './ground/Skin.ts';
-export * as figures from './building/Figures.ts';
-export type { Figure } from './building/Figures.ts';
-export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, peony, peonyLeaf, petal, ring, scroll, vine } from './building/Motifs.ts';
-export { type Pane, growPane } from './building/Pane.ts';
 export { type Corner, type Side, acrossOf, heightOf, levelOn, levelsOn, meeting as roofsMeeting, onSide, outOf, reachAt, risesOf, roofOver, rowOn, runsOf, saddled, seenAt, seenRuns, tipOf, upTo, valleysOf } from './building/plan/Roof.ts';
 export { type Arc, type Arch, arcsOf, halfAt, outlineOf, topOf, voussoirsOf } from './building/plan/Arches.ts';
 export { type Area, type Oblong, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
@@ -47,17 +25,15 @@ export { Aging, type Decay, shortened } from './building/plan/Decay.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
 export { type Comb, cellsOf } from './building/plan/Combs.ts';
 export { type Honeycomb, type Tinge, growCell } from './building/Honeycomb.ts';
-export { type Inlay, type InlayPiece, type InlayTint, growInlay } from './building/Inlay.ts';
 export { type Palette, type Relieved, type Row as PictureRow, bent, faded, jointed, registered, signed } from './building/plan/Registers.ts';
 export { type FittedPlan, type Fixed, fitted, leftOf } from './building/plan/Fitted.ts';
 export { type MassFace, type Recess, buttressed, facesOfLeaning, facesOfMass, heightOver, ringAt } from './building/plan/Masses.ts';
 export { type Panel, archArea, framing, oblongArea, spandrels } from './building/plan/Panels.ts';
-export { type StarPlan, insetRing, onGrid, starsOf } from './building/plan/Stars.ts';
 export { type Cord, type Held, type Hung, awning, curtain, edgeOf, offCloth, onCloth, overPoles, sail, tautOf } from './building/plan/Hung.ts';
 export { moved } from './building/plan/Moved.ts';
 export { gabled, porch } from './building/plan/Porches.ts';
 export { type Member, type Order, ORDERS, colonnade, contracted, entablature, farOf, highOf, mouldingLine, raked, rotunda, sizesOf, swelling } from './building/plan/Orders.ts';
-export { type PlantCharacter, type PlantPut, type Planting, cladInLeaves, livesIn, plantedOn } from './building/plan/Planted.ts';
+export { type PlantCharacter, type Planting, cladInLeaves, livesIn, plantedOn } from './building/plan/Planted.ts';
 export { type CreptStrand, clingingTo, creptOver, nearestSteads, rootedOver } from './building/plan/Crept.ts';
 export { type SoilBed, type Stead, type SteadFace, lotAt, oblongFace, steadsOf } from './building/plan/Steads.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
@@ -81,16 +57,5 @@ export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { bow, cornered, hoop, mirroredSurface, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
 export { type Lattice, ballOfCells, beyond, bracedNet, clippedNet, latticeOn, meeting } from './building/plan/Nets.ts';
 export { type Curved, type Parting, type Rim, type Share, type Surface as CurvedSurface, along as profileAlong, curveThrough, parts, ribsOf, shellOf, surfaceOf, trackOn } from './building/plan/Surfaces.ts';
-export { type CellPane, growBentPane, growCellPane, growFoil } from './building/Cell.ts';
-export { growSwept } from './building/Swept.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';
-export { growMolten } from './building/Molten.ts';
-export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
-export { type LaidRope, layRope } from './building/Rope.ts';
-export { type Laid, type Sheet as ThinSheet, growSheet } from './building/Sheet.ts';
-export { growTrimmed } from './building/Trimmed.ts';
 export { type Thatch, thatch } from './building/Thatch.ts';
-export { type Solid, groundOf, layLine } from './building/Tie.ts';
-export { type Timber, growTimber } from './building/Timber.ts';
-export { type Place as TouchedPlace, type Run, type Touch, runsAt, touched } from './building/Touch.ts';
-export type { Vec as BuildingVec } from './vegetation/grown/Axis.ts';

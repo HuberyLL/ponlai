@@ -4,7 +4,8 @@
 // A wall's head is a line, or several where it jumps from one height to another. A level one gets a roof of two
 // sides like any other, with hips and valleys where the wall turns; over one that slopes or bows the same tiles
 // are laid row by row along the line.
-import { type Carved, type Rail, type Side, type Stretch, type Structure, type BuildingVec as Vec, battled, climbed, headsOf, joined, outOf, saddled, strung, trackOf } from '../../../../packages/render/building.ts';
+import type { Carved, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Rail, type Side, type Stretch, battled, climbed, headsOf, joined, outOf, saddled, strung, trackOf } from '../../../../packages/render/building.ts';
 import { Y, block, carved, from, jog } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { BRICKS } from './Bricks.ts';

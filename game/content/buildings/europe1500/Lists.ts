@@ -4,7 +4,8 @@
 //
 // A window here is a dressing and what stands in it ( ../Windows.ts ), both by name, so a list says "gabled, sashes of
 // six panes" and that fits whatever opening a skeleton cuts.
-import { DRESSINGS, type Dressing, ORDERS, type Member as RunMember, type Placed, type Point } from '../../../../packages/render/building.ts';
+import type { Placed, Point } from '../../../../packages/render/making.ts';
+import { DRESSINGS, type Dressing, ORDERS, type Member as RunMember } from '../../../../packages/render/building.ts';
 import { type Look, oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { Filling, FrontKit } from '../Fronts.ts';

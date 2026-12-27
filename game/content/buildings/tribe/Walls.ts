@@ -1,7 +1,8 @@
 // The walls of the first builders that are neither laid in courses nor made of clay: round staves side by side,
 // mats tied to a frame, sheets of bark under poles, and shells stood on edge in mud, row on row. They follow the
 // lines of any other wall, open where it opens and end where its head is.
-import { type Carved, type Mat, type Structure, type BuildingVec as Vec, type Wall, headAt, straightened, weaveMat } from '../../../../packages/render/building.ts';
+import { type Carved, type Mat, type Structure, type MadeVec as Vec, weaveMat } from '../../../../packages/render/making.ts';
+import { type Wall, headAt, straightened } from '../../../../packages/render/building.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { Y, carved, from, headOf, jog } from '../Laying.ts';
 import { type BarkRoof, barked } from './Covers.ts';

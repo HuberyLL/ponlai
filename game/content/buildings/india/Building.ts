@@ -4,7 +4,8 @@
 //
 // A tower itself is no kind of thing here: it is a pile of storeys ( render/building/plan/Towers.ts ), so its bodies are
 // masses, its mouldings bands and its small towers corbels, each laid at the size of its storey.
-import { type Bearing, type StructureBuild as Build, type Carved, type Decay, type Roof, type Skeleton, type Structure, type BuildingVec as Vec, alongRun, longOf, unlike } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Carved, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Decay, type Roof, type Skeleton, alongRun, longOf, unlike } from '../../../../packages/render/building.ts';
 import { aged } from '../Aged.ts';
 import { type AncientKit, raised } from '../ancient/Building.ts';
 import type { By } from '../europe/Building.ts';

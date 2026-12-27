@@ -7,7 +7,7 @@
 import { mulberry32, noise3, smoothstep } from '../util/noise.ts';
 import { type Vec, cross, unit } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
-import type { Point } from './Drawing.ts';
+import type { Point } from '../making/Drawing.ts';
 import type { CombCell } from './plan/Combs.ts';
 
 /** A colour and how rough it is; `gone`: how much of its glaze is not there, 1 for plaster. */

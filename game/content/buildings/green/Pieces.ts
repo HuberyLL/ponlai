@@ -1,7 +1,7 @@
 // Walls and roofs of what was cut in the meadow: sods set aslant in herringbone, the mat of roots and dead grass that
 // covers a farm; and the turned bars of stone in the windows of a temple. Each is a rule for pieces ( Skins.ts, `cast` ),
 // so that any wall and any roof can be covered with it.
-import type { Point } from '../../../../packages/render/building.ts';
+import type { Point } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf } from '../Drawn.ts';
 import { Z } from '../Laying.ts';

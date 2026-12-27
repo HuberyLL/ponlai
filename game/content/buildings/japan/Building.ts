@@ -4,7 +4,8 @@
 //
 // All of it is found from the skeleton by what it is and by the few names Japan's own skeletons give their parts, so
 // that any of these skeletons can be laid with any of these lists.
-import { type Bar, type Bearing, type StructureBuild as Build, type Carved, type Form, type Point, type Skeleton, type Structure, type BuildingVec as Vec, onSide, reachAt } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Carved, Form, Point, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Skeleton, onSide, reachAt } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type HouseKit, housed } from '../china/Building.ts';
 import { PIECE, beamOf } from '../china/Woods.ts';

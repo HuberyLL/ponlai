@@ -1,5 +1,5 @@
 // What white and flowing buildings are of: a list for each, and what several of them share.
-import type { CellPane } from '../../../../packages/render/building.ts';
+import type { CellPane } from '../../../../packages/render/making.ts';
 import { oblong, tube } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { Cover, NetKit, Panelled, RibKit, SurfaceKit } from '../Surfaced.ts';

@@ -3,7 +3,7 @@
 //
 // India: a warm sandstone in the north, granite in the south, red and pale sandstone in the west, white marble. The
 // east: a grey sandstone that lichen has taken, the dark lava of Java, soft grey volcanic tuff, red brick.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial } from '../../../../packages/render/making.ts';
 import { ANCIENT_MATERIALS, GRANITE, SANDSTONE, type Quarry } from '../ancient/Stones.ts';
 import { CAST, LEAF_GOLD, METAL } from '../Making.ts';
 import { TRIBE } from '../Tribe.ts';

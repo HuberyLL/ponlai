@@ -9,10 +9,10 @@
 // That makes one line, and a line may be turned into a base, drawn along a wall, round a drum or up a gable.
 //
 // Nothing here is a material and nothing is a form in space: that is game/content/buildings/Orders.ts.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Vec, along, cross, UP } from '../../vegetation/grown/Axis.ts';
 import type { Banding, Corbelled } from './Carried.ts';
-import { type Stretch } from './Courses.ts';
+import type { Stretch } from './Courses.ts';
 import type { Corner } from './Roof.ts';
 import { type Post, type Skeleton, bones } from './Skeleton.ts';
 

@@ -1,7 +1,8 @@
 // Masses, walls that lean and stairs of blocks: what is built by laying a face round a body, stone, brick or a coat,
 // whatever the age. The body is the skeleton's ( render/building/plan/Masses.ts ); here each of its faces takes a
 // skin ( Skins.ts ), and what two faces of stone share at a corner is told to both.
-import { type Aging, type Carved, type StairFlight as Flight, type Ground, type MassFace, type Spot, type Structure, type BuildingVec as Vec, type Wall, facesOfLeaning, facesOfMass, growCarved, heightOver, insetRing, ringAt, seedOf } from '../../../packages/render/building.ts';
+import { type Carved, type Structure, type MadeVec as Vec, growCarved, insetRing, seedOf } from '../../../packages/render/making.ts';
+import { type Aging, type StairFlight as Flight, type Ground, type MassFace, type Spot, type Wall, facesOfLeaning, facesOfMass, heightOver, ringAt } from '../../../packages/render/building.ts';
 import type { Fitted, Hewn, Quoin } from './Fitted.ts';
 import { Y, carved, from, jog, seenBy } from './Laying.ts';
 import { type Pictured, picturedOn } from './Pictures.ts';
@@ -9,7 +10,7 @@ import { type Rough, roughStone } from './Rubble.ts';
 import { type Lay, fieldLaid } from './desert/Fields.ts';
 import { type Flat, type Skin, type Spread, skinned } from './Skins.ts';
 
-/** A face covered with repeats of flat pieces in a bed ( render/building/Inlay.ts ): bricks too many to lay one by one. */
+/** A face covered with repeats of flat pieces in a bed ( render/making/Inlay.ts ): bricks too many to lay one by one. */
 export interface Inlaid extends Lay { as: 'inlaid'; name: string }
 export type Cover = Skin | Inlaid | Pictured;
 /** What covers a body: its sides, its top, what is sunk into it: `backs` by their names, `cheeks` the sides of a hollow. `null`: nothing. `edge`: how far in from its edge the top's own cover begins, where the stones of the sides show their heads; how thick those are if not said. */

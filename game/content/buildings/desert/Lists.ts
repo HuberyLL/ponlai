@@ -3,7 +3,7 @@
 // A list says nothing of a building's size or shape ( Mosques.ts, Courts.ts, Towns.ts, Earth.ts ), only what is
 // taken for its walls, its bands, its domes. Most are another one with a few entries changed, so a court house may
 // be laid of mud, of brick or of stone.
-import type { Carved, Form, Placed, Point, StarPlan } from '../../../../packages/render/building.ts';
+import type { Carved, Form, Placed, Point, StarPlan } from '../../../../packages/render/making.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { Spread } from '../Skins.ts';
 import type { CoatedTimber } from '../Laying.ts';
@@ -16,7 +16,8 @@ import type { Crest, DesertKit, Faced, Paving, Ring } from './Building.ts';
 import type { Lay } from './Fields.ts';
 import type { Blind, Lattice, Latticed, Oriel, Rope, Screen } from './Fillings.ts';
 import type { MudKit } from './Mud.ts';
-import type { Honeycomb, Inlay, Tinge } from '../../../../packages/render/building.ts';
+import type { Inlay } from '../../../../packages/render/making.ts';
+import type { Honeycomb, Tinge } from '../../../../packages/render/building.ts';
 import { BRICKWORK, LEADS, PAVINGS, STILL, STONEWORK, TILES, boarded, chequered, garland, lozengeNet, lozenges, meshed, raised, scrolls, starNet, starTile, stucco, whitened } from './Patterns.ts';
 import { BUFF, BURNT, CHALK, COBALT, CREAM, CUT_STONE, GILT, GLAZED, GYPSUM, LAPIS, MARBLED, MOULDED_MUD, OCHRE_WASH, PALM, PLASTERED, RED, RED_MUD, RIVER_LUMP, RIVER_MUD, SANDSTONE, STRAW_MUD, TEAK, TURNED, TURQUOISE, WHITE, YELLOW, spread } from './Stuffs.ts';
 

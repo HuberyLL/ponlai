@@ -3,8 +3,8 @@
 //
 // Sizes are those of the Qing rules and of measured walls: `large` 480 by 240 by 128 mm, the rubbed facing
 // brick 288 by 144 by 64, the "gold" brick of the hall 640 square and 96 thick.
-import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, DrawnStroke as Stroke, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { beads, disc, fret, growCoat, laid, ring } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { beads, disc, fret, growCoat, laid, ring } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, laidInCourses, lying, spot, standing, way } from '../Laying.ts';
 import { LOTUS_FLOOR, WALL_DRAGON, bordered, peonyBranch, stamped } from './Patterns.ts';

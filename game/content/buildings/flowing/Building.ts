@@ -1,7 +1,8 @@
 // A building of bent surfaces: a skeleton and a list of what it is made of. Its surfaces are laid by what the list
 // says of each by its name ( Surfaced.ts ); its floors, posts, rails, stairs and straight fronts are those of any
 // building of the city.
-import type { Bearing, StructureBuild as Build, Skeleton } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
+import type { Skeleton } from '../../../../packages/render/building.ts';
 import { type NetKit, type SurfaceKit, netted, surfaced } from '../Surfaced.ts';
 import { type By, type CityKit, built } from '../city/Building.ts';
 

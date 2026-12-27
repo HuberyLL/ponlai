@@ -5,7 +5,8 @@
 // A house is planned with its ridge along x and its front at + x, and turned to look at whoever comes when it is
 // done. Nothing says how two sticks are joined. Where one crosses another they are laid so that they touch, and
 // what touches is tied ( Ties.ts ).
-import { type Bar, type Corner, type Hole, type Post, type Roof, type Side, type Skeleton, type BuildingVec as Vec, type Wall, bones, moved, roofsMeeting, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Corner, type Hole, type Post, type Roof, type Side, type Skeleton, type Wall, bones, moved, roofsMeeting, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 
 export const DEG = Math.PI / 180;
 /** Something round that stands or leans: a post, a pile, a prop. */

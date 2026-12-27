@@ -9,8 +9,8 @@
 import type { Rng } from '../../util/noise.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import type { Rgb } from '../../ground/Skin.ts';
-import type { Point } from '../Drawing.ts';
-import type { Placed } from '../Form.ts';
+import type { Point } from '../../making/Drawing.ts';
+import type { Placed } from '../../making/Form.ts';
 
 type Joint = readonly [ x: number, y: number, z: number ];
 type Way = readonly ( readonly [ x: number, y: number, z: number, radius: number ] )[];

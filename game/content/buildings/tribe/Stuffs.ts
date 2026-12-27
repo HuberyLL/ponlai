@@ -3,7 +3,7 @@
 // Nothing here has been sawn, cast or pulled straight.
 //
 // Lengths are metres, colours linear reflectances measured against photographs of real houses.
-import type { Bundle, Cane, Carved, Colour, LaidRope, Lashing, Log, Mat, PartMaterial, ThinSheet } from '../../../../packages/render/building.ts';
+import type { Bundle, Cane, Carved, Colour, LaidRope, Lashing, Log, Mat, PartMaterial, ThinSheet } from '../../../../packages/render/making.ts';
 import type { Mineral } from '../Making.ts';
 import { plainSkin } from '../Making.ts';
 import type { Rough } from '../Rubble.ts';

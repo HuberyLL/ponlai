@@ -4,7 +4,7 @@
 //
 // Colours are reflectances told from photographs of what still stands; sizes are those of the blocks there:
 // courses near 0.6, blocks twice as long, joints one cannot get a knife into.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Placed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Placed } from '../../../../packages/render/making.ts';
 import { ORDERS } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, carved } from '../Laying.ts';

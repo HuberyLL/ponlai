@@ -3,10 +3,10 @@
 // ( how a flight, a rail and a landing are laid: ../Stairs.ts, ../Rails.ts, ../Floors.ts )
 import { type Skeleton, moved, stairs } from '../../../../packages/render/building.ts';
 import { type Strip, memberAt, oblong, strip } from '../Drawn.ts';
-import { type FloorKit } from '../Floors.ts';
-import { type Sample } from '../Laying.ts';
-import { type RailKit } from '../Rails.ts';
-import { type StairKit } from '../Stairs.ts';
+import type { FloorKit } from '../Floors.ts';
+import type { Sample } from '../Laying.ts';
+import type { RailKit } from '../Rails.ts';
+import type { StairKit } from '../Stairs.ts';
 import { type CityKit, built } from './Building.ts';
 import { ALLOY, CAST_GREY, CITY_SURFACES, COLOURS, INOX, PANES, PLASTER, REDDISH, STONE_GREY, TILED, ZINC, beam, flatBar, paint, pipe, planed, trough } from './Looks.ts';
 

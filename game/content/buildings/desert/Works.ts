@@ -1,6 +1,7 @@
 // Pieces of the desert's buildings, two to five metres each, that show what this age has of its own, and whole
 // buildings. Every one is a skeleton under one of the lists.
-import { type Bearing, type StructureBuild as Build, type Skeleton, arcade, bones, box, carried, framing, moved, oblongArea, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
+import { type Skeleton, arcade, bones, box, carried, framing, moved, oblongArea, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { EUROPE_WORKS } from '../europe/Works.ts';
 import { type DesertKit, erected } from './Building.ts';

@@ -3,8 +3,8 @@
 //
 // The coat under the lacquer is put on in five layers with hemp between them, 8 to 12 mm in all; new wood
 // is first scarred with an axe so that it holds.
-import type { Carved, Colour, PartMaterial } from '../../../../packages/render/building.ts';
-import { cloud, laid, vine } from '../../../../packages/render/building.ts';
+import type { Carved, Colour, PartMaterial } from '../../../../packages/render/making.ts';
+import { cloud, laid, vine } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, carved } from '../Laying.ts';
 import { OLD_WOOD } from '../Making.ts';

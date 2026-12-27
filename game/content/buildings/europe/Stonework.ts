@@ -1,6 +1,7 @@
 // The cut stone of a medieval wall that is no plain block: strings and plinths, corbels, the covers of
 // buttresses, the steps of a turret stair. ( how each is laid: ../Stones.ts )
-import { type Carved, type Point, type Stretch, buttress, crenelled, flying, machicolated, roundRun, windingTo } from '../../../../packages/render/building.ts';
+import type { Carved, Point } from '../../../../packages/render/making.ts';
+import { type Stretch, buttress, crenelled, flying, machicolated, roundRun, windingTo } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { masoned } from '../Masonry.ts';
 import { type CorbelKit, type Course, type CopingKit, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';

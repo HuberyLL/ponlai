@@ -11,7 +11,7 @@ import { mulberry32, noise3 } from '../util/noise.ts';
 import { type Vec, cross, unit } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 import type { Net } from './Net.ts';
-import { type Sheet } from './Sheet.ts';
+import type { Sheet } from './Sheet.ts';
 import { growSolid } from './Solid.ts';
 
 /** A pane for a cell. `dust`: how much of it lies along its rim, 0 to 1; `tilt`: how far out of true it is set, radians: no two mirror the same piece of sky. */

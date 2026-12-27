@@ -3,10 +3,11 @@
 //
 // Where all of it lies the skeleton says ( packages/render/building/plan/Ceilings.ts ); the brackets of a well
 // are laid with those of the eaves ( Brackets.ts ).
-import { type Carved, type Ceiling, type Point, type Structure, type Timber, type BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { Carved, Point, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Ceiling } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, type Finish, X, Y, Z, carved, jog, timber, treated } from '../Laying.ts';
 import { CAST, METAL } from '../Making.ts';
-import { type SetKit } from './Brackets.ts';
+import type { SetKit } from './Brackets.ts';
 import { dragon } from './Dragon.ts';
 import { COATED, PAINTINGS, VERMILION, lacquered } from './Paints.ts';
 import { PIECE, of } from './Woods.ts';

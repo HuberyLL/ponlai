@@ -2,7 +2,8 @@
 // one after another so that no two alike stand beside each other ( Building.ts ). What they are made of comes from outside.
 //
 // They are nobody by name: dancers, guards, people who bring something, people who sit.
-import { type Carved, type Garb, type Placed, STANCES, elephant, goose, horse, lion, mirrored, monster, person, rearing, sizedAs } from '../../../../packages/render/building.ts';
+import type { Carved, Placed } from '../../../../packages/render/making.ts';
+import { type Garb, STANCES, elephant, goose, horse, lion, mirrored, monster, person, rearing, sizedAs } from '../../../../packages/render/building.ts';
 
 export type Look = Omit<Carved, 'form'>;
 /** Something carved out of one stone; `fine`: how closely it is told, metres of it as it is drawn. */

@@ -1,7 +1,8 @@
 // White and flowing buildings under shells: sails cut from one ball, a sheet that rises out of the ground as a wave and
 // goes back into it, a drop of concrete with two holes, a flower of marble. Each is a skeleton with its numbers: where
 // the drawn curves run and what lies on them, never of what.
-import { type Curved, type Point, type Skeleton, type BuildingVec as Vec, bones, bow, cornered, mirroredSurface, outlines, overBall, surfaceOf, turnedBody } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Curved, type Skeleton, bones, bow, cornered, mirroredSurface, outlines, overBall, surfaceOf, turnedBody } from '../../../../packages/render/building.ts';
 import { disc, slab, under, upright } from './Shapes.ts';
 
 const less = ( a: Vec, b: Vec ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ], cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];

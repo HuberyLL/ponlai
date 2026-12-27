@@ -1,6 +1,6 @@
 // What the five small kinds of buildings are made of: one list for each way of building, most of them the desert's
 // or medieval Europe's common stock with a few entries of their own.
-import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, DrawnStroke as Stroke, ThinSheet } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, DrawnStroke as Stroke, ThinSheet } from '../../../../packages/render/making.ts';
 import { oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { CoatedTimber, Finish } from '../Laying.ts';

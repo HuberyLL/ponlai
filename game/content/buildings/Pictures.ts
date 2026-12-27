@@ -5,7 +5,8 @@
 // What stands in the bands is told as rows of figures ( render/building/plan/Registers.ts ) and how they are made as
 // one more number or two: raised, sunk or painted, how deep, how worn. A stone, a glaze or a plaster is only the look
 // they are cut in, so the same row serves a temple's wall, a border of glazed brick and a painted cornice.
-import { type Area, type Carved, type Carving, type Figure, type Palette, type PictureRow, type Point, type Relieved, type DrawnStroke as Stroke, type Structure, bent, boundsOf, faded, jointed, laid, registered, signed } from '../../../packages/render/building.ts';
+import { type Carved, type Carving, type Figure, type Point, type DrawnStroke as Stroke, type Structure, laid } from '../../../packages/render/making.ts';
+import { type Area, type Palette, type PictureRow, type Relieved, bent, boundsOf, faded, jointed, registered, signed } from '../../../packages/render/building.ts';
 import { mulberry32 } from '../../../packages/render/data.ts';
 import { carved, from, jog } from './Laying.ts';
 import type { Flat } from './Skins.ts';

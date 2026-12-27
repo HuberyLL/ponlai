@@ -1,7 +1,7 @@
 // The palette of white and flowing buildings: metal under a works' white coat, concrete with fibres of glass in it,
 // concrete painted white, glazed tiles set in lids, sawn marble, foil blown up to cushions, and strips that shine.
 // Everything else they are of is the palette of the modern city.
-import type { Colour, PartMaterial, ThinSheet } from '../../../../packages/render/building.ts';
+import type { Colour, PartMaterial, ThinSheet } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import type { Look } from '../Drawn.ts';
 import { METAL, type Mineral, plainSkin } from '../Making.ts';

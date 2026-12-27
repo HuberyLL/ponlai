@@ -4,7 +4,7 @@
 // Neither is a new kind of masonry. A buttress is a short wall that runs away from the one it holds, whose
 // head comes down in steps; a flying one is a wall with half an arch under it and a slope on its back. So
 // both are given as walls, to be laid like any other, and what covers their slopes is given beside them.
-import { type Vec } from '../../vegetation/grown/Axis.ts';
+import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { type ArchShape, outlineOf } from './Arches.ts';
 import type { Hole, Stretch } from './Courses.ts';
 

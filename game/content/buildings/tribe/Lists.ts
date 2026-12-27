@@ -1,6 +1,6 @@
 // What the houses of the first builders are made of: one list for each way of building, every one out of the same few
 // woods, ropes, roofs and mats.
-import type { Colour } from '../../../../packages/render/building.ts';
+import type { Colour } from '../../../../packages/render/making.ts';
 import type { MudKit } from '../desert/Mud.ts';
 import { kit } from '../others/Lists.ts';
 import { SAVANNA_MUD } from '../others/Stuffs.ts';

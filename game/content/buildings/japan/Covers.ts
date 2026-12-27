@@ -1,7 +1,7 @@
 // What lies on a roof in Japan that is no tile: bark of the cypress and shingles split so thin that they bend, both
 // laid so close that only a finger's breadth of each is seen and the roof is one smooth back with a thick, clean
 // edge; and reed or straw half a metre thick, combed down and cut along the eave.
-import { type Thatch } from '../../../../packages/render/building.ts';
+import type { Thatch } from '../../../../packages/render/building.ts';
 import { COVERS, type Scales, type Straw } from '../europe/Coverings.ts';
 import { PIECE } from '../china/Woods.ts';
 

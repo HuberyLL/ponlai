@@ -6,7 +6,8 @@
 // of blocks ( ../Masses.ts ). Beside those only beams of one stone, long round things in the air ( a mast, a
 // bundle of reeds, a cable ), and pieces that fill a panel. Columns and mouldings are tables ( Columns.ts ) and laid
 // as every order is; everything else in a skeleton is laid as the desert or Europe lays it.
-import { type Bar, type Bearing, type StructureBuild as Build, type Carved, type Decay, type Ground, type Panel, type Placed, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, boundsOf } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Carved, Placed, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Decay, type Ground, type Panel, type Skeleton, type Wall, boundsOf } from '../../../../packages/render/building.ts';
 import { aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
 import { type Picture, alongBeam } from '../Pictures.ts';

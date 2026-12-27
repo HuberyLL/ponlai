@@ -3,14 +3,15 @@
 // A list says nothing of a house's size or shape ( Houses.ts, Storeys.ts, Gates.ts, Works.ts ), so any of them
 // may be laid under any list, and a new material gives a new kind of building as soon as it has a list. Most
 // lists are another one with a few entries changed.
-import { type MasonryBlock as Block, type StructureBuild as Build, type Carved, type PlasterCoat as Coat, type ThinSheet, type Timber, coffered, frameOf, ringOf } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, StructureBuild as Build, Carved, PlasterCoat as Coat, ThinSheet, Timber } from '../../../../packages/render/making.ts';
+import { coffered, frameOf, ringOf } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type CoatedTimber, type Finish, type Sample, treated } from '../Laying.ts';
 import { FIRED, THIN } from '../Making.ts';
-import { type Band, type Masonry } from '../Masonry.ts';
-import { type Rough } from '../Rubble.ts';
-import { type Lines, type Set, type Spread } from '../Skins.ts';
-import { type VaultKit } from '../Vaults.ts';
+import type { Band, Masonry } from '../Masonry.ts';
+import type { Rough } from '../Rubble.ts';
+import type { Lines, Set, Spread } from '../Skins.ts';
+import type { VaultKit } from '../Vaults.ts';
 import { COVERS } from '../europe/Coverings.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import { BAMBOOS, straight } from './Bamboos.ts';
@@ -19,7 +20,7 @@ import { BRICKS } from './Bricks.ts';
 import { type HouseKit, housed } from './Building.ts';
 import { CAPS, type Coped } from './Caps.ts';
 import { CEILINGS } from './Ceilings.ts';
-import { type Inlay, type Trim } from './Fixed.ts';
+import type { Inlay, Trim } from './Fixed.ts';
 import { GREY_COPING } from './Gables.ts';
 import { BASE, type GroundKit } from './Grounds.ts';
 import { NANCHAN, courtHouse } from './Houses.ts';

@@ -1,9 +1,10 @@
-// How a face is covered with repeats of an inlay ( render/building/Inlay.ts ): a wall round its windows, a band, a
+// How a face is covered with repeats of an inlay ( render/making/Inlay.ts ): a wall round its windows, a band, a
 // floor, a round tower, a dome, the face of a vault; and with a honeycomb.
 //
 // Whole repeats are one part laid many times. What is left along the edges, where an arch or a corner cuts it, is
 // cut to that and grown as one part for the whole field, so an arcade of ten equal arches needs it once.
-import { type Area, type Comb, type Honeycomb, type Inlay, type Point, type Spot, type Structure, type ThinSheet, type Vault, type BuildingVec as Vec, boundsOf, cellsOf, growCell, growInlay, growSheet, halfAt, vaultOf, within } from '../../../../packages/render/building.ts';
+import { type Inlay, type Point, type Structure, type ThinSheet, type MadeVec as Vec, growInlay, growSheet } from '../../../../packages/render/making.ts';
+import { type Area, type Comb, type Honeycomb, type Spot, type Vault, boundsOf, cellsOf, growCell, halfAt, vaultOf, within } from '../../../../packages/render/building.ts';
 import { X, Y, from, jog, seenBy } from '../Laying.ts';
 
 /** A face: the place its area is measured from, to the right along it, up it and out of it. */

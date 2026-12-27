@@ -5,7 +5,7 @@
 // It begins at the ground and at the tops of the walls and takes in what these bear, then what that bears, until
 // nothing more is added. What these rules do not see borne even in the whole building ( the sails of a mill ) is
 // left alone but where all about it has gone: they only say what goes with what is lost.
-import type { PieceLine, BuildingVec as Vec } from '../../../packages/render/building.ts';
+import type { PieceLine, MadeVec as Vec } from '../../../packages/render/making.ts';
 
 /** `long`: it bears and is borne as a timber does, along its length about its middle; the others only hang or lie on such. */
 export interface Propped { line: PieceLine; size: Vec; long: boolean; /** how near what it hangs on has to be, metres, and in how many of its four sides */ near?: number; sides?: number; /** it has gone already */ lost?: boolean }

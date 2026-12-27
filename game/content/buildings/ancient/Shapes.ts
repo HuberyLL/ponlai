@@ -1,6 +1,7 @@
 // What the planners of the first stone buildings have in common: a body on its outline, what runs round its head, a
 // flight of steps up it, a row of things.
-import { type Banding, type Bar, type Corner, type StairFlight as Flight, type Ground, type Recess, type BuildingVec as Vec, ringAt } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Banding, type Bar, type Corner, type StairFlight as Flight, type Ground, type Recess, ringAt } from '../../../../packages/render/building.ts';
 
 /** An oblong outline by its sides, its first side in front. */
 export const oblong = ( x0: number, x1: number, z0: number, z1: number ): Corner[] => [ [ x0, z1 ], [ x1, z1 ], [ x1, z0 ], [ x0, z0 ] ];

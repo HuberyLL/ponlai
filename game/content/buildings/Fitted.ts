@@ -5,7 +5,8 @@
 // Both are skins ( Skins.ts ), so a wall, a terrace, a pyramid, the back of a niche take either. What a corner
 // needs is told by the face: where two faces stand square to one another their stones go round it turn about, long
 // on the one side and short on the other, and the end of the one is seen in the other's face.
-import { type Area, type MasonryBlock as Block, type Colour, type FittedPlan, type Fixed, type Point, type Spot, type Structure, type BuildingVec as Vec, boundsOf, crossingsAt, fitted, growBent, growCarved, growBlock, growLeaned, insetRing, leftOf, seedOf } from '../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type Colour, type Point, type Structure, type MadeVec as Vec, growBent, growCarved, growBlock, growLeaned, insetRing, seedOf } from '../../../packages/render/making.ts';
+import { type Area, type FittedPlan, type Fixed, type Spot, boundsOf, crossingsAt, fitted, leftOf } from '../../../packages/render/building.ts';
 import { mulberry32 } from '../../../packages/render/data.ts';
 import { type Plane, block, jog, seenBy, spot, way } from './Laying.ts';
 import type { Flat } from './Skins.ts';

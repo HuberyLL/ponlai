@@ -3,7 +3,8 @@
 // that stand about; everything else goes the way the other kinds' does ( ../others/Building.ts ).
 //
 // Nothing of theirs is cut to fit, so in the end every place where two sticks meet is found and tied ( Ties.ts ).
-import { type Bearing, type StructureBuild as Build, type Bundle, type Decay, type Floor, type Mat, type Post, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, growBundle, headAt, weaveMat } from '../../../../packages/render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Bundle, type Mat, type Structure, type MadeVec as Vec, growBundle, weaveMat } from '../../../../packages/render/making.ts';
+import { type Decay, type Floor, type Post, type Skeleton, type Wall, headAt } from '../../../../packages/render/building.ts';
 import { type Aged, type Sort, aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
 import type { By } from '../europe/Building.ts';

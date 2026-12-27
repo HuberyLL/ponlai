@@ -1,7 +1,7 @@
 // Things that were made to stand by themselves, put up again anywhere on a building: a machine for cooling with its
 // brackets, a meter's box, a louvre, an awning, a sign. Each was grown in front of a piece of wall of its own; that
 // is left out, and what is left goes where the building wants it.
-import type { StructureBuild as Build, Structure, BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import type { Sample } from '../Laying.ts';
 import { CITY_PLASTICS, CITY_PLASTIC_SAMPLES } from './Plastics.ts';
 import { CITY_UNITS, CITY_UNIT_SAMPLES } from './Units.ts';

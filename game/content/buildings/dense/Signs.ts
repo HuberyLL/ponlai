@@ -2,7 +2,7 @@
 // lamp over them, and, the one thing nobody can make yet, a sheet as thin as cloth that shines all over and lies
 // round corners. A sign is as large as its wall gives it and says one of the made-up names on the list; no two are
 // alike, so each is grown once.
-import { type Colour, type Point, type Structure, type BuildingVec as Vec, bentAt, growPipe, touched, wayOf } from '../../../../packages/render/building.ts';
+import { type Colour, type Point, type Structure, type MadeVec as Vec, bentAt, growPipe, touched, wayOf } from '../../../../packages/render/making.ts';
 import { mulberry32, noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf, oblong } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';

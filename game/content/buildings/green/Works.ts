@@ -3,7 +3,8 @@
 // is planted with is told by two numbers, how much grows and how far it is left to itself ( Planting.ts ).
 //
 // One table for each age whose stones, woods and tiles are asked for, since the ages call some of them alike.
-import { type Bearing, type SoilBed, type StructureBuild as Build, type PartMaterial, type SteadFace, type BuildingVec as Vec, bones, oblongFace } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, PartMaterial, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type SoilBed, type SteadFace, bones, oblongFace } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { ANCIENT_MATERIALS } from '../ancient/Stones.ts';
 import { HOUSES } from '../china/Lists.ts';

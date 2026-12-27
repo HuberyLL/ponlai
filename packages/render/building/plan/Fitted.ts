@@ -10,7 +10,7 @@
 //
 // What is given first stays where it is: the openings, a lintel, the long and short stones of a corner. The rest
 // is laid round them. A wall may be narrower at its head than at its foot, and its head may be a gable.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import type { Spot } from './Areas.ts';
 
 export interface FittedPlan {

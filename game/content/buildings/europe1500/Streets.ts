@@ -4,7 +4,8 @@
 //
 // Each is a narrow front in bays and storeys ( render/building/plan/Ranged.ts ) with one thing that makes it known:
 // what stands on its head, or what stands out of its face. Fronts look to z.
-import { type Corner, ORDERS, type Skeleton, type BuildingVec as Vec, type Wall, awning, bayPlaces, bones, box, carried, dormers, moved, pieces, pilastered, ranged, ringWall, roofed, sideOf, stack, stepsUp, skeletonsTogether as together, walkRound, walledAs } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, ORDERS, type Skeleton, type Wall, awning, bayPlaces, bones, box, carried, dormers, moved, pieces, pilastered, ranged, ringWall, roofed, sideOf, stack, stepsUp, skeletonsTogether as together, walkRound, walledAs } from '../../../../packages/render/building.ts';
 import { crowned, level, runsOn, tabled } from './Palaces.ts';
 
 const { corinthian, ionic } = ORDERS;

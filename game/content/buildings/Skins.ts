@@ -7,7 +7,8 @@
 // weatherboards, corrugated sheets, decks; each is a length of one section ( Drawn.ts ).
 //
 // A skin has a thickness, and its outer side lies in the face. What it is laid on begins behind it.
-import { type Area, type MasonryBlock as Block, type Carved, type Point, type Run, type Structure, type ThinSheet, type BuildingVec as Vec, type WallSide, boundsOf, crossingsAt, growSheet, lessBy, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type Carved, type Point, type Run, type Structure, type ThinSheet, type MadeVec as Vec, growSheet, runsAt, touched } from '../../../packages/render/making.ts';
+import { type Area, type WallSide, boundsOf, crossingsAt, lessBy, oblongsOf, setOut, turnedTo, within } from '../../../packages/render/building.ts';
 import { smoothstep } from '../../../packages/render/data.ts';
 import { type Member, type Strip, coarseOf, drawn, keyOf } from './Drawn.ts';
 import { type Fitted, type Hewn, type Quoin, fittedOn, hewnOn } from './Fitted.ts';

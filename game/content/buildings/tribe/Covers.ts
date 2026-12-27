@@ -3,7 +3,8 @@
 // boat turned over, a hall under a bow and a house whose ends are half a circle.
 //
 // Everything lies on the rafters' bed as the plan has it: a rafter first, a rod on it, then what keeps the rain out.
-import { type Bundle, type Carved, type Roof, type Side, type Structure, type ThinSheet, type BuildingVec as Vec, acrossOf, growBundle, growSheet, levelsOn, onSide, outOf, reachAt, rowOn, seenAt, tipOf } from '../../../../packages/render/building.ts';
+import { type Bundle, type Carved, type Structure, type ThinSheet, type MadeVec as Vec, growBundle, growSheet } from '../../../../packages/render/making.ts';
+import { type Roof, type Side, acrossOf, levelsOn, onSide, outOf, reachAt, rowOn, seenAt, tipOf } from '../../../../packages/render/building.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { Y, carved, from, jog, seenBy } from '../Laying.ts';
 import { type Straw, covered, strawTop } from '../europe/Coverings.ts';

@@ -3,7 +3,7 @@
 // iron sheet; timber painted green and red.
 //
 // Colours are linear reflectances.
-import type { Carved, Colour, LaidRope, PartMaterial, ThinSheet } from '../../../../packages/render/building.ts';
+import type { Carved, Colour, LaidRope, PartMaterial, ThinSheet } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import { ADZED, GREAT_STEM, JOINER, METAL, type Mineral, SAWN, THIN, TONES, bright, enamelled, kept, plainSkin, wood } from '../Making.ts';

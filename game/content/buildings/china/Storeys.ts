@@ -3,7 +3,8 @@
 // Each is a few frames of Houses.ts and Frames.ts put together by one of three rules: one on what closes the
 // other ( stacked ), one inside the other ( together ), side by side with their roofs run into each other
 // ( married ). Nothing here is a kind of building of its own.
-import { type StructureBuild as Build, type Corner, type Fill, type FramePlan, type Skeleton, frameOf, inBays, married, ringOf, stacked, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build } from '../../../../packages/render/making.ts';
+import { type Corner, type Fill, type FramePlan, type Skeleton, frameOf, inBays, married, ringOf, stacked, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { type HouseKit, housed } from './Building.ts';
 import { greatHall, oldHall, smallHouse, stepped, sweptQing } from './Frames.ts';

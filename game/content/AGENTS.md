@@ -6,9 +6,9 @@ of many ages (`buildings/`) and the animals (`creatures/`). These rules apply to
 follows.
 
 - A thing here is data. How a plant, a ground, a coral, a house or an animal is made from its numbers
-  is in the render pipeline (`packages/render/vegetation/grown/`, `ground/`, `reef/`, `building/`,
-  `creature/`), and reached only through the entry points `packages/render/plants.ts`, `ground.ts`,
-  `reef.ts`, `building.ts` and `creatures.ts`. What a new thing needs and the numbers cannot say is
+  is in the render pipeline (`packages/render/vegetation/grown/`, `ground/`, `reef/`, `making/`,
+  `building/`, `creature/`), and reached only through the entry points `packages/render/plants.ts`, `ground.ts`,
+  `reef.ts`, `making.ts`, `building.ts` and `creatures.ts`. What a new thing needs and the numbers cannot say is
   added there, for every thing of its kind.
 - Sizes, counts and colours are those of the real thing, and a file's header names it. A colour is a
   linear reflectance in white light, never one that makes up for the light of a picture.

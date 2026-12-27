@@ -3,8 +3,8 @@
 // Three crafts: the great red bricks of the Baltic coast with their black glazed headers and moulded
 // courses, the small bricks that fill an oak frame, and floor tiles with a pattern of white clay pressed
 // into the red one under a lead glaze.
-import type { MasonryBlock as Block, Carved, Carving, Paint, PartMaterial, Point, DrawnStroke as Stroke, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, growCarved, laid, ringed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Carving, Paint, PartMaterial, Point, DrawnStroke as Stroke, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, growCarved, laid, ringed } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, bedded, block, carved, jog, lying, spot, standing, timber, way } from '../Laying.ts';
 import { ADZED, GREAT_STEM, GLAZE, JOINER, type Mineral, OAK, glazed, kept } from '../Making.ts';

@@ -3,21 +3,21 @@
 //
 // Wood is hardly ever painted. It goes grey in the rain, brown in the smoke, and only a shrine's gate and a hall in
 // the old court's manner are red; what is white is lime, and it lies over the very rafters where fire is feared.
-import { type Carved, type PartMaterial, type Point } from '../../../../packages/render/building.ts';
+import type { Carved, PartMaterial, Point } from '../../../../packages/render/making.ts';
 import { type CoatedTimber, treated } from '../Laying.ts';
 import { ADZED, kept, wood } from '../Making.ts';
-import { type RoofKit as Covering } from '../europe/Coverings.ts';
+import type { RoofKit as Covering } from '../europe/Coverings.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';
-import { type HouseKit } from '../china/Building.ts';
+import type { HouseKit } from '../china/Building.ts';
 import { CAPS } from '../china/Caps.ts';
-import { type Joinery } from '../china/Joinery.ts';
+import type { Joinery } from '../china/Joinery.ts';
 import { HOUSES, boards, carpentered, inWood, limed, plainly } from '../china/Lists.ts';
-import { type WoodRail } from '../china/Railings.ts';
+import type { WoodRail } from '../china/Railings.ts';
 import { ROOFS, type RoofWood } from '../china/Roofs.ts';
 import { STONES } from '../china/Stones.ts';
 import { WALLS } from '../china/Walls.ts';
 import { PIECE } from '../china/Woods.ts';
-import { type JapanKit } from './Building.ts';
+import type { JapanKit } from './Building.ts';
 import { JAPAN_COVERS } from './Covers.ts';
 import { JAPAN_STONES } from './Stones.ts';
 import { JAPAN_ROOFS } from './Tiles.ts';

@@ -1,6 +1,7 @@
 // The places of the crowded city, each a skeleton with its numbers under one of the lists; plain houses of the city
 // with much, some and nothing added; and the new parts, set out side by side.
-import { type Bearing, type StructureBuild as Build, type BuildingVec as Vec, Leads } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { Leads } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { ledIn } from '../Led.ts';
 import { CITY_SURFACES } from '../city/Looks.ts';

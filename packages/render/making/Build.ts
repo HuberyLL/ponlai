@@ -12,7 +12,9 @@
 import { mulberry32, type Rng } from '../util/noise.ts';
 import { type Vec, squareTo, unit } from '../vegetation/grown/Axis.ts';
 import { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
-import type { PlantPut } from './plan/Planted.ts';
+
+/** One plant: which, which of its kind, where its foot is, two of its own axes ( the way it faces and the way it stands ), how many times as large as it is drawn. */
+export interface PlantPut { of: string; seed: number; at: Vec; x: Vec; y: Vec; size: number }
 
 export interface Line {
 	part: string;

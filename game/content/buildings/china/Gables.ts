@@ -5,7 +5,8 @@
 // the wall. All three are lines beside the roof's own edge, so they follow whatever slope the roof has, and the
 // wall is laid up to the lowest of them. In front and behind the wall goes out under the eave as a pier: there
 // carved courses step forward, and a slab that leans on them reaches the eave.
-import { type StructureBuild as Build, type Side, type Skeleton, type Stretch, type Structure, type BuildingVec as Vec, frameOf, outOf, rowOn, strung, tipOf, trackOf } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Side, type Skeleton, type Stretch, frameOf, outOf, rowOn, strung, tipOf, trackOf } from '../../../../packages/render/building.ts';
 import { type Sample, Y, block, carved, cutTo, from, jog } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { BRICKS } from './Bricks.ts';

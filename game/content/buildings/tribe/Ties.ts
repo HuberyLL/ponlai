@@ -4,7 +4,7 @@
 //
 // A tie is grown once for two thicknesses and the angle between them and then put wherever two such things meet. What
 // is laid of rope here is light ( LaidRope.whole ): a house has hundreds of ties.
-import { type Lashing, type Solid, type Structure, type BuildingVec as Vec, evenLog, middleOfLog as middleOf, tieBeside, tieCrossing, tieHead } from '../../../../packages/render/building.ts';
+import { type Lashing, type Solid, type Structure, type MadeVec as Vec, evenLog, middleOfLog as middleOf, tieBeside, tieCrossing, tieHead } from '../../../../packages/render/making.ts';
 import { from, jog, seenBy } from '../Laying.ts';
 import { type Stick, isLoose, thickness } from './Sticks.ts';
 

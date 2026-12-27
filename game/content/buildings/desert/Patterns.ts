@@ -1,10 +1,10 @@
 // Patterns as inlays: stars and bands cut in tile, the same drawing in brick, in plaster and as a net of glazed
 // bricks; scrolls with leaves and flowers; plain courses of brick and of stone; sheets of lead; paving.
 //
-// One drawing of stars and bands ( render/building/plan/Stars.ts ) serves all of them. What differs is what the
+// One drawing of stars and bands ( render/making/Stars.ts ) serves all of them. What differs is what the
 // maker does with it: a tile cutter fills its fields with colours, a plasterer raises its bands, a bricklayer asks
 // which of his bricks its lines go through, a joiner keeps the lines and leaves the fields open ( Fillings.ts ).
-import { type Colour, type Inlay, type InlayPiece, type InlayTint, type Point, type StarPlan, insetRing, onGrid, starsOf } from '../../../../packages/render/building.ts';
+import { type Colour, type Inlay, type InlayPiece, type InlayTint, type Point, type StarPlan, insetRing, onGrid, starsOf } from '../../../../packages/render/making.ts';
 import { mulberry32 } from '../../../../packages/render/data.ts';
 import { BUFF, CHALK, COBALT, CREAM, DARK, GREEN, LAPIS, LEADEN, MARBLE, RED, SANDSTONE, TAN, TURQUOISE, WHITE, YELLOW } from './Stuffs.ts';
 

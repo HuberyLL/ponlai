@@ -9,7 +9,7 @@
 //
 // All of this lies in the plane of the wall: x along it from the middle of the opening, y up from where
 // the arch springs. Nothing here says what the stones are.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 
 /** How the head of an opening is struck. `arc`: one circle through the crown and both springings: round, segmental or like a horseshoe, by how much it rises. `pointed`: two circles that meet in a point. `basket`: three, tight at the sides and flat over the middle. `tudor`: four, tight at the sides and then nearly straight to a low point. `ogee`: it turns over below its point and runs up into it. `flat`: a straight head of stones that hold one another. */
 export type ArchShape = 'arc' | 'pointed' | 'basket' | 'tudor' | 'ogee' | 'flat';

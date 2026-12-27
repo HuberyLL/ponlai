@@ -5,7 +5,7 @@
 // A thing that is made of several of these does not name them; it asks for a role, the "body", the "signal", the
 // "metal" of its place. A list says what that is there, so the same hatch is white in orbit, grey with dust on the
 // moon and red under salt on a rig.
-import type { Colour } from '../../../../packages/render/building.ts';
+import type { Colour } from '../../../../packages/render/making.ts';
 import type { Look } from '../Drawn.ts';
 import { bright, enamelled, plainSkin } from '../Making.ts';
 import type { Wear } from '../Wear.ts';

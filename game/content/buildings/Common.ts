@@ -2,7 +2,7 @@
 // split wood, lime and iron. An age adds its own to these and lays them its own way.
 //
 // Lengths are metres, colours linear reflectances measured against photographs of the real thing.
-import type { MasonryBlock as Block, Cane, Cloth, PlasterCoat as Coat, Nail, Pane, PartMaterial, Strap, Timber } from '../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Cane, Cloth, PlasterCoat as Coat, Nail, Pane, PartMaterial, Strap, Timber } from '../../../packages/render/making.ts';
 
 const LICHEN = { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0.35 } as const;
 

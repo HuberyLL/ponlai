@@ -1,6 +1,7 @@
 // What several of these places have: an arm that reaches, a ship at a door, a lift's cage, a stand under pipes, a
 // buggy on wheels of wire. Each is a small skeleton with things, put where it is needed.
-import { type Bar, type Facet, type Module, type Outfit, type Point, type BuildingVec as Vec, MODULE_DOOR, boxFacets, cellWing, drumModule, gatheredOutfits, ironLadder, latticeBars, loftedFacets, outfit, cornersAbout, standAt, outfitAt, thingAt } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Facet, type Module, type Outfit, MODULE_DOOR, boxFacets, cellWing, drumModule, gatheredOutfits, ironLadder, latticeBars, loftedFacets, outfit, cornersAbout, standAt, outfitAt, thingAt } from '../../../../packages/render/building.ts';
 
 export const strut = ( of: string, from: Vec, to: Vec, thick: number, wide = thick, round = thick === wide ): Bar => ( { as: 'strut', of, from, to, high: thick, wide, ...round ? { round } : {} } );
 export const plus = ( a: Vec, b: Vec, k = 1 ): Vec => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 ] + b[ 2 ] * k ];

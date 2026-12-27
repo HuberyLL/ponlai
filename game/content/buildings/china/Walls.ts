@@ -3,8 +3,8 @@
 //
 // Courses of rammed earth are 60 to 120 mm high and the rammer's prints 40 to 60 mm broad, as dug up at the
 // city walls of Chang'an.
-import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, PartMaterial } from '../../../../packages/render/building.ts';
-import { disc, growCoat } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, PartMaterial } from '../../../../packages/render/making.ts';
+import { disc, growCoat } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, bedded, block, carved, jog, laidInCourses, lying, spot, standing, timber, woven } from '../Laying.ts';
 import { WASH, coatedWall, washed } from '../Making.ts';

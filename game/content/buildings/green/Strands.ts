@@ -3,7 +3,8 @@
 //
 // Lines that are the same but for where they stand are grown once ( `posed` ). The stems of ivy are thousands and thin as
 // a pencil: they are grown together by the cell of the wall they lie on, so that a wall nobody sees costs nothing.
-import { type Point, type CreptStrand, type Structure, type BuildingVec as Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../../packages/render/building.ts';
+import { type Point, type Structure, type MadeVec as Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../../packages/render/making.ts';
+import type { CreptStrand } from '../../../../packages/render/building.ts';
 import { mulberry32, noise3 } from '../../../../packages/render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, oblong, strip } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';

@@ -1,6 +1,6 @@
 // The palette of the crowded city: what shines by itself, the plastics and paints of cheap things, leaves, card and
 // cloth. Everything else its houses are of is the palette of the modern city.
-import type { Colour, PartMaterial } from '../../../../packages/render/building.ts';
+import type { Colour, PartMaterial } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import type { Look } from '../Drawn.ts';
 import { METAL, type Mineral, plainSkin } from '../Making.ts';

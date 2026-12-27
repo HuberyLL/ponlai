@@ -3,7 +3,7 @@
 // Every step is the same stone turned a little further and laid a little higher, with a piece of the newel
 // at its narrow end; so a stair is one part and a number. It winds up inside a round wall, whose doors are
 // where the steps are when they come to a floor.
-import { type Vec } from '../../vegetation/grown/Axis.ts';
+import type { Vec } from '../../vegetation/grown/Axis.ts';
 
 /** A stair about an upright line: its foot, how far the steps reach, how thick the newel is, how high one steps and how far each turns ( more than 0 goes from x toward z ), where it begins, how many. */
 export interface Winding { at: Vec; radius: number; newel: number; rise: number; turn: number; from: number; count: number }

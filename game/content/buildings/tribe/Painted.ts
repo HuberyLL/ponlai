@@ -1,9 +1,9 @@
 // What the first builders paint on the front of a hall: rows of eyes, waves, scales and leaves in burnt red, white,
 // black and yellow earth. The patterns are of our own; no people's signs are among them.
 //
-// Each is an inlay whose pieces are the painted fields ( ../../../render/building/Inlay.ts ), drawn on sheets of
+// Each is an inlay whose pieces are the painted fields ( packages/render/making/Inlay.ts ), drawn on sheets of
 // bark: what lies between two fields is the bark itself.
-import type { Colour, Inlay, InlayPiece, InlayTint, Point } from '../../../../packages/render/building.ts';
+import type { Colour, Inlay, InlayPiece, InlayTint, Point } from '../../../../packages/render/making.ts';
 import type { Lay } from '../desert/Fields.ts';
 import { EARTH_PAINT } from '../others/Stuffs.ts';
 

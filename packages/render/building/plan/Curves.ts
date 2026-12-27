@@ -5,7 +5,7 @@
 // Every one of them gives a row of curves and nothing else. A thing that is drawn otherwise still is drawn: its
 // curves can be written down by hand beside these.
 import { type Vec, cross, dot, unit } from '../../vegetation/grown/Axis.ts';
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Curved, type End, type Rim, curveThrough } from './Surfaces.ts';
 
 /** A level ring, half as long as `rx` and `rz` say, `n` places, begun in front ( toward z ) and going to the right as one sees it from outside. `turn`: how far it is turned, radians, to the right; `power`: 2 an oval, more and it comes nearer to an oblong. `arc`: only from one angle to another, both ends then being given. */

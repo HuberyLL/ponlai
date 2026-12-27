@@ -1,7 +1,7 @@
 // What the trades of several ages make in the same way: woods by their colours, the look of iron, bronze, steel
 // and paint on them, glazes, washes of lime, thin sheets; and a few helpers for drawing a form.
-import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../packages/render/building.ts';
-import { growCoat } from '../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { growCoat } from '../../../packages/render/making.ts';
 import { COMMON } from './Common.ts';
 import { X, bedded, laidInCourses, standing } from './Laying.ts';
 

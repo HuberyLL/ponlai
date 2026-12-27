@@ -1,7 +1,7 @@
 // What holds plants is of: earth, felt that is always wet, fibre concrete, clay from a pottery, sheet steel that is
 // meant to rust, the bark of what was led and tied while it lived, leaves of cells that drink the sun. Their surfaces
 // have names of their own, so that the same beds and pots can be put on a building of any age beside its own table.
-import type { Colour, PartMaterial } from '../../../../packages/render/building.ts';
+import type { Colour, PartMaterial } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import type { Look } from '../Drawn.ts';
 import type { CoatedTimber } from '../Laying.ts';

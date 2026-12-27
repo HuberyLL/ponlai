@@ -11,7 +11,7 @@
 // What comes out is told in three ways, for whoever makes it: as lines, for a lattice of wood or a pierced
 // slab; as the fields between the lines and the bands along them, each a polygon of its own, for tiles cut to
 // shape; and as a grid of bricks, some of them glazed.
-import type { Point } from '../Drawing.ts';
+import type { Point } from './Drawing.ts';
 
 /** What the plane is laid with, by the sides of its polygons. `4`: squares; `6`: hexagons; `4.8.8`: octagons with squares between; `3.12.12`, `4.6.12`: polygons of twelve sides with what fits between; `10`: of ten, with a shape like a bow tie between four. */
 export type Tiling = '4' | '6' | '4.8.8' | '3.12.12' | '4.6.12' | '10';

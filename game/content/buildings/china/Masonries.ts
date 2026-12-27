@@ -1,8 +1,9 @@
 // What the walls of old China are laid of: grey brick rubbed and fitted below, rougher above, a footing of
 // stone, a beam of fir over a window, bricks on edge over an arch. ( how a wall is laid: ../Masonry.ts )
-import { type MasonryBlock as Block, type Stretch } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block } from '../../../../packages/render/making.ts';
+import type { Stretch } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
-import { type Sample } from '../Laying.ts';
+import type { Sample } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { BRICKS } from './Bricks.ts';
 import { PIECE, WOODS } from './Woods.ts';

@@ -5,8 +5,8 @@
 // Sizes are those measured on churches and castles of 1150 to 1450: courses of 200 to 350, joints of 5 to 10,
 // voussoirs 300 high in two orders, mullions near 100 broad, risers of 180. Whatever is modelled stands
 // upright as it stands in the wall, so that rain and soot find the sides they find there.
-import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, laid, ringed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, laid, ringed } from '../../../../packages/render/making.ts';
 import { hash3i } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, standing, way } from '../Laying.ts';

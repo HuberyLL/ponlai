@@ -5,8 +5,8 @@
 // along every rim that shows; where three meet there is a lump of solder. A lead is a strip with a groove
 // on both sides, 5 to 6 mm broad, and no two pieces of glass lie in it at quite the same tilt: that is
 // what one sees first in an old window.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, growPane, growSheet, pathOf } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, growPane, growSheet, pathOf } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Line, type Plane, type Sample, X, Y, block, carved, framed, jog, sheet, spot, standing, timber, way } from '../Laying.ts';
 import { JOINER, METAL, type Mineral, OAK, THIN, bright, plainSkin } from '../Making.ts';

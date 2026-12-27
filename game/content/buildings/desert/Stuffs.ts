@@ -3,7 +3,7 @@
 //
 // Colours are linear reflectances. The blues are cobalt and copper in a glaze over a pale body; brick is burnt
 // buff where the clay holds lime and red where it does not.
-import type { Carved, Colour, PartMaterial, ThinSheet } from '../../../../packages/render/building.ts';
+import type { Carved, Colour, PartMaterial, ThinSheet } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import { ADZED, BRASS, CAST, GLAZE, GREAT_STEM, JOINER, METAL, type Mineral, THIN, kept, plainSkin, wood } from '../Making.ts';

@@ -1,7 +1,8 @@
 // What stands in an opening here and nowhere else: a screen cut through with stars, a half round of coloured glass
 // in plaster, a lattice of turned sticks, the closed balcony of lattice that hangs before a window, the rope of
 // tile round a portal's arch.
-import { type Area, type Carved, type Inlay, type Point, type Skeleton, type StarPlan, type DrawnStroke as Stroke, type Structure, type BuildingVec as Vec, growCarved, growInlay, outlineOf, starsOf } from '../../../../packages/render/building.ts';
+import { type Carved, type Inlay, type Point, type StarPlan, type DrawnStroke as Stroke, type Structure, type MadeVec as Vec, growCarved, growInlay, starsOf } from '../../../../packages/render/making.ts';
+import { type Area, type Skeleton, outlineOf } from '../../../../packages/render/building.ts';
 import { type OpeningKit, opened } from '../europe/Openings.ts';
 import { type CoatedTimber, Y, carved, from, jog, seenBy, timber } from '../Laying.ts';
 import { type Lay, clearAt, fieldLaid, isFar, keyed } from './Fields.ts';

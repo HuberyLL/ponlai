@@ -1,7 +1,8 @@
 // A building of the city: a skeleton and a list of what it is made of. Nothing here knows what kind of building
 // it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under that name
 // what is taken for it; a list can leave out what its building does not have.
-import { type Area, type Bar, type Bearing, type StructureBuild as Build, type Facade, type Point, type Post, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, boundsOf, facesOfWalls, heaped, levelsOf, within } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Point, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Area, type Bar, type Facade, type Post, type Skeleton, type Wall, boundsOf, facesOfWalls, heaped, levelsOf, within } from '../../../../packages/render/building.ts';
 import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from '../Drawn.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
@@ -11,7 +12,7 @@ import { type PitchedKit, pitched } from '../Pitched.ts';
 import { type RailKit, railed } from '../Rails.ts';
 import { type Flat, type Skin, type Spread, skinned } from '../Skins.ts';
 import { type StairKit, made, stepped } from '../Stairs.ts';
-import { type Wear } from '../Wear.ts';
+import type { Wear } from '../Wear.ts';
 import { type Fixture, fixedTo } from './Fixed.ts';
 
 /** What is said for each name: `other` for those that are not in it, `null` for a name that gets nothing. */

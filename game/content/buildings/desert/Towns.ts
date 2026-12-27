@@ -1,6 +1,7 @@
 // Town houses and what stands at a town's edge, as skeletons: a merchant's house with oriels of lattice, houses
 // like towers of burnt brick with white bands, a gate with a horseshoe arch between two towers.
-import { type CarriedStorey, type Corner, type Opens, type Panel, type Skeleton, type BuildingVec as Vec, archArea, bones, box, carried, framing, moved, oblongArea, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type CarriedStorey, type Corner, type Opens, type Panel, type Skeleton, archArea, bones, box, carried, framing, moved, oblongArea, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { arched, bayed, field, girdled, opens, paved } from './Planning.ts';
 
 /** A merchant's house of coral stone washed white: oriels of lattice one over the other in rows up the front, a carved door, a row of leaves along the head. `rows`: how many rows of oriels, whose storeys they begin in. */

@@ -6,8 +6,8 @@
 // water has carried rust and dust down for years.
 //
 // The neon sign is dark: what burns in its tubes belongs to the light, not to the parts.
-import type { Carved, Colour, PartMaterial, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, ThinSheet, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, touched, wayOf } from '../../../../packages/render/building.ts';
+import type { Carved, Colour, PartMaterial, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, touched, wayOf } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y } from '../Laying.ts';

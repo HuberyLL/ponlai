@@ -8,8 +8,8 @@
 // Sizes: the brick 215 by 65 mm with a joint of 10; the facing tile 95 by 45 with a joint of 5; the mosaic
 // 20 square in sheets of fifteen by fifteen, 327 mm; the wall tile 152 square; the glass block 190 square
 // and 80 thick with a joint of 10.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { growBlock, growCarved, growPane } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { growBlock, growCarved, growPane } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, block, carved, jog } from '../Laying.ts';

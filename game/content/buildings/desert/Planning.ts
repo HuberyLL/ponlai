@@ -7,7 +7,8 @@
 // last, and a balcony on a honeycomb where one ends.
 //
 // Nothing here says what any of it is made of; the names are what the lists ( Lists.ts ) know it by.
-import { type Comb, type Corner, type Opens, type Panel, type Point, type Post, type Skeleton, type Vault, type BuildingVec as Vec, type Wall, archArea, bones, box, carried, framing, moved, oblongArea, ringOf, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Comb, type Corner, type Opens, type Panel, type Post, type Skeleton, type Vault, type Wall, archArea, bones, box, carried, framing, moved, oblongArea, ringOf, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 
 export type Arched = NonNullable<Opens[ 'arch' ]>;
 export const OUT: Vec = [ 0, 0, 1 ], ALONG: Vec = [ 1, 0, 0 ];

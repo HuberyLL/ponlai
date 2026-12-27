@@ -1,6 +1,7 @@
 // What buildings of India and of the lands east of it are made of: one list for each way of building. A list says
 // nothing of a building's size or shape ( India.ts, East.ts ). The two halves share no list.
-import { type Bundle, type Carved, type Colour, type Inlay, type InlayTint, type Member, type Placed, STANCES, lion as lionOf, person, sizedAs } from '../../../../packages/render/building.ts';
+import type { Bundle, Carved, Colour, Inlay, InlayTint, Placed } from '../../../../packages/render/making.ts';
+import { type Member, STANCES, lion as lionOf, person, sizedAs } from '../../../../packages/render/building.ts';
 import type { Hewn } from '../Fitted.ts';
 import type { MassKit } from '../Masses.ts';
 import type { MouldBand } from '../Orders.ts';
