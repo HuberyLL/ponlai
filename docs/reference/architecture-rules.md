@@ -14,7 +14,7 @@ Contents:
 - [Rule 5: Generic generation](#rule-5-generic-generation)
 - [Rule 7: Content is registered definitions; the core names
   none](#rule-7-content-is-registered-definitions-the-core-names-none)
-- [Rule 10: Three layers, one direction](#rule-10-three-layers-one-direction)
+- [Rule 10: Four layers, one direction](#rule-10-four-layers-one-direction)
 - [Rule 11: A package is imported through its entry
   points](#rule-11-a-package-is-imported-through-its-entry-points)
 - [Rule 12: One place assembles; each state has one
@@ -138,7 +138,7 @@ an example ([sample.ts](../../game/npc/sample.ts)).
 **Came from:** with content written into the core, each new resource touched the tick, what a
 character perceived, the rules of its bag and the interface.
 
-## Rule 10: Three layers, one direction
+## Rule 10: Four layers, one direction
 
 The code has four layers. The lowest holds the render pipeline
 ([packages/render/](../../packages/render/)), the motion library
@@ -148,9 +148,9 @@ The code has four layers. The lowest holds the render pipeline
 ([packages/terrain/](../../packages/terrain/)). Above it stand the figures
 ([packages/figure/](../../packages/figure/)) and the open world
 ([packages/world/](../../packages/world/)); above those the game's content
-([game/content/](../../game/content/)) and its NPCs' minds ([game/npc/](../../game/npc/)); on top the
-app layer ([demos/](../../demos/)). A file's folder
-is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
+([game/content/](../../game/content/)), its NPCs' minds ([game/npc/](../../game/npc/)) and its
+interface ([game/interface/](../../game/interface/)); on top the app layer ([demos/](../../demos/)). A
+file's folder is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
 layer do not import each other. Where a lower layer
 needs something an upper one has (the ground's albedo for the bounced light, the land's extent for the
 sea, a pass of its own in the frame), the lower layer declares the interface and the upper one

@@ -25,7 +25,8 @@ export class Walker {
 	private far = 28;
 	private readonly on: Vec;
 	private readonly pace: Vec = [ 0, 0, 0 ];
-	private readonly held = new Set<string>();
+	/** the keys that are down, by their places */
+	readonly held = new Set<string>();
 	private last = 0;
 	private readonly world: OpenWorld;
 

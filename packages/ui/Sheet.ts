@@ -34,6 +34,8 @@ export class Sheet {
 	private broad: Buffer | null = null;
 	private marks: Buffer | null = null;
 	private picture: Texture | null = null;
+	/** it was made here */
+	private own = false;
 	private small: Texture[] = [];
 	private shades: Texture | null = null;
 	private size = [ 0, 0 ];
@@ -44,7 +46,7 @@ export class Sheet {
 	constructor( device: Device, format: string ) {
 
 		this.device = device;
-		this.frame = device.createBuffer( { size: 48, usage: USE.uniform | USE.into } );
+		this.frame = device.createBuffer( { size: 80, usage: USE.uniform | USE.into } );
 		this.even = device.createSampler( { magFilter: 'linear', minFilter: 'linear' } );
 		this.letters = device.createTexture( { size: [ SHEET, SHEET ], format: 'rg8unorm', usage: USE.sampled | USE.copy } );
 		const marks = device.createShaderModule( { code: drawing } ), ground = device.createShaderModule( { code: grounding } );
@@ -58,16 +60,26 @@ export class Sheet {
 
 	}
 
-	/** The picture everything lies on. */
+	/** A picture on the same card for everything to lie on: a game's finished frame, which stays the game's. */
+	over( picture: Texture ): void {
+
+		if ( this.own ) this.picture?.destroy();
+		this.own = false;
+		this.picture = picture;
+
+	}
+
+	/** The same of a picture that is elsewhere: it is brought onto the card. */
 	lay( image: { width: number; height: number } ): void {
 
-		if ( this.picture?.width !== image.width || this.picture.height !== image.height ) {
+		if ( ! this.own || this.picture?.width !== image.width || this.picture.height !== image.height ) {
 
-			this.picture?.destroy();
+			if ( this.own ) this.picture?.destroy();
+			this.own = true;
 			this.picture = this.device.createTexture( { size: [ image.width, image.height ], format: 'rgba8unorm', usage: USE.sampled | USE.copy | USE.target } );
 
 		}
-		this.device.queue.copyExternalImageToTexture( { source: image }, { texture: this.picture }, [ image.width, image.height ] );
+		this.device.queue.copyExternalImageToTexture( { source: image }, { texture: this.picture! }, [ image.width, image.height ] );
 
 	}
 
@@ -113,7 +125,7 @@ export class Sheet {
 		}
 		if ( pen.land && pen.land !== this.land ) this.survey( pen.land );
 		for ( const f of letters.fresh.splice( 0 ) ) queue.writeTexture( { texture: this.letters, origin: [ f.x, f.y ] }, f.data, { bytesPerRow: f.w * 2 }, [ f.w, f.h ] );
-		queue.writeBuffer( this.frame, 0, new Float32Array( [ w, h, pen.k, time, ...crop, ...pen.still ] ) );
+		queue.writeBuffer( this.frame, 0, new Float32Array( [ w, h, pen.k, time, ...crop, ...pen.still, ...pen.edges, pen.beside, 0, 0, 0 ] ) );
 		const n = pen.corner * VERTEX * 4, m = pen.mark * MARK * 4, s = pen.shades.count * 6 * VERTEX * 4;
 		this.corners = this.grown( this.corners, n, USE.vertex );
 		this.marks = this.grown( this.marks, m, USE.storage );

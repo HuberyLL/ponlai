@@ -73,8 +73,7 @@ from `game/`.
 - **The interface system** (`packages/ui/`) makes any game's interface out of sentences: what is said
   (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
   them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
-  WebGPU over a finished picture, and imports neither the render pipeline nor the camera system. Its
-  page is `scenes.html?scene=ui`.
+  WebGPU over a finished picture, and imports neither the render pipeline nor the camera system.
 - **The motion library** (`packages/motion/`) moves a figure of a person by captured motion
   ([README.md](packages/motion/README.md)). It is plain TypeScript without three.js.
 - **The NPCs' minds** (`game/npc/`) let language models decide for a game's characters: who is asked
@@ -85,6 +84,11 @@ from `game/`.
   models' keys stay on a server's side (`brain/Server.ts`, `server.ts`): a page's client
   (`brain/Remote.ts`) posts each question there, so no key reaches the page. It is plain TypeScript
   without three.js, and nothing in the repository gives it a world yet.
+- **The game's interface** (`game/interface/`) is written in the interface system's sentences: what stands
+  in the picture while one walks and fights (`hud.ts`), the pages (`pages.ts`, `settingsPages.ts`), the keys
+  (`keys.ts`), the settings (`Settings.ts`) and every word of it (`words.json`). It asks the game through
+  one shape (`Play.ts`) and knows none of its rules. Until there is a game, a stand-in answers it
+  (`demos/ui/StandIn.ts`), on `scenes.html?scene=ui` over pictures and on `world.html?ui` over the open world.
 - **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
   pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
   buildings of many ages (`buildings/`) and the creatures (`creatures/`).
@@ -146,7 +150,7 @@ The folders, with what each holds. For the files in a folder, run
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
 | `demos/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
-| `demos/ui/` | The interface system's page, `scenes.html?scene=ui`: ten interfaces of different games, played by hand or by a script. |
+| `demos/ui/` | The game's interface on a page: the stand-in it asks, the devices in the player's hands, and `scenes.html?scene=ui`, a scene for each of its parts, played by hand or by a script. |
 | `packages/ui/` | The interface system: the sentences, their layout and what they answer, the letters and strokes, the ink style and the shaders. |
 | `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
@@ -184,6 +188,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
+| `game/interface/` | The game's interface: what it says, when and where, its keys, its settings, its words, and what it asks of a game (`Play.ts`). |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
 | `game/npc/mind/` | Who is asked what and when, what is said and heard, what is remembered. |
 | `game/npc/brain/` | The decision model, the language models, and the server's side that holds their keys. |
@@ -217,7 +222,7 @@ from: [Architecture rules](docs/reference/architecture-rules.md), under the same
   fixed-seed fields, never from coordinates placed by hand.
 - **7. Content is registered definitions; the core names none:** a need, an item, a building or an
   activity an NPC knows is one registered definition, read by id or in order.
-- **10. Three layers, one direction:** a layer imports only from itself and the layers below, and a
+- **10. Four layers, one direction:** a layer imports only from itself and the layers below, and a
   lower layer declares the interface an upper one fills.
 - **11. A package is imported through its entry points:** another package takes a package's names
   only from its entry points, and a module does nothing as it loads but declare and register.

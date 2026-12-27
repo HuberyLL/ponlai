@@ -439,12 +439,12 @@ tunables then start from the neutral values. It is not an image to judge the loo
     lashes to as far as a camera above them stands: skin, eyes, hair and what they wear, in every
     light. `who=p01,p02` names others by their files. The files are not in git and in no asset
     release yet; a person whose file is missing from `public/people/` is left out.
-  - `ui`: the interface system (`packages/ui/`) over a picture, without the render pipeline, so none of
-    the options below or above apply to it. `place` names the interface: `town`, `fight`, `bag`,
-    `talk`, `duel`, `skill`, `settings`, `craft`, `atlas` or `trade`; `place=bag/ink/dune` puts it over
-    another picture, `place=atlas/ink//shade` (or `both`) draws the map's land another way. Mouse, keys
-    and a pad work. The pictures are not in the repository; without them a plain sky lies there. A tool
-    films it through `window.__UI__.film( n )` (`demos/ui/UiPage.ts`).
+  - `ui`: the game's interface (`game/interface/`) over pictures, without the render pipeline, so none of
+    the options below or above apply to it. `place` names where it begins: `walk`, `gather`, `fight`, `bag`, `map`,
+    `settings`, `talk`, `trade` or `build` (`demos/ui/scenes.ts`). Mouse, keys and a pad work. The
+    pictures are not in the repository; without them a plain sky lies there. A tool films a scene
+    through `window.__UI__.film( n )` on a page opened with `#film` (`demos/ui/UiPage.ts`). Over the
+    open world it is `world.html?ui`.
 - On a debug page it mounts `window.__PONLAI__`
   (the render pipeline's parts, `establishScene( query )`, `loop`, `radiance`, `tune`) and
   `window.__THREE_GAME_DIAGNOSTICS__` with its `settled`. `__PONLAI__.scenePage` holds the scene's

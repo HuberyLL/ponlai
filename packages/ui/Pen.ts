@@ -5,7 +5,6 @@
 // draws anew each frame, so a style holds no objects: it says what is there now.
 import { brush, type Stroke, type WayName } from './Brush.ts';
 import { SHEET, type Face, type Letters } from './Letters.ts';
-import { PICTURES } from './Pictures.ts';
 import type { Land } from './Say.ts';
 import { survey } from './Survey.ts';
 
@@ -44,8 +43,13 @@ export class Pen {
 	width = 1600;
 	height = 900;
 	solid = 1;
-	/** the world's rest under a page: the colour it goes to, and how far, 0..1 */
+	/** seconds, for what moves by itself */
+	clock = 0;
+	/** the world's rest under a page: the colour it goes to, and how far, 0..1; and how far it stays in sight at the right */
 	still: Colour = CLEAR;
+	beside = 0;
+	/** ink that comes in from the picture's edges: how deep, how strongly it beats now; and a blow: how fresh, and from where */
+	edges: readonly [ number, number, number, number ] = [ 0, 0, 0, 0 ];
 	/** the land a map of is drawn, for the card to have its survey: one in a picture */
 	land: Land | null = null;
 	private dx = 0;
@@ -69,6 +73,8 @@ export class Pen {
 		this.corner = this.mark = this.shades.count = this.hits.length = 0;
 		this.solid = 1;
 		this.still = CLEAR;
+		this.beside = 0;
+		this.edges = [ 0, 0, 0, 0 ];
 		this.land = null;
 
 	}
@@ -160,12 +166,16 @@ export class Pen {
 		if ( ! upright && this.lost( x + at - 9, y - size * 1.2, x + at + long + 9, y + size * 0.5 ) ) return long;
 		// (on whole pixels a character is as sharp as it was set)
 		const snap = ( v: number ) => Math.round( v * this.k ) / this.k;
+		// (a line comes from its beginning on: what stands behind a character that waits for its turn waits too)
+		let waits = false;
 		chars.forEach( ( c, i ) => {
 
 			const wide = this.letters.advance( face, px, c ) * q, here = Math.min( 1, Math.max( 0, upto * ( chars.length + 2 ) - i ) / 2 );
 			const gx = upright ? x - wide / 2 : x + at, gy = upright ? y + at + size * 0.86 : y;
 			at += upright ? size + track : wide + track;
-			const g = here > 0 ? this.letters.glyph( face, px, c ) : null;
+			if ( waits || here <= 0 || c.trim() === '' ) return;
+			const g = this.letters.glyph( face, px, c );
+			waits = ! g;
 			if ( ! g?.w ) return;
 			const mark = this.begin( 1, faint( ink, here ), [ dry, 0, 0, 0 ], [ 0, 0, 0, 0 ], i * 3.7 + size, halo );
 			const s = size * grown / g.px, x0 = snap( gx + this.dx ) - this.dx + g.x * s, y0 = snap( gy + this.dy ) - this.dy + g.y * s;
@@ -190,22 +200,16 @@ export class Pen {
 
 	}
 
-	/** How high a picture may be drawn to stay within a width and a height. */
-	fit( name: string, wide: number, high: number ): number {
+	/** A brush's stroke, moved to (x, y): written from `from` to `to` of its length, drier by `dry`. `seep`: another colour that has come into it, from there on. */
+	stroke( s: Stroke, x: number, y: number, ink: Colour, o: { from?: number; to?: number; dry?: number; halo?: number; squash?: number; seep?: { from: number; ink: Colour } } = {} ): void {
 
-		const [ w, h ] = PICTURES[ name ]?.box ?? [ 32, 32 ];
-		return Math.min( high, wide * h / w );
-
-	}
-
-	/** A brush's stroke, moved to (x, y): written from `from` to `to` of its length, drier by `dry`. */
-	stroke( s: Stroke, x: number, y: number, ink: Colour, o: { from?: number; to?: number; dry?: number; halo?: number; squash?: number } = {} ): void {
-
-		const { from = 0, to = 1, dry = 0, halo = 0.8, squash = 1 } = o;
+		const { from = 0, to = 1, dry = 0, halo = 0.8, squash = 1, seep } = o;
 		if ( to <= from ) return;
 		const { strip, box } = laid( s );
 		if ( this.lost( x + box.x, y + box.y, x + box.x + box.w, y + box.y + box.h ) ) return;
 		const way = s.way, mark = this.begin( 2, ink, [ s.length, from * s.length, to >= 1 ? s.length + s.width : to * s.length, s.width ], [ way.dry[ 0 ], way.dry[ 1 ], to >= 1 ? way.split : Math.max( 0.5, way.split * 0.6 ), dry ], s.seed % 97, halo );
+		// (a colour in one number: each of its three parts a byte)
+		this.marks.set( seep ? [ seep.from * s.length, seep.ink.slice( 0, 3 ).reduce( ( t, v ) => t * 256 + Math.round( v * 255 ), 0 ) ] : [ 1e6, 0 ], mark * MARK + 21 );
 		const n = strip.length / 8;
 		this.room( ( n - 1 ) * 6 );
 		const put = ( o: number, side: number ) => this.put( this.corners, this.corner ++, x + strip[ o + side ], y + strip[ o + side + 1 ] * squash, strip[ o + 6 ], strip[ o + side + 2 ], strip[ o + 7 ], mark );

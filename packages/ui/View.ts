@@ -77,6 +77,13 @@ export class View {
 
 	}
 
+	/** What of it stands at a place in the picture. */
+	under( px: number, py: number ): [ number, number ] {
+
+		return [ this.x + ( px - this.box.x - this.mid[ 0 ] ) / this.large, this.y + ( py - this.box.y - this.mid[ 1 ] ) / this.large ];
+
+	}
+
 	/** Pulled by a hand, so many units. */
 	pull( dx: number, dy: number ): void {
 
@@ -165,7 +172,7 @@ export class View {
 	get pane(): Pane {
 
 		const { box } = this, soft = 38;
-		if ( this.map ) return { x0: - FAR, y0: - FAR, x1: box.x + box.w + 60, y1: FAR, soft: 150, of: box };
+		if ( this.map ) return { x0: - FAR, y0: box.y + 30, x1: box.x + box.w + 60, y1: FAR, soft: 150, of: box };
 		return { x0: - FAR, y0: box.y - soft + Math.min( soft, this.y ), x1: FAR, y1: box.y + box.h + soft - Math.min( soft, this.reach[ 3 ] - this.y ), soft, of: box };
 
 	}
