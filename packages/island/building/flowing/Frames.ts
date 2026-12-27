@@ -1,7 +1,7 @@
 // White and flowing buildings that are all bones: a crown of sixteen ribs with glass hung between, a hall whose ribs go
 // on past its roof as wings, balls of cells grown into one another. Each is a skeleton with its numbers: where the drawn
 // curves run and what lies on them, never of what.
-import { type Curved, type Point, type Skeleton, type Vec, ballOfCells, beyond, bones, bracedNet, clippedNet, cornered, hoop, meeting, mirrored, oval, turnedBody } from '../../../render/building.ts';
+import { type Curved, type Point, type Skeleton, type Vec, ballOfCells, beyond, bones, bracedNet, clippedNet, cornered, hoop, meeting, mirroredSurface, oval, turnedBody } from '../../../render/building.ts';
 import { disc, slab } from './Shapes.ts';
 
 
@@ -42,7 +42,7 @@ export function wings( { long = 107, wide = 35, spine = 29, tips = 37, span = 27
 	};
 	// ( between the two arches lies the sky: a long lens of glass )
 	const lens: Curved = { of: 'lens', thick: 0.1, bare: true, lines: [ arch.map( ( [ x, y, z ] ): Vec => [ x, y + 0.2, z ] ), arch.map( ( [ x, y ] ): Vec => [ x, y + 0.7, 0 ] ), arch.map( ( [ x, y, z ] ): Vec => [ x, y + 0.2, - z ] ) ], nets: [ { of: 'glass', net: { as: 'squares', long: 1.9, tall: 1.4 } } ] };
-	return bones( { surfaces: [ half, mirrored( half, 'z' ), lens ], floors: [ slab( 'plaza', oval( [ 0, 0, 0 ], L * 1.3, W * 2.2, 48 ).map( ( [ x, , z ] ): Point => [ x, z ] ), 0.02, 0.2 ) ] } );
+	return bones( { surfaces: [ half, mirroredSurface( half, 'z' ), lens ], floors: [ slab( 'plaza', oval( [ 0, 0, 0 ], L * 1.3, W * 2.2, 48 ).map( ( [ x, , z ] ): Point => [ x, z ] ), 0.02, 0.2 ) ] } );
 
 }
 
@@ -63,7 +63,7 @@ export function eye( { long = 110, wide = 55.5, high = 26, ball = 34, open = 1 }
 	const half = [ ...front, ...legs( 1 ), ...legs( - 1 ) ], shore = ( k: number ): Point[] => Array.from( { length: 48 }, ( _, i ): Point => { const a = i / 48 * 2 * Math.PI, c = Math.cos( a ); return [ ( L + 1 ) * k * Math.sin( a ), ( wide / 2 + 1.2 ) * k * Math.sign( c ) * Math.abs( c ) ** 1.15 ]; } );
 	return bones( {
 		surfaces: [
-			shell, ...half, ...half.map( ( c ) => mirrored( c, 'z' ) ), { of: 'ball', round: true, thick: 0.4, ends: { last: 'level' }, lines: turnedBody( [ [ 0.9, 0 ], [ 0.985, 0.24 ], [ 1, 0.42 ], [ 0.95, 0.74 ], [ 0.79, 1.03 ], [ 0.5, 1.24 ], [ 0.02, 1.34 ] ].map( ( [ r, y ] ): Point => [ r * ball / 2, y * ball / 2 + foot ] ), { n: 24 } ) },
+			shell, ...half, ...half.map( ( c ) => mirroredSurface( c, 'z' ) ), { of: 'ball', round: true, thick: 0.4, ends: { last: 'level' }, lines: turnedBody( [ [ 0.9, 0 ], [ 0.985, 0.24 ], [ 1, 0.42 ], [ 0.95, 0.74 ], [ 0.79, 1.03 ], [ 0.5, 1.24 ], [ 0.02, 1.34 ] ].map( ( [ r, y ] ): Point => [ r * ball / 2, y * ball / 2 + foot ] ), { n: 24 } ) },
 			{ of: 'plinth', round: true, thick: 0.3, lines: cornered( [ [ 1, - 0.3 ], [ 1, foot ], [ 0.97, foot ] ] ).map( ( [ k, y ] ) => shore( k ).map( ( [ x, z ] ): Vec => [ x, y, z ] ) ) },
 		],
 		floors: [ slab( 'floor', shore( 0.985 ), foot - 0.02, 0.3 ), slab( 'pool', [ [ - 95, 120 ], [ 95, 120 ], [ 95, - 62 ], [ - 95, - 62 ] ], 0.05, 0.2 ) ], rails: [ { as: 'rail', of: 'shore', line: Array.from( { length: 31 }, ( _, k ): Vec => { const x = ( k / 15 - 1 ) * 0.7 * L; return [ x, foot, hem( x )[ 2 ] + 1.1 ]; } ), high: 1 } ],

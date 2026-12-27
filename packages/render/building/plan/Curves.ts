@@ -87,7 +87,7 @@ export function outlines( field: ( x: number, z: number ) => number, [ x0, x1, z
 
 const OTHER: Readonly<Record<Rim, Rim>> = { first: 'first', last: 'last', left: 'right', right: 'left' };
 /** The same on the other side of the plane where `x` ( or `z` ) is `at`, its outside outside. */
-export function mirrored( s: Curved, axis: 'x' | 'z' = 'x', at = 0 ): Curved {
+export function mirroredSurface( s: Curved, axis: 'x' | 'z' = 'x', at = 0 ): Curved {
 
 	const e = axis === 'x' ? 0 : 2, over = ( p: Vec ): Vec => { const q: Vec = [ p[ 0 ], p[ 1 ], p[ 2 ] ]; q[ e ] = 2 * at - q[ e ]; return q; }, back = ( p: Point ): Point => [ 1 - p[ 0 ], p[ 1 ] ], turnedRound = ( r?: readonly [ number, number ] ): readonly [ number, number ] | undefined => r && [ 1 - r[ 1 ], 1 - r[ 0 ] ];
 	// ( a curve that closes on itself keeps its first place where it was )

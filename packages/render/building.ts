@@ -69,7 +69,7 @@ export { SPANS, roundPath, spanAlong, spanHall, spanPoints, spanScreen, spanned 
 export { drum, ironLadder, mainOn, ringWalk } from './building/plan/Vessels.ts';
 export { type Dressing, DRESSINGS, dressed } from './building/plan/Windows.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
-export { bow, cornered, hoop, mirrored, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
+export { bow, cornered, hoop, mirroredSurface, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
 export { type Lattice, ballOfCells, beyond, bracedNet, clippedNet, latticeOn, meeting } from './building/plan/Nets.ts';
 export { type Curved, type Parting, type Rim, type Share, type Surface, along as profileAlong, curveThrough, parts, ribsOf, shellOf, surfaceOf, trackOn } from './building/plan/Surfaces.ts';
 export { type CellPane, growBentPane, growCellPane, growFoil } from './building/Cell.ts';

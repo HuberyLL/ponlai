@@ -1,7 +1,7 @@
 // White and flowing buildings under shells: sails cut from one ball, a sheet that rises out of the ground as a wave and
 // goes back into it, a drop of concrete with two holes, a flower of marble. Each is a skeleton with its numbers: where
 // the drawn curves run and what lies on them, never of what.
-import { type Curved, type Point, type Skeleton, type Vec, bones, bow, cornered, mirrored, outlines, overBall, surfaceOf, turnedBody } from '../../../render/building.ts';
+import { type Curved, type Point, type Skeleton, type Vec, bones, bow, cornered, mirroredSurface, outlines, overBall, surfaceOf, turnedBody } from '../../../render/building.ts';
 import { disc, slab, under, upright } from './Shapes.ts';
 
 const less = ( a: Vec, b: Vec ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ], cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
@@ -21,7 +21,7 @@ function sailed( { tip, back, foot: [ fx, fy, fz ], glass }: Sail, level: number
 	// ( from left to right, whichever end the tip is )
 	const [ l, r ] = tip[ 0 ] < back[ 0 ] ? [ tip, back ] : [ back, tip ], a: Vec = [ l[ 0 ], l[ 1 ], 0 ], b: Vec = [ r[ 0 ], r[ 1 ], 0 ], P: Vec = [ fx, fy, fz ], C = ballThrough( P, b, a, RADIUS, [ 0, 0.3, 1 ] ), ridge = Math.sqrt( Math.max( 1, RADIUS * RADIUS - C[ 2 ] * C[ 2 ] ) ), from = Math.atan2( a[ 1 ] - C[ 1 ], a[ 0 ] - C[ 0 ] ), to = Math.atan2( b[ 1 ] - C[ 1 ], b[ 0 ] - C[ 0 ] ), n = 11, top = Array.from( { length: n }, ( _, k ): Vec => { const t = from + ( to - from ) * k / ( n - 1 ); return [ C[ 0 ] + ridge * Math.cos( t ), C[ 1 ] + ridge * Math.sin( t ), 0 ]; } );
 	// ( the ribs begin a little way out from the point they all aim at: the foot is as broad as a man is tall )
-	const start = overBall( C, top.map( () => P ), top, 21 )[ 1 ], half: Curved = { of: 'sail', lines: overBall( C, start, top, 9 ), thick: [ 0.5, 1.1, 1.3, 1.2 ], rims: [ tip[ 0 ] < back[ 0 ] ? 'left' : 'right' ], ribs: [ { of: 'fan', way: 'across', apart: 3.4, row: [ 0.06, 0.97 ], run: [ 0.12, 0.97 ], deep: [ 0.4, 1, 1.05, 0.5 ], wide: [ 0.3, 0.8, 1.3 ], out: [ - 0.5, - 1.05, - 1.25 ] } ], trails: [ { of: 'ridge', line: Array.from( { length: 21 }, ( _, k ): Point => [ k / 20, 1 ] ) } ] }, surfaces: Curved[] = [ half, mirrored( half, 'z' ) ];
+	const start = overBall( C, top.map( () => P ), top, 21 )[ 1 ], half: Curved = { of: 'sail', lines: overBall( C, start, top, 9 ), thick: [ 0.5, 1.1, 1.3, 1.2 ], rims: [ tip[ 0 ] < back[ 0 ] ? 'left' : 'right' ], ribs: [ { of: 'fan', way: 'across', apart: 3.4, row: [ 0.06, 0.97 ], run: [ 0.12, 0.97 ], deep: [ 0.4, 1, 1.05, 0.5 ], wide: [ 0.3, 0.8, 1.3 ], out: [ - 0.5, - 1.05, - 1.25 ] } ], trails: [ { of: 'ridge', line: Array.from( { length: 21 }, ( _, k ): Point => [ k / 20, 1 ] ) } ] }, surfaces: Curved[] = [ half, mirroredSurface( half, 'z' ) ];
 	if ( glass !== undefined ) {
 
 		const s = surfaceOf( half ), edge = tip[ 0 ] < back[ 0 ] ? 0 : 1, way = edge ? - 1 : 1, up = Array.from( { length: 7 }, ( _, k ) => s.at( edge + way * glass / s.long, k / 6, - 1 ) ), over = [ ...up, ...up.slice( 0, - 1 ).reverse().map( ( [ x, y, z ] ): Vec => [ x, y, - z ] ) ], m = over.length - 1, reach = tip[ 0 ] + way * 2, low = over.map( ( [ x, , z ], k ): Vec => { const q = Math.sin( Math.PI * k / m ); return [ x + ( reach - x ) * q * 0.9, level, z * ( 1 + 0.04 * q ) ]; } ), mid = over.map( ( p, k ): Vec => { const q = low[ k ], h = level + Math.min( 5.5, 0.55 * ( p[ 1 ] - level ) ); return [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * 0.34, h, p[ 2 ] ]; } ), lines = [ low, mid, mid, over ];
@@ -36,7 +36,7 @@ function sailed( { tip, back, foot: [ fx, fy, fz ], glass }: Sail, level: number
 function between( a: readonly [ number, number, number ], b: readonly [ number, number, number ], top: Point, level: number, rise = 5 ): Curved[] {
 
 	const P: Vec = [ a[ 0 ] + 1.2, a[ 1 ] + 0.6, a[ 2 ] - 0.8 ], Q: Vec = [ b[ 0 ] - 1.2, b[ 1 ] + 0.6, b[ 2 ] - 0.8 ], T: Vec = [ top[ 0 ], top[ 1 ], 0 ], C = ballThrough( P, Q, T, RADIUS, [ 0, 0.3, 1 ] ), low = bow( P, Q, rise, 9, [ 0, 1, - 0.35 ] ), high = Array.from( { length: 9 }, ( _, k ): Vec => [ T[ 0 ] + ( k - 4 ) * 0.5, T[ 1 ], 0.4 ] ), half: Curved = { of: 'side sail', lines: overBall( C, low, high, 7 ), thick: 0.9, rims: [ 'first' ] }, foot = low.map( ( [ x, , z ] ): Vec => [ x, level, z - 0.4 ] ), glass: Curved = { of: 'mouth', lines: [ foot, low.map( ( [ x, y, z ] ): Vec => [ x, y, z - 0.6 ] ) ], thick: 0.2, bare: true, nets: [ { of: 'mouth', net: { as: 'squares', long: 1.9, tall: 2.6 } } ] };
-	return [ half, mirrored( half, 'z' ), glass, mirrored( glass, 'z' ) ];
+	return [ half, mirroredSurface( half, 'z' ), glass, mirroredSurface( glass, 'z' ) ];
 
 }
 const put = ( c: Curved, by: Vec, k = 1, turn = 0 ): Curved => { const [ s, d ] = [ Math.sin( turn ), Math.cos( turn ) ]; return { ...c, lines: c.lines.map( ( l ) => l.map( ( [ x, y, z ] ): Vec => [ by[ 0 ] + k * ( x * d + z * s ), by[ 1 ] + k * y, by[ 2 ] + k * ( z * d - x * s ) ] ) ) }; };
