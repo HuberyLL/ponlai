@@ -28,9 +28,10 @@ struct Keen {
 	size: f32,        // how large the shape is
 	trail: f32,       // how bright the light is that a blade draws behind it
 	sharp: f32,       // how pointed its scales are: 0 blunt, as on armour, 1 straight to a point
-	more: vec2f,
+	darts: f32,       // 1: each points the way it moves, whichever way the shape's lines go
+	more: f32,
 }
-/** Where a piece belongs: a line and how far along that, how it is turned there, how large it is over the others of its kind, how far on it is on the way that all go; `of`: which metal it is, and from the ninth bit on which copy of the shape. */
+/** Where a piece belongs: a line and how far along that, how it is turned there, how large it is over the others of its kind, how far on it is on the way that all go; `of`: which metal it is, from the ninth bit on which copy of the shape, and in the last eight how much narrower it is than its length says. */
 struct Piece { line_: u32, along: f32, turn: vec2u, size: f32, on: f32, of_: u32, lot: u32 }
 
 /** Now: the second, how many metals there are; the way toward the sun or the moon, and the eye. */
@@ -50,7 +51,7 @@ fn round_( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by ) + cr
 /** Where the shape has the place of a piece at a second, `run` metres farther on than it belongs. */
 fn heldAt( k: Keen, f: Form, p: Piece, run: f32, second: f32 ) -> Lies {
 
-	let copy = p.of_ >> 8;
+	let copy = ( p.of_ >> 8 ) & 0xffff;
 	let since = second - f.begins;
 	// (all lines go round in the same time: the pieces keep their places among one another)
 	let along = p.along + select( 0, k.runs * since / longOf( f, 0, copy, second ), f.round > 0 && k.turns == 0 );

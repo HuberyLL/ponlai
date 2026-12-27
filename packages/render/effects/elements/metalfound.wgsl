@@ -33,6 +33,15 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 	let t = second - f.begins;
 	let runs = select( 0, long * ( 0.35 * sin( t * ( 0.5 + 0.6 * a.x ) + 6.3 * a.y ) ), blade );
 	var l = heldAt( k, f, p, runs, second );
+	let outward = select( l.z, vec3f( 0 ), k.darts > 0 );
+	if ( k.darts > 0 ) {
+
+		// (one behind the other on their way, and not all in one front)
+		let goes = normalize( l.at - heldAt( k, f, p, runs, second - 0.02 ).at + 1e-5 * l.z );
+		let x = normalize( cross( goes, l.y + 0.01 * l.x ) );
+		l = Lies( l.at - goes * ( k.away * 2 * a.y ), x, goes * k.heads, cross( x, goes * k.heads ) );
+
+	}
 	// (what lies side by side is moved alike: a shoal has places where it is loose, and they wander through it)
 	let zone = lumpsAt( l.at * ( 0.24 / max( f.size, 0.1 ) ) + vec3f( 0, 0.05 * t, 0.04 * t ) );
 	// (waves run from where the shape heads to its end)
@@ -69,7 +78,7 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 	let up = ahead * cos( tilt ) + off * sin( tilt );
 	let faces = normalize( off - up * dot( off, up ) );
 	// (told from its root on; it lies about its middle)
-	return Held_( Lies( l.at - up * ( 0.5 * long ), cross( up, faces ), up, faces ), open, high, l.z );
+	return Held_( Lies( l.at - up * ( 0.5 * long ), cross( up, faces ), up, faces ), open, high, outward );
 
 }
 
@@ -88,7 +97,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 
 	// how large it is: of blades few are long
 	var long = 2.2 * k.row * p.size * mix( 0.94, 1.1, a.x );
-	var wide = 0.6 * k.wide * p.size;
+	var wide = 0.6 * k.wide * p.size * f32( p.of_ >> 24 ) / 255;
 	if ( blade ) {
 
 		long = k.blade * mix( 0.5, 1, a.y * a.y );

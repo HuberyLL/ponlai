@@ -47,8 +47,9 @@ export interface Keen {
 	/** how many filings, and how far off the shape they go, metres */
 	filings: number;
 	spreads: number;
-	/** which way the points look: 1 the way the shape's lines go, - 1 back */
+	/** which way the points look: 1 the way the shape's lines go, - 1 back; and 1: each the way it moves, whichever way the lines go, as what bursts does */
 	heads: 1 | - 1;
+	darts: 0 | 1;
 	/** how far the scales stand open, 0 shut to 1, and how much farther where a wave goes by; how many waves are on their way at a time, and how many go by in a second */
 	opens: number;
 	swells: number;
@@ -67,18 +68,18 @@ export interface Keen {
 const GOLD = nightly( [ 1, 0.62, 0.2 ] );
 
 export const metal = element<Keen>( 'metal', {
-	scale: 0.075, row: 0.06, sharp: 1, fills: 1, blades: 50, blade: 0.7, away: 0.2, filings: 9000, spreads: 0.16, heads: 1, opens: 0.12, swells: 0.55, waves: 1.6, pace: 0.7, turns: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
+	scale: 0.075, row: 0.06, sharp: 1, fills: 1, blades: 50, blade: 0.7, away: 0.2, filings: 9000, spreads: 0.16, heads: 1, darts: 0, opens: 0.12, swells: 0.55, waves: 1.6, pace: 0.7, turns: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
 	hot: GOLD, cool: GOLD, reach: 1.1, arrives: 0.55, throws: 2.4, lives: 0.55,
 	sparks: [ { of: sparks( nightly( [ 1, 0.6, 0.2 ], 0.4 ) ), leaves: 'stays', sizes: [ 1.2e-4, 5e-4 ], many: 26, law: - 1, along: 0.7, speed: [ 0.4, 2.2 ], opens: 0.5, lives: 0.5 } ],
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const metalOn: Fits<typeof metal> = {
-	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 4000, spreads: 0.07, turns: 2.6 } } ],
-	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.06, swells: 0.3, varied: 0.35, upTo: 0.8 } } ],
+	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 2500, spreads: 0.07, turns: 2.6 } } ],
+	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.06, swells: 0.3, varied: 0.35, upTo: 0.77 } } ],
 	ring: [ { what: { scale: 0.045, row: 0.036, blades: 40, blade: 0.42, away: 0.1, runs: 1.2 } } ],
-	blade: [ { what: { scale: 0.05, row: 0.07, fills: 1, blades: 0, filings: 3000, spreads: 0.05, opens: 0, swells: 0.2, varied: 0.3 } } ],
-	wave: [ { what: { scale: 0.05, row: 0.05, blades: 60, blade: 0.5 } } ],
+	blade: [ { what: { scale: 0.17, row: 0.15, fills: 1, blades: 0, filings: 2000, spreads: 0.05, opens: 0, swells: 0.1, varied: 0 } } ],
+	wave: [ { what: { scale: 0.05, row: 0.06, fills: 0.6, blades: 70, blade: 0.55, away: 0.25, opens: 1, darts: 1 } } ],
 	phoenix: [
 		{ what: { scale: 0.05, row: 0.06, fills: 1, blades: 60, blade: 0.5, away: 0.05, opens: 0.1, swells: 0.4 } },
 		{ what: { scale: 0.035, row: 0.03, fills: 1, blades: 0, filings: 2000, opens: 0.05, swells: 0.3 } },
@@ -149,10 +150,10 @@ export class Metal implements Drawer {
 				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
 
 					if ( this.count >= MOST ) return this.count - begins;
-					const o = this.count * 8, [ line, along, x, y, z, turn, wide, on ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
-					bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, i | copy << 8, this.count - first ], o );
+					const o = this.count * 8, [ line, along, x, y, z, turn, large, on, fits ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
+					bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, ( i | copy << 8 | Math.round( 255 * fits ) << 24 ) >>> 0, this.count - first ], o );
 					pieces[ o + 1 ] = along;
-					pieces.set( [ wide, on ], o + 4 );
+					pieces.set( [ large, on ], o + 4 );
 					this.count ++;
 
 				}
@@ -166,7 +167,7 @@ export class Metal implements Drawer {
 				( w.reach ?? 1 ) * size, ( w.arrives ?? 0.5 ) * root, ( w.throws ?? 3 ) * root, w.lives * root, w.edge,
 			], i * NUMBERS + 4 );
 			whole.set( [ filings, fine ], i * NUMBERS + 20 );
-			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp ], i * NUMBERS + 22 );
+			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts ], i * NUMBERS + 22 );
 			// (behind them the light that its blades draw)
 			filings = Math.min( filings + fine + laidBlades * TRAIL, FILINGS );
 

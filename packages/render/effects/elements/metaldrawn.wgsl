@@ -8,9 +8,10 @@ struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shin
 @group( 0 ) @binding( 2 ) var<uniform> gold: vec4f;
 
 const ROWS = 5u;
-/** Steel that is polished, and steel as it comes out of the fire and the oil. */
+/** Steel that is polished, and steel as it comes out of the fire and the oil: blue, or where it was less hot, brown. */
 const STEEL = vec3f( 0.53, 0.555, 0.59 );
 const BLUED = vec3f( 0.115, 0.14, 0.2 );
+const BROWNED = vec3f( 0.17, 0.13, 0.125 );
 /** How wide the light on an edge is, over the width of the piece. */
 const LINE = 0.018;
 /** How steep the broad planes fall from the ridge, and the ground ones to the edge: scales and blades. */
@@ -116,7 +117,7 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let dark = smoothstep( 0.5, 0.75, fract( p.lot * 13.7 ) );
 	let rim = p.wide * ( 0.46 + 0.1 * grain( v * p.long / ( 0.22 * p.wide ) + 40, own + 3 ) );
 	let temper = select( dark, max( 0.45, dark ) * smoothstep( rim - 0.09 * p.wide, rim + 0.09 * p.wide, edge ), blade );
-	let colour = mix( STEEL, BLUED, temper * ( 1 - ground_ ) );
+	let colour = mix( STEEL, mix( BROWNED, BLUED, smoothstep( 0.2, 0.5, fract( p.lot * 29.3 ) ) ), temper * ( 1 - ground_ ) );
 	// where the next one lies over it, or under it, little light comes in
 	let hides = mix( 1.0, mix( 0.1, 1.0, smoothstep( 0.1, 0.55, v ) ), p.shut );
 	let sides_ = select( mix( 1.0, 0.35, p.shut ), 1.0, side > 0 );
