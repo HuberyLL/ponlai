@@ -121,6 +121,7 @@ const all = [
 	...byFiles( 'camera', 'camera' ),
 	...byFiles( 'state', 'state' ),
 	...byFiles( 'game/tools/items', 'items' ),
+	...byFiles( 'game/tools/people', 'create' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
 

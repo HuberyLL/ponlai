@@ -1,0 +1,1086 @@
+{
+	"woman": {
+		"plain": {
+			"kind": "buzz",
+			"long": [ 0.009, 0.007, 0.006 ]
+		},
+		"hair": {
+			"half": {
+				"kind": "half",
+				"part": -0.304,
+				"long": [ 0.463, 0.463, 0.463 ],
+				"ahead": 0.423,
+				"ties": [
+					{
+						"of": "upper",
+						"at": [ 0, 0.011, -1 ],
+						"as": "tail",
+						"long": 0.449,
+						"full": 0.799
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ 1, 3 ],
+							[ -1, 4 ]
+						]
+					],
+					[
+						"flowers",
+						[ -0.92, 0.36, -0.05 ],
+						3,
+						2.1
+					]
+				]
+			},
+			"hightail": {
+				"kind": "hightail",
+				"ties": [
+					{
+						"at": [ 0, 0.514, -0.78 ],
+						"as": "tail",
+						"long": 0.433,
+						"full": 0.591,
+						"girth": 0.834
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ 1, 1 ],
+							[ -1, 1 ]
+						]
+					]
+				]
+			},
+			"lowtail": {
+				"kind": "lowtail",
+				"part": 0.789,
+				"ties": [
+					{
+						"at": [ 0, -0.196, -1 ],
+						"as": "tail",
+						"long": 0.433,
+						"girth": 0.811,
+						"full": 0.947
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ 1, 3 ],
+							[ -1, 4 ]
+						]
+					]
+				]
+			},
+			"twinplaits": {
+				"kind": "twinplaits",
+				"part": -0.039,
+				"ties": [
+					{
+						"side": 1,
+						"at": [ 0.641, -0.362, -0.55 ],
+						"out": [ 1, 0, 0 ],
+						"as": "plait",
+						"long": 0.397,
+						"fwd": 1,
+						"size": 1.1,
+						"girth": 0.64
+					},
+					{
+						"side": -1,
+						"at": [ -0.641, -0.362, -0.55 ],
+						"out": [ -1, 0, 0 ],
+						"as": "plait",
+						"long": 0.397,
+						"fwd": 1,
+						"size": 1.1,
+						"girth": 0.64
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ 1, 3 ],
+							[ -1, 4 ]
+						]
+					]
+				]
+			},
+			"oneplait": {
+				"kind": "oneplait",
+				"ties": [
+					{
+						"at": [ 0, -0.282, -0.95 ],
+						"as": "plait",
+						"long": 0.484,
+						"girth": 0.86,
+						"full": 0.725,
+						"size": 1.155
+					}
+				],
+				"wear": [
+					[ "band", 7.7 ]
+				]
+			},
+			"shoulderplait": {
+				"kind": "shoulderplait",
+				"part": -0.391,
+				"ties": [
+					{
+						"at": [ 0.5, -0.493, -0.74 ],
+						"as": "plait",
+						"long": 0.426,
+						"fwd": 1,
+						"girth": 0.84,
+						"full": 1.028,
+						"size": 1.287
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ 1, 3 ],
+							[ -1, 4 ]
+						]
+					]
+				]
+			},
+			"rings": {
+				"kind": "rings",
+				"part": 0.0,
+				"long": [ 0.44, 0.44, 0.44 ],
+				"ahead": 0.451,
+				"ties": [
+					{
+						"side": 1,
+						"at": [ 0.451, 0.8, -0.326 ],
+						"out": [ 1, 0, 0 ],
+						"of": "upper",
+						"as": "loops",
+						"size": 1.003,
+						"tall": 1.26,
+						"lean": 0.251,
+						"girth": 0.6
+					},
+					{
+						"side": -1,
+						"at": [ -0.451, 0.8, -0.326 ],
+						"out": [ -1, 0, 0 ],
+						"of": "upper",
+						"as": "loops",
+						"size": 1.003,
+						"tall": 1.26,
+						"lean": 0.251,
+						"girth": 0.6
+					}
+				],
+				"wear": [
+					[
+						"flowers",
+						[ 0.46, 0.78, 0.3 ],
+						1,
+						1.8
+					],
+					[
+						"flowers",
+						[ -0.46, 0.78, 0.3 ],
+						1,
+						1.8
+					],
+					[
+						"wisps",
+						[
+							[ 1, 1 ],
+							[ -1, 1 ]
+						]
+					]
+				]
+			},
+			"twobuns": {
+				"kind": "twobuns",
+				"part": -0.079,
+				"ties": [
+					{
+						"side": 1,
+						"at": [ 0.673, 0.536, -0.28 ],
+						"out": [ 1, 0, 0 ],
+						"as": "knot",
+						"size": 1.027,
+						"girth": 0.62
+					},
+					{
+						"side": -1,
+						"at": [ -0.673, 0.536, -0.28 ],
+						"out": [ -1, 0, 0 ],
+						"as": "knot",
+						"size": 1.027,
+						"girth": 0.62
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ 1, 1 ],
+							[ -1, 3 ]
+						]
+					]
+				]
+			},
+			"lowknot": {
+				"kind": "lowknot",
+				"part": -0.578,
+				"ties": [
+					{
+						"at": [ 0, -0.131, -1 ],
+						"as": "knot",
+						"size": 1.32,
+						"girth": 0.86,
+						"full": 0.949,
+						"pin": -1
+					}
+				],
+				"wear": []
+			},
+			"bob": {
+				"kind": "bob",
+				"part": -1.338,
+				"long": [ 0.3, 0.28, 0.26 ],
+				"cut": -8.931,
+				"ahead": 0.9
+			},
+			"fringed": {
+				"kind": "fringed",
+				"part": 0.0,
+				"long": [ 0.392, 0.392, 0.392 ],
+				"fringe": 5.606,
+				"ahead": 0.582,
+				"thick": 1.137
+			},
+			"crownknot": {
+				"kind": "crownknot",
+				"part": 0.528,
+				"long": [ 0.449, 0.449, 0.449 ],
+				"ahead": 0.336,
+				"ties": [
+					{
+						"of": "upper",
+						"at": [ 0, 0.916, -0.45 ],
+						"as": "loops",
+						"size": 1.237,
+						"girth": 0.62,
+						"count": 2,
+						"tall": 1.15,
+						"lean": 0.55,
+						"pin": 1
+					}
+				],
+				"wear": [
+					[
+						"wisps",
+						[
+							[ -1, 3 ],
+							[ 1, 3 ]
+						]
+					]
+				]
+			},
+			"loose": {
+				"kind": "loose",
+				"part": 0.313,
+				"long": [ 0.414, 0.414, 0.414 ],
+				"ahead": 0.74,
+				"full": 0.873,
+				"wear": [
+					[
+						"temple",
+						[ 1, 1, -1 ],
+						"shell",
+						0.26
+					]
+				]
+			},
+			"rowslocs": {
+				"kind": "rowslocs",
+				"rows": 17,
+				"locs": 92,
+				"plaitlong": 0.351,
+				"wear": [
+					[ "band", 7.6 ]
+				]
+			}
+		},
+		"wear": {
+			"indigo": {
+				"hips": {
+					"long_": 0.441,
+					"at": 0.531,
+					"dye": "indigo",
+					"pattern": "border",
+					"second": "hemp",
+					"slit": 0.194
+				},
+				"sash": {
+					"high": 0.06,
+					"dye": "hemp",
+					"pattern": "meander",
+					"second": "indigo",
+					"at": 0.631,
+					"tails": [ 0.268, 0.235 ]
+				},
+				"chest": {
+					"dye": "indigo",
+					"pattern": "plain",
+					"second": "hemp"
+				},
+				"ears": [],
+				"arms": []
+			},
+			"ochre": {
+				"hips": {
+					"long_": 0.572,
+					"at": 0.485,
+					"dye": "ochre",
+					"pattern": "border",
+					"second": "walnut",
+					"slit": 0.102
+				},
+				"sash": {
+					"high": 0.055,
+					"dye": "walnut",
+					"pattern": "waves",
+					"second": "hemp",
+					"at": 0.585,
+					"tails": [ 0.258, 0.214 ]
+				},
+				"chest": {
+					"dye": "ochre",
+					"pattern": "border",
+					"second": "walnut"
+				},
+				"ears": [ 1, -1 ],
+				"arms": [],
+				"neck": {
+					"what": "huang",
+					"drop": 0.09
+				}
+			},
+			"madder": {
+				"hips": {
+					"long_": 0.509,
+					"at": 0.849,
+					"dye": "madder",
+					"pattern": "border",
+					"second": "hemp",
+					"slit": 0.069
+				},
+				"sash": {
+					"high": 0.046,
+					"dye": "hemp",
+					"pattern": "stripes",
+					"second": "smoke",
+					"at": 0.949,
+					"tails": [ 0.343, 0.195 ]
+				},
+				"chest": {
+					"dye": "madder",
+					"pattern": "plain",
+					"second": "hemp"
+				},
+				"ears": [],
+				"arms": [
+					{
+						"g0": 0.232,
+						"sg": 1,
+						"stone": true
+					}
+				],
+				"neck": {
+					"what": "shells",
+					"drop": 0.09
+				}
+			},
+			"moss": {
+				"hips": {
+					"long_": 0.614,
+					"at": 0.697,
+					"dye": "moss",
+					"pattern": "lozenge",
+					"second": "hemp",
+					"slit": 0.081
+				},
+				"sash": {
+					"high": 0.065,
+					"dye": "ochre",
+					"pattern": "lozenge",
+					"second": "smoke",
+					"at": 0.7969999999999999,
+					"tails": [ 0.326, 0.242 ]
+				},
+				"chest": {
+					"dye": "hemp",
+					"pattern": "plain",
+					"second": "moss"
+				},
+				"ears": [ 1, -1 ],
+				"arms": [],
+				"neck": {
+					"what": "beads",
+					"drop": 0.09
+				}
+			},
+			"sky": {
+				"hips": {
+					"long_": 0.381,
+					"at": 5.607185307179586,
+					"dye": "sky",
+					"pattern": "lozenge",
+					"second": "indigo",
+					"slit": 0.175
+				},
+				"sash": {
+					"high": 0.066,
+					"dye": "hemp",
+					"pattern": "meander",
+					"second": "indigo",
+					"at": 5.707185307179586,
+					"tails": [ 0.331, 0.278 ]
+				},
+				"chest": {
+					"dye": "sky",
+					"pattern": "plain",
+					"second": "indigo"
+				},
+				"ears": [],
+				"arms": [
+					{
+						"g0": 0.232,
+						"sg": 1,
+						"stone": true
+					}
+				],
+				"neck": {
+					"what": "huang",
+					"drop": 0.09
+				}
+			}
+		}
+	},
+	"man": {
+		"plain": {
+			"kind": "buzz",
+			"long": [ 0.009, 0.007, 0.006 ]
+		},
+		"hair": {
+			"swept": {
+				"kind": "swept",
+				"part": 1.566,
+				"comb": "back",
+				"long": [ 0.357, 0.357, 0.339 ],
+				"ahead": 0.409,
+				"wear": []
+			},
+			"topknot": {
+				"kind": "topknot",
+				"ties": [
+					{
+						"at": [ 0, 0.824, -0.56 ],
+						"as": "knot",
+						"size": 0.995,
+						"full": 0.478,
+						"girth": 0.8,
+						"pin": 1
+					}
+				]
+			},
+			"halfknot": {
+				"kind": "halfknot",
+				"comb": "back",
+				"long": [ 0.372, 0.372, 0.372 ],
+				"ahead": 0.353,
+				"ties": [
+					{
+						"of": "upper",
+						"at": [ 0, 0.832, -0.6 ],
+						"as": "knot",
+						"size": 0.968,
+						"full": 0.448,
+						"girth": 0.6
+					}
+				]
+			},
+			"crop": {
+				"kind": "crop",
+				"comb": "grown",
+				"long": [ 0.032, 0.011, 0.01 ],
+				"stand": 0.408,
+				"fade": [ 6.463, 10.2 ],
+				"taper": [ 2.6, 12.2 ]
+			},
+			"foretop": {
+				"kind": "foretop",
+				"comb": "fore",
+				"long": [ 0.049, 0.011, 0.01 ],
+				"stand": 0.347,
+				"fade": [ 6.6, 10.0 ],
+				"taper": [ 2.6, 12.2 ]
+			},
+			"buzz": {
+				"kind": "buzz",
+				"long": [ 0.011, 0.0083, 0.0077 ]
+			},
+			"undertail": {
+				"kind": "undertail",
+				"comb": "back",
+				"long": [ 0.003, 0.003, 0.003 ],
+				"ties": [
+					{
+						"of": "crown",
+						"at": [ 0, 0.865, -0.6 ],
+						"as": "tail",
+						"long": 0.325,
+						"size": 0.85,
+						"full": 0.42,
+						"girth": 0.54,
+						"spread": 0
+					}
+				]
+			},
+			"shortback": {
+				"kind": "shortback",
+				"part": -2.239,
+				"comb": "back",
+				"long": [ 0.108, 0.046, 0.04 ],
+				"stand": 0.158,
+				"fade": [ 5.6, 9.0 ]
+			},
+			"mantail": {
+				"kind": "mantail",
+				"ties": [
+					{
+						"at": [ 0, -0.194, -1 ],
+						"as": "tail",
+						"long": 0.209,
+						"full": 0.549,
+						"girth": 0.674
+					}
+				],
+				"wear": []
+			},
+			"manbraid": {
+				"kind": "manbraid",
+				"ties": [
+					{
+						"at": [ 0, 0.064, -0.97 ],
+						"as": "plait",
+						"long": 0.361,
+						"full": 0.504,
+						"girth": 0.78,
+						"size": 0.905
+					}
+				],
+				"wear": []
+			},
+			"rowstail": {
+				"kind": "rowstail",
+				"rows": 13,
+				"locs": 61,
+				"plaitlong": 0.221
+			},
+			"locs": {
+				"kind": "locs",
+				"part": 0.293,
+				"locs": 134,
+				"plaitlong": 0.382,
+				"ahead": 0.407
+			}
+		},
+		"wear": {
+			"indigo": {
+				"hips": {
+					"long_": 0.435,
+					"at": 0.782,
+					"dye": "indigo",
+					"pattern": "plain",
+					"second": "hemp",
+					"slit": 0.073
+				},
+				"sash": {
+					"high": 0.046,
+					"dye": "hemp",
+					"pattern": "meander",
+					"second": "indigo",
+					"at": 0.882,
+					"tails": [ 0.23, 0.183 ]
+				},
+				"ears": [],
+				"arms": []
+			},
+			"ochre": {
+				"hips": {
+					"long_": 0.311,
+					"at": 0.826,
+					"dye": "ochre",
+					"pattern": "plain",
+					"second": "walnut",
+					"slit": 0.136
+				},
+				"sash": {
+					"high": 0.061,
+					"dye": "walnut",
+					"pattern": "lozenge",
+					"second": "hemp",
+					"at": 0.9259999999999999,
+					"tails": [ 0.23, 0.221 ]
+				},
+				"ears": [ 1, -1 ],
+				"arms": [],
+				"neck": {
+					"what": "huang",
+					"drop": 0.09
+				}
+			},
+			"madder": {
+				"hips": {
+					"long_": 0.355,
+					"at": 0.421,
+					"dye": "madder",
+					"pattern": "lozenge",
+					"second": "hemp",
+					"slit": 0.168
+				},
+				"sash": {
+					"high": 0.047,
+					"dye": "hemp",
+					"pattern": "waves",
+					"second": "smoke",
+					"at": 0.521,
+					"tails": [ 0.258, 0.289 ]
+				},
+				"ears": [],
+				"arms": [
+					{
+						"g0": 0.232,
+						"sg": 1,
+						"stone": true
+					}
+				],
+				"neck": {
+					"what": "shells",
+					"drop": 0.09
+				}
+			},
+			"moss": {
+				"hips": {
+					"long_": 0.35,
+					"at": 5.835185307179586,
+					"dye": "moss",
+					"pattern": "stripes",
+					"second": "hemp",
+					"slit": 0.123
+				},
+				"sash": {
+					"high": 0.048,
+					"dye": "ochre",
+					"pattern": "lozenge",
+					"second": "smoke",
+					"at": 5.935185307179586,
+					"tails": [ 0.304, 0.191 ]
+				},
+				"ears": [ 1, -1 ],
+				"arms": [],
+				"neck": {
+					"what": "beads",
+					"drop": 0.09
+				}
+			},
+			"sky": {
+				"hips": {
+					"long_": 0.312,
+					"at": 5.481185307179587,
+					"dye": "sky",
+					"pattern": "lozenge",
+					"second": "indigo",
+					"slit": 0.072
+				},
+				"sash": {
+					"high": 0.069,
+					"dye": "hemp",
+					"pattern": "meander",
+					"second": "indigo",
+					"at": 5.581185307179586,
+					"tails": [ 0.209, 0.272 ]
+				},
+				"ears": [],
+				"arms": [
+					{
+						"g0": 0.232,
+						"sg": 1,
+						"stone": true
+					}
+				],
+				"neck": {
+					"what": "huang",
+					"drop": 0.09
+				}
+			}
+		},
+		"beard": {
+			"shade": {
+				"kind": "shade",
+				"lip": 0.7518400000000001,
+				"chin": 0.7518400000000001,
+				"jaw": 0.4699,
+				"cheek": 0.131572,
+				"neck": 0.28193999999999997,
+				"long": 0.0025
+			},
+			"lip": {
+				"kind": "lip",
+				"lip": 0.7534,
+				"chin": 0.12,
+				"long": [ 0.0094, 0.002, 0.002 ]
+			},
+			"goat": {
+				"kind": "goat",
+				"lip": 0.7179949999999999,
+				"chin": 0.8447,
+				"jaw": 0.05,
+				"long": [ 0.0077, 0.0278, 0.004 ]
+			},
+			"short": {
+				"kind": "short",
+				"lip": 0.7663500000000001,
+				"chin": 0.8515,
+				"jaw": 0.553475,
+				"cheek": 0.13624,
+				"neck": 0.3,
+				"long": [ 0.0062, 0.0102, 0.0093 ]
+			},
+			"full": {
+				"kind": "full",
+				"lip": 0.7388,
+				"chin": 0.7388,
+				"jaw": 0.5541,
+				"cheek": 0.162536,
+				"neck": 0.4,
+				"long": [ 0.0142, 0.0529, 0.0293 ]
+			},
+			"long": {
+				"kind": "long",
+				"lip": 0.7479899999999999,
+				"chin": 0.8311,
+				"jaw": 0.26595199999999997,
+				"cheek": 0.041555,
+				"neck": 0.3,
+				"long": [ 0.0334, 0.1454, 0.0577 ]
+			}
+		}
+	},
+	"ink": {
+		"shoulder": [
+			{
+				"on": "cap",
+				"side": 1,
+				"at": 0.0,
+				"rows": [
+					[ "gap", 2.0 ],
+					[ "line", 0.18 ],
+					[ "gap", 0.12 ],
+					[ "scale", 1.75 ],
+					[ "gap", -0.1 ],
+					[ "scaleb", 1.75 ],
+					[ "gap", -0.1 ],
+					[ "scale", 1.75 ],
+					[ "gap", -0.1 ],
+					[ "scaleb", 1.75 ],
+					[ "gap", -0.1 ],
+					[ "scale", 1.75 ],
+					[ "gap", -0.1 ]
+				]
+			}
+		],
+		"shoulderCloud": [
+			{
+				"on": "cap",
+				"side": -1,
+				"at": 0.0,
+				"rows": [
+					[ "gap", 1.6 ],
+					[ "dots", 0.5 ],
+					[ "gap", 0.25 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.3 ],
+					[ "cloud", 2.2 ],
+					[ "gap", 0.3 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.2 ],
+					[ "water", 2.6 ],
+					[ "gap", 0.2 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.15 ],
+					[ "teeth2", 1.2 ]
+				]
+			},
+			{
+				"on": "arm",
+				"side": -1,
+				"at": 47.36,
+				"rows": [
+					[ "line", 0.2 ],
+					[ "gap", 0.34 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.34 ],
+					[ "line", 0.2 ]
+				]
+			}
+		],
+		"arms": [
+			{
+				"on": "arm",
+				"side": 1,
+				"at": 49.53,
+				"rows": [
+					[ "line", 0.22 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.14 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.18 ],
+					[ "spiral", 1.9 ],
+					[ "gap", 0.18 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.14 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.22 ]
+				]
+			},
+			{
+				"on": "arm",
+				"side": -1,
+				"at": 49.53,
+				"rows": [
+					[ "line", 0.22 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.14 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.18 ],
+					[ "spiral", 1.9 ],
+					[ "gap", 0.18 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.14 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.22 ]
+				]
+			}
+		],
+		"sleeve": [
+			{
+				"on": "cap",
+				"side": 1,
+				"at": 0.0,
+				"rows": [
+					[ "gap", 1.6 ],
+					[ "dots", 0.5 ],
+					[ "gap", 0.25 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.3 ],
+					[ "cloud", 2.2 ],
+					[ "gap", 0.3 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.2 ],
+					[ "water", 2.6 ],
+					[ "gap", 0.2 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.15 ],
+					[ "teeth2", 1.2 ]
+				]
+			},
+			{
+				"on": "arm",
+				"side": 1,
+				"at": 50.32,
+				"rows": [
+					[ "line", 0.22 ],
+					[ "gap", 0.16 ],
+					[ "water", 2.6 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.22 ]
+				]
+			},
+			{
+				"on": "fore",
+				"side": 1,
+				"at": 35.18,
+				"rows": [
+					[ "teeth", 1.15 ],
+					[ "gap", 0.14 ],
+					[ "line", 0.16 ],
+					[ "gap", 0.16 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.16 ],
+					[ "gap", 0.14 ],
+					[ "teeth2", 1.15 ]
+				],
+				"round": 26.0
+			}
+		],
+		"forearms": [
+			{
+				"on": "fore",
+				"side": 1,
+				"at": 35.32,
+				"rows": [
+					[ "line", 0.22 ],
+					[ "gap", 0.16 ],
+					[ "water", 2.6 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.22 ]
+				],
+				"round": 26.0
+			},
+			{
+				"on": "fore",
+				"side": -1,
+				"at": 36.36,
+				"rows": [
+					[ "line", 0.2 ],
+					[ "gap", 0.34 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.34 ],
+					[ "line", 0.2 ]
+				],
+				"round": 26.0
+			}
+		],
+		"calves": [
+			{
+				"on": "calf",
+				"side": 1,
+				"at": 32.44,
+				"rows": [
+					[ "line", 0.22 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "lozenge", 1.8 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.22 ]
+				],
+				"round": 35.0
+			},
+			{
+				"on": "calf",
+				"side": -1,
+				"at": 33.36,
+				"rows": [
+					[ "line", 0.2 ],
+					[ "gap", 0.34 ],
+					[ "line", 0.2 ],
+					[ "gap", 0.34 ],
+					[ "line", 0.2 ]
+				],
+				"round": 35.0
+			}
+		],
+		"legs": [
+			{
+				"on": "calf",
+				"side": 1,
+				"at": 32.18,
+				"rows": [
+					[ "teeth", 1.15 ],
+					[ "gap", 0.14 ],
+					[ "line", 0.16 ],
+					[ "gap", 0.16 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.16 ],
+					[ "gap", 0.14 ],
+					[ "teeth2", 1.15 ]
+				],
+				"round": 35.0
+			},
+			{
+				"on": "calf",
+				"side": -1,
+				"at": 32.18,
+				"rows": [
+					[ "teeth", 1.15 ],
+					[ "gap", 0.14 ],
+					[ "line", 0.16 ],
+					[ "gap", 0.16 ],
+					[ "dots", 0.42 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.16 ],
+					[ "gap", 0.14 ],
+					[ "teeth2", 1.15 ]
+				],
+				"round": 35.0
+			},
+			{
+				"on": "fore",
+				"side": 1,
+				"at": 35.44,
+				"rows": [
+					[ "line", 0.22 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "lozenge", 1.8 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.12 ],
+					[ "gap", 0.16 ],
+					[ "line", 0.22 ]
+				],
+				"round": 26.0
+			}
+		]
+	},
+	"lips": {
+		"rose": [ 0.42, 0.115, 0.12 ],
+		"cinnabar": [ 0.4, 0.055, 0.035 ],
+		"coral": [ 0.5, 0.15, 0.085 ],
+		"plum": [ 0.2, 0.042, 0.058 ],
+		"tea": [ 0.29, 0.125, 0.08 ]
+	},
+	"eyes": {
+		"ink": [ 0.014, 0.009, 0.0065, 0.03, 0.017, 0.0095 ],
+		"brown": [ 0.027, 0.0148, 0.0084, 0.062, 0.0318, 0.0148 ],
+		"amber": [ 0.06, 0.03, 0.011, 0.165, 0.085, 0.025 ],
+		"jade": [ 0.02, 0.034, 0.022, 0.075, 0.115, 0.07 ],
+		"mist": [ 0.024, 0.034, 0.048, 0.085, 0.115, 0.145 ],
+		"smoke": [ 0.026, 0.025, 0.026, 0.09, 0.085, 0.082 ]
+	},
+	"hues": {
+		"black": [ 0.985, 0.15, 0.965, 0.27 ],
+		"umber": [ 0.95, 0.2, 0.9, 0.28 ],
+		"chestnut": [ 0.86, 0.45, 0.8, 0.28 ],
+		"brown": [ 0.76, 0.35, 0.68, 0.28 ],
+		"russet": [ 0.7, 0.8, 0.62, 0.28 ],
+		"flax": [ 0.42, 0.3, 0.34, 0.29 ],
+		"silver": [ 0.09, 0.1, 0.07, 0.3 ]
+	}
+}
