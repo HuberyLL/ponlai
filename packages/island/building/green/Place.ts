@@ -1,6 +1,6 @@
 // A place where plants live on what was built: its skeletons, each with the name of a list of materials, the plantings
 // on them, and what no skeleton has a word for: bows of bamboo and ribs of a steel tree, roots and stems, still water.
-import { Aging, type SoilBed, type Corner, type Decay, type PlantPut, type Skeleton, type SteadFace, type Strand, type Vec, moved, together } from '../../../render/building.ts';
+import { Aging, type SoilBed, type Corner, type Decay, type PlantPut, type Skeleton, type SteadFace, type CreptStrand, type Vec, moved, together } from '../../../render/building.ts';
 import { type Green, type Greenery, greenOn } from './Planting.ts';
 import type { Climate } from './Plants.ts';
 
@@ -19,7 +19,7 @@ export interface Eye { row: number; place: number; high: number; wide: number }
 export const inEye = ( e: Eye, i: number, k: number, places: number, closed: boolean ): number => { let d = k - e.place; if ( closed ) d -= places * Math.round( d / places ); return 1 - Math.hypot( ( i - e.row ) / e.high, d / e.wide ); };
 /** A skin with round openings, and the panes that close them. */
 export const eyed = ( of: string, thick: number, net: Vec[][], eyes: readonly Eye[], glass = false ): Spread => { const n = net[ 0 ].length - 1; return { of, thick, net, eyes, but: ( i, k ) => glass !== eyes.some( ( e ) => inEye( e, i + 0.5, k + 0.5, n, true ) > 0 ) }; };
-export interface GreenPlace { parts: GreenPart[]; green?: PartGreen[]; strands?: Strand[]; skins?: Spread[]; waters?: Water[]; nets?: Netted[]; /** what was planted there one by one, with its name */ set?: PlantPut[]; seed?: number; /** where in the world it stands ( Plants.ts ) */ climate?: Climate }
+export interface GreenPlace { parts: GreenPart[]; green?: PartGreen[]; strands?: CreptStrand[]; skins?: Spread[]; waters?: Water[]; nets?: Netted[]; /** what was planted there one by one, with its name */ set?: PlantPut[]; seed?: number; /** where in the world it stands ( Plants.ts ) */ climate?: Climate }
 
 /** The lots a part of a place draws, so that its ruin and what grows on it know the same stones to have gone. */
 export const agedBy = ( { seed = 1 }: Pick<GreenPlace, 'seed'>, k: number ): number => seed + 101 * k;
@@ -54,7 +54,7 @@ export function placeMoved( { parts, green, strands, skins, waters, nets, set, s
 
 const at = ( a: Readonly<Vec>, b: Readonly<Vec>, t: number ): Vec => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ];
 /** A member through some places, round and as thick as said at its two ends. */
-export function strand( of: string, line: readonly Vec[], radius: number | readonly [ number, number ], out: Vec = [ 0, 1, 0 ] ): Strand { const [ a, b ] = typeof radius === 'number' ? [ radius, radius ] : radius, n = line.length - 1; return { of, line: line.map( ( p ): Vec => [ ...p ] ), out: line.map( () => out ), radius: line.map( ( _, i ) => a + ( b - a ) * i / n ) }; }
+export function strand( of: string, line: readonly Vec[], radius: number | readonly [ number, number ], out: Vec = [ 0, 1, 0 ] ): CreptStrand { const [ a, b ] = typeof radius === 'number' ? [ radius, radius ] : radius, n = line.length - 1; return { of, line: line.map( ( p ): Vec => [ ...p ] ), out: line.map( () => out ), radius: line.map( ( _, i ) => a + ( b - a ) * i / n ) }; }
 /** The places along a curve told by a few of its own ( Catmull and Rom's ), so many between every two. */
 export function curved( through: readonly Vec[], n = 8, closed = false ): Vec[] {
 

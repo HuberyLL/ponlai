@@ -8,7 +8,7 @@
 // is one steep hillside: what sows itself takes the ledges and the open heads of walls, ivy comes up from the ground,
 // and a fig that began in a crack lets its roots down over everything. Between the two the beds are still there and
 // nobody weeds them any more.
-import { type SoilBed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type Strand, type Vec, type Aging, boundsOf, clinging, crept, facesOfWalls, insetBy, livesIn, lotAt, nearest, planted, rooted, steadsOf, within, clad } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type CreptStrand, type Vec, type Aging, boundsOf, clingingTo, creptOver, facesOfWalls, insetBy, livesIn, lotAt, nearestSteads, plantedOn, rootedOver, steadsOf, within, cladInLeaves } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { CHARACTERS, type Climate, character } from './Plants.ts';
 
@@ -49,7 +49,7 @@ export interface Green {
 	drift?: number;
 	layers?: Planting[ 'layers' ];
 }
-export interface Greenery { plants: PlantPut[]; beds: SoilBed[]; wires: Wires[]; strands: Strand[]; steads: Stead[] }
+export interface Greenery { plants: PlantPut[]; beds: SoilBed[]; wires: Wires[]; strands: CreptStrand[]; steads: Stead[] }
 
 const flat = ( a: Readonly<Vec>, b: Readonly<Vec> ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) || 1e-6; return { l, x: ( b[ 0 ] - a[ 0 ] ) / l, z: ( b[ 2 ] - a[ 2 ] ) / l }; };
 /** An oblong from above along a line: from so far along it to so far, from so far beside it to so far ( to its left as one looks along it from above, z toward oneself: more than 0 ). */
@@ -148,7 +148,7 @@ export function greenOn( house: Skeleton, green: Green, aging?: Aging, beside: r
 
 	const { much, wild, seed = 1, climate, beds: own = [], more = [], step = 0.35, kinds, climbs, base = 0 } = green, made = wild < 0.7 ? gardened( house, { ...green, much: much * ( 1 - 0.5 * wild ) } ) : { beds: [], wires: [] }, beds = [ ...own, ...made.beds ], wires = made.wires;
 	const lives = CHARACTERS.filter( ( c ) => livesIn( c, climate ) ), known = kinds ? lives.filter( ( c ) => c.grows === 'climbs' || kinds.split( ' ' ).some( ( k ) => c.of === k || c.kinds?.split( ' ' ).includes( k ) ) ) : lives, liked = green.likes ? known.map( ( c ) => ( { ...c, share: ( c.share ?? 1 ) * ( green.likes![ c.of ] ?? 1 ) } ) ) : known;
-	const found = steadsOf( house, { step, aging, beds, more: [ ...more, ...wires.map( ( w ) => w.face ) ], base, around: green.around, earth: green.earth, noon: green.noon, beside, only: green.only, bare: green.bare, unswept: wild, earthy: { turf: 0.3, garden: 0.5 } } ), { all } = found, strands: Strand[] = [];
+	const found = steadsOf( house, { step, aging, beds, more: [ ...more, ...wires.map( ( w ) => w.face ) ], base, around: green.around, earth: green.earth, noon: green.noon, beside, only: green.only, bare: green.bare, unswept: wild, earthy: { turf: 0.3, garden: 0.5 } } ), { all } = found, strands: CreptStrand[] = [];
 	const gaps = wild < 0.5 ? gapsOf( house ) : [], kept = gaps.length ? ( at: Readonly<Vec>, high: number ): boolean => gaps.some( ( g ) => { const dx = at[ 0 ] - g.at[ 0 ], dz = at[ 2 ] - g.at[ 2 ], u = Math.abs( dx * g.x + dz * g.z ), v = dx * g.out[ 0 ] + dz * g.out[ 2 ]; return v > - 0.1 && v < 1.1 && u < g.half * ( 1 - wild ) && at[ 1 ] < g.head - 0.1 && at[ 1 ] + high > g.foot + 0.5 * ( g.head - g.foot ); } ) : undefined;
 
 	// ---- what sits on the building and lets its roots down
@@ -158,8 +158,8 @@ export function greenOn( house: Skeleton, green: Green, aging?: Aging, beside: r
 	for ( const { at, size, roots, of, most = 0.15 * size } of sits ) {
 
 		// ( they go out to every side and come down where each meets the ground, most of them not far off )
-		const from = nearest( all, at, 4, ( s ) => s.on !== 'ground' ), ends = Array.from( { length: roots }, ( _, k ) => { const a = 2 * Math.PI * ( k + 0.8 * lotAt( at, 70 + k ) ) / roots, r = size * ( 0.35 + 1.9 * lotAt( at, 120 + k ) ** 1.4 ); return nearest( all, [ at[ 0 ] + r * Math.cos( a ) * 1.3, base, at[ 2 ] + r * Math.sin( a ) ], 1, ( s ) => s.on === 'ground' && s.sky > 0.05 )[ 0 ]; } ).filter( ( e, k, are ) => e !== undefined && are.indexOf( e ) === k );
-		strands.push( ...rooted( all, { of: 'root', roots: from, ends, count: roots, far: 60, rises: - 0.35, wanders: 0.75, joins: roots > 16 ? 0.12 : 0.32, apart: 0.1, tip: Math.min( 0.018 * size + 0.02, 0.45 * most ), swells: 0.55, most, seed, eases: ( s ) => s.gap ? 0.5 : s.on === 'ground' ? 0.7 : s.out[ 1 ] < - 0.3 ? 0.15 : 1 } ) );
+		const from = nearestSteads( all, at, 4, ( s ) => s.on !== 'ground' ), ends = Array.from( { length: roots }, ( _, k ) => { const a = 2 * Math.PI * ( k + 0.8 * lotAt( at, 70 + k ) ) / roots, r = size * ( 0.35 + 1.9 * lotAt( at, 120 + k ) ** 1.4 ); return nearestSteads( all, [ at[ 0 ] + r * Math.cos( a ) * 1.3, base, at[ 2 ] + r * Math.sin( a ) ], 1, ( s ) => s.on === 'ground' && s.sky > 0.05 )[ 0 ]; } ).filter( ( e, k, are ) => e !== undefined && are.indexOf( e ) === k );
+		strands.push( ...rootedOver( all, { of: 'root', roots: from, ends, count: roots, far: 60, rises: - 0.35, wanders: 0.75, joins: roots > 16 ? 0.12 : 0.32, apart: 0.1, tip: Math.min( 0.018 * size + 0.02, 0.45 * most ), swells: 0.55, most, seed, eases: ( s ) => s.gap ? 0.5 : s.on === 'ground' ? 0.7 : s.out[ 1 ] < - 0.3 ? 0.15 : 1 } ) );
 		trees.push( { of: of ?? 'little-fig', seed: 1 + Math.floor( 3 * lotAt( at, 64 ) ), at: [ at[ 0 ], at[ 1 ] - 0.05, at[ 2 ] ], x: [ Math.cos( 6.28 * lotAt( at, 65 ) ), 0, Math.sin( 6.28 * lotAt( at, 65 ) ) ], y: [ 0, 1, 0 ], size } );
 
 	}
@@ -169,7 +169,7 @@ export function greenOn( house: Skeleton, green: Green, aging?: Aging, beside: r
 	if ( climbs || onWires || wild > 0.3 ) {
 
 		const walls = all.reduce( ( n, s ) => n + ( s.on === 'wall' || s.on === 'body' && s.out[ 1 ] < 0.5 ? s.size ** 2 : 0 ), 0 ), roots: number[] = [];
-		if ( climbs ) for ( const at of climbs ) roots.push( ...nearest( all, at, 2 ) );
+		if ( climbs ) for ( const at of climbs ) roots.push( ...nearestSteads( all, at, 2 ) );
 		else {
 
 			// ( it comes up where wall and ground meet; each has its turn )
@@ -179,14 +179,14 @@ export function greenOn( house: Skeleton, green: Green, aging?: Aging, beside: r
 		}
 		if ( roots.length ) {
 
-			const { cover, strands: stems } = crept( all, { of: 'stem', roots, far: onWires ? 2 + 8 * much : 1.5 + 13 * much ** 1.3, late: ( r ) => climbs || onWires ? 0 : 0.7 * lotAt( all[ r ].at, 53 + seed ) ** 1.5, rises: 0.5, wanders: onWires ? 0.35 : 0.8, eases: clinging( wild, onWires, seed ), seed, tip: 0.0022, swells: 0.42, most: 0.05 + 0.06 * wild, least: 0.004 } );
+			const { cover, strands: stems } = creptOver( all, { of: 'stem', roots, far: onWires ? 2 + 8 * much : 1.5 + 13 * much ** 1.3, late: ( r ) => climbs || onWires ? 0 : 0.7 * lotAt( all[ r ].at, 53 + seed ) ** 1.5, rises: 0.5, wanders: onWires ? 0.35 : 0.8, eases: clingingTo( wild, onWires, seed ), seed, tip: 0.0022, swells: 0.42, most: 0.05 + 0.06 * wild, least: 0.004 } );
 			strands.push( ...stems );
-			plants.push( ...clad( all, cover, ivy, { wild, seed, thick: 1.15 } ) );
+			plants.push( ...cladInLeaves( all, cover, ivy, { wild, seed, thick: 1.15 } ) );
 
 		}
 
 	}
-	const rest = planted( found, liked, { much, wild, seed, climate, beds, close: green.close, drift: green.drift, layers: green.layers, kept } );
+	const rest = plantedOn( found, liked, { much, wild, seed, climate, beds, close: green.close, drift: green.drift, layers: green.layers, kept } );
 	return { plants: [ ...trees, ...plants, ...rest ], beds: beds.filter( ( b ) => ( b.need ?? 0 ) <= much ), wires, strands, steads: all };
 
 }

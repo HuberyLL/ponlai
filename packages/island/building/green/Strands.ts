@@ -3,13 +3,13 @@
 //
 // Lines that are the same but for where they stand are grown once ( `posed` ). The stems of ivy are thousands and thin as
 // a pencil: they are grown together by the cell of the wall they lie on, so that a wall nobody sees costs nothing.
-import { type Point, type Strand, type Structure, type Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../render/building.ts';
-import { noise3 } from '../../../render/data.ts';
+import { type Point, type CreptStrand, type Structure, type Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../render/building.ts';
+import { mulberry32, noise3 } from '../../../render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, oblong, strip } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';
 import { BAMBOOS, straight } from '../china/Bamboos.ts';
 import { type Grow, body, growing } from '../dense/Shapes.ts';
-import { CABLE, FIBRE, GILT, GLAZED, ROOT, SILVER_ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
+import { BOULDER, CABLE, FIBRE, GILT, GLAZED, ROOT, SILVER_ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), tidy = ( v: number, k = 200 ) => Math.round( v * k ) / k;
 /** Places as they are from the first of them, turned about the upright so that the farthest lies along x: two that differ only in where they stand are the same. */
@@ -41,7 +41,7 @@ const TURNED: Readonly<Record<string, Look>> = { gilt: GILT, 'glazed blue': GLAZ
 const BANDS = [ [ 0.04, 0.1, 0.26 ], [ 0.62, 0.6, 0.55 ], [ 0.05, 0.12, 0.3 ], [ 0.34, 0.06, 0.04 ], [ 0.07, 0.07, 0.08 ] ].map( ( c, i ) => ( { member: [ strip( GLAZED( c as unknown as Vec ), oblong( - 0.02, 0.022, - 0.055, 0.055 ), undefined, 0.006 ) ] as Member, share: [ 0.45, 0.2, 0.2, 0.05, 0.1 ][ i ] } ) );
 
 /** All the strands of a place. */
-export function stranded( s: Structure, strands: readonly Strand[] ): void {
+export function stranded( s: Structure, strands: readonly CreptStrand[] ): void {
 
 	const coarse = coarseOf( s ), k = Math.sqrt( coarse ), cells = new Map<string, Array<{ line: Vec[]; radius: number[] }>>(), CELL = 2.6;
 	strands.forEach( ( { of, line, radius }, n ) => {
@@ -52,6 +52,14 @@ export function stranded( s: Structure, strands: readonly Strand[] ): void {
 			// ( cut where it goes from one cell into the next, one place more on either side so that no gap is seen )
 			let from = 0; const cell = ( i: number ) => line[ i ].map( ( v ) => Math.floor( v / CELL ) ).join( ' ' );
 			for ( let i = 1; i <= line.length; i ++ ) if ( i === line.length || cell( i ) !== cell( from ) ) { const to = Math.min( line.length, i + 1 ); if ( to - from > 1 ) { const c = cell( from ), has = cells.get( c ), one = { line: line.slice( from, to ), radius: radius.slice( from, to ) }; if ( has ) has.push( one ); else cells.set( c, [ one ] ); } from = i; }
+			return;
+
+		}
+		if ( of === 'boulder' ) {
+
+			// ( what a stream has rolled: a few round lumps run into one, then worn; the second place says how it lies )
+			const [ at, to ] = line, way = less( to, at ), l = Math.hypot( ...way ) || 1;
+			s.place( s.kind( 'boulder', [ tidy( coarse ) ], 9, ( mesh, own ) => { const rng = mulberry32( own ), some = Array.from( { length: 5 }, () => { const a = 6.28 * rng(), q = 0.42 * Math.sqrt( rng() ), p: Vec = [ 1.25 * q * Math.cos( a ), 0.3 * ( rng() - 0.55 ), q * Math.sin( a ) ], r = 0.34 + 0.2 * rng(); return { line: [ p, [ p[ 0 ] + 0.3 * ( rng() - 0.5 ), p[ 1 ], p[ 2 ] + 0.3 * ( rng() - 0.5 ) ] as Vec ], radius: [ r, 0.9 * r ] }; } ); growMolten( mesh, strip( BOULDER, [], undefined, 0, { fine: 0.05 * k } ).look, some, own, { fills: 0.14, furrows: 0.09 } ); } ), at, way.map( ( v ) => v / l ) as Vec, Y, { size: radius[ 0 ], older: 0.3 * s.rng() } );
 			return;
 
 		}

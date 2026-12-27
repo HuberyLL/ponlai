@@ -16,7 +16,7 @@ import { type SoilBed, type Stead, type Steads, lotAt } from './Steads.ts';
 
 /** From, up to. */
 export type Reach = readonly [ number, number ];
-export interface Character {
+export interface PlantCharacter {
 	of: string;
 	/** a tree or a shrub or a herb stands; grass and moss cover; what hangs falls over an edge; what climbs covers what a climber has crept over */
 	grows: 'tree' | 'shrub' | 'herb' | 'cover' | 'hangs' | 'climbs';
@@ -62,7 +62,7 @@ export interface Planting {
 	/** how close all of it stands, 1 as said */
 	close?: number;
 	/** how much of a layer there is, against as much as there can be: what is less than 1 stands in groups with room between them, 0 is none */
-	layers?: Readonly<Partial<Record<Character[ 'grows' ], number>>>;
+	layers?: Readonly<Partial<Record<PlantCharacter[ 'grows' ], number>>>;
 	/** where nothing is to stand: before a window, on a way. 1: nothing, 0: all */
 	kept?: ( at: Readonly<Vec>, high: number ) => boolean;
 }
@@ -72,10 +72,10 @@ const suits = ( v: number, [ a, b ]: Reach, soft: number ): number => Math.max( 
 const smooth = ( a: number, b: number, v: number ): number => { const t = Math.max( 0, Math.min( 1, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
 /** Whether a plant lives in a climate, or in one of several. */
-export const livesIn = ( { lives }: Pick<Character, 'lives'>, climate?: string ): boolean => ! climate || ! lives || climate.split( ' ' ).some( ( c ) => lives.split( ' ' ).includes( c ) );
+export const livesIn = ( { lives }: Pick<PlantCharacter, 'lives'>, climate?: string ): boolean => ! climate || ! lives || climate.split( ' ' ).some( ( c ) => lives.split( ' ' ).includes( c ) );
 
 /** How well a stead suits a plant, 0 to 1. */
-export function fits( s: Stead, c: Character, wild: number, bed?: SoilBed ): number {
+export function fits( s: Stead, c: PlantCharacter, wild: number, bed?: SoilBed ): number {
 
 	// ( in the pockets of a wet cloth even what never climbs a rock is planted )
 	const steep = s.out[ 1 ] < 0.6, pocket = s.on === 'felt' && c.high * c.sizes[ 0 ] < 0.6;
@@ -117,7 +117,7 @@ const FULL = { tree: 0.8, shrub: 0.85, herb: 0.9, cover: 1, hangs: 0.9 } as cons
 const opened = ( s: Stead, [ x, y, z ]: Readonly<Vec>, seed: number ): number => s.meant ? 1 : s.on === 'floor' && s.soil < 0.1 ? 0.7 * smooth( 0.02, 0.4, noise3( x / 2.4 + seed, y / 2, z / 2.4 ) + 0.5 * noise3( x / 0.6, y + seed, z / 0.6 ) ) : s.out[ 1 ] > 0.6 || s.on !== 'wall' && s.on !== 'body' ? 1 : 0.6 * smooth( 0.22, 0.6, noise3( x / 1.3 + seed, y / 2.2, z / 1.3 ) + 0.5 * noise3( x / 0.4, y / 0.5 + seed, z / 0.4 ) + 0.5 * ( s.wet - 0.55 ) );
 
 /** Everything that stands, covers and hangs on the steads of a building. */
-export function planted( { all }: Pick<Steads, 'all'>, every: readonly Character[], { much, wild, seed = 1, beds = [], climate, drift = 1.6, close = 1, layers = {}, kept }: Planting ): PlantPut[] {
+export function plantedOn( { all }: Pick<Steads, 'all'>, every: readonly PlantCharacter[], { much, wild, seed = 1, beds = [], climate, drift = 1.6, close = 1, layers = {}, kept }: Planting ): PlantPut[] {
 
 	const characters = every.filter( ( c ) => livesIn( c, climate ) ), out: PlantPut[] = [], trunks = new Spacing( 1.2 );
 	LAYERS.forEach( ( layer, l ) => {
@@ -125,7 +125,7 @@ export function planted( { all }: Pick<Steads, 'all'>, every: readonly Character
 		const known = characters.filter( ( c ) => c.grows === layer );
 		const part = layers[ layer ] ?? 1;
 		if ( ! known.length || part <= 0 ) return;
-		const widest = Math.max( ...known.map( ( c ) => ( c.apart ?? 1.5 ) * c.broad * c.sizes[ 1 ] ) ), spacing = new Spacing( widest / close ), draws: Array<{ s: Stead; c: Character; lot: number; fit: number; at: Vec }> = [];
+		const widest = Math.max( ...known.map( ( c ) => ( c.apart ?? 1.5 ) * c.broad * c.sizes[ 1 ] ) ), spacing = new Spacing( widest / close ), draws: Array<{ s: Stead; c: PlantCharacter; lot: number; fit: number; at: Vec }> = [];
 		all.forEach( ( s ) => {
 
 			if ( s.sky <= 0 || layer === 'hangs' && ! s.edge ) return;
@@ -173,7 +173,7 @@ export function planted( { all }: Pick<Steads, 'all'>, every: readonly Character
 }
 
 /** The curtain along the edge of a bed: one plant beside the next, in tresses of different length, torn where it is left to itself. */
-function fringed( { ring, foot, high, over = ring.map( ( _, i ) => i ), kinds, fringe = 0.3 }: SoilBed, characters: readonly Character[], { much, wild, seed }: Required<Pick<Planting, 'much' | 'wild' | 'seed'>> ): PlantPut[] {
+function fringed( { ring, foot, high, over = ring.map( ( _, i ) => i ), kinds, fringe = 0.3 }: SoilBed, characters: readonly PlantCharacter[], { much, wild, seed }: Required<Pick<Planting, 'much' | 'wild' | 'seed'>> ): PlantPut[] {
 
 	const out: PlantPut[] = [], words = kinds?.split( ' ' ) ?? [], known = characters.filter( ( c ) => c.grows === 'hangs' ), c = known.find( ( o ) => words.includes( o.of ) ) ?? known[ 0 ], turn = ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ) > 0 ? 1 : - 1;
 	if ( ! c ) return out;
@@ -194,7 +194,7 @@ function fringed( { ring, foot, high, over = ring.map( ( _, i ) => i ), kinds, f
 }
 
 /** How one stands: upright however its foot lies, a little to the light and never quite straight; what lies keeps to its ground; what hangs looks out over the drop. */
-function stood( s: Stead, c: Character, at: Vec, size: number, wild: number, seed: number ): PlantPut {
+function stood( s: Stead, c: PlantCharacter, at: Vec, size: number, wild: number, seed: number ): PlantPut {
 
 	const a = 2 * Math.PI * lotAt( at, 21 + seed ), b = 2 * Math.PI * lotAt( at, 22 + seed ), n = 1 + Math.floor( lotAt( at, 23 + seed ) * ( c.seeds ?? 3 ) ), side: Vec = [ Math.cos( a ), 0, Math.sin( a ) ];
 	if ( c.grows === 'hangs' && s.edge ) { const way = unit( [ s.edge[ 0 ] + 0.35 * Math.cos( b ), 0, s.edge[ 2 ] + 0.35 * Math.sin( b ) ] ); return { of: c.of, seed: n, at: along( at, s.edge, 0.3 * s.size ), x: way, y: [ 0, 1, 0 ], size }; }
@@ -205,7 +205,7 @@ function stood( s: Stead, c: Character, at: Vec, size: number, wild: number, see
 }
 
 /** The leaves of a climber over all it has crept over: patches that hang down the wall, small and few at the tips, one over the next where it is old. `thick`: how close they lie. */
-export function clad( all: readonly Stead[], cover: readonly Crept[], c: Character, { wild = 0.5, thick = 1, seed = 1 }: { wild?: number; thick?: number; seed?: number } = {} ): PlantPut[] {
+export function cladInLeaves( all: readonly Stead[], cover: readonly Crept[], c: PlantCharacter, { wild = 0.5, thick = 1, seed = 1 }: { wild?: number; thick?: number; seed?: number } = {} ): PlantPut[] {
 
 	const out: PlantPut[] = [];
 	for ( const { stead, old, way } of cover ) {

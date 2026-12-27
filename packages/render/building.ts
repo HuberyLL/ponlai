@@ -57,8 +57,8 @@ export { type Cord, type Held, type Hung, awning, curtain, edgeOf, offCloth, onC
 export { moved } from './building/plan/Moved.ts';
 export { gabled, porch } from './building/plan/Porches.ts';
 export { type Member, type Order, ORDERS, colonnade, contracted, entablature, farOf, highOf, mouldingLine, raked, rotunda, sizesOf, swelling } from './building/plan/Orders.ts';
-export { type Character, type PlantPut, type Planting, clad, livesIn, planted } from './building/plan/Planted.ts';
-export { type Strand, clinging, crept, nearest, rooted } from './building/plan/Crept.ts';
+export { type PlantCharacter, type PlantPut, type Planting, cladInLeaves, livesIn, plantedOn } from './building/plan/Planted.ts';
+export { type CreptStrand, clingingTo, creptOver, nearestSteads, rootedOver } from './building/plan/Crept.ts';
 export { type SoilBed, type Stead, type SteadFace, lotAt, oblongFace, steadsOf } from './building/plan/Steads.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';

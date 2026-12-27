@@ -8,6 +8,7 @@ import type { Colour } from '../../../render/building.ts';
 import { type Look, type Member, oblong, strip, tube } from '../Drawn.ts';
 import type { FrontKit } from '../Fronts.ts';
 import type { GroundKit } from '../Masses.ts';
+import type { Masonry } from '../Masonry.ts';
 import type { PitchedKit } from '../Pitched.ts';
 import type { RailKit } from '../Rails.ts';
 import type { Lines, Skin, Spread } from '../Skins.ts';
@@ -26,7 +27,7 @@ import type { Straw } from '../europe/Coverings.ts';
 import type { EuropeKit } from '../europe/Building.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { BALUSTERS, SODS, TURF } from './Pieces.ts';
-import { BOARD, SOD, SPRAYED, STEM, THATCH, TRUNK, WEATHERED } from './Stuffs.ts';
+import { BOARD, LICHENED, SOD, SPRAYED, STEM, THATCH, TRUNK, WEATHERED } from './Stuffs.ts';
 
 export interface GreenKit extends CityKit { grounds?: By<GroundKit> }
 /** With which hands a part is put up, one after the other: what one list has nothing for the next may have. */
@@ -78,23 +79,25 @@ const rendered = ( c: Colour, fronts: FrontKit = WINDOWS.wooden ): Hands[] => ow
 
 // ---- stone that a forest has had for eight hundred years
 
-const LICHENED = ( l: Look ): Look => ( { ...l, skin: { ...l.skin, beds: [ [ 0.3, 0.285, 0.24 ], [ 0.25, 0.24, 0.2 ], [ 0.34, 0.32, 0.27 ], [ 0.27, 0.235, 0.18 ] ], coats: [ { colour: [ [ 0.14, 0.165, 0.09 ], [ 0.08, 0.1, 0.05 ] ], share: 0.42, cover: 0.55, length: 0.35, roughness: 0.94 }, { colour: [ [ 0.46, 0.48, 0.42 ], [ 0.38, 0.41, 0.34 ] ], share: 0.24, cover: 0.65, length: 0.09, roughness: 0.92 }, { colour: [ [ 0.09, 0.085, 0.07 ], [ 0.055, 0.05, 0.042 ] ], share: 0.3, cover: 0.6, length: 0.5, roughness: 0.9 } ] } } );
 const mossed = <T>( v: T ): T => { const at = ( o: unknown ): unknown => Array.isArray( o ) ? o.map( at ) : o && typeof o === 'object' ? 'skin' in o && 'surface' in o ? LICHENED( Object.fromEntries( Object.entries( o ).map( ( [ k, w ] ) => [ k, k === 'skin' ? w : at( w ) ] ) ) as unknown as Look ) : Object.fromEntries( Object.entries( o ).map( ( [ k, w ] ) => [ k, at( w ) ] ) ) : o; return at( v ) as T; };
 const TEMPLE = mossed( ANCIENT.sandstone ) as AncientKit, STONE = LICHENED( STONE_GREY ), KHMER: Hands[] = [ { as: 'ancient', kit: { ...TEMPLE, grounds: { ...TEMPLE.grounds, 'sandstone block': { as: 'whole', stone: { ...( TEMPLE.grounds!.other as unknown as { face: { block: object } } ).face.block, fine: 0.022, edge: 0.03, wears: 0.3 } as never } } } }, { as: 'city', kit: { roofs: { other: { cover: { as: 'lines', name: 'stone roof rib', thick: 0.12, shows: 0.24, most: 0.9, older: 0.3, variants: 8, member: [ strip( STONE, Array.from( { length: 12 }, ( _, k ) => { const t = k / 11 * Math.PI; return [ - 0.12 + 0.12 * Math.sin( t ), 0.12 - 0.122 * Math.cos( t ) ] as const; } ), { rain: 0.5, dust: 0.3 }, 0.004, { fine: 0.022, along: 0.06 } ) ] }, under: { ...plateSkin( STONE, 'vault stone', { cell: 0.06 } ), thick: 0.02 }, ridge: [ strip( STONE, oblong( - 0.13, 0.13, - 0.02, 0.2 ), { rain: 0.4 }, 0.03, { fine: 0.02, along: 0.05 } ) ], verge: [ strip( STONE, oblong( - 0.2, 0.06, - 0.25, 0.1 ), { rain: 0.4 }, 0.02, { fine: 0.022, along: 0.05 } ) ] } }, fronts: { other: { cells: {}, other: { as: 'panel', skin: BALUSTERS( STONE ), at: 0.1 } } } } } ];
-const ROCK: GroundKit = { as: 'whole', stone: { ...( ANCIENT.forest.grounds!.other as unknown as { face: { block: object } } ).face.block, ...LICHENED( { ...STONE_GREY } ), fine: 0.05, edge: 0.12, wears: 0.6 } as never };
+const ROCK: GroundKit = { as: 'whole', stone: { ...( ANCIENT.forest.grounds!.other as unknown as { face: { block: object } } ).face.block, ...LICHENED( { ...STONE_GREY } ), fine: 0.05, edge: 0.12, wears: 0.6, chips: undefined } as never };
 
 /** Leaves of a palm or long grass tied on in shocks, old and brown, ragged where they hang over the eave. */
 const TIED = ( ANCIENT.mountain.roofs!.other as unknown as { cover: Straw } ).cover, RAGGED: Straw = { ...TIED, of: { ...TIED.of, reach: 0.5, strays: 0.12, uneven: 0.09, tuft: { ...TIED.of.tuft, age: [ 0.62, 0.95 ], stray: 0.09, bent: 0.2, hangs: 0.09 } }, ridge: { ...TIED.ridge, reach: 0.36, strays: 0.11, uneven: 0.08, tuft: { ...TIED.ridge.tuft, age: [ 0.62, 0.95 ], stray: 0.09, bent: 0.2, hangs: 0.09 } } };
+
+/** A white house as one sees it from its lane and not from an arm's length: its plaster is one skin over a whole wall, in a net four times as wide. */
+const WHITE_HOUSE = { ...HOUSES.south, ...Object.fromEntries( ( [ 'walls', 'below' ] as const ).map( ( k ) => { const m = HOUSES.south[ k ] as Masonry; return [ k, { ...m, bands: m.bands.map( ( b ) => b.coat ? { ...b, coat: { ...b.coat, fine: 4 * b.coat.fine } } : b ) } ]; } ) ) } as HouseKit;
 
 /** Each part by its name. */
 export const HANDS: Readonly<Record<string, readonly Hands[]>> = {
 	'dark tower': own( { walls: { other: faced( cassettes( dyed( CAST_DARK, [ 0.062, 0.06, 0.06 ] ), [ 1.2, 0.6 ] ) ), parapet: headed( faced( CLEAN_WHITE ), coping( CAST_WHITE, 0.3 ) ) }, fronts: { other: WINDOWS.bronze } } ),
 	layered: own( { walls: { other: faced( plateSkin( dyed( CAST_GREY, [ 0.17, 0.15, 0.125 ] ), 'core wall' ) ) }, posts: { other: { look: dyed( CAST_GREY, [ 0.5, 0.44, 0.37 ] ), wear: { rain: 0.3 } } }, fronts: { other: WINDOWS.shop } } ), 'glass wings': own( {} ), 'pale street': own( {} ), 'white steps': own( { fronts: { other: WINDOWS.caps }, rooms: { ...ROOMS } } ), 'pale frame': own( {} ), curtain: own( {} ),
 	'coloured flats': own( { fronts: { other: WINDOWS.wooden }, floors: { roof: FLOORS.felted } } ), 'white tower': rendered( [ 0.66, 0.65, 0.61 ] ), 'white blind': rendered( [ 0.55, 0.53, 0.48 ] ), brick: own( {} ), rust: own( {} ), dark: own( {} ), plaza: own( {} ), 'concrete core': own( { posts: { other: { look: STONE_GREY, wear: { rain: 0.5 } }, concrete: { look: STONE_GREY, wear: { rain: 0.5 } } } } ), 'yellow walk': own( {} ),
-	'concrete feet': own( {} ), 'wood court': own( {} ), turf: own( {} ), garden: own( {} ), rock: own( { grounds: { other: ROCK, rock: ROCK } } ), 'rock flags': own( { floors: { other: { slab: { look: STONE, wear: { rain: 0.3, dust: 0.3 }, round: 0.05 } }, 'rock flag': { slab: { look: STONE, wear: { rain: 0.3, dust: 0.3 }, round: 0.05 } } } } ),
+	'concrete feet': own( {} ), 'wood court': own( {} ), turf: own( {} ), garden: own( {} ), 'rock flags': own( { floors: { other: { slab: { look: STONE, wear: { rain: 0.3, dust: 0.3 }, round: 0.05 } }, 'rock flag': { slab: { look: STONE, wear: { rain: 0.3, dust: 0.3 }, round: 0.05 } } } } ),
 	'steel cube': own( { posts: { other: { look: ZINC }, steel: { look: ZINC } }, floors: { 'steel grille': { joists: { member: flatBar( ZINC, - 0.0025, 0.0025, - 0.035, 0, { dust: 0.3 } ), apart: 0.034 }, edge: flatBar( ZINC, - 0.006, 0, - 0.05, 0.004 ) } } } ), 'pale yard': own( {} ), wood: own( { fronts: { other: windowOf( WOODEN, paint( [ 0.5, 0.29, 0.07 ], 0.05, 0.55 ) ) }, grounds: { 'rock step': { as: 'whole', stone: { ...( ROCK as { stone: object } ).stone, fine: 0.022, edge: 0.03 } as never } } } ), bark: own( { bars: { other: { look: TRUNK }, wood: { look: TRUNK } } } ),
 	'ragged thatch': [ { as: 'ancient', kit: { walls: {}, roofs: { other: { cover: RAGGED } } } as unknown as AncientKit } ],
 	sandstone: KHMER, 'sandstone blocks': KHMER, 'dark deck': own( {} ), 'brick a': bricks( BRICKED.red ), 'brick b': bricks( BRICKED.brown ), 'pale block': own( { walls: { other: faced( CASTS.fair ), parapet: headed( faced( GREY_FACE ), coping( STONE_GREY, 0.25 ) ) }, fronts: { other: WINDOWS.steel } } ), road: own( {} ),
 	'brick old': bricks( BRICKED.red, WINDOWS.wooden ), 'cream old': rendered( [ 0.55, 0.47, 0.32 ] ), 'red old': rendered( [ 0.4, 0.17, 0.11 ] ), 'white old': rendered( [ 0.62, 0.6, 0.54 ] ), timber: own( {} ), glass: own( {} ), 'timber things': own( {} ), paved: own( {} ),
-	panels: [ { as: 'city', kit: CITY_LISTS.panels } ], abbey: [ { as: 'europe', kit: EUROPE_LISTS.abbey } ], 'white tall': [ { as: 'china', kit: HOUSES.south as HouseKit } ], forest: [ { as: 'ancient', kit: ANCIENT.forest as AncientKit } ],
+	panels: [ { as: 'city', kit: CITY_LISTS.panels } ], abbey: [ { as: 'europe', kit: EUROPE_LISTS.abbey } ], 'white tall': [ { as: 'china', kit: WHITE_HOUSE } ], forest: [ { as: 'ancient', kit: ANCIENT.forest as AncientKit } ],
 };

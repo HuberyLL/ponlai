@@ -10,7 +10,7 @@ import { type Vec, along, dot } from '../../vegetation/grown/Axis.ts';
 import { type Stead, UPRIGHT, lotAt } from './Steads.ts';
 
 /** A stem or a root where it lies: its line, the way out of what it lies on, how thick it is at each place. */
-export interface Strand { of: string; line: Vec[]; out: Vec[]; radius: number[] }
+export interface CreptStrand { of: string; line: Vec[]; out: Vec[]; radius: number[] }
 /** One stead that something has crept over: how long ago, 0 the very tip, 1 where it is rooted. */
 export interface Crept { stead: number; old: number; /** the way it was going */ way: Vec }
 
@@ -96,9 +96,9 @@ function eased( line: Vec[], rounds: number ): Vec[] {
 
 }
 /** What lies along some ways over the steads, thickest where most of them run together. */
-function strandsOf( all: readonly Stead[], paths: ReadonlyArray<readonly number[]>, load: ( i: number ) => number, { of, tip = 0.004, swells = 0.5, most = 0.08, least = 0 }: CreepPlan ): Strand[] {
+function strandsOf( all: readonly Stead[], paths: ReadonlyArray<readonly number[]>, load: ( i: number ) => number, { of, tip = 0.004, swells = 0.5, most = 0.08, least = 0 }: CreepPlan ): CreptStrand[] {
 
-	const thick = ( i: number ) => Math.min( most, tip * Math.max( 1, load( i ) ) ** swells ), out: Strand[] = [];
+	const thick = ( i: number ) => Math.min( most, tip * Math.max( 1, load( i ) ) ** swells ), out: CreptStrand[] = [];
 	for ( const path of paths ) {
 
 		const radius = path.map( thick ), end = radius.findIndex( ( r ) => r < least ), n = end < 0 ? path.length : end;
@@ -113,7 +113,7 @@ function strandsOf( all: readonly Stead[], paths: ReadonlyArray<readonly number[
 }
 
 /** What a climber has covered, and its stems. */
-export function crept( all: readonly Stead[], plan: CreepPlan ): { cover: Crept[]; strands: Strand[] } {
+export function creptOver( all: readonly Stead[], plan: CreepPlan ): { cover: Crept[]; strands: CreptStrand[] } {
 
 	const { cost, back } = ways( all, plan.roots, plan.far, dearness( all, plan ), plan.late ), cover: Crept[] = [], load = new Float64Array( all.length ), heir = new Int32Array( all.length ).fill( - 1 ), order: number[] = [];
 	cost.forEach( ( c, i ) => { if ( c < Infinity ) order.push( i ); } );
@@ -128,7 +128,7 @@ export function crept( all: readonly Stead[], plan: CreepPlan ): { cover: Crept[
 }
 
 /** Roots from where a tree stands to where they come to earth, or from bank to bank: so many, each by the way that is cheapest for it, and those that run where one runs already grow into that one. `ends`: the steads they may end in. */
-export function rooted( all: readonly Stead[], plan: CreepPlan & { ends: readonly number[]; count: number; /** how much rather they run together than each by itself, 0 to 1 */ joins?: number; /** how far from one another they end, metres */ apart?: number } ): Strand[] {
+export function rootedOver( all: readonly Stead[], plan: CreepPlan & { ends: readonly number[]; count: number; /** how much rather they run together than each by itself, 0 to 1 */ joins?: number; /** how far from one another they end, metres */ apart?: number } ): CreptStrand[] {
 
 	const { ends, count, joins = 0.5, apart = 0.5, roots, seed = 1 } = plan, load = new Float64Array( all.length ), paths: number[][] = [], goals = [ ...ends ].sort( ( a, b ) => lotAt( all[ a ].at, seed ) - lotAt( all[ b ].at, seed ) ), taken: Vec[] = [];
 	for ( let k = 0, g = 0; k < count && g < goals.length; g ++ ) {
@@ -153,9 +153,9 @@ export function rooted( all: readonly Stead[], plan: CreepPlan & { ends: readonl
 
 }
 /** The steads near a place, the nearest first. */
-export const nearest = ( all: readonly Stead[], at: Readonly<Vec>, count = 1, fits: ( s: Stead ) => boolean = () => true ): number[] => all.map( ( s, i ) => [ i, Math.hypot( s.at[ 0 ] - at[ 0 ], s.at[ 1 ] - at[ 1 ], s.at[ 2 ] - at[ 2 ] ) ] as const ).filter( ( [ i ] ) => fits( all[ i ] ) ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] ).slice( 0, count ).map( ( [ i ] ) => i );
+export const nearestSteads = ( all: readonly Stead[], at: Readonly<Vec>, count = 1, fits: ( s: Stead ) => boolean = () => true ): number[] => all.map( ( s, i ) => [ i, Math.hypot( s.at[ 0 ] - at[ 0 ], s.at[ 1 ] - at[ 1 ], s.at[ 2 ] - at[ 2 ] ) ] as const ).filter( ( [ i ] ) => fits( all[ i ] ) ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] ).slice( 0, count ).map( ( [ i ] ) => i );
 /** How a climber likes a stead: it wants something to hold, some shade and no drought. On a wall it goes up in tongues: along some ways it is quick and beside them slow, so that it leaves whole fields of the wall bare for as long as it lives, more of them where the wall is dry. */
-export const clinging = ( wild: number, wires = false, seed = 1 ) => ( s: Stead ): number => {
+export const clingingTo = ( wild: number, wires = false, seed = 1 ) => ( s: Stead ): number => {
 
 	if ( s.sky < 0.02 && s.on !== 'ground' ) return 0;
 	if ( s.gap ) return wild > 0.55 ? 0.35 * wild : 0;

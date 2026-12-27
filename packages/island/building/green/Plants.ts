@@ -5,12 +5,12 @@
 // temples; box is clipped; grass and moss come where nobody sweeps. The sizes are those of the grown plants
 // ( island/flora/ ), measured. Each lives in some climates and not in others, and every place has one: what is good for a
 // hotel at the equator is no weed of an abbey.
-import type { Character } from '../../../render/building.ts';
+import type { PlantCharacter } from '../../../render/building.ts';
 
 const SUN = [ 0.35, 1 ] as const, HALF = [ 0.1, 0.8 ] as const, SHADE = [ 0, 0.45 ] as const, ANY = [ 0, 1 ] as const, DRY = [ 0.1, 0.7 ] as const, FRESH = [ 0.35, 0.9 ] as const, WET = [ 0.5, 1 ] as const;
 /** Where frost is long, where summer and winter take turns, where it is always damp and hot, where summer is dry. */
 export type Climate = 'cold' | 'mild' | 'warm' | 'dry' | 'mild warm';
-export const CHARACTERS: readonly Character[] = [
+export const CHARACTERS: readonly PlantCharacter[] = [
 	// ---- trees
 	{ of: 'little-fig', lives: 'warm dry', grows: 'tree', high: 4.9, broad: 3.1, sizes: [ 0.35, 1.25 ], soil: 0.5, sun: [ 0.15, 1 ], wet: [ 0.2, 0.9 ], tended: 0.5, share: 1, kinds: 'tree broad ever splits', apart: 1.15 },
 	{ of: 'slender-tree', lives: 'cold mild', grows: 'tree', high: 6.2, broad: 1.6, sizes: [ 0.45, 1.3 ], soil: 0.5, sun: [ 0.15, 1 ], wet: [ 0.2, 0.9 ], tended: 0.6, share: 1.3, kinds: 'tree slim splits', apart: 1.25 },
@@ -60,4 +60,4 @@ export const CHARACTERS: readonly Character[] = [
 	{ of: 'wall-creeper', lives: 'warm', grows: 'climbs', high: 0.08, broad: 0.41, sizes: [ 0.55, 1.25 ], soil: 0, sun: ANY, wet: ANY, tended: 0.4, kinds: 'climbs', apart: 0.95, lies: true },
 ];
 /** The plant of one name. */
-export const character = ( of: string ): Character => { const c = CHARACTERS.find( ( o ) => o.of === of ); if ( ! c ) throw new Error( `no plant '${ of }' among those that grow on buildings` ); return c; };
+export const character = ( of: string ): PlantCharacter => { const c = CHARACTERS.find( ( o ) => o.of === of ); if ( ! c ) throw new Error( `no plant '${ of }' among those that grow on buildings` ); return c; };

@@ -3,20 +3,20 @@
 // and two of our own, a street a hundred years on and a dwelling that was grown.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type Bar, type SoilBed, type Corner, type Ground, type Opening, type Skeleton, type Strand, type Vec, blockOf, bones, box, lotAt, moved, oblongFace, pitchedOver, sideOf, stepsTo, together, walledIn } from '../../../render/building.ts';
+import { type Bar, type SoilBed, type Corner, type Ground, type Opening, type Skeleton, type CreptStrand, type Vec, blockOf, bones, box, lotAt, moved, oblongFace, pitchedOver, sideOf, stepsTo, together, walledIn } from '../../../render/building.ts';
 import { type GreenPart, type GreenPlace, type Netted, type Spread, bed, bow, curved, hoop, plant, strand } from './Place.ts';
 
 const lot = ( a: number, b = 0, c = 0 ) => lotAt( [ a, b, c ], 6 ), TURN = 2 * Math.PI;
 const mixed = ( a: Readonly<Vec>, b: Readonly<Vec>, t: number ): Vec => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ];
 const ground = ( corners: readonly Corner[], of: string, top = 0, thick = 0.2 ): Skeleton => bones( { floors: [ { as: 'floor', corners: [ ...corners ], holes: [], top, thick, way: [ 1, 0, 0 ], of } ] } );
-const thick = ( s: Strand, r: ( t: number ) => number ): Strand => ( { ...s, radius: s.line.map( ( _, i ) => r( i / ( s.line.length - 1 ) ) ) } );
+const thick = ( s: CreptStrand, r: ( t: number ) => number ): CreptStrand => ( { ...s, radius: s.line.map( ( _, i ) => r( i / ( s.line.length - 1 ) ) ) } );
 
 // ---- trees of steel and a walk among them ( Singapore, 2012 )
 
 export interface SteelTrees { trees: ReadonlyArray<{ at: Corner; high: number; crown: number }>; walk: { high: number; wide: number }; much: number; wild: number }
 export function steelTrees( { trees, walk, much, wild }: SteelTrees = { trees: [ { at: [ - 16, - 4 ], high: 42, crown: 14 }, { at: [ 15, - 9 ], high: 42, crown: 14 }, { at: [ - 1, - 26 ], high: 50, crown: 17 }, { at: [ - 6, 11 ], high: 25, crown: 9.5 }, { at: [ 24, 9 ], high: 30, crown: 11 } ], walk: { high: 22, wide: 1.2 }, much: 1, wild: 0.35 } ): GreenPlace {
 
-	const strands: Strand[] = [], nets: Netted[] = [], core = bones(), deck = bones();
+	const strands: CreptStrand[] = [], nets: Netted[] = [], core = bones(), deck = bones();
 	trees.forEach( ( { at: [ x, z ], high, crown }, t ) => {
 
 		// ( ribs go up round a core of concrete, close in the middle, and open into a dish; each forks twice on the way out )
@@ -61,7 +61,7 @@ export function steelTrees( { trees, walk, much, wild }: SteelTrees = { trees: [
 export interface BambooHall { span: number; high: number; long: number; arches: number; much: number; wild: number }
 export function bambooHall( { span, high, long, arches, much, wild }: BambooHall = { span: 19, high: 14, long: 30, arches: 5, much: 0.8, wild: 0.5 } ): GreenPlace {
 
-	const strands: Strand[] = [], skins: Spread[] = [], feet = bones(), bay = long / ( arches - 1 ), n = 24;
+	const strands: CreptStrand[] = [], skins: Spread[] = [], feet = bones(), bay = long / ( arches - 1 ), n = 24;
 	/** The arch at a place along the hall: those at the ends lean out. */
 	const arch = ( z: number, lift = 0 ): Vec[] => { const e = z / ( long / 2 ); return bow( [ - span / 2, 0.5, - z ], [ span / 2, 0.5, - z ], high * ( 1 - 0.16 * e * e ) + lift, n, 2.15 ).map( ( [ x, y, w ] ): Vec => [ x, y, w - 3.4 * e * Math.abs( e ) * ( y / high ) ** 1.4 ] ); };
 	for ( let k = 0; k < arches; k ++ ) {
@@ -91,10 +91,12 @@ export function bambooHall( { span, high, long, arches, much, wild }: BambooHall
 export interface RootBridges { spans: readonly [ number, number ]; highs: readonly [ number, number ]; wide: number; much: number; wild: number }
 export function rootBridges( { spans: [ lower, upper ], highs: [ h0, h1 ], wide, much, wild }: RootBridges = { spans: [ 18, 24 ], highs: [ 2.6, 6.6 ], wide: 1.5, much: 1, wild: 1 } ): GreenPlace {
 
-	const strands: Strand[] = [], rocks: Ground[] = [], banks = bones(), stones = bones();
-	// ---- the ravine: two banks in steps of rock, boulders in the stream
-	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < 5; k ++ ) { const x0 = e * ( lower / 2 - 1.2 + k * 1.25 ), n = 9, line = Array.from( { length: n }, ( _, i ): Corner => [ x0 + e * 1.1 * ( lot( i, k, e + 3 ) - 0.5 ), 12 - 34 * i / ( n - 1 ) ] ), far: Corner[] = [ [ e * 26, - 22 ], [ e * 26, 12 ] ]; rocks.push( { corners: e > 0 ? [ ...line, ...far ].reverse() : [ ...line, ...far ], foot: k * 1.5 - 0.6, high: 1.5, in: 0.35, of: 'rock' } ); }
-	for ( let i = 0; i < 46; i ++ ) { const x = ( lot( i, 1 ) - 0.5 ) * ( lower + 1 ), z = 11 - 30 * lot( i, 2 ), r = 0.35 + 1.5 * lot( i, 3 ) ** 2.2, n = 7, a = 6 * lot( i, 4 ); rocks.push( { corners: Array.from( { length: n }, ( _, k ): Corner => { const q = r * ( 0.75 + 0.4 * lot( i, k, 5 ) ); return [ x + q * Math.cos( a - TURN * k / n ), z + 0.8 * q * Math.sin( a - TURN * k / n ) ]; } ), foot: - 0.6, high: 0.5 + r * 0.75, in: r * 0.34, of: 'rock' } ); }
+	const strands: CreptStrand[] = [], rocks: Ground[] = [], banks = bones(), stones = bones();
+	// ---- the ravine: two banks in steps of earth between boulders, more of them in the stream
+	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < 5; k ++ ) { const x0 = e * ( lower / 2 - 1.2 + k * 1.25 ), n = 9, line = Array.from( { length: n }, ( _, i ): Corner => [ x0 + e * 1.1 * ( lot( i, k, e + 3 ) - 0.5 ), 12 - 34 * i / ( n - 1 ) ] ), far: Corner[] = [ [ e * 26, - 22 ], [ e * 26, 12 ] ]; rocks.push( { corners: e > 0 ? [ ...line, ...far ].reverse() : [ ...line, ...far ], foot: k * 1.5 - 0.6, high: 1.5, in: 0.35, of: 'garden' } ); }
+for ( let i = 0; i < 70; i ++ ) { const x = ( lot( i, 1 ) - 0.5 ) * ( lower + 1.6 ), z = 11 - 30 * lot( i, 2 ), r = 0.25 + 1.3 * lot( i, 3 ) ** 2; strands.push( { of: 'boulder', line: [ [ x, - 0.45 + 0.42 * r, z ], [ x + Math.cos( 6 * lot( i, 4 ) ), - 0.45 + 0.42 * r + 0.25 * ( lot( i, 5 ) - 0.5 ), z + Math.sin( 6 * lot( i, 4 ) ) ] ], out: [], radius: [ r ] } ); }
+	// ( and along every step of the banks, where the water has laid them bare )
+	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) for ( let i = 0; i < 17; i ++ ) { if ( lot( i, k, e + 5 ) > 0.95 - 0.13 * k ) continue; const x = e * ( lower / 2 - 1.2 + k * 1.25 - 0.1 + 0.5 * lot( i, k, e + 6 ) ), z = 11.5 - 1.9 * ( i + 0.7 * lot( i, k, e + 7 ) ), r = 0.45 + 0.75 * lot( i, k, e + 8 ), a = 6 * lot( i, k, e + 9 ); strands.push( { of: 'boulder', line: [ [ x, k * 1.5 - 0.35 + 0.8 * lot( i, k, e + 10 ), z ], [ x + Math.cos( a ), k * 1.5 - 0.35 + 0.8 * lot( i, k, e + 10 ), z + Math.sin( a ) ] ], out: [], radius: [ r ] } ); }
 	banks.grounds.push( ...rocks );
 	// ---- a deck, two rails and what ties them, each of many roots that hold to one another
 	const deck = ( span: number, y: number, z: number, sag: number, seed: number ): void => {
@@ -111,7 +113,7 @@ export function rootBridges( { spans: [ lower, upper ], highs: [ h0, h1 ], wide,
 	// ---- the two figs they come from, on their banks; their roots go down over the rock as well
 	const figs: Array<readonly [ number, number, number, number ]> = [ [ - lower / 2 - 3.4, 5.3, - 0.6, 3.2 ], [ lower / 2 + 4.6, 6.7, - 2.4, 2.9 ] ];
 	figs.forEach( ( [ x, y, z ], k ) => { for ( let i = 0; i < 26; i ++ ) { const a = TURN * i / 26 + lot( i, k ), r = 1.2 + 2.8 * lot( i, k, 1 ), e = x < 0 ? 1 : - 1, down = Math.cos( a ) * e > 0.1 ? 2.2 + 4 * lot( i, k, 2 ) : 0.5, h = 1 + 2 * lot( i, k, 3 ); strands.push( thick( strand( 'root', curved( [ [ x + 0.25 * Math.cos( a ), y + h, z + 0.25 * Math.sin( a ) ], [ x + 0.6 * Math.cos( a ), y + 0.35 * h, z + 0.6 * Math.sin( a ) ], [ x + 0.6 * r * Math.cos( a ), y - 0.15 * down, z + 0.6 * r * Math.sin( a ) ], [ x + r * Math.cos( a + 0.3 ), y - down, z + r * Math.sin( a + 0.3 ) ] ], 5 ), 0.1 ), ( t ) => 0.17 * ( 1 - 0.7 * t ) ) ); } for ( let i = 0; i < 9; i ++ ) { const a = TURN * i / 9, to: Vec = [ x + 0.2 * Math.cos( a ), y + 5.5, z + 0.2 * Math.sin( a ) ]; strands.push( thick( strand( 'root', curved( [ [ x + 0.7 * Math.cos( a ), y - 0.3, z + 0.7 * Math.sin( a ) ], [ x + 0.42 * Math.cos( a + 0.5 ), y + 1.6, z + 0.42 * Math.sin( a + 0.5 ) ], [ x + 0.3 * Math.cos( a + 1 ), y + 3.6, z + 0.3 * Math.sin( a + 1 ) ], to ], 5 ), 0.2 ), ( t ) => 0.28 - 0.12 * t ) ); } } );
-	return { climate: 'warm', parts: [ { by: 'rock', house: banks }, { by: 'rock flags', house: stones } ], strands, waters: [ { ring: box( lower + 2, 34, [ 0, - 5 ] ), top: - 0.12, deep: 0.5 } ], set: [ ...figs.map( ( [ x, y, z, s ], k ) => plant( 'little-fig', [ x, y + 0.5, z ], s, k, 1 + k, [ x < 0 ? 0.16 : - 0.16, 0.05 ] ) ), plant( 'canopy-tree', [ - 19, 7, - 14 ], 0.9, 1 ), plant( 'canopy-tree', [ 17, 7, - 19 ], 1, 2 ), plant( 'laurel-tree', [ 21, 7, 0 ], 0.8, 3 ) ], green: [ { on: [ 'rock' ], much, wild, adds: [], around: 0, base: - 0.4, step: 0.5, climbs: [ [ - lower / 2 - 2, 3, 6 ], [ lower / 2 + 2, 3, 5 ] ], stranglers: [], only: ( p ) => p[ 1 ] > 0.4 && Math.abs( p[ 0 ] ) < 17 } ] };
+	return { climate: 'warm', parts: [ { by: 'garden', house: banks }, { by: 'rock flags', house: stones } ], strands, waters: [ { ring: box( lower + 2, 34, [ 0, - 5 ] ), top: - 0.12, deep: 0.5 } ], set: [ ...figs.map( ( [ x, y, z, s ], k ) => plant( 'little-fig', [ x, y + 0.5, z ], s, k, 1 + k, [ x < 0 ? 0.16 : - 0.16, 0.05 ] ) ), plant( 'canopy-tree', [ - 19, 7, - 14 ], 0.9, 1 ), plant( 'canopy-tree', [ 17, 7, - 19 ], 1, 2 ), plant( 'laurel-tree', [ 21, 7, 0 ], 0.8, 3 ) ], green: [ { on: [ 'garden' ], much, wild, adds: [], around: 0, base: - 0.4, step: 0.5, climbs: [ [ - lower / 2 - 2, 3, 6 ], [ lower / 2 + 2, 3, 5 ] ], stranglers: [], only: ( p ) => p[ 1 ] > 0.4 && Math.abs( p[ 0 ] ) < 17 } ] };
 
 }
 
@@ -120,7 +122,7 @@ export function rootBridges( { spans: [ lower, upper ], highs: [ h0, h1 ], wide,
 export interface TreeCube { side: number; levels: number; much: number; wild: number }
 export function treeCube( { side, levels, much, wild }: TreeCube = { side: 10, levels: 3, much: 1, wild: 0.45 } ): GreenPlace {
 
-	const frame = bones(), strands: Strand[] = [], beds: SoilBed[] = [], high = side / levels, posts = 5, half = side / 2, corners = box( side - 1.2, side - 1.2 ), court = box( side - 5.2, side - 5.2 );
+	const frame = bones(), strands: CreptStrand[] = [], beds: SoilBed[] = [], high = side / levels, posts = 5, half = side / 2, corners = box( side - 1.2, side - 1.2 ), court = box( side - 5.2, side - 5.2 );
 	for ( let i = 0; i < posts; i ++ ) for ( let j = 0; j < posts; j ++ ) if ( i % ( posts - 1 ) === 0 || j % ( posts - 1 ) === 0 ) { const x = - half + 0.6 + ( side - 1.2 ) * i / ( posts - 1 ), z = - half + 0.6 + ( side - 1.2 ) * j / ( posts - 1 ); frame.posts.push( { foot: [ x, 0, z ], head: [ x, side + 0.6, z ], radius: 0.045, corner: false, of: 'steel' } ); }
 	for ( let k = 1; k < levels; k ++ ) { const y = k * high; frame.floors.push( { as: 'floor', corners, holes: [ court ], top: y, thick: 0.1, way: [ 1, 0, 0 ], of: 'steel grille' } ); for ( const ring of [ corners, court ] ) frame.rails.push( { as: 'rail', line: [ ...ring, ring[ 0 ] ].map( ( [ x, z ] ): Vec => [ x, y, z ] ), high: 1.05, of: 'steel' } ); }
 	for ( let k = 0; k <= levels; k ++ ) corners.forEach( ( [ x, z ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % 4 ]; frame.bars.push( { as: 'beam', from: [ x, k * high + ( k ? - 0.12 : 0.1 ), z ], to: [ u, k * high + ( k ? - 0.12 : 0.1 ), v ], high: 0.16, wide: 0.08, of: 'steel' } ); } );
@@ -172,7 +174,7 @@ export function turfFarm( { gables, wall, pitch, much, wild }: TurfFarm = { gabl
 export interface CrownHouse { high: number; plan: readonly [ number, number ]; much: number; wild: number }
 export function crownHouse( { high, plan: [ w, d ], much, wild }: CrownHouse = { high: 7.4, plan: [ 11.4, 6.4 ], much: 0.9, wild: 1 } ): GreenPlace {
 
-	const s = bones(), strands: Strand[] = [], y = high, j = ( i: number, k: number, by: number ) => by * ( lot( i, k ) - 0.5 );
+	const s = bones(), strands: CreptStrand[] = [], y = high, j = ( i: number, k: number, by: number ) => by * ( lot( i, k ) - 0.5 );
 	// ( a few trees with their heads cut off carry it, poles of all lengths help; nobody measured them )
 	for ( const [ i, [ x, z, r ] ] of ( [ [ - 0.14, 0.1, 0.24 ], [ - 0.02, - 0.24, 0.2 ], [ 0.3, 0.06, 0.17 ] ] as const ).entries() ) {
 
@@ -236,7 +238,7 @@ export function takenGallery( { long, wide, high, tree, roots, much, wild }: Tak
 	// ---- blocks that fell long ago
 	const rubble = bones( { grounds: Array.from( { length: 30 }, ( _, i ): Ground => { const x = ( lot( i, 1 ) - 0.5 ) * long * 1.25, z = 1.7 + 4.2 * lot( i, 2 ) ** 1.6, a = 3 * lot( i, 3 ), u = 0.3 + 0.35 * lot( i, 4 ), v = 0.22 + 0.2 * lot( i, 5 ), c = Math.cos( a ), d = Math.sin( a ); return { corners: ( [ [ - u, v ], [ u, v ], [ u, - v ], [ - u, - v ] ] as const ).map( ( [ p, q ] ): Corner => [ x + p * c - q * d, z + p * d + q * c ] ), foot: 0, high: 0.25 + 0.25 * lot( i, 6 ), of: 'sandstone block' }; } ) } );
 	// ---- the tree stands on the roof, and what holds it is one body: a trunk that opens into a few roots as thick as a man, which flow over the eave and down the wall like wax and spread out over the ground
-	const X0 = - 2.9, y1 = foot + high, C = y1 - 0.34, R = 2.07, strands: Strand[] = [], over = ( x: number, a: number, off: number ): Vec => [ x, C + ( R + off ) * Math.cos( a ), - wide / 2 + ( R + off ) * Math.sin( a ) ], swell = ( line: Vec[], r: readonly number[] ): Strand => { const at = strand( 'great root', line, 1 ), n = line.length - 1, m = r.length - 1; at.radius = line.map( ( _, i ) => { const t = i / n * m, k = Math.min( m - 1, Math.floor( t ) ); return r[ k ] + ( r[ k + 1 ] - r[ k ] ) * ( t - k ); } ); return at; };
+	const X0 = - 2.9, y1 = foot + high, C = y1 - 0.34, R = 2.07, strands: CreptStrand[] = [], over = ( x: number, a: number, off: number ): Vec => [ x, C + ( R + off ) * Math.cos( a ), - wide / 2 + ( R + off ) * Math.sin( a ) ], swell = ( line: Vec[], r: readonly number[] ): CreptStrand => { const at = strand( 'great root', line, 1 ), n = line.length - 1, m = r.length - 1; at.radius = line.map( ( _, i ) => { const t = i / n * m, k = Math.min( m - 1, Math.floor( t ) ); return r[ k ] + ( r[ k + 1 ] - r[ k ] ) * ( t - k ); } ); return at; };
 	strands.push( swell( curved( [ [ X0 + 0.1, C + R + 4.6, - wide / 2 ], [ X0 - 0.05, C + R + 3, - wide / 2 ], [ X0, C + R + 1.5, - wide / 2 ], [ X0, C + R + 0.3, - wide / 2 + 0.1 ], [ X0, C + R - 0.6, - wide / 2 + 0.2 ] ], 5 ), [ 0.36, 0.44, 0.6, 0.86, 0.9 ] ) );
 	// ( where each comes down and how thick it is there; between them the windows and the door are left )
 	for ( const [ k, [ x, r, out ] ] of ( [ [ - 5.7, 0.2, 1.5 ], [ - 5, 0.33, 1.9 ], [ - 3.05, 0.36, 1.1 ], [ - 2, 0.3, 1.6 ], [ 2.35, 0.17, 1.2 ] ] as const ).entries() ) {
