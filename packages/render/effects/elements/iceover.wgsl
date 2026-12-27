@@ -42,6 +42,6 @@ const SPREAD = 900.0;
 
 	}
 	// (the mist before it is in what lies behind it too, and has been seen through it; what the crystal sends itself has lost by then what that takes)
-	frame[ k ] = vec4f( past * left + lit[ k ].rgb + veilBefore( eye, id.xy, far ).light * ( 1 - left ), 1 );
+	frame[ k ] = vec4f( past * left + lit[ k ].rgb + way.milk * COLD * ( shinesAt( which, within( which, p ).z ) * bare ) + veilBefore( eye, id.xy, far ).light * ( 1 - left ), 1 );
 
 }

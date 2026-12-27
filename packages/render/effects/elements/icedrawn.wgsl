@@ -25,7 +25,7 @@ fn skinAt( which: u32, face: u32, p: vec3f, off: f32 ) -> Skin {
 	let q = within( which, p );
 	let lot = chances( vec3u( ice[ which ].seed, face, 17 ), 0 );
 	// each edge is as broad as the eye can tell, and no broader than it is
-	let edge = min( max( clamp( 0.05 * wide, 0.0004, 0.0016 ), 0.7 * off ), 0.25 * wide );
+	let edge = min( max( clamp( 0.05 * wide, 0.0004, 0.0016 ), 1.1 * off ), 0.25 * wide );
 	var n = own.xyz;
 	var worn = 0.0;
 	for ( var k = 0u; k < 12; k ++ ) {
@@ -41,12 +41,14 @@ fn skinAt( which: u32, face: u32, p: vec3f, off: f32 ) -> Skin {
 	}
 	// (a face grows sheet upon sheet: steps across it, close together here and far apart there)
 	let lumps = lumpsAt( q * 9 + lot );
-	let steps = q.z * 260 * mix( 0.6, 1.4, lot.x ) + 5 * lumps.x;
+	let close = 260 * mix( 0.6, 1.4, lot.x );
+	let steps = q.z * close + 5 * lumps.x;
 	let step_ = pow( abs( fract( steps ) * 2 - 1 ), 8 ) * smoothstep( - 0.05, 0.3, lumps.y );
-	let fades = clamp( 1 - off * 260, 0, 1 );
+	// (none where the eye can not tell one from the next: they would show as rows of dots)
+	let fades = 1 - smoothstep( 0.12, 0.3, off * close );
 	n += ice[ which ].axis * ( 0.16 * step_ * fades * select( 0.35, 1.0, face < 6 ) );
 	n += lumpsAt( q * 17 + lot.yzx ).xyz * ( 0.035 * ( 1 - 0.8 * worn ) ) + ( lot - 0.5 ) * 0.05;
-	return Skin( normalize( n ), worn, worn * min( off / edge, 1 ) );
+	return Skin( normalize( n ), worn, smoothstep( 0.0, 0.2, worn ) * min( off / edge, 1 ) );
 
 }
 
@@ -75,14 +77,14 @@ fn iced( i: Corner, past: vec3f ) -> Solid {
 	let grain = lumpsAt( q * 23 + 0.3 );
 	let rime = ice[ which ].rime * smoothstep( 0.35, 0.75, 0.55 * ( 1 - q.z / max( ice[ which ].long, 1e-3 ) ) + 0.22 * flat_.y + 0.3 * skin.worn + 0.55 * grain.x + 0.2 * grain.z ) * mix( 1.0, 0.45, clear );
 	// (an edge is a little rough: it sends light every way, and draws the crystal's outline)
-	let edged = 0.4 * skin.worn;
+	let edged = 0.6 * skin.worn * mix( 0.2, 1.0, standsOf( which ) );
 	// (an edge that is finer than a pixel turns its light over all of that: a line then, not a row of dots. A face is as smooth as it grew: one flashes as a mirror does, another over a broad part of a turn)
 	let polished = mix( 0.1, 0.24, chances( vec3u( ice[ which ].seed, i.face, 23 ), 0 ).x );
-	let colour = mix( mix( within_.milk + within_.left * past, SNOW, edged ), SNOW, rime );
 	// (others stand round its foot and take light from it)
-	let open = mix( 0.6, 1.0, smoothstep( 0.0, 0.5, q.z / max( ice[ which ].long, 1e-3 ) ) );
+	let open = ice[ which ].open * mix( 0.45, 1.0, smoothstep( 0.0, 0.5, q.z / max( ice[ which ].long, 1e-3 ) ) );
+	let colour = mix( mix( ( within_.milk + within_.left * past ) * open, SNOW, edged ), SNOW * open, rime );
 	let wide = clamp( u32( round( 4000 * ice[ which ].wide ) ), 1, 255 ) << 8;
-	return Solid( colour * ( 0.62 * open ), mix( mix( polished, mix( 0.16, 0.29, skin.turns ), skin.worn ), 0.62, rime ), colour * ( 0.42 * open ), SHINE, n, flat_, LEAF | FIRM | wide, 1, vec3f( 0 ) );
+	return Solid( colour * 0.55, mix( mix( polished, mix( 0.16, 0.42, skin.turns ), max( skin.worn, skin.turns ) ), 0.62, rime ), colour * 0.32, SHINE, n, flat_, LEAF | FIRM | wide, 1, within_.milk * COLD * shinesAt( which, q.z ) );
 
 }
 

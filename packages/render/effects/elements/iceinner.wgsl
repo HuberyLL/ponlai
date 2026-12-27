@@ -8,11 +8,16 @@ const SLOWS = 1.31;
 /** What a metre of it takes of red, green and blue. (Clear ice takes a hundredth of that: this is ice as deep as it looks.) */
 const TAKES = vec3f( 9.0, 2.0, 1.55 );
 const WHITE = vec3f( 0.95, 0.97, 0.98 );
+/** The colour of the faint light that ice may give of itself. */
+const COLD = vec3f( 0.42, 0.78, 1.0 );
 /** So many times it is thrown back at the most. */
 const THROWN = 4;
 
 /** `milk`: the colour that what is white in it turns back; `left`: what comes through; and where it goes out, and which way. */
 struct Inner { milk: vec3f, left: vec3f, at: vec3f, toward: vec3f, long: f32 }
+
+/** How bright what is white in it shines by itself, so high up: hardly anything but its foot does. */
+fn shinesAt( which: u32, high: f32 ) -> f32 { return ice[ which ].glows * ( 1 - smoothstep( 0.05, 0.45, high / ice[ which ].long ) ); }
 
 /** A place in a crystal's own measures: across it, and along it from its foot, metres. */
 fn within( which: u32, p: vec3f ) -> vec3f {
@@ -23,6 +28,9 @@ fn within( which: u32, p: vec3f ) -> vec3f {
 	return vec3f( dot( q, side ), dot( q, cross( axis, side ) ), dot( q, axis ) );
 
 }
+
+/** How much of a crystal there is over its foot, 0 to 1: a plate has hardly anything. */
+fn standsOf( which: u32 ) -> f32 { return smoothstep( 1.0, 2.0, ice[ which ].long / ice[ which ].wide ); }
 
 /** How thick the white is at a place in it, for each metre. */
 fn whiteAt( which: u32, q: vec3f, lot: vec3f ) -> f32 {
@@ -35,7 +43,9 @@ fn whiteAt( which: u32, q: vec3f, lot: vec3f ) -> f32 {
 	// at its foot it is as white as it is thick there, and that thins out into wisps on the way up
 	let foot = 1 - smoothstep( 0.0, mix( 0.75, 0.42, clear ), q.z / long + 0.22 * wisps.y + 0.1 * fine.z );
 	let core = smoothstep( mix( - 0.1, 0.28, clear ), 0.6, wisps.x + 0.35 * fine.y );
-	return 1.3 / ice[ which ].wide * foot * foot * clamp( 0.7 + 0.8 * fine.x, 0.1, 1.2 ) + 60 * core * mix( 1.0, 0.1, clear );
+	// (a plate is thin, and froze slowly: it is clear)
+	let stands_ = mix( 0.04, 1.0, standsOf( which ) );
+	return 1.3 / ice[ which ].wide * stands_ * foot * foot * clamp( 0.7 + 0.8 * fine.x, 0.1, 1.2 ) + 60 * core * mix( 1.0, 0.1, clear ) * stands_;
 
 }
 
@@ -74,6 +84,7 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 	let cracked = ice[ which ].cracked;
 	let long = ice[ which ].long;
 	let wide = ice[ which ].wide;
+	let stands_ = standsOf( which );
 	var out = Inner( vec3f( 0 ), vec3f( 1 ), p, d0, 0 );
 	var d = refract( d0, n, 1 / SLOWS );
 	for ( var b = 0; b < THROWN; b ++ ) {
@@ -120,6 +131,8 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 			// (a crack is a gap of air: the flatter one looks along it, the more it turns back)
 			let look = abs( c ) / max( length( z - a ), 1e-6 );
 			much *= select( mix( 0.16, 0.85, pow( 1 - look, 2 ) ), 0.3, level );
+			// (in a plate there is one now and then, and no more)
+			much *= max( stands_, select( 0.0, 0.6, j == 0 && lot.x < 0.3 ) );
 			// (as it breaks, a crack runs through all of it)
 			if ( j == 0 ) { much = max( much, 0.85 * cracked ); }
 			out.milk += out.left * WHITE * much;
