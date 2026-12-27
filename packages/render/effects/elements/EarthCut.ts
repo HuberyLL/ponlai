@@ -16,6 +16,14 @@ export interface Broken {
 	/** how many of the large ones there are: 0 a few among many small ones, 1 as many as find room; and how many times as wide as the shape is thick there they may be */
 	coarse: number;
 	over: number;
+	/** how much smaller and looser they are toward the foot of the lines, 0 to 1: a body whose head is largest, and that crumbles behind it; less than 0: away from the middle of the shape, as a wing crumbles at its tip */
+	tapers: number;
+	/** how far each is lifted at its end toward the foot of the lines, over how wide it is, as scales are; less than 0: at the other end, as feathers are */
+	scaled: number;
+	/** how far that end lies over the next one, as tiles do, over how long a stone is */
+	laps: number;
+	/** how much of what lies under the outer stones is filled with others, 0 to 1 */
+	filled: number;
 	/** how far they reach under the lines, and stand out over them, metres */
 	deep: number;
 	proud: number;
@@ -24,12 +32,16 @@ export interface Broken {
 	up: number;
 	/** how far the beds of one part lie another way than those of the next: 0 it is one rock, 1 it was gathered from many */
 	mixed: number;
+	/** what part of them is of another colour than the rest, 0 to 1 */
+	motley: number;
+	/** how many parts it has that come loose by themselves */
+	nests: number;
 }
 
 /** What a side of a stone is: its old outside; where it broke from a neighbour; where it ends by itself. */
 export const SKIN = 0, BREAK = 1, END = 2;
 /** Numbers to a stone, to a side and to a corner of a triangle (earthset.wgsl). */
-export const STONE = 24, SIDE = 8, CORNER = 4;
+export const STONE = 28, SIDE = 8, CORNER = 4;
 /** How far a break may stand out before its plane, over how wide the stone is, and at the most, metres: the hulls that are drawn are so much larger (earthhewn.wgsl `STEPS_`). */
 const RELIEF = 0.1, RELIEVED = 0.012;
 /** The way across the beds of a rock that lies as it was laid down. */
@@ -167,10 +179,10 @@ export function lumps( count: number, corners: number ): { sides: Float32Array; 
 
 }
 
-interface Seat { at: Vec; off: Vec; along: Vec; line: number; far: number; wide: number; fits: boolean }
+interface Seat { at: Vec; off: Vec; along: Vec; way: Vec; line: number; far: number; wide: number; under: number; ends: number; fits: boolean }
 
 /** Breaks a shape. `large`: how much larger than told it stands; `second`: as it lies so long after it begins. */
-export function broken( shape: Shape, { wide, least, drawn, coarse, over, deep, proud, covers, up: high_, mixed }: Broken, large: number, second: number, seed: number ): Cut {
+export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers, scaled, laps, filled, deep, proud, covers, up: high_, mixed, motley, nests: many }: Broken, large: number, second: number, seed: number ): Cut {
 
 	const { at, off, long, moments = 1, each = 1 } = shape, lines = at.length / 3 / long / moments, lot = lots( seed * 7 + 3 ), moment = Math.min( Math.max( Math.round( second / each ), 0 ), moments - 1 ) * lines * long;
 	// How thick the shape is under a point of it: how far the nearest other one lies that faces the other way. ( asked of a few points of many, and kept )
@@ -182,12 +194,38 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, deep, 
 		return thick.get( o )!;
 
 	};
-	const heights = some.map( ( p ) => at[ p + 1 ] ), ground = Math.min( ...heights ), ends = ground + ( Math.max( ...heights ) - ground ) * high_;
-	const seatAt = ( line: number, along: number, wide: number ): Seat => {
+	const heights = some.map( ( p ) => at[ p + 1 ] ), ground = Math.min( ...heights ), top = ground + ( Math.max( ...heights ) - ground ) * high_;
+	// How near a place is to where the shape crumbles, 0 to 1; and how wide a stone may be there.
+	const middle = [ 0, 1, 2 ].map( ( c ) => some.reduce( ( sum, p ) => sum + at[ p + c ], 0 ) / some.length ), reached = ( p: number ) => Math.hypot( ...middle.map( ( v, c ) => at[ p + c ] - v ) ), farthest = Math.max( ...some.map( reached ) );
+	const endsAt = ( p: number, along: number ) => Math.abs( tapers ) * ( tapers > 0 ? 1 - along : reached( p ) / farthest );
+	// Which way the shape runs at a place where its lines leave it: along a limb, the way in which it does not bend. That is the way across which the ways out of it round about lie (the least of the axes of their spread), pointing up, or away from the middle where it lies flat.
+	const runs = new Map<number, Vec>(), runsAt = ( o: number ): Vec => {
+
+		if ( ! runs.has( o ) ) {
+
+			const m = [ 0.04, 0, 0, 0, 0, 0, 0, 0, 0.04 ];
+			let sum = 0;
+			for ( const p of some ) {
+
+				const w = Math.max( 1 - ( ( at[ p ] - at[ o ] ) ** 2 + ( at[ p + 1 ] - at[ o + 1 ] ) ** 2 + ( at[ p + 2 ] - at[ o + 2 ] ) ** 2 ) * ( large / ( 1.6 * wide ) ) ** 2, 0 );
+				if ( w > 0 ) sum += w;
+				for ( let k = 0; k < 9 && w > 0; k ++ ) m[ k ] += w * off[ p + Math.floor( k / 3 ) ] * off[ p + k % 3 ];
+
+			}
+			let v: Vec = [ 0.3, 0.9, 0.3 ];
+			for ( let k = 0; k < 40; k ++ ) v = unit( [ 0, 1, 2 ].map( ( r ) => 1.1 * v[ r ] - ( m[ r * 3 ] * v[ 0 ] + m[ r * 3 + 1 ] * v[ 1 ] + m[ r * 3 + 2 ] * v[ 2 ] ) / Math.max( sum, 1 ) ) );
+			const out = Math.abs( v[ 1 ] ) > 0.7 ? v[ 1 ] : v[ 0 ] * ( at[ o ] - middle[ 0 ] ) + v[ 2 ] * ( at[ o + 2 ] - middle[ 2 ] );
+			runs.set( o, out < 0 ? v.map( ( c ) => - c ) as unknown as Vec : v );
+
+		}
+		return runs.get( o )!;
+
+	};
+	const seatAt = ( line: number, along: number, own: number ): Seat => {
 
 		const k = Math.min( along * ( long - 1 ), long - 1.001 ), i = Math.floor( k ), t = k - i, a = ( moment + line * long + i ) * 3, b = a + 3, mixed = ( from: Float32Array, by: number ) => [ 0, 1, 2 ].map( ( c ) => ( from[ a + c ] + ( from[ b + c ] - from[ a + c ] ) * t ) * by );
-		const way = unit( [ 0, 1, 2 ].map( ( c ) => at[ b + c ] - at[ a + c ] ) ), up = mixed( off, 1 ), lean = dot( up, way );
-		return { at: mixed( at, large ) as unknown as Vec, off: unit( up.map( ( v, c ) => v - way[ c ] * lean ) ), along: way, line, far: along, wide, fits: over * thickAt( a ) >= 2 * wide && ( high_ >= 1 || at[ a + 1 ] <= ends ) };
+		const way = unit( [ 0, 1, 2 ].map( ( c ) => at[ b + c ] - at[ a + c ] ) ), up = unit( mixed( off, 1 ) ), goes = covers < 1 ? runsAt( a ) : way, lean = dot( up, goes ), ends = endsAt( a, along );
+		return { at: mixed( at, large ) as unknown as Vec, off: up, along: unit( goes.map( ( v, c ) => v - up[ c ] * lean ) ), way, line, far: along, wide: own, under: 0, ends, fits: over * thickAt( a ) >= 2 * own && Math.max( 1.13 * wide * ( 1 - ends ) ** 1.6, 1.2 * least ) >= own && ( high_ >= 1 || at[ a + 1 ] <= top ) };
 
 	};
 	// how far two places lie apart where all is as much shorter along the lines as the stones are longer there
@@ -198,13 +236,24 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, deep, 
 
 	};
 	// The seats, size after size: each size stops when so many tries in a row find no room, the large ones soon, so that a few of them lie among many that are small.
-	const seats: Seat[] = [], SIZES = 9, grid = new Map<string, Seat[]>(), cell = 2 * wide * Math.max( drawn, 1 ), cellOf = ( p: Vec ) => p.map( ( v ) => Math.floor( v / cell ) );
-	for ( let s = 0; s < SIZES; s ++ ) {
+	const seats: Seat[] = [], SIZES = 9, UNDER = 0.36, tries = Math.round( 40 * filled ), grid = new Map<string, Seat[]>(), cell = 2 * wide * Math.max( drawn, 1 ), cellOf = ( p: Vec ) => p.map( ( v ) => Math.floor( v / cell ) );
+	for ( let s = 0; s <= SIZES; s ++ ) {
 
 		const size = wide * ( least / wide ) ** ( s / ( SIZES - 1 ) ), patience = Math.round( 5 + 60 * Math.max( ( s / ( SIZES - 1 ) ) ** 2.5, coarse ) );
-		for ( let missed = 0; missed < patience && seats.length < 2600; ) {
+		for ( let missed = 0; missed < ( s < SIZES ? patience : tries ) && seats.length < 2600; ) {
 
-			const one = seatAt( Math.floor( lot() * lines ), lot() * covers, size * ( 0.88 + 0.24 * lot() ) ), [ x, y, z ] = cellOf( one.at );
+			const one = seatAt( Math.floor( lot() * lines ), lot() * covers, size * ( 0.88 + 0.24 * lot() ) );
+			if ( s === SIZES ) {
+
+				// (under the outer ones, toward the middle: as wide as there is room)
+				const thick = thickAt( ( moment + one.line * long + Math.round( one.far * ( long - 1 ) ) ) * 3 );
+				one.under = thick < Infinity ? UNDER * thick : 0;
+				one.wide = Math.min( 0.6 * wide, 0.5 * one.under ) * ( 0.8 + 0.5 * lot() );
+				one.fits = one.wide > least;
+				one.at = one.at.map( ( v, c ) => v - one.off[ c ] * one.under ) as unknown as Vec;
+
+			}
+			const [ x, y, z ] = cellOf( one.at );
 			let room = one.fits;
 			for ( let i = - 1; i <= 1 && room; i ++ ) for ( let j = - 1; j <= 1 && room; j ++ ) for ( let k = - 1; k <= 1 && room; k ++ ) room = ! grid.get( `${ x + i } ${ y + j } ${ z + k }` )?.some( ( other ) => apart( one, other ).far < 0.92 * ( one.wide + other.wide ) );
 			if ( ! room ) { missed ++; continue; }
@@ -217,15 +266,15 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, deep, 
 
 	}
 	// The planes between neighbours: each is told to both, from either side.
-	const planes: Plane[][] = seats.map( ( { off: up, along, wide: own } ) => {
+	const planes: Plane[][] = seats.map( ( { off: up, along, wide: own, under } ) => {
 
 		const all: Plane[] = [], reach = ( n: Vec ) => own * Math.sqrt( 1 + ( drawn * drawn - 1 ) * dot( n, along ) ** 2 ), add = ( n: Vec, d: number, kind: number ) => all.push( { n, d, kind, other: - 1, sign: lot() < 0.5 ? 1 : - 1, far: - 1 } );
-		// (its old outside: one broad face that leans a little, so that no two stones lie in one plane, and two that slope away from it. Some stand out far, most hardly)
-		const turn = 2 * Math.PI * lot(), side = cross( along, up ), stands = proud * ( 0.35 + 2.4 * lot() ** 4 ) + 0.06 * own * ( 1 + lot() );
-		for ( let k = 0; k < 3; k ++ ) { const a = turn + k * 2.09 + 0.7 * lot(), lean = k === 0 ? 0.25 * lot() : 0.35 + 0.6 * lot(); add( unit( up.map( ( v, c ) => v + lean * ( Math.cos( a ) * along[ c ] + Math.sin( a ) * side[ c ] ) ) ), ( stands + ( k === 0 ? 0 : lean * own * ( 0.3 + 0.6 * lot() ) ) ) / Math.hypot( 1, lean ), SKIN ); }
-		add( unit( up.map( ( v, c ) => - v + 0.2 * ( lot() - 0.5 ) * along[ c ] + 0.2 * ( lot() - 0.5 ) * side[ c ] ) ), Math.min( deep, 3 * own ) * ( 0.8 + 0.4 * lot() ), END );
+		// (its old outside: one broad face that leans a little, so that no two stones lie in one plane, and two that slope away from it, no steeper than it is thick. Some stand out far, most hardly)
+		const turn = 2 * Math.PI * lot(), side = cross( along, up ), stands = proud * ( 0.35 + 2.4 * lot() ** 4 ) + 0.06 * own * ( 1 + lot() ), reaches = Math.min( deep, 3 * own ), slopes = Math.min( ( reaches + stands ) / own, 1 );
+		for ( let k = 0; k < 3; k ++ ) { const a = turn + k * 2.09 + 0.7 * lot(), lean = slopes * ( k === 0 ? 0.25 * lot() : 0.35 + 0.6 * lot() ), n = unit( up.map( ( v, c ) => v + ( lean * Math.cos( a ) + scaled ) * along[ c ] + lean * Math.sin( a ) * side[ c ] ) ); add( n, under > 0 ? 1.3 * reach( n ) : ( stands + ( k === 0 ? 0 : lean * own * ( 0.3 + 0.6 * lot() ) ) ) * dot( n, up ), under > 0 ? END : SKIN ); }
+		add( unit( up.map( ( v, c ) => - v + ( 0.2 * ( lot() - 0.5 ) - scaled ) * along[ c ] + 0.2 * ( lot() - 0.5 ) * side[ c ] ) ), reaches * ( 0.8 + 0.4 * lot() ), END );
 		// (and where it has no neighbour it ends as a lump does)
-		for ( let k = 0; k < 10; k ++ ) { const n = unit( [ 0, 1, 2 ].map( ( c ) => { const a = turn + ( k + 0.7 * lot() ) * 0.6283; return Math.cos( a ) * along[ c ] + Math.sin( a ) * side[ c ] + 0.35 * ( lot() - 0.5 ) * up[ c ]; } ) ); add( n, reach( n ) * ( 1.35 + 0.4 * lot() ), END ); }
+		for ( let k = 0; k < 10; k ++ ) { const n = unit( [ 0, 1, 2 ].map( ( c ) => { const a = turn + ( k + 0.7 * lot() ) * 0.6283; return Math.cos( a ) * along[ c ] + Math.sin( a ) * side[ c ] + 0.35 * ( lot() - 0.5 ) * up[ c ]; } ) ); add( n, reach( n ) * ( 1.6 + 0.4 * lot() ), END ); }
 		return all;
 
 	} );
@@ -237,14 +286,25 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, deep, 
 		if ( far > near || far < 1e-6 ) continue;
 		// (it leans a little by chance, about where it lies between the two: no break is as true as a drawing)
 		const steep = Math.hypot( ...way ), share = ( far * far + a.wide * a.wide - b.wide * b.wide ) / ( 2 * far * far ), n = unit( way.map( ( v ) => v / steep + 0.26 * ( lot() - 0.5 ) ) ), at_ = dot( to, n ) * Math.min( Math.max( share, 0.12 ), 0.88 );
-		planes[ i ].push( { n, d: at_, kind: BREAK, other: j, sign: 1, far } );
-		planes[ j ].push( { n: n.map( ( v ) => - v ) as unknown as Vec, d: dot( to, n ) - at_, kind: BREAK, other: i, sign: - 1, far } );
+		// (the end that is lifted goes on over the other's foot)
+		const over_ = ( one: Seat, by: number ) => laps * drawn * one.wide * Math.max( - by * Math.sign( scaled ) * dot( n, one.along ), 0 );
+		planes[ i ].push( { n, d: at_ + over_( a, 1 ), kind: BREAK, other: j, sign: 1, far } );
+		planes[ j ].push( { n: n.map( ( v ) => - v ) as unknown as Vec, d: dot( to, n ) - at_ + over_( b, - 1 ), kind: BREAK, other: i, sign: - 1, far } );
 
 	}
 	const bodies = planes.map( ( all, i ) => hewn( [ ...all.slice( 0, 14 ), ...all.slice( 14 ).sort( ( a, b ) => a.far - b.far ).slice( 0, 40 ) ], seats[ i ].wide ) ), there = seats.map( ( _, i ) => i ).filter( ( i ) => bodies[ i ] ), place = new Map( there.map( ( i, k ) => [ i, k ] ) );
 
 	// Which come loose together: those round one of a few. How far each is from that one, and on which side of it along the lines.
-	const nests = there.filter( ( _, k ) => k % 11 === 0 ), wideOf = 3.2 * wide * Math.sqrt( drawn );
+	const nests: number[] = [], far_ = ( a: number, b: number ) => Math.hypot( ...seats[ a ].at.map( ( v, c ) => v - seats[ b ].at[ c ] ) ), alone = there.map( () => Infinity );
+	// (each new one lies where it is farthest to all the others)
+	for ( let n = 0; n < Math.min( many, there.length ); n ++ ) {
+
+		const next = n === 0 ? 0 : alone.reduce( ( best, v, k ) => v > alone[ best ] ? k : best, 0 );
+		nests.push( there[ next ] );
+		there.forEach( ( i, k ) => { alone[ k ] = Math.min( alone[ k ], far_( i, there[ next ] ) ); } );
+
+	}
+	const wideOf = Math.max( ...alone, 1e-6 );
 	// (and the beds of each such part lie their own way)
 	const beds = nests.map( ( _, n ) => { const its = lots( seed * 13 + n ); return unit( anyWay( its ).map( ( v, c ) => ACROSS[ c ] + 1.6 * mixed * v ) ); } );
 	// In which order they come, and go: along the way of a body that moves, else from the foot up; the large ones before the small.
@@ -252,16 +312,18 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, deep, 
 	const ranked = ( of: ( k: number ) => number ): number[] => { const by = there.map( ( _, k ) => ( { k, v: of( k ) } ) ).sort( ( a, b ) => a.v - b.v ), out: number[] = []; by.forEach( ( { k }, r ) => { out[ k ] = ( r + 0.5 ) / by.length; } ); return out; };
 	const comes = ranked( ( k ) => { const s = seats[ there[ k ] ]; return ( moments > 1 ? 1 - s.far : ( height[ k ] - low ) / ( high - low ) ) + 0.35 * ( 1 - s.wide / wide ) + 0.3 * lot(); } ), goes = ranked( ( k ) => ( height[ k ] - low ) / ( high - low ) + 0.9 * lot() );
 
+	// (of which colour it is: 0 that of most of them, or one of three others; and how light, as what is behind the point)
+	const tones = there.map( () => { const its = lot(), which = its < motley ? 1 + Math.floor( 3 * its / motley ) : 0; return which + 0.98 * lot(); } );
 	const stones: number[] = [], sides: number[] = [], corners: number[] = [];
 	there.forEach( ( i, k ) => {
 
-		const { at: p, off: up, along, line, far, wide: own } = seats[ i ], { planes: all, corners: own_ } = bodies[ i ]!;
+		const { at: p, off: up, way: along, line, far, wide: own } = seats[ i ], { planes: all, corners: own_ } = bodies[ i ]!;
 		let nest = 0, nearest = Infinity;
-		nests.forEach( ( j, n ) => { const d = Math.hypot( ...seats[ j ].at.map( ( v, c ) => v - p[ c ] ) ); if ( d < nearest ) [ nest, nearest ] = [ n, d ]; } );
+		nests.forEach( ( j, n ) => { const d = far_( j, i ); if ( d < nearest ) [ nest, nearest ] = [ n, d ]; } );
 		// (a line that moves is walked along from its end, so that no stone is drawn out where the shape is: how far that is, in its own room)
-		let way = far;
-		if ( moments > 1 ) { way = 0; for ( let q = long - 2; q >= 0; q -- ) { const a = ( moment + line * long + q ) * 3, step = Math.hypot( at[ a + 3 ] - at[ a ], at[ a + 4 ] - at[ a + 1 ], at[ a + 5 ] - at[ a + 2 ] ), from = far * ( long - 1 ) - q; if ( from >= 1 ) break; way += step * ( from > 0 ? 1 - from : 1 ); } }
-		stones.push( ...p, own, ...along, way, ...up, comes[ k ], line, sides.length / SIDE, all.length, nest, Math.max( 1 - ( nearest / wideOf ) ** 2, 0 ), dot( seats[ nests[ nest ] ].at.map( ( v, c ) => p[ c ] - v ), along ) / wideOf, goes[ k ], 0, ...beds[ nest ], 0 );
+		let walked = far;
+		if ( moments > 1 ) { walked = 0; for ( let q = long - 2; q >= 0; q -- ) { const a = ( moment + line * long + q ) * 3, step = Math.hypot( at[ a + 3 ] - at[ a ], at[ a + 4 ] - at[ a + 1 ], at[ a + 5 ] - at[ a + 2 ] ), from = far * ( long - 1 ) - q; if ( from >= 1 ) break; walked += step * ( from > 0 ? 1 - from : 1 ); } }
+		stones.push( ...p, own, ...along, walked, ...up, comes[ k ], line, sides.length / SIDE, all.length, nest, seats[ i ].under > 0 ? 0 : 1 - ( nearest / wideOf ) ** 4, dot( seats[ nests[ nest ] ].at.map( ( v, c ) => p[ c ] - v ), along ) / wideOf, goes[ k ], 0, ...beds[ nest ], seats[ i ].under, seats[ i ].ends, seats[ i ].under > 0 ? - 1 - tones[ k ] : tones[ k ], 0, 0 );
 		all.forEach( ( one ) => { const other = one.kind === BREAK ? place.get( one.other ) ?? - 1 : - 1; sides.push( ...told( { ...one, other }, 0 ) ); } );
 		for ( let c = 0; c < own_.length; c += 3 ) corners.push( own_[ c ], own_[ c + 1 ], own_[ c + 2 ], k );
 

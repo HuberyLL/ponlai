@@ -1,8 +1,8 @@
 // needs: common.wgsl, floor.wgsl, shape.wgsl, power.wgsl
-// Stones that a shape was broken into (EarthCut.ts), and lumps between them: where each is at a second. A stone comes up out
-// of the ground, slow to start and hard to stop, and closes with its neighbours; now and then a few that lie together come
-// loose, hang there and shut again one after the other; at the end each breaks off and falls. The lumps fall out from
-// between them, or hang about them and go slowly along the shape.
+// Stones that a shape was broken into (EarthCut.ts), and lumps between them: where each is at a second. The stones come up out
+// of the ground, slow to start, and wait close before their places; then all of them strike shut within a moment. Now and then
+// a few that lie together come loose, hang there and shut again one after the other; at the end each breaks off and falls. The
+// lumps fall out from between them, or hang about them and go slowly along the shape.
 struct Stone {
 	at: vec3f,        // where it lies in the whole, metres, and half how wide it is
 	wide: f32,
@@ -18,16 +18,19 @@ struct Stone {
 	aside: f32,
 	goes: f32,        // when its turn is to go
 	owner: f32,       // whose it is, and which copy of the shape
-	across: vec3f,    // the way across its beds
+	across: vec3f,    // the way across its beds, and how far under the lines its middle lies, metres
+	under: f32,
+	ends: f32,        // how near it is to where the shape crumbles, 0 to 1; and of which colour it is: a whole number, and how light behind the point; less than - 1 for one within the others
+	tone: f32,
+	spare: vec2f,
 }
 /** One earth. */
 struct Earthen {
 	form: u32,        // which shape holds it, and which energy it is
 	first: u32,       // the first of its lumps, and how many it has
 	many: u32,
-	large: f32,       // how much larger than told its shape stood when it was broken
-	loose: f32,       // how far its stones come off, over how wide they are; how often, seconds from one time to the next; and what part of the times
-	beats: f32,
+	loose: f32,       // how far its stones come off where they come loose, over how wide they are; how many parts do so by themselves; and how often one of them, times a second
+	nests: f32,
 	often: f32,
 	turns: f32,       // how fast all of it turns round, radians a second
 	apart: f32,       // how far its stones always stand off each other, over how wide they are
@@ -41,8 +44,8 @@ struct Earthen {
 	covers: f32,      // what part of each line, from its foot, it lies on
 	dusty: f32,       // how much dust there is about it
 }
-/** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines out of a joint that strikes shut; and how damp its outside is. */
-struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32 }
+/** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines deep in its joints; how damp its outside is, and how much powder lies on what faces up. */
+struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32 }
 /** Where a stone or a lump is: three rows, a place in it to one in the world. */
 struct Set {
 	x: vec4f,
@@ -56,7 +59,10 @@ struct Set {
 	many: u32,
 	wide: f32,
 	owner: u32,
-	across: vec3f,    // the way across its beds
+	across: vec3f,    // the way across its beds, and of which colour it is; less than - 1: it lies within the others
+	tone: f32,
+	off: vec3f,       // which way is out of the whole there, and how much light there is under it: 1 where all is shut, more where the joints stand open
+	glows: f32,
 }
 
 @group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                    // x: the second; y: how many earths there are; z: how many stones; w: how long the frame is open
@@ -123,30 +129,48 @@ fn homeOf( f: Form, e: Earthen, s: Stone, copy: u32, second: f32 ) -> Spot {
 
 	var along = s.far;
 	if ( f.moments > 1 ) { along = walked( f, u32( s.line_ ), s.far, second ); }
-	return turned( f, e, spotOf( f, u32( s.line_ ), along, 0, copy, second ), copy, second );
+	let on = turned( f, e, spotOf( f, u32( s.line_ ), along, 0, copy, second ), copy, second );
+	return Spot( on.at - on.off * s.under, on.off, on.along, on.own );
 
 }
 
-/** How far those are open that come loose together, 0 shut to 1, and how long ago they last shut, seconds. `late`: how much later than the others this one is, over a beat. */
+/** One of its stones, by chance. */
+fn stoneOf( e: Earthen, lot: f32 ) -> u32 { return e.from_ + min( u32( lot * f32( e.of_ ) ), max( e.of_, 1 ) - 1 ); }
+
+/** One of the times that a part of it comes loose: which part, and when, seconds since the event began. Every so often it is another's turn. */
+struct Turn { nest: u32, begins: f32 }
+fn turnOf( e: Earthen, seed: u32, k: i32 ) -> Turn {
+
+	let lot = chances( vec3u( u32( k + 64 ), 31, seed ), 0 );
+	return Turn( min( u32( lot.x * e.nests ), u32( e.nests ) - 1 ), ( f32( k ) + 0.7 * lot.y ) / e.often );
+
+}
+
+/** How long a part is loose, seconds; it is shut again after so much of that, and what follows from it is over after so long. */
+const LOOSE = 1.9;
+const SHUTS = 0.77;
+const AFTER = 1.5;
+
+/** How far those are open that come loose together, 0 shut to 1, and how long ago they last shut, seconds. `late`: how much later than the others this one is. */
 struct Open { much: f32, ago: f32 }
 fn openAt( e: Earthen, nest: u32, seed: u32, late: f32, since: f32 ) -> Open {
 
-	let own = chances( vec3u( nest, 31, seed ), 0 );
-	let beat = e.beats * mix( 0.75, 1.3, own.x );
-	let t = since / beat + own.y - late;
-	let turn = floor( t );
-	let part = t - turn;
-	let opens = chances( vec3u( nest, 32 + u32( max( turn + 8, 0 ) ), seed ), 0 ).x < e.often;
-	// (a crack at first, all at once; then it is lifted out, hangs, and is drawn back faster and faster until it strikes)
-	let much = 0.1 * smoothstep( 0.0, 0.012, part ) + 0.9 * smoothstep( 0.05, 0.42, part );
-	let back = clamp( ( part - 0.6 ) / 0.17, 0, 1 );
-	let shut = part - 0.77;
-	return Open( select( 0, much * ( 1 - back * back ), opens && part < 0.77 ), select( 1e3, shut * beat, opens && shut >= 0 ) );
+	var out = Open( 0, 1e3 );
+	let last = i32( floor( ( since - late ) * e.often ) );
+	for ( var k = last; k >= last - i32( ( LOOSE + AFTER ) * e.often ) - 1; k -- ) {
+
+		let turn = turnOf( e, seed, k );
+		let part = ( since - late - turn.begins ) / LOOSE;
+		if ( turn.nest != nest || part < 0 ) { continue; }
+		// (a crack at first, all at once; then it is pushed out, hangs, and is drawn back faster and faster until it strikes)
+		let much = 0.12 * smoothstep( 0.0, 0.012, part ) + 0.88 * smoothstep( 0.05, 0.4, part );
+		let back = clamp( ( part - 0.62 ) / ( SHUTS - 0.62 ), 0, 1 );
+		if ( part < SHUTS ) { out.much = max( out.much, much * ( 1 - back * back ) ); } else { out.ago = min( out.ago, ( part - SHUTS ) * LOOSE ); }
+
+	}
+	return out;
 
 }
-
-/** A second on the way, 0 to 1, as what part of it has been gone: heavy things are slow to start, go on evenly and are stopped by what they strike. */
-fn heavily( t: f32 ) -> f32 { let k = 0.45; return select( ( 2 * t - k ) / ( 2 - k ), t * t / ( k * ( 2 - k ) ), t < k ); }
 
 /** One that falls from a place with a speed: where it is after so many seconds, how long it had been under way when it struck the ground (`x`), and how long it is that it lies. */
 struct Fallen { at: vec3f, flew: f32, lies: f32 }
@@ -172,11 +196,25 @@ fn fallen( from_: vec3f, goes: vec3f, long: f32, wide: f32, again: f32 ) -> Fall
 
 }
 
-fn nowhere() -> Set { return Set( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), vec3f( 0 ), 0, vec3f( 0 ), 0, 0, 0, 0, 0, vec3f( 0, 1, 0 ) ); }
+fn nowhere() -> Set { return Set( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), vec3f( 0 ), 0, vec3f( 0 ), 0, 0, 0, 0, 0, vec3f( 0, 1, 0 ), 0, vec3f( 0 ), 0 ); }
 
-fn lying( axes: mat3x3f, at: vec3f, s: Stone, size: f32, moved: vec3f, shut: f32, form: u32 ) -> Set {
+/** How a stone comes: out of which place in the ground and when, when it is where it waits, close before its place, and when all of them strike shut; seconds since the event began. */
+struct Coming { from_: vec3f, leaves: f32, waits: f32, shuts: f32 }
+fn comingOf( id: u32, s: Stone, e: Earthen, p: Power, f: Form, copy: u32 ) -> Coming {
 
-	return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, size, moved, shut, u32( s.first ), u32( s.many ), s.wide, form, s.across );
+	// (what is there from the first moment does not come)
+	if ( f.comes <= 0.02 ) { return Coming( vec3f( 0 ), - 1e3, - 1e3, - 1e3 ); }
+	let own = chances( vec3u( id, 41, p.seed ), 0 );
+	// (the first of them leave at once, and the last are there when it is full: no stone is quicker for being due soon)
+	let takes = p.arrives * mix( 0.72, 1.0, sqrt( s.wide / e.wide ) ) * mix( 0.9, 1.1, own.x );
+	let full = dueAt( f, false, 0.999 ).x;
+	let due = max( mix( takes, full, dueAt( f, false, s.comes ).x / max( full, 1e-3 ) ), takes );
+	// (they gather, and wait for the last of them, but not for long: then they close from below upward, all within a moment)
+	let shuts = max( min( due + 0.6, max( full, 1.1 * p.arrives ) + 0.12 + 0.13 * s.comes ), due + 0.13 );
+	let ring = 2 * PI * own.y;
+	var from_ = homeOf( f, e, s, copy, f.begins + due ).at + vec3f( cos( ring ), 0, sin( ring ) ) * ( p.reach * mix( 0.15, 0.6, own.z ) );
+	from_.y = floorAt( from_ ) - 1.2 * s.wide;
+	return Coming( from_, due - takes, due, shuts );
 
 }
 
@@ -192,49 +230,41 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 	let own = chances( vec3u( id, 41, p.seed ), 0 );
 	let more = chances( vec3u( id, 42, p.seed ), 0 );
 	let since = second - f.begins;
-	let heavy = sqrt( s.wide / e.wide );
-	// (what is there from the first moment does not come)
-	let due = select( - 1e3, dueAt( f, false, s.comes ).x, f.comes > 0.02 );
-	let takes = p.arrives * mix( 0.62, 1.0, heavy ) * mix( 0.9, 1.1, own.x );
+	let comes = comingOf( id, s, e, p, f, copy );
+	if ( since < max( comes.leaves, 0 ) ) { return nowhere(); }
 	let left = dueAt( f, true, s.goes ).x;
-	if ( since < max( due - takes, select( - 1e3, 0.0, f.comes <= 0.02 ) ) ) { return nowhere(); }
 	let home = homeOf( f, e, s, copy, min( second, f.begins + left ) );
 	let room = axesOf( s.along, normalize( s.off ) );
 	var axes = axesOf( home.along, home.off ) * transpose( room );
 	let axis = anyWay( more );
-	let size = 1 - 0.6 * e.apart;
-	var moved = vec3f( 0 );
-	var at = home.at;
-	var shut = 1e3;
-	if ( since < due ) {
-
-		// on its way up from the ground round about
-		let t = ( since - due + takes ) / takes;
-		let gone = heavily( t );
-		let ring = 2 * PI * own.y;
-		let out = p.reach * mix( 0.15, 0.6, own.z );
-		var from_ = home.at + vec3f( cos( ring ), 0, sin( ring ) ) * out;
-		from_.y = floorAt( from_ ) - 1.2 * s.wide;
-		let bends = cross( normalize( home.at - from_ + vec3f( 1e-4, 0, 0 ) ), axis ) * ( 0.22 * out * sin( PI * gone ) * ( 1 - gone ) );
-		at = mix( from_, home.at, gone ) + bends;
-		axes = axes * spun( axis, ( 1.2 + 2.2 * more.z ) * ( 1 - gone ) * ( 1 - gone ) );
-		moved = s.off * ( 0.6 * distance( at, home.at ) );
-		return lying( axes, at, s, size, moved, 1e3, e.form );
-
-	}
-	// at its place, or a little way out of it
-	let held = min( since, left );
-	let open = openAt( e, u32( s.nest ), p.seed, 0.045 * s.aside + 0.03 * ( own.x - 0.5 ), held );
-	let there = smoothstep( 0.2, 0.9, held - due );
-	let lift = s.wide * ( e.loose * s.feels * mix( 0.55, 1.35, own.y ) * open.much + e.apart * ( more.x * more.x * 1.6 - 0.2 ) ) * there;
-	shut = min( since - due, select( 1e3, open.ago, s.feels * there > 0.15 ) );
+	// (the looser the nearer to where all of it crumbles)
+	let apart = e.apart * ( 1 + 8 * s.ends * s.ends );
+	let size = 1 - 0.6 * apart;
+	let held = min( since, left ) - comes.shuts;
+	let there = smoothstep( 0.2, 0.9, held );
+	let open = openAt( e, u32( s.nest ), p.seed, 0.12 * s.aside + 0.06 * own.x, min( since, left ) );
+	// how far it is off its place: where it waits, and then drawn in faster and faster until it strikes; and, later, where it comes loose
+	let waits = clamp( - held / 0.13, 0, 1 );
+	let lift = s.wide * ( ( 0.5 + 0.7 * own.y ) * ( 1 - ( 1 - waits ) * ( 1 - waits ) ) + ( e.loose * s.feels * mix( 0.55, 1.35, own.y ) * open.much + apart * ( more.x * more.x * 1.6 - 0.2 ) ) * there );
+	var shut = select( 1e3, min( held, select( 1e3, open.ago, s.feels * there > 0.15 ) ), held >= 0 );
 	// (before it falls it breaks from the others)
 	let breaks = 0.12 * smoothstep( left - 0.3, left - 0.25, since );
 	let aside = anyWay( own ) - s.off * dot( anyWay( own ), s.off );
-	moved = s.off * ( lift + breaks * s.wide * own.z ) + aside * ( 0.28 * lift );
-	let tilt = spun( axis, ( 0.16 * more.z + 0.05 ) * min( lift / max( s.wide, 1e-4 ), 1.5 ) + 0.25 * breaks * more.z );
-	at += axes * moved;
-	axes = axes * tilt;
+	let drifts = sin( 2 * PI * ( since * mix( 0.12, 0.3, own.z ) + own.x ) ) * apart * apart;
+	var moved = s.off * ( lift + ( breaks * own.z + 0.5 * drifts ) * s.wide ) + aside * ( 0.28 * lift + 0.5 * apart * s.ends * s.wide );
+	var at = home.at + axes * moved;
+	axes = axes * spun( axis, ( 0.16 * more.z + 0.05 ) * min( lift / max( s.wide, 1e-4 ), 1.5 ) + 0.25 * breaks * more.z );
+	if ( since < comes.waits ) {
+
+		// on its way up from the ground round about
+		let t = ( since - comes.leaves ) / max( comes.waits - comes.leaves, 1e-3 );
+		let gone = t * t * ( 3 - 2 * t ) * mix( 0.6 + 0.4 * t, 1.0, t );
+		let bends = cross( normalize( at - comes.from_ + vec3f( 1e-4, 0, 0 ) ), axis ) * ( 0.1 * p.reach * sin( PI * gone ) * ( 1 - gone ) );
+		moved = s.off * ( 0.6 * distance( comes.from_, at ) * ( 1 - gone ) ) + moved;
+		at = mix( comes.from_, at, gone ) + bends;
+		axes = axes * spun( axis, ( 1.2 + 2.2 * more.z ) * ( 1 - gone ) * ( 1 - gone ) );
+
+	}
 	if ( since > left ) {
 
 		let before = homeOf( f, e, s, copy, f.begins + left - 0.02 );
@@ -244,12 +274,12 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 		at = fell.at;
 		// (it lies a while and is drawn into the ground)
 		at.y -= 2.4 * s.wide * smoothstep( 1.0 + 0.6 * more.y, 1.7 + 0.8 * more.y, fell.lies );
-		axes = spun( normalize( axis + vec3f( goes.z, 0, - goes.x ) * 0.5 ), ( 1 + 4 * more.z ) * mix( 1.4, 0.7, heavy ) * ( fell.flew + 0.12 * ( 1 - exp( - fell.lies / 0.1 ) ) ) ) * axes;
+		axes = spun( normalize( axis + vec3f( goes.z, 0, - goes.x ) * 0.5 ), ( 1 + 4 * more.z ) * mix( 1.4, 0.7, sqrt( s.wide / e.wide ) ) * ( fell.flew + 0.12 * ( 1 - exp( - fell.lies / 0.1 ) ) ) ) * axes;
 		moved = s.off * 10;
-		shut = 1e3;
+		shut = select( 1e3, fell.lies, fell.lies > 0 );
 
 	}
-	return lying( axes, at, s, size, moved, shut, e.form );
+	return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, size, moved, shut, u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, ( 1 - smoothstep( 0.1, 0.45, s.ends ) ) * ( 1 + 3.5 * open.much * s.feels * there ) );
 
 }
 

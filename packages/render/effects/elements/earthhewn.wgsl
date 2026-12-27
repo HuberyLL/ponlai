@@ -13,8 +13,8 @@ const RELIEVED = 0.012;
 /** Half how wide a joint is that is shut. */
 const JOINT = 0.0006;
 
-/** What is uneven at a place in the whole, all that the shape of the rock asks: how far a break stands out there, and how far the weather has eaten in, metres; and the beds, about 0. */
-struct Uneven { breaks: f32, worn: f32, bed: f32, more: f32 }
+/** What is uneven at a place in the whole, all that the shape of the rock asks: how far a break stands out there, and how far the weather has eaten in, metres; the beds, about 0; and how much of a vein of quartz there is, that runs through all of it. */
+struct Uneven { breaks: f32, worn: f32, bed: f32, more: f32, vein: f32 }
 fn unevenAt( q: vec3f, wide: f32, beds: f32, across: vec3f ) -> Uneven {
 
 	let most = min( RELIEF * wide, RELIEVED );
@@ -29,7 +29,9 @@ fn unevenAt( q: vec3f, wide: f32, beds: f32, across: vec3f ) -> Uneven {
 	let breaks = clamp( 0.8 * steps * most + 0.24 * a.y * most + 0.12 * l.x * most, - most, most );
 	// (the soft beds are eaten out, the hard ones stand as ledges; and here and there a piece is gone)
 	let worn = most * ( 0.85 * smoothstep( - 0.12, 0.35, l.x ) + 0.7 * smoothstep( 0.0, 0.55, a.z ) );
-	return Uneven( breaks, worn, l.z, a.w );
+	// (a vein is thin, bends, and comes to an end: where one goes on across a joint, the two stones were one)
+	let vein = 1 - smoothstep( 0.4, 1.0, abs( a.y + 0.06 * l.w ) / ( 0.045 * clamp( a.z + 0.25, 1e-3, 0.5 ) ) );
+	return Uneven( breaks, worn, l.z, a.w, vein );
 
 }
 
