@@ -4,7 +4,8 @@
 // A side is all it asks for. A roof of three layers is three roofs of which each one's foot lies on the next one's
 // head; a saddle is one whose ends are lifted and lean out. Everything along an edge is one short piece again and
 // again: a ridge, a gable's board with a flame on it.
-import { type Bundle, type Carved, type Placed, type Point, type Roof, type Side, type Structure, type BuildingVec as Vec, acrossOf, growBundle, onSide, outOf, reachAt, risesOf, levelOn, tipOf } from '../../../../packages/render/building.ts';
+import { type Bundle, type Carved, type Placed, type Point, type Structure, type MadeVec as Vec, growBundle } from '../../../../packages/render/making.ts';
+import { type Roof, type Side, acrossOf, onSide, outOf, reachAt, risesOf, levelOn, tipOf } from '../../../../packages/render/building.ts';
 import { Y, carved, from, jog } from '../Laying.ts';
 
 type Look = Omit<Carved, 'form'>;

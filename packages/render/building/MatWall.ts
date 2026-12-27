@@ -9,10 +9,10 @@
 // its laths on the outer, which is toward the left of the way from its beginning to its end.
 import { noise3, smoothstep } from '../util/noise.ts';
 import { type Vec, along, cross, gauss, squareTo, unit, vary } from '../vegetation/grown/Axis.ts';
-import type { Structure } from './Build.ts';
-import { type Lashing, type Standing, between, crossingOf, evenLog, tieCrossing } from './Lashing.ts';
-import { type Grown, type Log, growLog } from './Log.ts';
-import { type Mat, weaveMat } from './Mat.ts';
+import type { Structure } from '../making/Build.ts';
+import { type Lashing, type Standing, between, crossingOf, evenLog, tieCrossing } from '../making/Lashing.ts';
+import { type Grown, type Log, growLog } from '../making/Log.ts';
+import { type Mat, weaveMat } from '../making/Mat.ts';
 
 export interface MatWall {
 	pole: Log;

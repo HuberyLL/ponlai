@@ -1,14 +1,12 @@
 // The buildings this age was examined on: real ones by their published measures, each a skeleton with numbers of its
 // own and the name of a list. Where the numbers come from is told in the look's own notes.
-import type { BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import type { Sample } from '../Laying.ts';
-import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
 import { type Kit1500, type Piped, raised } from './Building.ts';
 import { scrollChurch, towerChurch } from './Churches.ts';
 import { cottonMill, gasworks, palmHouse, shoppingArcade, trainShed } from './Halls.ts';
 import { LISTS_1500 } from './Lists.ts';
 import { countryHouse, fourPorches, merchantPalace, townRow } from './Palaces.ts';
-import { MATERIALS_1500 } from './Stones.ts';
 import { bayTerrace, boulevardBlock, canalRow } from './Streets.ts';
 
 /** A building or a piece of one, and how it is looked at: `coarse`, how coarse its parts are, by how far one stands before it; `near`, what of it stands there; `more`, what its list has not. */
@@ -33,7 +31,7 @@ export const EUROPE1500_WHOLES: Readonly<Record<string, Seen>> = {
 };
 
 /** The lists with the materials they name. */
-export const EUROPE1500_WORKS = { materials: { ...MATERIALS_1500, ...DENSE_MATERIALS }, lists: LISTS_1500 };
+export const EUROPE1500_WORKS = { lists: LISTS_1500 };
 
 /** One of them laid out, or what of it stands near. */
 export const asSample = ( { list, plan, coarse = 5, near, age = 0.4, more }: Seen ): Sample<typeof EUROPE1500_WORKS> => ( build, { lists }, seed ) => {

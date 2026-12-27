@@ -1,7 +1,8 @@
 // Whole buildings of India and of the lands east of it: each is a skeleton with its own numbers and the name of a list,
 // and nothing else. They go by real ones, whose sizes stand beside them; where no published size was found the number is
 // a guess from a photograph or from the rest.
-import type { StructureBuild as Build, Decay, Skeleton, BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Decay, Skeleton } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { risen } from './Building.ts';
 import { faceGate, goldenBell, layeredHall, saddleHouse, splitGate, tallTemple, templeMountain, terraceMountain } from './East.ts';

@@ -5,27 +5,17 @@
 // Sizes are those measured on churches and castles of 1150 to 1450: courses of 200 to 350, joints of 5 to 10,
 // voussoirs 300 high in two orders, mullions near 100 broad, risers of 180. Whatever is modelled stands
 // upright as it stands in the wall, so that rain and soot find the sides they find there.
-import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, laid, ringed } from '../../../../packages/render/building.ts';
+import { clipped } from '../Fitted.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, DrawnStroke as Stroke, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, laid, ringed } from '../../../../packages/render/making.ts';
 import { hash3i } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, standing, way } from '../Laying.ts';
-import { type Mineral, box, sharp } from '../Making.ts';
+import { box, sharp } from '../Making.ts';
 
-const { dressed, mortar } = COMMON, stone = COMMON.materials.stone as Mineral;
+const { dressed, mortar } = COMMON;
 type Skin = Carved[ 'skin' ];
 type Coats = Skin[ 'coats' ];
-
-const LICHEN = { colours: [ [ 0.42, 0.41, 0.34 ], [ 0.5, 0.42, 0.2 ] ], share: 0.12 } as const;
-const MATERIALS: Record<string, PartMaterial> = {
-	stone, lime: COMMON.materials.lime, earth: COMMON.materials.earth,
-	// a limestone of fine round grains, with holes where a shell has fallen out
-	limestone: { ...stone, shine: 0.3, grain: { ...stone.grain, side: 0.18, rough: { length: 0.008, high: 0.0003, fall: 0.75 }, grains: [ { size: 0.0009, high: 0.00016, differ: 0.13, share: 0.85 }, { size: 0.003, high: 0.0002, differ: 0.09, share: 0.25 } ], pits: [ { every: 0.009, radius: [ 0.0003, 0.0016 ], deep: 0.7, share: 0.25 } ], shade: 0.26, stain: 0.08 }, weathering: { grime: { colour: [ 0.1, 0.09, 0.072 ], open: 0.12, low: 0.7 }, lichen: LICHEN, soaked: [ 0.6, 0.57, 0.53 ], slick: 0.3, moss: 0.6 } },
-	// the same trodden smooth
-	trodden: { ...stone, shine: 0.45, grain: { ...stone.grain, side: 0.18, rough: { length: 0.008, high: 0.00016, fall: 0.7 }, grains: [ { size: 0.0009, high: 0.00007, differ: 0.11, share: 0.8 } ], pits: [ { every: 0.009, radius: [ 0.0003, 0.0014 ], deep: 0.7, share: 0.2 } ], shade: 0.24, stain: 0.1 }, finish: { shine: 0.35, grain: 0.5 }, weathering: { grime: { colour: [ 0.075, 0.065, 0.05 ], open: 0.12, low: 0.7 }, lichen: { ...LICHEN, share: 0 }, soaked: [ 0.6, 0.57, 0.53 ], slick: 0.35, moss: 0.3 } },
-	// flint: glass where it was split, chalk where it was not
-	flint: { ...stone, shine: 0.3, grain: { ...stone.grain, side: 0.12, rough: { length: 0.01, high: 0.00005, fall: 0.6 }, grains: [ { size: 0.0016, high: 0.00002, differ: 0.1, share: 0.4 } ], pits: [ { every: 0.012, radius: [ 0.0002, 0.0007 ], deep: 0.4, share: 0.1 } ], shade: 0.12, stain: 0.04 }, finish: { shine: 0.62, grain: 0.12 }, weathering: { grime: { colour: [ 0.14, 0.125, 0.1 ], open: 0.03, low: 0.4 }, lichen: { ...LICHEN, share: 0.03 }, soaked: [ 0.7, 0.7, 0.7 ], slick: 0.1, moss: 0.3 } },
-};
 
 // ---- how the stones look
 
@@ -152,21 +142,6 @@ export function cellOf( at: readonly Point[], i: number, reach: number, joint: n
 	return line;
 
 }
-/** The part of an outline that lies no further along `n` than `far`. */
-export function clipped( line: readonly Point[], n: Point, far: number ): Point[] {
-
-	const out: Point[] = [], d = line.map( ( p ) => p[ 0 ] * n[ 0 ] + p[ 1 ] * n[ 1 ] - far );
-	line.forEach( ( a, k ) => {
-
-		const m = ( k + 1 ) % line.length, b = line[ m ];
-		if ( d[ k ] <= 0 ) out.push( a );
-		if ( d[ k ] * d[ m ] < 0 ) out.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * d[ k ] / ( d[ k ] - d[ m ] ), a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * d[ k ] / ( d[ k ] - d[ m ] ) ] );
-
-	} );
-	return out;
-
-}
-
 /** Courses of squared stone, each of its own height, the joints of one never over those of the last. `cut` is taken out of whatever it meets. */
 interface Walling { wide: number; courses: readonly number[]; long?: readonly [ number, number ]; joint?: number; deep?: number; cut?: ( x: number, y: number ) => boolean; less?: Placed; at?: ( row: number ) => readonly number[]; marked?: Readonly<Record<string, readonly Stroke[]>>; skin?: ( x: number, y: number ) => Skin | undefined }
 function walled( s: Structure, p: Plane, name: string, { ashlar, squared }: { ashlar: Block; squared: Omit<Carved, 'form'> }, { wide, courses, long = [ 1.2, 2.4 ], joint = 0.005, deep = ashlar.size[ 2 ], cut, less, at, marked = {}, skin }: Walling ): void {
@@ -532,7 +507,7 @@ const FLINTS: Colour[] = [ [ 0.022, 0.023, 0.026 ], [ 0.045, 0.048, 0.055 ], [ 0
 // ---- floors
 
 const FLAG: Block = {
-	...dressed, surface: 'trodden', size: [ 0.7, 0.07, 0.45 ], differ: 0, askew: 0.003, bowed: - 0.003, twisted: 0.005, edge: [ 0.005, 0.016 ], wears: 0.12, ragged: { size: 0.055, high: 0.0017 }, chips: { per: 5, deep: [ 0.001, 0.012 ], long: [ 3, 8 ], corners: 0.4, corner: [ 0.005, 0.035 ] },
+	...dressed, surface: 'troddenStone', size: [ 0.7, 0.07, 0.45 ], differ: 0, askew: 0.003, bowed: - 0.003, twisted: 0.005, edge: [ 0.005, 0.016 ], wears: 0.12, ragged: { size: 0.055, high: 0.0017 }, chips: { per: 5, deep: [ 0.001, 0.012 ], long: [ 3, 8 ], corners: 0.4, corner: [ 0.005, 0.035 ] },
 	face: { dishes: [ { size: 0.24, deep: 0.004, worn: 0.8 }, { size: 0.06, deep: 0.0005, worn: 1 } ], sheets: [ { length: 0.2, piece: 0.08, high: 0.0012, share: 0.3, worn: 1, ragged: 1 } ], grain: { length: 0.09, high: 0.0008, fall: 0.8, least: 0.002 }, pits: [ { every: 0.026, radius: [ 0.0008, 0.004 ], deep: 0.5, share: 0.22, crowd: 0.12 } ] },
 	marks: [], cracks: { size: 0.5, wide: 0.0012, deep: 0.004, share: 0.18 }, fine: 0.0021, fresh: { colour: [ 0.42, 0.385, 0.32 ], share: 0.4 },
 	skin: { ...INDOORS, beds: [ [ 0.29, 0.255, 0.195 ], [ 0.23, 0.21, 0.17 ], [ 0.34, 0.295, 0.22 ], [ 0.26, 0.205, 0.14 ], [ 0.19, 0.185, 0.17 ] ], band: 0.4, differ: 0.2, mottle: [ [ 0.06, 0.12 ], [ 0.015, 0.08 ], [ 0.004, 0.06 ] ], drift: [ 0.22, 0.1 ], grime: { colour: [ 0.09, 0.078, 0.06 ], most: 0.7, from: 0.1 }, coats: [ { colour: [ [ 0.2, 0.18, 0.145 ], [ 0.14, 0.125, 0.1 ] ], share: 0.42, cover: 0.55, length: 0.09, hollow: 0.7, roughness: 0.85 } ], roughness: [ 0.48, 0.3 ] },
@@ -551,7 +526,7 @@ const GRAVE = { long: 1.42, wide: 0.62 };
 
 /** A river's stones by their kinds: grey lime, dark slate, brown sandstone, pale quartz. */
 const COBBLE = ( beds: Colour[], [ a, b ]: Point, k: number ): Carved => ( {
-	...CUT, surface: 'trodden', edge: 0.001, warped: { length: 0.05, high: 0.0085 }, chips: undefined, cracks: { size: 0.09, wide: 0.0008, deep: 0.002, share: 0.12 }, fine: 0.0017,
+	...CUT, surface: 'troddenStone', edge: 0.001, warped: { length: 0.05, high: 0.0085 }, chips: undefined, cracks: { size: 0.09, wide: 0.0008, deep: 0.002, share: 0.12 }, fine: 0.0017,
 	// (three lumps grown into one, and the top trodden flat)
 	form: { kind: 'joined', soft: 0.022, of: [ ball( [ 0, 0, 0 ], [ 0.94 * a, 0.12, 0.94 * b ] ), ball( [ 0.17 * a, - 0.004, k * 0.13 * b ], [ 0.7 * a, 0.114, 0.78 * b ] ), ball( [ - 0.17 * a, - 0.006, - k * 0.1 * b ], [ 0.72 * a, 0.112, 0.8 * b ] ), sliced( [ 0, 0.053, 0 ], [ k * 0.09, 1, 0.07 ], 0.4, 0.016 ) ] },
 	face: { dishes: [ { size: 0.03, deep: 0.0008, worn: 1 } ], grain: { length: 0.04, high: 0.0008, fall: 0.8, least: 0.002 }, pits: [ { every: 0.014, radius: [ 0.0006, 0.0022 ], deep: 0.5, share: 0.22, crowd: 0.05 } ] },
@@ -563,7 +538,7 @@ export const BROAD: Point[] = [ [ 0.1, 0.092 ], [ 0.105, 0.078 ], [ 0.112, 0.066
 /** A step of a stair, 1.24 broad: a slab with a hollow trodden into it, deepest at its front edge. `at` where across, `deep` how deep. */
 const RISE = 0.175, TREAD = 0.29, FLIGHT = 1.24;
 const step = ( at: number, deep: number ): Carved => ( {
-	...CUT, surface: 'trodden', skin: { ...FLAG.skin, beds: [ [ 0.38, 0.335, 0.255 ], [ 0.33, 0.295, 0.23 ], [ 0.3, 0.275, 0.22 ] ], differ: 0.14, grime: { colour: [ 0.1, 0.086, 0.066 ], most: 0.8, from: 0.06 }, coats: [ { colour: [ [ 0.27, 0.24, 0.19 ], [ 0.2, 0.18, 0.145 ] ], share: 0.45, cover: 0.5, length: 0.24, hollow: 0.9, roughness: 0.85 }, speckled( 0.3 ) ] }, edge: 0.007, fine: 0.0019, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, marks: [ { kind: 'strokes', on: [ 'sides' ], way: 1.0, apart: 0.0062, long: 0.055, deep: 0.0011, sure: 0.5, share: 0.6 } ],
+	...CUT, surface: 'troddenStone', skin: { ...FLAG.skin, beds: [ [ 0.38, 0.335, 0.255 ], [ 0.33, 0.295, 0.23 ], [ 0.3, 0.275, 0.22 ] ], differ: 0.14, grime: { colour: [ 0.1, 0.086, 0.066 ], most: 0.8, from: 0.06 }, coats: [ { colour: [ [ 0.27, 0.24, 0.19 ], [ 0.2, 0.18, 0.145 ] ], share: 0.45, cover: 0.5, length: 0.24, hollow: 0.9, roughness: 0.85 }, speckled( 0.3 ) ] }, edge: 0.007, fine: 0.0019, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, marks: [ { kind: 'strokes', on: [ 'sides' ], way: 1.0, apart: 0.0062, long: 0.055, deep: 0.0011, sure: 0.5, share: 0.6 } ],
 	form: { kind: 'joined', of: [ box( [ FLIGHT, RISE - 0.004, TREAD + 0.06 ], [ 0, 0, 0 ] ),
 		// (the ball of the foot comes down on the edge: it is rounded off there, and dished behind; wide, and with no border)
 		ball( [ at, RISE / 2 + 0.42 - deep, TREAD / 2 + 0.05 ], [ 1.9, 0.84, 0.86 ], { less: true, soft: 0.055 } ), ball( [ at + 0.2, RISE / 2 + 0.3 - 0.8 * deep, TREAD / 2 + 0.03 ], [ 0.9, 0.6, 0.62 ], { less: true, soft: 0.05 } ), ball( [ at - 0.21, RISE / 2 + 0.3 - 0.85 * deep, TREAD / 2 + 0.02 ], [ 0.86, 0.6, 0.6 ], { less: true, soft: 0.05 } ),
@@ -577,7 +552,7 @@ const CORNICE: Point[] = [ ...sharp( [ - 0.14, - 0.1 ], [ 0, - 0.1 ] ), [ 0.006,
 const COPING: Point[] = [ ...sharp( [ - 0.17, 0 ], [ 0.03, 0 ], [ 0.03, 0.012 ] ), [ 0.05, 0.018 ], ...sharp( [ 0.058, 0.036 ], [ 0.058, 0.05 ], [ - 0.05, 0.13 ], [ - 0.09, 0.13 ], [ - 0.17, 0.08 ] ) ];
 
 export const EUROPE_STONES = {
-	materials: MATERIALS, ashlar: ASHLAR, squared: SQUARED, cut: CUT as Omit<Carved, 'form'>, indoors: { ...CUT, skin: INDOORS } as Omit<Carved, 'form'>, streaked: STREAKED, bed: BED, joint: JOINT,
+	ashlar: ASHLAR, squared: SQUARED, cut: CUT as Omit<Carved, 'form'>, indoors: { ...CUT, skin: INDOORS } as Omit<Carved, 'form'>, streaked: STREAKED, bed: BED, joint: JOINT,
 	rubble: { stone: RUBBLE, colours: FIELD, bed: RUBBLE_BED }, flint: { stone: FLINT, colours: FLINTS }, portal: { half: 0.4, foot: 0.2, orders: [ { out: 0, z: - 0.1, line: order( 0.14, 0.2, 0, 0.034 ) }, { out: 0.142, z: 0, line: order( 0.15, 0.2, 0, 0.036 ) } ], hood: HOOD( 0.075, 0.075 ) },
 	pier: PIER, tracery: TRACERY, pinnacle: PINNACLE, vault: { rib: { ...CUT, skin: { ...INDOORS, beds: [ [ 0.52, 0.48, 0.4 ], [ 0.47, 0.435, 0.365 ], [ 0.56, 0.52, 0.44 ] ] }, edge: 0.002, form: { kind: 'turned', line: RIB_LINE, arc: 0.1446 } } as Carved, boss: BOSS, web: { ...ASHLAR, chips: { per: 2, deep: [ 0.0008, 0.006 ], long: [ 3, 8 ], corners: 0.05, corner: [ 0.003, 0.008 ] }, skin: { ...INDOORS, beds: [ [ 0.6, 0.575, 0.505 ], [ 0.54, 0.515, 0.45 ], [ 0.65, 0.625, 0.56 ], [ 0.56, 0.51, 0.42 ] ], differ: 0.16 }, marks: AXED( 0.7, 0.0006 ), fine: 0.002 } as Block },
 	steps: [ step( - 0.07, 0.03 ), step( 0.05, 0.034 ), step( - 0.03, 0.04 ), step( 0.06, 0.026 ) ], flag: FLAG, dirt: DIRT, grave: { ...CUT, ...FLAG, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, edge: 0.004, warped: { length: 0.3, high: 0.0016 }, fine: 0.0018, form: { kind: 'box', size: [ GRAVE.wide, 0.07, GRAVE.long ] }, carved: [ { on: 'top', of: laid( CROSS, { at: [ 0, 0.08 ], size: 1.02 } ) } ] } as unknown as Carved,

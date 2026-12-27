@@ -1,24 +1,19 @@
 // The five small kinds of buildings to look at: pieces of two to five metres that show what each kind has of its own,
 // and whole buildings after real ones, whose sizes stand beside them where they were published; every other size is a
 // guess from photographs. Each is a skeleton under one of the lists.
-import { type Bearing, type StructureBuild as Build, type Decay, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { COMMON } from '../Common.ts';
+import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Decay, type Skeleton, type Wall, bones, box, carried, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { TRIBE } from '../Tribe.ts';
-import { HOUSES } from '../china/Lists.ts';
-import { DESERT_WORKS } from '../desert/Works.ts';
-import { JAPAN } from '../japan/Lists.ts';
 import { granaries, grassYard, paintedHouse, paintedYard, shellYard, stoneRing } from './Africa.ts';
 import { stood } from './Building.ts';
 import { barn, mission, shop, street, waterStop } from './Frontier.ts';
 import { farmYard, strawHouse, throneHall, tiledHouse, villageLane } from './Korea.ts';
 import { OTHERS_LISTS } from './Lists.ts';
 import { bochka, logHouse, logPyramid, manyDomed, onion, whiteChurch } from './Onion.ts';
-import { OTHERS_MATERIALS } from './Stuffs.ts';
 import { blackTent, hungCloths, tipi, yurt } from './Tents.ts';
 
 /** The lists with the materials of every trade they take from: medieval Europe's and the desert's, and for the houses of posts and ties the far east's. */
-export const OTHERS_WORKS = { materials: { ...TRIBE.materials, ...COMMON.materials, ...HOUSES.materials, ...JAPAN.materials, ...DESERT_WORKS.materials, ...OTHERS_MATERIALS }, ...OTHERS_LISTS };
+export const OTHERS_WORKS = { ...OTHERS_LISTS };
 const piece = ( build: Build, numbers: typeof OTHERS_WORKS, seed: number, list: keyof typeof OTHERS_LISTS, plan: () => Skeleton, { turn = 0, coarse = 1.8, age = 0.35, damp = 0.05, decay }: { turn?: number; decay?: Decay } & Partial<Bearing> = {} ): void => stood( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ], decay );
 
 /** A length of wall by itself, its front at z 0, or so far behind it. */

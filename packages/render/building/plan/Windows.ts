@@ -10,7 +10,7 @@
 // far it stands out of the wall where it ends.
 //
 // Nothing here is a material and nothing is a form in space: that is game/content/buildings/Windows.ts.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { type ArchShape, outlineOf } from './Arches.ts';
 import { type Member, ORDERS, farOf, highOf } from './Orders.ts';

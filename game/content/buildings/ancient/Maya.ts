@@ -5,8 +5,9 @@
 // is what the rooms stand on. Every tier leans and has a shadow line of its own; the stair stands out before them,
 // steeper than anyone would build it to be walked. And a front is in two halves: below a plain wall with doors, over
 // that all the ornament there is.
-import { type Corner, type Ground, type Panel, type Recess, type Skeleton, type BuildingVec as Vec, type Wall, bones, oblongArea, ringAt } from '../../../../packages/render/building.ts';
-import { about, apart, crowned, flight, mass, oblong, roundedOff, sunk } from './Shapes.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Ground, type Panel, type Recess, type Skeleton, type Wall, bones, oblongArea, ringAt } from '../../../../packages/render/building.ts';
+import { about, apart, crowned, flight, mass, oblong, roundedOff, sunk } from '../Bodies.ts';
 
 /** A stair up a side of a body from the ground, a slope of stone on either side of it: `out`: how far its foot stands before the body's. */
 function ascent( to: Vec, away: readonly [ number, number ], run: number, wide: number, rise: number, cheek: number, proud: number, of = 'stair' ): Skeleton[ 'flights' ] {

@@ -11,10 +11,10 @@
 // some hundreds of times.
 import { noise3 } from '../util/noise.ts';
 import { type Vec, along, cross, gauss, squareTo, turn, unit, vary } from '../vegetation/grown/Axis.ts';
-import type { Structure } from './Build.ts';
-import { type Bundle, growBundle } from './Bundle.ts';
-import { type Lashing, type Standing, between, crossingOf, evenLog, tieCrossing } from './Lashing.ts';
-import { type Grown, type Log, growLog } from './Log.ts';
+import type { Structure } from '../making/Build.ts';
+import { type Bundle, growBundle } from '../making/Bundle.ts';
+import { type Lashing, type Standing, between, crossingOf, evenLog, tieCrossing } from '../making/Lashing.ts';
+import { type Grown, type Log, growLog } from '../making/Log.ts';
 
 export interface Thatch {
 	/** the poles that run up the slope and how far apart they stand, metres */

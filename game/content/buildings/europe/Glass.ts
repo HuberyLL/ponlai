@@ -1,186 +1,16 @@
 // What filled a medieval window: small quarries in lead held by iron bars, pictures of coloured glass,
 // roundels with the scar of the glass-blower's iron, and where glass was too dear, parchment or oiled linen.
-//
-// A window is drawn as shapes laid one over another. Glass fills what is seen of each, and a lead runs
-// along every rim that shows; where three meet there is a lump of solder. A lead is a strip with a groove
-// on both sides, 5 to 6 mm broad, and no two pieces of glass lie in it at quite the same tilt: that is
-// what one sees first in an old window.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, growPane, growSheet, pathOf } from '../../../../packages/render/building.ts';
+// ( how glass is held in lead: ../Leaded.ts )
+import type { MasonryBlock as Block, Carved, Point, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, growPane } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Line, type Plane, type Sample, X, Y, block, carved, framed, jog, sheet, spot, standing, timber, way } from '../Laying.ts';
-import { JOINER, METAL, type Mineral, OAK, THIN, bright, plainSkin } from '../Making.ts';
+import { type Drawing, LEAD, PAINT, type Shape, circle, edged, growGlass, growPainting, leaded, oblong, rounded } from '../Leaded.ts';
+import { JOINER, THIN, plainSkin } from '../Making.ts';
 import { EUROPE_METALS } from './Metals.ts';
 
 type Mesh = Parameters<typeof growPane>[ 0 ];
-const { dressed, mortar } = COMMON, lime = COMMON.materials.lime as Mineral, clear = COMMON.materials.glass as Extract<PartMaterial, { kind: 'glass' }>, NONE = { ...lime.weathering.lichen, share: 0 };
-/** Glass coloured in the pot. The rain of centuries has eaten its outer face, so that a haze of its own colour stands in it when light comes through. */
-const pot = ( stained: Colour, haze: Colour, open = 0.5, rim = 0.8 ): PartMaterial => ( { ...clear, stained, weathering: { dust: { colour: haze, open, rim } } } );
-const thin = { ...lime, shine: 0.3, grain: { ...lime.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0007, high: 0.00003, differ: 0.12, share: 0.5 } ], pits: [], shade: 0.12, stain: 0.05 } } as const satisfies Mineral;
-const MATERIALS: Record<string, PartMaterial> = {
-	stone: COMMON.materials.stone, lime, oak: OAK[ 0 ], oakEnd: OAK[ 1 ], iron: EUROPE_METALS.materials.iron, steel: METAL.steel,
-	// potash glass: green from the iron in the sand, one melt more yellow than the next
-	quarryA: pot( [ 0.73, 0.83, 0.68 ], [ 0.5, 0.54, 0.42 ], 0.16, 0.6 ), quarryB: pot( [ 0.79, 0.86, 0.75 ], [ 0.52, 0.55, 0.45 ], 0.14, 0.6 ), quarryC: pot( [ 0.75, 0.8, 0.58 ], [ 0.5, 0.52, 0.36 ], 0.2, 0.6 ),
-	ruby: pot( [ 0.52, 0.012, 0.01 ], [ 0.62, 0.03, 0.018 ] ), rose: pot( [ 0.66, 0.035, 0.02 ], [ 0.7, 0.06, 0.03 ] ), blue: pot( [ 0.04, 0.13, 0.5 ], [ 0.08, 0.2, 0.6 ] ), night: pot( [ 0.02, 0.07, 0.36 ], [ 0.05, 0.12, 0.45 ] ), sky: pot( [ 0.09, 0.25, 0.6 ], [ 0.14, 0.32, 0.66 ] ), green: pot( [ 0.05, 0.26, 0.1 ], [ 0.08, 0.32, 0.14 ] ), olive: pot( [ 0.17, 0.33, 0.08 ], [ 0.22, 0.38, 0.12 ] ),
-	gold: pot( [ 0.8, 0.44, 0.035 ], [ 0.8, 0.48, 0.07 ] ), murrey: pot( [ 0.3, 0.05, 0.15 ], [ 0.36, 0.08, 0.2 ] ), brown: pot( [ 0.4, 0.17, 0.05 ], [ 0.45, 0.2, 0.07 ] ), flesh: pot( [ 0.75, 0.53, 0.36 ], [ 0.76, 0.56, 0.4 ] ), white: pot( [ 0.72, 0.77, 0.62 ], [ 0.72, 0.74, 0.6 ] ),
-	// iron scale and powdered glass burnt on
-	paint: { ...thin, shine: 0.2 },
-	parchment: { ...thin, shine: 0.4, through: { colour: [ 0.95, 0.72, 0.4 ], share: 0.5 }, weathering: { grime: { colour: [ 0.33, 0.21, 0.09 ], open: 0.2, low: 0.45 }, lichen: NONE, soaked: [ 0.6, 0.55, 0.46 ], slick: 0.2, moss: 0 } },
-	linen: { ...thin, shine: 0.3, through: { colour: [ 0.93, 0.76, 0.48 ], share: 0.42 }, weathering: { grime: { colour: [ 0.33, 0.24, 0.12 ], open: 0.2, low: 0.45 }, lichen: NONE, soaked: [ 0.6, 0.55, 0.46 ], slick: 0.2, moss: 0 } },
-};
-
-// ---- a window drawn as shapes
-
-/** One shape of a window: its rim, closed, its glass ( none where that is blown by itself ), the half width of the lead round it, and the shape it does not reach out of. */
-interface Shape { line: readonly Point[]; glass?: string; lead?: number; within?: number }
-export interface Drawing { size: readonly [ wide: number, high: number ]; shapes: readonly Shape[]; cuts: ReadonlyArray<{ of: number; line: readonly Point[] }>; paint: ReadonlyArray<{ of: number; line: readonly Point[]; wide: number; even?: boolean }> }
-
-/** A closed curve through points, one given twice a corner, as short steps. */
-function rounded( points: readonly Point[], step = 0.002 ): Point[] {
-
-	const n = points.length, at = ( i: number ) => points[ ( i % n + n ) % n ], same = ( a: Point, b: Point ) => a[ 0 ] === b[ 0 ] && a[ 1 ] === b[ 1 ], out: Point[] = [];
-	for ( let i = 0; i < n; i ++ ) {
-
-		const b = at( i ), c = at( i + 1 );
-		if ( same( b, c ) ) continue;
-		let a = at( i - 1 ), d = at( i + 2 );
-		if ( same( a, b ) ) a = [ 2 * b[ 0 ] - c[ 0 ], 2 * b[ 1 ] - c[ 1 ] ];
-		if ( same( c, d ) ) d = [ 2 * c[ 0 ] - b[ 0 ], 2 * c[ 1 ] - b[ 1 ] ];
-		const steps = Math.max( 1, Math.ceil( Math.hypot( c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ] ) / step ) );
-		for ( let k = 0; k < steps; k ++ ) { const t = k / steps, p = ( e: 0 | 1 ) => 0.5 * ( 2 * b[ e ] + ( c[ e ] - a[ e ] ) * t + ( 2 * a[ e ] - 5 * b[ e ] + 4 * c[ e ] - d[ e ] ) * t * t + ( 3 * b[ e ] - a[ e ] - 3 * c[ e ] + d[ e ] ) * t ** 3 ); out.push( [ p( 0 ), p( 1 ) ] ); }
-
-	}
-	return out;
-
-}
-export const edged = ( points: readonly Point[] ) => rounded( points.flatMap( ( p ) => [ p, p ] ) ), circle = ( x: number, y: number, r: number ) => arc( x, y, r, 0, 2 * Math.PI * 71 / 72, 71 ), oblong = ( x0: number, y0: number, x1: number, y1: number ) => edged( [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ] );
-const holds = ( line: readonly Point[], x: number, y: number ): boolean => {
-
-	let odd = false;
-	for ( let i = 0, j = line.length - 1; i < line.length; j = i ++ ) { const [ ax, ay ] = line[ i ], [ bx, by ] = line[ j ]; if ( ay > y !== by > y && x < ax + ( y - ay ) / ( by - ay ) * ( bx - ax ) ) odd = ! odd; }
-	return odd;
-
-};
-
-/** Which shape is seen at a place, by its number; - 1 outside the window. */
-function seenIn( { size: [ wide, high ], shapes }: Drawing ): ( x: number, y: number ) => number {
-
-	const boxes = shapes.map( ( { line } ) => [ Math.min( ...line.map( ( p ) => p[ 0 ] ) ), Math.max( ...line.map( ( p ) => p[ 0 ] ) ), Math.min( ...line.map( ( p ) => p[ 1 ] ) ), Math.max( ...line.map( ( p ) => p[ 1 ] ) ) ] );
-	const inside = ( k: number, x: number, y: number ): boolean => { const b = boxes[ k ], w = shapes[ k ].within; return x >= b[ 0 ] && x <= b[ 1 ] && y >= b[ 2 ] && y <= b[ 3 ] && holds( shapes[ k ].line, x, y ) && ( w === undefined || inside( w, x, y ) ); };
-	return ( x, y ) => {
-
-		if ( Math.abs( x ) > wide / 2 || Math.abs( y ) > high / 2 ) return - 1;
-		for ( let k = shapes.length - 1; k >= 0; k -- ) if ( inside( k, x, y ) ) return k;
-		return - 1;
-
-	};
-
-}
-
-/** The leads of a window as one net of strokes: along each rim where it shows, a frame round all, solder where they meet. */
-function leadsOf( d: Drawing, half = 0.0031 ): Stroke[] {
-
-	const seen = seenIn( d ), [ wide, high ] = d.size, out: Stroke[] = [], look = { high: 0.0009, swell: 'round', straight: true } as const;
-	const run = ( line: readonly Point[], w: number, shows: ( x: number, y: number ) => boolean ) => {
-
-		let part: Point[] = [];
-		const end = () => { if ( part.length > 1 ) out.push( { line: part.filter( ( _, i ) => i % 2 === 0 || i === part.length - 1 ), wide: w, ...look } ); part = []; };
-		for ( const p of line ) if ( shows( p[ 0 ], p[ 1 ] ) ) part.push( p );
-		else end();
-		end();
-
-	};
-	// (a rim shows where nothing laid over it is seen on both its sides)
-	d.shapes.forEach( ( { line, lead = half }, k ) => run( [ ...line, line[ 0 ] ], lead, ( x, y ) => [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ].some( ( [ a, b ] ) => { const q = seen( x + 0.0009 * a, y + 0.0009 * b ); return q === k || q >= 0 && d.shapes[ q ].within === k; } ) ) );
-	d.cuts.forEach( ( { of, line } ) => { const { long, at } = pathOf( line ), n = Math.ceil( long / 0.002 ); run( Array.from( { length: n + 1 }, ( _, i ) => at( i / n ).p ), half, ( x, y ) => seen( x, y ) === of ); } );
-	const x = wide / 2 - 0.002, y = high / 2 - 0.002;
-	out.push( { line: [ [ - x, - y ], [ x, - y ], [ x, y ], [ - x, y ], [ - x, - y ] ], wide: 0.0048, ...look } );
-	const cell = 0.002, solder: Point[] = [];
-	for ( let v = - high / 2 + cell; v < high / 2; v += cell ) for ( let u = - wide / 2 + cell; u < wide / 2; u += cell ) {
-
-		const near = new Set( [ [ - 1, - 1 ], [ 1, - 1 ], [ - 1, 1 ], [ 1, 1 ] ].map( ( [ a, b ] ) => seen( u + 0.5 * cell * a, v + 0.5 * cell * b ) ) );
-		if ( near.size > 2 && solder.every( ( q ) => Math.hypot( q[ 0 ] - u, q[ 1 ] - v ) > 0.009 ) ) solder.push( [ u, v ] );
-
-	}
-	return [ ...out, ...solder.map( ( [ u, v ], i ) => disc( u, v, 0.0044 + 0.001 * Math.sin( 7 * i ), { high: 0.0017, over: 0.005 } ) ) ];
-
-}
-
-/** Every piece of a window's glass, each in its own plane: what is seen of a shape, on a lattice whose steps the leads hide. It lies in x and y, its face toward z. */
-export function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.026, uneven = 2, cell = 0.002 ): void {
-
-	const seen = seenIn( d ), [ wide, high ] = d.size, nx = Math.ceil( wide / cell ), ny = Math.ceil( high / cell ), label = new Int32Array( nx * ny ), thick = 0.003, own = ( k: number, n: number ) => { const v = Math.sin( ( k + 1 ) * 12.9898 + n * 78.233 + seed % 1000 ) * 43758.5453; return v - Math.floor( v ); };
-	for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++ ) label[ i + j * nx ] = seen( ( i + 0.5 ) * cell - wide / 2, ( j + 0.5 ) * cell - high / 2 );
-	const at = ( i: number, j: number ) => i < 0 || j < 0 || i >= nx || j >= ny ? - 1 : label[ i + j * nx ], known = new Map<number, number>();
-	d.shapes.forEach( ( { line, glass }, k ) => {
-
-		if ( ! glass ) return;
-		const out = mesh.surface( glass ), xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), mx = ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, my = ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2, reach = Math.max( Math.max( ...xs ) - mx, Math.max( ...ys ) - my );
-		// (its tilt: a large piece less, or it would leave its lead; and its waves, long one way)
-		const most = tilts * Math.min( 1, 0.07 / reach ), a = most * ( 2 * own( k, 1 ) - 1 ), b = most * ( 2 * own( k, 2 ) - 1 ), turn = 6.28 * own( k, 3 ), c = Math.cos( turn ), s = Math.sin( turn );
-		// (it is thicker at one side than at the other, which shifts what is seen through it)
-		const wedge = ( side: number, n: number ) => 0.014 * uneven * ( 2 * own( k, 9 + 2 * side + n ) - 1 ), slope = ( x: number, y: number, side: number ): Point => { const u = x * c + y * s, v = y * c - x * s, p = 6.28 * own( k, 4 + side ), g = 0.0085 * Math.sin( 95 * u + 14 * v + p ) + 0.005 * Math.sin( 210 * u - 35 * v + 2 * p ) + 0.002 * Math.sin( 520 * u + 3 * p + 60 * v ), h = 0.004 * Math.sin( 60 * v + p ); return [ a + wedge( side, 0 ) + uneven * ( g * c - h * s ), b + wedge( side, 1 ) + uneven * ( g * s + h * c ) ]; };
-		known.clear();
-		const corner = ( i: number, j: number, side: 0 | 1 ): number => {
-
-			const key = 2 * ( i + j * ( nx + 1 ) ) + side, had = known.get( key );
-			if ( had !== undefined ) return had;
-			const x = i * cell - wide / 2, y = j * cell - high / 2, [ p, q ] = slope( x, y, side ), l = Math.hypot( p, q, 1 ), up = side ? - 1 : 1;
-			// (dirt gathers along the lead)
-			let rim = 0;
-			for ( let e = 0; e < 8; e ++ ) for ( const f of [ 3, 5 ] ) if ( at( Math.round( i + f * Math.cos( e * 0.785 ) ), Math.round( j + f * Math.sin( e * 0.785 ) ) ) !== k ) rim += 1 / 11;
-			const v = out.count;
-			out.vertex( [ x, y, a * ( x - mx ) + b * ( y - my ) + up * thick / 2 ], [ - up * p / l, - up * q / l, up / l ], x, y, [ Math.min( 1, rim ), 1, 0, own( k, 7 ) ], 0, 0, own( k, 7 ) );
-			known.set( key, v );
-			return v;
-
-		};
-		const i0 = Math.max( 0, Math.floor( ( mx - reach + wide / 2 ) / cell ) - 1 ), i1 = Math.min( nx, Math.ceil( ( mx + reach + wide / 2 ) / cell ) + 1 ), j0 = Math.max( 0, Math.floor( ( my - reach + high / 2 ) / cell ) - 1 ), j1 = Math.min( ny, Math.ceil( ( my + reach + high / 2 ) / cell ) + 1 );
-		for ( let j = j0; j < j1; j ++ ) for ( let i = i0; i < i1; i ++ ) {
-
-			if ( label[ i + j * nx ] !== k ) continue;
-			const quad = ( p: number, q: number, r: number, t: number ) => out.index.push( p, q, r, p, r, t );
-			quad( corner( i, j, 0 ), corner( i + 1, j, 0 ), corner( i + 1, j + 1, 0 ), corner( i, j + 1, 0 ) );
-			quad( corner( i, j, 1 ), corner( i, j + 1, 1 ), corner( i + 1, j + 1, 1 ), corner( i + 1, j, 1 ) );
-			// (its cut edges, deep in the lead)
-			for ( const [ u, v, p, q, r, t ] of [ [ 0, - 1, 0, 0, 1, 0 ], [ 1, 0, 1, 0, 1, 1 ], [ 0, 1, 1, 1, 0, 1 ], [ - 1, 0, 0, 1, 0, 0 ] ] ) if ( at( i + u, j + v ) !== k ) quad( corner( i + p, j + q, 0 ), corner( i + p, j + q, 1 ), corner( i + r, j + t, 1 ), corner( i + r, j + t, 0 ) );
-
-		}
-
-	} );
-
-}
-
-/** Lines of the brush on the glass, thin at both ends unless they are even: strips a hair before its face. */
-export function growPainting( mesh: Mesh, sheetOf: ThinSheet, d: Drawing, seed: number ): void {
-
-	const seen = seenIn( d );
-	d.paint.forEach( ( { of, line, wide, even }, k ) => {
-
-		const { long, at } = pathOf( line ), z = 0.0027 + 0.00002 * ( k % 7 ), n = Math.max( 2, Math.ceil( long / 0.001 ) );
-		// (as far as its own piece of glass is seen)
-		const shows = Array.from( { length: n + 1 }, ( _, i ) => seen( ...at( i / n ).p ) === of );
-		for ( let a = 0; a <= n; a ++ ) {
-
-			if ( ! shows[ a ] ) continue;
-			let b = a;
-			while ( b < n && shows[ b + 1 ] ) b ++;
-			if ( b > a ) growSheet( mesh, sheetOf, [ ( b - a ) / n * long, 2 * wide ], ( u, v ) => { const t = ( a + b ) / 2 / n + u / long, { p, way: w } = at( t ), h = even ? v : v * ( 0.18 + 0.82 * Math.sin( Math.PI * Math.min( 1, 0.12 + 0.82 * t ) ) ** 0.7 ); return [ p[ 0 ] + h * Math.sin( w ), p[ 1 ] - h * Math.cos( w ), z ]; }, seed + k );
-			a = b;
-
-		}
-
-	} );
-
-}
-
-export const LEAD: Omit<Carved, 'form'> = {
-	...bright( [ [ 0.125, 0.13, 0.138 ], [ 0.1, 0.105, 0.113 ], [ 0.16, 0.165, 0.173 ] ], { gone: 0.14, flake: 0.005, length: 0.05, rough: 0.7, under: plainSkin( [ [ 0.19, 0.192, 0.19 ], [ 0.155, 0.158, 0.16 ], [ 0.23, 0.23, 0.224 ] ], { grime: { colour: [ 0.06, 0.055, 0.045 ], most: 0.7, from: 0.12 } } ) } ),
-	face: { grain: { length: 0.02, high: 0.0002, fall: 0.8, least: 0.001 } }, torn: {}, marks: [], fresh: { colour: [ 0.3, 0.3, 0.31 ], share: 0 }, edge: 0.0007, wears: 0.05, warped: { length: 0.06, high: 0.0007 }, fine: 0.00095,
-};
-const leaded = ( d: Drawing, half?: number ): Carved => ( { ...LEAD, form: { kind: 'pierced', of: leadsOf( d, half ), thick: 0.0044 } } );
-const PAINT: ThinSheet = { ...THIN, surface: 'paint', waves: [], skin: plainSkin( [ [ 0.022, 0.016, 0.012 ], [ 0.03, 0.021, 0.015 ] ], { grime: { colour: [ 0.02, 0.015, 0.012 ], most: 0.3, from: 0.2 } } ), fine: 0.0009, along: 0.0022 };
-
+const { dressed, mortar } = COMMON;
 /** Quarries: lozenges as broad and as high as said, one melt beside another. */
 const QUARRIES: Drawing = ( () => {
 
@@ -188,7 +18,7 @@ const QUARRIES: Drawing = ( () => {
 	for ( let j = - 7; j <= 7; j ++ ) for ( let i = - 4; i <= 4; i ++ ) {
 
 		const x = ( i + ( j % 2 ? 0.5 : 0 ) ) * a, y = j * b / 2;
-		if ( Math.abs( x ) - a / 2 < wide / 2 - 0.001 && Math.abs( y ) - b / 2 < high / 2 - 0.001 ) shapes.push( { line: edged( [ [ x, y - b / 2 ], [ x + a / 2, y ], [ x, y + b / 2 ], [ x - a / 2, y ] ] ), glass: ( [ 'quarryB', 'quarryA', 'quarryB', 'quarryC', 'quarryA' ] as const )[ Math.floor( 5 * Math.abs( Math.sin( 37.1 * i + 91.7 * j ) ) ) ] } );
+		if ( Math.abs( x ) - a / 2 < wide / 2 - 0.001 && Math.abs( y ) - b / 2 < high / 2 - 0.001 ) shapes.push( { line: edged( [ [ x, y - b / 2 ], [ x + a / 2, y ], [ x, y + b / 2 ], [ x - a / 2, y ] ] ), glass: ( [ 'forestGlassB', 'forestGlassA', 'forestGlassB', 'forestGlassC', 'forestGlassA' ] as const )[ Math.floor( 5 * Math.abs( Math.sin( 37.1 * i + 91.7 * j ) ) ) ] } );
 
 	}
 	return { size: [ wide, high ], shapes, cuts: [], paint: [] };
@@ -205,20 +35,20 @@ const SAINT: Drawing = ( () => {
 		brush = ( w: number, ...line: Point[] ) => paint.push( { of, line: line.map( ( [ x, y ], i ): Point => { const q = 7 * paint.length + 3 * i, far = Math.abs( x ) < 0.03 && y > 0.035 && y < 0.13 ? 0 : Math.min( 0.0016, w ); return [ x + far * Math.sin( q ), y + far * Math.sin( 1.7 * q + 1 ) ]; } ), wide: w * ( 1 + 0.22 * Math.sin( 5 * paint.length ) ) } ), pearl = ( x: number, y: number, r: number ) => paint.push( { of, line: arc( x, y, r, 0, 2 * Math.PI, 12 ), wide: 0.0007, even: true } );
 	// the mosaic
 	const outer = 0.013, band = 0.052, inner = 0.012, all = outer + band + inner;
-	add( oblong( - W, - H, W, H ), 'white' );
-	const mosaic = add( oblong( - W + all, - H + all, W - all, H - all ), 'ruby' ), p = 0.0535, inset = 0.0072;
+	add( oblong( - W, - H, W, H ), 'potWhite' );
+	const mosaic = add( oblong( - W + all, - H + all, W - all, H - all ), 'potRuby' ), p = 0.0535, inset = 0.0072;
 	for ( let j = - 8; j <= 8; j ++ ) for ( let i = - 6; i <= 6; i ++ ) {
 
 		if ( ( i + j ) % 2 ) continue;
 		const x = i * p, y = j * p, r = p - 1.41 * inset;
 		if ( Math.abs( x ) > W - 0.05 || Math.abs( y ) > H - 0.05 || Math.hypot( x, y ) < 0.15 ) continue;
-		of = add( edged( [ [ x, y - r ], [ x + r, y ], [ x, y + r ], [ x - r, y ] ] ), [ 'blue', 'night', 'sky', 'blue', 'night' ][ Math.abs( i * 3 + j * 7 + i * j ) % 5 ], { within: mosaic } );
+		of = add( edged( [ [ x, y - r ], [ x + r, y ], [ x, y + r ], [ x - r, y ] ] ), [ 'potBlue', 'potNight', 'potSky', 'potBlue', 'potNight' ][ Math.abs( i * 3 + j * 7 + i * j ) % 5 ], { within: mosaic } );
 		// (a trellis with a ring in its middle)
 		pearl( x, y, 0.0085 );
 		for ( const e of [ - 1, 1 ] ) for ( const f of [ - 1, 1 ] ) brush( 0.0007, [ x + e * 0.0065, y + f * 0.0065 ], [ x + e * 0.5 * r * 0.9, y + f * 0.5 * r * 0.9 ] );
 
 	}
-	for ( let j = - 8; j <= 8; j ++ ) for ( let i = - 6; i <= 6; i ++ ) if ( ( i + j ) % 2 && Math.abs( i * p ) < W - 0.05 && Math.abs( j * p ) < H - 0.05 && Math.hypot( i, j ) * p > 0.19 ) add( circle( i * p, j * p, 0.0098 ), 'gold', { within: mosaic } );
+	for ( let j = - 8; j <= 8; j ++ ) for ( let i = - 6; i <= 6; i ++ ) if ( ( i + j ) % 2 && Math.abs( i * p ) < W - 0.05 && Math.abs( j * p ) < H - 0.05 && Math.hypot( i, j ) * p > 0.19 ) add( circle( i * p, j * p, 0.0098 ), 'potGold', { within: mosaic } );
 	// the border: leaves on red and blue by turns between two fillets of white
 	const leaf = ( x: number, y: number, a: number, glass: string ) => {
 
@@ -231,35 +61,35 @@ const SAINT: Drawing = ( () => {
 	for ( const e of [ - 1, 1 ] ) {
 
 		const mid = outer + band / 2, up = ( H - mid - band / 2 ) * 2 / 9, across = ( W - mid - band / 2 ) * 2 / 6;
-		for ( let k = 0; k < 9; k ++ ) { const y = - H + mid + band / 2 + ( k + 0.5 ) * up, x = e * ( W - mid ); add( oblong( x - band / 2, y - up / 2, x + band / 2, y + up / 2 ), k % 2 ? 'night' : k % 4 ? 'ruby' : 'rose' ); leaf( x, y, 0, [ 'olive', 'white', 'gold' ][ ( k + ( e > 0 ? 1 : 0 ) ) % 3 ] ); }
-		for ( let k = 0; k < 6; k ++ ) { const x = - W + mid + band / 2 + ( k + 0.5 ) * across, y = e * ( H - mid ); add( oblong( x - across / 2, y - band / 2, x + across / 2, y + band / 2 ), k % 2 ? 'ruby' : 'blue' ); leaf( x, y, e > 0 ? Math.PI / 2 : - Math.PI / 2, [ 'gold', 'olive', 'white' ][ k % 3 ] ); }
-		for ( const f of [ - 1, 1 ] ) { const x = e * ( W - mid ), y = f * ( H - mid ); add( oblong( x - band / 2, y - band / 2, x + band / 2, y + band / 2 ), 'green' ); of = add( circle( x, y, 0.016 ), 'gold' ); pearl( x, y, 0.005 ); for ( let k = 0; k < 6; k ++ ) brush( 0.0008, [ x + 0.0065 * Math.cos( k * 1.047 ), y + 0.0065 * Math.sin( k * 1.047 ) ], [ x + 0.0125 * Math.cos( k * 1.047 ), y + 0.0125 * Math.sin( k * 1.047 ) ] ); }
+		for ( let k = 0; k < 9; k ++ ) { const y = - H + mid + band / 2 + ( k + 0.5 ) * up, x = e * ( W - mid ); add( oblong( x - band / 2, y - up / 2, x + band / 2, y + up / 2 ), k % 2 ? 'potNight' : k % 4 ? 'potRuby' : 'potRose' ); leaf( x, y, 0, [ 'potOlive', 'potWhite', 'potGold' ][ ( k + ( e > 0 ? 1 : 0 ) ) % 3 ] ); }
+		for ( let k = 0; k < 6; k ++ ) { const x = - W + mid + band / 2 + ( k + 0.5 ) * across, y = e * ( H - mid ); add( oblong( x - across / 2, y - band / 2, x + across / 2, y + band / 2 ), k % 2 ? 'potRuby' : 'potBlue' ); leaf( x, y, e > 0 ? Math.PI / 2 : - Math.PI / 2, [ 'potGold', 'potOlive', 'potWhite' ][ k % 3 ] ); }
+		for ( const f of [ - 1, 1 ] ) { const x = e * ( W - mid ), y = f * ( H - mid ); add( oblong( x - band / 2, y - band / 2, x + band / 2, y + band / 2 ), 'potGreen' ); of = add( circle( x, y, 0.016 ), 'potGold' ); pearl( x, y, 0.005 ); for ( let k = 0; k < 6; k ++ ) brush( 0.0008, [ x + 0.0065 * Math.cos( k * 1.047 ), y + 0.0065 * Math.sin( k * 1.047 ) ], [ x + 0.0125 * Math.cos( k * 1.047 ), y + 0.0125 * Math.sin( k * 1.047 ) ] ); }
 
 	}
 	const R = 0.2;
 	// the round: a ring of pearls, a ring of red, the blue of heaven
-	const pearls = add( circle( 0, 0, R ), 'white' ), red = add( circle( 0, 0, R - 0.0185 ), 'ruby' ), sky = add( circle( 0, 0, R - 0.033 ), 'blue' );
+	const pearls = add( circle( 0, 0, R ), 'potWhite' ), red = add( circle( 0, 0, R - 0.0185 ), 'potRuby' ), sky = add( circle( 0, 0, R - 0.033 ), 'potBlue' );
 	of = pearls;
 	for ( let k = 0; k < 62; k ++ ) pearl( ( R - 0.0092 ) * Math.cos( k / 62 * 6.2832 ), ( R - 0.0092 ) * Math.sin( k / 62 * 6.2832 ), 0.0043 );
 	for ( let k = 0; k < 8; k ++ ) { const a = ( k + 0.5 ) * Math.PI / 4, ray = ( from: number, to: number, b: number ): Point[] => [ [ from * Math.cos( b ), from * Math.sin( b ) ], [ to * Math.cos( b ), to * Math.sin( b ) ] ]; cuts.push( { of: pearls, line: ray( R - 0.02, R, a ) }, { of: red, line: ray( R - 0.035, R - 0.018, a + 0.3 ) } ); }
 	for ( const e of [ - 1, 1 ] ) cuts.push( { of: sky, line: [ [ e * 0.045, 0.085 ], [ e * 0.17, 0.1 ] ] }, { of: sky, line: [ [ e * 0.04, 0.004 ], [ e * 0.17, 0.02 ] ] } );
 	// the figure to its waist
 	const on = { within: sky, lead: 0.0023 }, mirror = ( half: Point[] ): Point[] => [ ...half, ...[ ...half ].reverse().map( ( [ x, y ] ): Point => [ - x, y ] ) ];
-	add( circle( 0, 0.077, 0.0655 ), 'ruby', on );
-	const halo = add( circle( 0, 0.077, 0.055 ), 'gold', on );
-	const mantle = add( rounded( mirror( [ [ 0.02, 0.026 ], [ 0.055, 0.014 ], [ 0.092, - 0.012 ], [ 0.114, - 0.06 ], [ 0.127, - 0.12 ], [ 0.14, - 0.2 ], [ 0.14, - 0.2 ] ] ) ), 'murrey', on );
-	const robe = add( rounded( [ [ - 0.024, 0.027 ], [ - 0.024, 0.027 ], [ 0.024, 0.027 ], [ 0.024, 0.027 ], [ 0.043, - 0.02 ], [ 0.05, - 0.085 ], [ 0.062, - 0.2 ], [ 0.062, - 0.2 ], [ - 0.028, - 0.2 ], [ - 0.028, - 0.2 ], [ - 0.034, - 0.09 ], [ - 0.038, - 0.02 ] ] ), 'olive', on );
+	add( circle( 0, 0.077, 0.0655 ), 'potRuby', on );
+	const halo = add( circle( 0, 0.077, 0.055 ), 'potGold', on );
+	const mantle = add( rounded( mirror( [ [ 0.02, 0.026 ], [ 0.055, 0.014 ], [ 0.092, - 0.012 ], [ 0.114, - 0.06 ], [ 0.127, - 0.12 ], [ 0.14, - 0.2 ], [ 0.14, - 0.2 ] ] ) ), 'potMurrey', on );
+	const robe = add( rounded( [ [ - 0.024, 0.027 ], [ - 0.024, 0.027 ], [ 0.024, 0.027 ], [ 0.024, 0.027 ], [ 0.043, - 0.02 ], [ 0.05, - 0.085 ], [ 0.062, - 0.2 ], [ 0.062, - 0.2 ], [ - 0.028, - 0.2 ], [ - 0.028, - 0.2 ], [ - 0.034, - 0.09 ], [ - 0.038, - 0.02 ] ] ), 'potOlive', on );
 	cuts.push( { of: robe, line: [ [ - 0.06, - 0.105 ], [ 0.08, - 0.113 ] ] }, { of: mantle, line: [ [ 0.04, - 0.045 ], [ 0.13, - 0.03 ] ] }, { of: mantle, line: [ [ - 0.02, - 0.135 ], [ - 0.14, - 0.13 ] ] } );
-	const collar = add( rounded( [ [ - 0.026, 0.03 ], [ - 0.026, 0.03 ], [ 0.026, 0.03 ], [ 0.026, 0.03 ], [ 0.021, 0.012 ], [ 0, 0.003 ], [ - 0.021, 0.012 ] ] ), 'gold', on );
+	const collar = add( rounded( [ [ - 0.026, 0.03 ], [ - 0.026, 0.03 ], [ 0.026, 0.03 ], [ 0.026, 0.03 ], [ 0.021, 0.012 ], [ 0, 0.003 ], [ - 0.021, 0.012 ] ] ), 'potGold', on );
 	// (sleeve and hand raised to bless; the other hand under the book)
-	const sleeve = add( rounded( [ [ - 0.112, - 0.075 ], [ - 0.085, - 0.062 ], [ - 0.052, - 0.07 ], [ - 0.052, - 0.07 ], [ - 0.046, - 0.098 ], [ - 0.046, - 0.098 ], [ - 0.075, - 0.118 ], [ - 0.115, - 0.125 ] ] ), 'sky', on );
-	const cuff = add( edged( [ [ - 0.066, - 0.063 ], [ - 0.036, - 0.052 ], [ - 0.03, - 0.066 ], [ - 0.06, - 0.08 ] ] ), 'gold', on );
-	const hand = add( rounded( [ [ - 0.058, - 0.056 ], [ - 0.067, - 0.036 ], [ - 0.064, - 0.016 ], [ - 0.067, 0.012 ], [ - 0.06, 0.017 ], [ - 0.053, 0.014 ], [ - 0.046, 0.017 ], [ - 0.04, 0.011 ], [ - 0.041, - 0.012 ], [ - 0.03, - 0.016 ], [ - 0.022, - 0.008 ], [ - 0.0165, - 0.015 ], [ - 0.027, - 0.035 ], [ - 0.037, - 0.05 ] ] ), 'flesh', on );
-	const other = add( rounded( [ [ 0.048, - 0.116 ], [ 0.07, - 0.137 ], [ 0.1, - 0.135 ], [ 0.112, - 0.115 ], [ 0.102, - 0.104 ] ] ), 'flesh', on );
-	const book = add( edged( [ [ 0.031, - 0.034 ], [ 0.1, - 0.026 ], [ 0.107, - 0.109 ], [ 0.038, - 0.118 ] ] ), 'rose', on );
+	const sleeve = add( rounded( [ [ - 0.112, - 0.075 ], [ - 0.085, - 0.062 ], [ - 0.052, - 0.07 ], [ - 0.052, - 0.07 ], [ - 0.046, - 0.098 ], [ - 0.046, - 0.098 ], [ - 0.075, - 0.118 ], [ - 0.115, - 0.125 ] ] ), 'potSky', on );
+	const cuff = add( edged( [ [ - 0.066, - 0.063 ], [ - 0.036, - 0.052 ], [ - 0.03, - 0.066 ], [ - 0.06, - 0.08 ] ] ), 'potGold', on );
+	const hand = add( rounded( [ [ - 0.058, - 0.056 ], [ - 0.067, - 0.036 ], [ - 0.064, - 0.016 ], [ - 0.067, 0.012 ], [ - 0.06, 0.017 ], [ - 0.053, 0.014 ], [ - 0.046, 0.017 ], [ - 0.04, 0.011 ], [ - 0.041, - 0.012 ], [ - 0.03, - 0.016 ], [ - 0.022, - 0.008 ], [ - 0.0165, - 0.015 ], [ - 0.027, - 0.035 ], [ - 0.037, - 0.05 ] ] ), 'potFlesh', on );
+	const other = add( rounded( [ [ 0.048, - 0.116 ], [ 0.07, - 0.137 ], [ 0.1, - 0.135 ], [ 0.112, - 0.115 ], [ 0.102, - 0.104 ] ] ), 'potFlesh', on );
+	const book = add( edged( [ [ 0.031, - 0.034 ], [ 0.1, - 0.026 ], [ 0.107, - 0.109 ], [ 0.038, - 0.118 ] ] ), 'potRose', on );
 	// hair and beard round the face
-	const hair = add( rounded( mirror( [ [ 0, 0.127 ], [ 0.022, 0.122 ], [ 0.0365, 0.1 ], [ 0.039, 0.075 ], [ 0.034, 0.05 ], [ 0.021, 0.029 ], [ 0.007, 0.0155 ] ] ) ), 'brown', on );
-	const face = add( rounded( mirror( [ [ 0, 0.111 ], [ 0.015, 0.108 ], [ 0.0245, 0.092 ], [ 0.0245, 0.07 ], [ 0.0185, 0.052 ], [ 0.009, 0.041 ] ] ) ), 'flesh', { ...on, lead: 0.0019 } );
+	const hair = add( rounded( mirror( [ [ 0, 0.127 ], [ 0.022, 0.122 ], [ 0.0365, 0.1 ], [ 0.039, 0.075 ], [ 0.034, 0.05 ], [ 0.021, 0.029 ], [ 0.007, 0.0155 ] ] ) ), 'potBrown', on );
+	const face = add( rounded( mirror( [ [ 0, 0.111 ], [ 0.015, 0.108 ], [ 0.0245, 0.092 ], [ 0.0245, 0.07 ], [ 0.0185, 0.052 ], [ 0.009, 0.041 ] ] ) ), 'potFlesh', { ...on, lead: 0.0019 } );
 	for ( const e of [ - 1, 1 ] ) {
 
 		of = face;
@@ -316,7 +146,7 @@ const SAINT: Drawing = ( () => {
 /** Roundels in rows, each row set between those of the last, small three-cornered pieces between them. */
 const ROUNDELS = ( () => {
 
-	const r = 0.0505, wide = 5 * 2.06 * r, row = 2.06 * r * 0.866, rows = 7, high = ( rows - 1 ) * row + 2.06 * r, at: Point[] = [], shapes: Shape[] = [ { line: oblong( - wide / 2, - high / 2, wide / 2, high / 2 ), glass: 'quarryC' } ];
+	const r = 0.0505, wide = 5 * 2.06 * r, row = 2.06 * r * 0.866, rows = 7, high = ( rows - 1 ) * row + 2.06 * r, at: Point[] = [], shapes: Shape[] = [ { line: oblong( - wide / 2, - high / 2, wide / 2, high / 2 ), glass: 'forestGlassC' } ];
 	for ( let j = 0; j < rows; j ++ ) for ( let i = - 3; i <= 3; i ++ ) { const x = ( i + ( j % 2 ? 0.5 : 0 ) ) * 2.06 * r, y = ( j - ( rows - 1 ) / 2 ) * row; if ( Math.abs( x ) < wide / 2 - 0.9 * r ) { at.push( [ x, y ] ); shapes.push( { line: circle( x, y, r ) } ); } }
 	// (where a row ends the room for half a one is closed with a cut piece)
 	return { r, at, drawing: { size: [ wide, high ], shapes, cuts: [], paint: [] } as Drawing };
@@ -362,13 +192,13 @@ const HIDE: ThinSheet = {
 	skin: plainSkin( [ [ 0.7, 0.56, 0.35 ], [ 0.66, 0.51, 0.3 ], [ 0.74, 0.61, 0.4 ] ], { drift: [ 0.24, 0.16 ], mottle: [ [ 0.05, 0.05 ], [ 0.012, 0.07 ], [ 0.004, 0.08 ] ], roughness: [ 0.55, 0.2 ], coats: [ { colour: [ [ 0.55, 0.39, 0.2 ], [ 0.5, 0.34, 0.17 ] ], share: 0.26, cover: 0.3, length: 0.16, roughness: 0.55 }, { colour: [ [ 0.8, 0.71, 0.52 ], [ 0.82, 0.74, 0.57 ] ], share: 0.24, cover: 0.24, length: 0.09, streak: 2.4, roughness: 0.55 }, { colour: [ [ 0.36, 0.22, 0.1 ], [ 0.3, 0.18, 0.08 ] ], share: 0.14, cover: 0.45, length: 0.007, gather: [ 0.09, 0.8 ], roughness: 0.6 } ] } ),
 };
 const OILED: ThinSheet = {
-	...HIDE, surface: 'linen', waves: [ { long: 0.2, wide: 0.12, high: 0.0014 }, { long: 0.05, wide: 0.04, high: 0.0004 } ], marks: [ { kind: 'cloth', on: [ 'top' ], apart: 0.0016, high: 0.00016 } ], fine: 0.0016,
+	...HIDE, surface: 'oiledLinen', waves: [ { long: 0.2, wide: 0.12, high: 0.0014 }, { long: 0.05, wide: 0.04, high: 0.0004 } ], marks: [ { kind: 'cloth', on: [ 'top' ], apart: 0.0016, high: 0.00016 } ], fine: 0.0016,
 	skin: plainSkin( [ [ 0.6, 0.48, 0.3 ], [ 0.56, 0.44, 0.27 ], [ 0.64, 0.52, 0.34 ] ], { drift: [ 0.28, 0.14 ], mottle: [ [ 0.06, 0.05 ], [ 0.004, 0.08 ] ], roughness: [ 0.6, 0.2 ], coats: [ { colour: [ [ 0.46, 0.33, 0.17 ], [ 0.4, 0.28, 0.14 ] ], share: 0.28, cover: 0.3, length: 0.2, streak: 1.8, roughness: 0.55 }, { colour: [ [ 0.7, 0.61, 0.44 ], [ 0.72, 0.64, 0.48 ] ], share: 0.24, cover: 0.22, length: 0.12, roughness: 0.65 } ] } ),
 };
 const twisted = ( points: number ): Array<readonly [ number, number, number, number ]> => Array.from( { length: points }, ( _, k ) => { const a = k / ( points - 1 ) * 2 * Math.PI * 1.15 - 0.95; return [ 0.0085 * Math.cos( a ), 0.0085 * Math.sin( a ), 0.0016 * ( k / points - 0.5 ) * 4, 0.0014 ] as const; } );
 
 export const EUROPE_GLASS = {
-	materials: MATERIALS, quarries: QUARRIES, saint: SAINT, roundels: ROUNDELS, paint: PAINT, jamb: JAMB, stile, lath, hide: HIDE, oiled: OILED, nail: EUROPE_METALS.nails.small,
+	quarries: QUARRIES, saint: SAINT, roundels: ROUNDELS, paint: PAINT, jamb: JAMB, stile, lath, hide: HIDE, oiled: OILED, nail: EUROPE_METALS.nails.small,
 	quarryLead: leaded( QUARRIES ), saintLead: leaded( SAINT ), roundelLead: leaded( ROUNDELS.drawing ),
 	bar: { ...EUROPE_METALS.cresset.grate, form: { kind: 'limb', line: [ [ - 0.29, 0, 0, 0.0062 ], [ 0.29, 0, 0, 0.0062 ] ] }, fine: 0.0011 } as Carved,
 	// a strip of lead bound round the bar, its ends twisted
@@ -436,7 +266,7 @@ export const EUROPE_GLASS_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 		glazed( s, 'roundel', drawing, roundelLead, y, 0 );
 		for ( const [ u, v ] of at ) {
 
-			const glass = [ 'quarryB', 'quarryA', 'quarryB', 'quarryC' ][ Math.floor( 4 * s.rng() ) ], a = 6.28 * s.rng();
+			const glass = [ 'forestGlassB', 'forestGlassA', 'forestGlassB', 'forestGlassC' ][ Math.floor( 4 * s.rng() ) ], a = 6.28 * s.rng();
 			s.place( s.kind( 'roundel', [ glass ], 4, ( mesh, own ) => growRoundel( mesh, glass, r, own ) ), [ - u, y + v, 0 ], [ Math.cos( a ), Math.sin( a ), 0 ], [ - Math.sin( a ), Math.cos( a ), 0 ] );
 
 		}

@@ -7,7 +7,8 @@
 import { type Member, drawn, drawnAlong } from './Drawn.ts';
 import { type CoatedTimber, carved, jog, timber } from './Laying.ts';
 import { type Skin, skinned } from './Skins.ts';
-import { type Area, type Carved, type Corner, type Roof, type Side, type Structure, type BuildingVec as Vec, acrossOf, crossingsAt, levelsOn, onSide, outOf, reachAt, risesOf, seenRuns, tipOf, valleysOf } from '../../../packages/render/building.ts';
+import type { Carved, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Area, type Corner, type Roof, type Side, acrossOf, crossingsAt, levelsOn, onSide, outOf, reachAt, risesOf, seenRuns, tipOf, valleysOf } from '../../../packages/render/building.ts';
 
 export interface PitchedKit {
 	cover: Skin;

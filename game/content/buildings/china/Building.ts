@@ -1,11 +1,12 @@
 // A house: a skeleton and a list of what it is made of. Nothing here knows how wide it is, how many posts it
 // has or what its roof is like; that is the skeleton's ( Houses.ts ). Nothing in a skeleton knows of brick or
 // tile; that is the list's. Either can be changed without the other.
-import { type Bearing, type StructureBuild as Build, type Carved, type Skeleton, bones, headAt } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Carved } from '../../../../packages/render/making.ts';
+import { type Skeleton, bones, headAt } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { Y, block, from, jog, timber } from '../Laying.ts';
-import { type Masonry } from '../Masonry.ts';
+import type { Masonry } from '../Masonry.ts';
 import { type StairKit, stepped as climbed } from '../Stairs.ts';
 import { type VaultKit, vaulted } from '../Vaults.ts';
 import { type WallKit, isClad, walled } from '../Walled.ts';

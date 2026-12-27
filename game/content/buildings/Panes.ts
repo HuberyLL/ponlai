@@ -2,7 +2,7 @@
 //
 // A pane is never quite flat, so no two mirror the same picture, and dust gathers where the rain dries: along its
 // lower edge and in its corners.
-import { type Structure, type BuildingVec as Vec, seedOf } from '../../../packages/render/building.ts';
+import { type Structure, type MadeVec as Vec, seedOf } from '../../../packages/render/making.ts';
 import { noise3 } from '../../../packages/render/data.ts';
 import { coarseOf } from './Drawn.ts';
 import { clamped, threads } from './Wear.ts';

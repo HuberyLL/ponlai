@@ -3,7 +3,7 @@
 // A wall says how long and how high the place is, or what outline an arch leaves of it. The stone fills
 // that as a mason would have it: its corners knocked off, each by itself, its face broken here and there,
 // its colour one of the field's. Which way it came out is its seed's; the same place has several.
-import type { Carved, Colour, Placed, Point } from '../../../packages/render/building.ts';
+import type { Carved, Colour, Placed, Point } from '../../../packages/render/making.ts';
 import { mulberry32 } from '../../../packages/render/data.ts';
 
 export interface Rough {

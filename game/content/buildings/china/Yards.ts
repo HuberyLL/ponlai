@@ -2,7 +2,8 @@
 // thick block with a flat roof.
 //
 // Each is put together of what is there already, houses, walls and gates, moved to where they belong.
-import { type Corner, type Fill, type FramePlan, type Skeleton, type BuildingVec as Vec, type Wall, bones, frameOf, moved, rectangle, stacked, terraced, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Fill, type FramePlan, type Skeleton, type Wall, bones, frameOf, moved, rectangle, stacked, terraced, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
 import { smallHouse, stepped } from './Frames.ts';
 import { broadGate, freeWall, hangingGate, screenWall } from './Gates.ts';
 import { all, courtHouse } from './Houses.ts';

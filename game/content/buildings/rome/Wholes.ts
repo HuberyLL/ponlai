@@ -1,14 +1,13 @@
 // The buildings this age was examined on: real ones by their published measures, each a skeleton with numbers
 // of its own and the name of a list. Where the numbers come from is told in the look's own notes.
-import { type StructureBuild as Build, type Decay, ORDERS, type Skeleton, type BuildingVec as Vec, box, carried } from '../../../../packages/render/building.ts';
-import { type EuropeKit, housed } from '../europe/Building.ts';
-import { EUROPE_WORKS } from '../europe/Works.ts';
+import type { StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Decay, ORDERS, type Skeleton, box, carried } from '../../../../packages/render/building.ts';
+import { type CarriedKit, housed } from '../Carried.ts';
 import type { Sample } from '../Laying.ts';
 import { courtHouse, flats, townStreet } from './Houses.ts';
 import { ROME_LISTS } from './Lists.ts';
-import { ROME_ROOFS } from './Roofs.ts';
 import { greatRotunda, porchedTemple, roundTemple, temple } from './Temples.ts';
-import { ROME_WALLS } from './Walls.ts';
+import { MENDED } from '../europe/Masonries.ts';
 import { aqueduct, arena, theatre, townGate, triumphalArch, vaultedHall } from './Works.ts';
 
 const { corinthian, composite, doric, earlyDoric, greekDoric, ionic, tuscan } = ORDERS;
@@ -39,13 +38,13 @@ export const ROME_WHOLES: Readonly<Record<string, { list: string; plan: () => Sk
 };
 
 /** The lists with the materials they name. */
-export const ROME_WORKS = { materials: { ...EUROPE_WORKS.materials, ...ROME_ROOFS.materials, ...ROME_WALLS.materials }, lists: ROME_LISTS };
+export const ROME_WORKS = { lists: ROME_LISTS };
 
 /** One of them as it was built, or by its years ( `decay` ); `near`: only what of it stands there, for a picture from close by; `kit`: what it is laid under in place of its own list. */
-function whole( build: Build, { lists }: typeof ROME_WORKS, seed: number, name: string, coarse: number, { age = 0.4, near, decay, kit }: { age?: number; near?: ( at: Vec ) => boolean; decay?: Decay; kit?: Partial<EuropeKit> } = {} ): void {
+function whole( build: Build, { lists }: typeof ROME_WORKS, seed: number, name: string, coarse: number, { age = 0.4, near, decay, kit }: { age?: number; near?: ( at: Vec ) => boolean; decay?: Decay; kit?: Partial<CarriedKit> } = {} ): void {
 
 	const { list, plan } = ROME_WHOLES[ name ];
-	housed( build, { age, damp: 0.08, coarse }, seed, plan(), { ...lists[ list ], ...kit }, decay );
+	housed( build, { age, damp: 0.08, coarse }, seed, plan(), { ...lists[ list ], ...kit }, decay && { ...MENDED, decay } );
 	if ( near ) build.lines.splice( 0, build.lines.length, ...build.lines.filter( ( { at } ) => near( at as unknown as Vec ) ) );
 
 }

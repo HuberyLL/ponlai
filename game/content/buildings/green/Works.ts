@@ -1,28 +1,20 @@
 // Buildings that plants live on: the places of this kind, each a skeleton with its numbers, its lists and its planting;
 // buildings of four other ages, each tended and left to itself; and the new parts, set out side by side. What a building
 // is planted with is told by two numbers, how much grows and how far it is left to itself ( Planting.ts ).
-//
-// One table for each age whose stones, woods and tiles are asked for, since the ages call some of them alike.
-import { type Bearing, type SoilBed, type StructureBuild as Build, type PartMaterial, type SteadFace, type BuildingVec as Vec, bones, oblongFace } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type SoilBed, type SteadFace, bones, oblongFace } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { ANCIENT_MATERIALS } from '../ancient/Stones.ts';
-import { HOUSES } from '../china/Lists.ts';
-import { CITY_SURFACES } from '../city/Looks.ts';
-import { EUROPE_WORKS } from '../europe/Works.ts';
 import { felted, watered, wired } from './Beds.ts';
 import { greened } from './Building.ts';
 import { bambooHall, crownHouse, gardenWalk, rootBridges, steelTrees, takenGallery, treeCube, turfFarm } from './Houses.ts';
 import { abbey, oldFlats, steepHill, whiteHouse } from './Others.ts';
 import { futureStreet, grownDwelling } from './Own.ts';
 import { type GreenPlace, bed, bow, curved, eyed, hoop, placeMoved, strand } from './Place.ts';
-import { GREEN_SURFACES } from './Stuffs.ts';
 import { columnHill, forestTower, layeredHotel, meadowWall, stepGarden, treeTenants } from './Towers.ts';
 
-type Materials = Readonly<Record<string, PartMaterial>>;
-const table = ( more: Materials = {} ): { materials: Materials } => ( { materials: { ...CITY_SURFACES, ...GREEN_SURFACES, ...more } } );
-const { limestone } = ANCIENT_MATERIALS;
-export const GREEN_WORKS = table( { limestone } ), GREEN_STONE_WORKS = table( ANCIENT_MATERIALS ), GREEN_EUROPE_WORKS = table( EUROPE_WORKS.materials as Materials ), GREEN_CHINA_WORKS = table( HOUSES.materials as Materials );
-type Numbers = { materials: Materials };
+/** Nothing of its own: every place brings the lists it is built of. */
+export const GREEN_WORKS = {};
+type Numbers = typeof GREEN_WORKS;
 const put = ( build: Build, seed: number, place: GreenPlace, bearing: Partial<Bearing> = {} ): void => greened( build, { age: 0.4, damp: 0.1, coarse: 2.4, ...bearing }, seed, place );
 
 export const GREEN_WORK_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
@@ -89,20 +81,17 @@ export const GREEN_WORK_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		put( build, seed + 1, placeMoved( { parts: hut.parts.filter( ( p ) => p.by !== 'garden' ) }, [ 2.8, 0, 0 ] ), { coarse: 1.8 } );
 
 	},
-};
-/** Stone of the ancient world. */
-export const GREEN_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
+
+	// ---- stone of the ancient world
 	greentemple: ( build, _numbers, seed ) => put( build, seed, takenGallery(), { damp: 0.4, age: 0.8, coarse: 5.5 } ),
 	greenmayatended: ( build, _numbers, seed ) => put( build, seed, steepHill( 'tended' ), { coarse: 4 } ),
 	greenmayaleft: ( build, _numbers, seed ) => put( build, seed, steepHill( 'left' ), { coarse: 4, age: 0.9, damp: 0.4 } ),
-};
-/** A church of the middle ages. */
-export const GREEN_EUROPE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
+
+	// ---- a church of the middle ages
 	greenabbeytended: ( build, _numbers, seed ) => put( build, seed, abbey( 'tended' ), { coarse: 3.4 } ),
 	greenabbeyleft: ( build, _numbers, seed ) => put( build, seed, abbey( 'left' ), { coarse: 3.4, age: 0.9, damp: 0.4 } ),
-};
-/** A merchant's house in the south of China. */
-export const GREEN_CHINA_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
+
+	// ---- a merchant's house in the south of China
 	greenwhitetended: ( build, _numbers, seed ) => put( build, seed, whiteHouse( 'tended' ), { coarse: 3, age: 0.12, damp: 0.02 } ),
 	greenwhiteleft: ( build, _numbers, seed ) => put( build, seed, whiteHouse( 'left' ), { coarse: 3, age: 0.9, damp: 0.4 } ),
 };

@@ -1,7 +1,7 @@
 // What stands and lies out of doors along a line that may turn: a street with its kerbs, its pavements and what is
 // painted on it, a fence, poles with wires between them, a scaffold before a wall. As every plan it says where and
 // how large, and never of what.
-import { type Vec } from '../../vegetation/grown/Axis.ts';
+import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { type Front, after, gridded, parted } from './Front.ts';
 import type { Corner } from './Roof.ts';
 import { type Bar, type Floor, type Post, type Rail, type Skeleton, bones } from './Skeleton.ts';

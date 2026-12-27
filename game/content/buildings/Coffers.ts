@@ -3,7 +3,8 @@
 // between them draw together.
 //
 // A panel is one piece with its frame, cut to the place it fills on the vault's face ( plan/Vaults.ts ).
-import { type Placed, type Point, type Structure, type Vault, type BuildingVec as Vec, vaultOf } from '../../../packages/render/building.ts';
+import type { Placed, Point, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Vault, vaultOf } from '../../../packages/render/building.ts';
 import { carved, jog } from './Laying.ts';
 import type { Stone } from './Orders.ts';
 

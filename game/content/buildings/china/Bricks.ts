@@ -3,23 +3,14 @@
 //
 // Sizes are those of the Qing rules and of measured walls: `large` 480 by 240 by 128 mm, the rubbed facing
 // brick 288 by 144 by 64, the "gold" brick of the hall 640 square and 96 thick.
-import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, DrawnStroke as Stroke, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { beads, disc, fret, growCoat, laid, ring } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, DrawnStroke as Stroke, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { beads, disc, fret, growCoat, laid, ring } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, laidInCourses, lying, spot, standing, way } from '../Laying.ts';
 import { LOTUS_FLOOR, WALL_DRAGON, bordered, peonyBranch, stamped } from './Patterns.ts';
 import { TILES } from './Tiles.ts';
 
 const { greyBrick, greyTile, mortar } = COMMON;
-const clay = COMMON.materials.clay as Extract<PartMaterial, { kind: 'mineral' }>;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	clay, lime: COMMON.materials.lime, glaze: TILES.materials.glaze,
-	// brick rubbed smooth on stone, its holes filled with its own dust
-	rubbed: { ...clay, shine: 0.3, weathering: { ...clay.weathering, lichen: { ...clay.weathering.lichen, share: 0.25 * clay.weathering.lichen.share } }, grain: { ...clay.grain, rough: { length: 0.004, high: 0.00009, fall: 0.7 }, grains: [ { size: 0.0007, high: 0.00008, differ: 0.14, share: 0.7 }, { size: 0.0019, high: 0.0001, differ: 0.2, share: 0.1 } ], pits: [ { every: 0.007, radius: [ 0.0002, 0.0008 ], deep: 0.7, share: 0.2 } ] } },
-	// soaked in tung oil until it takes no more, and polished by feet
-	oiled: { ...clay, shine: 0.5, grain: { ...clay.grain, rough: { length: 0.01, high: 0.00004, fall: 0.6 }, grains: [ { size: 0.0007, high: 0.00002, differ: 0.1, share: 0.6 } ], pits: [ { every: 0.012, radius: [ 0.0002, 0.0007 ], deep: 0.6, share: 0.12 } ] }, finish: { shine: 0.65, grain: 0.25 }, weathering: { ...clay.weathering, grime: { colour: [ 0.1, 0.085, 0.065 ], open: 0.1, low: 0.6 }, lichen: { ...clay.weathering.lichen, share: 0 } } },
-};
 
 /** The brick of a city wall: thick, coarse, and out in the weather for six hundred years. */
 const CITY: Block = {
@@ -41,7 +32,7 @@ const CITY_BED: Block = { ...mortar, size: [ 1, 1, 0.12 ], face: { grain: { leng
 
 /** A facing brick, cut and rubbed on five sides and laid without a joint to be seen. */
 const FITTED: Block = {
-	...greyBrick, surface: 'rubbed', size: [ 0.283, 0.0615, 0.12 ], differ: 0, askew: 0, bowed: 0, twisted: 0, edge: [ 0.0003, 0.0012 ], ragged: { size: 0.003, high: 0.0003 }, chips: { per: 1.4, deep: [ 0.0003, 0.0016 ], long: [ 4, 9 ], corners: 0.02, corner: [ 0.001, 0.004 ] },
+	...greyBrick, surface: 'rubbedBrick', size: [ 0.283, 0.0615, 0.12 ], differ: 0, askew: 0, bowed: 0, twisted: 0, edge: [ 0.0003, 0.0012 ], ragged: { size: 0.003, high: 0.0003 }, chips: { per: 1.4, deep: [ 0.0003, 0.0016 ], long: [ 4, 9 ], corners: 0.02, corner: [ 0.001, 0.004 ] },
 	face: { grain: { length: 0.07, high: 0.00025, fall: 0.5, least: 0.0012 }, pits: [ { every: 0.02, radius: [ 0.0004, 0.0016 ], deep: 0.7, share: 0.16, crowd: 0.06 } ] }, marks: [], cracks: undefined, grit: undefined, burnt: undefined,
 	skin: { ...greyBrick.skin, beds: [ [ 0.225, 0.222, 0.208 ], [ 0.195, 0.196, 0.19 ], [ 0.258, 0.25, 0.228 ], [ 0.17, 0.174, 0.172 ] ], differ: 0.24, drift: [ 0.07, 0.11 ], mottle: [ [ 0.012, 0.08 ], [ 0.003, 0.07 ] ], edge: 0.06, coats: [ { colour: [ [ 0.36, 0.345, 0.3 ], [ 0.42, 0.405, 0.355 ] ], share: 0.3, cover: 0.42, length: 0.13, streak: 0.4, roughness: 0.93 }, { colour: [ [ 0.115, 0.112, 0.1 ], [ 0.085, 0.084, 0.078 ] ], share: 0.3, cover: 0.42, length: 0.12, streak: 0.4, gather: [ 0.4, 0.5 ], roughness: 0.92 } ], roughness: [ 0.82, 0.3 ] },
 	fresh: { colour: [ 0.27, 0.275, 0.27 ], share: 0.7 }, fine: 0.0012,
@@ -50,7 +41,7 @@ const SLURRY: Block = { ...mortar, size: [ 1, 1, 0.06 ], skin: { ...mortar.skin,
 
 /** The brick of a palace floor, so dense that it rings: two years in the making. */
 const GOLD_BRICK: Block = {
-	...FITTED, surface: 'oiled', size: [ 0.64, 0.64, 0.09 ], edge: [ 0.0001, 0.0005 ], chips: { per: 1.6, deep: [ 0.0006, 0.006 ], long: [ 3, 8 ], corners: 0.12, corner: [ 0.002, 0.012 ] }, face: { grain: { length: 0.22, high: 0.0007, fall: 0.8, least: 0.004 } }, cracks: { size: 0.4, wide: 0.0007, deep: 0.0012, share: 0.12 },
+	...FITTED, surface: 'oiledBrick', size: [ 0.64, 0.64, 0.09 ], edge: [ 0.0001, 0.0005 ], chips: { per: 1.6, deep: [ 0.0006, 0.006 ], long: [ 3, 8 ], corners: 0.12, corner: [ 0.002, 0.012 ] }, face: { grain: { length: 0.22, high: 0.0007, fall: 0.8, least: 0.004 } }, cracks: { size: 0.4, wide: 0.0007, deep: 0.0012, share: 0.12 },
 	skin: { ...FITTED.skin, beds: [ [ 0.062, 0.062, 0.06 ], [ 0.05, 0.051, 0.051 ], [ 0.076, 0.074, 0.069 ] ], differ: 0.22, drift: [ 0.16, 0.14 ], coats: [], roughness: [ 0.9, 0.5 ] },
 	// (rubbed and oiled until it shines all over; what is dull is the paste in the joints, and it covers the rims)
 	fresh: { colour: [ 0.075, 0.073, 0.068 ], share: 0.8 }, layers: [ { thick: 0.00005, off: { share: 0, flake: 0.003, length: 0.1 }, skin: { beds: [ [ 0.05, 0.05, 0.048 ], [ 0.041, 0.042, 0.042 ], [ 0.06, 0.058, 0.054 ] ], band: 40, differ: 0.18, drift: [ 0.2, 0.16 ], mottle: [ [ 0.03, 0.06 ] ], grime: { colour: [ 0.12, 0.1, 0.075 ], most: 0.6, from: 0.1 }, edge: 0.02, top: 0, coats: [ { colour: [ [ 0.13, 0.12, 0.1 ], [ 0.1, 0.09, 0.075 ] ], share: 0.3, cover: 0.24, length: 0.24, roughness: 0.4 } ], roughness: [ 0.17, 0.06 ] } } ], fine: 0.0016,
@@ -82,7 +73,7 @@ const TOMB: Carved = { ...PRESSED, form: { kind: 'box', size: [ 0.36, 0.06, 0.17
 
 /** Carved out of fine brick for a gate or a screen: peonies in a frame of mouldings, a fret round them. */
 const CARVED_PANEL: Carved = {
-	...PRESSED, surface: 'rubbed', edge: 0.0012, chips: { per: 1.2, deep: [ 0.0005, 0.006 ], long: [ 3, 8 ] }, warped: undefined, cracks: undefined, burnt: undefined, skin: { ...FITTED.skin, beds: [ [ 0.215, 0.215, 0.205 ], [ 0.195, 0.196, 0.19 ], [ 0.235, 0.232, 0.217 ] ], differ: 0.05, grime: { colour: [ 0.07, 0.066, 0.058 ], most: 0.75, from: 0.08 } }, fine: 0.0011,
+	...PRESSED, surface: 'rubbedBrick', edge: 0.0012, chips: { per: 1.2, deep: [ 0.0005, 0.006 ], long: [ 3, 8 ] }, warped: undefined, cracks: undefined, burnt: undefined, skin: { ...FITTED.skin, beds: [ [ 0.215, 0.215, 0.205 ], [ 0.195, 0.196, 0.19 ], [ 0.235, 0.232, 0.217 ] ], differ: 0.05, grime: { colour: [ 0.07, 0.066, 0.058 ], most: 0.75, from: 0.08 } }, fine: 0.0011,
 	form: { kind: 'box', size: [ 0.62, 0.46, 0.05 ] }, carved: [ { on: 'front', of: [ { line: [ [ - 0.29, - 0.21 ], [ 0.29, - 0.21 ], [ 0.29, 0.21 ], [ - 0.29, 0.21 ] ], straight: true, filled: true, high: 0.018, over: 0.004, cut: true, swell: 'flat' }, ...laid( peonyBranch( 0.046 ), { at: [ 0, - 0.005 ], size: 0.54 } ) ] } ],
 };
 const mould = ( long: number, line: ReadonlyArray<readonly [ number, number ]> ): Form => ( { kind: 'run', long, line, straight: false } );
@@ -109,7 +100,7 @@ const glazedTile = ( i: number, j: number ): Carved => {
 };
 const DRAGON_TILES: Carved[][] = Array.from( { length: GLAZED_WALL.up }, ( _, j ) => Array.from( { length: GLAZED_WALL.across }, ( _, i ) => glazedTile( i, j ) ) );
 
-export const BRICKS = { materials: MATERIALS, city: CITY, stamped: STAMPED, cityBed: CITY_BED, fitted: FITTED, slurry: SLURRY, gold: GOLD_BRICK, paste: OIL_PASTE, yard: YARD, lotus: LOTUS, tomb: TOMB, panel: CARVED_PANEL, frame: FRAME, cornice: CORNICE, rafter: RAFTER, fret: FRET_BRICK, dragons: DRAGON_TILES, tile: { ...greyTile, bent: { radius: 0.115, narrows: 0 }, chips: { ...greyTile.chips, broken: 0, corners: 0.1, per: 9 } } as Block, white: { ...COMMON.lime, off: { ...COMMON.lime.off, share: 0.02 } } };
+export const BRICKS = { city: CITY, stamped: STAMPED, cityBed: CITY_BED, fitted: FITTED, slurry: SLURRY, gold: GOLD_BRICK, paste: OIL_PASTE, yard: YARD, lotus: LOTUS, tomb: TOMB, panel: CARVED_PANEL, frame: FRAME, cornice: CORNICE, rafter: RAFTER, fret: FRET_BRICK, dragons: DRAGON_TILES, tile: { ...greyTile, bent: { radius: 0.115, narrows: 0 }, chips: { ...greyTile.chips, broken: 0, corners: 0.1, per: 9 } } as Block, white: { ...COMMON.lime, off: { ...COMMON.lime.off, share: 0.02 } } };
 
 export const BRICK_SAMPLES: Readonly<Record<string, Sample<typeof BRICKS>>> = {
 	// a piece of a city wall, the seventh brick in it stamped

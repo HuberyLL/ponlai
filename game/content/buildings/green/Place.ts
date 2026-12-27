@@ -1,6 +1,7 @@
 // A place where plants live on what was built: its skeletons, each with the name of a list of materials, the plantings
 // on them, and what no skeleton has a word for: bows of bamboo and ribs of a steel tree, roots and stems, still water.
-import { Aging, type SoilBed, type Corner, type Decay, type PlantPut, type Skeleton, type SteadFace, type CreptStrand, type BuildingVec as Vec, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { PlantPut, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { Aging, type SoilBed, type Corner, type Decay, type Skeleton, type SteadFace, type CreptStrand, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { type Green, type Greenery, greenOn } from './Planting.ts';
 import type { Climate } from './Plants.ts';
 

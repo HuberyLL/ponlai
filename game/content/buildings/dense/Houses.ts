@@ -4,7 +4,8 @@
 // The plain houses are those of the city's line wherever it has them; what stands here is only what it has not:
 // narrow houses grown into one block, a yard so high that one sees no sky, an alley of rooms one table wide, arches
 // under a railway with a shop in each, walks on several levels, a road over the roofs, the foot of a tower.
-import { type Corner, type LeadPlan, Leads, type LedTo, type Opening, type Skeleton, type Storey, type BuildingVec as Vec, after, arcade, balconyOn, blockOf, bones, gridOf, gridded, inEach, like, moved, parted, rectangle, roundedAt, sideOf, stairs, street, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type LeadPlan, Leads, type LedTo, type Opening, type Skeleton, type Storey, after, arcade, balconyOn, blockOf, bones, gridOf, gridded, inEach, like, moved, parted, rectangle, roundedAt, sideOf, stairs, street, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
 import { boxes, brickWalkUp, cornerShops, crate, flats, roundCorner, walkUp } from '../city/Houses.ts';
 import { type AddedPlan, type Grown, type Solid, addedTo, allGrown, movedGrown, nothing, solidsOf } from './Added.ts';
 

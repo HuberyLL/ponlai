@@ -1,22 +1,24 @@
 // Pieces of the villages, the stockades and the crowded streets of medieval Europe, new, worn and in ruins, and some
 // of them whole: each a skeleton under one of the lists, some with what time has done to them. One whose name ends
 // in `turned` is the same way of laying at another length, in another direction, under another seed.
-import { type Bearing, type StructureBuild as Build, type Corner, type Decay, type Opens, type Skeleton, type BuildingVec as Vec, box, carried, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Decay, type Opens, type Skeleton, box, carried, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { setDown } from '../SetDown.ts';
-import { type EuropeKit, housed } from './Building.ts';
+import { type CarriedKit, housed } from '../Carried.ts';
 import { curtain, stronghold } from './Castles.ts';
 import { drawbridge, hoarding, stockade, watchtower } from './Defences.ts';
 import { arched, opens, pitched } from './Houses.ts';
 import type { EUROPE_LISTS } from './Lists.ts';
 import { CROOKED, type TownHouse, overway, townhouse } from './Towns.ts';
 import { barrack, cottage, fence, free, jetty, longhouse, shed, store } from './Village.ts';
+import { MENDED } from './Masonries.ts';
 import type { EUROPE_WORKS } from './Works.ts';
 
 type Lists = typeof EUROPE_LISTS;
 const RAD = Math.PI / 180;
 interface Set { turn?: number; by?: Readonly<Vec>; decay?: Decay }
-const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: Skeleton, { turn = 0, by = [ 0, 0, 0 ], decay, coarse = 2.6, age = 0.5, damp = 0.15 }: Set & Partial<Bearing> = {} ): void => housed( build, turn || by.some( Boolean ) ? setDown( { age, damp, coarse }, by, turn ) : { age, damp, coarse }, seed, plan, numbers[ list ] as EuropeKit, decay );
+const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: Skeleton, { turn = 0, by = [ 0, 0, 0 ], decay, coarse = 2.6, age = 0.5, damp = 0.15 }: Set & Partial<Bearing> = {} ): void => housed( build, turn || by.some( Boolean ) ? setDown( { age, damp, coarse }, by, turn ) : { age, damp, coarse }, seed, plan, numbers[ list ] as CarriedKit, decay && { ...MENDED, decay } );
 
 /** The end of a house of one room, its door or a window in the long side, as much of its roof as goes with that. */
 const end = ( wide: number, deep: number, high: number, front: readonly Opens[], more: { pitch?: number; eave?: number; cover?: number; thick?: number; over?: number } = {} ): Skeleton => carried( { on: box( wide, deep ), of: 'wall', thick: more.thick ?? 0.2, storeys: [ { high, opens: [ front ] } ], roof: pitched( { as: 'gables', over: more.over ?? 0.35 }, more.pitch ?? 50, more.eave ?? 0.45, { cover: more.cover ?? 0.42, purlins: [] } ), gable: { of: 'gable' } } );

@@ -13,7 +13,7 @@ import type { Vec } from '../../vegetation/grown/Axis.ts';
 import type { Banding } from './Carried.ts';
 import type { Corbel } from './Corbels.ts';
 import type { Stretch } from './Courses.ts';
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { ringAt } from './Masses.ts';
 import type { Corner } from './Roof.ts';
 import { type Ground, type Skeleton, bones } from './Skeleton.ts';

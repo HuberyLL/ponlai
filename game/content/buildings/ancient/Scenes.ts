@@ -2,8 +2,9 @@
 //
 // Along the Nile rows of people who carry things to one who sits, sunk into the stone and, where it is young, painted;
 // between the two rivers borders of flowers and beasts of glazed brick; in the forest lords with feathers, snakes and
-// signs in blocks, raised, on red. All of it is made up from the same few figures ( render/building/Figures.ts ).
-import { type Carved, type Colour, type Figure, type Palette, type PictureRow, figures } from '../../../../packages/render/building.ts';
+// signs in blocks, raised, on red. All of it is made up from the same few figures ( render/making/Figures.ts ).
+import { type Carved, type Colour, type Figure, figures } from '../../../../packages/render/making.ts';
+import type { Palette, PictureRow } from '../../../../packages/render/building.ts';
 import { type Picture, alone, tablet } from '../Pictures.ts';
 import { GLAZED, LAPIS, TURQUOISE, WHITE, YELLOW } from '../desert/Stuffs.ts';
 import { LIMESTONE } from './Stones.ts';

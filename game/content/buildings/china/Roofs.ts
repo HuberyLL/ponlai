@@ -4,10 +4,12 @@
 //
 // Where it lies the skeleton says ( packages/render/building/plan ); what it is made of, a `RoofKit`. Nothing
 // here knows a house.
-import { type Bar, type Carved, type Form, type Lap, type RoofLayer as Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type BuildingVec as Vec, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../../packages/render/building.ts';
+import type { Carved, Form, Point, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Lap, type RoofLayer as Layer, type Loose, type Side, type Skeleton, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, type Sample, X, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
+import { keeping } from '../Kept.ts';
 import { FIRED } from '../Making.ts';
-import { type RoofKit as Covering, covered } from '../europe/Coverings.ts';
+import { type RoofKit as Covering, covered } from '../Coverings.ts';
 import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
 import { METALS } from './Metals.ts';
 import { TILES, type TileSet } from './Tiles.ts';
@@ -26,19 +28,12 @@ export interface RoofKit {
 	 wood: RoofWood; hip: RidgeKit; ridge?: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number };
 }
 
-const MADE = new Map<string, Timber>();
-/** A timber of the kit brought to the form a place asks for; asked for twice, it is the same. */
-function formed( n: Timber, name: string, numbers: readonly number[], form: () => Form ): Timber {
-
-	const key = `${ name } ${ n.wood } ${ n.checks.per } ${ numbers.map( ( v ) => v.toFixed( 3 ) ).join( ' ' ) }`;
-	let out = MADE.get( key );
-	if ( ! out ) MADE.set( key, out = { ...n, form: form() } );
-	return out;
-
-}
+/** A timber of the kit brought to the form a place asks for. */
+const FORMED = keeping<Timber>();
 const step = ( v: number, by: number ) => Math.ceil( v / by - 1e-6 ) * by, between = ( a: Vec, b: Vec, t = 0.5 ): Vec => from( a, [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], t ), far = ( a: Vec, b: Vec ) => Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] );
-const pole = ( n: Timber, long: number, r: number, thin = r ) => formed( n, 'pole', [ long, r, thin ], () => ( { kind: 'turned', straight: true, line: [ [ - long / 2, r ], [ long / 2, thin ] ] } ) );
-const cutOut = ( n: Timber, name: string, numbers: readonly number[], line: readonly Point[], thick: number ) => formed( n, name, [ ...numbers, thick ], () => ( { kind: 'sawn', line: line.flatMap( ( p ) => [ p, p ] ), thick } ) );
+const pole = ( n: Timber, long: number, r: number, thin = r ) => FORMED( n, 'pole', [ long, r, thin ], ( [ l, a, b ] ) => ( { ...n, form: { kind: 'turned', straight: true, line: [ [ - l / 2, a ], [ l / 2, b ] ] } } ) );
+/** One sawn to an outline that comes out of its length and the size `d` it is measured by; `thick` is counted in `d` too. */
+const cutOut = ( n: Timber, name: string, sizes: readonly [ number, number ], line: ( long: number, d: number ) => readonly Point[], thick: number ) => FORMED( n, `${ name } ${ thick }`, sizes, ( [ l, d ] ) => ( { ...n, form: { kind: 'sawn', line: line( l, d ).flatMap( ( p ) => [ p, p ] ), thick: thick * d } } ) );
 
 /** Everything round that lies or stands between two places. */
 function poles( s: Structure, name: string, n: Timber, r: number, a: Vec, b: Vec, { by = 0.05, beyond = 0, variants = 3, up = Y, older = 0.12 }: { by?: number; beyond?: number; variants?: number; up?: Vec; older?: number } = {} ): void {
@@ -69,8 +64,8 @@ function timbered( s: Structure, side: Side, depths: readonly number[], D: numbe
 		if ( wood.squared ) { const [ a, b ] = [ lift( foot, D / 2 ), lift( head, D / 2 ) ]; s.place( timber( s, 'square rafter', beamOf( step( far( a, b ), 0.1 ), D, D, wood.square ), 5 ), between( a, b ), [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], Y, { older: jog( s, 0.12 ) } ); } else poles( s, 'rafter', wood.round, D / 2, lift( foot, D / 2 ), lift( head, D / 2 ), { by: 0.1, variants: 5 } );
 		if ( ! end || k || side.single ) continue;
 		// (the square one on it goes further out and lies flatter: behind, it is cut to a long wedge)
-		const at = lift( foot, over ), l = step( far( foot, end ), 0.03 ), bend = 0.16, back = F / Math.tan( bend );
-		s.place( timber( s, 'flying rafter', cutOut( wood.square, 'flying', [ l, F ], [ [ - back, F ], [ - back, F - 0.006 ], [ 0, 0 ], [ l, 0 ], [ l, F ] ], F ), 5 ), at, [ end[ 0 ] - foot[ 0 ], end[ 1 ] - foot[ 1 ], end[ 2 ] - foot[ 2 ] ], Y, { older: jog( s, 0.12 ) } );
+		const at = lift( foot, over ), l = step( far( foot, end ), 0.03 ), bend = 0.16;
+		s.place( timber( s, 'flying rafter', cutOut( wood.square, 'flying', [ l, F ], ( l, F ) => { const back = F / Math.tan( bend ); return [ [ - back, F ], [ - back, F - 0.006 ], [ 0, 0 ], [ l, 0 ], [ l, F ] ]; }, 1 ), 5 ), at, [ end[ 0 ] - foot[ 0 ], end[ 1 ] - foot[ 1 ], end[ 2 ] - foot[ 2 ] ], Y, { older: jog( s, 0.12 ) } );
 
 	}
 	const board: Layer = { unit: ( l ) => timber( s, 'roof board', { ...wood.board, size: [ step( l, 0.05 ), BOARD, 0.158 ] }, 3 ), long: 0.75, stagger: true, over: 0, loose: [ 0.001, 0.001, 0.001, 0.002, 0.004, 0.2 ] };
@@ -93,12 +88,12 @@ function timbered( s: Structure, side: Side, depths: readonly number[], D: numbe
 function cornered( s: Structure, side: Side, depths: readonly number[], D: number, wood: RoofWood ): void {
 
 	const tip = tipOf( side ), brk = side.single ? tip : tip + ( depths[ 0 ] - tip ) / 3, first = depths.find( ( d ) => d > depths[ 0 ] + 1e-6 )!, all = depths.filter( ( d ) => d > first + 1e-6 && d < side.top + 1e-6 );
-	const at = ( d: number ) => onSide( side, - reachAt( side, 0, d ), d ), runs = seenRuns( side, 0, 'hip' ), seen = ( a: number, b: number ) => runs.some( ( [ p, q ] ) => Math.max( a, b ) > p + 0.05 && Math.min( a, b ) < q - 0.05 ), lay = ( name: string, a: Vec, b: Vec, line: ( l: number ) => Point[], thick: number ) => { const l = far( a, b ); s.place( timber( s, name, cutOut( wood.square, name, [ l ], line( l ), thick ), 2 ), a, [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], Y ); };
+	const at = ( d: number ) => onSide( side, - reachAt( side, 0, d ), d ), runs = seenRuns( side, 0, 'hip' ), seen = ( a: number, b: number ) => runs.some( ( [ p, q ] ) => Math.max( a, b ) > p + 0.05 && Math.min( a, b ) < q - 0.05 ), lay = ( name: string, a: Vec, b: Vec, line: ( l: number, D: number ) => Point[], thick: number ) => s.place( timber( s, name, cutOut( wood.square, name, [ far( a, b ), D ], line, thick ), 2 ), a, [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], Y );
 	const whole = runsOf( side, 0, 'hip' )![ 0 ] < tip + 0.01;
-	if ( whole && seen( first, brk ) ) lay( 'hip beam', at( first ), at( brk ), ( l ) => { const e = l + 2 * D, t = 0.95 * D, h = - 2 * D; return [ [ - 0.3, t ], [ - 0.3, h ], [ e - 1.6 * D, h ], [ e - 1.2 * D, h + 0.35 * D ], [ e - 0.75 * D, h + 0.45 * D ], [ e - 0.55 * D, h + 0.95 * D ], [ e - 0.15 * D, h + 1.15 * D ], [ e, h + 1.7 * D ], [ e, t ] ]; }, 2 * D );
-	if ( ! side.single && whole && seen( first, tip ) ) lay( 'upper hip beam', at( brk + 0.75 * ( first - brk ) ), at( tip ), ( l ) => { const e = l + 1.2 * D; return [ [ 0, 1.6 * D ], [ 0, 0.95 * D ], [ e - 1.1 * D, 0.95 * D ], [ e - 0.3 * D, 1.15 * D ], [ e, 1.5 * D ], [ e, 2.55 * D ], [ 0.4, 2.55 * D ] ]; }, 1.9 * D );
+	if ( whole && seen( first, brk ) ) lay( 'hip beam', at( first ), at( brk ), ( l, D ) => { const e = l + 2 * D, t = 0.95 * D, h = - 2 * D; return [ [ - 0.3, t ], [ - 0.3, h ], [ e - 1.6 * D, h ], [ e - 1.2 * D, h + 0.35 * D ], [ e - 0.75 * D, h + 0.45 * D ], [ e - 0.55 * D, h + 0.95 * D ], [ e - 0.15 * D, h + 1.15 * D ], [ e, h + 1.7 * D ], [ e, t ] ]; }, 2 );
+	if ( ! side.single && whole && seen( first, tip ) ) lay( 'upper hip beam', at( brk + 0.75 * ( first - brk ) ), at( tip ), ( l, D ) => { const e = l + 1.2 * D; return [ [ 0, 1.6 * D ], [ 0, 0.95 * D ], [ e - 1.1 * D, 0.95 * D ], [ e - 0.3 * D, 1.15 * D ], [ e, 1.5 * D ], [ e, 2.55 * D ], [ 0.4, 2.55 * D ] ]; }, 1.9 );
 	let below = first;
-	for ( const d of all ) { if ( seen( below, d ) ) lay( 'inner hip beam', at( below ), at( d ), ( l ) => [ [ - 0.1, D ], [ - 0.1, - 1.2 * D ], [ l + 0.05, - 1.2 * D ], [ l + 0.05, D ] ], 2 * D ); below = d; }
+	for ( const d of all ) { if ( seen( below, d ) ) lay( 'inner hip beam', at( below ), at( d ), ( l, D ) => [ [ - 0.1, D ], [ - 0.1, - 1.2 * D ], [ l + 0.05, - 1.2 * D ], [ l + 0.05, D ] ], 2 ); below = d; }
 
 }
 
@@ -198,7 +193,7 @@ export function gutters( s: Structure, side: Side, set: TileSet, D: number, wood
 		climbed( s, line, beside, { unit: ( cut, k ) => k ? cut === null || cut > row.under * SIZE - 0.03 ? carved( s, 'hollow tile', set.under, 6 ) : carved( s, 'hollow tile cut', cutTo( set.under, cut / SIZE ), 1 ) : carved( s, 'drip tile', set.drip, 4 ), long: row.under * SIZE, shown: row.shown * SIZE, hangs: 0.08, over: 0, tilt: row.thick * 1.12 / row.shown, turned: true, size: SIZE, loose: [ 0.003, 0.002, 0.0008, 0.01, 0.01, 0.15 ] } );
 		if ( ! wood ) continue;
 		const beam = Array.from( { length: 9 }, ( _, i ) => on( () => 0 ).at( line.long * i / 8 * 0.999 ) );
-		strung( s, beam, Y, [ { unit: ( l ) => timber( s, 'valley beam', cutOut( wood.square, 'valley beam', [ step( l, 0.05 ) ], [ [ 0, 0.9 * D ], [ 0, - 1.2 * D ], [ step( l, 0.05 ), - 1.2 * D ], [ step( l, 0.05 ), 0.9 * D ] ], 1.6 * D ), 2 ), long: 1.8, over: 0, centred: false } ] );
+		strung( s, beam, Y, [ { unit: ( l ) => timber( s, 'valley beam', cutOut( wood.square, 'valley beam', [ step( l, 0.05 ), D ], ( l, D ) => [ [ 0, 0.9 * D ], [ 0, - 1.2 * D ], [ l, - 1.2 * D ], [ l, 0.9 * D ] ], 1.6 ), 2 ), long: 1.8, over: 0, centred: false } ] );
 
 	}
 
@@ -279,23 +274,19 @@ function against( s: Structure, side: Side, set: TileSet, D: number, kit: RidgeK
 }
 
 /** The top of a roof without a ridge: in every row a hollow and a round tile bent like a saddle, from the last of the one side to the last of the other. */
-const SADDLES = new WeakMap<TileSet, Map<string, { round: Carved; hollow: Carved; bed: Carved }>>();
+const SADDLES = keeping<{ round: Carved; hollow: Carved; bed: Carved }>();
 function rolled( s: Structure, side: Side, set: TileSet, D: number ): void {
 
-	const { bed } = layersOf( side, D ), { row } = set, d = side.top - SADDLE + 0.03, open = within( side ), up = [ onSide( side, 0, d - 0.02, bed ), onSide( side, 0, d, bed ) ], pitch = Math.atan2( up[ 1 ][ 1 ] - up[ 0 ][ 1 ], 0.02 ), h = side.top - d, R = h / Math.sin( pitch ), key = `${ R.toFixed( 3 ) } ${ pitch.toFixed( 3 ) }`;
-	let all = SADDLES.get( set );
-	if ( ! all ) SADDLES.set( set, all = new Map() );
-	let parts = all.get( key );
-	if ( ! parts ) {
+	const { bed } = layersOf( side, D ), { row } = set, d = side.top - SADDLE + 0.03, open = within( side ), up = [ onSide( side, 0, d - 0.02, bed ), onSide( side, 0, d, bed ) ], pitch = Math.atan2( up[ 1 ][ 1 ] - up[ 0 ][ 1 ], 0.02 ), h = side.top - d, R = h / Math.sin( pitch ), parts = SADDLES( set, '', [ R, pitch ], ( [ R, pitch ] ) => {
 
 		// (turned about the ridge: the section of a tile, so far out as the bend is wide)
 		const bow = ( r: number, half: number, mid: number, sign: number ) => Array.from( { length: 9 }, ( _, i ): Point => { const t = half * ( i / 4 - 1 ); return [ r * Math.sin( t ), mid + sign * r * Math.cos( t ) ]; } ), wall = ( a: Point[], b: Point[] ) => [ ...a, ...b.reverse() ], r = row.radius, t = row.thick, bent = ( n: Carved, line: Point[], arc: number ): Carved => ( { ...n, form: { kind: 'turned', arc, straight: true, line } } ), reach = Math.asin( Math.min( 1, 0.47 * row.apart * 1.18 / row.hollow ) );
-		all.set( key, parts = {
+		return {
 			round: bent( set.cover, wall( bow( r, Math.PI / 2, R + row.lifted, 1 ), bow( r - t, Math.PI / 2, R + row.lifted, 1 ) ), 2 * pitch ), bed: bent( set.fill, [ [ - r, R - 0.01 ], [ - r + 0.003, R + row.lifted + 0.004 ], [ 0, R + row.lifted + 0.5 * r ], [ r - 0.003, R + row.lifted + 0.004 ], [ r, R - 0.01 ] ], 2 * pitch ),
 			hollow: bent( set.under, wall( bow( row.hollow, reach, R + row.hollow, - 1 ), bow( row.hollow - t, reach, R + row.hollow, - 1 ) ), 2 * pitch + 0.1 ),
-		} );
+		};
 
-	}
+	} );
 	const [ low, high ] = [ - reachAt( open, 0, side.top ), reachAt( open, 1, side.top ) ];
 	for ( let i = Math.ceil( low / row.apart ); i * row.apart < high; i ++ ) for ( const half of [ 0, 0.5 ] ) {
 
@@ -496,7 +487,6 @@ export function edged( kit: RoofKit, glaze: Omit<Carved, 'form' | 'marks'>, wide
 const inGlaze = ( n: Carved ): Carved => inStuff( n, TILES.glazes.yellow ), glazedRidge = ( { core, flat: f, bull, high }: RidgeKit, ends?: Carved ): RidgeKit => ( { core: { ...core, skin: TILES.yellow.fill.skin }, flat: inGlaze( f ), bull: inGlaze( bull ), high, ends } );
 const { eave } = WOODS, WOOD: RoofWood = { round: eave.round, square: { ...eave.square, form: undefined }, board: eave.board, strip: eave.strip, purlin: eave.purlin, post: WOODS.column };
 export const ROOFS = {
-	materials: { ...WOODS.materials, ...TILES.materials },
 	grey: {
 		set: TILES.grey, wood: WOOD, hip: GREY_HIP, ridge: GREY_RIDGE,
 		beasts: { file: TILES.beasts.file.slice( 0, 4 ).map( grey ), horned: grey( TILES.beasts.horned ), size: 0.72 }, finial: { part: grey( TILES.finial ), size: 0.95 },

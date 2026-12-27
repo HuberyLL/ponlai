@@ -57,6 +57,17 @@ export function tiledCells( x: number, y: number, nx: number, ny: number, seed: 
 
 }
 
+// The ways a corner's gradient can point. ( Looked up: to work out eight sines and cosines a point was most of
+// what painting a sheet took. )
+const COS = new Float64Array( 65536 ), SIN = new Float64Array( 65536 );
+for ( let k = 0; k < 65536; k ++ ) {
+
+	const a = k / 65536 * 6.283185;
+	COS[ k ] = Math.cos( a );
+	SIN[ k ] = Math.sin( a );
+
+}
+
 /** Gradient noise that repeats after `period` cells both ways. */
 export function tiled( x: number, y: number, period: number, seed: number ): number {
 
@@ -67,8 +78,8 @@ export function tiled( x: number, y: number, period: number, seed: number ): num
 		let h = Math.imul( cx + 1, 0x27d4eb2d ) ^ Math.imul( cy + 1, 0x165667b1 ) ^ Math.imul( seed + 1, 0x9E3779B1 );
 		h = Math.imul( h ^ ( h >>> 15 ), 0x85EBCA6B );
 		h ^= h >>> 13;
-		const a = ( h & 0xffff ) / 65536 * 6.283185;
-		return Math.cos( a ) * ( fx - i ) + Math.sin( a ) * ( fy - j );
+		const k = h & 0xffff;
+		return COS[ k ] * ( fx - i ) + SIN[ k ] * ( fy - j );
 
 	};
 	const u = fx * fx * fx * ( fx * ( fx * 6 - 15 ) + 10 ), v = fy * fy * fy * ( fy * ( fy * 6 - 15 ) + 10 );
@@ -100,8 +111,8 @@ export function stretched( x: number, y: number, nx: number, ny: number, seed: n
 		let h = Math.imul( cx + 1, 0x27d4eb2d ) ^ Math.imul( cy + 1, 0x165667b1 ) ^ Math.imul( seed + 1, 0x9E3779B1 );
 		h = Math.imul( h ^ ( h >>> 15 ), 0x85EBCA6B );
 		h ^= h >>> 13;
-		const a = ( h & 0xffff ) / 65536 * 6.283185;
-		return Math.cos( a ) * ( fx - i ) + Math.sin( a ) * ( fy - j );
+		const k = h & 0xffff;
+		return COS[ k ] * ( fx - i ) + SIN[ k ] * ( fy - j );
 
 	};
 	const u = fx * fx * ( 3 - 2 * fx ), v = fy * fy * ( 3 - 2 * fy ), a = at( 0, 0 ), b = at( 1, 0 ), c = at( 0, 1 ), d = at( 1, 1 );

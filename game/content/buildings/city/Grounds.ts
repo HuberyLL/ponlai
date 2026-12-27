@@ -4,19 +4,18 @@
 // Sizes: a line 150 broad and 1.5 thick; pavers 200 by 100, a joint of 3; a tile of the yellow row 300 square,
 // its bars 35 broad at the foot and 75 apart, its domes 57 apart, both 5 high; a cover 700 across in a frame of
 // 800.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, ThinSheet } from '../../../../packages/render/building.ts';
-import { growBlock } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, ThinSheet } from '../../../../packages/render/making.ts';
+import { growBlock } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Sample, X, Y, bedded, carved, jog, lying, spot, way } from '../Laying.ts';
 import { TONES } from '../Making.ts';
-import { BARE, CITY_MINERALS, JOINT_SAND, PAVER, PEBBLE, type Plate, ROAD, type Relief, type Road, type Tint, blend, clamp, colour, mix, plate, plated, roadOf, shade, tinted, waves } from './Concrete.ts';
-
-const MATERIALS: Record<string, PartMaterial> = CITY_MINERALS;
+import { BARE } from '../Finishes.ts';
+import { JOINT_SAND, PAVER, PEBBLE, type Plate, ROAD, type Relief, type Road, type Tint, blend, clamp, colour, mix, plate, plated, roadOf, shade, tinted, waves } from './Concrete.ts';
 
 const STREET: Road = { ...ROAD, track: [ - 0.42, 0.3 ], line: { at: 0.02, wide: 0.15, colour: [ 0.66, 0.65, 0.61 ], left: 0.56 }, crack: { from: [ - 0.9, - 0.38 ], to: [ 0.9, - 0.02 ], wide: 0.015 }, patch: { from: [ 0.36, 0.02 ], to: [ 3, 3 ] } };
 
 const TACTILE = {
-	sheet: { ...BARE, surface: 'pressed', fine: 0.00105 } as ThinSheet, side: 0.298, yellow: [ 0.58, 0.35, 0.052 ] as Colour, pale: [ 0.62, 0.46, 0.2 ] as Colour, body: [ 0.42, 0.37, 0.27 ] as Colour, dirt: [ 0.115, 0.098, 0.07 ] as Colour,
+	sheet: { ...BARE, surface: 'pressedConcrete', fine: 0.00105 } as ThinSheet, side: 0.298, yellow: [ 0.58, 0.35, 0.052 ] as Colour, pale: [ 0.62, 0.46, 0.2 ] as Colour, body: [ 0.42, 0.37, 0.27 ] as Colour, dirt: [ 0.115, 0.098, 0.07 ] as Colour,
 	bars: { apart: 0.075, count: 4, foot: 0.0172, head: 0.0118, long: 0.138, high: 0.005 }, domes: { apart: 0.057, count: 5, foot: 0.0168, head: 0.0115, high: 0.005 },
 };
 const RED: Carved[ 'skin' ][ 'beds' ] = [ [ 0.205, 0.098, 0.07 ], [ 0.17, 0.082, 0.061 ], [ 0.24, 0.122, 0.088 ] ];
@@ -26,7 +25,7 @@ const COVER = {
 	road: { ...ROAD, track: [ - 0.1, 0.4 ], ring: { at: [ 0, 0 ], inner: 0.4, outer: 0.535 } } as Road, wide: 1.36, deep: 1.16,
 };
 
-export const CITY_GROUNDS = { materials: MATERIALS, street: STREET, tactile: TACTILE, paver: PAVER, redPaver: { ...PAVER, skin: { ...PAVER.skin, beds: RED, coats: [ { ...PAVER.skin.coats[ 0 ], colour: [ [ 0.165, 0.115, 0.088 ], [ 0.12, 0.085, 0.066 ] ] } ] } } as typeof PAVER, sand: JOINT_SAND, pebble: PEBBLE, cover: COVER };
+export const CITY_GROUNDS = { street: STREET, tactile: TACTILE, paver: PAVER, redPaver: { ...PAVER, skin: { ...PAVER.skin, beds: RED, coats: [ { ...PAVER.skin.coats[ 0 ], colour: [ [ 0.165, 0.115, 0.088 ], [ 0.12, 0.085, 0.066 ] ] } ] } } as typeof PAVER, sand: JOINT_SAND, pebble: PEBBLE, cover: COVER };
 
 /** A tile of the yellow row: long bars to walk along, or domes where the way turns or ends. */
 function tactileTile( n: typeof TACTILE, kind: 'bars' | 'domes', own: number ): Plate & { up: Relief; tint: Tint } {

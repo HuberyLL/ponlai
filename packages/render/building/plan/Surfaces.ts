@@ -14,7 +14,7 @@
 // Vaults ( Vaults.ts ) are apart: they spring from the outline of a room and have no free edge. A surface is handed to
 // what lays stones on those by `shellOf`.
 import { type Vec, cross, dot, unit } from '../../vegetation/grown/Axis.ts';
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import type { Shell } from './Vaults.ts';
 
 /** How it comes to one of its edges: `level`, as it runs out into the ground; `upright`, as it meets a wall; `x` or `z`, square to the plane that axis is square to, as it meets its own mirrored half there. */

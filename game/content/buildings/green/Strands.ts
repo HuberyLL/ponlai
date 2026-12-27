@@ -3,12 +3,13 @@
 //
 // Lines that are the same but for where they stand are grown once ( `posed` ). The stems of ivy are thousands and thin as
 // a pencil: they are grown together by the cell of the wall they lie on, so that a wall nobody sees costs nothing.
-import { type Point, type CreptStrand, type Structure, type BuildingVec as Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../../packages/render/building.ts';
+import { type Point, type Structure, type MadeVec as Vec, bentAt, growCulm, growMolten, growPipe, limp, seedOf, wayOf } from '../../../../packages/render/making.ts';
+import type { CreptStrand } from '../../../../packages/render/building.ts';
 import { mulberry32, noise3 } from '../../../../packages/render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, oblong, strip } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';
 import { BAMBOOS, straight } from '../china/Bamboos.ts';
-import { type Grow, body, growing } from '../dense/Shapes.ts';
+import { type Grow, body, growing } from '../Grown.ts';
 import { BOULDER, CABLE, FIBRE, GILT, GLAZED, MOSSY_ROOT, ROOT, SILVER_ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), tidy = ( v: number, k = 200 ) => Math.round( v * k ) / k;

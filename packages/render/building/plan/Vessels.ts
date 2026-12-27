@@ -9,7 +9,7 @@
 //
 // A main is a line of places with its bends struck to a radius and a flange wherever two lengths meet. What one
 // climbs and walks on beside them is here too.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Vec, unit } from '../../vegetation/grown/Axis.ts';
 import type { Corner } from './Roof.ts';
 import { type Bar, type Named, type Skeleton, bones } from './Skeleton.ts';

@@ -1,6 +1,7 @@
 // The raised ground a house stands on: a face of masonry, long stones round its edge, paving inside them, and
 // steps between two sloping stones. It takes any ring of straight sides.
-import { type MasonryBlock as Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type BuildingVec as Vec, courseOf, widened, within } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Skeleton, type Stretch, courseOf, widened, within } from '../../../../packages/render/building.ts';
 import { X, Y, block, carved, from, jog, moulded } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { PART, STONES } from './Stones.ts';

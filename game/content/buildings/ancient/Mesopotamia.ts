@@ -4,8 +4,9 @@
 // Their stone is earth. A great body of it is kept from looking like a heap by shallow piers all along its sides,
 // which cast a line of shadow each, and its sides lean, so that the rain runs off. What the reeds of the marshes
 // build has no wall and no roof but one skin over a row of arches, each a bundle set in the ground at both ends.
-import { type Bar, type Ground, type Panel, type Skeleton, type BuildingVec as Vec, type Wall, bones, buttressed, oblongArea } from '../../../../packages/render/building.ts';
-import { about, apart, flight, mass, oblong } from './Shapes.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Ground, type Panel, type Skeleton, type Wall, bones, buttressed, oblongArea } from '../../../../packages/render/building.ts';
+import { about, apart, flight, mass, oblong } from '../Bodies.ts';
 
 /** `stages`: each with its front, its depth, its height and how far it stands behind the middle of the first; `piers`: how wide, how far apart, how far out; `lean`: metres in for each up; `stair`: how wide, how far out from the wall the one in the middle begins; `gate`: how high the house is in which the three meet. */
 export interface HillPlan { stages: ReadonlyArray<readonly [ wide: number, deep: number, high: number, back: number ]>; piers: { wide: number; apart: number; out: number }; lean: number; stair: { wide: number; run: number; rise: number }; gate: number; shrine: readonly [ wide: number, deep: number, high: number ] }

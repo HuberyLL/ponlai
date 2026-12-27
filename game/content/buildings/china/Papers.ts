@@ -3,8 +3,8 @@
 //
 // A pane of shell is 75 mm square and 1 mm thick, set in slim laths; the paper of a window is changed once a
 // year and mended where a finger went through it.
-import type { Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { growPane, growSheet, laid, vine } from '../../../../packages/render/building.ts';
+import type { Carved, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { growPane, growSheet, laid, vine } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { coarseOf } from '../Drawn.ts';
 import { type Line, type Plane, type Sample, X, Y, Z, bedded, carved, framed, jog, sheet, spot, standing, timber, way } from '../Laying.ts';
@@ -12,34 +12,18 @@ import { THIN, plainSkin } from '../Making.ts';
 import { METALS } from './Metals.ts';
 import { WOODS, stepped } from './Woods.ts';
 
-type Mineral = Extract<PartMaterial, { kind: 'mineral' }>;
-const { mortar, pane } = COMMON, lime = COMMON.materials.lime as Mineral, glass = COMMON.materials.glass as Extract<PartMaterial, { kind: 'glass' }>, NONE = { ...lime.weathering.lichen, share: 0 };
-const thin = { ...lime, shine: 0.25, grain: { ...lime.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0007, high: 0.00003, differ: 0.12, share: 0.5 } ], pits: [], shade: 0.12, stain: 0.05 } } as const satisfies Mineral;
-const stained = ( colour: Colour ): PartMaterial => ( { ...glass, stained: colour } );
-
-const MATERIALS: Record<string, PartMaterial> = {
-	...Object.fromEntries( [ 'pine', 'pineEnd', 'fir', 'firEnd' ].map( ( k ) => [ k, WOODS.materials[ k ] ] ) ), gilt: METALS.materials.gilt, lime,
-	paper: { ...thin, through: { colour: [ 0.93, 0.82, 0.62 ], share: 0.5 }, weathering: { grime: { colour: [ 0.36, 0.26, 0.14 ], open: 0.18, low: 0.4 }, lichen: NONE, soaked: [ 0.6, 0.55, 0.46 ], slick: 0.2, moss: 0 } },
-	silk: { ...thin, shine: 0.35, through: { colour: [ 0.9, 0.05, 0.018 ], share: 0.5 }, weathering: { grime: { colour: [ 0.14, 0.05, 0.03 ], open: 0.25, low: 0.6 }, lichen: NONE, soaked: [ 0.5, 0.4, 0.4 ], slick: 0.2, moss: 0 } },
-	thread: { ...thin, shine: 0.4, weathering: { grime: { colour: [ 0.14, 0.09, 0.03 ], open: 0.2, low: 0.6 }, lichen: NONE, soaked: [ 0.5, 0.45, 0.4 ], slick: 0.2, moss: 0 } },
-	// the flat valve of the window-pane oyster: it shimmers, and a grey light comes through it
-	pearl: { ...thin, shine: 0.9, through: { colour: [ 0.86, 0.8, 0.64 ], share: 0.46 }, weathering: { grime: { colour: [ 0.3, 0.25, 0.17 ], open: 0.2, low: 0.55 }, lichen: NONE, soaked: [ 0.7, 0.66, 0.6 ], slick: 0.12, moss: 0 } },
-	// what the sea and two hundred years of rain have left of an oyster
-	oyster: { ...lime, shine: 0.32, grain: { ...lime.grain, rough: { length: 0.006, high: 0.0003, fall: 0.7 }, shade: 0.4, stain: 0.16 }, weathering: { ...lime.weathering, grime: { colour: [ 0.055, 0.052, 0.046 ], open: 0.42, low: 0.9 }, moss: 0.35 } },
-	ruby: stained( [ 0.62, 0.02, 0.018 ] ), amber: stained( [ 0.88, 0.52, 0.05 ] ), leaf: stained( [ 0.09, 0.45, 0.13 ] ), sea: stained( [ 0.04, 0.2, 0.62 ] ), violet: stained( [ 0.36, 0.09, 0.46 ] ), clear: glass,
-};
-
+const { mortar, pane } = COMMON;
 /** Mulberry paper pasted on the frame wet, so that it has dried as tight as a drum; long fibres in it, a stain where the rain came in. */
 const PAPER: ThinSheet = { ...THIN, surface: 'paper', waves: [ { long: 0.16, wide: 0.12, high: 0.0011 }, { long: 0.035, wide: 0.05, high: 0.0004 } ], marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0026, long: 0.05, high: 0.00005, grit: { per: 0, long: 0, deep: 0 } } ], skin: plainSkin( [ [ 0.8, 0.745, 0.61 ], [ 0.77, 0.71, 0.565 ], [ 0.825, 0.775, 0.655 ] ], { coats: [ { colour: [ [ 0.6, 0.47, 0.28 ], [ 0.68, 0.56, 0.38 ] ], share: 0.22, cover: 0.5, length: 0.12, roughness: 0.9 }, { colour: [ [ 0.86, 0.82, 0.71 ], [ 0.88, 0.85, 0.76 ] ], share: 0.3, cover: 0.4, length: 0.012, streak: 0.25, roughness: 0.86 } ] } ) };
 const SHELL: ThinSheet = { ...THIN, surface: 'pearl', thick: 0.0009, waves: [ { long: 0.05, wide: 0.05, high: 0.0022 }, { long: 0.012, wide: 0.014, high: 0.0004 } ], skin: plainSkin( [ [ 0.6, 0.555, 0.47 ], [ 0.5, 0.485, 0.45 ], [ 0.66, 0.61, 0.54 ], [ 0.52, 0.53, 0.52 ] ], { differ: 0.2, drift: [ 0.03, 0.14 ], mottle: [ [ 0.009, 0.1 ], [ 0.0025, 0.06 ] ], coats: [ { colour: [ [ 0.4, 0.33, 0.21 ], [ 0.47, 0.4, 0.27 ] ], share: 0.32, cover: 0.45, length: 0.022, roughness: 0.4 }, { colour: [ [ 0.76, 0.73, 0.66 ], [ 0.8, 0.77, 0.72 ] ], share: 0.3, cover: 0.5, length: 0.018, sharp: 1.4, roughness: 0.16 } ], roughness: [ 0.2, 0.12 ] } ), fine: 0.0016 };
 
 /** Windows of the south with panes of every colour: rectangles by their edges, each with its glass. */
-const COLOURED: ReadonlyArray<readonly [ number, number, number, number, 'ruby' | 'amber' | 'leaf' | 'sea' | 'violet' | 'clear' ]> = ( () => {
+const COLOURED: ReadonlyArray<readonly [ number, number, number, number, 'stainedRuby' | 'stainedAmber' | 'stainedLeaf' | 'stainedSea' | 'stainedViolet' | 'glass' ]> = ( () => {
 
-	const a = [ 0.075, 0.15, 0.215, 0.27 ], out: Array<readonly [ number, number, number, number, 'ruby' | 'amber' | 'leaf' | 'sea' | 'violet' | 'clear' ]> = [ [ - a[ 0 ], a[ 0 ], - a[ 0 ], a[ 0 ], 'clear' ] ], turned = ( x0: number, x1: number, y0: number, y1: number, k: number ): [ number, number, number, number ] => [ [ x0, x1, y0, y1 ], [ - y1, - y0, x0, x1 ], [ - x1, - x0, - y1, - y0 ], [ y0, y1, - x1, - x0 ] ][ k ] as [ number, number, number, number ];
+	const a = [ 0.075, 0.15, 0.215, 0.27 ], out: Array<readonly [ number, number, number, number, 'stainedRuby' | 'stainedAmber' | 'stainedLeaf' | 'stainedSea' | 'stainedViolet' | 'glass' ]> = [ [ - a[ 0 ], a[ 0 ], - a[ 0 ], a[ 0 ], 'glass' ] ], turned = ( x0: number, x1: number, y0: number, y1: number, k: number ): [ number, number, number, number ] => [ [ x0, x1, y0, y1 ], [ - y1, - y0, x0, x1 ], [ - x1, - x0, - y1, - y0 ], [ y0, y1, - x1, - x0 ] ][ k ] as [ number, number, number, number ];
 	for ( let k = 0; k < 4; k ++ ) out.push(
-		[ ...turned( - a[ 0 ], a[ 0 ], a[ 0 ], a[ 1 ], k ), 'amber' ], [ ...turned( a[ 0 ], a[ 1 ], a[ 0 ], a[ 1 ], k ), 'ruby' ], [ ...turned( - a[ 1 ], 0, a[ 1 ], a[ 2 ], k ), 'leaf' ], [ ...turned( 0, a[ 1 ], a[ 1 ], a[ 2 ], k ), 'sea' ], [ ...turned( a[ 1 ], a[ 2 ], a[ 1 ], a[ 2 ], k ), 'amber' ],
-		[ ...turned( - a[ 2 ], - a[ 0 ], a[ 2 ], a[ 3 ], k ), 'violet' ], [ ...turned( - a[ 0 ], a[ 0 ], a[ 2 ], a[ 3 ], k ), 'clear' ], [ ...turned( a[ 0 ], a[ 2 ], a[ 2 ], a[ 3 ], k ), 'violet' ], [ ...turned( a[ 2 ], a[ 3 ], a[ 2 ], a[ 3 ], k ), 'ruby' ],
+		[ ...turned( - a[ 0 ], a[ 0 ], a[ 0 ], a[ 1 ], k ), 'stainedAmber' ], [ ...turned( a[ 0 ], a[ 1 ], a[ 0 ], a[ 1 ], k ), 'stainedRuby' ], [ ...turned( - a[ 1 ], 0, a[ 1 ], a[ 2 ], k ), 'stainedLeaf' ], [ ...turned( 0, a[ 1 ], a[ 1 ], a[ 2 ], k ), 'stainedSea' ], [ ...turned( a[ 1 ], a[ 2 ], a[ 1 ], a[ 2 ], k ), 'stainedAmber' ],
+		[ ...turned( - a[ 2 ], - a[ 0 ], a[ 2 ], a[ 3 ], k ), 'stainedViolet' ], [ ...turned( - a[ 0 ], a[ 0 ], a[ 2 ], a[ 3 ], k ), 'glass' ], [ ...turned( a[ 0 ], a[ 2 ], a[ 2 ], a[ 3 ], k ), 'stainedViolet' ], [ ...turned( a[ 2 ], a[ 3 ], a[ 2 ], a[ 3 ], k ), 'stainedRuby' ],
 	);
 	return out;
 
@@ -89,7 +73,7 @@ const oyster = ( own: number ): Carved => {
 };
 const OYSTERS = Array.from( { length: 9 }, ( _, k ) => oyster( k ) );
 
-export const PAPERS = { materials: MATERIALS, paper: PAPER, shell: SHELL, coloured: COLOURED, pane: { ...pane, thick: 0.0022, fine: 0.012 } as typeof pane, lantern: LANTERN, oysters: OYSTERS, mud: { ...mortar, surface: 'lime', size: [ 1, 1, 0.08 ], skin: { ...mortar.skin, beds: [ [ 0.17, 0.145, 0.11 ], [ 0.13, 0.11, 0.085 ] ] } } as typeof mortar, stile: { ...WOODS.stile, size: [ 1, 0.055, 0.06 ] } as Timber, stick: WOODS.stick, lath: { ...WOODS.stick, size: [ 1, 0.0085, 0.014 ], fine: [ 0.0026, 0.0009 ] } as Timber };
+export const PAPERS = { paper: PAPER, shell: SHELL, coloured: COLOURED, pane: { ...pane, thick: 0.0022, fine: 0.012 } as typeof pane, lantern: LANTERN, oysters: OYSTERS, mud: { ...mortar, surface: 'lime', size: [ 1, 1, 0.08 ], skin: { ...mortar.skin, beds: [ [ 0.17, 0.145, 0.11 ], [ 0.13, 0.11, 0.085 ] ] } } as typeof mortar, stile: { ...WOODS.stile, size: [ 1, 0.055, 0.06 ] } as Timber, stick: WOODS.stick, lath: { ...WOODS.stick, size: [ 1, 0.0085, 0.014 ], fine: [ 0.0026, 0.0009 ] } as Timber };
 
 /** How far inside a tear a place lies: the hole a finger made, ripped on along the fibres. */
 const torn = ( at: Point, long: number, wide: number, turn: number ) => ( u: number, v: number ) => {

@@ -4,7 +4,7 @@
 // the white lime a castle's tiles are pointed with.
 //
 // Temples and castles keep the round and the hollow tiles they came with ( ../china/Tiles.ts ), in this clay.
-import { type Carved, type Form, type Placed, type Point, type DrawnStroke as Stroke, type BuildingVec as Vec, laid } from '../../../../packages/render/building.ts';
+import { type Carved, type Form, type Placed, type Point, type DrawnStroke as Stroke, type MadeVec as Vec, laid } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { FIRED, sharp } from '../Making.ts';
 import { ROOFS, type RidgeKit, type RoofKit } from '../china/Roofs.ts';
@@ -122,7 +122,6 @@ const { core } = ROOFS.grey.hip, flat = ( half: number, look = BAKED ): Carved =
 const ridge = ( half: number, n: number, look?: Omit<Carved, 'form'> ): RidgeKit => ( { core: { ...core, skin: look?.skin ?? core.skin }, flat: flat( half ), bull: built( half - 0.012, n, look ), high: n * 0.026 } );
 const WOOD = { ...ROOFS.grey.wood, squared: true };
 export const JAPAN_ROOFS = {
-	materials: { ...ROOFS.materials, ...WALLS.materials },
 	/** a house's: tiles in one piece, five courses on the ridge and a small demon at either end */
 	house: { set: PAN, wood: WOOD, hip: ridge( 0.1, 2 ), ridge: { ...ridge( 0.12, 5 ), ...shut( 0.5 ) } } as RoofKit,
 	/** a temple's: round and hollow tiles, a high ridge, a demon on every end and on every corner */

@@ -3,13 +3,15 @@
 // ( how they are laid: ../Floors.ts )
 import { bones, moved, rectangle, stairs, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
 import { type Member, strip } from '../Drawn.ts';
-import { type FloorKit } from '../Floors.ts';
-import { type Sample } from '../Laying.ts';
-import { type Lines, type Set } from '../Skins.ts';
+import type { FloorKit } from '../Floors.ts';
+import type { Sample } from '../Laying.ts';
+import type { Lines, Set } from '../Skins.ts';
 import { CITY_BOARDS } from './Boards.ts';
-import { type CityKit, built } from './Building.ts';
+import { type StoreyedKit, built } from '../Storeyed.ts';
 import { PAVER, PEBBLE } from './Concrete.ts';
-import { ALLOY, CASTS, CAST_GREY, CITY_SURFACES, COLOURS, GREY_FACE, PALE_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin, PANES } from './Looks.ts';
+import { ALLOY, CAST_GREY, COLOURS, GREY_FACE, PALE_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, ZINC, paint, plateSkin } from '../Finishes.ts';
+import { beam, coping, flatBar, folded, frameBar, lineBar, planed } from '../Sections.ts';
+import { CASTS, TILED, PANES } from './Looks.ts';
 import { CITY_PLASTICS } from './Plastics.ts';
 import { FLIGHTS, RAILS } from './Stairs.ts';
 
@@ -47,13 +49,12 @@ export const FLOORS = {
 
 const kerb = frameBar( ALLOY, 0.06, 0.05 );
 export const CITY_FLOORS = {
-	materials: CITY_SURFACES,
 	/** the roof of a block: felt between low walls, a glass light over the stair */
-	roof: { floors: { other: FLOORS.felted }, walls: { parapet: { front: RENDERS.cream, back: { ...PALE_FACE, wear: { rain: 0.6 } }, lines: [ { at: 0, member: UPSTAND, side: 'back' } ], coping: coping( STONE_GREY, 0.2 ) }, kerb: { front: RENDERS.grey, back: PLASTER, lines: [ { at: 0, member: UPSTAND, side: 'front' } ] } }, fronts: { other: { rim: kerb, upright: lineBar( ALLOY, 0.05, 0.05 ), cells: {}, other: { as: 'pane', glass: PANES.wired, at: 0.02 } } } } as CityKit,
-	gravelled: { floors: { other: FLOORS.gravel }, walls: { other: { front: CASTS.pebbles, bed: GREY_FACE, back: PALE_FACE, lines: [ { at: 0, member: UPSTAND, side: 'back' } ], coping: folded( ZINC, 0.2, 0.08 ) } } } as CityKit,
+	roof: { floors: { other: FLOORS.felted }, walls: { parapet: { front: RENDERS.cream, back: { ...PALE_FACE, wear: { rain: 0.6 } }, lines: [ { at: 0, member: UPSTAND, side: 'back' } ], coping: coping( STONE_GREY, 0.2 ) }, kerb: { front: RENDERS.grey, back: PLASTER, lines: [ { at: 0, member: UPSTAND, side: 'front' } ] } }, fronts: { other: { rim: kerb, upright: lineBar( ALLOY, 0.05, 0.05 ), cells: {}, other: { as: 'pane', glass: PANES.wired, at: 0.02 } } } } as StoreyedKit,
+	gravelled: { floors: { other: FLOORS.gravel }, walls: { other: { front: CASTS.pebbles, bed: GREY_FACE, back: PALE_FACE, lines: [ { at: 0, member: UPSTAND, side: 'back' } ], coping: folded( ZINC, 0.2, 0.08 ) } } } as StoreyedKit,
 	/** one storey of a hall: steel, ribbed deck, a hole with a rail round it and a stair */
-	hall: { floors: { landing: { slab: { look: CAST_GREY } }, other: { ...FLOORS.composite, edge: flatBar( METAL, 0, 0.008, - 0.2, 0.02, { rust: 0.1 } ) } }, flights: { other: FLIGHTS.plate }, rails: { other: RAILS.tubes } } as CityKit,
-	terrace: { floors: { other: { ...FLOORS.deck, trim: planed( [ 1, 0.16, 0.027 ] ) } } } as CityKit,
+	hall: { floors: { landing: { slab: { look: CAST_GREY } }, other: { ...FLOORS.composite, edge: flatBar( METAL, 0, 0.008, - 0.2, 0.02, { rust: 0.1 } ) } }, flights: { other: FLIGHTS.plate }, rails: { other: RAILS.tubes } } as StoreyedKit,
+	terrace: { floors: { other: { ...FLOORS.deck, trim: planed( [ 1, 0.16, 0.027 ] ) } } } as StoreyedKit,
 };
 export const CITY_FLOOR_SAMPLES: Readonly<Record<string, Sample<typeof CITY_FLOORS>>> = {
 	flatroof: ( build, { roof }, seed ) => {

@@ -4,8 +4,10 @@
 // A wall's head is a line, or several where it jumps from one height to another. A level one gets a roof of two
 // sides like any other, with hips and valleys where the wall turns; over one that slopes or bows the same tiles
 // are laid row by row along the line.
-import { type Carved, type Rail, type Side, type Stretch, type Structure, type BuildingVec as Vec, battled, climbed, headsOf, joined, outOf, saddled, strung, trackOf } from '../../../../packages/render/building.ts';
+import type { Carved, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Rail, type Side, type Stretch, battled, climbed, headsOf, joined, outOf, saddled, strung, trackOf } from '../../../../packages/render/building.ts';
 import { Y, block, carved, from, jog } from '../Laying.ts';
+import { keeping } from '../Kept.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { BRICKS } from './Bricks.ts';
 import { MASONRIES } from './Masonries.ts';
@@ -19,16 +21,9 @@ export interface CapKit { set: RoofKit[ 'set' ]; ridge: RidgeKit; brick: typeof 
 export interface Coped { courses: ReadonlyArray<{ of: Masonry; high: number; out: number }> }
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, level = ( line: readonly Vec[] ) => line.every( ( p ) => Math.abs( p[ 1 ] - line[ 0 ][ 1 ] ) < 1e-4 );
-const CORES = new Map<string, Carved>();
+const CORES = keeping<Carved>();
 /** What the tiles of a cap lie on, along the wall. */
-function coreOf( kit: CapKit, half: number, high: number ): Carved {
-
-	const key = `${ half.toFixed( 3 ) } ${ high.toFixed( 3 ) }`;
-	let out = CORES.get( key );
-	if ( ! out ) CORES.set( key, out = { ...kit.ridge.core, form: { kind: 'run', straight: true, long: 0.3, line: [ [ - half, 0 ], [ half, 0 ], [ 0, high ] ] } } );
-	return out;
-
-}
+const coreOf = ( { ridge: { core } }: CapKit, half: number, high: number ): Carved => CORES( core, '', [ half, high ], ( [ x, y ] ) => ( { ...core, form: { kind: 'run', straight: true, long: 0.3, line: [ [ - x, 0 ], [ x, 0 ], [ 0, y ] ] } } ) );
 
 /** Level heads at one height whose walls meet, as one that turns. */
 function chainsOf( flat: readonly Stretch[] ): Stretch[][] {
@@ -125,7 +120,6 @@ export function toothed( s: Structure, rails: readonly Rail[], masonry: Masonry,
 const TAIL: Carved = { ...TILES.grey.cover, marks: [], fine: 0.0014, form: { kind: 'sawn', thick: 0.085, line: [ [ - 0.2, 0.3 ], [ - 0.2, 0.3 ], [ - 0.16, 0.33 ], [ - 0.16, 0.33 ], [ - 0.06, 0.24 ], [ 0.12, 0.17 ], [ 0.34, 0.14 ], [ 0.34, 0.14 ], [ 0.34, 0 ], [ 0.34, 0 ], [ - 0.02, 0 ], [ - 0.02, 0 ], [ - 0.1, 0.12 ] ] } };
 const { fitted, city, cityBed } = BRICKS, COURSE: Masonry = { ...MASONRIES.plain, bands: [ { name: 'cap course', block: fitted, bed: BRICKS.slurry, joint: 0.0014, back: 0.004, loose: [ 0.0003, 0.0003, 0.001 ], older: 0.2 } ] };
 export const CAPS = {
-	materials: { ...ROOFS.materials, ...MASONRIES.materials },
 	/** over a garden's or a courtyard's wall, small tiles; over that of a palace, glazed ones */
 	small: { set: TILES.smallSet, ridge: ROOFS.small.hip, brick: fitted, courses: COURSE, steps: [ 0.03, 0.06 ], out: 0.09, pitch: 0.5, ends: { ...TAIL } } as CapKit,
 	grey: { set: TILES.grey, ridge: ROOFS.grey.hip, brick: fitted, courses: COURSE, steps: [ 0.03, 0.07 ], out: 0.09, pitch: 0.55 } as CapKit,

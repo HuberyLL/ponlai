@@ -12,7 +12,7 @@
 //
 // Bars here have a height, a breadth and a name; whether they are rolled, built of plates and angles with rivets
 // or welded tubes is for a list to say ( game/content/buildings/Riveted.ts ).
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Vec, cross, unit } from '../../vegetation/grown/Axis.ts';
 import { gridded, parted } from './Front.ts';
 import type { Corner } from './Roof.ts';

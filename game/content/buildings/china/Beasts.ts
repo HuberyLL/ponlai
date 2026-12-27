@@ -3,7 +3,7 @@
 //
 // Each is lumps and limbs run into one another, as a carver leaves them, with what is cut into the face
 // on top: curls, brows, scales. It looks toward z and stands on y = 0; its size is its height.
-import { type Carving, type Placed, type Point, type DrawnStroke as Stroke, type BuildingVec as Vec, curl, disc, laid, ring, scroll } from '../../../../packages/render/building.ts';
+import { type Carving, type Placed, type Point, type DrawnStroke as Stroke, type MadeVec as Vec, curl, disc, laid, ring, scroll } from '../../../../packages/render/making.ts';
 
 type At = readonly [ x: number, y: number, z: number, radius: number ];
 

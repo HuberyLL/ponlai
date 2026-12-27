@@ -3,9 +3,9 @@
 //
 // The same rows are raised out of the face, sunk into it, or only painted on it; how far the weather has got with
 // them is one number, which takes their height and their colour together.
-import type { Paint, Point, Stroke } from '../Drawing.ts';
-import { laid } from '../Drawing.ts';
-import { type Figure, SIGN_COUNT, sign } from '../Figures.ts';
+import type { Paint, Point, Stroke } from '../../making/Drawing.ts';
+import { laid } from '../../making/Drawing.ts';
+import { type Figure, SIGN_COUNT, sign } from '../../making/Figures.ts';
 
 /** `high`: its share of the picture's height; `of`: what stands in it, one after the other from its left end and again; `size`: how much of the row's height a figure takes; `apart`: how far from one to the next, a share of the row's height; `flip`: they go to the left, or from both ends toward the middle; `foot`, `head`: how thick the line under them and over them is, a share of the row's height; `signs`: how high a sign is in the columns between two of them, a share of the row's height; `boxed`: each sign in a block of its own. */
 export interface Row { high: number; of: readonly Figure[]; size?: number; apart?: number; flip?: boolean | 'meet'; foot?: number; head?: number; signs?: number; boxed?: boolean; /** one that begins half a figure further on: it runs on from picture to picture */ shift?: number }

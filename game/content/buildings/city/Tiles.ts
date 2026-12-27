@@ -8,31 +8,16 @@
 // Sizes: the brick 215 by 65 mm with a joint of 10; the facing tile 95 by 45 with a joint of 5; the mosaic
 // 20 square in sheets of fifteen by fifteen, 327 mm; the wall tile 152 square; the glass block 190 square
 // and 80 thick with a joint of 10.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { growBlock, growCarved, growPane } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Point, DrawnStroke as Stroke, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { growBlock, growCarved, growPane } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, block, carved, jog } from '../Laying.ts';
-import { GLAZE, METAL, type Mineral, RUST, TONES, bright, outward } from '../Making.ts';
+import { RUST, TONES, bright, outward } from '../Making.ts';
 
 type Mesh = Parameters<typeof growPane>[ 0 ];
 type Skin = Block[ 'skin' ];
-const { brick, mortar } = COMMON, clay = COMMON.materials.clay as Mineral, lime = COMMON.materials.lime as Mineral, NONE = { ...lime.weathering.lichen, share: 0 };
-const pressed = { ...clay.grain, rough: { length: 0.004, high: 0.00009, fall: 0.7 }, grains: [ { size: 0.0007, high: 0.00006, differ: 0.16, share: 0.7 }, { size: 0.0016, high: 0.00008, differ: 0.22, share: 0.12 } ], pits: [ { every: 0.006, radius: [ 0.0002, 0.0007 ], deep: 0.7, share: 0.25 } ], shade: 0.2, stain: 0.05 } as const satisfies Mineral[ 'grain' ];
-
-const MATERIALS: Record<string, PartMaterial> = {
-	brick: { ...clay, grain: pressed, weathering: { ...clay.weathering, grime: { colour: [ 0.07, 0.055, 0.045 ], open: 0.1, low: 0.5 }, lichen: NONE, moss: 0.2 } },
-	// cement and sand, in the joints and behind the tiles
-	cement: { ...lime, shine: 0.2, weathering: { ...lime.weathering, grime: { colour: [ 0.075, 0.068, 0.055 ], open: 0.16, low: 0.5 }, lichen: NONE, moss: 0.25 } },
-	// a glaze that is nearly dull, as on the tiles of a front
-	satin: { ...GLAZE, finish: { shine: 0.5, grain: 0.2 }, weathering: { ...GLAZE.weathering, grime: { colour: [ 0.1, 0.09, 0.075 ], open: 0.12, low: 0.5 }, lichen: NONE, moss: 0.1 } },
-	white: { ...GLAZE, finish: { shine: 0.8, grain: 0 }, weathering: { ...GLAZE.weathering, grime: { colour: [ 0.2, 0.17, 0.12 ], open: 0.03, low: 0.4 }, lichen: NONE, moss: 0 } },
-	tessera: { ...GLAZE, finish: { shine: 0.75, grain: 0.05 }, weathering: { ...GLAZE.weathering, grime: { colour: [ 0.12, 0.11, 0.09 ], open: 0.07, low: 0.5 }, lichen: NONE, moss: 0 } },
-	steel: METAL.steel,
-	// (its sides, which the joints hide, are coated white in the works: that is the pale rim one sees in it)
-	glass: { kind: 'glass', clear: [ 0.12, 0.6, 0.42 ], bends: 1.52, weathering: { dust: { colour: [ 0.6, 0.68, 0.64 ], open: 0.1, rim: 3 } } },
-};
-
+const { brick, mortar } = COMMON;
 // ---- what has come over a wall since it was put up
 
 /** What lies over a place: how much of it, its colour, how rough it is. */
@@ -91,7 +76,7 @@ const SKIN: Skin = { ...brick.skin, grime: { colour: [ 0.075, 0.045, 0.035 ], mo
 const WALL = { long: 0.215, high: 0.065, joint: 0.01, across: 7, up: 13 };
 /** Pressed out of a die in an endless bar and cut with a wire: its face has the fine upright lines of the die. It grows standing, so that these run along it. */
 const MACHINE: Block = {
-	...brick, surface: 'brick', size: [ WALL.high, WALL.long, 0.045 ], differ: 0.004, askew: 0.003, bowed: 0.0003, twisted: 0.003, edge: [ 0.0005, 0.0022 ], ragged: { size: 0.003, high: 0.00035 },
+	...brick, surface: 'pressedBrick', size: [ WALL.high, WALL.long, 0.045 ], differ: 0.004, askew: 0.003, bowed: 0.0003, twisted: 0.003, edge: [ 0.0005, 0.0022 ], ragged: { size: 0.003, high: 0.00035 },
 	chips: { per: 5, deep: [ 0.0005, 0.0055 ], long: [ 3, 8 ], corners: 0.1, corner: [ 0.001, 0.008 ], broken: 0 }, cracks: undefined, grit: undefined, burnt: undefined,
 	face: { grain: { length: 0.04, high: 0.0004, fall: 0.7, least: 0.0014 }, pits: [ { every: 0.017, radius: [ 0.0005, 0.0017 ], deep: 0.6, share: 0.14, crowd: 0.05 } ] },
 	marks: [ { kind: 'drawn', on: [ 'sides' ], apart: 0.0026, long: 0.07, high: 0.00028, grit: { per: 55, long: 0.03, deep: 0.0006 } } ],
@@ -149,8 +134,8 @@ const STRIP = { long: 0.095, high: 0.045, joint: 0.005, across: 14, up: 21 };
 const STRIP_GONE: readonly Point[] = [ [ 9, 12 ], [ 10, 12 ], [ 9, 11 ] ], STRIP_NEW: readonly Point[] = [ [ 4, 7 ], [ 5, 7 ], [ 4, 6 ] ];
 const stripAt = ( i: number, j: number ): Point => [ ( i - STRIP.across / 2 + ( j % 2 ? 0.75 : 0.25 ) ) * ( STRIP.long + STRIP.joint ), ( j + 0.5 ) * ( STRIP.high + STRIP.joint ) ];
 const STRIPS = {
-	tile: { ...PRESSED, surface: 'satin', size: [ STRIP.long, STRIP.high, 0.008 ], face: { grain: { length: 0.03, high: 0.0003, fall: 0.8, least: 0.004 } }, layers: glaze( [ [ 0.41, 0.265, 0.165 ], [ 0.36, 0.225, 0.14 ], [ 0.46, 0.315, 0.205 ], [ 0.31, 0.185, 0.115 ], [ 0.42, 0.285, 0.185 ] ], { rough: 0.28, differ: 0.12 } ), fine: 0.0016 } as Block,
-	fresh: { ...PRESSED, surface: 'satin', size: [ STRIP.long, STRIP.high, 0.008 ], layers: glaze( [ [ 0.49, 0.41, 0.32 ], [ 0.47, 0.39, 0.3 ] ], { rough: 0.24 } ), fine: 0.0016 } as Block,
+	tile: { ...PRESSED, surface: 'satinGlaze', size: [ STRIP.long, STRIP.high, 0.008 ], face: { grain: { length: 0.03, high: 0.0003, fall: 0.8, least: 0.004 } }, layers: glaze( [ [ 0.41, 0.265, 0.165 ], [ 0.36, 0.225, 0.14 ], [ 0.46, 0.315, 0.205 ], [ 0.31, 0.185, 0.115 ], [ 0.42, 0.285, 0.185 ] ], { rough: 0.28, differ: 0.12 } ), fine: 0.0016 } as Block,
+	fresh: { ...PRESSED, surface: 'satinGlaze', size: [ STRIP.long, STRIP.high, 0.008 ], layers: glaze( [ [ 0.49, 0.41, 0.32 ], [ 0.47, 0.39, 0.3 ] ], { rough: 0.24 } ), fine: 0.0016 } as Block,
 	/** (where a tile has come off, the ridges of the toothed trowel stand in its place) */
 	bed: { ...SLAB, skin: { ...CEMENT, beds: [ [ 0.2, 0.193, 0.178 ], [ 0.165, 0.16, 0.148 ], [ 0.235, 0.227, 0.21 ] ], coats: [ CEMENT.coats[ 0 ] ] }, fine: 0.0017, form: { kind: 'box', size: [ STRIP.across * 0.1 - 0.055, STRIP.up * 0.05, 0.03 ] }, carved: [ { on: 'front', of: STRIP_GONE.flatMap( ( [ i, j ] ): Stroke[] => {
 
@@ -181,7 +166,7 @@ const TESSERAE = {
 
 const WHITES = { side: 0.152, joint: 0.0028, across: 8, up: 6, cracked: [ 5, 2 ], replaced: [ 2, 3 ], screw: [ - 0.3096, 0.62 ] } as const;
 const WHITE: Block = {
-	...PRESSED, surface: 'white', size: [ WHITES.side, WHITES.side, 0.006 ], bowed: 0.00025, edge: [ 0.0008, 0.0015 ], chips: { per: 0.5, deep: [ 0.0005, 0.003 ], long: [ 3, 7 ], corners: 0.03, corner: [ 0.0015, 0.007 ], broken: 0 },
+	...PRESSED, surface: 'whiteGlaze', size: [ WHITES.side, WHITES.side, 0.006 ], bowed: 0.00025, edge: [ 0.0008, 0.0015 ], chips: { per: 0.5, deep: [ 0.0005, 0.003 ], long: [ 3, 7 ], corners: 0.03, corner: [ 0.0015, 0.007 ], broken: 0 },
 	// (the glaze has flowed: a slow swell that bends what it mirrors, and never quite even)
 	face: { grain: { length: 0.07, high: 0.00026, fall: 1.2, least: 0.026 } }, layers: glaze( [ [ 0.77, 0.765, 0.72 ], [ 0.75, 0.74, 0.69 ], [ 0.785, 0.78, 0.745 ] ], { rough: 0.03, differ: 0.025 } ), fine: 0.0015,
 };
@@ -206,7 +191,7 @@ const WHITE_WALL = {
 
 /** `wall`: how thick its glass is; `round` and `within`: how far its edges are rounded outside and in the hollow, metres; the patterns are pressed on the inside: `waves` clouds, `ribs` upright flutes in front and level ones behind. */
 interface GlassBlock { surface: string; half: Vec; wall: number; round: number; within: number; waves: { length: number; high: number }; ribs: { apart: number; high: number }; cell: number }
-const GLASS_BLOCK: GlassBlock = { surface: 'glass', half: [ 0.095, 0.095, 0.04 ], wall: 0.0085, round: 0.004, within: 0.014, waves: { length: 0.032, high: 0.0025 }, ribs: { apart: 0.019, high: 0.0013 }, cell: 0.002 };
+const GLASS_BLOCK: GlassBlock = { surface: 'glassBlock', half: [ 0.095, 0.095, 0.04 ], wall: 0.0085, round: 0.004, within: 0.014, waves: { length: 0.032, high: 0.0025 }, ribs: { apart: 0.019, high: 0.0013 }, cell: 0.002 };
 /** The skin of a box with rounded edges, `up` how far its two broad sides stand out at a place; `hollow`: it is seen from within. */
 function growShell( mesh: Mesh, name: string, half: Readonly<Vec>, r: number, cell: number, hollow: boolean, up: ( x: number, y: number, side: number ) => number ): void {
 
@@ -264,7 +249,7 @@ const GRID: Carved = ( () => {
 
 } )();
 
-export const CITY_TILES = { materials: MATERIALS, brickwork: BRICKWORK, brickBed: BRICK_BED, strips: STRIPS, tesserae: TESSERAE, whites: WHITE_WALL, glassBlock: GLASS_BLOCK, grid: GRID };
+export const CITY_TILES = { brickwork: BRICKWORK, brickBed: BRICK_BED, strips: STRIPS, tesserae: TESSERAE, whites: WHITE_WALL, glassBlock: GLASS_BLOCK, grid: GRID };
 
 const has = ( list: readonly Point[], i: number, j: number ) => list.some( ( [ a, b ] ) => a === i && b === j );
 /** A tile that belongs to one place of a wall, grown with what has run over it there. */

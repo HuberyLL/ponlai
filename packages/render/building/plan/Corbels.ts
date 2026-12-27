@@ -3,7 +3,7 @@
 //
 // The row knows only where each corbel is and which way it looks. The wall on them is a wall like any other
 // with an arch between every two, whatever the plan: straight, round a corner, about a tower.
-import { type Vec } from '../../vegetation/grown/Axis.ts';
+import type { Vec } from '../../vegetation/grown/Axis.ts';
 import type { ArchShape } from './Arches.ts';
 import { type Hole, type Outline, type Stretch, alongRun, longOf, outlinesAt, shifted } from './Courses.ts';
 

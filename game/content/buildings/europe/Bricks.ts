@@ -3,22 +3,13 @@
 // Three crafts: the great red bricks of the Baltic coast with their black glazed headers and moulded
 // courses, the small bricks that fill an oak frame, and floor tiles with a pattern of white clay pressed
 // into the red one under a lead glaze.
-import type { MasonryBlock as Block, Carved, Carving, Paint, PartMaterial, Point, DrawnStroke as Stroke, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, growCarved, laid, ringed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Carving, Paint, Point, DrawnStroke as Stroke, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, growCarved, laid, ringed } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, bedded, block, carved, jog, lying, spot, standing, timber, way } from '../Laying.ts';
-import { ADZED, GREAT_STEM, GLAZE, JOINER, type Mineral, OAK, glazed, kept } from '../Making.ts';
+import { ADZED, GREAT_STEM, JOINER, glazed } from '../Making.ts';
 
-const { brick, mortar } = COMMON, clay = COMMON.materials.clay as Mineral;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	// brick high on a wall: little grows on it
-	clay: { ...clay, weathering: { ...clay.weathering, lichen: { ...clay.weathering.lichen, share: 0.02 } } },
-	lime: COMMON.materials.lime, glaze: { ...GLAZE, finish: { shine: 0.7, grain: 0.08 } },
-	// a glaze that feet have walked dull
-	trodden: { ...GLAZE, finish: { shine: 0.42, grain: 0.2 }, weathering: { ...GLAZE.weathering, grime: { colour: [ 0.1, 0.08, 0.055 ], open: 0.1, low: 0.6 }, lichen: { ...GLAZE.weathering.lichen, share: 0 } } },
-	oak: kept( OAK[ 0 ] ), oakEnd: kept( OAK[ 1 ] ),
-};
+const { mortar } = COMMON, brick: Block = { ...COMMON.brick, surface: 'cleanClay' };
 
 /** The brick of a northern church, 285 by 140 by 95 mm: clay thrown into a sanded box by hand and struck off, from orange to violet by its place in the kiln. */
 const GOTHIC: Block = {
@@ -110,7 +101,7 @@ const floorTile = ( of: readonly Stroke[], gone: number ): Carved => {
 
 	const glaze = glazed( [ [ 0.2, 0.056, 0.022 ], [ 0.235, 0.074, 0.028 ], [ 0.165, 0.046, 0.02 ], [ 0.21, 0.066, 0.022 ] ], [ 0.75, 0.7, 0.65 ], [ 1.15, 1.2, 1.25 ], gone ), layer = glaze.layers![ 0 ], drawing: Carving = { on: 'top', of: laid( [ FIELD, ...of ], { size: TILE_SIDE / 2 } ), paints: TILE_PAINTS, ground: 0 };
 	return {
-		...glaze, surface: 'trodden', marks: [], form: { kind: 'box', size: [ TILE_SIDE, 0.022, TILE_SIDE ] }, carved: [ drawing ], edge: 0.0016, wears: 0.05, warped: { length: 0.05, high: 0.0008 }, chips: { per: 5, deep: [ 0.0005, 0.0055 ], long: [ 3, 8 ] }, cracks: { size: 0.1, wide: 0.0007, deep: 0.0015, share: 0.1 },
+		...glaze, surface: 'troddenGlaze', marks: [], form: { kind: 'box', size: [ TILE_SIDE, 0.022, TILE_SIDE ] }, carved: [ drawing ], edge: 0.0016, wears: 0.05, warped: { length: 0.05, high: 0.0008 }, chips: { per: 5, deep: [ 0.0005, 0.0055 ], long: [ 3, 8 ] }, cracks: { size: 0.1, wide: 0.0007, deep: 0.0015, share: 0.1 },
 		face: { grain: { length: 0.06, high: 0.0005, fall: 0.8, least: 0.0014 }, pits: [ { every: 0.012, radius: [ 0.0004, 0.0014 ], deep: 0.6, share: 0.2, crowd: 0.05 } ] },
 		skin: { ...GOTHIC.skin, beds: [ [ 0.27, 0.088, 0.045 ], [ 0.24, 0.078, 0.042 ], [ 0.3, 0.105, 0.055 ] ], coats: [], grime: { colour: [ 0.1, 0.07, 0.048 ], most: 0.7, from: 0.1 } }, fresh: { colour: [ 0.3, 0.1, 0.05 ], share: 0.4 },
 		layers: [ { ...layer, thick: 0.0002, cracks: { size: 0.014, wide: 0.0002, share: 0.12 }, off: { share: gone, flake: 0.005, length: 0.07, ragged: 0.9, rubbed: 0.9 }, skin: { ...layer.skin, differ: 0.2, drift: [ 0.05, 0.16 ], mottle: [ [ 0.014, 0.1 ], [ 0.004, 0.09 ] ], coats: [ { colour: [ [ 0.2, 0.13, 0.08 ], [ 0.26, 0.18, 0.115 ] ], share: 0.3 + 0.8 * gone, cover: 0.34, length: 0.035, gather: [ 0.2, 0.6 ], roughness: 0.72 } ], roughness: [ 0.2, 0.08 ] } } ],
@@ -123,7 +114,6 @@ const FLOOR = Object.fromEntries( Object.entries( DRAWINGS ).map( ( [ name, of ]
 const FLOOR_BED: Block = { ...mortar, size: [ 1, 1, 0.04 ], skin: { ...mortar.skin, beds: [ [ 0.23, 0.185, 0.13 ], [ 0.18, 0.145, 0.1 ], [ 0.28, 0.225, 0.16 ] ] } };
 
 export const EUROPE_BRICKS = {
-	materials: MATERIALS,
 	gothic: { stretcher: GOTHIC, header: HEADER, glazed: { ...HEADER, ...DIPPED } as Block, roll: ROLL, glazedRoll: { ...ROLL, ...DIPPED } as Carved, bed: GOTHIC_BED },
 	small: { brick: SMALL, bed: NOGGING_BED, post: POST, peg: PEG },
 	floor: FLOOR, floorBed: FLOOR_BED,

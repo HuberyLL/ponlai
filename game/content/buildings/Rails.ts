@@ -4,7 +4,8 @@
 // a sheet or glass.
 //
 // On a slope what stands stays upright and what lies goes along with it.
-import type { Rail, Structure, BuildingVec as Vec } from '../../../packages/render/building.ts';
+import type { Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import type { Rail } from '../../../packages/render/building.ts';
 import { type Fitting, type Member, drawn, drawnAlong, fitted } from './Drawn.ts';
 import { type CoatedTimber, Y, jog, timber } from './Laying.ts';
 import { type Glazing, glazed } from './Panes.ts';

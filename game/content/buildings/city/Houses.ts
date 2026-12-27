@@ -3,7 +3,8 @@
 // few sentences to the plans that every other one is made by ( packages/render/building/plan ).
 //
 // The numbers can be changed: a longer block, more storeys, another bay.
-import { type FrontBay, type Corner, type Opening, type Skeleton, type Storey, type BuildingVec as Vec, after, balconyOn, blockOf, bones, curtained, gridOf, gridOutline, gridded, inEach, inRow, insetBy, like, loggiasOn, moved, parted, pitchedOver, poles, portalsOf, rectangle, ringOf, roundedAt, rowWide, scaffold, sideOf, stairs, stepsTo, street, skeletonsTogether as together, walledIn, woundRamp } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type FrontBay, type Corner, type Opening, type Skeleton, type Storey, after, balconyOn, blockOf, bones, curtained, gridOf, gridOutline, gridded, inEach, inRow, insetBy, like, loggiasOn, moved, parted, pitchedOver, poles, portalsOf, rectangle, ringOf, roundedAt, rowWide, scaffold, sideOf, stairs, stepsTo, street, skeletonsTogether as together, walledIn, woundRamp } from '../../../../packages/render/building.ts';
 
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 ), up = ( n: number, high: number ) => like( n, high );
 /** A window or a door by its size: its cells are named as a front's are. */

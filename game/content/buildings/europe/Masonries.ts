@@ -1,13 +1,16 @@
 // What the walls of medieval Europe are laid of: stones of the field with squared ones at the corners,
 // squared stone all through, split flint, the great bricks of the north, and lime over any of them.
 // ( how a wall is laid: ../Masonry.ts )
-import { type MasonryBlock as Block, type Hole, type Stretch, type Timber, type BuildingVec as Vec, roundRun } from '../../../../packages/render/building.ts';
-import { type Sample } from '../Laying.ts';
-import { ADZED, GREAT_STEM, JOINER, OAK } from '../Making.ts';
+import type { Mended } from '../Aged.ts';
+import type { MasonryBlock as Block, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Hole, type Stretch, roundRun } from '../../../../packages/render/building.ts';
+import type { Sample } from '../Laying.ts';
+import { ADZED, GREAT_STEM, JOINER } from '../Making.ts';
 import { type Band, type Masonry, masoned } from '../Masonry.ts';
-import { type Rough } from '../Rubble.ts';
+import type { Rough } from '../Rubble.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
 import { EUROPE_STONES, flintOf } from './Stones.ts';
+import { EUROPE_WOODS } from './Woods.ts';
 
 const { ashlar, flint, joint, rubble } = EUROPE_STONES, { gothic } = EUROPE_BRICKS;
 
@@ -15,6 +18,8 @@ const { ashlar, flint, joint, rubble } = EUROPE_STONES, { gothic } = EUROPE_BRIC
 const FIELD: Rough = { stone: rubble.stone, colours: [ 0, 0, 0, 1, 1, 2, 2, 2, 3, 4 ].map( ( k ) => rubble.colours[ k ] ), knocked: [ 0.2, 0.26 ], round: 0.022, breaks: 2.4, leans: [ 0.12, 0.42 ] };
 /** What the middle of a thick wall is filled with: whatever broke off while the rest was squared. */
 export const CORE: Rough = { ...FIELD, knocked: [ 0.4, 0.42 ], round: 0.014, breaks: 3.4, leans: [ 0.2, 0.7 ] };
+/** What a ruin is boarded up with, and what its broken walls show. */
+export const MENDED: Mended = { boards: { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, core: CORE };
 /** Squared stone as deep as a wall needs it. */
 const SQUARE: Block = { ...ashlar, size: [ 0.46, 0.27, 0.2 ], fine: 0.0018 };
 const RUBBLE: Band = { name: 'field stone', block: { ...ashlar, size: [ 0.2, 0.12, 0.13 ] }, rough: FIELD, bed: rubble.bed, joint: 0.011, back: 0.013, loose: [ 0.006, 0.007, 0.03 ], variants: 26, older: 0.25, stones: { long: [ 0.6, 0.75, 0.95, 1.2, 1.55, 1.9 ], high: [ 0.13, 0.1, 0.155, 0.12, 0.09, 0.14, 0.11 ] }, corners: { block: { ...SQUARE, size: [ 0.44, 0.27, 0.24 ] }, short: 0.24 } };
@@ -28,7 +33,6 @@ const LINTEL: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', stem: GREAT_STEM
 const STONE_HOLES = { lintel: LINTEL as Timber | Block, lintels: 0.28, voussoir: { ...SQUARE, size: [ 0.3, 0.2, 0.26 ] } as Block, wedges: { joint: 0.007, deep: 0.3, variants: 2 }, sill: { block: { ...SQUARE, size: [ 1, 0.12, 0.5 ] } as Block, high: 0.13, out: 0.03 } };
 
 export const EUROPE_MASONRIES = {
-	materials: { ...EUROPE_STONES.materials, ...EUROPE_BRICKS.materials, oak: OAK[ 0 ], oakEnd: OAK[ 1 ] },
 	rubble: { ...STONE_HOLES, bands: [ RUBBLE ] } as Masonry,
 	flint: { ...STONE_HOLES, bands: [ FLINTS ] } as Masonry,
 	/** squared stone all through, on a foot that leans in */

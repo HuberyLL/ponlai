@@ -4,13 +4,14 @@
 // A bed says of what it is ( `of` ), its outline from above, how high it is and how thick its rim. The rim is one section
 // led round the outline with a mitre at every corner, so a trough of any form is made from the same few lines; the earth
 // is a sheet cut along the inside of it, a hand's breadth under its edge and never level.
-import { type SoilBed, type Corner, type Point, type Structure, type SteadFace, type BuildingVec as Vec, boundsOf, growSheet, within } from '../../../../packages/render/building.ts';
+import { type Point, type Structure, type MadeVec as Vec, growSheet } from '../../../../packages/render/making.ts';
+import { type SoilBed, type Corner, type SteadFace, boundsOf, within } from '../../../../packages/render/building.ts';
 import { mulberry32, noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, keyOf, oblong, strip, tube } from '../Drawn.ts';
 import { X, Y, timber } from '../Laying.ts';
 import type { Wear } from '../Wear.ts';
-import { CAST_DARK, ZINC } from '../city/Looks.ts';
-import { body, box, growing, pane, rod } from '../dense/Shapes.ts';
+import { CAST_DARK, ZINC } from '../Finishes.ts';
+import { body, box, growing, pane, rod } from '../Grown.ts';
 import type { Water } from './Place.ts';
 import type { Wires } from './Planting.ts';
 import { BOARD, CABLE, CHIP, FELT, FIBRE, HOSE, SOIL, TERRACOTTA, THATCH, WATER, WEATHERED, WITHY } from './Stuffs.ts';
@@ -22,7 +23,7 @@ const walked = ( ring: readonly Corner[] ): Corner[] => ring.reduce( ( t, p, i )
 // ---- the rims
 
 /** Cast from cement and fibres: `t` thick, `h` high, off the ground by a finger so that it seems to float, a chamfer along its edges. */
-const cast = ( look: Look, t: number, h: number ): Member => { const e = Math.min( 0.012, t / 5 ), w = Math.max( 0.03, t ); return [ strip( look, [ [ - w, 0.03 ], [ - e, 0.03 ], [ 0, 0.03 + e ], [ 0, h - e ], [ - e, h ], [ e - w, h ], [ - w, h - e ] ], RAINED, 0.002 ), strip( { ...CAST_DARK, surface: 'fibrecement' }, oblong( - w - 0.01, - 0.035, 0, 0.032 ), undefined, 0 ) ]; };
+const cast = ( look: Look, t: number, h: number ): Member => { const e = Math.min( 0.012, t / 5 ), w = Math.max( 0.03, t ); return [ strip( look, [ [ - w, 0.03 ], [ - e, 0.03 ], [ 0, 0.03 + e ], [ 0, h - e ], [ - e, h ], [ e - w, h ], [ - w, h - e ] ], RAINED, 0.002 ), strip( { ...CAST_DARK, surface: 'concrete' }, oblong( - w - 0.01, - 0.035, 0, 0.032 ), undefined, 0 ) ]; };
 /** Folded from sheet: the wall is thin, its edge is turned in to a lip as broad as two fingers. */
 const folded = ( look: Look, t: number, h: number, sheet = 0.005 ): Member => [ strip( look, [ [ - sheet, 0 ], [ 0, 0 ], [ 0, h ], [ - Math.max( 0.03, t ), h ], [ - Math.max( 0.03, t ), h - 0.02 ], [ sheet - Math.max( 0.03, t ), h - 0.02 ], [ sheet - Math.max( 0.03, t ), h - sheet ], [ - sheet, h - sheet ] ], { rain: 0.35, dust: 0.3 }, 0.001 ) ];
 /** A tub of zinc: its rim is rolled round a wire. */

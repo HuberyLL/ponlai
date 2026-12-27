@@ -4,31 +4,16 @@
 //
 // Colours are reflectances told from photographs of what still stands; sizes are those of the blocks there:
 // courses near 0.6, blocks twice as long, joints one cannot get a knife into.
-import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Placed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Placed } from '../../../../packages/render/making.ts';
 import { ORDERS } from '../../../../packages/render/building.ts';
-import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, carved } from '../Laying.ts';
-import type { Mineral } from '../Making.ts';
 import type { Band, Masonry } from '../Masonry.ts';
 import { type OrderKit, type Stone, baseOf, capitalOf, entabled, ordered } from '../Orders.ts';
 import { celled } from '../Paving.ts';
 import { EUROPE_STONES } from '../europe/Stones.ts';
 
-const { cut, ashlar, joint } = EUROPE_STONES, stone = COMMON.materials.stone as Mineral;
+const { cut, ashlar, joint } = EUROPE_STONES;
 type Coat = NonNullable<Carved[ 'skin' ][ 'coats' ]>[ number ];
-
-const LICHEN = { colours: [ [ 0.42, 0.41, 0.34 ], [ 0.5, 0.42, 0.2 ] ], share: 0.08 } as const, AIR = { colour: [ 0.1, 0.09, 0.072 ], open: 0.12, low: 0.6 } as const;
-const MATERIALS: Record<string, PartMaterial> = {
-	...EUROPE_STONES.materials,
-	/** crystals that glitter where it broke, polished long ago */
-	romeMarble: { ...stone, shine: 0.45, grain: { ...stone.grain, side: 0.18, rough: { length: 0.009, high: 0.00016, fall: 0.75 }, grains: [ { size: 0.0011, high: 0.00008, differ: 0.07, share: 0.85 } ], pits: [ { every: 0.012, radius: [ 0.0003, 0.0012 ], deep: 0.6, share: 0.12 } ], shade: 0.14, stain: 0.09 }, finish: { shine: 0.4, grain: 0.5 }, weathering: { grime: AIR, lichen: { ...LICHEN, share: 0.03 }, soaked: [ 0.72, 0.7, 0.66 ], slick: 0.4, moss: 0.3 } },
-	/** laid down by warm springs: layers with holes between them */
-	romeTravertine: { ...stone, shine: 0.32, grain: { ...stone.grain, side: 0.2, rough: { length: 0.01, high: 0.0003, fall: 0.75 }, grains: [ { size: 0.0009, high: 0.0001, differ: 0.08, share: 0.7 } ], pits: [ { every: 0.007, radius: [ 0.0004, 0.0024 ], deep: 0.85, share: 0.42 } ], shade: 0.26, stain: 0.12 }, weathering: { grime: AIR, lichen: { ...LICHEN, share: 0.05 }, soaked: [ 0.6, 0.57, 0.53 ], slick: 0.3, moss: 0.5 } },
-	/** a coarse limestone full of shells */
-	romeShell: { ...stone, shine: 0.22, grain: { ...stone.grain, side: 0.2, rough: { length: 0.012, high: 0.0006, fall: 0.7 }, grains: [ { size: 0.0017, high: 0.0003, differ: 0.16, share: 0.8 }, { size: 0.005, high: 0.0004, differ: 0.12, share: 0.3 } ], pits: [ { every: 0.008, radius: [ 0.0005, 0.003 ], deep: 0.8, share: 0.4 } ], shade: 0.34, stain: 0.1 }, weathering: { grime: AIR, lichen: { ...LICHEN, share: 0.14 }, soaked: [ 0.55, 0.52, 0.47 ], slick: 0.3, moss: 0.7 } },
-	/** what volcanoes poured out, trodden smooth */
-	romeLava: { ...stone, shine: 0.5, grain: { ...stone.grain, side: 0.16, rough: { length: 0.01, high: 0.00018, fall: 0.7 }, grains: [ { size: 0.0009, high: 0.00008, differ: 0.16, share: 0.6 } ], pits: [ { every: 0.009, radius: [ 0.0003, 0.0018 ], deep: 0.7, share: 0.3 } ], shade: 0.22, stain: 0.06 }, finish: { shine: 0.4, grain: 0.45 }, weathering: { grime: { colour: [ 0.12, 0.1, 0.075 ], open: 0.1, low: 0.75 }, lichen: { ...LICHEN, share: 0 }, soaked: [ 0.55, 0.54, 0.53 ], slick: 0.4, moss: 0.3 } },
-};
 
 /** What a town's smoke and the rain have left on a stone: black under every edge where no rain comes, grey that runs down. */
 const crusted = ( share: number, colour: readonly [ Colour, Colour ] = [ [ 0.12, 0.108, 0.09 ], [ 0.055, 0.05, 0.043 ] ] ): Coat => ( { colour, share, cover: 0.55, length: 0.16, streak: 3.4, gather: [ 0.6, 0.6 ], up: - 0.5, hollow: 0.8, roughness: 0.95 } );
@@ -51,13 +36,13 @@ const quarried = ( { surface, beds, fresh, coats, holes, layers = 0.3, edge = 0.
 
 };
 const QUARRIES = {
-	marble: quarried( { surface: 'romeMarble', beds: [ [ 0.62, 0.515, 0.375 ], [ 0.67, 0.585, 0.455 ], [ 0.56, 0.445, 0.3 ], [ 0.7, 0.63, 0.52 ], [ 0.64, 0.545, 0.41 ] ], fresh: [ 0.76, 0.72, 0.65 ], coats: [ run( 0.26, [ [ 0.5, 0.36, 0.2 ], [ 0.42, 0.29, 0.16 ] ] ), crusted( 0.05 ), specks( 0.16 ) ] } ),
+	marble: quarried( { surface: 'antiqueMarble', beds: [ [ 0.62, 0.515, 0.375 ], [ 0.67, 0.585, 0.455 ], [ 0.56, 0.445, 0.3 ], [ 0.7, 0.63, 0.52 ], [ 0.64, 0.545, 0.41 ] ], fresh: [ 0.76, 0.72, 0.65 ], coats: [ run( 0.26, [ [ 0.5, 0.36, 0.2 ], [ 0.42, 0.29, 0.16 ] ] ), crusted( 0.05 ), specks( 0.16 ) ] } ),
 	/** what a city's air has washed white and left black under its edges */
-	whitestone: quarried( { surface: 'romeMarble', beds: [ [ 0.62, 0.575, 0.49 ], [ 0.57, 0.525, 0.445 ], [ 0.66, 0.62, 0.54 ], [ 0.6, 0.53, 0.42 ] ], fresh: [ 0.74, 0.7, 0.63 ], coats: [ run( 0.34, [ [ 0.34, 0.31, 0.255 ], [ 0.24, 0.215, 0.18 ] ] ), crusted( 0.16 ), specks( 0.2 ) ] } ),
-	travertine: quarried( { surface: 'romeTravertine', beds: [ [ 0.5, 0.425, 0.32 ], [ 0.55, 0.475, 0.365 ], [ 0.46, 0.38, 0.28 ], [ 0.58, 0.51, 0.405 ] ], fresh: [ 0.62, 0.555, 0.45 ], holes: { share: 0.3, most: 0.011 }, layers: 0.05, coats: [ run( 0.28, [ [ 0.35, 0.31, 0.245 ], [ 0.26, 0.23, 0.185 ] ] ), crusted( 0.06 ), specks( 0.2 ) ] } ),
-	shellstone: quarried( { surface: 'romeShell', beds: [ [ 0.47, 0.375, 0.25 ], [ 0.42, 0.34, 0.235 ], [ 0.52, 0.425, 0.295 ], [ 0.38, 0.325, 0.25 ] ], fresh: [ 0.58, 0.475, 0.33 ], holes: { share: 0.5, most: 0.016 }, layers: 0.09, edge: 0.007, chips: 2.4, coats: [ run( 0.3, [ [ 0.3, 0.275, 0.23 ], [ 0.22, 0.2, 0.17 ] ] ), specks( 0.32 ), spots( 0.12 ) ] } ),
+	whitestone: quarried( { surface: 'antiqueMarble', beds: [ [ 0.62, 0.575, 0.49 ], [ 0.57, 0.525, 0.445 ], [ 0.66, 0.62, 0.54 ], [ 0.6, 0.53, 0.42 ] ], fresh: [ 0.74, 0.7, 0.63 ], coats: [ run( 0.34, [ [ 0.34, 0.31, 0.255 ], [ 0.24, 0.215, 0.18 ] ] ), crusted( 0.16 ), specks( 0.2 ) ] } ),
+	travertine: quarried( { surface: 'travertine', beds: [ [ 0.5, 0.425, 0.32 ], [ 0.55, 0.475, 0.365 ], [ 0.46, 0.38, 0.28 ], [ 0.58, 0.51, 0.405 ] ], fresh: [ 0.62, 0.555, 0.45 ], holes: { share: 0.3, most: 0.011 }, layers: 0.05, coats: [ run( 0.28, [ [ 0.35, 0.31, 0.245 ], [ 0.26, 0.23, 0.185 ] ] ), crusted( 0.06 ), specks( 0.2 ) ] } ),
+	shellstone: quarried( { surface: 'shellstone', beds: [ [ 0.47, 0.375, 0.25 ], [ 0.42, 0.34, 0.235 ], [ 0.52, 0.425, 0.295 ], [ 0.38, 0.325, 0.25 ] ], fresh: [ 0.58, 0.475, 0.33 ], holes: { share: 0.5, most: 0.016 }, layers: 0.09, edge: 0.007, chips: 2.4, coats: [ run( 0.3, [ [ 0.3, 0.275, 0.23 ], [ 0.22, 0.2, 0.17 ] ] ), specks( 0.32 ), spots( 0.12 ) ] } ),
 	limestone: quarried( { surface: 'limestone', beds: [ [ 0.56, 0.49, 0.37 ], [ 0.51, 0.44, 0.325 ], [ 0.6, 0.535, 0.42 ], [ 0.5, 0.405, 0.27 ] ], fresh: [ 0.64, 0.57, 0.45 ], coats: [ run( 0.34, [ [ 0.33, 0.305, 0.255 ], [ 0.22, 0.205, 0.175 ] ] ), crusted( 0.12 ), specks( 0.26 ), spots( 0.06 ) ] } ),
-	golden: quarried( { surface: 'romeShell', beds: [ [ 0.5, 0.375, 0.215 ], [ 0.55, 0.43, 0.27 ], [ 0.45, 0.325, 0.18 ], [ 0.52, 0.42, 0.29 ] ], fresh: [ 0.6, 0.47, 0.29 ], holes: { share: 0.32, most: 0.012 }, coats: [ run( 0.38, [ [ 0.27, 0.24, 0.19 ], [ 0.17, 0.155, 0.13 ] ] ), specks( 0.3 ), spots( 0.08 ) ] } ),
+	golden: quarried( { surface: 'shellstone', beds: [ [ 0.5, 0.375, 0.215 ], [ 0.55, 0.43, 0.27 ], [ 0.45, 0.325, 0.18 ], [ 0.52, 0.42, 0.29 ] ], fresh: [ 0.6, 0.47, 0.29 ], holes: { share: 0.32, most: 0.012 }, coats: [ run( 0.38, [ [ 0.27, 0.24, 0.19 ], [ 0.17, 0.155, 0.13 ] ] ), specks( 0.3 ), spots( 0.08 ) ] } ),
 	/** a sandstone under the soot of fifteen hundred years */
 	darkstone: quarried( { surface: 'stone', beds: [ [ 0.2, 0.17, 0.13 ], [ 0.155, 0.135, 0.11 ], [ 0.27, 0.22, 0.155 ], [ 0.33, 0.27, 0.185 ] ], fresh: [ 0.45, 0.375, 0.265 ], edge: 0.006, coats: [ run( 0.5, [ [ 0.095, 0.085, 0.073 ], [ 0.06, 0.055, 0.048 ] ] ), crusted( 0.3 ), specks( 0.2, [ [ 0.3, 0.29, 0.25 ], [ 0.36, 0.35, 0.3 ] ] ) ] } ),
 };
@@ -71,12 +56,12 @@ export const squaredWall = ( { block, bed }: Quarry, { name = 'squared block', h
 };
 
 /** A stone of a road: hard, dark, its upper side trodden to a low cushion. */
-const LAVA: Block = { ...ashlar, surface: 'romeLava', size: [ 0.6, 0.24, 0.6 ], askew: 0, edge: [ 0.02, 0.03 ], wears: 0.2, marks: [], ragged: { size: 0.03, high: 0.002 }, chips: { per: 1, deep: [ 0.002, 0.02 ], long: [ 3, 8 ], corners: 0.1, corner: [ 0.01, 0.03 ] }, face: { grain: { length: 0.12, high: 0.0034, fall: 0.7, least: 0.003 }, pits: [ { every: 0.03, radius: [ 0.001, 0.005 ], deep: 0.5, share: 0.3, crowd: 0.1 } ] }, cracks: { size: 0.5, wide: 0.0012, deep: 0.004, share: 0.1 }, fine: 0.005,
+const LAVA: Block = { ...ashlar, surface: 'lava', size: [ 0.6, 0.24, 0.6 ], askew: 0, edge: [ 0.02, 0.03 ], wears: 0.2, marks: [], ragged: { size: 0.03, high: 0.002 }, chips: { per: 1, deep: [ 0.002, 0.02 ], long: [ 3, 8 ], corners: 0.1, corner: [ 0.01, 0.03 ] }, face: { grain: { length: 0.12, high: 0.0034, fall: 0.7, least: 0.003 }, pits: [ { every: 0.03, radius: [ 0.001, 0.005 ], deep: 0.5, share: 0.3, crowd: 0.1 } ] }, cracks: { size: 0.5, wide: 0.0012, deep: 0.004, share: 0.1 }, fine: 0.005,
 	skin: { ...cut.skin, beds: [ [ 0.115, 0.108, 0.1 ], [ 0.14, 0.13, 0.118 ], [ 0.095, 0.092, 0.09 ], [ 0.165, 0.15, 0.13 ] ], band: 40, differ: 0.12, iron: undefined, edge: 0.1, coats: [ { colour: [ [ 0.23, 0.2, 0.155 ], [ 0.18, 0.155, 0.12 ] ], share: 0.4, cover: 0.45, length: 0.12, hollow: 0.5, roughness: 0.92 } ], roughness: [ 0.62, 0.4 ] }, fresh: { colour: [ 0.17, 0.165, 0.16 ], share: 0.4 } };
 /** What has been trodden into its joints: sand and the dust of the stones. */
-const DUST: Block = { ...EUROPE_STONES.bed, surface: 'romeLava', size: [ 1, 1, 0.1 ], fine: 0.006, skin: { ...EUROPE_STONES.bed.skin, beds: [ [ 0.17, 0.138, 0.1 ], [ 0.14, 0.115, 0.085 ], [ 0.2, 0.165, 0.12 ] ], coats: [] } };
+const DUST: Block = { ...EUROPE_STONES.bed, surface: 'lava', size: [ 1, 1, 0.1 ], fine: 0.006, skin: { ...EUROPE_STONES.bed.skin, beds: [ [ 0.17, 0.138, 0.1 ], [ 0.14, 0.115, 0.085 ], [ 0.2, 0.165, 0.12 ] ], coats: [] } };
 
-export const ROME_STONES = { materials: MATERIALS, ...QUARRIES, road: { as: 'cells', name: 'road stone', stone: LAVA, bed: DUST, size: 0.62, strays: 0.29, joint: 0.022, back: 0.035, thick: 0.24 } as const };
+export const ROME_STONES = { ...QUARRIES, road: { as: 'cells', name: 'road stone', stone: LAVA, bed: DUST, size: 0.62, strays: 0.29, joint: 0.022, back: 0.035, thick: 0.24 } as const };
 type Numbers = typeof ROME_STONES;
 
 const USED = { age: 0.45, damp: 0.06 };

@@ -7,7 +7,7 @@
 // and so far up. One rule lays them all: courses of one breadth from the springing up, stones along each,
 // the joints of one course over the stones of the last, and what comes to the edge of the patch cut to it.
 // A face may be seen from within or from without; its stones lie behind it either way.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Vec, cross, dot, unit } from '../../vegetation/grown/Axis.ts';
 import { type Arc, type ArchShape, arcsOf } from './Arches.ts';
 import type { Placed } from './Courses.ts';

@@ -1,10 +1,10 @@
 // The white and flowing buildings, each a skeleton with its numbers under its list; one bent surface made of five
 // things; and the new parts by themselves.
-import { type Bearing, type StructureBuild as Build, type Curved, type Skeleton, ballOfCells, beyond, bones, clippedNet, moved, oval } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
+import { type Curved, type Skeleton, ballOfCells, beyond, bones, clippedNet, moved, oval } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
 import type { Sample } from '../Laying.ts';
 import type { SurfaceKit } from '../Surfaced.ts';
-import { CITY_SURFACES } from '../city/Looks.ts';
 import { EUROPE_STONES } from '../europe/Stones.ts';
 import { flowed } from './Building.ts';
 import { bubbles, crown, eye, wings } from './Frames.ts';
@@ -12,9 +12,9 @@ import { FLOWING_LISTS } from './Lists.ts';
 import { familyHouse, leafStop } from './Own.ts';
 import { arena, flowingTowers, saucer, turnedTower, woundHall } from './Rings.ts';
 import { drop, flower, sails, wave } from './Shells.ts';
-import { DARK_METAL, FLOWING_MATERIALS, FOIL, GREY_METAL, PAINTED, POURED, TROWELLED, WHITE_METAL, stripOf } from './Stuffs.ts';
+import { DARK_METAL, FOIL, GREY_METAL, PAINTED, POURED, TROWELLED, WHITE_METAL, stripOf } from './Stuffs.ts';
 
-export const FLOWING_WORKS = { materials: { ...COMMON.materials, ...EUROPE_STONES.materials, ...CITY_SURFACES, ...FLOWING_MATERIALS }, ...FLOWING_LISTS };
+export const FLOWING_WORKS = { ...FLOWING_LISTS };
 type Numbers = typeof FLOWING_WORKS;
 const put = ( build: Build, _numbers: Numbers, seed: number, list: string, plan: () => Skeleton, bearing: Partial<Bearing> = {} ): void => flowed( build, { age: 0.3, damp: 0.05, coarse: 3, ...bearing }, seed, plan(), FLOWING_LISTS[ list ] );
 
@@ -41,8 +41,8 @@ const parts = (): Skeleton => bones( {
 } );
 const PARTS = {
 	...FLOWING_LISTS.house, nets: { cells: { bar: { look: GREY_METAL, high: 0.05, wide: 0.05, as: 'round' as const }, cell: { as: 'cushion' as const, glass: { surface: 'clearFoil', thick: 0.0004, dust: 0.5, fine: 0.03 }, full: [ 0.2, 0.12 ] as const, at: 0.02, gap: 0.03, fine: 0.03 } } }, surfaces: {
-		wall: { face: { look: PAINTED, fine: 0.018, wear: { rain: 0.4, dust: 0.2, worn: 0.6 }, marks: 1, more: TROWELLED }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: PAINTED, roll: 0.13, fine: 0.015 }, cut: { look: PAINTED, roll: 0.06, fine: 0.012 }, nets: { other: { bar: { look: DARK_METAL, high: 0.07, wide: 0.03 }, cell: { as: 'pane', glass: { surface: 'coated', thick: 0.012, dust: 0.3, fine: 0.05 }, at: - 0.02, gap: 0.008 } } }, trails: { strip: { look: stripOf( [ 1, 0.83, 0.62 ] ), line: [ [ - 0.014, - 0.01 ], [ 0.014, - 0.01 ], [ 0.014, 0.004 ], [ - 0.014, 0.004 ] ], fine: 0.03 } } },
-		trunk: { nets: { other: { bar: { look: WHITE_METAL, high: 0.1, wide: 0.035, bent: true }, cell: { as: 'pane', glass: { surface: 'clear', thick: 0.012, dust: 0.3, fine: 0.05, tilt: 0.004 }, at: - 0.02, gap: 0.012 } } } },
+		wall: { face: { look: PAINTED, fine: 0.018, wear: { rain: 0.4, dust: 0.2, worn: 0.6 }, marks: 1, more: TROWELLED }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: PAINTED, roll: 0.13, fine: 0.015 }, cut: { look: PAINTED, roll: 0.06, fine: 0.012 }, nets: { other: { bar: { look: DARK_METAL, high: 0.07, wide: 0.03 }, cell: { as: 'pane', glass: { surface: 'coatedGlass', thick: 0.012, dust: 0.3, fine: 0.05 }, at: - 0.02, gap: 0.008 } } }, trails: { strip: { look: stripOf( [ 1, 0.83, 0.62 ] ), line: [ [ - 0.014, - 0.01 ], [ 0.014, - 0.01 ], [ 0.014, 0.004 ], [ - 0.014, 0.004 ] ], fine: 0.03 } } },
+		trunk: { nets: { other: { bar: { look: WHITE_METAL, high: 0.1, wide: 0.035, bent: true }, cell: { as: 'pane', glass: { surface: 'windowpane', thick: 0.012, dust: 0.3, fine: 0.05, tilt: 0.004 }, at: - 0.02, gap: 0.012 } } } },
 	} as const,
 };
 

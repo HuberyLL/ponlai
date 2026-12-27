@@ -1,6 +1,7 @@
 // The cut stone of a medieval wall that is no plain block: strings and plinths, corbels, the covers of
 // buttresses, the steps of a turret stair. ( how each is laid: ../Stones.ts )
-import { type Carved, type Point, type Stretch, buttress, crenelled, flying, machicolated, roundRun, windingTo } from '../../../../packages/render/building.ts';
+import type { Carved, Point } from '../../../../packages/render/making.ts';
+import { type Stretch, buttress, crenelled, flying, machicolated, roundRun, windingTo } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { masoned } from '../Masonry.ts';
 import { type CorbelKit, type Course, type CopingKit, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
@@ -18,7 +19,6 @@ const course = ( section: readonly Point[], long = 0.62 ): Course => ( { stone: 
 const rounds = ( reach: readonly number[], high: number, deep = 0.32 ): Point[][] => reach.map( ( q, k ) => { const p = reach[ k - 1 ] ?? 0, y = k * high, r = Math.min( q - p, 0.85 * high ); return [ [ - deep, y ], [ Math.max( p - 0.012, 0 ), y ], ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( t ): Point => [ q - r * ( 1 - Math.sin( t * Math.PI / 2 ) ), y + r * ( 1 - Math.cos( t * Math.PI / 2 ) ) ] ), [ q, y + high - 0.005 ], [ - deep, y + high - 0.005 ] ]; } );
 
 export const EUROPE_STONEWORK = {
-	materials: EUROPE_MASONRIES.materials,
 	walls: EUROPE_MASONRIES,
 	/** a string under windows: a roll below, a slope above */
 	string: course( [ [ - 0.1, 0 ], [ 0.03, 0 ], [ 0.054, 0.008 ], [ 0.066, 0.028 ], [ 0.062, 0.046 ], [ 0.052, 0.056 ], [ 0.004, 0.115 ], [ - 0.1, 0.115 ] ] ),

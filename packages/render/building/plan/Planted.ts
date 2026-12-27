@@ -13,6 +13,7 @@ import { noise3 } from '../../util/noise.ts';
 import { type Vec, along, cross, squareTo, unit } from '../../vegetation/grown/Axis.ts';
 import type { Crept } from './Crept.ts';
 import { type SoilBed, type Stead, type Steads, lotAt } from './Steads.ts';
+import type { PlantPut } from '../../making/Build.ts';
 
 /** From, up to. */
 export type Reach = readonly [ number, number ];
@@ -46,8 +47,6 @@ export interface PlantCharacter {
 	/** it lives on steep faces too, in a joint or a pocket */
 	clings?: boolean;
 }
-/** One plant: which, which of its kind, where its foot is, two of its own axes ( the way it faces and the way it stands ), how many times as large as it is drawn. */
-export interface PlantPut { of: string; seed: number; at: Vec; x: Vec; y: Vec; size: number }
 export interface Planting {
 	/** how much grows, 0 to 1 */
 	much: number;

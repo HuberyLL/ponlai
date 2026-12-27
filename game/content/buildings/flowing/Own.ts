@@ -1,6 +1,7 @@
 // Two of our own, from what the real ones taught: a house for one family under a sheet that rises out of its lawn, and
 // a stop of a railway under one long leaf on stalks. Each is a skeleton with its numbers, never of what.
-import { type Curved, type Point, type Skeleton, type CurvedSurface as Surface, type BuildingVec as Vec, bones, cornered, curveThrough, outlines, ribbon, surfaceOf, turnedBody } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Curved, type Skeleton, type CurvedSurface as Surface, bones, cornered, curveThrough, outlines, ribbon, surfaceOf, turnedBody } from '../../../../packages/render/building.ts';
 import { slab } from './Shapes.ts';
 
 /** How high a surface's under side lies over a place, metres: the first it comes to from above. */

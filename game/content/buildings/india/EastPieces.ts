@@ -2,7 +2,8 @@
 // large as a house, elephants with three heads, niches with bells on them, the parts of a golden bell, windows under a
 // crown, the wings of a split gate, carved boards. Each says how large it is drawn; each stands on y = 0 with its back to
 // z = 0 and looks toward + z, if nothing else is said.
-import { type Carved, type Placed, type Point, STANCES, hood, lion, monster, person, sizedAs, steppedSection } from '../../../../packages/render/building.ts';
+import type { Carved, Placed, Point } from '../../../../packages/render/making.ts';
+import { STANCES, hood, lion, monster, person, sizedAs, steppedSection } from '../../../../packages/render/building.ts';
 import { bud, fronton, jewel, upright, vase } from './Copies.ts';
 import { type Look, cut } from './Figures.ts';
 import { archLine, ball, box, limb, sawn, shut, sided } from './Pieces.ts';

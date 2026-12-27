@@ -1,6 +1,7 @@
 // Japan's own parts by themselves, as one would lay them on a bench or see them from an arm's length: for the eye that
 // judges whether each is what it should be.
-import { type StructureBuild as Build, type Skeleton, type BuildingVec as Vec, bones, rectangle, roofOver } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Skeleton, bones, rectangle, roofOver } from '../../../../packages/render/building.ts';
 import { type Sample, X, Y, carved, timber } from '../Laying.ts';
 import { filled as joinedIn } from '../china/Joinery.ts';
 import { framedIn, roofed } from '../china/Roofs.ts';
@@ -36,7 +37,7 @@ export const JAPAN_PART_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> 
 	charred: ( build, { village, castle }, seed ) => {
 
 		const s = build.structure( { age: 0.3, damp: 0.05 }, seed ), n = 7;
-		for ( let i = 0; i < n; i ++ ) s.place( timber( s, 'charred board', { ...village.house.joinery.plank, wood: 'japanCharred', end: 'japanCharredEnd', size: [ 1.4, 0.022, 0.18 ] }, 4 ), [ ( i - ( n - 1 ) / 2 ) * 0.183, 0.7, 0 ], Y, [ 0, 0, 1 ] );
+		for ( let i = 0; i < n; i ++ ) s.place( timber( s, 'charred board', { ...village.house.joinery.plank, wood: 'woodCharred', end: 'woodCharredEnd', size: [ 1.4, 0.022, 0.18 ] }, 4 ), [ ( i - ( n - 1 ) / 2 ) * 0.183, 0.7, 0 ], Y, [ 0, 0, 1 ] );
 		s.place( carved( s, 'pendant', castle.pendant!.of, 1 ), [ 0.1, 0.52, 0.1 ], [ 1, 0.06, 0 ], [ 0, 1, - 0.12 ] );
 
 	},

@@ -3,7 +3,7 @@
 //
 // It is drawn along whatever line it is given, so the same one runs down a beam, coils in a tile's end
 // and climbs a slab of marble. Its size is that of its body: `thick` is half of that at the shoulder.
-import { type Point, type DrawnStroke as Stroke, curl, disc, laid, pathOf } from '../../../../packages/render/building.ts';
+import { type Point, type DrawnStroke as Stroke, curl, disc, laid, pathOf } from '../../../../packages/render/making.ts';
 
 export interface DragonLook {
 	/** half the breadth of the body at the shoulder, metres, and how high it stands out */

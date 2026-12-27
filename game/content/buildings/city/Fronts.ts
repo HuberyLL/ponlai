@@ -5,13 +5,15 @@
 // list and painted steel from another.
 import { bones, gridded, like, parted, rectangle, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
 import { type Fitting, type Look, type Member, oblong, strip } from '../Drawn.ts';
-import { type Behind, type Filling, type FrontKit, type Sash } from '../Fronts.ts';
-import { type Sample } from '../Laying.ts';
+import type { Behind, Filling, FrontKit, Sash } from '../Fronts.ts';
+import type { Sample } from '../Laying.ts';
 import { box } from '../Making.ts';
-import { type Lines } from '../Skins.ts';
-import { type CityKit, type RoomKit, built } from './Building.ts';
+import type { Lines } from '../Skins.ts';
+import { type StoreyedKit, type RoomKit, built } from '../Storeyed.ts';
 import { milled } from './Glass.ts';
-import { ALLOY, BRICKED, BRONZED, CASTS, CITY_SURFACES, CLOTHS, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PANES, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin } from './Looks.ts';
+import { ALLOY, BRONZED, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, ZINC, paint, plateSkin } from '../Finishes.ts';
+import { beam, coping, flatBar, folded, frameBar, lineBar, planed } from '../Sections.ts';
+import { BRICKED, CASTS, CLOTHS, PANES, TILED, TILE_BED } from './Looks.ts';
 
 // ---- what is small: handles, rails, blinds
 
@@ -49,7 +51,7 @@ const cellsOf = ( t: Trade, other: Look, open: readonly number[] = [ 0, 0, 0, 0.
 	casement: { as: 'sash', sash: sashOf( t ), hung: 'left', turned: [ 0, 0, 0, 0.5 ] }, casementright: { as: 'sash', sash: sashOf( t ), hung: 'right', turned: [ 0, 0, 0, 0.6 ] }, awning: { as: 'sash', sash: sashOf( t ), hung: 'head', turned: [ 0, 0, 0.35 ] }, tilt: { as: 'sash', sash: sashOf( t ), hung: 'foot', turned: [ 0, 0, 0.12 ], in: true },
 	fixed: { as: 'pane', glass: t.glass!, at: 0.022 }, glassdoor: { as: 'door', leaves: 1, sash: { ...sashOf( t, 0.085 ), foot: frameBar( t.look, 0.2, 0.045, 0, 0.018 ), handle: { of: pull, at: 'side', high: 1.05 } } }, glassdoors: { as: 'door', leaves: 2, sash: { ...sashOf( t, 0.085 ), foot: frameBar( t.look, 0.2, 0.045, 0, 0.018 ), handle: { of: pull, at: 'side', high: 1.05 } } }, balcony: { as: 'slide', sash: sashOf( t, 0.06 ), count: 2, lap: 0.06, tracks: [ 0.012, 0.012 + 0.62 * t.deep ], open: [ 0, 0.4, 0.8 ] },
 	door: flush( other ), doors: flush( other, [ 0 ], 2 ), panel: { as: 'panel', skin: lacquered( other ), at: 0.02 }, spandrel: { as: 'panel', skin: lacquered( other ), at: 0.02 }, louvre: blades( t.look ), shutter: rolling( ZINC, [ 1 ] ), half: rolling( ZINC, [ 0.1, 0.45, 1, 1 ] ),
-	breast: { as: 'panel', skin: lacquered( other ), at: 0.02 }, boards: { as: 'panel', skin: BOARDED, at: 0.02 }, slit: { as: 'pane', glass: t.glass!, at: 0.18 }, screen: { as: 'pane', glass: { surface: 'clear', thick: 0.004, dust: 0.5 }, at: 0.01, bead: undefined }, light: { as: 'sash', sash: sashOf( t ), hung: 'head', turned: [ 0.1, 0.35, 0.55 ] }, doorslide: { as: 'door', leaves: 1, sash: { ...sashOf( t, 0.05 ), handle: undefined } }, gates: flush( other, [ 0 ], 2 ),
+	breast: { as: 'panel', skin: lacquered( other ), at: 0.02 }, boards: { as: 'panel', skin: BOARDED, at: 0.02 }, slit: { as: 'pane', glass: t.glass!, at: 0.18 }, screen: { as: 'pane', glass: { surface: 'windowpane', thick: 0.004, dust: 0.5 }, at: 0.01, bead: undefined }, light: { as: 'sash', sash: sashOf( t ), hung: 'head', turned: [ 0.1, 0.35, 0.55 ] }, doorslide: { as: 'door', leaves: 1, sash: { ...sashOf( t, 0.05 ), handle: undefined } }, gates: flush( other, [ 0 ], 2 ),
 	sign: { as: 'panel', skin: lacquered( other ), at: 0 }, fascia: { as: 'panel', skin: lacquered( other ), at: 0 }, gore: { as: 'panel', skin: { ...lacquered( other ), cell: 0.06 }, at: 0 }, porthole: { as: 'port', skin: lacquered( other ), at: 0.01, share: 0.92, glass: t.glass!, ring: flatBar( t.look, - 0.05, 0.03, - 0.02, 0.05, { rain: 0.3 }, 0.008 ) },
 	...coloured,
 	blocks: { as: 'panel', skin: TILED.square, at: 0.01 }, open: { as: 'open' },
@@ -73,7 +75,7 @@ export const WINDOWS = {
 	wooden: windowOf( WOODEN, paint( COLOURS.teal ), { sill: { member: [ strip( WOODEN.look, [ [ - 0.1, 0 ], [ - 0.1, - 0.045 ], [ 0.04, - 0.045 ], [ 0.04, - 0.015 ] ], { rain: 0.3, dust: 0.3 }, 0.003 ) ], past: 0.08 }, around: { member: flatBar( WOODEN.look, - 0.02, 0.006, 0, 0.1, { rain: 0.2 } ), out: 0.1 }, cells: { ...cellsOf( WOODEN, paint( COLOURS.teal ) ), window: { as: 'slide', count: 2, lap: 0.05, tracks: [ 0.05, 0.012 ], up: true, open: [ 0, 0, 0.3 ], sash: { ...sashOf( WOODEN ), bars: { member: flatBar( WOODEN.look, - 0.03, - 0.004, - 0.011, 0.011 ), across: 3, up: 2 } } } } } ),
 	/** curtain walls: silver caps, dark ones with deep fins, panes with nothing before them, bronze with beams set on them */
 	caps: curtain( ALLOY, 0.05, 0.02, PANES.coated ), fins: curtain( paint( COLOURS.dark ), 0.05, 0.02, PANES.coated, { upright: capped( paint( COLOURS.dark ), 0.05, 0.16, 0.15 ) } ), flush: curtain( ALLOY, 0.05, 0.02, PANES.coated, { upright: [ strip( RUBBER, oblong( - 0.03, - 0.004, - 0.008, 0.008 ) ), strip( ALLOY, oblong( - 0.15, - 0.03, - 0.03, 0.03 ) ) ], level: [ strip( RUBBER, oblong( - 0.03, - 0.004, - 0.008, 0.008 ) ), strip( ALLOY, oblong( - 0.12, - 0.03, - 0.03, 0.03 ) ) ] } ),
-	beams: curtain( BRONZED, 0.07, 0.012, { ...PANES.coated, surface: 'coated' }, { upright: [ ...beam( BRONZED, 0.076, 0.15, 0.006, 0.009 ).map( ( n ) => ( { ...n, line: n.line.map( ( [ a, b ] ) => [ b + 0.08, a ] as const ).map( ( [ a, b ] ) => [ a, b ] as const ) } ) ), strip( BRONZED, oblong( - 0.12, 0.004, - 0.05, 0.05 ) ) ], cells: { ...cellsOf( BRONZE, BRONZED ), window: { as: 'pane', glass: PANES.coated, at: 0.03 }, spandrel: { as: 'panel', skin: plateSkin( BRONZED, 'front panel' ), at: 0.03 } } } ),
+	beams: curtain( BRONZED, 0.07, 0.012, { ...PANES.coated, surface: 'coatedGlass' }, { upright: [ ...beam( BRONZED, 0.076, 0.15, 0.006, 0.009 ).map( ( n ) => ( { ...n, line: n.line.map( ( [ a, b ] ) => [ b + 0.08, a ] as const ).map( ( [ a, b ] ) => [ a, b ] as const ) } ) ), strip( BRONZED, oblong( - 0.12, 0.004, - 0.05, 0.05 ) ) ], cells: { ...cellsOf( BRONZE, BRONZED ), window: { as: 'pane', glass: PANES.coated, at: 0.03 }, spandrel: { as: 'panel', skin: plateSkin( BRONZED, 'front panel' ), at: 0.03 } } } ),
 	/** a shop: tall panes in a slim frame, glass doors, shutters that come down before all of it */
 	shop: { rim: frameBar( ALLOY, 0.05, 0.1 ), upright: lineBar( ALLOY, 0.05, 0.1 ), level: lineBar( ALLOY, 0.05, 0.1 ), cells: { ...cellsOf( { ...SILVER, look: ALLOY, glass: PANES.safe }, paint( COLOURS.dark ) ), window: { as: 'pane', glass: PANES.safe, at: 0.03 }, panel: { as: 'panel', skin: lacquered( paint( COLOURS.white ) ), at: 0.01 }, halfshut: rolling( ZINC, [ 0.45 ] ), half: rolling( ZINC, [ 0.1, 0.45, 1, 1 ] ) }, other: { as: 'pane', glass: PANES.safe, at: 0.03 } },
 	/** a store's or a garage's: steel all over */
@@ -81,13 +83,12 @@ export const WINDOWS = {
 } as const satisfies Record<string, FrontKit>;
 
 export const CITY_FRONTS = {
-	materials: CITY_SURFACES,
 	/** four walls to try a window in */
-	tiled: { walls: { other: { front: TILED.white, bed: TILE_BED, back: PLASTER } }, fronts: { other: WINDOWS.sliding }, rooms: { other: ROOM } } as CityKit,
-	swinging: { walls: { other: { front: RENDERS.pink, back: PLASTER } }, fronts: { other: WINDOWS.plastic }, rooms: { other: ROOM } } as CityKit,
-	factory: { walls: { other: { masonry: BRICKED.red, back: PLASTER } }, fronts: { other: WINDOWS.steel }, rooms: { other: ROOM } } as CityKit,
-	tower: { fronts: { other: WINDOWS.caps }, rooms: { other: { ...ROOM, past: - 0.05, under: 0, over: 0, open: true } }, floors: { other: { slab: { look: STONE_GREY }, under: PLASTER } } } as CityKit,
-	shop: { walls: { other: { front: CASTS.dark, bed: GREY_FACE, back: PLASTER, coping: coping( STONE_GREY, 0.3 ) } }, fronts: { other: WINDOWS.shop }, rooms: { other: ROOM } } as CityKit,
+	tiled: { walls: { other: { front: TILED.white, bed: TILE_BED, back: PLASTER } }, fronts: { other: WINDOWS.sliding }, rooms: { other: ROOM } } as StoreyedKit,
+	swinging: { walls: { other: { front: RENDERS.pink, back: PLASTER } }, fronts: { other: WINDOWS.plastic }, rooms: { other: ROOM } } as StoreyedKit,
+	factory: { walls: { other: { masonry: BRICKED.red, back: PLASTER } }, fronts: { other: WINDOWS.steel }, rooms: { other: ROOM } } as StoreyedKit,
+	tower: { fronts: { other: WINDOWS.caps }, rooms: { other: { ...ROOM, past: - 0.05, under: 0, over: 0, open: true } }, floors: { other: { slab: { look: STONE_GREY }, under: PLASTER } } } as StoreyedKit,
+	shop: { walls: { other: { front: CASTS.dark, bed: GREY_FACE, back: PLASTER, coping: coping( STONE_GREY, 0.3 ) } }, fronts: { other: WINDOWS.shop }, rooms: { other: ROOM } } as StoreyedKit,
 };
 export const CITY_FRONT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_FRONTS>>> = {
 	// two bays of tiled wall round a corner, a window in each

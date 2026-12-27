@@ -3,7 +3,8 @@
 //
 // Which it is and how large is the vault's; what it is laid of is the list's: small squared stones, bricks,
 // rubble under a coat.
-import { type MasonryBlock as Block, type Carved, type FaceStone, type Structure, type Vault, type BuildingVec as Vec, stonesOn, vaultOf } from '../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type FaceStone, type Vault, stonesOn, vaultOf } from '../../../packages/render/building.ts';
 import { type Moulding, mouldedArch } from './Arches.ts';
 import { Y, block, carved, cutBlock, from, jog } from './Laying.ts';
 

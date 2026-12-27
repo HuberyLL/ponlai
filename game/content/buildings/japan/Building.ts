@@ -4,7 +4,8 @@
 //
 // All of it is found from the skeleton by what it is and by the few names Japan's own skeletons give their parts, so
 // that any of these skeletons can be laid with any of these lists.
-import { type Bar, type Bearing, type StructureBuild as Build, type Carved, type Form, type Point, type Skeleton, type Structure, type BuildingVec as Vec, onSide, reachAt } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Carved, Form, Point, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Skeleton, onSide, reachAt } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type HouseKit, housed } from '../china/Building.ts';
 import { PIECE, beamOf } from '../china/Woods.ts';
@@ -76,7 +77,7 @@ function barred( s: Structure, { walls }: Skeleton, { of, wide, apart }: NonNull
 			const n = Math.max( 1, Math.round( w / apart ) - 1 );
 			for ( let i = 0; i < n; i ++ ) s.place( timber( s, 'plaster bar', beamOf( head - foot, wide, wide, of ), 2 ), from( from( a, way, at + ( ( i + 1 ) / ( n + 1 ) - 0.5 ) * w ), Y, ( foot + head ) / 2 ), Y, way, { older: jog( s, 0.08 ) } );
 			// (nothing is seen behind them: a shutter stands there)
-			s.place( timber( s, 'shutter', beamOf( head - foot + 0.06, 0.03, w + 0.06, { ...PIECE, wood: 'japanSmoked', end: 'japanSmokedEnd' } ), 1 ), from( from( from( a, way, at ), Y, ( foot + head ) / 2 ), out, - 0.3 * thick ), Y, out );
+			s.place( timber( s, 'shutter', beamOf( head - foot + 0.06, 0.03, w + 0.06, { ...PIECE, wood: 'woodSmoked', end: 'woodSmokedEnd' } ), 1 ), from( from( from( a, way, at ), Y, ( foot + head ) / 2 ), out, - 0.3 * thick ), Y, out );
 
 		}
 
