@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -12,6 +12,7 @@
 @group( 0 ) @binding( 44 ) var maps: texture_2d<f32>;                  // the world from above: how open to the sky, how deep in the wood, how wet
 @group( 0 ) @binding( 45 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
 @group( 0 ) @binding( 48 ) var sunken: texture_2d<f32>;                // of what lies under water: what of the lamp's light comes down to it, and how deep it lies ( sunken.wgsl )
+@group( 0 ) @binding( 49 ) var moves: texture_2d<f32>;                 // the fourth: what it is ( faces.wgsl )
 @group( 0 ) @binding( 46 ) var<storage, read> near: array<vec4f>;      // what near things send to the eye, as the light round it has worked it out ( Around.ts ); the fourth: 0 where it has not
 @group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown
 /** From here on that light gives way to this one, and to here, metres. */
@@ -63,7 +64,7 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 
 	let kept = textureLoad( colours, at, 0 );
 	let more = textureLoad( facing, at, 0 );
-	let colour = kept.rgb * kept.rgb;
+	var colour = kept.rgb * kept.rgb;
 	let n = round8( more.xy );
 	let v = -way;
 	let sun = frame.sun.xyz;
@@ -79,8 +80,9 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	if ( sunk ) {
 
 		let under = textureLoad( sunken, at, 0 );
-		left = exp( -TAKES * under.a * 1.15 );
+		left = exp( -takesAt( under.a ) * abs( under.a ) * 1.15 );
 		sunny *= under.rgb;
+		if ( under.a < 0 && textureLoad( moves, at, 0 ).w > 2.5 ) { colour = dampOf( colour, PORES_ROCK ); }
 
 	}
 	let leaf = throughOf( more.w );

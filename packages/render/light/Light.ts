@@ -543,6 +543,14 @@ export class Light {
 
 	}
 
+	/** Runs a step of the scene's own that asks what light comes to a place along a way (walk.wgsl). It binds in group 0, from 24 on. */
+	walking( label: string, code: readonly string[], entry: string, bindings: Bindings, ...groups: [ number, number, number? ] ): void {
+
+		const { kit, volume } = this;
+		kit.computing( label, ( pass ) => kit.compute( label, [ common, volumeCode, levelsCode, floorCode, mistCode, walkCode, ...code ], entry ).run( pass, { ...volume.bindings, ...volume.cells, ...bindings }, ...groups ) );
+
+	}
+
 	/** Lights small things in the air, as `seen` sees them in one frame, by all that lights the mist. */
 	air( specks: Specks, seen: Pick<Seen, 'eye'>, turn: number ): void {
 

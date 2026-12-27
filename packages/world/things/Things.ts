@@ -5,13 +5,14 @@
 // some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
 // end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
 // while its picture gains one pixel after the other, so that no tree is ever seen to change.
-import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
 import settle from './settle.wgsl?raw';
+import { DAMP } from '../water/damp.ts';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
 export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[] }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
@@ -398,11 +399,11 @@ export class Things {
 	}
 
 	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture ): void {
+	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture, water: Bindings ): void {
 
 		if ( ! this.near.count || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}
