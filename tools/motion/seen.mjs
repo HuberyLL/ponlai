@@ -1,7 +1,7 @@
 // What a check reads of a body as it is seen, frame by frame: how each joint goes and turns, how its hands are bent, how
 // they have hold of what they hold, and how that lies.
 //
-// The checks of how people move (verify-holds.mjs, verify-moves.mjs, tools/game/verify-bodies.mjs) judge what is drawn
+// The checks of how people move (verify-holds.mjs, verify-moves.mjs) judge what is drawn
 // (packages/motion Shown.ts). They read it here, so that each measure is one and the same in all of them. A module; it is no
 // command of its own:
 //

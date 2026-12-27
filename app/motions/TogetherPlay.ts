@@ -1,7 +1,7 @@
-// What the motion preview's two islanders do who do something together, moment by moment: they stand some steps from each other, go
+// What the motion preview's two figures do who do something together, moment by moment: they stand some steps from each other, go
 // to each other, do it, for as long as it is shown where it can be gone on with, and stand.
 //
-// They are asked as the game asks them (packages/motion Together.ts). The preview draws them, and tools/motion/verify-moves.mjs
+// They are asked as a game asks them (packages/motion Together.ts). The preview draws them, and tools/motion/verify-moves.mjs
 // reads the same plays.
 import { Together, type Performer, type BodyPlace } from '../../packages/motion/index.ts';
 import { STEP } from './MotionPlay.ts';

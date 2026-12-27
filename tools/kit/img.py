@@ -39,7 +39,7 @@ NumPy is needed. A directory stands for its PNGs; `diff` and `sheet` pair direct
 
 Regions: --box takes pixels of the image as stored (a capture at dpr 2 has twice the CSS size).
 --anchor reads the named crop anchors of the capture's JSON (<name>.json next to <name>.png,
-`crops`: tools/island/parity/views.mjs; for diff, B's JSON, else A's), `all` every anchor in it;
+`crops`: the views table; for diff, B's JSON, else A's), `all` every anchor in it;
 --anchors FILE reads them from a capture JSON or a { name: {x, y, w, h} } file instead. An anchor
 the capture reports missing (off screen) is skipped with a note on stderr.
 
@@ -72,7 +72,7 @@ linear luminance Y (sRGB decoded, Rec. 709), the --pct percentiles of Y and the 
 the mean linear colour: light compared in stops (log2 of a ratio of Y), colour as an Oklab distance.
 --split gives the means under and over the region's median L and of its darkest 5 % and brightest
 10 % (oklab_split). --cover adds the share of pixels (%) whose red exceeds twice their green: the
-blades in a capture with `flags=grassMask` (packages/island/world/Grass.ts). --mask M reads a mask
+blades in a capture with `flags=grassMask`. --mask M reads a mask
 capture of the same view (a file, or a directory of the same names) and splits the region's pixels
 into those it marks and the rest: the marked share, both parts' median Oklab L, C and hue with their
 10th and 90th percentiles, and each marked pixel against the rest round it (mask_stats); --against B

@@ -18,9 +18,8 @@ export const mean = ( values ) => values.length ? values.reduce( ( a, b ) => a +
 export const r2 = ( x ) => Number.isFinite( x ) ? Math.round( x * 100 ) / 100 : null;
 
 // `refresh`: the display's refresh period (ms) when the frames were paced by vsync, so stutters can
-// be counted; null when uncapped. `marks`: what the run did during the window ({ at: page ms, name
-// }).
-export function summarise( frames, { refresh = null, marks = [] } = {} ) {
+// be counted; null when uncapped.
+export function summarise( frames, { refresh = null } = {} ) {
 
 	const intervals = frames.map( ( f ) => f.interval );
 	const of = ( key ) => frames.map( ( f ) => f[ key ] ).filter( Number.isFinite );
@@ -104,7 +103,7 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 	// around the frame, so a scene slow throughout is not a stutter, and one refresh missed is,
 	// whatever the pace. The hitch rule above misses a refresh missed at a pace of 2 (33.3 -> 50
 	// ms) and anything under 25 ms.
-	const stutters = refresh ? stutterEvents( frames, refresh, causeOf, marks ) : null;
+	const stutters = refresh ? stutterEvents( frames, refresh, causeOf ) : null;
 	const tally = ( list ) => {
 
 		const causes = {};
@@ -164,11 +163,9 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 
 // The stutters of frames paced at `refresh` ms: late frames up to 2 frames apart are one event,
 // with its time (s from the first frame), its frames, the refreshes it missed, its longest
-// interval, the cause of that frame (`causeOf`) and the marks in the 1.5 s before it (what an
-// action costs can reach the display that much later: a pipeline compiled in the GPU process, a
-// queue of frames, work resumed after a read-back).
-const STUTTER_WINDOW = 1000, MARK_AFTER = 1500, LIST_MAX = 60;
-export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
+// interval and the cause of that frame (`causeOf`).
+const STUTTER_WINDOW = 1000, LIST_MAX = 60;
+export function stutterEvents( frames, refresh, causeOf ) {
 
 	const n = frames.map( ( f ) => Math.max( 1, Math.round( f.interval / refresh ) ) );
 	const events = [];
@@ -193,37 +190,13 @@ export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 		events.push( { t: r2( ( f.t - frames[ 0 ].t ) / 1000 ), at: f.t, frames: 1, missed, pace: Math.round( pace ), worst: r2( f.interval ), cause: causeOf( f, i ) } );
 
 	} );
-	for ( const e of events ) {
-
-		const near = marks.filter( ( m ) => e.at >= m.at && e.at - m.at <= MARK_AFTER ).map( ( m ) => m.name );
-		if ( near.length ) e.near = near;
-
-	}
 	const seconds = frames.length > 1 ? ( frames[ frames.length - 1 ].t - frames[ 0 ].t ) / 1000 : NaN;
 	const causes = {};
 	for ( const e of events ) causes[ e.cause ] = ( causes[ e.cause ] ?? 0 ) + 1;
-	// each stretch named by the action that began it, so a stretch at another preset or weather
-	// reads apart from the rest
-	const phases = [];
-	if ( marks.length && frames.length > 1 ) {
-
-		const end = frames[ frames.length - 1 ].t;
-		const bounds = [ { name: 'start', at: frames[ 0 ].t }, ...marks.filter( ( m ) => m.at > frames[ 0 ].t && m.at < end ).sort( ( a, b ) => a.at - b.at ) ];
-		bounds.forEach( ( b, i ) => {
-
-			const to = bounds[ i + 1 ]?.at ?? end;
-			const inside = events.filter( ( e ) => e.at >= b.at && e.at < to );
-			phases.push( { from: b.name, t: r2( ( b.at - frames[ 0 ].t ) / 1000 ), seconds: r2( ( to - b.at ) / 1000 ), count: inside.length, missed: inside.reduce( ( a, e ) => a + e.missed, 0 ), perMinute: r2( inside.length / ( to - b.at ) * 60000 ) } );
-
-		} );
-
-	}
 	return {
 		refresh: r2( refresh ), count: events.length, missed: events.reduce( ( a, e ) => a + e.missed, 0 ),
 		lateFrames: events.reduce( ( a, e ) => a + e.frames, 0 ), perMinute: r2( events.length / seconds * 60 ), causes,
-		...( phases.length ? { phases } : {} ),
-		// every event up to LIST_MAX; past that the LIST_MAX that missed the most, in time order (the
-		// long freezes of a play run's actions among a minute's single refreshes)
+		// every event up to LIST_MAX; past that the LIST_MAX that missed the most, in time order
 		list: ( events.length <= LIST_MAX ? events : [ ...events ].sort( ( a, b ) => b.missed - a.missed || a.at - b.at ).slice( 0, LIST_MAX ).sort( ( a, b ) => a.at - b.at ) ).map( ( { at, ...e } ) => e ),
 	};
 

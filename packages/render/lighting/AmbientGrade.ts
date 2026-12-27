@@ -64,8 +64,8 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // volume bounces the key as an even lobe over the whole bounced visibility, weighed by level
 // ground's cosine of the key (AmbientRelight.ts), so it falls with the sun as the light on the
 // ground does and reaches a face as far as bounced light reaches it from any side: it lights what
-// faces lit ground or a lit crown (a blade's underside, a culm's sides, the leaves, the
-// islanders). Read at degree 2, the island's receivers' read, with `sunBounce` at 1 (no grade)
+// faces lit ground or a lit crown (a blade's underside, a culm's sides, the leaves,
+// people). Read at degree 2, the island's receivers' read, with `sunBounce` at 1 (no grade)
 // under the clear sky the bounces (the sky's and the key's) make 16 % of open level ground's light
 // in shade at 62 degrees (the noon of the sun's earlier, higher path), 13 % at 50, 9 % at 30, 6 %
 // at 20, 4.5 % at 13 and 10 and 3 % at 4.
@@ -86,7 +86,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 //
 // The parameters and what reads them:
 //   skySpecular     the environment's specular light (with three's multiple-scattering share of
-//                   the ambient), and the islanders' sky rim.
+//                   the ambient), and the figures' sky rim.
 //   skyBounce       the ambient volume's bounced sky on top of the sky's light (AmbientRelight.ts): a
 //                   style parameter, 1 in every row.
 //   sunBounce       the sunlight the ground bounces up: the ambient volume's bounce of the key
@@ -98,7 +98,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 //                   plants' own), times the screen-space
 //                   occlusion on the materials that take it (post/GTAO.ts `receiveScreenAO`; the
 //                   island's ground takes it in its own `aoNode`), the product held at
-//                   the look's floor (post/GTAO.ts `floorOcclusion`) where the two multiply, and the islanders' baked
+//                   the look's floor (post/GTAO.ts `floorOcclusion`) where the two multiply, and the figures' baked
 //                   occlusion in their fill. The local lights take the same occlusion
 //                   (`diffuseOcclusion`, lighting/LocalLights.ts).
 // The water, the sky, the clouds, the haze and the rain are not the island's ambient and do not

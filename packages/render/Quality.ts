@@ -1,12 +1,10 @@
 // The quality tiers: every setting the frame's cost depends on, per tier, in one table.
 //
 // The tiers are the settings menu's presets (低, 中, 高, 极高; GraphicsOptions.ts maps the menu's
-// options onto these fields). `?quality` picks the tier at load; without it the app loads the
-// player's stored choice, else a first visit's GPU timing's (app/QualityDetect.ts), else the
-// reference, ultra. The tiers differ only in runtime settings, so the settings menu changes the
-// tier on a running page (app/GraphicsControl.ts); the load's tier stays what was built (its
-// load-time settings, which every tier shares). The debug GUI's tier control and a first visit's
-// measurement still reload.
+// options onto these fields). `?quality` picks the tier at load; without it the
+// app loads the reference, ultra. The tiers differ only in runtime settings, so the settings menu changes the
+// tier on a running page; the load's tier stays what was built (its
+// load-time settings, which every tier shares).
 //
 // Ultra is the reference image and the top preset: native resolution and every setting at its most
 // (the lens's tastes, which no preset sets, at their defaults). Every trade-off of image quality
@@ -29,13 +27,13 @@
 // runs the dynamic render scale, so the menu's resolution and dynamic resolution apply on any of
 // them.
 //
-// Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or the GUI choose
+// Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or a panel choose
 // any mode over it). Without a temporal resolve geometric edges alias by a pixel's
 // step and the meadow's widened blades are kept whole or dropped by their hash (Grass.ts), so no
 // tier runs `off`.
 //
 // A lower tier may draw with a cheaper method, not only fewer samples. The method lives in the
-// shared code that draws every piece of content of its kind (the materials' tiling, the plants'
+// shared code that draws every piece of content of its kind (the plants'
 // instancing and levels, a pass, the meadow, the sea's floor), as an engine's scalability settings
 // do, so new content follows every tier with no version of its own: a plant kind or a pass names
 // only the setting that governs its cost (docs/reference/extension-points.md). A method that would
@@ -94,7 +92,7 @@ export interface TemporalSettings {
 	// sequence. Per tier (a runtime setting, since the phase count follows the render's ratio to the
 	// output): the shortest multiple of the paused page's phase count after which a rest of twice its
 	// length differs from it by more than one level in under 0.1 % of the pixels on three close views
-	// (meadow-24, low-36, flowers-close). High, 18 phases (4K output rendered at 1440p): 126 (7
+	// (meadow-24, low-36). High, 18 phases (4K output rendered at 1440p): 126 (7
 	// phases; 108 left 0.16 % on the meadow, 126 0.075 %). Ultra, 8 phases (native): 128 (96 left
 	// 0.73 % on low-36, 112 0.17 %, 128 0.031 %; the odd multiples of 8, 56, 104 and 120, left 2.5 to
 	// 9.5 % there). FSR blends each frame into a running history rather than averaging the sequence,
@@ -182,7 +180,7 @@ export interface QualityProfile {
 	// runtime: the `shadowFilter` part (lighting/SolarShadow.ts `setSunShadowFilter`: a uniform)
 	shadowFilter: number;
 	// the side of the shadow map of what moves in texels (lighting/MovingShadows.ts), drawn every
-	// frame over the view, or 0 for none (the birds, the crabs and the islanders cast no shadow)
+	// frame over the view, or 0 for none (the birds, the crabs and the people cast no shadow)
 	// runtime: the `movingShadows` part (lighting/MovingShadows.ts `setSize`: its filter reads the
 	// size from a uniform)
 	movingShadowMap: number;
@@ -190,10 +188,6 @@ export interface QualityProfile {
 	// meadow's) at this share of the design's distances (vegetation/Lod.ts)
 	// runtime: the `detail` part (vegetation/Lod.ts `setDetailDistance`)
 	detailDistance: number;
-	// the materials' quality: which of their costly parts the surfaces draw, 0 to 3 (from 2, all of
-	// them; materials/MaterialQuality.ts)
-	// runtime: the `materials` part (materials/MaterialQuality.ts `setMaterialQuality`: a uniform)
-	materialQuality: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
 	// runtime: the `textureFiltering` part (materials/TextureFiltering.ts `setTextureFiltering`: the
@@ -285,7 +279,6 @@ export const RUNTIME_PARTS = {
 	hazeShadow: [ 'hazeShadowSamples' ],
 	screenShade: [ 'meadowShadows', 'contactShadows', 'ao', 'aoSteps' ],
 	textureFiltering: [ 'textureFiltering' ],
-	materials: [ 'materialQuality' ],
 	detail: [ 'detailDistance' ],
 	temporalRest: [ 'taa.restSequence' ],
 } as const satisfies RuntimeParts;
@@ -341,7 +334,6 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 16,
 		movingShadowMap: 4096,
 		textureFiltering: 16,
-		materialQuality: 3,
 		detailDistance: 1.5,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 1024,
@@ -376,7 +368,6 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 8,
 		movingShadowMap: 2048,
 		textureFiltering: 8,
-		materialQuality: 2,
 		detailDistance: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
@@ -420,7 +411,6 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 8,
 		movingShadowMap: 1024,
 		textureFiltering: 4,
-		materialQuality: 1,
 		detailDistance: 0.75,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
@@ -460,7 +450,6 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 4,
 		movingShadowMap: 0,
 		textureFiltering: 2,
-		materialQuality: 0,
 		detailDistance: 0.5,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,

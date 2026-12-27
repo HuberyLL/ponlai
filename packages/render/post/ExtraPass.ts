@@ -8,7 +8,7 @@ import { checkDeclarations, type Declarations } from '../Extensions.ts';
  * A pass of the scene's own that the pipeline declares without knowing it (Pipeline.ts, the
  * constructor's `extraPasses`). `declare` is called once as the graph is declared and adds its pass
  * or passes to `graph` (`addPass`). The pipeline declares its list in order at one place, after the
- * displacement field's pass and before the wave maps', ahead of the scene passes; what a pass needs
+ * sky's constants and before the wave maps', ahead of the scene passes; what a pass needs
  * that exists only later (the world) it takes through a getter of its own and stays idle until then
  * (the pass's `when`). `name` names it in errors (its passes' names are its own). The one place in
  * the order and a `declare` that cannot read the frame's own data (it is generic over `Frame`) are

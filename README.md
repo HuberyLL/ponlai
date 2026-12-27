@@ -2,7 +2,7 @@
 <div align="center">
 
 <img src="https://github.com/user-attachments/assets/3e5ff102-f817-4f03-9ffe-b141263a4218"
-  alt="The island in the afternoon, at sunset and at midnight" width="100%">
+  alt="An island drawn with Ponlai in the afternoon, at sunset and at midnight" width="100%">
 
 # Ponlai
 
@@ -20,8 +20,12 @@
 <!-- markdownlint-enable MD033 -->
 
 Ponlai is a physically based render pipeline for the web, built on three.js and WebGPU. This
-repository uses it to render a small island in the open sea: deep, clear water, rugged rocks and a
-meadow swaying in the wind, all lit by a physically based sun and sky.
+repository holds it together with what a game world is made of: an open world that streams in as you
+walk, plants, grounds, buildings, people and animals grown from numbers, captured human motion, a
+camera system, an interface system and the minds of NPCs.
+
+The picture above and the film below show the first scene made with it, a small island, which later
+versions no longer hold (it is kept under the tag `old-picture`).
 
 <!-- markdownlint-disable-next-line MD034 -->
 https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
@@ -30,7 +34,7 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
 
 ### Rendering
 
-- **Ocean**: FFT waves, shoreline waves, foam, refraction, a planar reflection of the sky and the island
+- **Ocean**: FFT waves, shoreline waves, foam, refraction, a planar reflection of the sky and the land
 - **Sky**: physically based atmosphere, volumetric clouds and cloud shadows, day-night cycle, a
   night sky with a real star catalogue and the moon
 - **Lighting**: soft sun shadows, ambient light probes with bounced light, clustered local
@@ -62,12 +66,14 @@ its results, so it can check its own work.
 ## Status
 
 Ponlai is tuned and tested on the ultra quality preset at native 4K, in clear and fair weather at
-every time of day, from day through sunset to night. The high, medium and low presets, which the
-game's settings menu offers, upscale from a lower resolution and turn settings down: they take about
-two thirds, a little over half and under half of ultra's GPU time a frame. The other weathers
+every time of day, from day through sunset to night. The high, medium and low presets (`?quality=`)
+upscale from a lower resolution and turn settings down. The other weathers
 (`cloudy`, `overcast`, `rain`, `storm`, `fog`) still load, but they have not been tuned recently and
-may look worse or run slower. The page at `/` is an early game prototype on the island; `?review`
-shows the island alone.
+may look worse or run slower. There is no game to play yet: each part has a page of its own, and the
+page at `/` lists them. A new light, sky and water, made to the level of film, stand beside the older
+ones on pages of their own until they take their place. Those pages, and the open world, draw data that
+is made on your own machine first and is not in the assets ([the test
+scenes](docs/reference/url-options.md), `tools/world/`).
 
 ## Quick start
 
@@ -81,16 +87,17 @@ npm run dev
 ```
 
 Then open <http://127.0.0.1:5190/>. The first time the dev server starts, it downloads the assets
-(textures, sky data, characters) into `public/`, which git ignores.
+(textures, sky data, people and their motion) into `public/`, which git ignores.
 
 Pages to try:
 
 | Address | What you see |
 | --- | --- |
-| <http://127.0.0.1:5190/> | The game: the title screen, then play |
-| <http://127.0.0.1:5190/?review&weather=fair&preset=sunset> | The art-review scene: the island at sunset in fair weather |
-| <http://127.0.0.1:5190/?review&paused&t=12> | The art-review scene paused at 12 seconds, as the tools capture it |
-| <http://127.0.0.1:5190/scenes.html?scene=ball> | A test scene without the island (`ball`, `empty`, `sea` or `plants`) |
+| <http://127.0.0.1:5190/> | The list of the pages |
+| <http://127.0.0.1:5190/scenes.html?scene=sea&weather=fair&preset=sunset> | A test scene of the render pipeline (`ball`, `empty`, `sea` or `plants`) at sunset |
+| <http://127.0.0.1:5190/cameras.html> | The camera system: every view and move, in a yard with two people |
+| <http://127.0.0.1:5190/motions.html> | People moving in every way of the motion library |
+| <http://127.0.0.1:5190/world.html> | The open world, to walk through, once its land is made |
 
 See [URL options](docs/reference/url-options.md) for every option.
 
@@ -143,9 +150,10 @@ as this repository's.
 
 ## Structure
 
-The code is organised in layers, from the bottom up: the render pipeline (`packages/render/`), the
-island (`packages/island/`), the game (`packages/game/`) and the app (`app/`). Each layer imports
-only from the layers below it. [Architecture](ARCHITECTURE.md) describes the layers, how data flows
+The code is organised in three layers, from the bottom up: the render pipeline (`packages/render/`)
+and the systems beside it (motion, cameras, interface, terrain, NPCs), the content and the open world
+(`packages/island/`, `packages/figure/`, `packages/world/`), and the pages (`app/`). Each layer
+imports only from the layers below it. [Architecture](ARCHITECTURE.md) describes the layers, how data flows
 through them and the rules that span them, and [the docs index](docs/README.md) lists every page.
 
 ## Contribute
@@ -157,9 +165,9 @@ Conduct](.github/CODE_OF_CONDUCT.md). To report a security issue, see [Security]
 
 ## Licence
 
-Ponlai is released under the MIT License ([LICENSE](LICENSE)): the code, the game's content (the
-words the player reads, the icons, Ponlai's own files in the assets release) and the documentation,
-the skills among them. Versions published earlier under other licences are also available under the
+Ponlai is released under the MIT License ([LICENSE](LICENSE)): the code, the content (the
+words, the icons, Ponlai's own files in the assets release) and the documentation, the skills among
+them. Versions published earlier under other licences are also available under the
 MIT License.
 
 The licence does not grant the use of the name Ponlai (蓬莱): a modified version is welcome under a

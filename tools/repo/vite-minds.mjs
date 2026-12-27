@@ -1,17 +1,16 @@
-// Vite plugin: the islanders' minds for the page, asked by the development and the preview servers.
+// Vite plugin: the NPCs' minds for a page, asked by the development and the preview servers.
 //
-// Mounts the minds' routes (packages/game/brain/Server.ts) at MINDS on `vite` and `vite preview`,
-// so the page (packages/game/brain/Remote.ts) can have the models asked without holding a key: the
-// server alone reads the keys, from the main checkout's .env (tools/game/model-keys.mjs). A build
+// Mounts the minds' routes (packages/npc/brain/Server.ts) at MINDS on `vite` and `vite preview`,
+// so a page (packages/npc/brain/Remote.ts) can have the models asked without holding a key: the
+// server alone reads the keys, from the main checkout's .env (tools/npc/model-keys.mjs). A build
 // carries nothing of this.
 //
 // Server.ts answers only the page's own requests (its header, from the server's own origin); this
 // passes it the headers that say so. Once the questions have cost PONLAI_MINDS_BUDGET US dollars
-// since the server's start, the page is refused and stops the game.
-import { mindsServer } from '../../packages/game/brain/Server.ts';
-import { HEADER } from '../../packages/game/brain/Remote.ts';
-import { costOf, hasPrice } from '../game/model-prices.mjs';
-import { readKeys } from '../game/model-keys.mjs';
+// since the server's start, a page is refused.
+import { HEADER, mindsServer } from '../../packages/npc/server.ts';
+import { costOf, hasPrice } from '../npc/model-prices.mjs';
+import { readKeys } from '../npc/model-keys.mjs';
 
 export const MINDS = '/__minds/';
 /** bytes: the largest of some 120,000 recorded questions read about 38 KB (a waking on the fourth
@@ -33,7 +32,7 @@ function mount( server ) {
 
 	const log = ( line ) => server.config.logger.info( line, { timestamp: true } );
 	const budget = budgetOf();
-	log( `minds: the islanders' models may cost $${ budget } from now (PONLAI_MINDS_BUDGET)` );
+	log( `minds: the NPCs' models may cost $${ budget } from now (PONLAI_MINDS_BUDGET)` );
 	const handle = mindsServer( { readKeys, costOf, hasPrice, budget, log } );
 	server.middlewares.use( MINDS, async ( request, response ) => {
 

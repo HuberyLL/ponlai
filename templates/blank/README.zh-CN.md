@@ -30,7 +30,7 @@ git init && git add -A && git commit -m "Start from Ponlai's blank project"
 | `src/main.ts` | 先应用页面设置，再加载场景（渲染管线的模块在加载时读取设置） |
 | `src/scene.ts` | 场景：一块礁石、地面和水，交给 `startScene` |
 | `src/render/` | 渲染管线 |
-| `src/looks/ponlai/` | Ponlai 的画面风格：小岛使用的光照、雾和后处理参数 |
+| `src/looks/ponlai/` | Ponlai 的画面风格：Ponlai 自己的场景使用的光照、雾和后处理参数 |
 | `public/` | 云的噪声贴图、星表、银河和月亮（见[致谢](https://github.com/HuberyLL/ponlai/blob/main/CREDITS.md)的 Assets 一节） |
 | `tools/kit/` | 工具（见[工具的 README](https://github.com/HuberyLL/ponlai/blob/main/tools/kit/README.md)，英文） |
 | `tools/project.mjs` | 工具针对本项目的设置 |
@@ -41,7 +41,7 @@ git init && git add -A && git commit -m "Start from Ponlai's blank project"
 
 `src/scene.ts` 顶部的 `LOOK` 决定从哪种画面风格开始：
 
-- `PONLAI_LOOK`（推荐，默认）：Ponlai 自己的曝光、雾、环境光、泛光和调色参数，按天气和时段变化，和小岛用的一样。
+- `PONLAI_LOOK`（推荐，默认）：Ponlai 自己的曝光、雾、环境光、泛光和调色参数，按天气和时段变化。
 - `NEUTRAL_LOOK`：所有增益为 1，没有雾、泛光和调色。适合从零做你自己的画面风格，可以配合"按参考图调整画面"这个技能使用。
 
 两种风格下，天空、太阳和海洋都是基于物理的；画面风格只调整它们之外的参数。

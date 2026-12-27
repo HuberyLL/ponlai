@@ -10,12 +10,12 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // event bumps the rest's epoch (TemporalRest.ts: a paused scene converges again from scratch); a
 // cut also drops the motion across it and starts the histories over (Motion.ts `taaCut`), for a
 // change the history must not carry over (a jump of the camera or of the clock, a new scene,
-// another canvas). An event that only retunes what is drawn (a GUI control, a front sweeping in
+// another canvas). An event that only retunes what is drawn (a setting, a front sweeping in
 // over seconds) keeps the history: the running resolve follows it as it follows a moving scene.
 //
 // A reason is declared before it is raised, with whether it cuts (`declareSceneEvents`): the render
 // pipeline declares its own below (`renderEvent`), and what is built on it declares its own where
-// it raises them (the game), so this module names none of theirs. A declaration returns the
+// it raises them (the app), so this module names none of theirs. A declaration returns the
 // function that raises its reasons, so a misspelt reason does not compile. It says only whether a
 // reason cuts, so the reasons only the app raises (the loop's start, a resize, a view jump) are
 // declared among the render pipeline's, where the rest of what they mean is known. Generic sites
@@ -69,16 +69,11 @@ const RENDER_EVENTS = {
 	// the canvas changed size (a window resize); a render-scale step is not an event: the histories
 	// are carried across it (fsr3/Fsr3Upscaler.ts)
 	'resize': true,
-	// a view jump (keys R/1/2/3, the GUI's view, `setCameraView`) and a switch of the camera's mode
+	// a view jump (another of a scene's views, a shot)
 	'view jump': true,
-	'camera mode': true,
-	// any control of the GUI (bubbling to its root): it retunes the image in place
-	'gui': false,
-	// a look's parameter set from a script (`setGrade`: the grade's table filled anew; `setLawnGain`):
-	// the same, without the GUI
+	// a look's parameter set from a script (`setGrade`: the grade's table filled anew):
+	// it retunes the image in place
 	'retune': false,
-	// (Space: pause, H: the GUI)
-	'key toggle': false,
 	// the ambient light's probes changed in place (lighting/AmbientVolume.ts `probesChanged`: baked
 	// again round what people built): what every surface and the haze read of them changes, the
 	// view and the clock do not
@@ -88,8 +83,8 @@ const RENDER_EVENTS = {
 } as const;
 
 // the events after which a still frame draws what it drew before (the loop restarted, the page
-// shown again, a key toggled the pause or the GUI): they leave the epoch's `scene` count
-const SAME_SCENE: ReadonlySet<string> = new Set<keyof typeof RENDER_EVENTS>( [ 'loop start', 'visible', 'key toggle' ] );
+// shown again): they leave the epoch's `scene` count
+const SAME_SCENE: ReadonlySet<string> = new Set<keyof typeof RENDER_EVENTS>( [ 'loop start', 'visible' ] );
 
 /** The last event raised (the diagnostics' `taa.lastEvent`). */
 export const sceneEvents = {

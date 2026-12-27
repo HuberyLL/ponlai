@@ -8,21 +8,18 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with motion, camera, ui and terrain beside it, island with the open world
-// beside it, game and app; a file's folder is its place (`packages/render/`, `packages/motion/`,
-// `packages/camera/`, `packages/ui/`, `packages/terrain/`, `packages/island/`, `packages/world/`, `packages/game/`, `app/`).
+// The layers, lowest first: render with motion, camera, ui, terrain and npc beside it; island, figure and
+// world beside each other; and app. A file's folder is its place (`packages/<name>/`, `app/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
 // layer defines an interface and the higher one fills it.
 //
 // Each package offers entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
-// only, by side. One that no other package imports (terrain) offers none:
+// only, by side. One that no other package imports (terrain, npc) offers none:
 // - main: for the app.
-// - headless: for the code that loads without three.js, in the chunk worker and in node. A package
+// - headless: for the code that loads without three.js, in a worker and in node. A package
 //   that is headless throughout (motion) offers this one alone.
 // - setup (the render pipeline's): what the app needs before the pipeline's other modules load (the
 //   settings, the look, the quality tiers and the render scale they set).
-// - weather (the render pipeline's): the weather's chain the game's rules run, apart from the
-//   headless one so the chunk worker does not load it.
 // - plants, ground, reef, building (the render pipeline's): the grown plants' numbers, the ground's, the
 //   sea floor's and the buildings', apart from the headless one likewise.
 // - detail, details (the render pipeline's): the detail system, for a page of its own and for what builds things ahead
@@ -35,8 +32,6 @@
 // - sea (the render pipeline's): the new water alone, for the pages it is built on, checked as a main one.
 // - clouds, heavens (the render pipeline's): the new sky, which stands on its own beside the running
 //   pipeline, checked as main ones.
-// - front (the game's): the loading screen the app shows before the game loads, checked as a main
-//   one.
 // The modules the app loads on demand are lazy entry points (`lazy`): the main entry points leave
 // them out, so they keep chunks of their own.
 //
@@ -62,20 +57,15 @@
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
 //   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
 //   the scene page only through its entry (app/ScenesBoot.ts).
-// - The entry points but the main, front, detail, light, effects, sea, clouds and heavens ones, and every file they load (static imports and
+// - The entry points but the main, detail, light, effects, sea, clouds and heavens ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
-// - The chunk worker (packages/island/world/chunkWorker.ts) and everything it imports, followed
-//   through relative imports, imports no package except the files
-//   tools/repo/vite-world-generator.mjs hashes: the build's world generator plugin makes the same
-//   walk, run here so the check fails before a build does.
-// - The browser-globals check: every package but the game, and the game's headless simulation
-//   (packages/game/sim/) name none of the browser globals in PAGE (the address, the browser's
+// - The browser-globals check: the packages name none of the browser globals in PAGE (the address, the browser's
 //   storage, the document, window, navigator, URLSearchParams, the frame callbacks, workers,
 //   IndexedDB, fetch), outside the files in PAGE_NEEDS. Each of those files is the one place of a
-//   need the render pipeline has of the browser (the frame pacing, the workers' start, the world's
-//   cache, the assets' fetch, the textures' canvas, the settings' parser), and it may name only the
-//   globals that need takes. The app layer (the entry, PageSettings.ts, main.ts) owns the rest and
+//   need the render pipeline has of the browser (the frame pacing, the workers' start,
+//   the assets' fetch, the textures' canvas, the settings' parser), and it may name only the
+//   globals that need takes. The app layer owns the rest and
 //   hands the render pipeline what it needs (the canvas, the settings, the storage). A name counts
 //   by what it resolves to, so a local of the same name passes and `globalThis.x` is not seen; type
 //   positions (`typeof window`) are not code and pass.
@@ -91,8 +81,7 @@
 // - The userData check: a file names only the `userData` keys the render pipeline declares
 //   (packages/render/UserData.ts: the key, who sets it, who reads it, what it means) and, above the
 //   render pipeline, those its own layer declares it keeps to itself (`userData` in
-//   tools/repo/layers.json: each layer's file and list, the island's
-//   packages/island/world/IslandUserData.ts). Every key on the render pipeline's list is named by
+//   tools/repo/layers.json: each layer's file and list). Every key on the render pipeline's list is named by
 //   some file of the code, every key on a layer's list by a file of that layer, and no layer's list
 //   repeats a key of the render pipeline's. A key counts where it is written after the bag
 //   (`x.userData.key`, `x.userData[ 'key' ]`); one reached through an alias of the bag (`const data
@@ -110,14 +99,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { worldGeneratorSources } from './vite-world-generator.mjs';
 import { ROOT } from '../kit/root.mjs';
 
 const SRC = ROOT;
 const CODE_ROOTS = [ 'packages', 'app' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, island: 1, world: 1, game: 2, app: 3 };
+const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, npc: 0, island: 1, figure: 1, world: 1, app: 2 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 
@@ -130,11 +118,9 @@ const PAGE = [ 'location', 'localStorage', 'sessionStorage', 'document', 'window
 // literal `new Worker( new URL( ... ) )`, so each layer's workers start in their own file.
 const PAGE_NEEDS = {
 	'packages/render/post/FramePacer.ts': { need: 'frame pacing', names: [ 'requestAnimationFrame', 'cancelAnimationFrame' ] },
-	'packages/island/world/WorldChunks.ts': { need: 'the world\'s workers', names: [ 'Worker', 'navigator' ] },
 	'packages/render/ocean/ShoreWaves.ts': { need: 'the shore field\'s worker', names: [ 'Worker' ] },
-	'packages/island/materials/GroundBake.ts': { need: 'the ground\'s bake worker', names: [ 'Worker' ] },
 	'packages/render/ocean/LaceBake.ts': { need: 'the surf foam\'s lace worker', names: [ 'Worker' ] },
-	'packages/island/world/WorldCache.ts': { need: 'the world\'s cache', names: [ 'indexedDB', 'navigator' ] },
+	'packages/npc/brain/Server.ts': { need: 'the models\' endpoints', names: [ 'fetch' ] },
 	'packages/render/FetchAsset.ts': { need: 'the assets\' fetch', names: [ 'fetch' ] },
 	'packages/render/clouds/ReadBook.ts': { need: 'the worker that brings the grown clouds', names: [ 'Worker' ] },
 	'packages/render/clouds/bookWorker.ts': { need: 'the parts of the grown clouds\' files', names: [ 'fetch' ] },
@@ -154,8 +140,7 @@ const STATE = {
 	'packages/render/post/GTAO.ts:gtaoMap': [ 'packages/render/post/Pipeline.ts' ],
 	'packages/render/post/GTAO.ts:gtaoView': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/PipelinePasses.ts' ],
 	'packages/render/post/Jitter.ts:jitter': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/GroundTruth.ts', 'packages/render/post/fsr3/Fsr3Upscaler.ts' ],
-	'packages/render/post/MeadowShadows.ts:meadowDepthMap': [ 'packages/render/post/Pipeline.ts' ],
-	'packages/render/post/MeadowShadows.ts:meadowGroundView': [ 'packages/render/post/Pipeline.ts' ],
+	'packages/render/post/MeadowShadows.ts:screenShadeSize': [ 'packages/render/post/Pipeline.ts' ],
 	'packages/render/post/MeadowShadows.ts:meadowShadows': [ 'packages/render/post/Pipeline.ts' ],
 	'packages/render/post/MeadowShadows.ts:screenShadowView': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/PipelinePasses.ts' ],
 	'packages/render/post/Motion.ts:reactiveUniforms': [ 'packages/render/weather/Lightning.ts' ],
@@ -163,7 +148,6 @@ const STATE = {
 	'packages/render/shared.ts:shared': [ 'packages/render/RenderStages.ts', 'packages/render/sky/SkyTrack.ts', 'packages/render/weather/RainCollision.ts' ],
 	'packages/render/sky/SkyRetune.ts:skyRetune': [ 'packages/render/RenderStages.ts' ],
 	'packages/render/vegetation/VegetationShadow.ts:shadowWindOn': [ 'packages/render/lighting/SunShadow.ts' ],
-	'packages/island/world/WorldStart.ts:worldProgress': [ 'packages/island/IslandStages.ts' ],
 };
 // The pairs of STATE whose writer sits in another layer than the state's owner, as 'owner
 // file:variable <- writer'.
@@ -292,7 +276,7 @@ function pageGlobals( table, program ) {
 	for ( const source of program.getSourceFiles() ) {
 
 		const file = path.relative( SRC, source.fileName ).split( path.sep ).join( '/' );
-		if ( outside( file ) || table[ file ] === 'app' || table[ file ] === 'game' && ! file.startsWith( 'packages/game/sim/' ) ) continue;
+		if ( outside( file ) || table[ file ] === 'app' ) continue;
 		const visit = ( node ) => {
 
 			if ( ts.isTypeNode( node ) ) return;
@@ -494,7 +478,7 @@ const known = new Set( KNOWN );
 for ( const [ key, pair ] of upward ) if ( ! known.has( key ) ) failures.push( `import from a layer above or beside (${ pair }): ${ key }` );
 for ( const key of KNOWN ) if ( ! upward.has( key ) ) failures.push( `KNOWN lists ${ key }, which no longer imports upward: remove the entry` );
 
-const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'light' | 'effects' | 'sea' | 'clouds' | 'heavens' | 'front' }
+const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'light' | 'effects' | 'sea' | 'clouds' | 'heavens' }
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) for ( const [ side, file ] of Object.entries( sides ) ) entryPoints.set( file, { layer, side } );
 const lazy = new Set( layers.lazy );
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) if ( ! sides.main || ! sides.headless ) failures.push( `tools/repo/layers.json: the ${ layer } package has no main or no headless entry point` );
@@ -552,24 +536,13 @@ for ( const from of sceneFiles ) {
 const headlessFiles = new Set();
 for ( const [ file, { side } ] of entryPoints ) {
 
-	if ( [ 'main', 'front', 'detail', 'details', 'light', 'effects', 'sea', 'clouds', 'heavens' ].includes( side ) ) continue;
+	if ( [ 'main', 'detail', 'details', 'light', 'effects', 'sea', 'clouds', 'heavens' ].includes( side ) ) continue;
 	for ( const f of loadClosure( file ) ) {
 
 		headlessFiles.add( f );
 		for ( const { spec, kind } of importKinds( f ) ) if ( kind !== 'type' && ! spec.startsWith( '.' ) ) failures.push( `${ f }: imports '${ spec }', and the headless entry point ${ file } loads it: a headless entry point's files import relative paths only` );
 
 	}
-
-}
-
-let workerFiles = 0;
-try {
-
-	workerFiles = worldGeneratorSources( ROOT ).length;
-
-} catch ( e ) {
-
-	failures.push( `chunk worker: ${ e.message }` );
 
 }
 
@@ -665,7 +638,7 @@ for ( const [ layer, { file, keys } ] of Object.entries( userLists ) ) {
 
 }
 
-console.log( `verify-layers: ${ files.length } files, ${ edges } imports, ${ upward.size } upward (${ KNOWN.length } known), ${ across } across packages, ${ entryPoints.size } entry points and ${ lazy.size } lazy, ${ sceneFiles.length } test scene files, the headless and setup entry points' ${ headlessFiles.size } files, chunk worker ${ workerFiles } files, ${ pageHits.length } browser globals named (${ Object.keys( PAGE_NEEDS ).length } files allowed), ${ statePairs } writes of another file's state (${ ACROSS.length } across layers), ${ Object.entries( userLists ).map( ( [ l, { keys } ] ) => `${ Object.keys( keys ).length } ${ l }` ).join( ' and ' ) } userData keys declared and ${ exitNameCount } names in the entry points` );
+console.log( `verify-layers: ${ files.length } files, ${ edges } imports, ${ upward.size } upward (${ KNOWN.length } known), ${ across } across packages, ${ entryPoints.size } entry points and ${ lazy.size } lazy, ${ sceneFiles.length } test scene files, the headless and setup entry points' ${ headlessFiles.size } files, ${ pageHits.length } browser globals named (${ Object.keys( PAGE_NEEDS ).length } files allowed), ${ statePairs } writes of another file's state (${ ACROSS.length } across layers), ${ Object.entries( userLists ).map( ( [ l, { keys } ] ) => `${ Object.keys( keys ).length } ${ l }` ).join( ' and ' ) } userData keys declared and ${ exitNameCount } names in the entry points` );
 for ( const [ key, pair ] of [ ...upward ].sort() ) console.log( `  ${ known.has( key ) ? 'known' : 'NEW  ' } ${ pair }: ${ key }` );
 if ( failures.length ) {
 

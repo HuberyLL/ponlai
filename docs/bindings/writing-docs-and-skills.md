@@ -8,7 +8,7 @@ fills in its own facts.
 ## Kinds
 
 Each text has one home: a module's rules in its header comment, the structure in `ARCHITECTURE.md`
-(update it when a change adds a layer or moves what one owns), decisions in `docs/design/`, facts in
+(update it when a change adds a layer or moves what one owns), facts in
 `docs/reference/`, one task's steps in the README of the folder it changes. Where
 each kind lives in this repository:
 
@@ -20,8 +20,7 @@ each kind lives in this repository:
 | Tool manual | The tool's header, printed by `--help`; `docs/reference/tools.md` indexes the tools by question |
 | Architecture page | `ARCHITECTURE.md`; each rule's full text in `docs/reference/architecture-rules.md`, under the same number |
 | Reference page | `docs/reference/` |
-| Design page | `docs/design/` (the island, its life and islanders, the game design, the game UI) |
-| Folder README | A `README.md` in the folder it documents: what the folder holds and one task's steps on it that no skill covers (`tools/kit/`, `tools/kit/parity/`, `packages/render/three/`, `packages/game/sim/content/`, `templates/blank/`); a method used across tasks is a skill |
+| Folder README | A `README.md` in the folder it documents: what the folder holds and one task's steps on it that no skill covers (`tools/kit/`, `tools/kit/parity/`, `packages/render/three/`, `templates/blank/`); a method used across tasks is a skill |
 | Translation | `<name>.zh-CN.md` beside its English page, for the root `README.md` and the blank project's only; the English page is the source, and a change to it is made in the translation in the same commit (`tools/repo/verify-translations.mjs`) |
 | Module header | The header comment of each file under `packages/` and `app/` |
 | Third-party sources whose licence asks for a notice or credit | `CREDITS.md` |

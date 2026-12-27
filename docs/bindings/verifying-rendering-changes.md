@@ -26,17 +26,16 @@ Contents:
 
 ## Kinds
 
-`tools/kit/finish.mjs` runs the comparison of the island's views, the merge's checks and the checks
+`tools/kit/finish.mjs` runs the comparison of the views, the merge's checks and the checks
 that render, once the change is done and committed. What to run before that, or beyond it:
 
 | Change | Run |
 | --- | --- |
 | Every commit | `npm run check`: types, the code lint and every check that needs no GPU (the list is in `tools/check.mjs`'s header). It renders nothing, so it can run while another session holds the GPU. |
 | Before a merge | `npm run check -- --full`: adds the docs' lint and the builds. |
-| The world's generator, before any capture | `tools/island/verify-world-chunks.mjs` (GitHub runs it with the other slow checks after the push). |
-| The render pipeline's own code: the lighting, the sky, the day cycle, the exposure and display chain, the frame's passes, the shadows, the ambient light, the vegetation's registry, material and shadows | The test scenes first (Views), then the island's views. This does not cover the island's generator, materials or plant kinds, or the game, which the test scenes do not show. |
+| The render pipeline's own code: the lighting, the sky, the day cycle, the exposure and display chain, the frame's passes, the shadows, the ambient light, the vegetation's registry, material and shadows | The test scenes (Views). What stands on a page of its own (the new light, sky, sea, detail system, people, the open world) is looked at on that page. |
 | A shader, a pass or a material's node graph | `node tools/render/wgsl-build.mjs <entry> --out <dir>` in each side's checkout, and a diff of the two folders. It needs no GPU (its header lists the entries). The rules for writing them: `writing-tsl-and-passes` and its binding. |
-| A new scene state, a scene event, a history | `tools/island/verify-scene-jump.mjs` (History). |
+| A new scene state, a scene event, a history | A capture after a jump to the state beside one of a fresh load of it (History). |
 | Anything that may build a pipeline after load (a first draw) | `tools/render/verify-first-use.mjs`. |
 | Which objects a pass or system takes (a selection, a filter, a registry) | Before the captures, read the pass's own counts and the objects it took on both builds with `tools/kit/probe.mjs` (for the vegetation prepass, `scene.userData.vegetationPrepass`). |
 | A change for speed | `measuring-performance-changes` and its binding; the image check is this skill's. |
@@ -46,22 +45,20 @@ Split draws) and changing the order in which materials are first built (Build or
 
 ## Views
 
-- The island's views: `node tools/island/parity/views.mjs list [group]`. The groups are `parity`
-  (the default, 10 views) and `taa` (6 close views of thin and moving detail); `all` is both. Each
-  view names its crop anchors (`views.mjs crops <view>`): 1:1 boxes on its subjects, cut by
-  `diff-set.py --crops-from`. For views of your own, use `--view "name:query[::js]"`; for a range of
+- The named views: `node tools/render/views.mjs list`, each a view of a test scene under one sky.
+  For views of your own, use `--view "name:query[::js]"`; for a range of
   values of one parameter, use `--sweep` (`tools/kit/parity/capture-set.mjs`'s header).
 - To get a view that can see the change, switch the changed part off or coarsen it with its URL
   option (`docs/reference/url-options.md`, Every option; for example `vegPrepass=0`), and check that
   the view changes.
 - The test scenes (`scenes.html`) are `ball` (an 18 % grey card, with rows of balls that vary albedo
   and roughness), `empty` (level ground under the sky), `plants` (a patch of the default plant
-  kind), `instances` (plants drawn as instances and culled on the GPU, each at a size a handle sets)
-  and `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
-  neutral look. They show no shore, terrain, island plants or game, so go on to the island's views
-  whatever they show.
+  kind), `instances` (plants drawn as instances and culled on the GPU, each at a size a handle sets),
+  `campfire` (a fire and a post it lights) and `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
+  neutral look. They show no shore, terrain or grown plants: those have scenes of their own (`wood`,
+  `glade`, `cove`, `sky`, `detail`, `people`), which no check compares.
 - The sea scene's reflected objects stand within a few tens of metres, so a change to the water's
-  reflection range shows only in the island's views over the sea.
+  reflection range does not show in it.
 
 ## Capture
 
@@ -73,7 +70,7 @@ Split draws) and changing the order in which materials are first built (Build or
 - Serve the start commit's production build from its own worktree with
   `node tools/kit/serve.mjs preview --sha <rev>`. Serve the change with
   `node tools/kit/serve.mjs preview`.
-- The island's views: `node tools/kit/parity/capture-set.mjs <url> <out> --reference
+- The named views: `node tools/kit/parity/capture-set.mjs <url> <out> --reference
   <root>/<sha>/<set>` stores a commit's set. `--check <root>/<sha>/<set> --ref-url <start commit's
   url>` captures the change and compares it, and first makes the reference when it is missing.
   `--repeat` captures each view twice for its A/A pair. For one view, use `tools/kit/capture.mjs`.
@@ -95,7 +92,7 @@ Split draws) and changing the order in which materials are first built (Build or
 
 ## Compare
 
-- The island's views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py --temporal`,
+- The named views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py --temporal`,
   which passes when no difference is visible; `--diff "--max-px1 0"` asks for identical pixels. Its
   table, crops and PASS or FAIL land in the test folder.
 - The temporal tolerance, its thresholds and their calibration are in
@@ -106,7 +103,7 @@ Split draws) and changing the order in which materials are first built (Build or
   side.
 - Stills of your own: `uv run tools/kit/img.py diff|crop|sheet|stats` (counts over thresholds, a
   heat map, region statistics with `--box`).
-- Different content (seeds, a regenerated island): captures of each side
+- Different content (another seed, a regenerated land): captures of each side
   (`tools/kit/capture.mjs`) and region statistics, judged by eye.
 - A disagreement of one build with itself: `diagnosing-nondeterministic-frames` and its binding.
 
@@ -115,7 +112,7 @@ Split draws) and changing the order in which materials are first built (Build or
 - The test scenes: after a change meant to alter them, read the two runs' `readings.tsv` files,
   look at the captures that differ, and run `--write-ref` again once the differences are the
   intended ones.
-- The island's references are kept per commit, so the change's commit gets its own. The report
+- The views' references are kept per commit, so the change's commit gets its own. The report
   gives its measured difference from the start commit's references, for the owner to accept.
 - Motion: `tools/kit/parity/capture-clip.mjs` captures stepped clips (`--aa gt` for the many-sample
   ground truth), and `uv run tools/kit/clip-metrics.py` measures them. The anti-aliasing checks'
@@ -130,8 +127,7 @@ simulation stepped per frame. Such an effect keeps the test mode's captures comp
 
 1. Register how to clear its history with `packages/render/post/SceneHistory.ts`, next to the code
    that creates the effect: `onJump` for a scene jump, `onCut` for a cut of the temporal modes'
-   history. `establishScene` (`packages/render/assemble/SceneJump.ts`) walks the table, and
-   `tools/island/verify-scene-jump.mjs` checks it.
+   history. `establishScene` (`packages/render/assemble/SceneJump.ts`) walks the table.
 2. Report the effect to `settled` until it has converged on a still scene, or freeze it or turn it
    off in the test mode. It reports through `settleFrame`'s `pending` list in
    `packages/render/FrameStages.ts`, through `FrameHost.pending` for the app's own effects, or

@@ -20,21 +20,21 @@
 //   (`PRESET_WIND`: rain fresh, a storm's squall strong, fog light). `setWeather` keeps the wind's
 //   target unless the sky named brings its own; `setWind` changes the wind alone.
 //
-// Auto weather (`auto`) runs the chain of skies and winds (WeatherChain.ts, which the game's rules
-// run too) on this weather's own streams, from fixed seeds, counting a sky's hold down by the frames' steps from the frame after a front ends, so a
+// Auto weather (`auto`) runs the chain of skies and winds (WeatherChain.ts, which a host
+// can run too) on this weather's own streams, from fixed seeds, counting a sky's hold down by the frames' steps from the frame after a front ends, so a
 // turn comes up to a step either side of the time read ahead (tools/render/verify-weather-state.mjs);
 // `forecast` reads the chain ahead from a copy of the streams without moving it. A host that runs
-// the weather itself (the game's rules, packages/game/sim/weather.ts) leads it instead (`follow`):
+// the weather itself leads it instead (`follow`):
 // each frame it gives the front under way and how far along it is, and the weather shows that,
 // moving nothing on its own but the ground's moisture: what the chain itself would draw at that
-// progress (verify-weather-state.mjs; on the game's page, tools/game/verify-game-sky.mjs).
+// progress (verify-weather-state.mjs).
 //
 // The weather the app runs is a fine day's: clear and fair. Cloud comes and goes between the two
 // and no further.
 //
 // Parked weathers (`PARKED_WEATHER`: cloudy, overcast, rain, storm, fog) slowed every line of work
 // down. Cloudy and overcast wait for the clouds' own milestone (a deck's form and its light under it);
-// rain, storm and fog until the game needs them as pressure (docs/design/game-design.md). They are
+// rain, storm and fog until a game needs them as pressure. They are
 // out of the rotation: the auto chain
 // never reaches them, the production page refuses them (RenderStages.ts `sceneOptions` falls back to fair) and the default
 // checks skip them. Their code stays and keeps compiling; debug builds (the dev server, `?debug`)
@@ -592,7 +592,7 @@ export class Weather {
 
 	}
 
-	/** Shows a front a host runs (the game's rules): from the sky `from` with the wind `fromWind` to
+	/** Shows a front a host runs: from the sky `from` with the wind `fromWind` to
 	 * `to` with `toWind`, `progress` along it (0 to 1; 1 at rest on `to`), eased as a front of its
 	 * own is. Auto weather stops; the front moves only by the next call, and `update` moves nothing
 	 * but the ground's moisture. Both ends are the skies at rest, as every front of the chain starts

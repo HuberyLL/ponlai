@@ -9,8 +9,7 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { withGpuLock } from '../../kit/gpu-lock.mjs';
-import { reviewUrl } from '../../kit/page-query.mjs';
-import { CHROME_ARGS, COMPARE, DISPLAY, H, PRELOAD_WAIT, PROFILE_DIR, SCALE, SCALES, SCENES, TIMESTAMP_MODE, TOGGLE, URL_A, W, WORLD_CACHE, executablePath, sceneNames } from './options.mjs';
+import { CHROME_ARGS, COMPARE, DISPLAY, H, PRELOAD_WAIT, PROFILE_DIR, SCALE, SCALES, SCENES, TIMESTAMP_MODE, TOGGLE, URL_A, W, executablePath, sceneNames } from './options.mjs';
 import { state } from './state.mjs';
 import { sleep } from './machine.mjs';
 import { pageUrl } from './page.mjs';
@@ -38,7 +37,7 @@ async function launch() {
 
 	} catch ( error ) {
 
-		console.error( `[profile] the Chrome profile ${ PROFILE_DIR } is unavailable (${ error.message.split( '\n' )[ 0 ] }); using a temporary one, without the world cache of earlier runs` );
+		console.error( `[profile] the Chrome profile ${ PROFILE_DIR } is unavailable (${ error.message.split( '\n' )[ 0 ] }); using a temporary one` );
 		const dir = await mkdtemp( path.join( os.tmpdir(), 'ponlai-profile-frame-' ) );
 		browser = { context: await chromium.launchPersistentContext( dir, options ), dir, temporary: true };
 
@@ -67,7 +66,7 @@ export async function open( errors ) {
 	// --display: bringToFront gives Chrome the keyboard focus, so keys typed for another window
 	// reach the page (a Space paused it, spoiling the scenes after it). The tool sends no keys: every
 	// key event is stopped on the window before the page's own listeners see it. Pointer and wheel
-	// stay open, since the player's drags go through page.mouse.
+	// stay open, since the camera's turns go through page.mouse.
 	if ( DISPLAY ) await browser.context.addInitScript( () => {
 
 		for ( const type of [ 'keydown', 'keyup', 'keypress' ] ) window.addEventListener( type, ( e ) => {
@@ -134,14 +133,12 @@ export function chromeVersion() {
 // The run's first page loaded once under a shared GPU slot, before the exclusive lock, so that the
 // loads under the lock find the profile's caches warm (docs/reference/profile-frame.md, The GPU
 // lock and the machine's load). It is skipped when the profile already preloaded this build in this
-// browser (`profile-frame-preloaded.json` in the profile, per origin, as the world cache keeps one
-// world per origin: a hash of the served index.html, whose asset names carry the bundle's content
+// browser (`profile-frame-preloaded.json` in the profile, per origin: a hash of the served index.html, whose asset names carry the bundle's content
 // hashes, and the Chrome version), always on a dev server (its index does not change with its
-// sources), and never with `--world-cache off`. The url is the first load's with `drsStore=off`, so
+// sources). The url is the first load's with `drsStore=off`, so
 // the preload neither restores nor stores a dynamic scale.
 export async function preload( label, chrome ) {
 
-	if ( ! WORLD_CACHE ) return null;
 	const markerFile = path.join( PROFILE_DIR, 'profile-frame-preloaded.json' );
 	let marker = {};
 	try { marker = JSON.parse( await readFile( markerFile, 'utf8' ) ); } catch { /* none yet */ }
@@ -194,12 +191,11 @@ export async function preload( label, chrome ) {
 		for ( const e of todo ) {
 
 			const started = Date.now();
-			await page.goto( reviewUrl( e.url ) );
+			await page.goto( e.url );
 			await page.waitForFunction( () => window.__PONLAI__ && window.__THREE_GAME_DIAGNOSTICS__?.frame > 30 &&
 				document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 180000, polling: 'raf' } );
-			e.worldCache = await page.evaluate( () => window.__THREE_GAME_DIAGNOSTICS__.worldCache ?? 'unsupported' );
 			e.ms = Date.now() - started;
-			console.error( `[profile] preloaded ${ e.url } in ${ ( e.ms / 1000 ).toFixed( 1 ) } s (world cache ${ JSON.stringify( e.worldCache ) })` );
+			console.error( `[profile] preloaded ${ e.url } in ${ ( e.ms / 1000 ).toFixed( 1 ) } s` );
 
 		}
 		await page.goto( 'about:blank' );

@@ -1,7 +1,7 @@
 // Captures a named clip frame by frame with the page's stepper, as crops that follow their subjects.
 //
 // It answers how the anti-aliasing modes hold up in motion: a view of the views table set in motion
-// by a named clip of the clips table (tools/island/parity/clips.mjs, read through
+// by a named clip of the clips table (tools/project.mjs `tables`, read through
 // tools/kit/parity/tables.mjs), rendered with the page's deterministic stepper (the handle's
 // `loop.step`, debug builds only: fixed dt, no wall clock, the frame pacer and the dynamic scale
 // bypassed), with crops of named subjects captured as they move. tools/kit/clip-metrics.py measures
@@ -98,7 +98,7 @@ import { selectViews, viewQuery } from './adhoc.mjs';
 import { launchCapture, reservePage, orLost, waitForScene, waitForStable, stableOptions, decodePng, compareFrames, pngCapturer } from '../capture-browser.mjs';
 import PROJECT from '../../project.mjs';
 import { ROOT, outputDir } from '../root.mjs';
-import { reviewUrl } from '../page-query.mjs';
+import { pageUrl } from '../page-query.mjs';
 
 const REPO = ROOT;
 const { VIEWS, viewEval } = viewTable;
@@ -205,7 +205,7 @@ try {
 
 		p.on( 'console', ( m ) => { if ( options.verbose || m.type() === 'error' || m.type() === 'warning' ) errors.push( m.type() + ': ' + m.text() ); } );
 		p.on( 'pageerror', ( e ) => errors.push( 'pageerror: ' + e.message ) );
-		await p.goto( reviewUrl( url ) );
+		await p.goto( pageUrl( url ) );
 		await p.waitForFunction( ( g ) => window[ g.handle ] && window[ g.diagnostics ], PAGE, { timeout } );
 		if ( ! ( await p.evaluate( ( n ) => typeof window[ n ].loop.step === 'function', PAGE.handle ) ) ) throw new Error( `this build has no ${ PAGE.handle }.loop.step` );
 		await p.evaluate( viewEval( viewName, crops ) );

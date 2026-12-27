@@ -1,0 +1,86 @@
+import type { EntityId } from '../Perception.ts';
+
+// The schemas outside input is checked against once, at the entrance, before any rule runs.
+//
+// Outside input is a tool call from an agent (Perception.ts `act`) or a command of the player's
+// (../Session.ts); the rules take the clean arguments as given. `checkArgs` refuses what does not
+// match, with a reason the caller hands on:
+//
+// - not an object (an array, null, a number), or absent where an argument is required;
+// - an argument the schema does not name (an agent's stray field, `__proto__`): refused, never
+//   copied, so nothing outside the schema reaches a rule or the save;
+// - a value of another type: a text that is blank (a `prose`, a mind's writing, may be), a number
+//   that is not finite (NaN, which JSON writes as null), a count that is not a whole number from 1,
+//   an audience that names an NPC twice. A null is a value, not a left-out argument, so it
+//   never falls back to a default.
+//
+// Outside input is plain data, what JSON carries, so nothing here defends against getters or
+// proxies. Whether a value names something in the world is the rules' to say: that changes as the
+// game runs, a schema does not.
+
+export type ArgType = 'text' | 'prose' | 'number' | 'positive' | 'count' | 'audience';
+
+export interface ArgSpec {
+	type: ArgType;
+	/** absent, never null */
+	optional?: true;
+}
+
+export type Schema = Readonly<Record<string, ArgSpec>>;
+
+type ValueOf<T extends ArgType> = T extends 'number' | 'positive' | 'count' ? number : T extends 'audience' ? EntityId[] | 'all' : string;
+type Required<S extends Schema> = { [ K in keyof S as S[ K ][ 'optional' ] extends true ? never : K ]: ValueOf<S[ K ][ 'type' ]> };
+type Optional<S extends Schema> = { [ K in keyof S as S[ K ][ 'optional' ] extends true ? K : never ]?: ValueOf<S[ K ][ 'type' ]> };
+export type ArgsOf<S extends Schema> = Required<S> & Optional<S>;
+
+const isObject = ( value: unknown ): value is Record<string, unknown> => typeof value === 'object' && value !== null && ! Array.isArray( value );
+const isCount = ( x: unknown ) => typeof x === 'number' && Number.isInteger( x ) && x >= 1;
+
+const TYPES: Readonly<Record<ArgType, { is( value: unknown ): boolean; says: string }>> = {
+	text: { is: ( x ) => typeof x === 'string' && x.trim() !== '', says: 'a text that is not blank' },
+	prose: { is: ( x ) => typeof x === 'string', says: 'a text' },
+	number: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ), says: 'a number' },
+	positive: { is: ( x ) => typeof x === 'number' && Number.isFinite( x ) && x > 0, says: 'a number above 0' },
+	count: { is: isCount, says: 'a whole number from 1' },
+	audience: { is: ( x ) => x === 'all' || ( Array.isArray( x ) && x.length > 0 && x.every( ( id ) => typeof id === 'string' && id !== '' ) && new Set( x ).size === x.length ), says: '"all" or a list of NPCs\' ids, each once' },
+};
+
+
+/** Arguments checked against a schema (`what` names the call in the reasons): a fresh object
+ * holding only the schema's names, texts trimmed, or why they are refused. Absent arguments
+ * (undefined) are none. */
+export function checkArgs<S extends Schema>( what: string, schema: S, args: unknown ): { ok: true; args: ArgsOf<S> } | { ok: false; reason: string } {
+
+	const given = args === undefined ? {} : args;
+	if ( ! isObject( given ) ) return { ok: false, reason: `${ what } takes its arguments as an object` };
+	for ( const key of Object.keys( given ) ) {
+
+		if ( ! Object.hasOwn( schema, key ) ) return { ok: false, reason: `${ what } takes no ${ key }${ argumentList( schema ) }` };
+
+	}
+	const clean: Record<string, unknown> = {};
+	for ( const key of Object.keys( schema ) ) {
+
+		const spec = schema[ key ];
+		const value = Object.hasOwn( given, key ) ? given[ key ] : undefined;
+		if ( value === undefined ) {
+
+			if ( spec.optional ) continue;
+			return { ok: false, reason: `${ what } needs ${ key }` };
+
+		}
+		if ( ! TYPES[ spec.type ].is( value ) ) return { ok: false, reason: `${ key } must be ${ TYPES[ spec.type ].says }` };
+		clean[ key ] = typeof value === 'string' ? value.trim() : Array.isArray( value ) ? value.map( ( one ) => typeof one === 'string' ? one.trim() : one ) : value;
+
+	}
+	return { ok: true, args: clean as ArgsOf<S> };
+
+}
+
+// the names a schema takes, for a refusal of another: " (place)", or "" for none
+function argumentList( schema: Schema ): string {
+
+	const names = Object.keys( schema );
+	return names.length > 0 ? ` (${ names.join( ', ' ) })` : '';
+
+}

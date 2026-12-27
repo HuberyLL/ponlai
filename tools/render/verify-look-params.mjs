@@ -1119,10 +1119,6 @@ function systemReadings( made ) {
 	const { shared, lights, detail, fft } = made;
 	return {
 		'shared.aoFloor': shared.aoFloor,
-		'shared.meadowCanopy.density': shared.meadowCanopy.density.value,
-		'shared.meadowCanopy.open': shared.meadowCanopy.open.value,
-		'shared.meadowCast.density': shared.meadowCast.density.value,
-		'shared.meadowCast.open': shared.meadowCast.open.value,
 		'localLights.gain': lights.gain,
 		'seaDetail.gust': detail.gustAmount.value,
 		'seaDetail.slick': detail.slickAmount.value,
@@ -1145,10 +1141,6 @@ function tableReadings( look ) {
 
 	return {
 		'shared.aoFloor': look.occlusion.floor,
-		'shared.meadowCanopy.density': look.meadowCanopy.canopy.density,
-		'shared.meadowCanopy.open': look.meadowCanopy.canopy.open,
-		'shared.meadowCast.density': look.meadowCanopy.cast.density,
-		'shared.meadowCast.open': look.meadowCanopy.cast.open,
 		'localLights.gain': look.localLights.gain,
 		'seaDetail.gust': look.sea.detail.gust,
 		'seaDetail.slick': look.sea.detail.slick,
@@ -1161,14 +1153,8 @@ function tableReadings( look ) {
 
 function changedSystems( look ) {
 
-	const out = structuredClone( { occlusion: look.occlusion, meadowCanopy: look.meadowCanopy, localLights: look.localLights, sea: look.sea, wind: look.wind } );
+	const out = structuredClone( { occlusion: look.occlusion, localLights: look.localLights, sea: look.sea, wind: look.wind } );
 	out.occlusion.floor += 0.125;
-	for ( const medium of [ out.meadowCanopy.canopy, out.meadowCanopy.cast ] ) {
-
-		medium.density += 1;
-		medium.open += 0.125;
-
-	}
 	out.localLights.gain += 2;
 	for ( const k of Object.keys( out.sea.detail ) ) out.sea.detail[ k ] += 0.5;
 	for ( const k of Object.keys( out.sea.swell ) ) out.sea.swell[ k ] += 1;

@@ -9,7 +9,7 @@
 // file names; a key reached through an alias of the bag (`const data = material.userData`) is not
 // seen.
 //
-// A mark the island's or the game's code keeps to itself (set and read above the render pipeline)
+// A mark a layer above keeps to itself (set and read above the render pipeline)
 // is not the render pipeline's: it is listed on that layer's own list (tools/repo/layers.json,
 // `userData`; the island's in world/IslandUserData.ts).
 //
@@ -27,10 +27,6 @@ export const USER_DATA = {
 		on: 'material', sets: 'vegetation/Coverage.ts markVegetation',
 		reads: 'SunShadow.ts, VegetationPrepass.ts, OpaquePrepass.ts, vegetation/Registry.ts, the rain\'s bake, the kinds\' view, the island\'s wind probe and terrain',
 		means: 'a cut-out vegetation material: it takes the vegetation\'s shadow filter and the depth prepass, and is found by this mark, never by a material flag',
-	},
-	meadowDetail: {
-		on: 'material', sets: 'the island\'s terrain material', reads: 'vegetation/Coverage.ts (documented there)',
-		means: 'a ground material that draws the meadow\'s far detail: vegetation in look, but it keeps the ordinary shadow filter',
 	},
 	prepassCopy: {
 		on: 'object', sets: 'VegetationPrepass.ts, OpaquePrepass.ts',
@@ -166,5 +162,3 @@ export const USER_DATA = {
 		means: 'on a camera: true where it is not the scene camera, so its draws read no screen-space result of the scene\'s frame',
 	},
 } as const satisfies Record<string, UserDataKey>;
-
-export type UserDataName = keyof typeof USER_DATA;

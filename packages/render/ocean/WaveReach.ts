@@ -11,5 +11,3 @@
 // (m), near to far, and their texels across
 export const WAVE_EXTENTS = [ 128, 1024 ] as const;
 export const WAVE_RES = 512;
-// (m), across: the far map's texel diagonal
-export const WAVE_SPREAD = Math.SQRT2 * WAVE_EXTENTS[ WAVE_EXTENTS.length - 1 ] / WAVE_RES;

@@ -6,6 +6,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, gpuDevice, type Device, type GpuBuffer } from '../../../packages/render/detail/index.ts';
 import { Clock, Light, middleOf, sunward, type Face, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { campfire, flickers, parseFire } from '../../../packages/render/effects/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Airborne, type Drifting, type Open } from './Airborne.ts';
@@ -178,10 +179,17 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	/** Fetches the fire that is played back, where one is asked for; else the wood's own flame burns. */
-	async function lend( effects: readonly Asked[] = [] ): Promise<void> {
+	/** What happens at the hour that is shown: what is asked for, and the camp fire where one burns, whose flame is fetched. */
+	async function lend( effects: readonly Asked[] = [] ): Promise<readonly Asked[]> {
 
-		place.played = effects.some( ( { kind } ) => kind === 'campfire' ) ? await ( fires ??= fetch( `${ address }fires/campfire.bin` ).then( ( r ) => r.arrayBuffer() ) ) : null;
+		place.played = null;
+		const asked = effects.find( ( { kind } ) => kind === 'campfire' );
+		if ( ! asked && ! place.burns ) return effects;
+		// (it has burned for a while: its smoke stands)
+		const fire = asked ?? { kind: 'campfire', when: - 70, seed: 1 }, file = await ( fires ??= fetch( `${ address }fires/campfire.bin` ).then( ( r ) => r.arrayBuffer() ) ), { header } = parseFire( file );
+		const { plays } = campfire( [ 1, 1, 1 ], 1 ), how = { wide: plays!.wide * ( fire.size ?? 1 ), seed: fire.seed ?? 1 };
+		place.played = { file, flickers: ( time ) => flickers( header, how, time ) };
+		return asked ? effects : [ ...effects, fire ];
 
 	}
 	let fires: Promise<ArrayBuffer> | null = null;
@@ -221,8 +229,7 @@ export async function startWood( address: string ): Promise<void> {
 
 		const { state = 'gloss', frames = 16, bounces, glossOnly = false, backdrop = false } = job, took: Record<string, number> = {};
 		place.paint( state );
-		await lend( job.effects );
-		const over = overlays( things, job.adrift, job.effects, job.moves ), time = job.wind?.time ?? job.weather?.time ?? 0;
+		const over = overlays( things, job.adrift, await lend( job.effects ), job.moves ), time = job.wind?.time ?? job.weather?.time ?? 0;
 		light.shine( over.lit( await shining( job ), time ) );
 		for ( const { name, run } of light.work( { bounces } ) ) took[ name ] = ( took[ name ] ?? 0 ) + await waited( run );
 		over.look( place.file.views[ job.view ] );
@@ -296,8 +303,7 @@ export async function startWood( address: string ): Promise<void> {
 		const middleAt = ( i: number ): Vec => follow ? pictures[ i ].round ?? middleFor( pictures[ i ] ) : held!.middle;
 		if ( follow ) light.stand( middleAt( begin ) );
 		place.weather.set( weather, middleAt( begin ) );
-		await lend( effects );
-		const over = overlays( things, adrift, effects, pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ larger ? 1 : frames, 0, 0, 0 ] ) );
+		const over = overlays( things, adrift, await lend( effects ), pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ larger ? 1 : frames, 0, 0, 0 ] ) );
 		const clock = timed ? new Clock( device ) : null, script: Record<string, number> = {}, gpu: Record<string, number> = {}, passes: Record<string, number> = {}, shared = 1 / ( last - first + 1 ), counted = ( all: Record<string, number>, name: string, much: number ) => ( all[ name ] = ( all[ name ] ?? 0 ) + much * shared );
 		errors.length = 0;
 		place.paint( state );

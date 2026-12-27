@@ -71,7 +71,7 @@ const ANCHORS = new Set( ANCHOR_NAMES );
 const VIEWS_EVALS = new Set( Object.values( VIEWS ).map( ( v ) => v.eval ).filter( Boolean ) );
 
 /** Whether the next scene jump undoes what the view's eval did, so its page can serve another view:
- * no eval, exactly a table view's (tools/island/verify-scene-jump.mjs checks those views reached
+ * no eval, exactly a table view's (tools/render/scenes.mjs `--verify` checks scenes reached
  * from each other), or one that only places the camera (camera-eval.mjs). Any other js may change
  * what no jump resets (the GUI's settings, Tune, debug flags, a uniform): capture-set ends that
  * view's page after it. */

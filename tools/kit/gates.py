@@ -39,8 +39,8 @@ The policy (JSON):
   informational  every matching verdict is counted apart and never fails a gate (its note says
               why). A verdict matched by several rules takes the last rule's note.
 
---normal: verdicts of special-weather entries (tools/island/parity/views.mjs's group `special`, and
-the clips whose view is in it, tools/island/parity/clips.mjs) are counted in their own column and
+--normal: verdicts of special-weather entries (the views table's group `special`, and
+the clips whose view is in it, the clips table) are counted in their own column and
 fail no gate: normal weather is accepted first. Both lists are read from those modules through node.
 
 Output: stdout and --md, a table per gate (PASS, FAIL, informational, special weather) and per

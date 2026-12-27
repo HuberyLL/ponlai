@@ -35,7 +35,7 @@ For the agent skills, install Ponlai's Claude Code plugin (see
 | `src/main.ts` | Applies the page settings, then loads the scene (the render pipeline reads the settings when its modules load) |
 | `src/scene.ts` | The scene: a rock, the ground and the water, passed to `startScene` |
 | `src/render/` | The render pipeline |
-| `src/looks/ponlai/` | Ponlai's look: the lighting, fog and post-processing settings the island uses |
+| `src/looks/ponlai/` | Ponlai's look: the lighting, fog and post-processing settings Ponlai's own scenes use |
 | `public/` | Cloud noise textures, the star catalogue, the Milky Way and the moon (see Assets in [Credits](https://github.com/HuberyLL/ponlai/blob/main/CREDITS.md)) |
 | `tools/kit/` | The tools (see [their README](https://github.com/HuberyLL/ponlai/blob/main/tools/kit/README.md)) |
 | `tools/project.mjs` | The tools' settings for this project |
@@ -54,7 +54,7 @@ fuller examples. To load the assets from another URL, pass `assetBase` to `start
 `LOOK` at the top of `src/scene.ts` picks one of two starting looks:
 
 - `PONLAI_LOOK` (recommended, the default): Ponlai's own exposure, fog, ambient light, bloom and
-  colour grading for each weather and time of day, as used on the island.
+  colour grading for each weather and time of day.
 - `NEUTRAL_LOOK`: all gains at 1, with no fog, bloom or colour grading. A clean slate for your own
   look, with the skill for fitting it to your reference images.
 

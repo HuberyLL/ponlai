@@ -33,7 +33,7 @@ import { requireDevServer } from '../kit/dev-server.mjs';
 import { installWaitFrames } from '../kit/page-eval.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { reviewUrl } from '../kit/page-query.mjs';
+import { pageUrl } from '../kit/page-query.mjs';
 
 const errors = [];
 await requireDevServer( process.argv[ 2 ] || 'http://127.0.0.1:5190', 'verify-refracted-sun' );
@@ -48,7 +48,7 @@ try {
 	await installWaitFrames( page );
 	page.on( 'pageerror', e => errors.push( e.message ) );
 	page.on( 'console', m => { if ( m.type() === 'error' ) errors.push( m.text() ); } );
-	await page.goto( reviewUrl( `${ process.argv[ 2 ] || 'http://127.0.0.1:5190' }/?paused&t=12&dpr=1` ) );
+	await page.goto( pageUrl( `${ process.argv[ 2 ] || 'http://127.0.0.1:5190' }/?paused&t=12&dpr=1` ) );
 	await page.waitForFunction( () => window.__PONLAI__ && window.__THREE_GAME_DIAGNOSTICS__?.frame > 80, null, { timeout: 90000 } );
 	const result = await page.evaluate( async () => {
 

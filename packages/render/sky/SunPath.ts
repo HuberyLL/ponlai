@@ -2,7 +2,7 @@
 //
 // An equinox day's path, tilted NOON_ELEVATION degrees from the horizon (DayCycle.ts, which turns
 // it into directions, says why that tilt). It imports nothing, so what simulates by the sun without
-// drawing (tools/island/verify-sea-life.mjs, the crabs' day) reads the sun the page shows and loads
+// drawing reads the sun the page shows and loads
 // neither the day cycle nor its tunables.
 
 const TAU = 2 * Math.PI;

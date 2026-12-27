@@ -2,7 +2,7 @@
 // holds or through the ground, a foot that stands in the air or slides, a hand bent as no hand bends, a sudden start the
 // captured person did not make, a twitch he did not have. No browser.
 //
-// The islanders' own figures (figures.mjs), a grown man, a grown woman and a boy (FIGURES), play what the preview plays
+// The figures (figures.mjs), a grown man, a grown woman and a boy (FIGURES), play what the preview plays
 // (app/motions/MotionPlay.ts): each way of moving of the libraries, and each thing of the general set (app/motions/things.ts)
 // taken up, carried off and put down; and each capture of what two do together, by it and another of them
 // (app/motions/TogetherPlay.ts). The captured people went through nothing, so what a figure goes through came of giving
@@ -46,7 +46,7 @@
 // brought to where the act has them. Each must break the rule it is for.
 //
 // Run it with `--all --table` after a change to packages/motion/, to a figure's proportions or to the motion libraries
-// (tools/motion/README.md). A play is looked at in the preview, or frame by frame with tools/island/motion-sheet.mjs, at the
+// (tools/motion/README.md). A play is looked at in the preview, or frame by frame with tools/motion/motion-sheet.mjs, at the
 // second it names.
 //
 // Usage:

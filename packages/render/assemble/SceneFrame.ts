@@ -90,7 +90,7 @@ export interface SceneFrameContent {
 	dayStep?( rawDt: number ): number;
 	/** the hour the sky shows, when something other than the day clock sets it */
 	hour?: () => number;
-	/** after the day clock: the camera, the GUI's mirrors */
+	/** after the day clock: the camera */
 	afterDay?( time: number, dt: number, rawDt: number ): void;
 	/** the local lights' share of the night (0 by default) */
 	localLights?(): number;

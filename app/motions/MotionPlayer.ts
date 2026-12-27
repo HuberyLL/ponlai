@@ -1,9 +1,9 @@
-// Draws what the motion preview's islander does at a time (MotionPlay.ts), and what it holds.
+// Draws what the motion preview's figure does at a time (MotionPlay.ts), and what it holds.
 //
 // A seek back starts the play over; a time past the end wraps round.
 import * as THREE from 'three/webgpu';
 import { Performer, type MotionChoice, type Load } from '../../packages/motion/index.ts';
-import type { Villager } from '../../packages/island/index.ts';
+import type { FigureBody } from '../../packages/figure/index.ts';
 import { TogetherPlay, actsOf } from './TogetherPlay.ts';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
 import type { ThingName } from './things.ts';
@@ -87,7 +87,7 @@ class Two {
 export class MotionPlayer {
 
 	readonly root: THREE.Group;
-	readonly figure: Villager;
+	readonly figure: FigureBody;
 	/** what is to be shown (MotionPlay.ts `Showing`) */
 	walkSpeed = SHOWN.walkSpeed;
 	stays = SHOWN.stays;
@@ -96,12 +96,12 @@ export class MotionPlayer {
 	private readonly further: MotionChoice;
 	private readonly who: Pick<Showing, 'sex' | 'years'>;
 	private play: MotionPlay | Two;
-	private readonly partner: { root: THREE.Group; figure: Villager; further: MotionChoice };
+	private readonly partner: { root: THREE.Group; figure: FigureBody; further: MotionChoice };
 	private readonly thing = new THREE.Group();
 	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
 
 	/** `partner`: who does with it what two do together, and what that one moves by. */
-	constructor( root: THREE.Group, figure: Villager, further: MotionChoice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: Villager; further: MotionChoice } ) {
+	constructor( root: THREE.Group, figure: FigureBody, further: MotionChoice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: FigureBody; further: MotionChoice } ) {
 
 		this.root = root;
 		this.figure = figure;
@@ -235,7 +235,7 @@ export class MotionPlayer {
 
 }
 
-function pose( root: THREE.Group, { rig }: Villager, shown: Performer[ 'shown' ] ): void {
+function pose( root: THREE.Group, { rig }: FigureBody, shown: Performer[ 'shown' ] ): void {
 
 	rig.pose( shown );
 	root.position.set( shown.place.x, shown.height, shown.place.z );

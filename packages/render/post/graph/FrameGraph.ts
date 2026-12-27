@@ -52,8 +52,8 @@ import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 // browser compiles one after another: half a minute without a shader cache.) The warm-up
 // compiles each pass under its own binding (target, MRT, depth flags), the passes three's nodes
 // render inside a pass (a bloom chain), and the objects and kernels owners register as run only at
-// times (`latent( pass, objects, kernels )`: the rain, the bolts, the storm's spray and foam, the game's
-// props and islanders). A new
+// times (`latent( pass, objects, kernels )`: the rain, the bolts, the storm's spray and foam, what is
+// added while a scene runs). A new
 // pass, or a draw that first shows later, joins it the same way; `tools/render/verify-first-use.mjs`
 // counts the pipelines any step still creates. A miss is not harmless: a material built twice under
 // two keys can be emitted with the first build's uniform names in a layout function (r187), an

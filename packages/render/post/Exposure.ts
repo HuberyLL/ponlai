@@ -45,7 +45,7 @@ type V4 = THREE.Node<'vec4'>;
 //   - The blend: the sky's own exposure e_S = κ - m_S and the scene's blend in stops by the sky's
 //     share, e = ( 1 - β ) e_C + β e_S (e_G in place of e_C under the frame meter), so a view
 //     follows the sky's light through the day.
-//   - The bound: EV_t = clamp( e, e_S - 4, e_S + 5 ) plus the GUI's offset (stops), both bounds
+//   - The bound: EV_t = clamp( e, e_S - 4, e_S + 5 ) plus the offset (stops), both bounds
 //     offset too (EXPOSURE_UNDER, EXPOSURE_OVER): a window about the sky's exposure that the
 //     adaptation holds EV in. It bounds the frame meter, which a frame of glare or of black could
 //     otherwise carry past what the sky allows; the incident meter's e lies inside it at every hour
@@ -94,7 +94,7 @@ export const SOFT_MIN = 0.25;
 
 /** The target: ( EV_t, its lower bound, its upper bound ), stops, from the trimmed means `meter`
  * ( m_M ) and `high` ( m_H ), whether each histogram had a reading (`hasMeter`, `hasHigh`: 0 or
- * 1), the sky's log2 luminance `sky` ( m_S ), the keys, the GUI's `offset` (stops), the white
+ * 1), the sky's log2 luminance `sky` ( m_S ), the keys, the `offset` (stops), the white
  * card's log2 metering illuminance `card` and `incident` (1: the scene's branch reads the card). */
 export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, highlight, skyShare, offset, card, incident ]: F[] ) => {
 

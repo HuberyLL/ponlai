@@ -1,7 +1,7 @@
 // Captures a set of paused views in a few warm pages, and checks it against a stored reference.
 //
 // It answers whether a change moved the paused frame of a fixed set of views: the parity views of
-// tools/island/parity/views.mjs, or ad-hoc views given on the command line. Most views are reached
+// tools/render/views.mjs, or ad-hoc views given on the command line. Most views are reached
 // in place by the exact scene jump, so a set costs a fraction of a page load per view. For one
 // view, use tools/kit/capture.mjs; to try values on a page kept open, tools/kit/look.mjs; for
 // frames in motion, tools/kit/parity/capture-clip.mjs. How to judge a set (byte-exact or within a

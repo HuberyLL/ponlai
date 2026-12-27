@@ -38,7 +38,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // without the cosine, I W / ( d^2 + SOFT ), and the model returns what the surface reflects (on its
 // albedo) and its metering illuminance. The sum takes the occlusion the model's ambient diffuse
 // takes (lighting/AmbientGrade.ts `diffuseOcclusion`: the material's, times the screen's where it
-// receives it; an islander's own), so a pool shows the contact shadow in cracks, at blade roots and
+// receives it; a figure's own), so a pool shows the contact shadow in cracks, at blade roots and
 // culm feet; the vegetation's occlusion from root to tip (VegetationLighting `scale`) dims only the
 // ambient terms, not these lights. Each source's light is first taken by what reaches the point
 // along its path, the model's `LocalPath` (SurfaceLighting.ts `localPath`), from its distance and
@@ -90,12 +90,11 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //
 // The result is a function of the view and the source table alone, with no history: a scene jump
 // clears nothing. `gain` is the art gain on top of every source's own intensity; `flags.localLights
-// = false` (or 0, at load or at run time) turns them off; `flags=lightTest:N` (at load) adds N
-// white test sources over the meadow (`testSources`), for cost tests only; debug builds read the
+// = false` (or 0, at load or at run time) turns them off; debug builds read the
 // state as `__PONLAI__.localLights.info()`.
 //
-// The registry. The sources come from kinds of light (`LocalLightKind`: the yunpeng's clumps, the
-// moon jellies, the test sources) registered on the render pipeline's `LocalLights` (`add`), read
+// The registry. The sources come from kinds of light (`LocalLightKind`: a plant's
+// glow, a lamp) registered on the render pipeline's `LocalLights` (`add`), read
 // in the order registered and never by name. The registry is an object of the render pipeline's;
 // the buffers, the uniforms and the kernel above stay the module's, since every lit material's
 // shader names them: one light table per page.
@@ -356,7 +355,7 @@ export class LocalLights {
 
 	readonly kinds: LocalLightKind[] = [];
 	sources: LocalSource[] = [];
-	/** the art gain (the look's at first), the GUI's */
+	/** the art gain (the look's at first) */
 	gain: number;
 	enabled = true;
 	/** the sources' share of their light now (0 by day) */
@@ -391,7 +390,7 @@ export class LocalLights {
 
 	}
 	/** What the sources' intensity is multiplied by now: their share of their light times the gain,
-	 * 0 while the lights are off (the GUI, `flags=localLights:false`). The ambient light's baked
+	 * 0 while the lights are off (a panel, `flags=localLights:false`). The ambient light's baked
 	 * bounce of the lamps takes it too (AmbientVolume.ts `lampScale`). */
 	get scale(): number {
 
@@ -551,36 +550,6 @@ onSceneDispose( 'local lights', () => {
 	written = [ 0 ];
 
 } );
-
-/** `flags=lightTest:N`: N white sources over the meadow for cost tests, at the cells of a 4 m
- * world grid with the lowest hashes among those whose point and its four neighbours 3 m off lie on
- * the land (`inside`), each at a hashed point of its cell, `lift` over the ground (`height`), with
- * the range and the mean luminance of `like` (stand-in yunpeng clumps' sources, Yunpeng.ts
- * `sampleLights`; a range of 6.5 m and an intensity of 1 without them). Loaded once. */
-export function testSources( n: number, bounds: { x0: number; z0: number; x1: number; z1: number }, inside: ( x: number, z: number ) => boolean, height: ( x: number, z: number ) => number, like: readonly LocalSource[], lift = 0.8 ): LocalSource[] {
-
-	const CELL = 4, MARGIN = 3;
-	const hash = ( i: number, j: number, salt: number ) => {
-
-		let h = Math.imul( i, 0x27d4eb2d ) ^ Math.imul( j, 0x165667b1 ) ^ Math.imul( salt, 0x9e3779b9 );
-		h = Math.imul( h ^ ( h >>> 15 ), 0x85ebca6b );
-		h = Math.imul( h ^ ( h >>> 13 ), 0xc2b2ae35 );
-		return ( ( h ^ ( h >>> 16 ) ) >>> 0 ) / 4294967296;
-
-	};
-	const cells: { h: number; x: number; z: number }[] = [];
-	for ( let j = Math.floor( bounds.z0 / CELL ); j * CELL < bounds.z1; j ++ ) for ( let i = Math.floor( bounds.x0 / CELL ); i * CELL < bounds.x1; i ++ ) {
-
-		const x = ( i + hash( i, j, 1 ) ) * CELL, z = ( j + hash( i, j, 2 ) ) * CELL;
-		if ( inside( x, z ) && inside( x + MARGIN, z ) && inside( x - MARGIN, z ) && inside( x, z + MARGIN ) && inside( x, z - MARGIN ) ) cells.push( { h: hash( i, j, 0 ), x, z } );
-
-	}
-	cells.sort( ( a, b ) => a.h - b.h || a.x - b.x || a.z - b.z );
-	const lum = like.length ? like.reduce( ( t, s ) => t + 0.2126 * s.intensity.x + 0.7152 * s.intensity.y + 0.0722 * s.intensity.z, 0 ) / like.length : 1;
-	const range = like.length ? like[ 0 ].range : 6.5;
-	return cells.slice( 0, n ).map( ( c ) => ( { position: new THREE.Vector3( c.x, height( c.x, c.z ) + lift, c.z ), intensity: new THREE.Vector3( lum, lum, lum ), range } ) );
-
-}
 
 /** The clusters' compute pass, declared ahead of every scene pass (the light table and the
  * clusters are storage buffers, which the graph does not track as resources: the pass is ordered

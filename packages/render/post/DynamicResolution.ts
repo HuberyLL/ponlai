@@ -110,7 +110,7 @@ import { gpuAdapterInfo } from '../three/Backend.ts';
 // tier's upscale per axis (high's 1.5, the upscalers' quality ratio: scale 4/3 on the standard's 4K
 // output, 1920x1080 CSS at 2x; ultra's 1, native). A load starts there, and the page renders there
 // whenever the scene is paused, so paused frames and captures render at the baseline whatever scale
-// the running page had reached (pinned, `?dpr` or the GUI's full resolution, at that ratio
+// the running page had reached (pinned, `?dpr` or a panel's full resolution, at that ratio
 // instead). The baseline is the maximum: the range runs from it down to three quarters of it per
 // axis (`floorShare`: scale 1, 1080p, on high at 4K output), in steps of 0.05. A change only
 // resizes the frame graph's targets: no pipeline is built and no frame is dropped, so anything
@@ -263,7 +263,7 @@ export class DynamicResolution {
 	enabled = true;
 	/** true until its first decision (the page keeps its loading screen up). */
 	settling = true;
-	/** The last frames' GPU busy times (ms), whatever their scale (shown in the GUI). */
+	/** The last frames' GPU busy times (ms), whatever their scale (shown as a diagnostic). */
 	readonly observed: number[] = [];
 	/** Frames left out: their GPU times arrived before their completion was read. */
 	unpaired = 0;

@@ -23,7 +23,7 @@ import { onSceneDispose, onSceneStart } from '../SceneDispose.ts';
 //   `cloudy<i>`; `keyed()` reads them through getters, so a set value is read on the next frame. A
 //   key's value written as a getter (`get highlight() { return KEYS.day[ 0 ].values.highlight; }`)
 //   shares another key's value: it registers no tunable of its own and follows the other's.
-//   `tuneObject` turns properties of an object the code already reads (a settings object the GUI
+//   `tuneObject` turns properties of an object the code already reads (a settings object a panel
 //   edits too) into accessors of the registry.
 // - Options: `min` / `max`, the range a script may move the value in (a hint: nothing is clamped
 //   here, the script may give its own); `scale` 'linear' (the default) or 'log' (a script moves the

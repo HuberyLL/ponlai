@@ -1,7 +1,5 @@
 # `check`: what a merge passes (tools/check.mjs --full), from a clean machine.
-# `slow`: what takes minutes (tools/check.mjs --slow: a few whole worlds built and played), spread over
-# several machines. Nothing waits for it; a failure is fixed first thing next. Before a public version
-# it runs by hand on every world (--release): gh workflow run check -f worlds=all
+# Nothing waits for it; a failure is fixed first thing next.
 # The checks that render run on a machine with WebGPU (AGENTS.md, Checks that render).
 name: check
 
@@ -11,12 +9,6 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
-    inputs:
-      worlds:
-        description: The worlds the slow checks build
-        type: choice
-        options: [ few, all ]
-        default: few
 
 permissions:
   contents: read
@@ -41,34 +33,7 @@ jobs:
         with:
           tool: lychee
       - run: npm ci
-      # it pulls the assets from the release assets.lock.json names, through gh
+      # it pulls the assets from the release assets.lock.json names, through gh, where that is published
       - run: npm run check -- --full
         env:
           GH_TOKEN: ${{ github.token }}
-
-  slow:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [ 1, 2, 3 ]
-    # a run in progress ends, then only the newest push waiting runs
-    concurrency:
-      group: slow-${{ inputs.worlds || 'few' }}-${{ matrix.shard }}-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      # a world check whose sources passed before is skipped by its record (tools/island/verify-cache.mjs)
-      - uses: actions/cache@v5
-        with:
-          path: artifacts/verify-cache
-          key: slow-${{ inputs.worlds || 'few' }}-${{ matrix.shard }}-${{ github.sha }}
-          restore-keys: slow-${{ inputs.worlds || 'few' }}-${{ matrix.shard }}-
-      - run: npm ci
-      - run: npm run check -- --${{ inputs.worlds == 'all' && 'release' || 'slow' }} --shard ${{ matrix.shard }}/3

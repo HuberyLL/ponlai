@@ -69,7 +69,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { requireDevServer } from '../kit/dev-server.mjs';
-import { reviewUrl } from '../kit/page-query.mjs';
+import { pageUrl } from '../kit/page-query.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const base = ( process.argv[ 2 ] || 'http://127.0.0.1:5190' ).replace( /\/$/, '' );
@@ -114,7 +114,7 @@ try {
 		const appErrors = [];
 		app.on( 'pageerror', ( e ) => appErrors.push( `pageerror: ${ e.message }` ) );
 		app.on( 'console', ( m ) => { if ( m.type() === 'error' ) appErrors.push( m.text() ); } );
-		await app.goto( reviewUrl( `${ base }/?debug&quality=${ DEFAULT_QUALITY }${ query }` ) );
+		await app.goto( pageUrl( `${ base }/?debug&quality=${ DEFAULT_QUALITY }${ query }` ) );
 		await app.waitForFunction( () => window.__PONLAI__?.renderer?.info?.frame > 0 && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 600000, polling: 250 } );
 		const result = await app.evaluate( async () => {
 
@@ -544,11 +544,6 @@ async function probeReal() {
 	const SIZE = 64;
 	const cases = [];
 
-	// The vegetation is the meadow's near draw (Grass.ts): a plain mesh whose blades a compute pass
-	// generates for the view it draws in, drawn from indirect arguments (`grassCulled`). No
-	// vegetation kind casts into the sun's map today, so its copy is made to cast, see `stage`.
-	let vegetation = null;
-	s.scene.traverse( ( o ) => { if ( ! vegetation && o.isMesh && ! o.isInstancedMesh && o.userData.grassCulled === true && o.material?.userData?.vegetation === true && o.children.length > 0 ) vegetation = o; } );
 	const spray = s.stormSea?.spray?.mesh ?? null;
 
 	async function setup() {
@@ -629,36 +624,22 @@ async function probeReal() {
 
 	}
 
-	// a scene drawing a copy of `mesh` (its children too: the vegetation's depth copy) under a
-	// shadow-casting sun, over a ground that receives its shadow, and a camera on its first instance,
-	// or for the meadow on a turf anchor near the middle of its box
+	// a scene drawing a copy of `mesh` (its children too) under a shadow-casting sun, over a ground
+	// that receives its shadow, and a camera on its first instance
 	function stage( mesh ) {
 
 		const scene = new THREE.Scene();
 		const copy = mesh.clone();
-		// a clone leaves out the draw's handlers, which for the meadow generate its blades for the
-		// camera in the renderer that draws and set the indirect arguments; its depth copy's call
-		// the mesh's
+		// a clone leaves out the draw's handlers
 		const sources = [], copies = [];
 		mesh.traverse( ( o ) => sources.push( o ) );
 		copy.traverse( ( o ) => copies.push( o ) );
 		sources.forEach( ( o, i ) => {
 
 			copies[ i ].onBeforeRender = o.onBeforeRender;
-			// The meadow casts here only (the page's never does). Its draw is the first receiver's,
-			// so three renders the sun's map between its handler and its draw (`updateBefore`), and
-			// the map's draw of the meadow would end by clearing the indirect arguments the view's
-			// draw is about to read: only the view's draw clears them, and `run` after each render.
-			const after = o.onAfterRender;
-			copies[ i ].onAfterRender = o.userData.grassCulled ? function ( renderer, scene, camera, ...rest ) {
-
-				if ( camera.isPerspectiveCamera ) after.call( this, renderer, scene, camera, ...rest );
-
-			} : after;
+			copies[ i ].onAfterRender = o.onAfterRender;
 
 		} );
-		// so the shadow pass builds its nodes
-		if ( mesh.material?.userData?.vegetation === true ) copy.castShadow = true;
 		// the spray hides in calm weather
 		copy.traverse( ( o ) => {
 
@@ -740,8 +721,6 @@ async function probeReal() {
 			env.renderer.render( scene, camera );
 			env.renderer.setRenderTarget( null );
 			env.renderer.setMRT( null );
-			// other draws of the meadow's geometry draw every record: see `stage`
-			copy.traverse( ( o ) => { if ( o.userData.grassCulled ) o.geometry.indirect = null; } );
 			await env.renderer.backend.device.queue.onSubmittedWorkDone();
 			const result = { step, pipelinesAtDraw: env.pipelines.slice( p0 ).filter( ( label ) => label.includes( subject.name ) ).length, shadowPipelines: env.pipelines.slice( p0 ).filter( ( label ) => label.includes( 'ShadowMaterial' ) ).length };
 			if ( step !== 'shadow' ) {
@@ -783,16 +762,9 @@ async function probeReal() {
 
 	}
 
-	// The vegetation is built first by the sun's shadow pass (no MRT), or drawn in its pass first.
 	// The spray draws only in the overlay pass: its fragmentNode's output struct has that pass's
 	// three attachments, so it cannot draw into another layout.
 	const subjects = [];
-	if ( vegetation ) subjects.push( { name: 'probeVegetation', what: `vegetation (${ vegetation.name }, drawn indirectly)`, mesh: vegetation, layout: [ 'sceneColor', 'velocity' ], mrt: sceneMRT, velocityClass: MOTION_CLASS.vegetation,
-		// the camera stands in the meadow, whose blades cover about 40 % of the target: a draw with
-		// no blades generated for it leaves a few pixels at most
-		minPixels: SIZE * SIZE / 10,
-		orders: { 'shadow-first': [ 'shadow', 'pass' ], 'pass-first': [ 'pass-noShadow', 'shadow', 'pass' ] } } );
-	else cases.push( { name: 'vegetation', pass: false, detail: 'no meadow draw (a plain vegetation mesh drawn indirectly) with a depth copy in the scene' } );
 	if ( spray ) subjects.push( { name: 'probeSpray', what: 'spray (overlay MRT)', mesh: spray, layout: [ 'sceneColor', 'velocity', METER_LIGHT ], mrt: overlayMRT,
 		orders: { 'in its pass': [ 'pass' ] } } );
 	else cases.push( { name: 'spray', pass: false, detail: 'no spray mesh' } );

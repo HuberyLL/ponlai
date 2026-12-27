@@ -5,7 +5,7 @@
 //   y = clamp( ( a x^3 + b x^2 + c x ) / ( d x^3 + e x^2 + f x + 1 ), 0, 1 )
 // a smooth toe from black (its slope there c), mid grey where `mid` puts it and a long shoulder
 // into white at `white`. Its six coefficients are solved on the CPU from six constraints, at load
-// and when the GUI changes one:
+// and when a panel changes one:
 //   1. the slope at black is `toe` (c = s0);
 //   2. y( 0.18 ) = `mid`;
 //   3. the log-log slope at 0.18 is MID_SLOPE, 1: neutral local contrast at mid grey;

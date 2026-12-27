@@ -126,7 +126,7 @@ export interface PlantInstance {
 	scale: number; girth: number; limb: number;
 	/** its lean (rad) and the bow at its top (m): `stemAxis` */
 	lean: number; bow: number;
-	/** its wind's load: its main bend's load in fair's mean wind (Deform.ts mainBend's lambda_0) */
+	/** its wind's load: its main bend's load in fair's mean wind */
 	load: number;
 	/** its stem's width (m), which sets where it changes level */
 	width: number;
@@ -171,22 +171,6 @@ export function stemAxis( s: number, h: number, lean: number, bow: number ): { o
 
 }
 
-/** A prototype's point ( x, y, z ) hanging from share `s` of the stem (on its tube with `tube`)
- * placed at rest for `plant`, in the world: the vertex stage's `plantPlace` on the CPU. */
-export function plantPoint( plant: PlantInstance, x: number, y: number, z: number, s: number, tube: boolean, out = new THREE.Vector3() ): THREE.Vector3 {
-
-	const hang = s * plant.height;
-	// on the tube: across by the girth, along by the height; off it, about the point it hangs from
-	const qx = tube ? x * plant.girth : x * plant.limb;
-	const qy = tube ? y * plant.scale : hang + ( y - hang / plant.scale ) * plant.limb;
-	const qz = tube ? z * plant.girth : z * plant.limb;
-	const c = Math.cos( plant.yaw ), n = Math.sin( plant.yaw );
-	const axis = stemAxis( s, plant.height, plant.lean, plant.bow );
-	// the axis's lean and bow at s, less the upright axis's height there
-	return out.set( plant.x + qx * c - qz * n + c * axis.out, plant.y + qy + axis.up - hang, plant.z + qx * n + qz * c + n * axis.out );
-
-}
-
 /** (`PlantInstances.vertex`) Every node is of the vertex stage unless named a varying. */
 export interface PlantVertex {
 	/** a prototype point placed at rest in the world: by the vertex's own `plantPart` */
@@ -197,7 +181,7 @@ export interface PlantVertex {
 	normal( normal: V3 ): V3;
 	/** in the vertex stage and as a varying */
 	foot: V3; footVarying: V3;
-	/** its wind's load (Deform.ts mainBend's lambda_0) */
+	/** its wind's load */
 	load: F;
 	/** the kind's own values */
 	look: V4; lookVarying: V4;
@@ -216,7 +200,7 @@ export interface PlacedVertex {
 	/** the wind's `leafSway` (TreeSurfaces.ts CrownWind): x the prototype's
 	 * ( 1 - stiffness ) eta^2 */
 	sway: V4;
-	/** the plant's wind load (Deform.ts mainBend's `load`) */
+	/** the plant's wind load */
 	load: F;
 	/** the plant's foot, the wind's root; and as a varying, for the fragment's per-plant values */
 	root: V3; rootVarying: V3;

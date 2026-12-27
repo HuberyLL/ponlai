@@ -38,7 +38,7 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 //   skinned or instanced vertex of the previous frame (three's skinning and instancing write it
 //   whenever the context MRT has a `velocity`). A skinned mesh in the attached bind mode gets its
 //   previous vertex in its CURRENT space, so its object's motion would count twice: its material
-//   rebases it (CharacterMaterial.ts, the islanders);
+//   rebases it (packages/figure/CharacterMaterial.ts, the figures);
 // - a material whose positionNode animates (the wind's sway, the sea) assigns `positionPrevious`
 //   in its position stage and says so with `userData.previousPosition = true`;
 // - any other positionNode is taken as not moving: it gets the camera's and the object's motion

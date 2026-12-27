@@ -3,7 +3,7 @@ import {
 	Fn, abs, atan, clamp, float, floor, fract, int, ivec2, length, log2, max, min, neutralToneMapping, screenCoordinate,
 	sRGBTransferOETF, select, texture, textureLoad, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
-import { FrameGraph, type GraphDescription } from './FrameGraph.ts';
+import { FrameGraph } from './FrameGraph.ts';
 import type { ResourceDecl, ResourceHandle } from './GraphCompiler.ts';
 import { debugFlags } from '../../debug/DebugFlags.ts';
 import { settings, type SettingsQuery } from '../../Settings.ts';
@@ -36,9 +36,6 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 //   single    one channel (a red format, or the `.r` / `.g` / `.b` / `.a` output): grey, clamped
 //   history   a persistent or ping-pong colour (`.previous`: the ping-pong's previous texture): as
 //             colour, clamped
-//   vector    the displacement field (vegetation/Displacement.ts), its `.previous` too: its
-//             world direction (x, z) as a hue, its size as the brightness (full at 10, about a
-//             full push of the islanders' legs)
 // Every texel is loaded, not filtered, at the resource's own size stretched over the canvas. The
 // legacy attachment ops (`fgOps=legacy`) discard the scene target's samples in the rain pass
 // whatever reads them, so a view of `sceneDepth` while it rains needs the derived ops.
@@ -61,7 +58,7 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 //                   moved by the camera alone: for static geometry)
 // (The resolve's own decisions show in FSR 3's debug view, `?fsrDebug`: fsr3/Fsr3Upscaler.ts.)
 
-export type DebugViewKind = 'hdr' | 'display' | 'linear' | 'depth' | 'viewZ' | 'velocity' | 'vector' | 'single' | 'history' | 'colour';
+export type DebugViewKind = 'hdr' | 'display' | 'linear' | 'depth' | 'viewZ' | 'velocity' | 'single' | 'history' | 'colour';
 
 export interface DebugViewRequest { resource: string; output: string | null }
 
@@ -87,8 +84,6 @@ const CHANNELS = [ 'r', 'g', 'b', 'a' ];
 const NEAR = 0.5, FAR = 2000;
 // velocity at full brightness, in render pixels
 const VELOCITY_FULL = 16;
-// the displacement field's size at full brightness
-const VECTOR_FULL = 10;
 
 export function debugViewFromURL( params: SettingsQuery = settings ): string | null {
 
@@ -114,7 +109,6 @@ function kindOf( r: ResourceDecl, output: string | null ): DebugViewKind {
 	if ( output && CHANNELS.includes( output ) ) return viewZ ? 'viewZ' : 'single';
 	if ( r.kind === 'depth' ) return 'depth';
 	if ( /velocity/i.test( r.name ) ) return 'velocity';
-	if ( r.name === 'displacement' ) return 'vector';
 	if ( DISPLAY_REFERRED.has( r.name ) ) return r.name === 'display' && r.desc.type === THREE.HalfFloatType ? 'linear' : 'display';
 	if ( viewZ ) return 'viewZ';
 	if ( r.desc.format === THREE.RedFormat ) return 'single';
@@ -130,26 +124,6 @@ const CLASS_COLOURS: Record<string, [ number, number, number ]> = {
 	opaque: [ 0.5, 0.5, 0.5 ], vegetation: [ 0.2, 0.75, 0.2 ], water: [ 0.15, 0.35, 0.9 ], clearWater: [ 0.1, 0.85, 0.85 ],
 	character: [ 0.95, 0.55, 0.15 ], sky: [ 0.65, 0.8, 1 ],
 };
-
-/**
- * Every resource but the canvas, plus the channels worth a look of their own (a two-channel
- * resource's second channel, an HDR colour's alpha).
- */
-export function debugViewChoices( d: GraphDescription ): string[] {
-
-	const choices: string[] = d.resources.some( ( r ) => r.name === 'velocity' ) ? [ ...MOTION_VIEWS ] : [];
-	for ( const r of d.resources ) {
-
-		if ( r.canvas ) continue;
-		choices.push( r.name );
-		if ( r.kind !== 'color' || DISPLAY_REFERRED.has( r.name ) ) continue;
-		if ( r.format === 'RG' ) choices.push( `${ r.name }.g` );
-		else if ( r.format === 'RGBA' && ( r.type === 'HalfFloat' || r.type === 'Float' ) ) choices.push( `${ r.name }.a` );
-
-	}
-	return choices;
-
-}
 
 /** Appends the debug view of `value` (`<resource>[.<output>]`) to the next graph compiled. */
 export function installDebugView( value: string, options: DebugViewOptions ): void {
@@ -247,7 +221,6 @@ function declareDebugView( graph: FrameGraph<unknown>, value: string, options: D
 				return wheel( px ).mul( min( length( px ).div( VELOCITY_FULL ), 1 ) );
 
 			}
-			case 'vector': return wheel( t.xy ).mul( min( length( t.xy ).div( VECTOR_FULL ), 1 ) );
 			default: return clamp( t.rgb, 0, 1 );
 
 		}

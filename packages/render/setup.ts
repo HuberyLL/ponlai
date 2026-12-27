@@ -5,14 +5,11 @@
 // Every file it loads imports relative paths only, and it loads in plain node, where the headless
 // game reads the settings through it (tools/repo/verify-entry-points.mjs). A name is in one entry
 // point only: these are not in render/index.ts.
-export { ACTIVE_QUALITY, DEFAULT_QUALITY, QUALITY, QUALITY_TIERS, isQualityTier, loadTier, profileOf } from './Quality.ts';
-export type { QualityTier, QualityTable } from './Quality.ts';
-export { GRAPHICS_VERSION, RENDER_GRAPHICS, createGraphics, levels, option, profileAt } from './GraphicsOptions.ts';
-export type { GraphicsOption, GraphicsRecord, QualityLayer } from './GraphicsOptions.ts';
-export { installSettings, mergeSettings, numberSetting, parseSettings, RENDER_SETTINGS, settingProblems, settingsFor } from './Settings.ts';
-export type { SettingName, SettingsQuery, SettingsTable } from './Settings.ts';
-export type { AmbientLook, AmbientRowLook, BloomKey, DayLook, DesaturationKey, DisplayLook, ExposureKey, ExposureLook, FullKey, HazeLook, LandSkyRow, LocalLightsLook, Look, MeadowCanopyLook, OcclusionLook, Rgb, SeaLook, SharingKey, SkyLook, WindLook } from './look/Look.ts';
+export { DEFAULT_QUALITY, isQualityTier } from './Quality.ts';
+export type { QualityTier } from './Quality.ts';
+export { RENDER_GRAPHICS, createGraphics } from './GraphicsOptions.ts';
+export { installSettings, mergeSettings, parseSettings, RENDER_SETTINGS, settingProblems, settingsFor } from './Settings.ts';
+export type { SettingsQuery, SettingsTable } from './Settings.ts';
+export type { AmbientLook, AmbientRowLook, BloomKey, DayLook, DesaturationKey, DisplayLook, ExposureKey, ExposureLook, FullKey, HazeLook, LandSkyRow, LocalLightsLook, Look, OcclusionLook, Rgb, SeaLook, SharingKey, SkyLook, WindLook } from './look/Look.ts';
 export { NEUTRAL_LOOK } from './look/NeutralLook.ts';
 export { PREVAILING_HEADING } from './sky/Weather.ts';
-export { renderPixelRatio } from './post/RenderScale.ts';
-export type { LoadPart, LoadStage } from './assemble/SceneHost.ts';

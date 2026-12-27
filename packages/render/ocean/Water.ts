@@ -966,7 +966,7 @@ export class Water {
 			// lands, at the level of the lobe. One texel's distance in place of them, which hits a
 			// culm or the gap beside it, moved the reflection of whole columns at a time: straight
 			// bars over the waves. The distance is exact for an upright face (the cliffs', the culms'
-			// and the islanders' by the water); a surface of another slope is read a little off.
+			// and the figures' by the water); a surface of another slope is read a little off.
 			// Where the mirror drew nothing near the segment, the ray is followed far out.
 			// The colour and the coverage are both the landing point's, at one level: the lobe's width
 			// there, seen from the mirror camera. A coverage read finer than the colour flickers from

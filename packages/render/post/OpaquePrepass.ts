@@ -25,7 +25,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   that left, and gives every copy its mesh's geometry, transform and visibility, ancestors
 //   included.
 // - Left out: what has its own prepass (the vegetation's coverage meshes, `userData.vegetation`),
-//   skinned meshes (the islanders: their skinning would have to repeat bit for bit), instanced
+//   skinned meshes (people: their skinning would have to repeat bit for bit), instanced
 //   meshes (none outside the vegetation; a copy would have to follow its instances and bounds),
 //   what writes no depth or blends, what lies off the view's layer, and what a material leaves out
 //   itself (`userData.prepassUnread`: a person's hair, whose strands are finer than these pixels).

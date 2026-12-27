@@ -71,7 +71,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // draws the box cannot tell (`leaveOut`: the island's deeper swimmers and its sea floor's life). The
 // plants are left out because the waves break their reflection up: from the island's views a mirror
 // with them differs in about one pixel in a thousand, in specks along the coast, and it cost a
-// twentieth of the frame's GPU time. An islander's skinned mesh is copied bound to its skeleton. The
+// twentieth of the frame's GPU time. A person's skinned mesh is copied bound to its skeleton. The
 // copies are made as their meshes appear, follow their transforms, geometry and visibility, and are
 // disposed a few renders after their meshes leave, as the opaque prepass's are
 // (post/OpaquePrepass.ts).

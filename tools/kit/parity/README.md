@@ -11,7 +11,7 @@ holds the facts that span the parity tools. The method of verifying a change wit
 
 The tools:
 
-- `tools/island/parity/views.mjs` and `tools/island/parity/clips.mjs`: the views, their crop
+- `tools/render/views.mjs` (the configuration's `tables`): the views, their crop
   anchors and the clips.
 - `tools/kit/parity/capture-set.mjs`: captures a set of views; `tools/kit/diff-set.py` compares two
   sets.
@@ -21,7 +21,7 @@ The tools:
 - `tools/kit/parity/baseline.mjs`, `tools/kit/parity/carry.mjs`, `tools/kit/gates.py` and
   `tools/kit/table.py`: the anti-aliasing gates' runs against the ground truth, its carry-over, the
   verdicts and the tables.
-- `tools/island/verify-scene-jump.mjs`: the views reached by scene jumps in one page, against fresh
+- `tools/render/scenes.mjs --verify`: the views reached by scene jumps in one page, against fresh
   loads.
 
 ## How two sets are compared

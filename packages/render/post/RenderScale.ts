@@ -23,7 +23,7 @@ import type { RenderScaleRule } from '../Quality.ts';
 //   performance, 3 ultra performance) and its dynamic resolution off pins the render at the
 //   baseline (`pinned`);
 // - a tier with a fixed budget of rendered pixels (none today: every tier is dynamic, with its own
-//   baseline and floor, Quality.ts); `?dpr` and the GUI's full resolution lift it.
+//   baseline and floor, Quality.ts); `?dpr` and a panel's full resolution lift it.
 // The upscale is the temporal resolve's, or FSR 1's under aa=off, and the dither is added after it.
 // At the display's ratio nothing is upscaled. The tiers never save through the anti-aliasing: every
 // one draws the same mode (Quality.ts).
@@ -33,7 +33,7 @@ import type { RenderScaleRule } from '../Quality.ts';
 export const OUTPUT_PIXEL_RATIO_CAP = 2;
 
 /** The scene's nominal render pixel ratio for a `width` x `height` CSS-pixel view: the tier's
- * budget, or a dynamic tier's baseline. `full` (an explicit `?dpr` or the GUI's full-resolution
+ * budget, or a dynamic tier's baseline. `full` (an explicit `?dpr` or a panel's full-resolution
  * control) lifts the budget and pins the ratio at the display's (or `?dpr`'s). */
 export function renderPixelRatio( width: number, height: number, rule: RenderScaleRule, full: boolean, cap: number ): number {
 

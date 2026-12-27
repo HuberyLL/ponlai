@@ -41,7 +41,7 @@ Check a fingerprint against these first.
 
 - `--verify` tells a page that is not reproducible by itself apart from fresh loads that differ. It
   captures each view on one page, on a second page in reverse order, and on a fresh page.
-- The island page: `tools/kit/parity/capture-set.mjs` with `--repeat` (two pages, an A/A pair) or
+- A list of views: `tools/kit/parity/capture-set.mjs` with `--repeat` (two pages, an A/A pair) or
   with `--check` against a stored reference (its header).
 - The readings beside each capture: the scenes' `readings.tsv` and each capture's `.json` file
   (the exposure, the lighting). A capture set's `.json` file holds `preExposure.ev`.
@@ -61,8 +61,6 @@ node tools/kit/job.mjs start --wait -- node tools/kit/gpu-lock.mjs run --shared 
   --eval @skills/diagnosing-nondeterministic-frames/scripts/hash-targets.js > <out>/run-<i>.json
 ```
 
-- On the island page, take the same steps on `<url>` with the view's query in `--q`, without
-  `setView`.
 - Values that differ by nature: the frame pacer (`pacer.*`), timings (`*.ms`, `lastBakeMs`,
   `warmStats`), and the frame numbers that the settled signal keeps (`settled.frame`, `since`,
   `quietStart`).
@@ -85,5 +83,4 @@ node tools/kit/job.mjs start --wait -- node tools/kit/gpu-lock.mjs run --shared 
 - Run the loop of Reproduce, with N chosen as the skill says.
 - Then run the checks that the change touches
   ([verifying-rendering-changes](verifying-rendering-changes.md), Kinds): the test scenes with
-  `--verify --check`, the parity set with `--check`, `tools/island/verify-scene-jump.mjs`, and
-  `npm run check`.
+  `--verify --check`, the parity set with `--check`, and `npm run check`.

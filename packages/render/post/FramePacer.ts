@@ -23,7 +23,7 @@
 // its light frames, held to 60 Hz, finished right at the compositor's deadline and were shown one
 // and three refreshes apart in turn. The scene's clock steps by the frames' vblank times (rAF's
 // timestamp), not by when the tick starts (a few milliseconds into the frame, by a varying amount),
-// and the camera applies its input once per rendered frame (IslandCameraControls' `advance`).
+// and the camera applies its input once per rendered frame (packages/camera/).
 //
 // The rate (`mode`): 'auto' (the default wherever the tier has a target) holds the tier's divisor
 // and never steps on its own: a change of pace (60 -> 40 fps on a 120 Hz display) would be a
@@ -73,10 +73,6 @@ const CAP_TOLERANCE = 0.03;
 export const PAUSED_QUEUE = 2;
 
 export type FrameRateMode = 'auto' | 'fixed';
-
-/** The display's next frame (its time): the code's other wait on the page's frames, beside the
- * pacer's own, so `requestAnimationFrame` is called here alone (tools/repo/verify-layers.mjs). */
-export const nextFrame = (): Promise<number> => new Promise( ( resolve ) => requestAnimationFrame( resolve ) );
 
 export class FramePacer {
 

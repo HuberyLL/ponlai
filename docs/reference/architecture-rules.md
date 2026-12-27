@@ -3,25 +3,18 @@
 The rules that apply across the layers, in full. [ARCHITECTURE.md](../../ARCHITECTURE.md) states
 each rule in one sentence under the same number; this page gives the rule, why it holds, what
 enforces it and the mistake it came from. Where a module owns the detail, the rule links to the
-module's header comment instead of repeating it. Numbers are never reused: 20, 21 and 22 are not in
-use.
+module's header comment instead of repeating it. Numbers are never reused: 1, 2, 6, 8, 9, 20,
+21 and 22 are not in use.
 
 Contents:
 
-- [Rule 1: An action's condition holds every tick](#rule-1-an-actions-condition-holds-every-tick)
-- [Rule 2: What happened is told once, as events](#rule-2-what-happened-is-told-once-as-events)
 - [Rule 3: Outside input is checked once, at the
   entrance](#rule-3-outside-input-is-checked-once-at-the-entrance)
 - [Rule 4: Determinism and path independence](#rule-4-determinism-and-path-independence)
 - [Rule 5: Generic generation](#rule-5-generic-generation)
-- [Rule 6: The game stays headless](#rule-6-the-game-stays-headless)
 - [Rule 7: Content is registered definitions; the core names
   none](#rule-7-content-is-registered-definitions-the-core-names-none)
-- [Rule 8: Systems talk through events and the state they
-  own](#rule-8-systems-talk-through-events-and-the-state-they-own)
-- [Rule 9: Presentation by outcome and event category, with a
-  default](#rule-9-presentation-by-outcome-and-event-category-with-a-default)
-- [Rule 10: Four layers, one direction](#rule-10-four-layers-one-direction)
+- [Rule 10: Three layers, one direction](#rule-10-three-layers-one-direction)
 - [Rule 11: A package is imported through its entry
   points](#rule-11-a-package-is-imported-through-its-entry-points)
 - [Rule 12: One place assembles; each state has one
@@ -42,60 +35,27 @@ Contents:
 - [Rule 23: three.js internals are used in one
   place](#rule-23-threejs-internals-are-used-in-one-place)
 
-## Rule 1: An action's condition holds every tick
-
-Every timed action declares what it needs to continue: its place still exists, still offers the
-option, and the islander is still standing at it. The simulation checks that condition in one place
-before the action advances. When the condition fails, the action ends as interrupted, with the
-reason. A late answer from an agent passes the same entrance as a prompt one. The mechanism:
-[actions.ts](../../packages/game/sim/actions.ts), its header.
-
-**Why:** one check turns every way the world can change during an action into one outcome that the
-interface can show, while the rules keep changing.
-
-**Enforced by:** [verify-game.mjs](../../tools/game/verify-game.mjs) and review.
-
-**Came from:** a precondition checked only when an action began went stale as the world changed
-(the islander being followed died, a growth turned the coast inland), and such cases multiplied with
-every rule.
-
-## Rule 2: What happened is told once, as events
-
-The rule that makes a change emits it, at its tick; whatever shows or keeps the change listens.
-What can be derived (a time of day from a tick) has one function and is never stored beside its
-source. The event stream and its listeners: [events.ts](../../packages/game/sim/events.ts) and
-[Session.ts](../../packages/game/Session.ts), their headers.
-
-**Why:** reading the state to find what changed misses a change made twice between two reads and
-dates the change by the read, and two copies of one fact drift apart.
-
-**Enforced by:** review.
-
-**Came from:** none on record.
-
 ## Rule 3: Outside input is checked once, at the entrance
 
-Each tool an agent can call, and each player command, has a schema for its arguments, checked
-before any rule runs. The rules take their arguments as given. The entrance:
-[agent.ts](../../packages/game/sim/agent.ts) `act` and
-[schema.ts](../../packages/game/sim/schema.ts).
+Each tool an NPC's model can call has a schema for its arguments, checked before anything acts on
+them: [schema.ts](../../packages/npc/mind/schema.ts) and
+[Tool.ts](../../packages/npc/mind/Tool.ts). What the world is asked to do is then taken as given, and
+the world refuses with a reason what it cannot do now.
 
-**Why:** one check keeps the rules short and the refusals uniform.
+**Why:** one check keeps the rest short and the refusals uniform.
 
-**Enforced by:** [verify-game.mjs](../../tools/game/verify-game.mjs) and review.
+**Enforced by:** [verify-npc.mjs](../../tools/npc/verify-npc.mjs) and review.
 
 **Came from:** rules that each defended against bad data did it differently and missed cases: a
 count that was not a number fell back to 1, and a key named `__proto__` broke a copy.
 
 ## Rule 4: Determinism and path independence
 
-The simulation, the world, the weather, the wind and every state integrated over time
-(the wind's travel, the fog's time) are functions of the land, the seeds, the scene clock, the
-weather and the calls made. They never depend on the path taken, the thread count or the frame rate.
+The world, the weather, the wind and every state integrated over time (the wind's travel, the
+fog's time) are functions of the recipe, the seeds, the scene clock, the weather and the calls made. They never depend on the path taken, the thread count or the frame rate.
 After a scene jump (`establishScene` in
 [SceneJump.ts](../../packages/render/assemble/SceneJump.ts)), a page holds the scene that a fresh
-load of the same URL holds. How the world's chunks keep the rule for generation: the header of
-[Chunks.ts](../../packages/island/world/Chunks.ts).
+load of the same URL holds.
 
 Rendering may keep a history-dependent effect (a temporal resolve, exposure adaptation, lighting or
 fog accumulated over frames, vegetation that responds to what passes through it, a per-frame physics
@@ -128,8 +88,7 @@ it keeps the rule this way:
 - The same start and the same number of steps give the same state on every run: no wall clock, no
   thread count, no order taken from an unordered collection.
 - A paused page takes no step, so the test mode's frame stays reproducible.
-- It may run in full only near the camera's view and move what lies out of it by a cheaper rule (the
-  fish schools: a school out of sight is carried whole with its target). The camera is then one of
+- It may run in full only near the camera's view and move what lies out of it by a cheaper rule. The camera is then one of
   its inputs: with a still camera, a load and a scene jump both start every part as the camera sees
   it, so a jump's frame still equals a fresh load's with the same camera. Where an unseen part ends
   up depends on where the camera looked; headless, with no camera, every part runs in full.
@@ -140,161 +99,84 @@ what no viewer can check against the hour (where an animal is, how a body came t
 the clock or the weather defines (the sun, the tide, the wind's field, growth, a day's rhythm such
 as which animals are out) stays a function of them, read by the simulation as its input.
 
-**Why:** a save must play on as the original would have; a headless run must be reproducible byte
-for byte, so that a change to the rules shows as a difference in its output; and captures from
-before and after a change are comparable only when nothing else moved between them.
+**Why:** a save or a replay must play on as the original would have, and captures from before and
+after a change are comparable only when nothing else moved between them.
 
-**Enforced by:** [verify-world-chunks.mjs](../../tools/island/verify-world-chunks.mjs),
-[verify-scene-jump.mjs](../../tools/island/verify-scene-jump.mjs), the parity captures, and the
+**Enforced by:** [scenes.mjs](../../tools/render/scenes.mjs) `--verify`, the parity captures, and the
 code lint's `ponlai/scene-clock`, which refuses the wall clock in code that changes the scene.
 
-**Came from:** a cliff wall's exposure kept state across calls
-([Chunks.ts](../../packages/island/world/Chunks.ts)), and a history outlived a scene jump (rule 15).
+**Came from:** a cliff wall's exposure kept state across calls, and a history outlived a scene jump
+(rule 15).
 
 ## Rule 5: Generic generation
 
-The island is generated from its land and seeds
-([game-design.md](../design/game-design.md), The island). So everything placed on it
-derives from the land's footprint, the island's SDF and noise fields with fixed seeds: hashes of
-position, or random streams seeded per world-anchored cell, never one running stream across many
-items. Nothing comes from coordinates placed by hand, and counts follow the measured coast length or
-area. Everything the app fits to the land follows the same rule: the views, the camera's limits, the
-shore and rain fields, the walking loop and the game's grid. Generation stays deterministic whatever
-the thread count (rule 4).
+A land is worked out from its recipe and seeds. So everything placed on it derives from the land and
+from noise fields with fixed seeds: hashes of position, or random streams seeded per world-anchored
+cell, never one running stream across many items. Nothing comes from coordinates placed by hand, and
+counts follow the measured length or area. Everything fitted to the land follows the same rule: the
+views, the camera's ways, the shore. Generation stays deterministic whatever the thread count (rule 4).
 
-**Why:** the island a seed generates is never the one anyone tuned by hand.
-
-**Enforced by:** review; [verify-world-chunks.mjs](../../tools/island/verify-world-chunks.mjs)
-for the determinism.
-
-**Came from:** the shore's stones came from one running random stream along the coast
-([Stones.ts](../../packages/island/world/Stones.ts)).
-
-## Rule 6: The game stays headless
-
-The game's rules and its session use neither three.js nor the DOM, and the app layer only hosts
-them.
-
-**Why:** the same game runs in the app, in the play tool
-([play-game.mjs](../../tools/game/play-game.mjs)) and in the checks, with nothing copied between
-them, and an agent can be evaluated offline against what the app would have played.
-
-**Enforced by:** [verify-layers.mjs](../../tools/repo/verify-layers.mjs) (the game's headless entry
-point is free of three.js) and [verify-entry-points.mjs](../../tools/repo/verify-entry-points.mjs),
-which loads that entry point in Node.js.
-
-**Came from:** none on record.
-
-## Rule 7: Content is registered definitions; the core names none
-
-A need, an item and its uses, a supply, a kind of place, an option at a place, a kind of building
-and an action of an islander's body are each one definition. Its module in
-[sim/content/](../../packages/game/sim/content/) registers it once in
-[registry.ts](../../packages/game/sim/registry.ts). A definition declares what it offers, its
-condition (the `holds` of rule 1, where standing at the place is not enough), its effects and its
-numbers. The core reads the definitions by id or in the order registered, and never names one. The
-core here is the tick, the four actions, the perception, the systems for needs, items, places and
-buildings, the supply system, the people system, the events, the body's options, the senses, the
-schemas and the session. The stand-in agent (`StandInAgent`) picks from the options: it names no
-item, supply or kind of building, only kinds of action (consume, harvest, deliver, construct and the
-rest) and the ground. The steps for adding content:
-[add-game-content.md](../../packages/game/sim/content/README.md).
-
-**Why:** the design adds content as places and items, never as new actions
-([game-design.md](../design/game-design.md), Actions).
-
-**Enforced by:** [verify-game.mjs](../../tools/game/verify-game.mjs). It registers content of its
-own, plays it with no change elsewhere, and fails on a content id written in the core as a string,
-a word of a template, a property name or a key.
-
-**Came from:** with content written into the core, each new resource touched the tick, the
-perception, the bag rules and the interface.
-
-## Rule 8: Systems talk through events and the state they own
-
-Each system of the game's rules changes only its own part of the state:
-
-- the items system changes what a bag, a store or a pile holds (`transfer`, `bring`, `spend`);
-- the needs rule changes the needs (an item's use raises one through `raiseNeed`);
-- the buildings system changes the sites and the work on them;
-- the people system changes what an islander heard and was given.
-
-A rule that needs another system's change calls that system's operation, or emits an event that the
-system handles as it is emitted. The people system notices a `said` or a `gave` event (`notice`);
-the action does not write the hearer's memory. What a call moved between bags is the items system's
-own account of the call, never a comparison of the bags before and after.
-
-**Why:** a rule that writes into another system's state copies that system's rule, and two writers
-of one fact drift apart. The dependency it hides breaks under the next rule that changes that state.
+**Why:** the land a recipe leaves is never the one anyone tuned by hand.
 
 **Enforced by:** review.
 
-**Came from:** none on record.
+**Came from:** a shore's stones came from one running random stream along the coast, so that one stone
+more moved all after it.
 
-## Rule 9: Presentation by outcome and event category, with a default
+## Rule 7: Content is registered definitions; the core names none
 
-The interface, the record and the play tool show what happened by its category: an action's end by
-its outcome (done, failed, interrupted, refused, replaced), an event by its kind (landed, said,
-gave, placed, built, need and the others). Each category has a default form. A definition may give
-its own text, as catalogue keys by its id (`item.<id>`, `need.<id>`, `doing.do.<option>`,
-`record.need.<id>`), and its own appearance: a need's icon and colour in
-[ui/data/needs.ts](../../packages/game/ui/data/needs.ts), an item's entry in the top row, a
-building's model. A new piece of content shows with the defaults until art gives it its own:
+A need, an item, a building, what a thing yields and an activity an NPC can choose are each one
+definition, which the world registers once ([kinds.ts](../../packages/npc/kinds.ts)), with words for
+it in each language. The minds read the definitions by id or in the order registered, and never name
+one.
 
-- its id as its name;
-- the 未绘 glyph for its icon and 缟 for its bar;
-- a building's finished site in place of a model;
-- the record's default row, for a kind of entry without one;
-- a default resource in the top row, for an item without one;
-- the play tool's `[event]` line, for an event kind nothing else shows.
+**Why:** the minds serve any game's world, and a game's content grows without a change to them.
 
-Player-facing text stays in the catalogues ([ui/i18n/](../../packages/game/ui/i18n/)).
+**Enforced by:** [verify-npc.mjs](../../tools/npc/verify-npc.mjs), which plays on kinds registered as
+an example ([sample.ts](../../packages/npc/sample.ts)).
 
-**Why:** a presentation written per category shows anything the rules can make on the day it is
-added, and art then replaces the defaults one at a time.
+**Came from:** with content written into the core, each new resource touched the tick, what a
+character perceived, the rules of its bag and the interface.
 
-**Enforced by:** [verify-i18n.mjs](../../tools/game/verify-i18n.mjs) for the text; review for the
-rest.
+## Rule 10: Three layers, one direction
 
-**Came from:** none on record; a presentation written per piece of content would need a change in
-every part for every new resource.
-
-## Rule 10: Four layers, one direction
-
-The code has four layers: the render pipeline ([packages/render/](../../packages/render/)), the
-island ([packages/island/](../../packages/island/)), the game
-([packages/game/](../../packages/game/)) and the app layer ([app/](../../app/)). A file's folder is
-its layer. A layer imports only from its own layer and the layers below it. The lowest layer has three
-more packages, the camera system ([packages/camera/](../../packages/camera/)), the interface system
-([packages/ui/](../../packages/ui/)) and the terrain generator
-([packages/terrain/](../../packages/terrain/)): none of the four imports another. Where a lower layer
+The code has three layers. The lowest holds the render pipeline
+([packages/render/](../../packages/render/)), the motion library
+([packages/motion/](../../packages/motion/)), the camera system
+([packages/camera/](../../packages/camera/)), the interface system
+([packages/ui/](../../packages/ui/)), the terrain generator
+([packages/terrain/](../../packages/terrain/)) and the NPCs' minds
+([packages/npc/](../../packages/npc/)). Above it stand the island's content
+([packages/island/](../../packages/island/)), the figures
+([packages/figure/](../../packages/figure/)) and the open world
+([packages/world/](../../packages/world/)); on top the app layer ([app/](../../app/)). A file's folder
+is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
+layer do not import each other. Where a lower layer
 needs something an upper one has (the ground's albedo for the bounced light, the land's extent for the
-sea, a pass of the island's in the frame), the lower layer declares the interface and the upper one
+sea, a pass of its own in the frame), the lower layer declares the interface and the upper one
 fills it when the app assembles the layers.
 
 The rule also holds where no import shows the dependency. A lower layer never tells an upper
 layer's objects apart by a name. A key a layer names in an object's `userData` is one that the
 render pipeline declares ([UserData.ts](../../packages/render/UserData.ts)), or one that its own
-layer declares and keeps to itself
-([IslandUserData.ts](../../packages/island/world/IslandUserData.ts)).
-What the chunk worker and the headless code load is free of three.js, whichever layer it is in. The
+layer declares and keeps to itself.
+What a headless entry point loads is free of three.js, whichever layer it is in. The
 tools and the checks are white-box: they may import any layer.
 
-The render pipeline's names hold no proper name of this island: what it shares with a scene is
+The render pipeline's names hold no proper name of a place it draws: what it shares with a scene is
 named for what it is (the dusk window of what glows at night, the sky light lent to the land).
 Ordinary words for an open-air scene stay the
 render pipeline's own: the meadow's screen-space shadows, canopy and depth pass, the blade family's
 ambient tint (`swardTint`), the debug view's kinds and the grade's bands. The debug flags are one
-open object for every layer, and the render pipeline's header lists the island's flags with its own.
+open object for every layer.
 
-**Why:** the render pipeline is meant to be usable without this island, and a test scene builds it
-alone. A render pipeline that imports the island cannot be built, read or checked without it, and
-every change to the island then risks the frame. The worker's files are hashed into the world
-cache's key and run in Node.js under the tools, so one import of three.js there fails the build.
+**Why:** the render pipeline is meant to be usable without what this repository draws with it, and a
+test scene builds it alone. A render pipeline that imports its content cannot be built, read or checked
+without it, and every change to the content then risks the frame.
 
 **Enforced by:** [verify-layers.mjs](../../tools/repo/verify-layers.mjs). It reads every import
 (static, type-only, re-export, dynamic, a worker's URL). It fails on an import that points upward
-or to the package beside, on a package import within the reach of the worker or a headless entry
+or to the package beside, on a package import within the reach of a headless entry
 point, and on a `userData` key that no list declares. It does not see a key reached through an alias
 of the `userData` object or by a computed name.
 
@@ -302,50 +184,28 @@ of the `userData` object or by a computed name.
 
 ## Rule 11: A package is imported through its entry points
 
-The render pipeline, the camera system, the interface system, the island and the game are packages (so
-is the terrain generator, which offers no entry point until another package uses it). Each offers two
-entry points, files that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
-`entryPoints`); the camera system's are one file, since all of it is free of three.js:
+Each package offers entry points, files that hold only re-exports
+([tools/repo/layers.json](../../tools/repo/layers.json), `entryPoints`, lists them all): a main one
+(`index.ts`), and, where another package or Node.js needs its plain part, a headless one free of
+three.js ([render/data.ts](../../packages/render/data.ts),
+[ui/sentences.ts](../../packages/ui/sentences.ts)). The terrain generator and the NPCs' minds are not on
+the list, since only tools use them yet.
 
-- the main one, for the app layer: [render/index.ts](../../packages/render/index.ts),
-  [island/index.ts](../../packages/island/index.ts), [ui/index.ts](../../packages/ui/index.ts),
-  [game/index.ts](../../packages/game/index.ts);
-- a headless one, free of three.js, for the chunk worker and Node.js:
-  [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
-  [ui/sentences.ts](../../packages/ui/sentences.ts),
-  [game/sim/index.ts](../../packages/game/sim/index.ts).
-
-The render pipeline has fifteen more. Its setup entry point
-([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
-the app's first module installs before the render pipeline's other modules read them, and the
-look's types and neutral set, which the app picks from. Its weather entry point
-([render/weather.ts](../../packages/render/weather.ts)) holds the weather's chain, which the game's
-rules run: headless too, but apart from render/data.ts, which the chunk worker loads, so a change
-to the chain leaves the world generator's pin alone. Its plants, ground, reef and building entry points
-([render/plants.ts](../../packages/render/plants.ts),
-[render/ground.ts](../../packages/render/ground.ts),
-[render/reef.ts](../../packages/render/reef.ts),
-[render/building.ts](../../packages/render/building.ts)) hold what the numbers of a grown plant, of a
-grown ground, of a grown sea floor and of a building's parts are made of, apart for the same reason, and its
-creatures entry point ([render/creatures.ts](../../packages/render/creatures.ts)) what an animal is told by. Its
-browser entry point
-([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The detail
-system has two of its own while it stands beside the pipeline and nothing of the pipeline uses it:
-[render/detail/index.ts](../../packages/render/detail/index.ts) for a page, and, headless,
-[render/detail/data.ts](../../packages/render/detail/data.ts) for what builds things ahead. Its light
-entry point ([render/light/index.ts](../../packages/render/light/index.ts)) holds the new light, which
-stands on its own beside the running pipeline and is loaded by the page it is built on alone; its
-effects entry point ([render/effects/index.ts](../../packages/render/effects/index.ts)) holds the
-effects, which that light lights, on the same page alone. Its sea entry point
-([render/sea/index.ts](../../packages/render/sea/index.ts)) holds the new water, which stands on its
-own in the same way and is loaded by its two pages alone. The new sky has two as well
-([render/clouds/index.ts](../../packages/render/clouds/index.ts),
-[render/heavens/index.ts](../../packages/render/heavens/index.ts)), loaded by a page of its own alone.
-The game has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the
-loading screen, which the app shows before the game loads. Each entry point exports only the names another
+The render pipeline has more, for two reasons. Some hold what a page needs before the rest loads: the
+setup entry point ([render/setup.ts](../../packages/render/setup.ts)) the settings, the quality tiers
+and the look's types and neutral set, and the browser entry point
+([render/browser.ts](../../packages/render/browser.ts), rule 13) the browser host. The others hold a
+part that stands on its own: what the numbers of a grown plant, a ground, a sea floor, a building's
+parts and an animal are made of ([render/plants.ts](../../packages/render/plants.ts),
+[render/ground.ts](../../packages/render/ground.ts), [render/reef.ts](../../packages/render/reef.ts),
+[render/building.ts](../../packages/render/building.ts),
+[render/creatures.ts](../../packages/render/creatures.ts)); and the detail system, the new light, the
+effects, the new water and the new sky (`detail/`, `light/`, `effects/`, `sea/`, `clouds/`, `heavens/`,
+each its `index.ts`), which only the pages they are built on load.
+Each entry point exports only the names another
 package takes, and each name comes from one entry point.
 Another package, or the app layer, imports a package only through them. The modules the app loads
-on demand (the debug probes and the game itself) are lazy entry points, imported dynamically, so
+on demand (the debug probes) are lazy entry points, imported dynamically, so
 they stay in chunks of their own.
 
 An entry point loads its whole package, so a module does nothing as it loads but declare and
@@ -373,34 +233,27 @@ program.
 
 ## Rule 12: One place assembles; each state has one owner
 
-Only the app layer builds across packages: [app/main.ts](../../app/main.ts) for the island's page,
-[app/scenes/ScenePage.ts](../../app/scenes/ScenePage.ts) for the test scenes. Each package offers
+Only the app layer builds across packages, a page at a time, such as
+[app/scenes/ScenePage.ts](../../app/scenes/ScenePage.ts) for the test scenes. The render pipeline offers
 stages: functions that take their layer's object and what they need as arguments, and put what they
-build on that object ([RenderStages.ts](../../packages/render/RenderStages.ts),
-[IslandStages.ts](../../packages/island/IslandStages.ts): their headers give the stages and their
-order; the render pipeline's frame stages are
-[FrameStages.ts](../../packages/render/FrameStages.ts)'s). Both pages build through the render
+build on that object ([RenderStages.ts](../../packages/render/RenderStages.ts): its header gives the stages and their
+order; the frame stages are
+[FrameStages.ts](../../packages/render/FrameStages.ts)'s). The pages build through the render
 pipeline's assembly (`startScene`, [StartScene.ts](../../packages/render/assemble/StartScene.ts)).
 The assembly calls the render pipeline's stages in one fixed order and the app's content in named
-slots between them; the island's page calls the island's stages from those slots. The order affects
+slots between them. The order affects
 the rendered output (rule 4), because the order in which materials are first built changes their
 shader code. A part reaches another through what it was given or through a registry the other owns
 (rule 18). A state that changes has one owner, the only code that writes it; the others read it or
-call the owner's operation (rule 8, on the rendering side).
+call the owner's operation.
 
 The rule is not yet fully met:
 
 - The scene's shared uniforms ([shared.ts](../../packages/render/shared.ts)) are one module-level
   object that every material imports, instead of a parameter.
-- So is the trail's displacement field, which the frame's passes find only when the island made it
-  first ([Displacement.ts](../../packages/render/vegetation/Displacement.ts)
-  `createDisplacementField`).
-- The app layer and the game still set a few fields of the render pipeline's and the island's
-  objects directly.
-- The debug flags take a write from any layer through one setter that takes the flag's name
-  (`setDebugFlag`, which the island calls), a write across layers that the check does not see.
+- The app layer still sets a few fields of the render pipeline's objects directly.
 
-**Why:** a test scene must be able to build the render pipeline with nothing of the island's, which
+**Why:** a test scene must be able to build the render pipeline alone, which
 it cannot while parts find each other through module-level objects; and two writers of one value
 hide a dependency that breaks under the next change.
 
@@ -414,12 +267,11 @@ building the render pipeline alone.
 
 ## Rule 13: Only the app layer touches browser globals
 
-The render pipeline, the island and the game's rules never reach the URL, the storage, the document
+The packages never reach the URL, the storage, the document
 or the window through browser globals. They are given what they need from the browser: the canvas
 and the elements they draw into, the settings (rule 14), the storage's values, and the URL that
 assets load from. A module that is handed an element reaches that element's document and window
-through it, for input, focus and visibility (the frame-rate readout, the island camera's two
-controls and its framing).
+through it, for input, focus and visibility (the frame-rate readout, the interface's keys).
 
 A few needs have one module each, and no other file may use them:
 
@@ -429,34 +281,30 @@ A few needs have one module each, and no other file may use them:
   browser entry point (`render/browser.ts`), which only the app layer imports;
 - the frame pacing ([FramePacer.ts](../../packages/render/post/FramePacer.ts));
 - the asset fetches ([FetchAsset.ts](../../packages/render/FetchAsset.ts));
-- the world's cache in IndexedDB ([WorldCache.ts](../../packages/island/world/WorldCache.ts));
+- the questions to the models, a page's to its own server
+  ([Remote.ts](../../packages/npc/brain/Remote.ts)) and that server's to the models
+  ([Server.ts](../../packages/npc/brain/Server.ts));
 - a canvas used to draw a texture
   ([LeafTexture.ts](../../packages/render/vegetation/LeafTexture.ts));
 - the parsing of the URL's query ([Settings.ts](../../packages/render/Settings.ts));
 - starting the workers, in the module that names each worker's script, because the build bundles a
-  worker only from a literal URL beside it: the chunk workers in
-  [WorldChunks.ts](../../packages/island/world/WorldChunks.ts), the shore's in
+  worker only from a literal URL beside it: the shore's in
   [ShoreWaves.ts](../../packages/render/ocean/ShoreWaves.ts).
 
 Decoding an image through an off-screen canvas (`createImageBitmap`, `OffscreenCanvas`) does not
 count as a browser global, because a worker has it too. A constant the build provides (whether this
 is a development build, the URL assets are served from) does not count either, and may be read
-anywhere except in what a headless entry point loads. The game's interface belongs to the app side
-and uses browser globals freely; the game's rules do not (rule 6). The game's save is the browser's
-storage: the game's headless entry point passes on the save's functions
-([save.ts](../../packages/game/save.ts)), which read `localStorage` when called.
+anywhere except in what a headless entry point loads.
 
 **Why:** the same code runs in a worker, in Node.js under the tools and in a test scene, and none of
 them has this page. A module that reads the URL decides its behaviour where nobody can pass it
 another.
 
 **Enforced by:** [verify-layers.mjs](../../tools/repo/verify-layers.mjs) fails on a browser global
-outside the files listed for it (`PAGE_NEEDS`, each with the names it may use). It covers the
-render pipeline, the island and the game's rules by their folders, so it does not follow the game's
-headless entry point into the save. It does not see browser globals reached through an element's
+outside the files listed for it (`PAGE_NEEDS`, each with the names it may use). It does not see browser globals reached through an element's
 document or window, through `globalThis`, or by a name off its list (`PAGE`). These routes are in
-use: the island asks for idle time through `globalThis.requestIdleCallback` (the
-islanders' ages), the render scale reads `devicePixelRatio`, and the frame's passes read a global
+use: the figures ask for idle time through `globalThis.requestIdleCallback` (their ages), the render
+scale reads `devicePixelRatio`, and the frame's passes read a global
 that a tool sets on the page (`__PONLAI_CLIP__`, set by
 [capture-clip.mjs](../../tools/kit/parity/capture-clip.mjs)) and snap the exposure's adaptation
 while it is set.
@@ -467,8 +315,8 @@ while it is set.
 
 This is rule 3 on the rendering side. Each URL option is declared once, with a name, a type, a
 range and a default, in the table of the lowest layer that reads it: the render pipeline's in
-[Settings.ts](../../packages/render/Settings.ts), and the island's, the game's and the app's beside
-their code, so a new option in an upper layer leaves the render pipeline unchanged. The entry module
+[Settings.ts](../../packages/render/Settings.ts), and the app's beside
+its code ([AppSettings.ts](../../app/AppSettings.ts)), so a new option in an upper layer leaves the render pipeline unchanged. The entry module
 merges the tables (a name that two layers declare throws), parses the URL against them and installs
 the settings before any module that reads them loads; no other module parses an option. A layer
 reads by its own names and those of the layers below it, so a lower layer cannot read an upper
@@ -479,8 +327,7 @@ what happens where nothing installed them, and what may change on a running page
 The quality tiers are declared the same way. Each layer declares its part of the quality beside its
 code: its settings' row per tier, the runtime parts that apply them and its menu options (the
 render pipeline's in [Quality.ts](../../packages/render/Quality.ts) and
-[GraphicsOptions.ts](../../packages/render/GraphicsOptions.ts), the island's in
-[IslandQuality.ts](../../packages/island/IslandQuality.ts)). The app merges the parts it builds
+[GraphicsOptions.ts](../../packages/render/GraphicsOptions.ts)). The app merges the parts it builds
 ([Graphics.ts](../../app/Graphics.ts), `createGraphics`, which throws on a field, option or part
 that two layers declare), and the entry refuses a `tier.*` option that names no layer's field. A
 layer reads its own row, with the `tier.*` options of its own fields over it. The stage that builds
@@ -511,9 +358,8 @@ the weather, a new scene, the page shown again). Each layer declares its own rea
 registers how that state is cleared in the table of histories
 ([SceneHistory.ts](../../packages/render/post/SceneHistory.ts)). A cut and a jump walk this table in
 the order registered, and the table names none of its entries. A jump clears the render pipeline's
-entries, then the island's, then the render pipeline's lighting, because the jump calls the three
-registration functions in that order ([SceneJump.ts](../../packages/render/assemble/SceneJump.ts));
-it calls the island's through the app's jump content ([app/Scene.ts](../../app/Scene.ts)).
+entries, then the page's own, then the render pipeline's lighting, because the jump calls the three
+registration functions in that order ([SceneJump.ts](../../packages/render/assemble/SceneJump.ts)).
 
 An ordinary event bus would not do: the order in which the entries are cleared affects the rendered
 output (rule 4), and a table walked in order keeps it.
@@ -521,7 +367,7 @@ output (rule 4), and a table walked in order keeps it.
 **Why:** when the announcer named each dependent, every new one meant a change to the announcer and
 to the app layer, and a forgotten one showed only later.
 
-**Enforced by:** [verify-scene-jump.mjs](../../tools/island/verify-scene-jump.mjs) checks the
+**Enforced by:** [scenes.mjs](../../tools/render/scenes.mjs) `--verify` checks the
 result: after a scene jump, the page draws a fresh load's frame.
 
 **Came from:** a history that outlived a scene jump.
@@ -625,16 +471,15 @@ that the registry checks for, not hooks. What each registration takes:
 
 These are not registries: the marks the layers leave for each other in three.js's `userData` (a
 declared list, rule 10); a weather (a closed set of names with their presets,
-[Weather.ts](../../packages/render/sky/Weather.ts)); a thing placed on the island (each kind of the
-world is written into the generator); the quality tables (one per layer, merged by the app as its
+[Weather.ts](../../packages/render/sky/Weather.ts)); the quality tables (one per layer, merged by the app as its
 URL options are, rule 14, where a new setting is a new field of the table of the layer that reads
 it). Work a scene does every frame is not registered either: the app calls it between the render
 pipeline's frame stages, where its order belongs.
 
-**Why:** a render pipeline that names the island's plants cannot draw another scene.
+**Why:** a render pipeline that names one place's plants cannot draw another scene.
 
 **Enforced by:** [verify-extensions.mjs](../../tools/render/verify-extensions.mjs) registers
-definitions of its own and searches the registries' owners for the names of the island's kinds. It
+definitions of its own and searches the registries' owners for the names of a scene's kinds. It
 searches the owners only, not the files that read a registry, and matches a name as a whole word,
 so not inside a compound identifier (`grassLod`). A registration's `cost` is a string, so the same
 tool reads every definition in the code: each name in its `cost` is `'none'` or a field of a layer's

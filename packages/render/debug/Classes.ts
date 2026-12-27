@@ -11,7 +11,7 @@ import { STORE_CEILING, preExposure, sceneUnits } from '../post/PreExposure.ts';
 //
 // The kinds (FIT_CLASSES, by index k): sky, sea, ground (the terrain's turf and the sea floor),
 // rock (the cliffs and the stones), grass (the meadow's blades and flowers), leaves (the bamboo's
-// and the yunpeng's), wood (the bamboo's culms), figure (the islanders) and other (anything else
+// and the yunpeng's), wood (the bamboo's culms), figure (people) and other (anything else
 // lit). The sky and the sea are not lit by these models: a reader finds them by depth (the sky's
 // view z beyond the far sentinel, the sea's surface in front of the opaque pass). A kind's colour
 // is the linear ( 1, t, t^2 ) with t = ( k + 1 ) / 10, decoded from the ratios G / R and B / R, so
@@ -62,12 +62,6 @@ export type ClassRule = ( object: THREE.Object3D | null, material: THREE.Materia
 
 const rules: ClassRule[] = [];
 onSceneDispose( 'classes', () => { rules.length = 0; } );
-
-export function classifyBy( rule: ClassRule ): void {
-
-	rules.push( rule );
-
-}
 
 function kindColour( object: THREE.Object3D | null, material: THREE.Material | null ): THREE.Node<'vec3'> {
 

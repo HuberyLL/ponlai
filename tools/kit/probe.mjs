@@ -69,15 +69,13 @@
 // scene jump (`await __PONLAI__.establishScene( query )`, the loop started, one frame rendered), as
 // tools/kit/parity/capture-set.mjs reaches its views. A query whose load-time options differ
 // (quality, aa, dpr, debug switches), or a build without the jump, gets a fresh load instead, and so
-// does the query after one that failed. A jump draws a fresh load's image, not the world's
-// generation path: to compare two loaded pages use `--load`.
+// does the query after one that failed. A jump draws a fresh load's image: to compare two loaded pages use `--load`.
 //
 // Common questions:
-//   diagnostics and load timings      --eval "D.timings" --eval "D.worldCache"
+//   diagnostics and load timings      --eval "D.timings"
 //   a uniform or the camera           --eval "P.shared.wetness.value" --eval "P.camera.position"
 //   the pipelines an action builds    --q "debug&paused" --until "D.settled" --eval "window.m = pipelines.mark()"
 //                                     --eval "P.setWeather( 'storm', 0 )" --frames 120 --eval "pipelines.since( window.m )"
-//   the game's state                  --q "debug&game" --eval "P.game.sim.state.villagers[ 0 ]"
 //   frame time                        --exclusive --q "debug" --frames 300 --eval "D.frameMs"
 //   linear radiance over boxes        --q "debug&paused&flags=lightOnly" --frames 60
 //                                     --eval "await P.radiance( { boxes: { a: [ 0.4, 0.6, 0.1, 0.1 ] } } )"
@@ -97,7 +95,7 @@
 // renders, and opens the capture tools' headless browser in a persistent profile slot, so the world
 // cache and the shader cache are warm from the second probe on.
 //
-// Cost: a page load (seconds warm; a cold `--fresh` load generates the island and compiles every
+// Cost: a page load (seconds warm; a cold `--fresh` load compiles every
 // shader), then the steps. Probes share the GPU as capture pages do: two probes sweeping a paused,
 // larger island at 4K took about 1.4 times one probe's time, with readings identical to a probe
 // alone; three probes gave little more throughput, and a reading could differ in the last digit.
@@ -120,7 +118,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import PROJECT from '../project.mjs';
-import { reviewUrl } from './page-query.mjs';
+import { pageUrl } from './page-query.mjs';
 import { startCpuProfile } from './cpuprofile.mjs';
 
 // passed in: a closure run in the page sees nothing of node's scope
@@ -163,7 +161,7 @@ const renderedFrame = ( page ) => page.evaluate( ( n ) => window[ n.handle ]?.re
 async function load( page, query ) {
 
 	// Playwright's own 30 s runs out on a contended GPU
-	await page.goto( reviewUrl( `${ url }?${ query }` ), { timeout } );
+	await page.goto( pageUrl( `${ url }?${ query }` ), { timeout } );
 	await page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE, { timeout } ).catch( async ( error ) => {
 
 		// where the load stood: the loading screen's status line

@@ -17,22 +17,10 @@ All MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)) but for the last; each adapted 
 and carries the notice.
 
 - [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
-  Solutions LLC. The ocean, the water, the sky, the clouds, the post-processing and the sea's
-  creatures, in `packages/render/` and `packages/island/life/`, the seabirds' bodies, poses,
-  plumage, flight and behaviours (the gulls, terns, pelicans and frigatebirds aloft, perching,
-  plunging, floating and fleeing, the sanderlings working the water's edge, and their splashes,
-  `packages/island/life/birds/`), the shore's crustaceans' shared template, poses, colours and
-  behaviour (the ghost crab, the hermit crab and the burrow, `packages/island/life/crabs/`), the
-  shore's waves (`packages/render/ocean/ShoreWaves.ts`, `ShoreWaveField.ts`), the beaches' surf
-  (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and the
-  beach's sand (`packages/island/materials/GroundLook.ts`) and its grain
-  (`packages/render/materials/ProceduralTextures.ts`), the broadleaf tree's shape, leaves and
-  bark (`packages/render/vegetation/CanopyMesh.ts`, `packages/island/things/CanopyMaterials.ts`,
-  `packages/island/things/broadleaf/`), the shrub (`packages/island/things/shrub/`), the pinnate frond, the
-  broad blade and the stalk, the fern, the banana, the coconut palm, and the monstera, elephant ear,
-  heliconia and bird of paradise (`packages/render/vegetation/Frond.ts`,
-  `packages/island/world/PlantNodes.ts`, `Herbs.ts`, `HerbMaterials.ts`, and `fern/`, `banana/` and
-  `palm/` in `packages/island/things/`).
+  Solutions LLC. The ocean, the water, the sky, the clouds, the haze and the post-processing, in
+  `packages/render/`, the shore's waves (`packages/render/ocean/ShoreWaves.ts`,
+  `ShoreWaveField.ts`), the beaches' surf (`packages/render/ocean/Surf.ts`) and its foam
+  (`packages/render/ocean/SurfFoam.ts`).
 - [squirrel-view](https://github.com/Zambrini/squirrel-view-opus-5-6), by Zambrini: © 2026 Zambrini.
   The bending of a leaf's sheet and its veins (`packages/render/vegetation/grown/Blade.ts`,
   `Paint.ts`).
@@ -43,12 +31,8 @@ and carries the notice.
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.
   Earthshine (`packages/render/sky/NightSky.ts`).
-- [Godot_rain_shader](https://github.com/Lexpartizan/Godot_rain_shader), by Lexpartizan: © 2020
-  Lexpartizan. The flow in the rain runnels (`packages/render/materials/Wetness.ts`).
 - [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins: © 2014 David
-  Hoskins. Hashes in `packages/render/materials/` and `packages/render/ocean/Water.ts`.
-- [hextile-demo](https://github.com/mmikk/hextile-demo), by Morten S. Mikkelsen: © 2022 mmikk. Hex
-  tiling (`packages/render/materials/HexTiling.ts`).
+  Hoskins. Hashes in `packages/render/materials/CloudNoise.ts` and `packages/render/ocean/Water.ts`.
 - `LightningStrike.js`, by yomboprime, from the three.js examples as kept in
   [three-stdlib](https://github.com/pmndrs/three-stdlib): © 2010-2023 three.js authors,
   © 2021-2023 Poimandres. The lightning channel (`packages/render/weather/LightningStrike.ts`).
@@ -69,9 +53,8 @@ and carries the notice.
   upscaler: © 2026 Advanced Micro Devices, Inc. (the MIT section of the SDK's licence).
   `packages/render/post/fsr3/`.
 - [meshoptimizer](https://github.com/zeux/meshoptimizer), by Arseny Kapoulkine, bundled from three's
-  `examples/jsm/libs/meshopt_simplifier.module.js`: © 2016-2026 Arseny Kapoulkine. Its notice
-  ships in the bundle through `packages/island/world/IslandSimplify.ts`. The detail system
-  (`packages/render/detail/`) uses it too, with `meshopt_clusterizer.module.js` beside it.
+  `examples/jsm/libs/meshopt_simplifier.module.js`: © 2016-2026 Arseny Kapoulkine. The detail
+  system (`packages/render/detail/`) uses it, with `meshopt_clusterizer.module.js` beside it.
 - [Precomputed Atmospheric Scattering](https://github.com/ebruneton/precomputed_atmospheric_scattering),
   by Eric Bruneton: © 2017 Eric Bruneton, BSD-3-Clause
   ([`LICENSES/BSD-3-Clause.txt`](LICENSES/BSD-3-Clause.txt)). The tables of the sun's spectrum and of
@@ -82,10 +65,6 @@ and carries the notice.
 Not in the repository: they ship in the assets release that `assets.lock.json` names, at the paths
 given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in the tool's header.
 
-- *Rock Face 03*, Dario Barresi and Rico Cilliers,
-  [Poly Haven](https://polyhaven.com/a/rock_face_03), CC0-1.0: `public/textures/rock/`.
-- *Brown Mud Leaves 01*, Rob Tuytel,
-  [Poly Haven](https://polyhaven.com/a/brown_mud_leaves_01), CC0-1.0: `public/textures/ground/`.
 - *CGI Moon Kit*, Ernie Wright, NASA's Scientific Visualization Studio,
   [SVS 4720](https://svs.gsfc.nasa.gov/4720/), public domain; credit: NASA's Scientific
   Visualization Studio. `public/sky/moon/`.
@@ -98,8 +77,7 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   acknowledgement, which this is. `public/sky/stars.bin`.
 - *Ultimate Modular Men Pack*, Quaternius,
   [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
-  `public/characters/hanming/` and `public/characters/hanming-hips/` are built from it, and
-  Ponlai's changes to it are MIT.
+  `public/characters/hanming-hips/` is built from it, and Ponlai's changes to it are MIT.
 - *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
   ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), CC-BY-4.0:
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
@@ -146,11 +124,9 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   in `public/people/`.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
-  public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in
-  `public/characters/hanming-hips/textures/`.
+  public domain: `public/characters/hanming-hips/textures/feather-atlas.png`.
 - *Wicker 005*, Lennart Demes, [ambientCG](https://ambientcg.com/view?id=Wicker005), CC0-1.0:
-  `public/characters/hanming/textures/wicker-*` and their copies in
-  `public/characters/hanming-hips/textures/`.
+  `public/characters/hanming-hips/textures/wicker-*`.
 - Cloud shape noise, © 2026 DRG Software Solutions LLC, from
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
@@ -249,11 +225,11 @@ From npm, shipped with their licence texts.
 
 - *LXGW WenKai GB*, LXGW, from Fontworks' Klee One
   ([LxgwWenKaiGB](https://github.com/lxgw/LxgwWenKaiGB), npm `lxgw-wenkai-gb-web`), OFL-1.1:
-  [`packages/game/ui/fonts/LXGWWenKaiGB.OFL.txt`](packages/game/ui/fonts/LXGWWenKaiGB.OFL.txt).
+  [`packages/ui/fonts/LXGWWenKaiGB.OFL.txt`](packages/ui/fonts/LXGWWenKaiGB.OFL.txt).
 - *Ma Shan Zheng*, The MaShanZheng Project Authors
   ([googlefonts/mashanzheng](https://github.com/googlefonts/mashanzheng), npm
   `@fontsource/ma-shan-zheng`), OFL-1.1:
-  [`packages/game/ui/fonts/MaShanZheng.OFL.txt`](packages/game/ui/fonts/MaShanZheng.OFL.txt).
+  [`packages/ui/fonts/MaShanZheng.OFL.txt`](packages/ui/fonts/MaShanZheng.OFL.txt).
 
 ## Documents
 

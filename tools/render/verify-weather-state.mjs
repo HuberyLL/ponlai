@@ -6,7 +6,7 @@
 // draws at each step, moisture, the parked weathers kept out of the chain,
 // lingering showers, the deck's light gone by night, the moon's gains at its height, and the ranges
 // and validation. Run it after a change to the weather's state or its presets; it is part of
-// `npm run check`. The weather on the page is checked by tools/render/verify-weather.mjs.
+// `npm run check`.
 //
 // Usage:
 //   node tools/render/verify-weather-state.mjs
@@ -250,7 +250,7 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 	front.update( 10 );
 	assert.deepEqual( front.forecast( 3600 ), [ { at: - 10, duration: 40, from: 'clear', to: 'cloudy' } ], 'without auto weather only the front under way is forecast' );
 }
-// A weather led by a host (`follow`, the game's rules) draws what the weather running its own chain
+// A weather led by a host (`follow`) draws what the weather running its own chain
 // draws, the ground's moisture apart: `update` integrates it, which a led weather is not given
 // here.
 {

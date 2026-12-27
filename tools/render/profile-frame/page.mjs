@@ -2,8 +2,8 @@
 // helpers, a scene's setup, and its warm-up, scale settle and measured window.
 
 import { sampleGpuUtilisation } from '../../kit/gpu-lock.mjs';
-import { reviewUrl } from '../../kit/page-query.mjs';
-import { BASELINE_DPR, DETAIL, INSTRUMENTS, DRS_STORE, EXTRA_Q, HOOKS, MOTION, ORBIT, QUALITY, RAW, SCALE_SETTLE, SCENES, SECONDS, VSYNC, WARMUP, WORLD_CACHE } from './options.mjs';
+import { pageUrl as onPage } from '../../kit/page-query.mjs';
+import { BASELINE_DPR, DETAIL, INSTRUMENTS, DRS_STORE, EXTRA_Q, HOOKS, MOTION, ORBIT, QUALITY, RAW, SCALE_SETTLE, SCENES, SECONDS, VSYNC, WARMUP } from './options.mjs';
 import { state } from './state.mjs';
 import { r2 } from './stats.mjs';
 import { Abandoned, SceneFailed, baselines, browserGone, pageState } from './guard.mjs';
@@ -68,8 +68,8 @@ export function pageUrl( base, q, timestamps ) {
 	// the url's own options first (the page reads the first of a repeated option), then the
 	// scene's; `debug` too, so a build without the profiler still exposes its handles. Uncapped,
 	// the frame pacer would read the work's own intervals as a display's refresh
-	url.search = [ url.search.slice( 1 ), HOOKS ? timestamps ? INSTRUMENTS ? 'profile=labels' : 'profile' : 'profile=frames' : '', 'debug', MOTION === 'user' ? 'cameraInput' : '', WORLD_CACHE ? 'worldCache' : 'worldCache=off', `quality=${ QUALITY }`, q, EXTRA_Q, DRS_STORE, state.renderScale ? `dpr=${ state.renderScale }` : BASELINE_DPR ? `dpr=${ BASELINE_DPR }` : '', VSYNC ? '' : 'frameRate=0' ].filter( Boolean ).join( '&' );
-	return url.href;
+	url.search = [ url.search.slice( 1 ), HOOKS ? timestamps ? INSTRUMENTS ? 'profile=labels' : 'profile' : 'profile=frames' : '', 'debug', `quality=${ QUALITY }`, q, EXTRA_Q, DRS_STORE, state.renderScale ? `dpr=${ state.renderScale }` : BASELINE_DPR ? `dpr=${ BASELINE_DPR }` : '', VSYNC ? '' : 'frameRate=0' ].filter( Boolean ).join( '&' );
+	return onPage( url );
 
 }
 
@@ -77,7 +77,7 @@ export async function load( page, base, q, timestamps ) {
 
 	const url = pageUrl( base, q, timestamps );
 	const started = Date.now();
-	await page.goto( reviewUrl( url ) );
+	await page.goto( url );
 	await page.waitForFunction( () => window.__PONLAI__ && window.__THREE_GAME_DIAGNOSTICS__?.frame > 30 &&
 		document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 180000, polling: 250 } );
 	const startup = await page.evaluate( () => {
@@ -104,7 +104,7 @@ export async function load( page, base, q, timestamps ) {
 		}
 		const info = window.__PONLAI_PROFILE__.info();
 		const d = window.__THREE_GAME_DIAGNOSTICS__;
-		return { ...info, diagnostics: { canvas: d.canvas, render: d.render, upscaled: d.upscaled, dpr: d.dpr, canvasDpr: d.canvasDpr, quality: d.quality, timings: d.timings, worldTriangles: d.worldTriangles, worldCache: d.worldCache ?? 'unsupported' } };
+		return { ...info, diagnostics: { canvas: d.canvas, render: d.render, upscaled: d.upscaled, dpr: d.dpr, canvasDpr: d.canvasDpr, quality: d.quality, timings: d.timings } };
 
 	} );
 	if ( startup.profiler === false ) console.error( `[profile] ${ base } has no ?profile hooks: frame intervals only` );
@@ -188,73 +188,24 @@ function pageHelpers() {
 		},
 		place( def ) {
 
-			if ( def.view === 'meadow' ) {
-
-				// a point on the meadow 5.5 m inside the rim, out from the land's centroid (so any
-				// land works), the eye 1.6 m up, looking out over the lip and down a little. The
-				// heights are the camera's ground, not the page's meshes, so a build that draws
-				// them simplified takes the same view
-				s.setCameraView( 'island' );
-				s.setCameraMode( 'free' );
-				const ground = s.controls.ground;
-				if ( ground.bounds.isEmpty() ) throw new Error( `${ def.name }: no island ground to place the meadow view on (controls.ground is empty)` );
-				const heightAt = ( x, z ) => ground.heightAt( x, z );
-				const { x: cx, z: cz } = s.land.centroid, dir = { x: Math.cos( 0.7 ), z: Math.sin( 0.7 ) };
-				const top = ( t ) => heightAt( cx + dir.x * t, cz + dir.z * t ) > 1;
-				let t = 0;
-				while ( ! top( t ) && t < 200 ) t += 0.25;
-				if ( ! top( t ) ) throw new Error( `${ def.name }: no land along the meadow direction from the centroid` );
-				while ( top( t ) ) t += 0.25;
-				const x = cx + dir.x * ( t - 5.5 ), z = cz + dir.z * ( t - 5.5 );
-				s.camera.position.set( x, heightAt( x, z ) + 1.6, z );
-				s.camera.lookAt( s.camera.position.x + dir.x * 10, s.camera.position.y - 2.2, s.camera.position.z + dir.z * 10 );
-				s.camera.fov = 55;
-				s.camera.updateProjectionMatrix();
-
-			} else {
-
-				if ( s.cameraSettings.mode !== 'orbit' ) s.setCameraMode( 'orbit' );
-				s.setCameraView( def.view );
-				if ( def.faceSun ) {
-
-					// orbit to the island's far side from the sun: the view looks into the low sun
-					const t = s.controls.target, p = s.camera.position, sun = s.sky.sunDir;
-					const dx = p.x - t.x, dz = p.z - t.z, r = Math.hypot( dx, dz ), len = Math.hypot( sun.x, sun.z ) || 1;
-					p.x = t.x - sun.x / len * r;
-					p.z = t.z - sun.z / len * r;
-					s.camera.lookAt( t );
-					s.controls.update();
-
-				}
-
-			}
+			const { views, setView } = s.scenePage, names = views.map( ( v ) => v.name ?? v );
+			setView( names.includes( def.view ) ? def.view : names[ 0 ] );
 
 		},
-		// it waits while the loop is stopped, so two pages see the same views in their slices
-		startMotion( def, orbit ) {
+		// round the middle of the scene; it waits while the loop is stopped, so two pages see the same
+		// views in their slices
+		startMotion( orbit ) {
 
 			tools.stopMotion();
 			let last = performance.now(), on = true;
-			const inPlace = def.view === 'sky' || def.view === 'meadow';
+			const { camera } = s, up = camera.up.clone().set( 0, 1, 0 );
 			const step = ( now ) => {
 
 				if ( ! on ) return;
 				const a = loop.running ? orbit * Math.PI / 180 * Math.min( ( now - last ) / 1000, 0.1 ) : 0;
 				last = now;
-				const c = Math.cos( a ), si = Math.sin( a );
-				if ( inPlace && s.cameraSettings.mode === 'free' ) {
-
-					s.camera.rotateOnWorldAxis( s.camera.up.clone().set( 0, 1, 0 ), a );
-
-				} else {
-
-					const pivot = inPlace ? s.camera.position : s.controls.target;
-					const moved = inPlace ? s.controls.target : s.camera.position;
-					const x = moved.x - pivot.x, z = moved.z - pivot.z;
-					moved.x = pivot.x + x * c - z * si;
-					moved.z = pivot.z + x * si + z * c;
-
-				}
+				camera.position.applyAxisAngle( up, a );
+				camera.rotateOnWorldAxis( up, a );
 				requestAnimationFrame( step );
 
 			};
@@ -308,7 +259,7 @@ export async function prepare( page, scene, evalJs, establish ) {
 		const switchMs = establish ? await T.establish( def.q ) : 0;
 		T.place( def );
 		if ( evalJs ) ( 0, eval )( `( ( s ) => { ${ evalJs } } )` )( s );
-		T.startMotion( def, orbit );
+		T.startMotion( orbit );
 		const t = performance.now();
 		if ( running ) {
 

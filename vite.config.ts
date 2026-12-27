@@ -1,7 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
 import { assets } from './tools/repo/vite-assets.mjs';
-import { worldGeneratorHash } from './tools/repo/vite-world-generator.mjs';
-import { worldStore } from './tools/repo/vite-world-store.mjs';
 import { fsAllow } from './tools/repo/vite-fs-allow.mjs';
 import { minds } from './tools/repo/vite-minds.mjs';
 
@@ -12,9 +10,8 @@ const LICENCE_DIR = 'LICENSES';
 const LICENCE_FILES: Record<string, string> = {
 	'licenses/LICENSE.txt': 'LICENSE',
 	'licenses/CREDITS.md': 'CREDITS.md',
-	// the game interface's fonts: the OFL with each font's notice, beside the font files
-	'licenses/LXGWWenKaiGB.OFL.txt': 'packages/game/ui/fonts/LXGWWenKaiGB.OFL.txt',
-	'licenses/MaShanZheng.OFL.txt': 'packages/game/ui/fonts/MaShanZheng.OFL.txt',
+	'licenses/LXGWWenKaiGB.OFL.txt': 'packages/ui/fonts/LXGWWenKaiGB.OFL.txt',
+	'licenses/MaShanZheng.OFL.txt': 'packages/ui/fonts/MaShanZheng.OFL.txt',
 };
 
 function licences(): Plugin {
@@ -52,17 +49,12 @@ function licences(): Plugin {
 
 }
 
-// `vite build` ships the island's page alone; `--mode scenes` (the tools' previews, through
-// tools/project.mjs `serve.build`) adds the render pipeline's test scenes and the motion preview,
-// which are ours to look at.
-export default defineConfig( ( { mode } ) => ( {
+export default defineConfig( {
 	base: './',
 	// assets(): fills the git-ignored public/ from the assets release (tools/repo/vite-assets.mjs);
-	// the world generator's source hash, for the world cache (packages/island/world/WorldCache.ts), and
-	// the generated worlds the worktrees' dev servers share (tools/repo/vite-world-store.mjs);
-	// minds(): the dev and preview servers ask the islanders' models for the page, the keys kept on
-	// the server (tools/repo/vite-minds.mjs)
-	plugins: [ licences(), assets(), worldGeneratorHash(), worldStore(), minds() ],
+	// minds(): the dev and preview servers ask the NPCs' models for a page, the keys kept on the server
+	// (tools/repo/vite-minds.mjs)
+	plugins: [ licences(), assets(), minds() ],
 	server: {
 		// Worktrees for parallel branches live under .claude/. A build or checkout there writes an
 		// index.html inside this root, which would make the dev server reload every open page. The
@@ -77,14 +69,14 @@ export default defineConfig( ( { mode } ) => ( {
 		chunkSizeWarningLimit: 1500,
 		// keep third-party licence notices ( /*! ... */ ) in the bundle
 		rolldownOptions: {
-			// the island's page, and with `--mode scenes` the test scenes' (app/scenes/), the motion
-			// preview's (app/motions/), the camera's (app/cameras/) and the open world's (app/open/)
-			input: mode === 'scenes' ? [ 'index.html', 'scenes.html', 'motions.html', 'cameras.html', 'world.html' ] : [ 'index.html' ],
+			// the list of the pages, the test scenes' (app/scenes/), the motion preview's (app/motions/),
+			// the cameras' (app/cameras/) and the open world's (app/open/)
+			input: [ 'index.html', 'scenes.html', 'motions.html', 'cameras.html', 'world.html' ],
 			output: {
 				comments: { legal: true },
-				// A chunk that is no entry of its own holds the code the page and its lazy parts
-				// (the game, the profiler) share, three.js first; Rolldown would name it after one
-				// of its modules (looks-*.js), which says nothing about what it is.
+				// A chunk that is no entry of its own holds the code the pages and their lazy parts
+				// share, three.js first; Rolldown would name it after one of its modules, which says
+				// nothing about what it is.
 				chunkFileNames: ( chunk ) => chunk.isDynamicEntry ? 'assets/[name]-[hash].js' : 'assets/shared-[hash].js',
 			},
 		},
@@ -92,4 +84,4 @@ export default defineConfig( ( { mode } ) => ( {
 		license: { fileName: 'licenses/dependencies.md' },
 	},
 	worker: { format: 'es' },
-} ) );
+} );

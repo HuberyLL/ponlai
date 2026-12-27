@@ -1,6 +1,6 @@
 import { Vector2 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Fn, clamp as clampNode, dot, floor, fract, ivec3, mix, sin, uint, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, clamp as clampNode, dot, floor, fract, ivec3, mix, sin, uint, uniform, vec2, vec3 } from 'three/tsl';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tune } from '../debug/Tune.ts';
 import { PREVAILING_HEADING, type WeatherState } from '../sky/Weather.ts';
@@ -73,11 +73,11 @@ import { selectFloat } from '../materials/Select.ts';
 // (`gustJitter`), so a gust's edge frays across neighbouring blades, and take the wind gusted there
 // as the plants' main bend does (Grass.ts SWING).
 // Plants answer it in Crysis's layers (Sousa, GPU Gems 3 ch. 16): the whole plant bends from its
-// root, every vertex keeping its distance from it (vegetation/Deform.ts `mainBend`). The main bend
+// root, every vertex keeping its distance from it. The main bend
 // follows the drag on the plant: the gusted wind 10 m up over fair's (`plantWind`), raised to its
 // kind's drag exponent and scaled by the plant's own load in fair's mean wind, set by its height,
-// its crown's area and its stiffness (Deform.ts, bamboo/Draw.ts, Yunpeng.ts). A limb on a plant
-// (Deform.ts `branchBend`, `sprayBend`) takes a load linear in the wind's strength at the root,
+// its crown's area and its stiffness (its owner's). A limb on a plant
+// takes a load linear in the wind's strength at the root,
 // u_p = sat( w / plantSpeed ) (`plantLoad`, `windField`'s z). A plant's swing about its bend
 // runs on the plants' travel (`plantClock`) at the kind's rate in swings a metre, so its frequency
 // is the rate times U_p and a stronger wind sways the plants faster; each plant swings a little
@@ -105,7 +105,7 @@ import { selectFloat } from '../materials/Select.ts';
 // GUST_TIME_PERIOD), so the difference of the two poses is the frame's motion alone
 // (tools/render/verify-wind.mjs checks the sources). The URL option `windView` shows this field and
 // every plant's answer to it, and `__PONLAI__.windProbe` measures them
-// (packages/render/debug/WindView.ts, WindProbe.ts; docs/reference/url-options.md).
+// (packages/render/debug/WindView.ts; docs/reference/url-options.md).
 // `debugFlags.windFreeze = true` holds the vegetation's wind (its clocks and gust scroll, previous
 // equal to current) while the scene clock runs, for clips that want only the shadows or the jitter
 // to move; the clouds and the sea keep their wind.
@@ -158,14 +158,7 @@ export const GUST_TRAVEL = 1.8;
 // numbers reach the shaders as literals, as before.
 // The gust q's mean (`gustAt`): the gust noise is symmetric about 0, so q about 1/2.
 export const GUST_MEAN = 0.5;
-// The air's density (kg/m^3), the one Koizumi et al.'s drag coefficients were computed with
-// (Deform.ts CROWN_DRAG). The island's roughness length z0 (m): EN 1991-1-4's terrain category 0,
-// open sea and the coast exposed to it (as given in Markovic, Dobric and Gluhovic, see GUST_SCALE).
-// The mean wind at a height z (m) is U10 ln( z / z0 ) / ln( 10 / z0 ), the log law (`logLaw`).
-export const AIR_DENSITY = 1.2;
-export const ROUGHNESS = 0.003;
-/** The mean wind at `z` metres over U10's, by the log law over ROUGHNESS (0 at and below z0). */
-export const logLaw = ( z: number ): number => Math.max( 0, Math.log( z / ROUGHNESS ) / Math.log( 10 / ROUGHNESS ) );
+
 // Each plant's sway rate is its kind's times 1 + up to the look's `plantRateSpread`, in PLANT_RATE_BANDS
 // even steps from 0 (`plantWave`).
 export const PLANT_RATE_BANDS = 4;
@@ -227,24 +220,6 @@ function vegetationWind( direction: Vector2, response: WindResponse ) {
  * root and amplitudes). `createWindUniforms` holds two: the frame being rendered (the uniforms
  * themselves) and the frame rendered before it (`previous`), for motion vectors. */
 export type WindState = ReturnType<typeof vegetationWind>;
-
-/** A wind state's values as two vec4s, ( direction, breeze, clock ) and ( gust scroll, gust time,
- * plant clock, plants' speed ), and the state read back from two such nodes with the wind's
- * `response`: a debug kernel's per-step wind (packages/island/debug/WindProbe.ts), so the scrolls
- * stay read here alone (tools/render/verify-wind.mjs). */
-export const WIND_STATE_VEC4S = 2;
-export function packWindState( state: WindState ): number[] {
-
-	return [ state.direction.value.x, state.direction.value.y, state.breeze.value, state.clock.value,
-		state.gustScroll.value, state.gustTime.value, state.plantClock.value, state.plantSpeed.value ];
-
-}
-
-export function windStateOf( a: Node<'vec4'>, b: Node<'vec4'>, response: WindResponse ): WindState {
-
-	return { direction: a.xy, breeze: a.z, clock: a.w, gustScroll: b.x, gustTime: b.y, plantClock: b.z, plantSpeed: b.w, response } as unknown as WindState;
-
-}
 
 /** Add this object to shared before constructing materials, then give that same object to
  * Wind. Every consumer holds the same node identities throughout weather transitions. `response`:
@@ -353,37 +328,6 @@ export function gustAt( wind: WindState, position: Node<'vec2'> ): Node<'float'>
 
 }
 
-/** The plants' gust at a point (world x, z), 0..1: the gust q (`gustAt`) about its mean by the
- * look's `gustContrast`, sat( GUST_MEAN + gustContrast ( q - GUST_MEAN ) ), so the gusts and lulls
- * that run across the meadow and the grove carry most of the plants' motion (`windField`, the
- * meadow's blades). The clamp is symmetric about the mean, which stays GUST_MEAN. The sea and the
- * falling leaves read `gustAt` itself. */
-export function plantGust( wind: WindState, position: Node<'vec2'> ): Node<'float'> {
-
-	const contrast = wind.response.gustContrast;
-	const q = gustAt( wind, position );
-	return contrast === 1 ? q : clampNode( q.sub( GUST_MEAN ).mul( contrast ).add( GUST_MEAN ), 0, 1 );
-
-}
-
-/** The wind `back` seconds (a node, 0 or more) before the frame's, for a kernel that takes several
- * fixed steps between two of the wind's updates (FallingLeaves.ts): the frame's state with the
- * gusts' scroll moved back along the wind at the rate it travels (GUST_TRAVEL times the plants'
- * speed, `plantSpeed`), their time at GUST_EVOLUTION cells a second, and the air's displacement at
- * its velocity. The rates and the heading are the frame's: a weather change over the last `back`
- * seconds is not replayed. Read its gusts with `gustAt`: the scroll and time may fall below 0,
- * where the gust noise repeats over GUST_TILE and GUST_TIME_PERIOD as it does at their wraps. */
-export function windBefore( wind: WindUniforms, back: Node<'float'> ): WindState & { displacement: Node<'vec2'> } {
-
-	return {
-		...wind,
-		gustScroll: wind.gustScroll.sub( wind.plantSpeed.mul( GUST_TRAVEL ).mul( back ) ),
-		gustTime: wind.gustTime.sub( back.mul( GUST_EVOLUTION ) ),
-		displacement: wind.displacement.sub( wind.velocity.mul( back ) ),
-	} as unknown as WindState & { displacement: Node<'vec2'> };
-
-}
-
 /** An evolution time of `rate` cells a second for a field of its own that the wind reshapes (the
  * fog's banks, FogNoise.ts): the gusts' time axis rescaled, so it is integrated with the wind's
  * clocks (a function of the scene clock, held with them) and wraps where they wrap, every
@@ -395,14 +339,6 @@ export function evolutionTime( wind: WindState, rate: number ): Node<'float'> {
 
 }
 
-/** The wind's strength on the plants (m/s) at the gust `q` (`gustAt`): linear in the plants' speed
- * S = U_p (`plantSpeed`), S ( 1 + gustGain q ). */
-export function windStrength( wind: WindState, q: Node<'float'> ): Node<'float'> {
-
-	return wind.plantSpeed.mul( q.mul( wind.response.gustGain ).add( 1 ) );
-
-}
-
 /** A blade's offset (m, x and z within +-the wind's `gustJitter`) for its gust sample, from a hash
  * of its root (world x, z): added to the root it reads `gustAt` at. */
 export function gustJitter( wind: WindState, root: Node<'vec2'> ): Node<'vec2'> {
@@ -410,34 +346,6 @@ export function gustJitter( wind: WindState, root: Node<'vec2'> ): Node<'vec2'> 
 	const jitter = wind.response.gustJitter;
 	const x = fract( sin( dot( root, vec2( 63.7264, 10.873 ) ) ).mul( 42319.7231 ) );
 	return vec2( x, rootHash( root ) ).mul( 2 * jitter ).sub( jitter );
-
-}
-
-/** The wind at a point on the island (world x, z), for the vertex stage of vegetation: gusts are a
- * noise field swept with the wind's integrated travel and reshaped in time, so they visibly cross
- * the meadow. Returns
- * ( direction x, direction z, load, gust ): the wind's unit direction, the limbs' load there
- * (`plantLoad`) and the gust q (`gustAt`). One noise evaluation. */
-export function windField( wind: WindState, position: Node<'vec2'> ): Node<'vec4'> {
-
-	return Fn( () => windAt( wind, position ) )() as Node<'vec4'>;
-
-}
-
-/** `windField` as plain nodes, no function: callable in a vertex stage whose result reaches a
- * varying. */
-export function windAt( wind: WindState, position: Node<'vec2'> ): Node<'vec4'> {
-
-	const gust = plantGust( wind, position );
-	return vec4( wind.direction, plantLoad( wind, gust ), gust );
-
-}
-
-/** The limbs' load at the gust `q` (`gustAt`): the wind's strength there over the limbs'
- * reference speed, u_p = sat( S ( 1 + gustGain q ) / plantSpeed ) (`windStrength`), 0..1. */
-export function plantLoad( wind: WindState, q: Node<'float'> ): Node<'float'> {
-
-	return clampNode( windStrength( wind, q ).div( wind.response.plantSpeed ), 0, 1 );
 
 }
 

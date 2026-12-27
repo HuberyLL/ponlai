@@ -2,9 +2,8 @@
 //
 // The chain moves between the kept skies (clear and fair: PARKED_WEATHER never appears) and turns
 // the wind with each change of sky. It is plain code over plain data, free of three.js, so two hosts
-// run the same chain: the render pipeline's own Weather (Weather.ts `auto`, the art-review scene and
-// the test scenes) and the game's rules, which keep its state in the save
-// (packages/game/sim/weather.ts). Its future is known from its state: a host reads it ahead by
+// run the same chain: the render pipeline's own Weather (Weather.ts `auto`) and a host's, which
+// can keep its state. Its future is known from its state: a host reads it ahead by
 // drawing from a copy of the streams.
 //
 // - A sky holds for DWELL chain units, then moves to the next sky (`NEXT`) over FRONT units. The
@@ -21,7 +20,7 @@
 // - The draws come from two mulberry32 streams (`ChainStreams`): the sky's (a hold, then a turn's
 //   sky and its front's length, in that order) and the wind's own, so the sky's sequence does not
 //   depend on the wind's draws. The render pipeline starts both from fixed seeds (RENDER_STREAMS);
-//   the game seeds them from its own seed (`seededStreams`), so each game has its own weather.
+//   a host may seed them from its own seed, so each game has its own weather.
 //
 // Rules: a draw is taken only through `drawHold` and `drawTurn`, in the order above, so a host that
 // reads the chain ahead (a forecast) draws from a copy of the streams and meets the same turns the
@@ -39,20 +38,12 @@ export interface SkyWind { level: WindLevel; heading: number }
 /** The prevailing wind's heading (degrees, Weather.ts `windDirection`'s convention): the
  * weather's wind turns about it, the landscape and the sea's swell keep it. */
 export const PREVAILING_HEADING = 40;
-/** The wind a sky loads with, at rest: gentle, from the prevailing heading. */
-export const RESTING_WIND: Readonly<SkyWind> = { level: 'gentle', heading: PREVAILING_HEADING };
 
 /** Two mulberry32 states. */
 export interface ChainStreams { sky: number; wind: number }
 
 /** The render pipeline's streams at the start (Weather.ts: a load, a scene jump). */
 export const RENDER_STREAMS: Readonly<ChainStreams> = { sky: 0x5eed, wind: 0x3b1d };
-
-export function seededStreams( seed: number ): ChainStreams {
-
-	return { sky: ( Math.imul( seed ^ 0x5eed, 0x9E3779B1 ) ^ 0x2545F491 ) | 0, wind: ( Math.imul( seed ^ 0x3b1d, 0x85EBCA6B ) ^ 0x68E31DA4 ) | 0 };
-
-}
 
 /** How long a sky holds (chain units: a draw in [ 0, 1 ) spans it). */
 export const DWELL = { min: 90, span: 150 } as const;

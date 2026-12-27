@@ -123,17 +123,6 @@ function levelCross( m: number, theta: number ): [ number, number ] {
 
 }
 
-/** The trilinear read's power, over the positions, of a unit wave of ( tx, tz ) radians per texel
- * at level `level` (0 to 8). */
-export function trilinearPower( level: number, tx: number, tz: number ): number {
-
-	const m = Math.min( Math.floor( level ), LAST_LEVEL - 1 ), f = level - m;
-	const cx = levelCross( m, tx ), cz = levelCross( m, tz );
-	return ( 1 - f ) ** 2 * levelPower( m, tx ) * levelPower( m, tz ) + f * f * levelPower( m + 1, tx ) * levelPower( m + 1, tz )
-		+ 2 * f * ( 1 - f ) * ( cx[ 0 ] * cz[ 0 ] - cx[ 1 ] * cz[ 1 ] );
-
-}
-
 /** The anisotropic filter's reads along the footprint's long axis: n of them over `length` texels,
  * their power on a wave of `t` radians per texel along that axis. */
 export function linePower( n: number, length: number, t: number ): number {

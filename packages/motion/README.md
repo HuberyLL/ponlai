@@ -206,17 +206,15 @@ The same calls give the same motion: no clock and no random number is read.
 
 ## Checking it
 
-`npm run check` runs three, each with planted faults of its own (`--faults`):
+`npm run check` runs two, each with planted faults of its own (`--faults`):
 
-- `tools/motion/verify-moves.mjs` plays every way of moving and every thing carried on the game's own figures, and
+- `tools/motion/verify-moves.mjs` plays every way of moving and every thing carried on the figures of `packages/figure`, and
   reads their skin for what no person's body does: a part through another, a foot that stands in the air, a hand
   bent back, a start more sudden than the captured one; and their way for a body that nearly stops on it, hurries
   or stoops before the captured one does. It has two of them do all that two do together, and reads as well whether they
   begin, whether their hands are on each other, and whether one is in the other. `--all --table` prints each motion's worst moment;
 - `tools/motion/verify-holds.mjs` has bodies of four kinds carry a general set of things, a nut to a crate, and reads
-  how each is held; and has them take a thing up from wherever they stand about it;
-- `tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how it is turned
-  and how quickly either changes; and whether the body keeps to its way, and its feet beside what lies there.
+  how each is held; and has them take a thing up from wherever they stand about it.
 
-`motions.html` shows any way of moving on an islander
+`motions.html` shows any way of moving on a figure
 ([The motion preview](../../docs/reference/url-options.md#the-motion-preview)).

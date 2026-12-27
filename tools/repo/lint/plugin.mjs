@@ -20,15 +20,13 @@
 //   ending in `.renderer`, unless the file is on the rule's shrink-only list (`OFF_GRAPH_DRAWS`; a
 //   listed file without such a call is reported too). It does not see a draw on a renderer by
 //   another name (`r.render(`, `quad.render( renderer )`): only its `.setRenderTarget(` catches it.
-// - `ponlai/chunk-normals`: `computeVertexNormals`. packages/island/world/ only.
 // - `ponlai/no-dynamic-draw`: `DynamicDrawUsage`. All code.
 // - `ponlai/timestamp-owner`: `trackTimestamp` and three's timestamp pools (`timestampPools`,
 //   `takeTimestamps`, `resolveTimestamps`, `resolveTimestampsAsync`). All code but
 //   packages/render/post/GpuFrameTimer.ts, packages/render/debug/FrameProfiler.ts and
 //   packages/render/three/.
 // - `ponlai/scene-clock`: the wall clock: `performance.now()`, `Date.now()`, `new Date()`, `Date()`.
-//   All code but the debug folders (packages/render/debug/, packages/island/debug/),
-//   packages/game/GameDebug.ts and app/QualityDetect.ts.
+//   All code but packages/render/debug/.
 // - `ponlai/vegetation-tag`: reading `alphaToCoverage` (setting it is fine). All code.
 //
 // An exception is a comment on the line above the one it excepts, naming the rule and a reason a
@@ -38,7 +36,7 @@
 // A real violation that cannot be fixed yet is excepted the same way, its reason starting with
 // `known violation:`. A disable comment that no longer suppresses anything is an error, so the
 // exceptions stay true. For `ponlai/scene-clock`, a reading that only measures how long something
-// took, budgets a slice of work, times out a wait or paces the game's interface in the player's
+// took, budgets a slice of work, times out a wait or paces an interface in the player's
 // time (its animations, the wheel's repeat limit: they go on while the scene is paused) is an
 // exception; one that decides what the scene shows is a violation.
 //
@@ -177,14 +175,12 @@ const OFF_GRAPH_DRAWS = new Set( [
 	'packages/render/lighting/RefractedSun.ts',
 	'packages/render/lighting/SolarShadow.ts',
 	'packages/render/lighting/SwimmerShadows.ts',
-	'packages/render/materials/ProceduralTextures.ts',
 	'packages/render/ocean/ShoreWaves.ts',
 	'packages/render/ocean/WaveMaps.ts',
 	'packages/render/sky/Atmosphere.ts',
 	'packages/render/sky/SkyBake.ts',
 	'packages/render/sky/Sky.ts',
 	'packages/render/sky/Streaks.ts',
-	'packages/render/vegetation/TreeSurfaces.ts',
 	'packages/render/weather/RainCollision.ts',
 ] );
 const PASS_ON_GRAPH = 'New frame work is a pass on the frame graph: add it with `addPass`, declare its target with a size class and every texture it binds as a read (a pass that draws for itself is a `callback` pass, as lighting/SwimmerShadows.ts `swimmerShadowsPass`). Read the header of packages/render/post/Pipeline.ts and docs/reference/three-behaviour.md, Frame work on the graph.';
@@ -254,20 +250,12 @@ const passOnGraph = {
 	},
 };
 
-// ---- chunk-normals
-
-const chunkNormals = selectorRule(
-	'no computeVertexNormals on a chunk\'s own triangles',
-	[ 'CallExpression > MemberExpression.callee[computed=false][property.name="computeVertexNormals"]' ],
-	'computeVertexNormals on a chunk\'s geometry averages only that chunk\'s triangles, so the normals on a chunk\'s border differ from its neighbour\'s and the seam shows. Data on a chunk border must be bit-identical in both chunks: take normals and curvature from a world-anchored lattice or field (central differences of the function, as SeabedTile.ts does) or from the apron round the chunk. Read the header of packages/island/world/Chunks.ts.',
-);
-
 // ---- no-dynamic-draw
 
 const noDynamicDraw = selectorRule(
 	'no DynamicDrawUsage',
 	[ 'MemberExpression[computed=false][property.name="DynamicDrawUsage"]', 'ImportSpecifier[imported.name="DynamicDrawUsage"]' ],
-	'With DynamicDrawUsage three r187 re-uploads the whole buffer on every draw. Leave the attribute at its static usage and, after writing it, bump its version with update ranges (`addUpdateRange`, `needsUpdate = true`), so only what changed is uploaded, once. Read packages/render/weather/LightningStrike.ts (the comment on its static usage) and packages/render/vegetation/Instances.ts.',
+	'With DynamicDrawUsage three r187 re-uploads the whole buffer on every draw. Leave the attribute at its static usage and, after writing it, bump its version with update ranges (`addUpdateRange`, `needsUpdate = true`), so only what changed is uploaded, once. Read packages/render/weather/LightningStrike.ts (the comment on its static usage).',
 );
 
 // ---- timestamp-owner
@@ -331,7 +319,6 @@ export default {
 		'tsl-only': tslOnly,
 		'history-on-graph': historyOnGraph,
 		'pass-on-graph': passOnGraph,
-		'chunk-normals': chunkNormals,
 		'no-dynamic-draw': noDynamicDraw,
 		'timestamp-owner': timestampOwner,
 		'scene-clock': sceneClock,

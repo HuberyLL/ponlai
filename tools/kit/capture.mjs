@@ -76,15 +76,14 @@
 // view is a fresh load of `<url>?<query>`; each later one is reached in place by the exact scene
 // jump (`await __PONLAI__.establishScene( <query> )`, the loop started, one frame rendered at the
 // jump's camera), then the view's own eval (a throw fails the view) and everything above, as after a
-// load: the frame then equals a fresh load's (app/main.ts). Only load-time options (quality, aa,
+// load: the frame then equals a fresh load's (packages/render/assemble/SceneJump.ts). Only load-time options (quality, aa,
 // size and dpr, the debug switches) need a new page, and every view of a set shares them.
 // - Capability: the page must keep that contract (`__PONLAI__.sceneJump === SCENE_JUMP`); on an
 //   older build, and with --page-per-view, the worker stops after its first view and capture-set
 //   starts a fresh worker per view.
 // - Evals the jump does not undo: the jump resets the scene's options and camera, not GUI or console
 //   changes, so a view whose message says `last` ends its page after its capture. --eval takes a page
-//   per view, and so does --eval-ready unless `--ready-reads` says those steps only read the frame
-//   (tools/island/region-colours.mjs `capture --warm`).
+//   per view, and so does --eval-ready unless `--ready-reads` says those steps only read the frame.
 // - The GPU slot is leased (`leaseGpuLock`, docs/reference/gpu-lock.md): the worker may give it up
 //   before a view once it has held it for --lease seconds; --lease 0 frees it after every view. The
 //   lease changes when views run, never what they render.
@@ -100,7 +99,7 @@
 // waited, comparisons, the largest difference, the settled signal's block), the diagnostics
 // samples and `diag`, the adapter, `evals` and `readyEvals` (`{ eval, value }` or `{ eval, error }`),
 // console errors and failed requests, `meanFrameMs`, and `crops` when the page sets
-// `window.__PONLAI_CROPS__` (tools/island/parity/views.mjs). stdout prints each eval, `unsettled` or
+// `window.__PONLAI_CROPS__` (tools/kit/parity/tables.mjs). stdout prints each eval, `unsettled` or
 // `unstable` when so, the file with the diagnostics, and the errors. A worker writes to the paths
 // capture-set names and adds `page`: the visit's index, `load` or `jump`, the view before, the world
 // time, the lock wait (`lockKept` when kept), the time to the screenshot and the page's memory.
@@ -128,7 +127,7 @@ import { patient, playing } from './playing.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import PROJECT from '../project.mjs';
 import { outputDir } from './root.mjs';
-import { reviewUrl } from './page-query.mjs';
+import { pageUrl } from './page-query.mjs';
 
 /** the contract's version this tool drives (`__PONLAI__.sceneJump`,
  * packages/render/assemble/SceneJump.ts) */
@@ -221,14 +220,14 @@ async function openPage( viewport ) {
  * load would hold a shared slot through its CPU world generation with the GPU nearly idle. The
  * cost: the GPU set-up no longer overlaps the world's generation, so a load takes that much longer
  * from end to end. The gate is on the device, not the adapter: the page may ask for the adapter
- * before its world starts. The world's marker is `window.__PONLAI_WORLD__.ready`
- * (packages/island/world/WorldStart.ts, debug pages); a page without it (an older build) takes the
+ * before its world starts. The world's marker is the
+ * configuration's `page.world`; a page without it takes the
  * slot once it asks for its device, so its world is generated under the slot. */
 async function loadToWorld( page, url ) {
 
 	const started = Date.now();
 	// not the load event: the page's top-level awaits wait for the gate
-	await page.goto( reviewUrl( url ), { waitUntil: 'domcontentloaded', timeout: worldTimeout } );
+	await page.goto( pageUrl( url ), { waitUntil: 'domcontentloaded', timeout: worldTimeout } );
 	// the world in, or the device asked for (the renderer's start, after the world's module has run)
 	// on a page without the marker
 	await page.waitForFunction( ( n ) => window[ n.world ]?.ready || ( ! window[ n.world ] && window[ n.gpuGate ]?.asked ),

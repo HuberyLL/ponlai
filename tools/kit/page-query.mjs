@@ -1,34 +1,20 @@
-// The island page's query for a tool: the art-review scene (`review`) unless the query asks for the game.
+// The page a tool opens when its URL names none: the configuration's `page.path` (tools/project.mjs).
 //
-// The page at `/` is the game; the art-review scene, which the capture, parity, probe, profile and
-// verify tools render, is `?review` (app/AppSettings.ts). A tool hands every query it loads the
-// island page with through `reviewQuery`. `game` is the tools' word for the game's page and is
-// taken off, since the game is the page itself. The test scenes' page (`scenes.html`) takes no such
-// option.
-//   import { reviewQuery } from '../kit/page-query.mjs';
-//   page.goto( `${ base }?${ reviewQuery( 'paused&t=12' ) }` );
+// Every tool that loads a page hands its URL through `pageUrl`: one that names a page (`.html`) stays
+// as it is, one of a server alone opens the default page. The default's own options stand unless the
+// URL gives them.
+//   import { pageUrl } from '../kit/page-query.mjs';
+//   page.goto( pageUrl( `${ base }?paused&t=12` ) );
+import PROJECT from '../project.mjs';
 
-/** `query` with or without its `?` */
-export function reviewQuery( query ) {
-
-	const params = new URLSearchParams( String( query ).replace( /^\?/, '' ) );
-	if ( params.has( 'game' ) ) {
-
-		params.delete( 'game' );
-		return params.toString().replace( /=(?=&|$)/g, '' );
-
-	}
-	if ( params.has( 'review' ) ) return String( query ).replace( /^\?/, '' );
-	const rest = String( query ).replace( /^\?/, '' );
-	return rest ? `review&${ rest }` : 'review';
-
-}
-
-export function reviewUrl( url ) {
+export function pageUrl( url ) {
 
 	const u = new URL( String( url ) );
-	if ( u.pathname.endsWith( '.html' ) && ! u.pathname.endsWith( 'index.html' ) ) return u.href;
-	u.search = reviewQuery( u.search );
-	return u.href;
+	if ( u.pathname.endsWith( '.html' ) ) return u.href;
+	const page = new URL( PROJECT.page.path, u );
+	const own = new URLSearchParams( u.search );
+	const given = [ ...page.searchParams ].filter( ( [ name ] ) => ! own.has( name ) ).map( ( [ name, value ] ) => value ? `${ name }=${ value }` : name );
+	page.search = [ ...given, u.search.slice( 1 ) ].filter( Boolean ).join( '&' );
+	return page.href;
 
 }

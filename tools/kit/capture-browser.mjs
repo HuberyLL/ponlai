@@ -1,13 +1,13 @@
 // The browser and the readiness that tools/kit/capture.mjs and tools/kit/parity/capture-clip.mjs share.
 //
 // Profile slots. Each capture runs in a persistent browser profile instead of a fresh one, so the
-// page's world cache (IndexedDB, packages/island/world/WorldCache.ts) and the browser's GPU shader cache hit
+// page's own caches (IndexedDB) and the browser's GPU shader cache hit
 // from the second load on: a cache miss generates the island again and compiles every shader again. A
 // profile serves one browser at a time, so the profiles are slots, `<root>/<browser build>/<n>`, each
 // taken with its own lock: the directory `<n>.lock` (mkdir is atomic) holding owner.json (pid), stale
 // once that process is gone. The slots are independent of tools/kit/gpu-lock.mjs (taken after it,
 // held only while the browser runs).
-// - Affinity: a slot is warm for the pages it has served, not for every page (the world cache is per
+// - Affinity: a slot is warm for the pages it has served, not for every page (what is stored is per
 //   origin, so per preview port). A caller that names its page (`url`) takes the slots that page used
 //   last first: `<root>/<browser build>/affinity.json` maps the page's origin plus its build's id (a
 //   hash of the page's HTML without the query: a production build's names its hashed bundles; the URL
@@ -36,11 +36,10 @@
 // - The root is `artifacts/.capture-profiles` of the main checkout (git's common directory; the
 //   configuration's `output.profiles`), so every worktree shares the warm slots;
 //   <prefix>CAPTURE_PROFILES (the configuration's `machine.envPrefix`, then the name) moves it. Safe to delete.
-// - What the profile keeps cannot change a capture: the world cache is keyed on the generator's
-//   sources, options and browser (a hit is byte-identical to a miss), and each preview port is its
-//   own origin with its own entry; the shader cache is keyed on the shader. The HTTP cache
+// - What the profile keeps cannot change a capture: the shader cache is keyed on the
+//   shader, and each preview port is its own origin. The HTTP cache
 //   revalidates (Vite's dev and preview servers send `no-cache`). localStorage and sessionStorage
-//   (the remembered quality tier, a saved game) are cleared before every page's scripts run.
+//   (whatever a page remembers) are cleared before every page's scripts run.
 //
 // Readiness by stability. A paused page (aa=off; the temporal modes wait for their rest, below)
 // is ready when its image stops changing, however many frames that takes. It first waits for its own
@@ -133,8 +132,7 @@ const PAGE_MEMORY = 18 * 1024 ** 3;
 /** ms: how long a set keeps its page when another tool waits for a place. A new page of a world in
  * the store costs under a minute. */
 export const PAGE_LEASE = 4 * 60000;
-/** The cores a page is told it has. It starts a worker for nearly each one to generate a world
- * (packages/island/world/WorldChunks.ts), and with all of the machine's, two pages at once leave
+/** The cores a page is told it has. It starts a worker for nearly each one to generate a world, and with all of the machine's, two pages at once leave
  * nothing for the rest of it. */
 const PAGE_CORES = 8;
 

@@ -36,7 +36,7 @@ export class Happens {
 	constructor( kit: Kit, private readonly place: Place, private readonly asked: readonly Asked[] ) {
 
 		const { bodies = {}, shapes = {}, things, meshes } = place.file, numbers = ( [ offset, count ]: readonly [ number, number ] ) => new Float32Array( place.data, offset, count );
-		this.effects = new Effects( kit, { bodies: Object.fromEntries( Object.entries( bodies ).map( ( [ name, { at, off, long, size } ] ) => [ name, body( numbers( at ), numbers( off ), long, size, { thing: name } ) ] ) ), things, views: place.views, breeze: { code: place.sway.code + breeze, bindings: place.sway.bindings }, drift: () => this.drift, ground: ( x, z ) => place.groundAt( x, z ), shapes: Object.fromEntries( Object.entries( shapes ).map( ( [ name, own ] ) => [ name, { meshes: own, half: halfOf( own.map( ( m ) => meshes[ m ].box ) ) } ] ) ), draws: { layout: place.layout, draw: ( pass, copies ) => place.draw( pass, copies ) }, fires: place.played ? { campfire: place.played } : {} } );
+		this.effects = new Effects( kit, { bodies: Object.fromEntries( Object.entries( bodies ).map( ( [ name, { at, off, long, size } ] ) => [ name, body( numbers( at ), numbers( off ), long, size, { thing: name } ) ] ) ), things, views: place.views, breeze: { code: place.sway.code + breeze, bindings: place.sway.bindings }, drift: () => this.drift, ground: ( x, z ) => place.groundAt( x, z ), shapes: Object.fromEntries( Object.entries( shapes ).map( ( [ name, own ] ) => [ name, { meshes: own, half: halfOf( own.map( ( m ) => meshes[ m ].box ) ) } ] ) ), draws: { layout: place.layout, draw: ( pass, copies ) => place.draw( pass, copies ) }, fires: place.played ? { campfire: place.played.file } : {} } );
 
 	}
 
@@ -50,14 +50,14 @@ export class Happens {
 
 	}
 
-	/** What each asks for. (The fire's light and the plants' are known once the light shines.) */
-	private happening( { kind, at = [], when = 0, seed = 1, light, bright = 1, ...more }: Asked ): Happening {
+	/** What each asks for; nothing, where the fire it is about does not burn. (The fire's light and the plants' are known once the light shines.) */
+	private happening( { kind, at = [], when = 0, seed = 1, light, bright = 1, ...more }: Asked ): Happening | null {
 
 		const { place } = this, [ x = 0, y = 0, z = y ] = at, where: Vec = at.length === 3 ? [ x, y, z ] : [ x, at.length ? place.groundAt( x, y ) : 0, y ];
 		if ( kind === 'campfire' ) {
 
 			const fire = place.embers();
-			if ( fire ) return { kind: campfire( light ?? fire.light, bright ), at: fire.foot, when, seed, ...more };
+			return fire && { kind: campfire( light ?? fire.light, bright ), at: fire.foot, when, seed, ...more };
 
 		}
 		if ( kind === 'spores' ) return { kind: spores( light ?? [ 30, 30, 30 ] ), at: [ 0, 0, 0 ], when, seed, ...more, places: springs( place.shown, where ) };
@@ -73,7 +73,7 @@ export class Happens {
 
 	private tell(): void {
 
-		if ( ! this.told ) this.effects.happen( this.asked.map( ( a ) => this.happening( a ) ) );
+		if ( ! this.told ) this.effects.happen( this.asked.map( ( a ) => this.happening( a ) ).filter( ( h ) => h !== null ) );
 		this.told = true;
 
 	}
