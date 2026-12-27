@@ -123,7 +123,14 @@ const LOW = 0.1;
 const STRIKE = 0, FERN = 2, BRUSH = 3, BONE = 4;
 
 /** One discharge: when it begins, and all of it that does not change while it goes on. */
-interface Strike { kind: number; start: number; strong: number; at: Vec[]; stroke: Omit<Stroke, 'count' | 'front' | 'trunk' | 'limbs' | 'glow' | 'apart' | 'lies' | 'age' | 'second' | 'surge'>; lot: () => number }
+interface Struck { kind: number; start: number; strong: number; at: Vec[]; stroke: Omit<Stroke, 'count' | 'front' | 'trunk' | 'limbs' | 'glow' | 'apart' | 'lies' | 'age' | 'second' | 'surge'>; lot: () => number }
+/** The same with its beat: how long it feels its way, when it strikes and strikes again and how strongly, over how strong it is, and where the air it leaves behind is blown. */
+interface Strike extends Struck { feels: number; times: { at: number; strength: number }[]; blown: Vec }
+
+/** What has been found of the discharges of an energy: each is told by its number alone, and is asked for again in every frame while it goes on. */
+const found = new WeakMap<Holding, Map<string, Strike | null>>();
+/** So many are kept. */
+const KEPT = 2000;
 
 /** All strokes of one energy that are seen while a frame is open round a second, those that matter most first. `ground`: how high it is somewhere. */
 export function strokesAt( one: Holding, of: number, form: number, ways: Ways, air: Air, time: number, long: number, ground: ( x: number, z: number ) => number ): Stroke[] {
@@ -135,7 +142,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 	const boneAt = ( { keeps, late, is }: typeof bones[ number ], second: number ) => is( Math.max( Math.floor( ( second - begins ) / keeps + late ), 0 ) );
 
 	/** a discharge of a kind, the `turn`th at one of its places; null where there is none */
-	const struck = ( kind: number, slot: number, turn: number, many: number, start: number, id: number, lot: () => number ): Strike | null => {
+	const struck = ( kind: number, slot: number, turn: number, many: number, start: number, id: number, lot: () => number ): Struck | null => {
 
 		// (only as many as there is of it by then)
 		const there = muchOf( one, start );
@@ -189,6 +196,26 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 		return { kind, start, strong, lot, at: brush ? [] : [ from.at ], stroke: { ...base, copy, seed: id, tree: ( brush ? air.brushes : air.leaps )( turns ), air: true, goes, knot, to, bow: goes === TO_KNOT ? own.bows * ( 0.5 + lot() ) : goes === TO_PLACE ? 0.1 * lot() : 0, wide: brush ? 0.35 : goes === AWAY ? 0.7 : 1, white: goes === AWAY ? ( brush ? 0 : 0.35 ) : 1 } };
 
 	};
+	/** the same with its beat, found once */
+	const known = found.get( one ) ?? new Map<string, Strike | null>(), beaten = ( kind: number, slot: number, turn: number, many: number, start: number, id: number, lot: () => number ): Strike | null => {
+
+		const key = `${ of } ${ form } ${ kind } ${ slot } ${ turn }`, had = known.get( key );
+		if ( had !== undefined ) return had;
+		const hit = struck( kind, slot, turn, many, start, id, lot );
+		let now: Strike | null = null;
+		if ( hit ) {
+
+			const feels = FEELS * root * ( 0.6 + 0.8 * lot() ), again = 2 + Math.floor( 3 * lot() ), blown: Vec = [ lot() - 0.5, lot() - 0.3, lot() - 0.5 ], times = [ { at: start + feels, strength: 1 } ];
+			for ( let k = 0; k < again; k ++ ) times.push( { at: times[ k ].at + ( 0.03 + 0.035 * lot() ) * root, strength: times[ k ].strength * ( 0.5 + 0.35 * lot() ) } );
+			now = { ...hit, feels, times, blown };
+
+		}
+		if ( known.size >= KEPT ) known.clear();
+		known.set( key, now );
+		return now;
+
+	};
+	found.set( one, known );
 	/** adds one as it is just now, if there is anything of it to be seen */
 	const put = ( stroke: Strike[ 'stroke' ], now: Omit<Stroke, keyof Strike[ 'stroke' ] | 'count' | 'apart'> ) => {
 
@@ -228,7 +255,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 			const phase = ( slot + 0.7 * lots( hashed( seed, kind, slot ) )() ) / Math.max( many, 1 ), now = Math.floor( ( time - begins ) / each + phase );
 			for ( let turn = now - Math.ceil( ( OUT + YOUNG ) / each_ ); turn <= now; turn ++ ) {
 
-				const id = hashed( seed, kind, slot, turn ), lot = lots( id ), start = begins + ( turn - phase + 0.25 * lot() ) * each, one = time + long / 2 < start ? null : struck( kind, slot, turn, many, start, id, lot );
+				const id = hashed( seed, kind, slot, turn ), lot = lots( id ), start = begins + ( turn - phase + 0.25 * lot() ) * each, one = time + long / 2 < start ? null : beaten( kind, slot, turn, many, start, id, lot );
 				if ( one ) all.push( one );
 
 			}
@@ -237,17 +264,16 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 
 	} );
 	const apart = 0.22 * Math.sqrt( room * 0.2 ) * size, great = all.filter( ( { at } ) => at.length > 0 );
-	for ( const { kind, start, strong: full, at: places, stroke, lot } of all ) {
+	for ( const { kind, start, strong: full, at: places, stroke, feels, times: beats, blown } of all ) {
 
 		// (one that strikes where another has just struck is no more than a hair)
 		const beside = kind < FERN && great.some( ( o ) => o.start < start && o.start > start - YOUNG * root && o.stroke.copy === stroke.copy && o.at.some( ( p ) => places.some( ( q ) => Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) < apart ) ) ), strong = full * ( beside ? own.faint : 1 );
-		const feels = FEELS * root * ( 0.6 + 0.8 * lot() ), again = 2 + Math.floor( 3 * lot() ), blown: Vec = [ lot() - 0.5, lot() - 0.3, lot() - 0.5 ], times = [ { at: start + feels, strength: strong } ];
-		for ( let k = 0; k < again; k ++ ) times.push( { at: times[ k ].at + ( 0.03 + 0.035 * lot() ) * root, strength: times[ k ].strength * ( 0.5 + 0.35 * lot() ) } );
+		const times = beats.map( ( { at, strength } ) => ( { at, strength: strength * strong } ) );
 		// All of it takes the one way there was when it struck, wherever the shape goes meanwhile: only the air it has made hot is carried off.
 		// What shines is the last it did; of those before only what glows on is left
 		const second = times[ 0 ].at, last = Math.max( times.filter( ( { at } ) => at - long / 2 < time ).length - 1, 0 ), adds = ( lasts: number ) => times.reduce( ( sum, { at, strength } ) => sum + strength * fades( time - at, long, lasts * root ), 0 );
 		// (what has arrived nowhere draws back once it has done)
-		const draws = stroke.white < 1 && kind < FERN ? Math.min( Math.max( ( time - times[ again ].at ) / ( BACK * root ), 0 ), 1 ) : 0, front = Math.min( Math.max( 1 + ( time + long / 2 - second ) / feels, 0 ), 1 ), flash = adds( FLASH ), flows = adds( FLOWS ), feeling = time < second ? 0.12 * front * strong : 0, limbs = 0.6 * flash + 0.4 * flows + feeling, { white } = stroke;
+		const draws = stroke.white < 1 && kind < FERN ? Math.min( Math.max( ( time - times[ times.length - 1 ].at ) / ( BACK * root ), 0 ), 1 ) : 0, front = Math.min( Math.max( 1 + ( time + long / 2 - second ) / feels, 0 ), 1 ), flash = adds( FLASH ), flows = adds( FLOWS ), feeling = time < second ? 0.12 * front * strong : 0, limbs = 0.6 * flash + 0.4 * flows + feeling, { white } = stroke;
 		for ( let k = last; k >= 0; k -- ) {
 
 			const { at, strength } = times[ k ], now = k === last ? 1 : 0;
