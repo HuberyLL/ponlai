@@ -1,0 +1,92 @@
+// needs: common.wgsl, volume.wgsl, writes.wgsl, castmap.wgsl, castown.wgsl, lumps.wgsl, ice.wgsl, iceinner.wgsl
+// Crystals as the eye sees them, the white ones among the scene's things and the clear ones on a layer, and as the sun does.
+@group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
+@group( 0 ) @binding( 1 ) var<storage, read> ice: array<Crystal>;
+override GLASS: u32 = 0;      // 1: the clear ones are drawn, 0: the white ones
+
+struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) @interpolate( flat ) which: u32, @location( 2 ) @interpolate( flat ) face: u32 }
+
+@vertex fn vs( @builtin( vertex_index ) v: u32, @builtin( instance_index ) which: u32 ) -> Corner {
+
+	// (one that is not drawn is nowhere)
+	if ( ice[ which ].wide <= 0 || ice[ which ].glass != GLASS ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0, 0 ); }
+	let at = ice[ which ].corners[ cornerOf( v ) ].xyz;
+	let clip = eye.toClip * vec4f( at, 1 );
+	return Corner( clip + vec4f( eye.jitter.xy * clip.w, 0, 0 ), at, which, faceOf( v ) );
+
+}
+
+/** How the skin of a crystal lies at a place on one of its faces: steps that it grew by, and edges that are not quite sharp. `worn`: how near an edge is, 0 to 1. */
+struct Skin { n: vec3f, worn: f32 }
+fn skinAt( which: u32, face: u32, p: vec3f, off: f32 ) -> Skin {
+
+	let own = ice[ which ].faces[ face ];
+	let wide = ice[ which ].wide;
+	let q = within( which, p );
+	let lot = chances( vec3u( ice[ which ].seed, face, 17 ), 0 );
+	// each edge is as broad as the eye can tell, and no broader than it is
+	let edge = min( max( clamp( 0.05 * wide, 0.0004, 0.0016 ), 0.7 * off ), 0.25 * wide );
+	var n = own.xyz;
+	var worn = 0.0;
+	for ( var k = 0u; k < 12; k ++ ) {
+
+		if ( k == face ) { continue; }
+		let f = ice[ which ].faces[ k ];
+		let near = 1 - smoothstep( 0.0, edge, ( f.w - dot( f.xyz, p ) ) / max( length( cross( f.xyz, own.xyz ) ), 0.05 ) );
+		n += f.xyz * ( 0.8 * near );
+		worn = max( worn, near );
+
+	}
+	// (a face grows sheet upon sheet: steps across it, close together here and far apart there)
+	let lumps = lumpsAt( q * 9 + lot );
+	let steps = q.z * 260 * mix( 0.6, 1.4, lot.x ) + 5 * lumps.x;
+	let step_ = pow( abs( fract( steps ) * 2 - 1 ), 8 ) * smoothstep( - 0.05, 0.3, lumps.y );
+	let fades = clamp( 1 - off * 260, 0, 1 );
+	n += ice[ which ].axis * ( 0.16 * step_ * fades * select( 0.35, 1.0, face < 6 ) );
+	n += ( lumpsAt( q * 17 + lot.yzx ).xyz ) * 0.035 + ( lot - 0.5 ) * 0.05;
+	return Skin( normalize( n ), worn );
+
+}
+
+/** What one sees where light does not come through: more ice behind this, as deep as it goes. */
+const DEEP = vec3f( 0.05, 0.17, 0.235 );
+const SNOW = vec3f( 0.86, 0.9, 0.93 );
+/** Ice turns back about a quarter of what wax does of the light that falls straight on it (gloss.wgsl `STRAIGHT_ON`). */
+const SHINE = 0.27;
+
+/** What a crystal is seen as, before any light: `past`: what is seen where light does not come through. */
+fn iced( i: Corner, past: vec3f ) -> Solid {
+
+	let which = i.which;
+	let flat_ = ice[ which ].faces[ i.face ].xyz;
+	let ray = i.at - eye.at.xyz;
+	let far = length( ray );
+	let d = ray / far;
+	let pixel = far * 2 * length( eye.up.xyz ) / eye.up.w;
+	let skin = skinAt( which, i.face, i.at, pixel );
+	var n = skin.n;
+	if ( dot( n, d ) > - 0.02 ) { n = normalize( n - d * ( dot( n, d ) + 0.02 ) ); }
+	let clear = ice[ which ].clear;
+	let within_ = inner( which, i.at, n, d, 0.5 );
+	// frost lies on its foot, on its edges and where it looks up
+	let q = within( which, i.at );
+	let grain = lumpsAt( q * 23 + 0.3 );
+	let rime = ice[ which ].rime * smoothstep( 0.35, 0.75, 0.55 * ( 1 - q.z / max( ice[ which ].long, 1e-3 ) ) + 0.22 * flat_.y + 0.3 * skin.worn + 0.55 * grain.x + 0.2 * grain.z ) * mix( 1.0, 0.45, clear );
+	// (an edge is a little rough: it sends light every way, and draws the crystal's outline)
+	let edged = 0.4 * skin.worn;
+	// (a face is as smooth as it grew: one flashes as a mirror does, another over a broad part of a turn)
+	let polished = mix( 0.06, 0.2, chances( vec3u( ice[ which ].seed, i.face, 23 ), 0 ).x );
+	let colour = mix( mix( within_.milk + within_.left * past, SNOW, edged ), SNOW, rime );
+	let wide = clamp( u32( round( 4000 * ice[ which ].wide ) ), 1, 255 ) << 8;
+	return Solid( colour * 0.62, mix( mix( polished, 0.3, skin.worn ), 0.62, rime ), colour * 0.42, SHINE, n, flat_, LEAF | FIRM | wide, 1, vec3f( 0 ) );
+
+}
+
+@fragment fn fs( i: Corner ) -> Thing { return stands( iced( i, DEEP ) ); }
+
+@vertex fn sunward( @builtin( vertex_index ) v: u32, @builtin( instance_index ) which: u32 ) -> @builtin( position ) vec4f {
+
+	if ( ice[ which ].wide <= 0 || ice[ which ].glass != GLASS ) { return vec4f( 0, 0, 2, 1 ); }
+	return castAt( ice[ which ].corners[ cornerOf( v ) ].xyz );
+
+}
