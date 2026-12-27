@@ -5,7 +5,8 @@
 //
 // A leaf thinner than a pixel is met by some of the pictures and missed by others. By what lies round it in one of them alone,
 // what was gathered of it would be thrown away in each that misses it, and it would flicker for ever. So it is also kept how far the
-// pictures of a place have been from what was gathered of it: as far as they differ among themselves, that is no change.
+// pictures of a place have been from what was gathered of it: as far as they differ among themselves, that is no change. But only while
+// the same thing is there: behind a leaf that goes by nothing of it may stay.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var lit: texture_2d<f32>;
@@ -13,6 +14,8 @@
 @group( 0 ) @binding( 4 ) var last: texture_2d<f32>;
 @group( 0 ) @binding( 6 ) var moves: texture_2d<f32>;                    // how far the wind has taken what is there since the last picture
 @group( 0 ) @binding( 5 ) var steady: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 7 ) var knew: texture_2d<f32>;                     // of each place: how far its pictures have been from what was gathered; and one over how far off the nearest there was
+@group( 0 ) @binding( 8 ) var knows: texture_storage_2d<rg32float, write>;
 
 // ( weighed by one over its brightness, a bright speck does not outweigh all round it )
 fn soft( c: vec3f ) -> vec3f { return c / ( 1 + max( c.r, max( c.g, c.b ) ) * frame.sunlight.w ); }
@@ -90,18 +93,22 @@ fn sharply( uv: vec2f ) -> vec3f {
 
 		had = toY( soft( sharply( old ) ) );
 		let off = had - mean;
-		let before = max( textureSampleLevel( last, smoothly, old, 0 ).a, 0.0 );
+		let before = textureLoad( knew, vec2i( old * frame.shown.xy ), 0 ).xy;
+		// ( nothing nearer stood there then, which has gone by )
+		let then = select( 1e-9, 1 / was.w, near > 0 );
+		let same = before.y <= 1.06 * then;
 		let far = ( here.x - had.x ) * ( here.x - had.x );
 		let moved = length( ( old - uv ) * frame.shown.xy );
 		// ( what stands still may be trusted further than what goes over the picture )
-		let most = max( vec3f( 1e-5 ), spread * 1.35 + vec3f( 1, 0.5, 0.5 ) * sqrt( before ) * mix( 2.5, 1.2, clamp( moved, 0.0, 1.0 ) ) );
-		differs = mix( before, min( far, before * 4 + spread.x * spread.x ), 0.08 );
+		let most = max( vec3f( 1e-5 ), spread * 1.35 + vec3f( 1, 0.5, 0.5 ) * select( 0.0, sqrt( before.x ), same ) * mix( 2.5, 1.0, clamp( moved, 0.0, 1.0 ) ) );
+		differs = select( 0.0, mix( before.x, min( far, before.x * 4 + spread.x * spread.x ), 0.08 ), same );
 		let over = max( abs( off.x ) / most.x, max( abs( off.y ) / most.y, abs( off.z ) / most.z ) );
 		if ( over > 1 ) { had = mean + off / over; }
 		// ( where this picture has looked at no place near by, it says little )
 		share = mix( 0.05, 0.12, clamp( moved / 8, 0.0, 1.0 ) ) * select( 1.0, 0.2 + 0.8 * close, ratio > 1.01 );
 
 	}
-	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), differs ) );
+	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), 1 ) );
+	textureStore( knows, at, vec4f( differs, select( 0.0, 1 / now.w, near > 0 ), 0, 0 ) );
 
 }
