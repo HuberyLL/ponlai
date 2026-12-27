@@ -11,7 +11,7 @@
 //
 // A mistake that a revert takes back is worth seconds of waiting, never minutes: a new check joins the
 // list when it needs no GPU and takes a few seconds. A check's planted faults are in no list:
-// whoever writes or changes the check runs them (tools/npc/planted-faults.mjs).
+// whoever writes or changes the check runs them (game/tools/npc/planted-faults.mjs).
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version (tools/repo/pass-record.mjs). And a check whose verdict is the

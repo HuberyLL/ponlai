@@ -34,7 +34,7 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 
 - The parameters, what each does on screen and where it is read: the skill's
   [look-parameters.md](../../skills/fitting-a-look-to-reference-images/look-parameters.md).
-- Ponlai's own values are in `packages/island/look/`; write fitted values there.
+- Ponlai's own values are in `game/content/look/`; write fitted values there.
 - To try values without a rebuild, use the tunable parameters (`docs/reference/url-options.md`,
   Tunable parameters). At run time, call `__PONLAI__.tune.set( { name: value } )` (`P.tune` in a
   probe or in a capture's `--eval`). Before load, pass `tune=<base64 JSON>`, which
@@ -57,7 +57,7 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 
 ## Record
 
-- Write fitted values in `packages/island/look/`, with the reason in the module's header comment,
+- Write fitted values in `game/content/look/`, with the reason in the module's header comment,
   in the project's own terms.
 - Never write in the repository which images a value was fitted to.
 

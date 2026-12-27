@@ -33,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { ROOT } from '../kit/root.mjs';
 
-export const MAP_ROOTS = [ 'packages', 'app', 'tools' ];
+export const MAP_ROOTS = [ 'packages', 'game', 'demos', 'tools' ];
 export const CODE = /\.(ts|mts|js|mjs|py|css)$/;
 
 // a licence notice, a directive for a tool

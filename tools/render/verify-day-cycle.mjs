@@ -1,7 +1,7 @@
 // Checks the day cycle's clock, sun, moon, stars and exposure on the CPU, with no browser and no GPU.
 //
 // It loads packages/render/sky/DayCycle.ts with the island's exposure and day windows
-// (packages/island/look/IslandLook.ts), as the page's sky stage hands them over, and checks the
+// (game/content/look/IslandLook.ts), as the page's sky stage hands them over, and checks the
 // clock's wrapping, presets, speed, pause and rollover, the hour of each elevation, continuous
 // directions and grade, the dusk shares and the exposure only growing as the sun sinks, the moon
 // and its key at every hour and phase, the fixed stars, and the validation of bad input. Run it
@@ -26,7 +26,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { DayCycle, DAY_PRESETS, NOON_ELEVATION, MOON, cloudMoonShare, displayNight, exposureNight, moonDirection, moonKeyShare, nightAmbientAt, nightAmbientShare, skyNight, starNight, sunElevationAt, morningHour, eveningHour, nightGlowShare } from '../../packages/render/sky/DayCycle.ts';
 import { createDayWindows } from '../../packages/render/look/DayLook.ts';
 import { createExposure } from '../../packages/render/look/ExposureLook.ts';
-import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../game/content/look/IslandLook.ts';
 
 const exposure = createExposure( ISLAND_LOOK );
 const { day: DAY_EXPOSURE, night: NIGHT_EXPOSURE, nightGain: NIGHT_EXPOSURE_GAIN, nightSky: NIGHT_SKY_EXPOSURE } = exposure;

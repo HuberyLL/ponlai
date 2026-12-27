@@ -38,13 +38,13 @@ Contents:
 ## Rule 3: Outside input is checked once, at the entrance
 
 Each tool an NPC's model can call has a schema for its arguments, checked before anything acts on
-them: [schema.ts](../../packages/npc/mind/schema.ts) and
-[Tool.ts](../../packages/npc/mind/Tool.ts). What the world is asked to do is then taken as given, and
+them: [schema.ts](../../game/npc/mind/schema.ts) and
+[Tool.ts](../../game/npc/mind/Tool.ts). What the world is asked to do is then taken as given, and
 the world refuses with a reason what it cannot do now.
 
 **Why:** one check keeps the rest short and the refusals uniform.
 
-**Enforced by:** [verify-npc.mjs](../../tools/npc/verify-npc.mjs) and review.
+**Enforced by:** [verify-npc.mjs](../../game/game/tools/npc/verify-npc.mjs) and review.
 
 **Came from:** rules that each defended against bad data did it differently and missed cases: a
 count that was not a number fell back to 1, and a key named `__proto__` broke a copy.
@@ -126,14 +126,14 @@ more moved all after it.
 ## Rule 7: Content is registered definitions; the core names none
 
 A need, an item, a building, what a thing yields and an activity an NPC can choose are each one
-definition, which the world registers once ([kinds.ts](../../packages/npc/kinds.ts)), with words for
+definition, which the world registers once ([kinds.ts](../../game/npc/kinds.ts)), with words for
 it in each language. The minds read the definitions by id or in the order registered, and never name
 one.
 
 **Why:** the minds serve any game's world, and a game's content grows without a change to them.
 
-**Enforced by:** [verify-npc.mjs](../../tools/npc/verify-npc.mjs), which plays on kinds registered as
-an example ([sample.ts](../../packages/npc/sample.ts)).
+**Enforced by:** [verify-npc.mjs](../../game/game/tools/npc/verify-npc.mjs), which plays on kinds registered as
+an example ([sample.ts](../../game/npc/sample.ts)).
 
 **Came from:** with content written into the core, each new resource touched the tick, what a
 character perceived, the rules of its bag and the interface.
@@ -146,10 +146,10 @@ The code has three layers. The lowest holds the render pipeline
 ([packages/camera/](../../packages/camera/)), the interface system
 ([packages/ui/](../../packages/ui/)), the terrain generator
 ([packages/terrain/](../../packages/terrain/)) and the NPCs' minds
-([packages/npc/](../../packages/npc/)). Above it stand the island's content
-([packages/island/](../../packages/island/)), the figures
+([game/npc/](../../game/npc/)). Above it stand the island's content
+([game/content/](../../game/content/)), the figures
 ([packages/figure/](../../packages/figure/)) and the open world
-([packages/world/](../../packages/world/)); on top the app layer ([app/](../../app/)). A file's folder
+([packages/world/](../../packages/world/)); on top the app layer ([app/](../../demos/)). A file's folder
 is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
 layer do not import each other. Where a lower layer
 needs something an upper one has (the ground's albedo for the bounced light, the land's extent for the
@@ -234,7 +234,7 @@ program.
 ## Rule 12: One place assembles; each state has one owner
 
 Only the app layer builds across packages, a page at a time, such as
-[app/scenes/ScenePage.ts](../../app/scenes/ScenePage.ts) for the test scenes. The render pipeline offers
+[demos/scenes/ScenePage.ts](../../demos/scenes/ScenePage.ts) for the test scenes. The render pipeline offers
 stages: functions that take their layer's object and what they need as arguments, and put what they
 build on that object ([RenderStages.ts](../../packages/render/RenderStages.ts): its header gives the stages and their
 order; the frame stages are
@@ -282,8 +282,8 @@ A few needs have one module each, and no other file may use them:
 - the frame pacing ([FramePacer.ts](../../packages/render/post/FramePacer.ts));
 - the asset fetches ([FetchAsset.ts](../../packages/render/FetchAsset.ts));
 - the questions to the models, a page's to its own server
-  ([Remote.ts](../../packages/npc/brain/Remote.ts)) and that server's to the models
-  ([Server.ts](../../packages/npc/brain/Server.ts));
+  ([Remote.ts](../../game/npc/brain/Remote.ts)) and that server's to the models
+  ([Server.ts](../../game/npc/brain/Server.ts));
 - a canvas used to draw a texture
   ([LeafTexture.ts](../../packages/render/vegetation/LeafTexture.ts));
 - the parsing of the URL's query ([Settings.ts](../../packages/render/Settings.ts));
@@ -316,7 +316,7 @@ while it is set.
 This is rule 3 on the rendering side. Each URL option is declared once, with a name, a type, a
 range and a default, in the table of the lowest layer that reads it: the render pipeline's in
 [Settings.ts](../../packages/render/Settings.ts), and the app's beside
-its code ([AppSettings.ts](../../app/AppSettings.ts)), so a new option in an upper layer leaves the render pipeline unchanged. The entry module
+its code ([AppSettings.ts](../../demos/AppSettings.ts)), so a new option in an upper layer leaves the render pipeline unchanged. The entry module
 merges the tables (a name that two layers declare throws), parses the URL against them and installs
 the settings before any module that reads them loads; no other module parses an option. A layer
 reads by its own names and those of the layers below it, so a lower layer cannot read an upper
@@ -328,7 +328,7 @@ The quality tiers are declared the same way. Each layer declares its part of the
 code: its settings' row per tier, the runtime parts that apply them and its menu options (the
 render pipeline's in [Quality.ts](../../packages/render/Quality.ts) and
 [GraphicsOptions.ts](../../packages/render/GraphicsOptions.ts)). The app merges the parts it builds
-([Graphics.ts](../../app/Graphics.ts), `createGraphics`, which throws on a field, option or part
+([Graphics.ts](../../demos/Graphics.ts), `createGraphics`, which throws on a field, option or part
 that two layers declare), and the entry refuses a `tier.*` option that names no layer's field. A
 layer reads its own row, with the `tier.*` options of its own fields over it. The stage that builds
 a runtime part registers the function that applies its settings
@@ -388,7 +388,7 @@ does not own. The render pipeline carries a neutral set
 ([NeutralLook.ts](../../packages/render/look/NeutralLook.ts): every gain one, every offset zero, no
 grade, one exposure keyframe for the whole day), and its own modules hold only physical constants
 and the constants of their methods. The island's values are the island's data
-([packages/island/look/](../../packages/island/look/)). Every system takes its tables as an argument
+([game/content/look/](../../game/content/look/)). Every system takes its tables as an argument
 where it is created, from the set the app passes to its stages; no module holds a look. Where each
 table is created, and the values that do not pass through the look yet:
 [Look.ts](../../packages/render/look/Look.ts), its header.

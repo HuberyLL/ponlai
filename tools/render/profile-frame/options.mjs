@@ -25,7 +25,7 @@ export const opt = ( name, fallback ) => {
 };
 const positional = argv.filter( ( a, i ) => ! a.startsWith( '--' ) && ! ( i > 0 && VALUE_FLAGS.has( argv[ i - 1 ].slice( 2 ) ) ) );
 
-// Every scene is the test scene of plants on open ground (app/scenes/plants.ts) under a sky, or the
+// Every scene is the test scene of plants on open ground (demos/scenes/plants.ts) under a sky, or the
 // one a `scene=` in the url names, its clock running with fixed weather and the camera orbiting: a
 // paused, still scene settles its clouds once and skips the march and the shadow steps, so it
 // measures too little. `view` is one of the test scene's views (its first where it has none of that

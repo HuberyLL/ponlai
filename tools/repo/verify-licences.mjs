@@ -24,7 +24,7 @@
 //   licensing (one that travels with bundled npm code) holds REUSE-IgnoreStart and REUSE-IgnoreEnd
 //   (or lies between them) and is skipped.
 // - No file of the technology under packages/ imports one of the content, so that whoever takes the MIT
-//   packages needs nothing else. The pages (app/) and the tools show and test both and may.
+//   packages needs nothing else. The pages (demos/) and the tools show and test both and may.
 //
 // The REUSE tool runs through uv, pinned (REUSE below), offline once it is in uv's cache; the
 // first run on a machine fetches it (a few megabytes) and says so.

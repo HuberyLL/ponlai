@@ -99,13 +99,13 @@ export default Object.freeze( {
 			clip: Object.freeze( [ 'tools/kit/parity/capture-clip.mjs', 'tools/kit/capture-browser.mjs', 'tools/render/views.mjs' ] ),
 		} ),
 		// what a production build reads (tools/kit/reference.mjs, BUILD_INPUTS)
-		buildInputs: Object.freeze( [ 'packages', 'app', 'index.html', 'assets.lock.json', 'vite.config.ts', 'package.json', 'package-lock.json', 'tsconfig.json' ] ),
+		buildInputs: Object.freeze( [ 'packages', 'game', 'demos', 'index.html', 'assets.lock.json', 'vite.config.ts', 'package.json', 'package-lock.json', 'tsconfig.json' ] ),
 		// the build inputs whose change can alter what a stored capture shows without touching a
 		// paused frame (tools/kit/parity/carry.mjs; an entry ending in '/' is a folder)
 		watch: Object.freeze( {
 			// what moves: the frame loop, weather, the figures, the sea; the
 			// dependencies because a three.js upgrade can change any shader, motion vectors included
-			motion: Object.freeze( [ 'packages/render/RenderStages.ts', 'packages/render/FrameStages.ts', 'app/', 'packages/render/weather/', 'packages/figure/', 'packages/render/lighting/MovingShadows.ts', 'packages/render/ocean/', 'packages/motion/', 'package.json', 'package-lock.json' ] ),
+			motion: Object.freeze( [ 'packages/render/RenderStages.ts', 'packages/render/FrameStages.ts', 'demos/', 'packages/render/weather/', 'packages/figure/', 'packages/render/lighting/MovingShadows.ts', 'packages/render/ocean/', 'packages/motion/', 'package.json', 'package-lock.json' ] ),
 			// the temporal graph aa=gt renders through: the ground truth, its rest and jitter, the mode
 			// switch, motion vectors, the frame graph and the events that reset history
 			gt: Object.freeze( [ 'packages/render/post/GroundTruth.ts', 'packages/render/post/TemporalRest.ts', 'packages/render/post/Jitter.ts', 'packages/render/post/Antialiasing.ts', 'packages/render/post/Motion.ts', 'packages/render/post/Pipeline.ts',
@@ -152,7 +152,7 @@ export default Object.freeze( {
 		// the page of the views, and the parts it loads that no view shows (Vite's manifest keys): a build
 		// that differs in nothing else gives the same views and scenes
 		page: 'scenes.html',
-		apart: Object.freeze( [ 'app/ui/UiPage.ts' ] ),
+		apart: Object.freeze( [ 'demos/ui/UiPage.ts' ] ),
 		// what a comment changes in a build of the checkout `dir`. And the files that nothing of the page reads
 		marks: () => [],
 		ignore: /^licenses\//,
@@ -162,7 +162,7 @@ export default Object.freeze( {
 		shownSize: '1920x1080@2',
 		ownViews: null,
 		// what has a page of its own, which no view and no scene shows
-		unseen: /^packages\/(ui|npc|camera|motion|figure|world|terrain|island)\/|^packages\/render\/(light|effects|sea|clouds|heavens|detail)\/|^app\/(open|ui|motions|cameras)\//,
+		unseen: /^packages\/(ui|camera|motion|figure|world|terrain)\/|^game\/|^packages\/render\/(light|effects|sea|clouds|heavens|detail)\/|^demos\/(open|ui|motions|cameras)\//,
 		// the profiler (at 4K), its scenes, and the change of a frame's time (%) a run must be able to see
 		profiler: Object.freeze( [ 'tools/render/profile-frame.mjs', '--w', '1920', '--h', '1080', '--scale', '2' ] ),
 		scenes: Object.freeze( [ 'high-fair-noon', 'front-fair-noon', 'front-night-clear' ] ),
@@ -171,7 +171,7 @@ export default Object.freeze( {
 		// files of `code`, one's path matches `files`, one's text matches `text`, or a changed line
 		// matches `lines`. `dev`: it needs the dev server. `apart`: it checks another page than the views', so
 		// it runs though that one is the same.
-		code: /^(packages|app)\/.*\.ts$/,
+		code: /^(packages|game|demos)\/.*\.ts$/,
 		checks: Object.freeze( [
 			{ name: 'verify-first-use', after: 'a draw, a material or a pass',
 				text: /from 'three\/(tsl|webgpu)'/,

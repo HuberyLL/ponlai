@@ -8,8 +8,9 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with motion, camera, ui, terrain and npc beside it; island, figure and
-// world beside each other; and app. A file's folder is its place (`packages/<name>/`, `app/`).
+// The layers, lowest first: render with motion, camera, ui and terrain beside it; figure and world beside
+// each other; the game's content and npc; and app, the pages. A file's folder is its place
+// (`packages/<name>/`, `game/<name>/`, `demos/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
 // layer defines an interface and the higher one fills it.
 //
@@ -36,8 +37,8 @@
 // them out, so they keep chunks of their own.
 //
 // Guarantees, each a failure (exit 1) when broken:
-// - Every code file under `packages/` (.ts, .mts, .js, .mjs) is in the folder of one of the
-//   packages: a new file is placed in a layer by the folder it is added to.
+// - Every code file under `packages/`, `game/content/` and `game/npc/` (.ts, .mts, .js, .mjs) is in
+//   the folder of one of the packages: a new file is placed in a layer by the folder it is added to.
 // - No import goes up a layer, or to the package beside its own, except the pairs of files in
 //   KNOWN, which are printed but pass. KNOWN only shrinks: a pair in it that no longer imports
 //   upward fails, so the entry is removed with the change that removes the import. Imports are read
@@ -53,10 +54,9 @@
 //   or a dynamic import that names it (a namespace import takes them all). A lazy entry point that
 //   is not one of its package's entry points is a module of the package as well, and its names
 //   need only some other file that takes them. No name is exported by two entry points.
-// - The test scenes: a file under `app/scenes/` (the scene page and the scenes it shows) imports
+// - The test scenes: a file under `demos/scenes/` (the scene page and the scenes it shows) imports
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
-//   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
-//   the scene page only through its entry (app/ScenesBoot.ts).
+//   kind of import: a scene is built from the render pipeline alone.
 // - The entry points but the main, detail, light, effects, sea, clouds and heavens ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
@@ -91,7 +91,7 @@
 // failures.
 //
 // GPU lock and browser: neither. Cost: a few seconds, CPU only (the browser-globals and state
-// checks run TypeScript's checker over packages/ and app/).
+// checks run TypeScript's checker over the layers' folders).
 //
 // Exit codes: 0 everything passes; 1 a failure (listed) or an unknown option.
 import '../kit/help.mjs';
@@ -102,10 +102,10 @@ import ts from 'typescript';
 import { ROOT } from '../kit/root.mjs';
 
 const SRC = ROOT;
-const CODE_ROOTS = [ 'packages', 'app' ];
+const CODE_ROOTS = [ 'packages', 'game/content', 'game/npc', 'demos' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, npc: 0, island: 1, figure: 1, world: 1, app: 2 };
+const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, figure: 1, world: 1, content: 2, npc: 2, app: 3 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 
@@ -120,7 +120,7 @@ const PAGE_NEEDS = {
 	'packages/render/post/FramePacer.ts': { need: 'frame pacing', names: [ 'requestAnimationFrame', 'cancelAnimationFrame' ] },
 	'packages/render/ocean/ShoreWaves.ts': { need: 'the shore field\'s worker', names: [ 'Worker' ] },
 	'packages/render/ocean/LaceBake.ts': { need: 'the surf foam\'s lace worker', names: [ 'Worker' ] },
-	'packages/npc/brain/Server.ts': { need: 'the models\' endpoints', names: [ 'fetch' ] },
+	'game/npc/brain/Server.ts': { need: 'the models\' endpoints', names: [ 'fetch' ] },
 	'packages/render/FetchAsset.ts': { need: 'the assets\' fetch', names: [ 'fetch' ] },
 	'packages/render/clouds/ReadBook.ts': { need: 'the worker that brings the grown clouds', names: [ 'Worker' ] },
 	'packages/render/clouds/bookWorker.ts': { need: 'the parts of the grown clouds\' files', names: [ 'fetch' ] },
@@ -447,8 +447,8 @@ function exportedNames( program, file ) {
 const failures = [];
 const layers = JSON.parse( readFileSync( TABLE, 'utf8' ) );
 const files = CODE_ROOTS.flatMap( ( root ) => walk( path.join( SRC, root ) ) ).sort();
-const table = Object.fromEntries( files.map( ( f ) => [ f, f.startsWith( 'app/' ) ? 'app' : f.split( '/' )[ 1 ] ] ) );
-for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'app/' ) ) failures.push( `${ f }: not in the folder of a package (${ PACKAGES.map( ( l ) => `packages/${ l }/` ).join( ', ' ) })` );
+const table = Object.fromEntries( files.map( ( f ) => [ f, f.startsWith( 'demos/' ) ? 'app' : f.split( '/' )[ 1 ] ] ) );
+for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'demos/' ) ) failures.push( `${ f }: not in the folder of a package (${ PACKAGES.map( ( l ) => `${ l === 'content' || l === 'npc' ? 'game' : 'packages' }/${ l }/` ).join( ', ' ) })` );
 
 const upward = new Map();
 let edges = 0;
@@ -507,7 +507,7 @@ for ( const from of files ) {
 		if ( table[ from ] === table[ to ] || table[ to ] === 'app' ) continue;
 		across ++;
 		const entryPoint = entryPoints.get( to );
-		if ( entryPoint?.side === 'browser' && table[ from ] !== 'app' ) failures.push( `${ from }: imports ${ to }, the browser's host, which only the app layer (app/) takes: a package is handed what it needs of the browser` );
+		if ( entryPoint?.side === 'browser' && table[ from ] !== 'app' ) failures.push( `${ from }: imports ${ to }, the browser's host, which only the app layer (demos/) takes: a package is handed what it needs of the browser` );
 		if ( entryPoint || lazy.has( to ) ) continue;
 		const offered = Object.values( layers.entryPoints[ table[ to ] ] ?? {} );
 		failures.push( `${ from }: imports ${ to } across packages: ${ offered.length ? `import it from ${ offered.join( ' or ' ) }, the ${ table[ to ] } package's entry points` : `the ${ table[ to ] } package offers no entry point yet: give it one in tools/repo/layers.json` }` );
@@ -517,7 +517,7 @@ for ( const from of files ) {
 }
 
 // whatever the kind of import
-const SCENES_DIR = 'app/scenes/';
+const SCENES_DIR = 'demos/scenes/';
 const sceneFiles = files.filter( ( f ) => f.startsWith( SCENES_DIR ) );
 if ( sceneFiles.length === 0 ) failures.push( `test scenes: no file under ${ SCENES_DIR }` );
 for ( const from of sceneFiles ) {

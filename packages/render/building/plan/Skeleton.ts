@@ -8,7 +8,7 @@
 //
 // A frame carries and its walls only fill it. It stands on a ring of straight lines, a rectangle or a ring
 // of any number of like sides, with posts along each. All it is told are metres; the rules by which an age
-// or a craft finds them stand with the island ( packages/island/building ).
+// or a craft finds them stand with the island ( game/content/buildings ).
 //
 // A frame is closed by a roof, by a skirt of a roof or by a floor, and on what closes it the next one may
 // stand: so many frames one on the other are a house of storeys ( stacked ), with a gallery round it where a

@@ -8,7 +8,7 @@ import type { SwellParams } from '../ocean/OceanSpectrum.ts';
 // The render pipeline holds the types (here), the code that reads the numbers and registers their
 // tunables (the modules beside this one: AmbientLook.ts, ExposureLook.ts, DisplayLook.ts,
 // HazeLook.ts, SkyLook.ts) and a neutral set (NeutralLook.ts). The island's numbers are the
-// island's (packages/island/look/). An app picks one set (the island's in PageSettings.ts, the test
+// island's (game/content/look/). An app picks one set (the island's in PageSettings.ts, the test
 // scenes' in ScenesBoot.ts) and hands it to the render pipeline's stages; a tool hands the set it
 // wants to what it creates.
 //

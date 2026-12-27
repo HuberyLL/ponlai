@@ -27,7 +27,7 @@ more: an unlicensed asset, a secret or a binary in git.
   same.
 - **Three layers, one direction.** At the bottom `packages/render/` (the render pipeline) and, beside
   it, `motion/` (how people move), `camera/`, `ui/` (the interface system), `terrain/` (the terrain
-  generator) and `npc/` (the NPCs' minds, headless). On them `packages/island/` (what grows, stands and
+  generator) and `npc/` (the NPCs' minds, headless). On them `game/content/` (what grows, stands and
   lives in a scene, as numbers), `figure/` and `world/` (the open world). On those `app/`, the pages,
   which alone touches the browser's globals. A package is imported through its entry points.
 - What is placed in a world derives from the land and seeded fields, never from coordinates typed by

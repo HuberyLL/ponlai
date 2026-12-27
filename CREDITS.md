@@ -132,7 +132,7 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
-- The creatures' bodies (`packages/island/creature/`, `tools/island/creature/`) are measured on, and
+- The creatures' bodies (`game/content/creatures/`, `game/tools/creatures/`) are measured on, and
   pulled into shape from, models that are not in the repository, all
   [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The red fox: the
   bare body *Canine model*, Lova Dahn,
@@ -143,7 +143,7 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512). The other
   creatures: the bare bodies *Goat Model*, *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn,
   Sketchfab, each changed to the build of its creature. The beasts that are told on cards
-  (`packages/island/creature/cards/`) are mixed of those and of the shapes of: *Lioness*, Pedro B.
+  (`game/content/creatures/cards/`) are mixed of those and of the shapes of: *Lioness*, Pedro B.
   Goulart, [Sketchfab](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677); *Bull*,
   ETH Library, Collections,
   [Sketchfab](https://sketchfab.com/3d-models/1a5e6e0b43414222b2721ed5e54d62bd); *Bear*, Pat
@@ -181,7 +181,7 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   Leo!*, JackMGlauser,
   [Sketchfab](https://sketchfab.com/3d-models/6cd6d09cc2d447cfa76b7329265a71bd).
   The birds, fishes, turtles, snakes and what else is told as a figure
-  (`packages/island/creature/figures/`), and the gorilla, the chimpanzee, the elephant and the
+  (`game/content/creatures/figures/`), and the gorilla, the chimpanzee, the elephant and the
   panda, are unrolled or taken whole from scans: *Black-footed Penguin*
   ([Sketchfab](https://sketchfab.com/3d-models/b10454cd501d4d7187842f471de153b7)), *Tundra Swan*
   ([Sketchfab](https://sketchfab.com/3d-models/648649dd1f6045b09e00153a06cf8826)), *Red-tailed

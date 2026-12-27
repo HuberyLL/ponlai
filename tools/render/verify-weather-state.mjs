@@ -26,7 +26,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { Weather, WEATHER_PRESETS, WIND_LEVELS, PREVAILING_HEADING, PARKED_WEATHER, daySkyAt, deckRamp, deckSkyGain, deckSkyGap, overcastDeckLight, withMoon } from '../../packages/render/sky/Weather.ts';
 import { moonKeyShare } from '../../packages/render/sky/DayCycle.ts';
 import { createDayWindows } from '../../packages/render/look/DayLook.ts';
-import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../game/content/look/IslandLook.ts';
 import { QUALITY } from '../../packages/render/Quality.ts';
 
 const close = ( actual, expected, tolerance = 1e-10 ) => assert.ok( Math.abs( actual - expected ) <= tolerance, `${ actual } != ${ expected }` );

@@ -17,7 +17,7 @@ import { LocalTone } from '../../../packages/render/post/LocalTone.ts';
 import { vignetteFactor } from '../../../packages/render/post/PipelineDisplay.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { createDisplayTables } from '../../../packages/render/look/DisplayLook.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
 
 function resource( name, format, type ) {
 

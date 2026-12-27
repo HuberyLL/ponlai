@@ -2,7 +2,7 @@ import type { BloomKey, DuskWindow, FullKey, Look, Rgb, Span, StreakKeys } from 
 
 // The neutral look: every gain 1 and every grade off, for the test scenes' app.
 //
-// What the test scenes' app draws with (app/ScenesBoot.ts), and what `renderLook=neutral` loads on
+// What the test scenes' app draws with (demos/ScenesBoot.ts), and what `renderLook=neutral` loads on
 // a debug page of the island's. Every gain is 1, every offset, strength and cast 0, and one key
 // held all day in every table that is keyed by the sun. Where a number has no such identity it
 // takes the plainest value its reader accepts, and the comment beside it says why.

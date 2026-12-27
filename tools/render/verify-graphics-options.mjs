@@ -1,6 +1,6 @@
 // Checks the graphics menu's options against the layers' quality tables, with no browser and no GPU.
 //
-// It loads the app's merged model (app/Graphics.ts: the render pipeline's part of the quality,
+// It loads the app's merged model (demos/Graphics.ts: the render pipeline's part of the quality,
 // packages/render/GraphicsOptions.ts `RENDER_GRAPHICS`, the one layer today) and, for what needs two,
 // a small layer of its own beside it. Run it after a change to the options or the tiers' rows; it is
 // part of `npm run check`. It checks:
@@ -26,7 +26,7 @@
 //   their declared order with its own fields over those it last applied, skips a layer no page
 //   registered, refuses a part registered twice or not declared, and its `seal` names a declared
 //   part nothing registered (the page throws as it loads when one is missing).
-// - The tiers' names: no code under packages/, app/ or tools/ but packages/render/QualityTiers.ts
+// - The tiers' names: no code under packages/, game/, demos/ or tools/ but packages/render/QualityTiers.ts
 //   lists them.
 //
 // Usage:
@@ -53,7 +53,7 @@ import { qualityProfile } from '../../packages/render/Quality.ts';
 import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
 import { QualityParts } from '../../packages/render/QualityParts.ts';
 import { OUTPUT_PIXEL_RATIO_CAP, dynamicRange } from '../../packages/render/post/RenderScale.ts';
-import { GRAPHICS } from '../../app/Graphics.ts';
+import { GRAPHICS } from '../../demos/Graphics.ts';
 
 // as an app loads a stored choice: its overrides first, so the URL's own win
 const withStoredOverrides = ( search, record ) => [ new URLSearchParams( GRAPHICS.resolveGraphics( record ).overrides ).toString(), search.replace( /^\?/, '' ) ].join( '&' );
@@ -211,7 +211,7 @@ assert.ok( same( createGraphics( [ RENDER_GRAPHICS ] ).unknownOverrides( [ [ 'ti
 // Code that writes two of the tiers' names in a row lists them. This file's own pattern spells them
 // otherwise.
 const TIER_LIST = /['"`](low['"`]\s*,\s*['"`]medium|medium['"`]\s*,\s*['"`]high|high['"`]\s*,\s*['"`]ultra)['"`]/;
-const code = execFileSync( 'git', [ 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'packages', 'app', 'tools' ], { cwd: ROOT, encoding: 'utf8' } ).split( '\0' ).filter( ( f ) => /\.(ts|mts|mjs|js)$/.test( f ) );
+const code = execFileSync( 'git', [ 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'packages', 'game', 'demos', 'tools' ], { cwd: ROOT, encoding: 'utf8' } ).split( '\0' ).filter( ( f ) => /\.(ts|mts|mjs|js)$/.test( f ) );
 for ( const f of code ) {
 
 	if ( f === 'packages/render/QualityTiers.ts' || f === 'tools/render/verify-graphics-options.mjs' ) continue;

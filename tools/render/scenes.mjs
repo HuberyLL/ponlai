@@ -1,6 +1,6 @@
 // Captures, reads and checks the render pipeline's test scenes as paused pages in the test mode.
 //
-// A test scene (scenes.html, app/scenes/; docs/reference/url-options.md, The test scenes) is a few
+// A test scene (scenes.html, demos/scenes/; docs/reference/url-options.md, The test scenes) is a few
 // objects on level ground under the sky or in the open sea, built from the render pipeline alone,
 // so it loads in a second or two. Run it first after a change to the render pipeline, before the
 // island is loaded at all: `--check` against the reference answers whether anything changed, and

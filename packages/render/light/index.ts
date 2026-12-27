@@ -1,7 +1,7 @@
 // The render pipeline's light entry point: the new light, on its own.
 //
 // It stands beside the pipeline that runs (lighting/) and takes nothing from it, and only the page it
-// is built on loads it (app/scenes/wood/). Its shaders are .wgsl files that the bundler brings in, so
+// is built on loads it (demos/scenes/wood/). Its shaders are .wgsl files that the bundler brings in, so
 // it does not load in plain node. It holds re-exports only.
 export { Clock } from './Clock.ts';
 export { along, cross, sunward, unit } from './Directions.ts';

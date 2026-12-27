@@ -66,13 +66,13 @@ function layered( { width, height, data } ) {
 
 async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 
-	const t0 = Date.now(), dir = path.join( OUT, name ), { meshoptReady } = await load( 'packages/render/detail/Meshopt.ts' ), { pack } = await load( 'packages/render/detail/Pack.ts' ), { plantThing, rockThing } = await load( 'app/scenes/detail/Things.ts' );
+	const t0 = Date.now(), dir = path.join( OUT, name ), { meshoptReady } = await load( 'packages/render/detail/Meshopt.ts' ), { pack } = await load( 'packages/render/detail/Pack.ts' ), { plantThing, rockThing } = await load( 'demos/scenes/detail/Things.ts' );
 	await meshoptReady();
 	let thing, surfaces, height;
 	const sheets = [];
 	if ( kind ) {
 
-		const { FLORA } = await load( 'packages/island/flora/index.ts' ), { growPlant } = await load( 'packages/render/vegetation/grown/Grown.ts' ), { paintBlade, paintRind } = await load( 'packages/render/vegetation/grown/Paint.ts' );
+		const { FLORA } = await load( 'game/content/plants/index.ts' ), { growPlant } = await load( 'packages/render/vegetation/grown/Grown.ts' ), { paintBlade, paintRind } = await load( 'packages/render/vegetation/grown/Paint.ts' );
 		if ( ! FLORA[ kind ] ) throw new Error( `no plant '${ kind }'` );
 		const plant = growPlant( FLORA[ kind ], seed );
 		( { surfaces, height } = plant );
@@ -81,7 +81,7 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 
 	} else {
 
-		const { GROUND } = await load( 'packages/island/ground/index.ts' ), { growStone } = await load( 'packages/render/ground/Stones.ts' ), { growGrain } = await load( 'packages/render/ground/Grain.ts' ), m = growStone( GROUND[ rock ], long, seed * 17 + 3 ), g = growGrain( GROUND[ rock ].grain, 3 );
+		const { GROUND } = await load( 'game/content/ground/index.ts' ), { growStone } = await load( 'packages/render/ground/Stones.ts' ), { growGrain } = await load( 'packages/render/ground/Grain.ts' ), m = growStone( GROUND[ rock ], long, seed * 17 + 3 ), g = growGrain( GROUND[ rock ].grain, 3 );
 		thing = rockThing( rock, m.position, m.normal, m.index, m.skin );
 		const most = g.height.reduce( ( a, b ) => Math.max( a, b ), - 1e9 ), low = g.height.reduce( ( a, b ) => Math.min( a, b ), 1e9 ), data = new Float32Array( g.height.length * 4 );
 		for ( let i = 0; i < g.height.length; i ++ ) data.set( [ ( g.height[ i ] - low ) / ( most - low ), g.tone[ i ] / 2, 0, 1 ], i * 4 );

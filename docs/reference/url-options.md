@@ -391,7 +391,7 @@ with it by default, and take the island's look with `renderLook=ponlai` (see The
 ## The test scenes
 
 `scenes.html` is the page of the small test scenes, most of them built from the render pipeline alone
-(`app/scenes/`). It accepts the render pipeline's options from this page (the sky and weather,
+(`demos/scenes/`). It accepts the render pipeline's options from this page (the sky and weather,
 `paused`, `t`, `quality`, `aa`, `flags`, `tune.*`, `debug`, `profile`).
 
 - `scene` names the scene. A page without it, or with a name no scene has, shows a message that
@@ -420,17 +420,17 @@ with it by default, and take the island's look with `renderLook=ponlai` (see The
     pipeline that runs, so none of the options below or above apply to it. `place` is the address of
     the file server it reads the wood from and sends its pictures back to; the wood itself is not in
     the repository. The page waits for a tool to ask for pictures through
-    `window.__WOOD__.shoot( job )` (`app/scenes/wood/WoodPage.ts`).
+    `window.__WOOD__.shoot( job )` (`demos/scenes/wood/WoodPage.ts`).
   - `cove`: the new water alone (`packages/render/sea/`): the open sea in every weather and at every
     hour, and the shores it breaks on. It reads its skies and stones from `place`, as `wood` does,
-    and waits for `window.__COVE__.shoot( job )` (`app/scenes/cove/CovePage.ts`).
+    and waits for `window.__COVE__.shoot( job )` (`demos/scenes/cove/CovePage.ts`).
   - `glade`: the same water inland, a pool, brooks and falls in a wood lit by the new light. It
-    waits for `window.__GLADE__.shoot( job )` (`app/scenes/glade/GladePage.ts`).
+    waits for `window.__GLADE__.shoot( job )` (`demos/scenes/glade/GladePage.ts`).
   - `sky`: the new sky alone (`packages/render/clouds/`, `packages/render/heavens/`) over a plain sea,
     without the render pipeline that runs, so none of the options below or above apply to it. `place`
     is the address of the file server it reads the grown clouds from and sends its pictures back to;
     the grown clouds themselves are not in the repository. The page waits for a tool to ask for
-    pictures through `window.__SKY__.shoot( job )` (`app/scenes/sky/SkyPage.ts`). With `live` it
+    pictures through `window.__SKY__.shoot( job )` (`demos/scenes/sky/SkyPage.ts`). With `live` it
     shows the sky as it goes on (`packages/render/heavens/LiveSky.ts`): a drag turns the camera, the
     wheel brings things nearer, the space bar stops the time. `seed`, `hour`, `pace` (seconds of the
     clouds' own in one of the scene's), `takes` (s that a weather takes to come over) and `weathers`,
@@ -445,7 +445,7 @@ with it by default, and take the island's look with `renderLook=ponlai` (see The
     `talk`, `duel`, `skill`, `settings`, `craft`, `atlas` or `trade`; `place=bag/ink/dune` puts it over
     another picture, `place=atlas/ink//shade` (or `both`) draws the map's land another way. Mouse, keys
     and a pad work. The pictures are not in the repository; without them a plain sky lies there. A tool
-    films it through `window.__UI__.film( n )` (`app/ui/UiPage.ts`).
+    films it through `window.__UI__.film( n )` (`demos/ui/UiPage.ts`).
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - On a debug page it mounts `window.__PONLAI__`
@@ -459,7 +459,7 @@ with it by default, and take the island's look with `renderLook=ponlai` (see The
 ## The motion preview
 
 `motions.html` is the motion preview: a figure on level grey ground under a clear sky, moving in one of
-the motion library's ways, for looking at it up close (`app/motions/`). It accepts the render
+the motion library's ways, for looking at it up close (`demos/motions/`). It accepts the render
 pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`) and its own:
 
 - `motion` names the way of moving (`ways` in `tools/motion/library.json`; the default is `free`, on
@@ -471,7 +471,7 @@ pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`
   `tools/motion/library.json`), as `motion=two greet`: the figure and one of the other sex stand some
   steps apart, come to each other, do it and stand again; two who walk go round two corners. What is
   thrown or handed over is drawn as a ball.
-- `motionThing` names a thing of a general set (`app/motions/things.ts`: a nut to a crate) for the
+- `motionThing` names a thing of a general set (`demos/motions/things.ts`: a nut to a crate) for the
   figure to take up, carry and put down, held as its shape, size and weight say. Of the ways made on
   the spot it shows those that one hand may keep something in (`keeps` in the library's list), as
   `motion=mouth&motionThing=cup`. A way that holds something is shown with a box or a log without it.
@@ -498,7 +498,7 @@ right arrows step a frame. While the page is paused, the motion stays at its tim
 
 `cameras.html` is the camera page: two people in a yard with everything a camera has trouble with (a
 rock with a tunnel, a house, a narrow lane, posts, steps, a grove), for trying the camera system
-(`packages/camera/`) by hand (`app/cameras/`). Its buttons, or the number keys, pass from one view to
+(`packages/camera/`) by hand (`demos/cameras/`). Its buttons, or the number keys, pass from one view to
 the next and show a film's moves over them; the line above the buttons says how the view that is on is
 worked, and the panel's sliders set the numbers of its shot. It
 accepts the render pipeline's options. The lens's depth of field is on, since the shots say what is
@@ -651,7 +651,7 @@ sharp (`tier.effects.depthOfField=0` turns it off). For a still:
 
 The app reads its options through one entry point, `packages/render/Settings.ts`. Each layer
 declares its own options there or beside its code, each with what it takes and its default: the render
-pipeline in `packages/render/Settings.ts`, and the app in `app/AppSettings.ts`, which merges the two.
+pipeline in `packages/render/Settings.ts`, and the app in `demos/AppSettings.ts`, which merges the two.
 A project that uses the render pipeline alone reads only the render pipeline's options. The
 table's Owner column is the layer whose table declares the option. The entry point parses the
 address once. It warns in the console, as `[settings] ?name=value: why`, about each option that no
@@ -705,7 +705,7 @@ the two equal).
 | `place` | text | none | app | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `who` | a comma list | seven of all ages | app | who stands in the test scene `people`, by the names of their files |
 | `motion` | text | free | app | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
-| `motionThing` | text |  | app | the thing the figure holds on `motions.html`, one of `app/motions/things.ts` (none: what the way of moving is shown with) |
+| `motionThing` | text |  | app | the thing the figure holds on `motions.html`, one of `demos/motions/things.ts` (none: what the way of moving is shown with) |
 | `motionSex` | `male`, `female` | male | app | the sex of the figure on `motions.html` |
 | `motionAge` | a number, 2 to 100 | 30 | app | the age of the figure on `motions.html` (years) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the figure from |

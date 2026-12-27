@@ -5,7 +5,7 @@
 // with a flat roof, a boiler with bulging ends and a sphere on legs differ in that line and in which way the axis
 // goes. A plate is no larger than what was rolled and lifted, so a vessel says how high its courses are and how
 // long its plates; how one plate is joined to the next is for a list to say, rivets, a weld or a seam
-// ( packages/island/building/Riveted.ts ).
+// ( game/content/buildings/Riveted.ts ).
 //
 // A main is a line of places with its bends struck to a radius and a flange wherever two lengths meet. What one
 // climbs and walks on beside them is here too.

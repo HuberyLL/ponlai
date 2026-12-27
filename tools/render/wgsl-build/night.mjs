@@ -11,7 +11,7 @@ import { Fn, float, ivec2, normalize, texture, textureLoad, uniform, uv, vec2, v
 import { NightSky } from '../../../packages/render/sky/NightSky.ts';
 import { Flare } from '../../../packages/render/post/Flare.ts';
 import { purkinjeScale, purkinjeShift } from '../../../packages/render/post/Purkinje.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
 
 export default function () {
 

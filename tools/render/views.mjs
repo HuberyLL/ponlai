@@ -2,7 +2,7 @@
 //
 // Each view is a paused frame at a fixed t: `q` is added to the common query
 // (tools/kit/parity/capture-set.mjs), `eval` runs in the page once its handle exists. A view is one of a
-// test scene's own (app/scenes/), named `<scene>-<view>`. Every scene here draws the same frame at every
+// test scene's own (demos/scenes/), named `<scene>-<view>`. Every scene here draws the same frame at every
 // run; `sea` differs by a level or so between loads, within the comparison's tolerance.
 //
 // Usage:

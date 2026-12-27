@@ -531,7 +531,7 @@ try {
 	const { installSettings, parseSettings } = await server.ssrLoadModule( '/packages/render/Settings.ts' );
 	installSettings( parseSettings( opts.q ?? '' ) );
 	const { createShared, installShared } = await server.ssrLoadModule( '/packages/render/shared.ts' );
-	const { ISLAND_LOOK } = await server.ssrLoadModule( '/packages/island/look/IslandLook.ts' );
+	const { ISLAND_LOOK } = await server.ssrLoadModule( '/game/content/look/IslandLook.ts' );
 	installShared( createShared( ISLAND_LOOK ) );
 	const mod = await server.ssrLoadModule( entry.url );
 	if ( typeof mod.default !== 'function' ) throw new Error( `${ entry.url } has no default export function` );

@@ -15,7 +15,7 @@
 //   A device call outside them (the mipmap passes) has those fields null.
 // Every entry: `{ kind, async, label, at, frame, material, object, target, stack }`, `frame` being
 // `P.renderer.info.frame` (-1 before `__PONLAI__` exists) and `stack` the first 6 app frames
-// (files under `packages/` and `app/`, not the debug folders' wrappers) below three's, as `function file:line`.
+// (files under `packages/`, `game/` and `demos/`, not the debug folders' wrappers) below three's, as `function file:line`.
 //
 // Installs. In a probe or a capture the tracer installs on first use (`pipelines.mark()`), and
 // pipelines created before that are not listed: it wraps the device instance, since Settled has
@@ -58,8 +58,8 @@ function pipelineTrace( early ) {
 			const m = /at (?:(.*?) \()?(\S+?):(\d+):\d+\)?$/.exec( line.trim() );
 			// the page's own wrappers of the backend, PipelineCounter and the frame profiler, are
 			// three's layer for this purpose: the caller is below them
-			if ( ! m || ! /\/(packages|app)\//.test( m[ 2 ] ) || m[ 2 ].includes( '/node_modules/' ) || /\/packages\/\w+\/debug\//.test( m[ 2 ] ) ) continue;
-			const file = m[ 2 ].replace( /^.*?\/((?:packages|app)\/)/, '$1' ).replace( /\?.*$/, '' );
+			if ( ! m || ! /\/(packages|game|demos)\//.test( m[ 2 ] ) || m[ 2 ].includes( '/node_modules/' ) || /\/packages\/\w+\/debug\//.test( m[ 2 ] ) ) continue;
+			const file = m[ 2 ].replace( /^.*?\/((?:packages|game|demos)\/)/, '$1' ).replace( /\?.*$/, '' );
 			app.push( `${ m[ 1 ] ?? '<anonymous>' } ${ file }:${ m[ 3 ] }` );
 			if ( app.length === 6 ) break;
 

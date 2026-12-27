@@ -15,8 +15,8 @@ repository's Security tab, which only the maintainer reads.
 
 Pull requests are welcome for everything under the MIT License: the render pipeline, the open world's
 engine, the terrain, motion, camera and interface systems, the pages, the tools, the skills and the docs.
-The game's content takes no outside changes: `packages/island/` (but its `look/`), `packages/npc/`,
-`tools/island/`, `tools/npc/` and the assets. Bugs and ideas about it are welcome all the same.
+The game's content takes no outside changes: `game/content/` (but its `look/`), `game/npc/`,
+`game/tools/`, `game/tools/npc/` and the assets. Bugs and ideas about it are welcome all the same.
 
 - For anything big, say so in an issue or a discussion first, so that no work is wasted.
 - Say what the change does and why; if it shows on screen, add a picture from before and after.

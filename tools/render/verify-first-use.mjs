@@ -81,7 +81,7 @@ import { installScript } from './pipeline-trace.mjs';
 import { installWaitFrames } from '../kit/page-eval.mjs';
 import { pageUrl } from '../kit/page-query.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
-import { GRAPHICS } from '../../app/Graphics.ts';
+import { GRAPHICS } from '../../demos/Graphics.ts';
 
 const args = process.argv.slice( 2 );
 const opt = ( name, fallback = null ) => {

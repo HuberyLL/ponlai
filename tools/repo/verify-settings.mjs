@@ -1,7 +1,7 @@
 // Checks the URL options against their docs, the entry that installs them and the tools' addresses.
 //
 // The render pipeline and the pages each declare their options in a table (packages/render/Settings.ts,
-// app/AppSettings.ts), which the pages merge; docs/reference/url-options.md documents them. Run it after adding or changing an
+// demos/AppSettings.ts), which the pages merge; docs/reference/url-options.md documents them. Run it after adding or changing an
 // option.
 //
 // Usage:
@@ -20,7 +20,7 @@
 //   lists, the prose explains. Which of the prose's groups names an option is not checked.
 // - Every option the prose writes with a value (a backticked `name=...` or `?name`) is declared, or
 //   starts with a declared prefix: the prose names no option the app does not read.
-// - A page installs the settings before any module that reads them loads: its entry (app/*Boot.ts)
+// - A page installs the settings before any module that reads them loads: its entry (demos/*Boot.ts)
 //   imports only INSTALLS statically and the page itself dynamically. (A page imported statically may sit
 //   in a shared chunk the bundle evaluates first, and every module in it that reads a setting as it loads
 //   would take the default.)
@@ -35,7 +35,7 @@
 // - No option is declared in a layer above the lowest layer whose code reads it (render lowest, then app): the owner the table prints is a
 //   layer that reads it. (A layer's reader takes only its own names and those below it, so a read
 //   above the declaring layer cannot type-check: this check sees the other way round.) A read is a call `<any>.get( 'name' )`, `.has`, `.getAll` or `.prefixed`
-//   (a prefix), or `numberSetting( 'name', ... )`, in a file under `packages/` or `app/`; a read
+//   (a prefix), or `numberSetting( 'name', ... )`, in a file under `packages/`, `game/` or `demos/`; a read
 //   through a helper of its own is not seen.
 //
 // Output: a summary line on stdout (with --write, first a line saying the table was rewritten),
@@ -70,11 +70,11 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 const { RENDER_SETTINGS, SETTING_PREFIXES, parseSettings, settingProblems } = await import( path.join( ROOT, 'packages', 'render', 'Settings.ts' ) );
 // the app's merge throws as it loads where two layers declare one name
-const { APP_SETTINGS, PAGE_SETTINGS } = await import( path.join( ROOT, 'app', 'AppSettings.ts' ) );
+const { APP_SETTINGS, PAGE_SETTINGS } = await import( path.join( ROOT, 'demos', 'AppSettings.ts' ) );
 // render lowest
 const TABLES = [
 	[ 'render', RENDER_SETTINGS, 'packages/render/Settings.ts' ],
-	[ 'app', APP_SETTINGS, 'app/AppSettings.ts' ],
+	[ 'app', APP_SETTINGS, 'demos/AppSettings.ts' ],
 ];
 const SETTINGS = {};
 for ( const [ layer, options, file ] of TABLES ) for ( const [ name, spec ] of Object.entries( options ) ) SETTINGS[ name ] = { ...spec, layer, file };
@@ -157,10 +157,10 @@ for ( const [ name, token ] of valued ) if ( ! declared( name ) ) failures.push(
 
 const RANK = { render: 0, app: 1 };
 const LAYERS = {};
-for ( const root of [ 'packages', 'app' ] ) for ( const f of readdirSync( path.join( ROOT, root ), { recursive: true } ) ) {
+for ( const root of [ 'packages', 'game', 'demos' ] ) for ( const f of readdirSync( path.join( ROOT, root ), { recursive: true } ) ) {
 
 	const file = `${ root }/${ f.split( path.sep ).join( '/' ) }`;
-	if ( /\.(ts|mts|js|mjs)$/.test( file ) ) LAYERS[ file ] = root === 'app' ? 'app' : 'render';
+	if ( /\.(ts|mts|js|mjs)$/.test( file ) ) LAYERS[ file ] = root === 'demos' ? 'app' : 'render';
 
 }
 const lowest = new Map();
@@ -185,12 +185,12 @@ for ( const [ name, spec ] of [ ...Object.entries( SETTINGS ), ...Object.entries
 }
 
 // the entries' order
-const INSTALLS = [ '../packages/render/setup.ts', '../packages/island/data.ts', './AppSettings.ts', './Graphics.ts' ];
-for ( const entry of readdirSync( path.join( ROOT, 'app' ) ).filter( ( f ) => f.endsWith( 'Boot.ts' ) ) ) {
+const INSTALLS = [ '../packages/render/setup.ts', '../game/content/data.ts', './AppSettings.ts', './Graphics.ts' ];
+for ( const entry of readdirSync( path.join( ROOT, 'demos' ) ).filter( ( f ) => f.endsWith( 'Boot.ts' ) ) ) {
 
-	const boot = readFileSync( path.join( ROOT, 'app', entry ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );
-	for ( const m of boot.matchAll( /^import\s+(?:[^;]*?from\s+)?'([^']+)';$/gm ) ) if ( ! INSTALLS.includes( m[ 1 ] ) ) failures.push( `app/${ entry }: imports ${ m[ 1 ] } statically: load it by \`await import( ... )\` after the install` );
-	if ( boot.indexOf( 'installSettings(' ) < 0 || boot.indexOf( 'installSettings(' ) > boot.indexOf( 'await import(' ) ) failures.push( `app/${ entry }: must install the settings before it loads its page` );
+	const boot = readFileSync( path.join( ROOT, 'demos', entry ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );
+	for ( const m of boot.matchAll( /^import\s+(?:[^;]*?from\s+)?'([^']+)';$/gm ) ) if ( ! INSTALLS.includes( m[ 1 ] ) ) failures.push( `demos/${ entry }: imports ${ m[ 1 ] } statically: load it by \`await import( ... )\` after the install` );
+	if ( boot.indexOf( 'installSettings(' ) < 0 || boot.indexOf( 'installSettings(' ) > boot.indexOf( 'await import(' ) ) failures.push( `demos/${ entry }: must install the settings before it loads its page` );
 
 }
 

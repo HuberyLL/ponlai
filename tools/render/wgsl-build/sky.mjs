@@ -13,7 +13,7 @@ import { createExposure } from '../../../packages/render/look/ExposureLook.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createKeyLift } from '../../../packages/render/look/AmbientLook.ts';
 import { createSkyTables } from '../../../packages/render/look/SkyLook.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
 import { VolumetricHaze } from '../../../packages/render/weather/VolumetricHaze.ts';
 import { sceneMRT } from '../../../packages/render/post/Motion.ts';
 import { buildView } from '../../../packages/render/sky/CloudView.ts';

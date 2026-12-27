@@ -1,6 +1,6 @@
 // Checks that each system which takes its look tables at creation reads its own and moves no other's.
 //
-// It makes each system from the island's look (packages/island/look/IslandLook.ts), the render
+// It makes each system from the island's look (game/content/look/IslandLook.ts), the render
 // pipeline's neutral look (packages/render/look/NeutralLook.ts) and a changed copy of the island's,
 // in one process, and fails when one does not read its own table, when making one moves another's
 // numbers, or when the changed copy does not differ where its table does. In plain node: the
@@ -51,7 +51,7 @@ import { MIX_SKIES, WEATHER_PRESETS } from '../../packages/render/sky/Weather.ts
 import { FOG_NOISE } from '../../packages/render/weather/FogNoise.ts';
 import * as THREE from 'three/webgpu';
 import { float, texture, uniform } from 'three/tsl';
-import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../game/content/look/IslandLook.ts';
 import { NEUTRAL_LOOK } from '../../packages/render/look/NeutralLook.ts';
 import { ROOT } from '../kit/root.mjs';
 

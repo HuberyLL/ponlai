@@ -1,7 +1,7 @@
 // The project's own ESLint rules, loaded by eslint.config.mjs as the `ponlai` plugin.
 //
 // Each rule's message tells whoever wrote the line what is wrong, what to write instead and which
-// file explains why. `npm run lint` runs ESLint over packages/ and app/ with these rules and
+// file explains why. `npm run lint` runs ESLint over packages/, game/ and demos/ with these rules and
 // nothing else: no recommended sets and no style rules (the code style is three.js's and is not
 // linted). It reads the code with type information (typescript-eslint's project service over
 // tsconfig.json).

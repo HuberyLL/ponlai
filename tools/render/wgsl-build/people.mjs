@@ -19,7 +19,7 @@ import { sceneMRT } from '../../../packages/render/post/Motion.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
 
 const BYTES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, float32: Float32Array };
 const MASKS = [ 'big0', 'mid0', 'big1', 'mid1', 'red', 'blush', 'pale', 'lids', 'rim', 'oil', 'pore', 'sun', 'palm', 'blot', 'flush', 'freck', 'aged', 'moles', 'deep', 'lid', 'head', 'above', 'below', 'lips', 'thin' ];

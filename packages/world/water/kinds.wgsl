@@ -1,4 +1,4 @@
-// What the water is made of: a clear coast's, by the numbers of the pipeline's sea ( packages/render/sea, app/scenes/cove ), and a river's, browner.
+// What the water is made of: a clear coast's, by the numbers of the pipeline's sea ( packages/render/sea, demos/scenes/cove ), and a river's, browner.
 /** what a metre of it takes of light; how soon its own light fills one, and that light as a share of what a white card sends back */
 const TAKES = vec3f( 0.18, 0.0738, 0.038 );
 const FILLS = vec3f( 0.6, 0.3, 0.35 );

@@ -63,7 +63,7 @@ import { slopeDensity, seaState } from '../../packages/render/ocean/OceanSpectru
 import { SLOPE_ENTRIES, slopeTable, fillSlopeEntries, readSlopeEntries, cascadeLevel } from '../../packages/render/ocean/UnresolvedSlopes.ts';
 import { CASCADE_SIZES, FFT_SIZE, cascadeBands, slopeBudget } from '../../packages/render/ocean/OceanFFT.ts';
 import { WIND_LEVELS } from '../../packages/render/sky/Weather.ts';
-import { SEA } from '../../packages/island/look/Sea.ts';
+import { SEA } from '../../game/content/look/Sea.ts';
 
 const N = FFT_SIZE;
 const SYSTEM = { windSpeed: 3.8, windDirection: 0, fetch: seaState( 3.8 ).fetch, spread: 0.85, swell: 0.05, peakEnhancement: 3.3, shortWavesFade: 0.01 };

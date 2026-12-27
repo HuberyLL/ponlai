@@ -20,7 +20,7 @@ import { vegetationMaterial } from '../../../packages/render/vegetation/Material
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
-import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
+import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
 
 export default async function ( { renderer } ) {
 

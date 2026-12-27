@@ -152,7 +152,7 @@ as this repository's.
 
 The code is organised in three layers, from the bottom up: the render pipeline (`packages/render/`)
 and the systems beside it (motion, cameras, interface, terrain, NPCs), the content and the open world
-(`packages/island/`, `packages/figure/`, `packages/world/`), and the pages (`app/`). Each layer
+(`game/content/`, `packages/figure/`, `packages/world/`), and the pages (`app/`). Each layer
 imports only from the layers below it. [Architecture](ARCHITECTURE.md) describes the layers, how data flows
 through them and the rules that span them, and [the docs index](docs/README.md) lists every page.
 
@@ -172,8 +172,8 @@ Ponlai is in two parts, each with a licence of its own ([LICENSE](LICENSE)):
   the documentation. Use it in anything, commercial work included.
 - **The game's content is source-available, under the
   [PolyForm Noncommercial License 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)**: the plants,
-  grounds, buildings and animals (`packages/island/` but its `look/`), the NPCs' minds
-  (`packages/npc/`), their tools, and Ponlai's own files in the assets release. You may study it,
+  grounds, buildings and animals (`game/content/` but its `look/`), the NPCs' minds
+  (`game/npc/`), their tools, and Ponlai's own files in the assets release. You may study it,
   change it, make mods and share them, for any noncommercial purpose. To sell it or use it in
   commercial work, ask first.
 

@@ -15,14 +15,14 @@ SPDX-License-Identifier = "MIT"
 # The game's content: what grows, stands and lives in the world, the NPCs' minds, and their tools. No
 # package of the technology imports from here (tools/repo/verify-licences.mjs).
 [[annotations]]
-path = [ "packages/island/**", "packages/npc/**", "tools/island/**", "tools/npc/**" ]
+path = [ "game/content/**", "game/npc/**", "game/tools/**", "game/tools/npc/**" ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Hubery"
 SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0"
 
 # The look's values: the pipeline's checks and pages start from them.
 [[annotations]]
-path = "packages/island/look/**"
+path = "game/content/look/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Hubery"
 SPDX-License-Identifier = "MIT"

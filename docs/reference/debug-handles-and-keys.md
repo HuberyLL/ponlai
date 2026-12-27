@@ -19,7 +19,7 @@ frame profiler). A production preview needs `debug` for the tools to access them
 with what it holds, is listed where it is published: the render pipeline's in
 `packages/render/assemble/SceneHandles.ts` (`exposeSceneHandles`; among them `applyQuality`, which
 applies runtime quality settings as a settings menu does, and `movingShadows`, the shadow map of
-what moves), the test scenes' in `app/scenes/ScenePage.ts` (`scenePage`: the scene's views, its times
+what moves), the test scenes' in `demos/scenes/ScenePage.ts` (`scenePage`: the scene's views, its times
 and readings).
 
 - `__PONLAI__.loop.step( { frames, dt, scale, camera, onFrame, clock, converge } )` stops the live

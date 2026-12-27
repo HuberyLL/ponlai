@@ -107,7 +107,7 @@ The app's interfaces. A tool reaches the app only through these three:
   parseSettings( query ) )`, `tools/render/wgsl-build.mjs` `--q`).
 - The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the page's parts and its
   controls) and, with `?profile`, `__PONLAI_PROFILE__` (the frame profiler's
-  readings). The test scenes' page mounts them (`app/scenes/ScenePage.ts`).
+  readings). The test scenes' page mounts them (`demos/scenes/ScenePage.ts`).
 - `__THREE_GAME_DIAGNOSTICS__.settled`, true once a paused frame is final
   (`packages/render/post/Settled.ts`; `docs/reference/debug-handles-and-keys.md`).
 
@@ -133,7 +133,7 @@ internals are listed in `tools/repo/verify-three-internals.mjs` (`TOOLS_KNOWN`),
 shrinks.
 
 Some render-pipeline systems take the look's tables. A node tool that creates one passes it the set
-of tables it needs, as the app's stages do. For Ponlai's own values, that is (`ISLAND_LOOK`, `packages/island/look/IslandLook.ts`), as in
+of tables it needs, as the app's stages do. For Ponlai's own values, that is (`ISLAND_LOOK`, `game/content/look/IslandLook.ts`), as in
 `createExposure( ISLAND_LOOK )` or `createDayWindows( ISLAND_LOOK.day )`
 (`tools/render/verify-day-cycle.mjs`).
 
