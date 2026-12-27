@@ -3,7 +3,7 @@
 //
 // Every list knows the same names, so a skeleton that says "window" and "door" gets sliding aluminium from one
 // list and painted steel from another.
-import { bones, gridded, like, parted, rectangle, together, walledIn } from '../../../render/building.ts';
+import { bones, gridded, like, parted, rectangle, skeletonsTogether as together, walledIn } from '../../../render/building.ts';
 import { type Fitting, type Look, type Member, oblong, strip } from '../Drawn.ts';
 import { type Behind, type Filling, type FrontKit, type Sash } from '../Fronts.ts';
 import { type Sample } from '../Laying.ts';

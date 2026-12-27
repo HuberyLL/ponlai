@@ -3,7 +3,7 @@
 // a meadow. Each is a skeleton with its numbers, the beds it was built with, and what is planted in them.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type SoilBed, type Corner, type Opening, type Skeleton, type Vec, after, balconyOn, blockOf, bones, box, curtained, insetBy, lotAt, oblongFace, sideOf, together, walledIn } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type Opening, type Skeleton, type BuildingVec as Vec, after, balconyOn, blockOf, bones, box, curtained, insetBy, lotAt, oblongFace, sideOf, skeletonsTogether as together, walledIn } from '../../../render/building.ts';
 import { type GreenPart, type GreenPlace, bed, curved, strand } from './Place.ts';
 
 /** Openings all along a side, one in each bay, each as broad as `share` of it. */

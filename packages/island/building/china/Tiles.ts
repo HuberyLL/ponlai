@@ -4,7 +4,7 @@
 // Sizes are those of the Qing rules (a foot of 320 mm): grey tiles of the second number, glazed ones of
 // the seventh grade. Every tile lies along x, its lower end at 0 and its upper toward x, its round
 // side toward y and the top of that at 0.
-import type { Block, Build, Carved, Carving, Colour, Form, PartMaterial, Point, Stroke, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, StructureBuild as Build, Carved, Carving, Colour, Form, PartMaterial, Point, DrawnStroke as Stroke, BuildingVec as Vec } from '../../../render/building.ts';
 import { cloud, flower, laid, lobedPetal, peony, peonyLeaf, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, from, jog } from '../Laying.ts';

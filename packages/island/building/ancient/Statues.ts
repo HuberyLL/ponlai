@@ -3,7 +3,7 @@
 // from the road one knows them, a face from near by they have not.
 //
 // Each stands on y = 0 with its front toward + z, drawn as large as its `high`.
-import type { Carved, Placed, Point, Vec } from '../../../render/building.ts';
+import type { Carved, Placed, Point, BuildingVec as Vec } from '../../../render/building.ts';
 import type { StandingKit } from '../Masses.ts';
 import type { Quarry } from './Stones.ts';
 

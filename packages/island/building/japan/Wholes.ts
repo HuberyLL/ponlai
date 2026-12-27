@@ -2,7 +2,7 @@
 // go by real ones, whose sizes stand beside them; where no published size was found the number is a guess from the
 // rest of the frame. As samples they are laid as coarse as one sees them from across the road, or only the piece of
 // them that one stands before.
-import { type Build, type Skeleton, type Vec, rectangle } from '../../../render/building.ts';
+import { type StructureBuild as Build, type Skeleton, type BuildingVec as Vec, rectangle } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { archedBridge } from './Bridges.ts';
 import { raised } from './Building.ts';

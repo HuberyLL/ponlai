@@ -2,7 +2,7 @@
 // the gardener added ( beds, wires, felt ), what no skeleton has a word for ( bows, ribs, roots, woven skins, water ), and
 // last the plants themselves, which are not grown here: they are named, with a place, a turn and a size, and whoever
 // draws the building draws them out of the stock of plants ( Build.plants ).
-import type { Bearing, Build } from '../../../render/building.ts';
+import type { Bearing, StructureBuild as Build } from '../../../render/building.ts';
 import { massed } from '../Masses.ts';
 import { raised } from '../ancient/Building.ts';
 import { housed as housedInChina } from '../china/Building.ts';

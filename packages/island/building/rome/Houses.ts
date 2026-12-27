@@ -4,7 +4,7 @@
 //
 // A house of the first kind has hardly a window; light and rain come in at the middle, so its roofs fall inward
 // ( inward ). The second kind is all windows, laid out on the bays of its shops.
-import { type Hole, type Opens, type Order, type Side, type Skeleton, type Vec, type Wall, bones, box, carried, colonnade, evenly, moveOut, moved, ringWall, roofed, sizesOf, stepsUp, together, walledAs } from '../../../render/building.ts';
+import { type Hole, type Opens, type Order, type Side, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, colonnade, evenly, moveOut, moved, ringWall, roofed, sizesOf, stepsUp, skeletonsTogether as together, walledAs } from '../../../render/building.ts';
 import type { Corner } from '../../../render/building.ts';
 
 /** A roof whose sides fall to an opening in the middle: from `outer`, a ring of four, down to the edge of `inner`, whose height is `eave`. */

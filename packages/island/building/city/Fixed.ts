@@ -1,7 +1,7 @@
 // What is fixed to a finished building by a rule: machines under the windows, cages before them, awnings over the
 // shops, pipes down the walls, machines and pipes on the roof. The rule stands in the list of materials. No skeleton
 // has to say where a pipe goes, and the same building has none in one country and a hundred in another.
-import { type Facade, type Floor, type Skeleton, type Structure, type Vec, type Wall, boundsOf, heaped, within } from '../../../render/building.ts';
+import { type Facade, type Floor, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, boundsOf, heaped, within } from '../../../render/building.ts';
 import { type Fitting, type Member, drawn, fitted } from '../Drawn.ts';
 import { planeOfFront } from '../Fronts.ts';
 import { X, Y } from '../Laying.ts';

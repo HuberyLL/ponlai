@@ -4,7 +4,7 @@
 // opening in it, door, window or niche, is narrower at its head than at its foot by a tenth or more, so that the
 // stone over it can be short. A roof is as steep as straw needs in the mountains' rain, nearly twice as high as the
 // wall under it.
-import { type Bar, type Corner, type Ground, type Recess, type Skeleton, type Vec, type Wall, bones, box, carried, moved, together } from '../../../render/building.ts';
+import { type Bar, type Corner, type Ground, type Recess, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, moved, skeletonsTogether as together } from '../../../render/building.ts';
 import { mass, oblong } from './Shapes.ts';
 
 /** `wide`, `deep`: outside at its foot; `high`: its walls; `thick`; `pitch`: degrees; `doors`: how many in its front, how wide at the foot and the head, how high; `niches`: how many along the back inside, the same of each and how high over the floor; `open`: the front has no wall but a pier in its middle. */

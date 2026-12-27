@@ -1,6 +1,6 @@
 // What one walks on in a Roman house and before it, and what hangs over a great room: small stones that make a
 // drawing, plates of coloured marble, slabs along a street, the sunk panels of a vault.
-import type { Block, Colour, PartMaterial } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Colour, PartMaterial } from '../../../render/building.ts';
 import { ringOf } from '../../../render/building.ts';
 import { type CofferKit, coffered } from '../Coffers.ts';
 import type { FloorKit } from '../Floors.ts';

@@ -1,7 +1,7 @@
 // The palette of a modern city: metals and paints by their colours, render, plaster, tile, felt, glass, and the
 // sections that most of its things are drawn, rolled or folded to. The lists of its structures are written in
 // these words, so that a colour or a profile is changed in one place.
-import type { Block, Carved, Colour, PartMaterial, Point, ThinSheet, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial, Point, ThinSheet, BuildingVec as Vec } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Look, type Member, type Strip, channel, oblong, rolled, strip, tube } from '../Drawn.ts';
 import { type CoatedTimber } from '../Laying.ts';

@@ -5,7 +5,7 @@
 // so the back of a pipe is still white; dust lies on every collar, and a cable hangs by its own weight from clip
 // to clip. Tubes are sheets rolled round a line ( `growPipe` ), whose radius may change on the way: a socket, a
 // taped joint and a ribbed hose are the same maker with another radius.
-import type { Carved, Colour, PartMaterial, Place, Placed, Point, Run, ThinSheet, Vec } from '../../../render/building.ts';
+import type { Carved, Colour, PartMaterial, TouchedPlace as Place, Placed, Point, Run, ThinSheet, BuildingVec as Vec } from '../../../render/building.ts';
 import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, touched, wayOf } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';

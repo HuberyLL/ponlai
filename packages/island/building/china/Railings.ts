@@ -4,7 +4,7 @@
 // Either follows a line that turns and climbs as it likes. Posts stand at its turns, and between two of these as
 // many more as the slabs or the lattices between them want; on a stair what stands stays upright and what lies
 // climbs with it.
-import type { Carved, Rail, Structure, Timber, Vec } from '../../../render/building.ts';
+import type { Carved, Rail, Structure, Timber, BuildingVec as Vec } from '../../../render/building.ts';
 import { type CoatedTimber, Y, from, framed, jog, leaned, timber } from '../Laying.ts';
 import { LATTICES, type Lattice } from './Joinery.ts';
 import { STONES, panelOf } from './Stones.ts';

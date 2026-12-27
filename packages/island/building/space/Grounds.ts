@@ -3,7 +3,7 @@
 //
 // Weight is a sixth or a third of ours, so legs are thin. What kills is what falls from the sky without a sound, rays
 // and small stones, so a base is heaped over with whatever lies about; only doors, wings and dishes look out.
-import { type Hull, type Module, type Outfit, type Point, type Vec, blownModule, bodiesOfModules, boxFacets, cellField, cellWing, dockedModules, drumModule, gatheredOutfits, hullsOfModules, latticeBars, lockModule, loftedFacets, nodeModule, outfit, radiatorWing, cornersAbout, placeIn, servedModules, standAt, outfitAt, thingAt, tunnelModule } from '../../../render/building.ts';
+import { type Hull, type Module, type Outfit, type Point, type BuildingVec as Vec, blownModule, bodiesOfModules, boxFacets, cellField, cellWing, dockedModules, drumModule, gatheredOutfits, hullsOfModules, latticeBars, lockModule, loftedFacets, nodeModule, outfit, radiatorWing, cornersAbout, placeIn, servedModules, standAt, outfitAt, thingAt, tunnelModule } from '../../../render/building.ts';
 import { arm, ball, buggy, bulge, cross, cut, facets, lampMast, layered, mid, oblong, plus, rack, run, strut, times, turned, unit } from './Bits.ts';
 
 const Q = Math.PI / 2;

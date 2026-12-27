@@ -6,7 +6,7 @@
 // The last step carries one arm across, the nose of a beam and the plate under the purlin. A set at a
 // corner sends its arms out to both sides and slantwise between them. The Song and the Qing differ in how
 // far a step goes, in whether every step has its arms across, and in which arms end in a beak.
-import { type Bearing, type Brackets, type Build, type Skeleton, type Timber, type Vec, frameOf } from '../../../render/building.ts';
+import { type Bearing, type Brackets, type StructureBuild as Build, type Skeleton, type Timber, type BuildingVec as Vec, frameOf } from '../../../render/building.ts';
 import { type Finish, type Sample, Y, from, jog, timber, treated } from '../Laying.ts';
 import { NANCHAN, palaceHall, turned } from './Houses.ts';
 import { type BracketParts, WOODS, beamOf, bracketsOf } from './Woods.ts';

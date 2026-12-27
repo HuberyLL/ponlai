@@ -4,7 +4,7 @@
 // Sizes: plywood 18 mm of nine plies, its screws 150 mm apart; oak blocks 280 by 70 mm in a herringbone;
 // deck boards 145 by 27 mm, 8 mm apart, two screws at every joist; fields of sprayed coat 480 by 340 mm with
 // joints of 14; mineral fibre tiles 594 square and 15 thick in white bars that show 24 mm.
-import type { Block, Carved, Coat, Colour, PartMaterial, Stroke, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, PartMaterial, DrawnStroke as Stroke, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../render/building.ts';
 import { disc, growCarved, growCoat, growSheet, ringed } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';

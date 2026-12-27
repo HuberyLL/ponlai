@@ -1,6 +1,6 @@
 // The white and flowing buildings, each a skeleton with its numbers under its list; one bent surface made of five
 // things; and the new parts by themselves.
-import { type Bearing, type Build, type Curved, type Skeleton, ballOfCells, beyond, bones, clippedNet, moved, oval } from '../../../render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Curved, type Skeleton, ballOfCells, beyond, bones, clippedNet, moved, oval } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import type { Sample } from '../Laying.ts';
 import type { SurfaceKit } from '../Surfaced.ts';

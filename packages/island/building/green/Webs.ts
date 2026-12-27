@@ -1,7 +1,7 @@
 // The skins of what was woven, shingled or daubed and has no straight wall: laid over a net of places, a smooth sheet
 // through all of them. Round windows are cut from it as far as its mesh allows no corner to be seen, and a bent rod
 // goes round each; the pane behind has the same outline.
-import { type Laid, type Structure, type Vec, seedOf } from '../../../render/building.ts';
+import { type Laid, type Structure, type BuildingVec as Vec, seedOf } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type Look, coarseOf } from '../Drawn.ts';
 import { type Grow, growing, pane, rod } from '../dense/Shapes.ts';

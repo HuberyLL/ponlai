@@ -4,7 +4,7 @@
 // The logs of a wall are 0.18 to 0.28 m thick; each lies in the last, which is hollowed for it, and at a corner
 // they pass one another by a foot. The trunks of a stockade are as thick, side by side, their heads hewn to
 // points. Turf is cut 0.3 by 0.45 m and 0.1 thick and lies on birch bark, held by a log along the eave.
-import type { Block, Bundle, Cane, Coat, Log, PartMaterial, Timber } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Bundle, Cane, PlasterCoat as Coat, Log, PartMaterial, Timber } from '../../../render/building.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import type { Hurdled, Logged, Paled, PoleRail } from '../RoundWood.ts';
 import { TRIBE } from '../Tribe.ts';

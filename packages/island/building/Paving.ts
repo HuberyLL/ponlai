@@ -2,7 +2,7 @@
 // neighbours, as the hard dark stone of a road is. And floors of so small stones that they make a drawing.
 //
 // The stones are the cells about points strewn evenly over the floor; what comes to its edge is cut there.
-import type { Block, Floor, Point, Structure, Vec } from '../../render/building.ts';
+import type { MasonryBlock as Block, Floor, Point, Structure, BuildingVec as Vec } from '../../render/building.ts';
 import { block, cutBlock, from, jog } from './Laying.ts';
 
 /** `size`: how far from the middle of one stone to the next, metres; `strays`: how unevenly they lie; `worn`: how much a stone's edges lie under its middle, so that each is a low cushion. */

@@ -2,7 +2,7 @@
 // was the mould it was poured in. The face says when it was built: small stones set on their corners like the
 // meshes of a net, or long thin bricks with mortar as thick as they are. Over most of them went plaster, painted
 // in broad fields with thin lines.
-import { type Block, type Carved, type Coat, type Colour, type PartMaterial, type Point, type Stretch, type Stroke, type Structure, type Vec, disc } from '../../../render/building.ts';
+import { type MasonryBlock as Block, type Carved, type PlasterCoat as Coat, type Colour, type PartMaterial, type Point, type Stretch, type DrawnStroke as Stroke, type Structure, type BuildingVec as Vec, disc } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, block, carved, cutBlock, jog } from '../Laying.ts';
 import { METAL, WASH, washed } from '../Making.ts';

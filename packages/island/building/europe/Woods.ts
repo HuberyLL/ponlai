@@ -5,7 +5,7 @@
 // A post is 170 to 240 mm square, a stud 150 to 200 broad; a peg is an inch thick and its hole in the tenon
 // is bored 3 mm nearer the shoulder, so that it draws the joint shut. A panel of linenfold is about 0.41 by
 // 0.33 m, a door's planks 25 to 32 mm thick, a floor's 200 to 320 broad.
-import type { Block, Carved, Coat, Colour, Form, Paint, PartMaterial, Placed, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, Form, Paint, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, BuildingVec as Vec } from '../../../render/building.ts';
 import { arc, disc, growCoat, growNail, laid, ringed } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, jog, timber } from '../Laying.ts';

@@ -1,5 +1,5 @@
 // The parts every age uses, laid out to be looked at: each as it lies beside a building site.
-import { type Block, type Build, type Structure, type Timber, type Vec, Heap, growBlock, growCane, growCoat, growHook, growNail, growPane, growStrap, growTimber, hangCloth, sheafOf } from '../../render/building.ts';
+import { type MasonryBlock as Block, type StructureBuild as Build, type Structure, type Timber, type BuildingVec as Vec, Heap, growBlock, growCane, growCoat, growHook, growNail, growPane, growStrap, growTimber, hangCloth, sheafOf } from '../../render/building.ts';
 import type { COMMON } from './Common.ts';
 import type { Sample } from './Laying.ts';
 

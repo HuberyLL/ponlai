@@ -4,7 +4,7 @@
 // Nearly all of it is one thing said again: a storey of wall with an opening in every bay and half columns
 // before it that carry a beam, laid along whatever line ( render/building/plan/Fronted.ts ). The columns
 // carry nothing; they give the storey its measure, and each storey higher up has a lighter order.
-import { type Hole, type Order, type Skeleton, type Stretch, type Vec, type Wall, ORDERS, alongRun, bones, box, carried, columnFor, entablature, evenly, fronted, longOf, moveOut, porch, ringWall, roundRun, seats, shifted, sizesOf, together, walledAs } from '../../../render/building.ts';
+import { type Hole, type Order, type Skeleton, type Stretch, type BuildingVec as Vec, type Wall, ORDERS, alongRun, bones, box, carried, columnFor, entablature, evenly, fronted, longOf, moveOut, porch, ringWall, roundRun, seats, shifted, sizesOf, skeletonsTogether as together, walledAs } from '../../../render/building.ts';
 import type { Corner } from '../../../render/building.ts';
 
 const flat = ( from: Corner, to: Corner, thick = 1, foot = 0 ): Stretch => ( { from: [ from[ 0 ], foot, from[ 1 ] ], to: [ to[ 0 ], foot, to[ 1 ] ], thick, head: [ [ 0, 1 ], [ 99999, 1 ] ] } );

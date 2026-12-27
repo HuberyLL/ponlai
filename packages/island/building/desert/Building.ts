@@ -4,7 +4,7 @@
 //
 // What a list names one of these for is laid here; everything else in the skeleton, doors, columns, beams, roofs
 // of tile, is laid the way Europe's is.
-import { type Bearing, type Build, type Carved, type Decay, type Floor, type Hole, type Honeycomb, type Inlay, type InlayTint, type Panel, type Point, type Skeleton, type Spot, type Structure, type ThinSheet, type Vec, type Wall, alongRun, archArea, facesOfWalls, growInlay, growSheet, longOf, outlineOf, straightened, within } from '../../../render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Carved, type Decay, type Floor, type Hole, type Honeycomb, type Inlay, type InlayTint, type Panel, type Point, type Skeleton, type Spot, type Structure, type ThinSheet, type BuildingVec as Vec, type Wall, alongRun, archArea, facesOfWalls, growInlay, growSheet, longOf, outlineOf, straightened, within } from '../../../render/building.ts';
 import { X, Y, carved, from, jog, seenBy } from '../Laying.ts';
 import { type Spread, skinned } from '../Skins.ts';
 import type { FloorKit } from '../Floors.ts';

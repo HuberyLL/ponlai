@@ -5,7 +5,7 @@
 // form drawn for a column one metre thick at its foot and laid as large as the skeleton says. So the same
 // capital serves a porch and a temple, and the mouldings of any order run along a wall, round a drum, up a
 // gable or round a base without being drawn anew.
-import { type Carved, type Member, type Order, type Placed, type Point, type Post, type Stretch, type Structure, type Vec, alongRun, farOf, highOf, longOf, mouldingLine, swelling } from '../../render/building.ts';
+import { type Carved, type Member, type Order, type Placed, type Point, type Post, type Stretch, type Structure, type BuildingVec as Vec, alongRun, farOf, highOf, longOf, mouldingLine, swelling } from '../../render/building.ts';
 import { X, Y, carved, from, jog, leaned } from './Laying.ts';
 import { type Picture, roundDrum } from './Pictures.ts';
 

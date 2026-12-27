@@ -5,7 +5,7 @@
 // way is out. A shell gives patches of a drum, a cone or a ball ( plan/Vessels.ts ), a facet one of a flat side
 // ( plan/Outfit.ts ), so one blanket fits all of them. What tells a sheet from a blanket is only how high its face
 // stands over the patch from place to place, which is a small function each.
-import { type Facet, type Point, type Skeleton, type Structure, type Vec, growSheet, touched } from '../../render/building.ts';
+import { type Facet, type Point, type Skeleton, type Structure, type BuildingVec as Vec, growSheet, touched } from '../../render/building.ts';
 import { mulberry32, noise3, smoothstep } from '../../render/data.ts';
 import { type Look, coarseOf, keyOf, strip } from './Drawn.ts';
 import { jog } from './Laying.ts';

@@ -6,7 +6,7 @@
 // A mesh carries only what is broader than a few of its own steps. Whatever is finer, a lump, a pit or the bands a
 // machine printed, would come out as broken patches of light, so it fades from the form before the mesh gets too
 // coarse for it, and bands ask for a mesh as fine as they need.
-import type { HeapedMound, Structure, Vec } from '../../render/building.ts';
+import type { HeapedMound, Structure, BuildingVec as Vec } from '../../render/building.ts';
 import { growSheet, touched } from '../../render/building.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 import { type Look, coarseOf, keyOf, strip } from './Drawn.ts';

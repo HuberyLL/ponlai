@@ -4,7 +4,7 @@
 //
 // Here weight counts again, so a frame is broad at its foot; and all of them are works that people walk about in, so
 // each has its stairs, its walks with rails, its lamps, and pipes from what holds a thing to what uses it.
-import { type DoorLink, type Facet, type Module, type Outfit, type Point, type Vec, MODULE_DOOR, bodiesOfModules, boxFacets, dockedModules, gatheredOutfits, ironLadder, latticeBars, loftedFacets, outfit, cornersAbout, ringWalk, standAt, outfitAt, thingAt, tunnelModule } from '../../../render/building.ts';
+import { type DoorLink, type Facet, type Module, type Outfit, type Point, type BuildingVec as Vec, MODULE_DOOR, bodiesOfModules, boxFacets, dockedModules, gatheredOutfits, ironLadder, latticeBars, loftedFacets, outfit, cornersAbout, ringWalk, standAt, outfitAt, thingAt, tunnelModule } from '../../../render/building.ts';
 import { ball, bulge, cut, facets, layered, lying, mid, oblong, plus, rack, run, steelTower, strut, times, turned, unit } from './Bits.ts';
 
 const Q = Math.PI / 2, UP: Vec = [ 0, 1, 0 ];

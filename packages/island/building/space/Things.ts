@@ -1,7 +1,7 @@
 // Everything that is made by itself in a works and then only fixed to a hull, a deck or a tower, by name. Each is
 // grown to the size it is asked for, its 0 the middle of the side it is fixed by: x along it, y across, z out.
 // Every one of them was made after something real; two are not built yet, and say so.
-import type { Point, Structure, Thing, Vec } from '../../../render/building.ts';
+import type { Point, Structure, OutfitThing as Thing, BuildingVec as Vec } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type Look, coarseOf, keyOf, oblong } from '../Drawn.ts';
 import { X, Y, Z } from '../Laying.ts';

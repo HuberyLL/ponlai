@@ -3,7 +3,7 @@
 // that can be lifted, whatever the arch's shape. ( the shapes: plan/Arches.ts )
 //
 // A section is given from the arch's own line: how far toward who looks, and how far away from the opening.
-import { type Arc, type Arch, type Carved, type Placed, type Point, type Structure, type Vec, arcsOf } from '../../render/building.ts';
+import { type Arc, type Arch, type Carved, type Placed, type Point, type Structure, type BuildingVec as Vec, arcsOf } from '../../render/building.ts';
 import { Y, carved, from, jog } from './Laying.ts';
 
 export type Moulding = { stone: Omit<Carved, 'form'>; /** closed, toward who looks and away from the opening */ section: readonly Point[]; /** a stone's length, metres, and the joint between two */ long: number; joint?: number; variants?: number };

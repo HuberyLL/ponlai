@@ -4,7 +4,7 @@
 // A list says nothing of a building's size or shape ( Houses.ts, Churches.ts, Castles.ts ), only what is taken
 // for a wall, a foot, a gable, a tower, a roof, so any building may be laid under any list. Most lists are
 // another one with a few entries changed.
-import type { Block, Carved, Coat, Point } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Point } from '../../../render/building.ts';
 import { oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { CoatedTimber } from '../Laying.ts';

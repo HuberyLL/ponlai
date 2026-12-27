@@ -1,6 +1,6 @@
 // The churches of medieval Europe as skeletons, from a parish's to a bay of a cathedral, and the cross of a
 // market, which is built like one. ( what the numbers mean: Houses.ts )
-import { type Opens, type Roofing, type Skeleton, type Vec, arcade, bones, box, buttress, carried, evenly, flying, moved, moveOut, ringOf, roofed, together } from '../../../render/building.ts';
+import { type Opens, type Roofing, type Skeleton, type BuildingVec as Vec, arcade, bones, box, buttress, carried, evenly, flying, moved, moveOut, ringOf, roofed, skeletonsTogether as together } from '../../../render/building.ts';
 import { across, arched, opens, pitched } from './Houses.ts';
 
 const DEG = Math.PI / 180;

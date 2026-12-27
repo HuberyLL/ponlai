@@ -1,6 +1,6 @@
 // The same way of planting on buildings of other ages, each twice: with a gardener, and long after the last one went. The
 // skeletons are those of their own ages, asked for as they are; only the two numbers and the state they are in differ.
-import { type SoilBed, type Decay, type Skeleton, type Vec, bones, box, lotAt } from '../../../render/building.ts';
+import { type SoilBed, type Decay, type Skeleton, type BuildingVec as Vec, bones, box, lotAt } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { ANCIENT_WHOLES } from '../ancient/Wholes.ts';
 import { wellHouse } from '../china/Yards.ts';

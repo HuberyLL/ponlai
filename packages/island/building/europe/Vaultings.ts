@@ -1,6 +1,6 @@
 // Vaults of medieval Europe: small squared stones on moulded ribs, brick on the edge of a barrel, and stone
 // slabs that climb a spire. ( how a vault is laid: ../Vaults.ts )
-import { type Block, type Carved, type Point } from '../../../render/building.ts';
+import { type MasonryBlock as Block, type Carved, type Point } from '../../../render/building.ts';
 import type { Moulding } from '../Arches.ts';
 import type { Sample } from '../Laying.ts';
 import { type VaultKit, vaulted } from '../Vaults.ts';

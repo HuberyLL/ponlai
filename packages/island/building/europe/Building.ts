@@ -1,7 +1,7 @@
 // A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
 // building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
 // that name what is taken for it; `other` stands for what it does not name.
-import { type Bearing, type Build, type Decay, type Log, type Structure, type Swelled, type Vec, type Wall, shortened, straightened } from '../../../render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Decay, type Log, type Structure, type Swelled, type BuildingVec as Vec, type Wall, shortened, straightened } from '../../../render/building.ts';
 import { type Sort, aged } from '../Aged.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type CoatedTimber, X, from } from '../Laying.ts';

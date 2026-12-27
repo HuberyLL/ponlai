@@ -4,7 +4,7 @@
 //
 // All of them are blocks in bays and storeys ( render/building/plan/Ranged.ts ) that an order measures even where no
 // column stands: a foot, storeys that lessen upward, a cornice. Fronts look to z. What they are of is said in lists.
-import { type Corner, ORDERS, type Order, type Roofing, type Skeleton, type Vec, type Wall, bayPlaces, bones, box, carried, colonnade, dormers, drum, entablature, gabled, gridded, loadHigh, moveOut, moved, pieces, pilastered, raked, ranged, ringWall, roofed, sideOf, sizesOf, stack, stepsUp, together, walkRound, walledAs } from '../../../render/building.ts';
+import { type Corner, ORDERS, type Order, type Roofing, type Skeleton, type BuildingVec as Vec, type Wall, bayPlaces, bones, box, carried, colonnade, dormers, drum, entablature, gabled, gridded, loadHigh, moveOut, moved, pieces, pilastered, raked, ranged, ringWall, roofed, sideOf, sizesOf, stack, stepsUp, skeletonsTogether as together, walkRound, walledAs } from '../../../render/building.ts';
 
 const { corinthian, ionic } = ORDERS;
 export const level = ( long: number, high: number ): Wall[ 'head' ] => [ [ 0, high ], [ long, high ] ];

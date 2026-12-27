@@ -3,7 +3,7 @@
 //
 // A wall is told where it runs and what it leaves open, and is given a list of what it is made of. The same
 // wall comes out as fitted brick over stone, as brick alone or as rubble, and any of them round any plan.
-import { type Block, type Coat, type Hole, type Point, type Stretch, type Structure, type Timber, type Vec, type WallFace, alongRun, cornersOf, courseOf, endOf, facesOf, growBent, growCarved, growCoat, headAt, joined, slabsOf, voussoirsOf } from '../../render/building.ts';
+import { type MasonryBlock as Block, type PlasterCoat as Coat, type Hole, type Point, type Stretch, type Structure, type Timber, type BuildingVec as Vec, type WallFace, alongRun, cornersOf, courseOf, endOf, facesOf, growBent, growCarved, growCoat, headAt, joined, slabsOf, voussoirsOf } from '../../render/building.ts';
 import { Y, block, cutBlock, from, jog, seenBy, timber } from './Laying.ts';
 import { type Rough, roughStone } from './Rubble.ts';
 

@@ -4,7 +4,7 @@
 // Sizes: a line 150 broad and 1.5 thick; pavers 200 by 100, a joint of 3; a tile of the yellow row 300 square,
 // its bars 35 broad at the foot and 75 apart, its domes 57 apart, both 5 high; a cover 700 across in a frame of
 // 800.
-import type { Block, Carved, Colour, PartMaterial, ThinSheet } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, PartMaterial, ThinSheet } from '../../../render/building.ts';
 import { growBlock } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { type Sample, X, Y, bedded, carved, jog, lying, spot, way } from '../Laying.ts';

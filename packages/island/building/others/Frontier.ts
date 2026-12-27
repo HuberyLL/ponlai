@@ -4,7 +4,7 @@
 //
 // All but the last is sawn wood nailed together in a week, and is planned that way: one board thick, straight, with
 // everything that costs money on the side toward the street.
-import { type Bar, type Corner, type Hole, type Point, type Post, type Skeleton, type Vec, type Wall, bones, box, carried, heightOf, moved, roofOver, roofed, together } from '../../../render/building.ts';
+import { type Bar, type Corner, type Hole, type Point, type Post, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, heightOf, moved, roofOver, roofed, skeletonsTogether as together } from '../../../render/building.ts';
 import { opens } from '../desert/Planning.ts';
 
 type Opened = Skeleton[ 'openings' ][ number ];

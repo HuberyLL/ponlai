@@ -1,7 +1,7 @@
 // The single stones the buildings of India are put together from beside their towers' small copies: pillars, niches with
 // a figure, the parts of a rail and its gates, a bay of windows, a pair of stairs. Each says how large it is drawn;
 // each stands on y = 0 with its back to z = 0 and looks toward + z, if nothing else is said.
-import { type Carved, type Colour, type Garb, type Placed, type Point, STANCES, type Vec, dyed, elephant, mirrored, monster, person, rearing, sizedAs } from '../../../render/building.ts';
+import { type Carved, type Colour, type Garb, type Placed, type Point, STANCES, type BuildingVec as Vec, dyed, elephant, mirrored, monster, person, rearing, sizedAs } from '../../../render/building.ts';
 import { type Dyes, gablet, longShrine, nicheShrine, upright, vase } from './Copies.ts';
 import { type Look, cut } from './Figures.ts';
 

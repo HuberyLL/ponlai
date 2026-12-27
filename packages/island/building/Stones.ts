@@ -3,7 +3,7 @@
 //
 // Where they lie is worked out without a material ( packages/render/building/plan/: Courses, Corbels,
 // Buttress, Winding ); here each gets its stone from a list.
-import { type Carved, type Corbel, type Outline, type Placed, type Point, type Stretch, type Structure, type Vec, type Weathering, type Winding, alongRun, headAt, lengthOf, longOf, onOutline, outlinesAt, winding } from '../../render/building.ts';
+import { type Carved, type Corbel, type Outline, type Placed, type Point, type Stretch, type Structure, type BuildingVec as Vec, type Weathering, type Winding, alongRun, headAt, lengthOf, longOf, onOutline, outlinesAt, winding } from '../../render/building.ts';
 import { Y, carved, from, jog } from './Laying.ts';
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000;

@@ -1,6 +1,6 @@
 // What one stands before: a corner of one of the buildings of Wholes.ts, or the parts that only this age has, side
 // by side on a wall or on the ground. For looking at them with their materials; nothing new is planned here.
-import { SPANS, type Skeleton, bones, box, carried, drum, ironLadder, mainOn, moved, pieces, ringWalk, spanned, together } from '../../../render/building.ts';
+import { SPANS, type Skeleton, bones, box, carried, drum, ironLadder, mainOn, moved, pieces, ringWalk, spanned, skeletonsTogether as together } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { shoppingArcade, trainShed } from './Halls.ts';
 import { SHOWN } from './Lists.ts';

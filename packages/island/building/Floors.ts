@@ -3,7 +3,7 @@
 // They are all one thing in layers: what carries ( a slab cast in one, or joists side by side ), what is laid on
 // it, what closes it from below, and what runs round its edge. A flat roof is a floor whose cover keeps out the
 // rain and whose edge has a drip.
-import { type Area, type Floor, type Point, type Spot, type Structure, type Vec, boundsOf, linesOver, turnedTo } from '../../render/building.ts';
+import { type Area, type Floor, type Point, type Spot, type Structure, type BuildingVec as Vec, boundsOf, linesOver, turnedTo } from '../../render/building.ts';
 import { type Member, drawn, drawnAlong, strip } from './Drawn.ts';
 import { type CoatedTimber, Y, jog, timber } from './Laying.ts';
 import { type Skin, skinned } from './Skins.ts';

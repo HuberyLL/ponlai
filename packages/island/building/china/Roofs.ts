@@ -4,7 +4,7 @@
 //
 // Where it lies the skeleton says ( packages/render/building/plan ); what it is made of, a `RoofKit`. Nothing
 // here knows a house.
-import { type Bar, type Carved, type Form, type Lap, type Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type Vec, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../render/building.ts';
+import { type Bar, type Carved, type Form, type Lap, type RoofLayer as Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type BuildingVec as Vec, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../render/building.ts';
 import { type CoatedTimber, type Sample, X, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
 import { type RoofKit as Covering, covered } from '../europe/Coverings.ts';

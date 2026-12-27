@@ -1,7 +1,7 @@
 // The five small kinds of buildings to look at: pieces of two to five metres that show what each kind has of its own,
 // and whole buildings after real ones, whose sizes stand beside them where they were published; every other size is a
 // guess from photographs. Each is a skeleton under one of the lists.
-import { type Bearing, type Build, type Decay, type Skeleton, type Vec, type Wall, bones, box, carried, moved, together } from '../../../render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Decay, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, moved, skeletonsTogether as together } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import type { Sample } from '../Laying.ts';
 import { TRIBE } from '../Tribe.ts';

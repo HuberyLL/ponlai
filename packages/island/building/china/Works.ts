@@ -3,7 +3,7 @@
 //
 // All of them are walls with arches in them, barrels behind the arches, and something laid on the top. A hall can
 // stand on any of them.
-import { type Bay, type Corner, type Hole, type Rail, type Roof, type Skeleton, type Vec, type Wall, bones, frameOf, moved, rectangle, ringOf, roundRun, saddled, terraced, together, widened } from '../../../render/building.ts';
+import { type Bay, type Corner, type Hole, type Rail, type Roof, type Skeleton, type BuildingVec as Vec, type Wall, bones, frameOf, moved, rectangle, ringOf, roundRun, saddled, terraced, skeletonsTogether as together, widened } from '../../../render/building.ts';
 import { LAID, smallHouse } from './Frames.ts';
 import { freeWall, railAt } from './Gates.ts';
 import { all, gallery } from './Houses.ts';

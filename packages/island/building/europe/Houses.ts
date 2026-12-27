@@ -3,7 +3,7 @@
 //
 // Each kind takes the measures by which its like differ: how many bays, how wide, how high. What several of them
 // have in common, a tower, a gable set across a roof, a chimney, is told once.
-import { type Corner, type Head, type Opens, type Roofing, type Skeleton, type CarriedStorey, type Vec, bones, box, carried, evenly, married, moved, postedHall, ringOf, roofed, together } from '../../../render/building.ts';
+import { type Corner, type Head, type Opens, type Roofing, type Skeleton, type CarriedStorey, type BuildingVec as Vec, bones, box, carried, evenly, married, moved, postedHall, ringOf, roofed, skeletonsTogether as together } from '../../../render/building.ts';
 
 const DEG = Math.PI / 180;
 /** An opening of one of the usual kinds, by where it is and how large. */

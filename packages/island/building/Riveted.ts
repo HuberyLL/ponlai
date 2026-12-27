@@ -5,7 +5,7 @@
 // A plate is a sheet bent to its place, its lower edge over the one below it, and one plate of each course is made
 // and set round so many times. What shows at a distance is not the rivet but the row, so a structure seen from far
 // off has fewer of them, further apart, and none are lost near by.
-import { type Bar, type Point, type Skeleton, type Structure, type ThinSheet, type Vec, bentAt, growPipe, growSheet, touched, wayOf } from '../../render/building.ts';
+import { type Bar, type Point, type Skeleton, type Structure, type ThinSheet, type BuildingVec as Vec, bentAt, growPipe, growSheet, touched, wayOf } from '../../render/building.ts';
 import { type Look, type Member, coarseOf, drawn, keyOf, oblong, rolled, strip, tube } from './Drawn.ts';
 import { jog } from './Laying.ts';
 import { type Wear, weathered } from './Wear.ts';

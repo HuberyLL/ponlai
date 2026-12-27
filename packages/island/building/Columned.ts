@@ -4,7 +4,7 @@
 // a row of coins falls, blocks of the entablature before the place they lay over.
 //
 // Aged.ts asks here first, of buildings that have such columns; columns half in a wall go as the wall goes.
-import { type Aging, type Asked, ORDERS, type PieceLine, type Post, type Skeleton, type Structure, type Vec } from '../../render/building.ts';
+import { type Aging, type Asked, ORDERS, type PieceLine, type Post, type Skeleton, type Structure, type BuildingVec as Vec } from '../../render/building.ts';
 import { jog } from './Laying.ts';
 
 interface Pillar { x: number; z: number; r: number; foot: number; head: number; /** how high it still goes */ top: number; by: Span[] }

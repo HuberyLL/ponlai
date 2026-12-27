@@ -1,7 +1,7 @@
 // What this kind has that others do not, set out to be looked at: the same few modules joined in three ways, and the
 // things and coverings that go on them side by side. They are plans as any place is, so a list may lay them of
 // something else.
-import { type DoorLink, type Module, type Outfit, type Vec, blownModule, bodiesOfModules, boxFacets, cellWing, dockedModules, drumModule, gatheredOutfits, lockModule, nodeModule, outfit, outfitAt, radiatorWing, servedModules, standAt, thingAt, tunnelModule } from '../../../render/building.ts';
+import { type DoorLink, type Module, type Outfit, type BuildingVec as Vec, blownModule, bodiesOfModules, boxFacets, cellWing, dockedModules, drumModule, gatheredOutfits, lockModule, nodeModule, outfit, outfitAt, radiatorWing, servedModules, standAt, thingAt, tunnelModule } from '../../../render/building.ts';
 import { facets, plus, shipModule, strut, times, turned, unit } from './Bits.ts';
 
 const FRONT: Vec = [ 0, 0, 1 ], sun = unit( [ - 0.45, 0.62, 0.64 ] );

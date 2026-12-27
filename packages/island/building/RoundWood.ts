@@ -4,7 +4,7 @@
 //
 // They follow the same lines as any other wall of a skeleton, open where it opens and end where its head is, so
 // a list may take them wherever it might have said brick.
-import { type Bar, type Block, type Bundle, type Cane, type Carved, type Coat, type Lashing, type Log, type Point, type Post, type Rail, type Structure, type Vec, type Wall, evenLog, growBundle, growCoat, growLog, headAt, straightened, tieCrossing } from '../../render/building.ts';
+import { type Bar, type MasonryBlock as Block, type Bundle, type Cane, type Carved, type PlasterCoat as Coat, type Lashing, type Log, type Point, type Post, type Rail, type Structure, type BuildingVec as Vec, type Wall, evenLog, growBundle, growCoat, growLog, headAt, straightened, tieCrossing } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
 import { type Plane, Y, block, carved, from, headOf, jog, seenBy, woven } from './Laying.ts';
 

@@ -1,6 +1,6 @@
 // The places this kind was examined on: real ones by their published measures and two of our own, each a skeleton with
 // numbers of its own and the name of a list. Where the numbers come from is told in the look's own notes.
-import { type Outfit, type Vec, outfitAt } from '../../../render/building.ts';
+import { type Outfit, type BuildingVec as Vec, outfitAt } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
 import { MATERIALS_1500 } from '../europe1500/Stones.ts';

@@ -5,7 +5,7 @@
 // a field of flowers or a dragon between zigzag lines, and the tip of the long field in the middle. Blue and
 // green change places from one to the next. Lines of gold are laid over a raised bead of paste, two side by
 // side 10 mm broad, each 4 to 5 mm.
-import { type Point, type Stroke, cloud, disc, laid, petal, ringed, scroll } from '../../../render/building.ts';
+import { type Point, type DrawnStroke as Stroke, cloud, disc, laid, petal, ringed, scroll } from '../../../render/building.ts';
 import { dragon, dyed, pearl } from './Dragon.ts';
 
 /** The colours by number, the same for every painting: ground colours, their paler tones, and lines. */

@@ -1,7 +1,7 @@
 // White and flowing buildings that are all bones: a crown of sixteen ribs with glass hung between, a hall whose ribs go
 // on past its roof as wings, balls of cells grown into one another. Each is a skeleton with its numbers: where the drawn
 // curves run and what lies on them, never of what.
-import { type Curved, type Point, type Skeleton, type Vec, ballOfCells, beyond, bones, bracedNet, clippedNet, cornered, hoop, meeting, mirroredSurface, oval, turnedBody } from '../../../render/building.ts';
+import { type Curved, type Point, type Skeleton, type BuildingVec as Vec, ballOfCells, beyond, bones, bracedNet, clippedNet, cornered, hoop, meeting, mirroredSurface, oval, turnedBody } from '../../../render/building.ts';
 import { disc, slab } from './Shapes.ts';
 
 

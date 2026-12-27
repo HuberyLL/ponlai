@@ -6,7 +6,7 @@
 // Every section here is drawn from the plane of the front: its first number goes out toward the street. Its
 // second goes from an edge inward for a frame, and lies about the line for what stands between two cells. How
 // broad each of them is, and so what is left for the pane, comes out of the sections themselves.
-import { type Facade, type Point, type Structure, type ThinSheet, type Vec, growSheet } from '../../render/building.ts';
+import { type Facade, type Point, type Structure, type ThinSheet, type BuildingVec as Vec, growSheet } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
 import { type Fitting, type Member, coarseOf, drawn, drawnAlong, fitted, keyOf, seen } from './Drawn.ts';
 import { type Plane, spot, way } from './Laying.ts';

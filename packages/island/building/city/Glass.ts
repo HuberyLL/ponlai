@@ -10,7 +10,7 @@
 // has left on a part depends on where it stands, so it is laid on once the part is grown ( `touched` ).
 //
 // The plastics and what hangs on the walls ( Plastics.ts, Units.ts ) take these makers from here.
-import type { Carved, Colour, Form, PartMaterial, Place, Point, Run, Structure, ThinSheet, Touch, Vec } from '../../../render/building.ts';
+import type { Carved, Colour, Form, PartMaterial, TouchedPlace as Place, Point, Run, Structure, ThinSheet, Touch, BuildingVec as Vec } from '../../../render/building.ts';
 import { arc, growCarved, growSheet, runsAt, touched } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';

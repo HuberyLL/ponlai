@@ -1,7 +1,7 @@
 // What use and weather leave on a part, laid on it once it is grown ( `touched` ): dust on what looks up, rust,
 // the threads of dirt the rain has drawn. What a part has of these depends on where it stands, so its own numbers
 // do not know it.
-import type { Colour, Place } from '../../render/building.ts';
+import type { Colour, TouchedPlace as Place } from '../../render/building.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 
 export const clamped = ( v: number ) => Math.max( 0, Math.min( 1, v ) );

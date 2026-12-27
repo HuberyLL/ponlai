@@ -4,7 +4,7 @@
 //
 // A front is told by its order, by how wide and how high each storey is and by where its flat columns stand; it is
 // a wall whose middle steps forward, so the same words serve a quiet front in Rome and a yellow one in the north.
-import { type Corner, ORDERS, type Order, type Point, type Skeleton, type Vec, bones, box, carried, drum, entablature, loadHigh, moveOut, pieces, pilastered, raked, roofed, sideOf, stepsUp, together } from '../../../render/building.ts';
+import { type Corner, ORDERS, type Order, type Point, type Skeleton, type BuildingVec as Vec, bones, box, carried, drum, entablature, loadHigh, moveOut, pieces, pilastered, raked, roofed, sideOf, stepsUp, skeletonsTogether as together } from '../../../render/building.ts';
 import { runsOn } from './Palaces.ts';
 
 const { corinthian, ionic } = ORDERS;

@@ -3,7 +3,7 @@
 //
 // Halls and towers with brackets are those of ../china ( palaceHall, tower ) with a part of their own; what is here
 // has no brackets, or is put together in a way only Japan has.
-import { type Bar, type Corner, type FramePlan, type Roof, type Skeleton, type Vec, bones, frameOf, inBays, married, moved, rectangle, roofOver, stacked, together, widened } from '../../../render/building.ts';
+import { type Bar, type Corner, type FramePlan, type Roof, type Skeleton, type BuildingVec as Vec, bones, frameOf, inBays, married, moved, rectangle, roofOver, stacked, skeletonsTogether as together, widened } from '../../../render/building.ts';
 import { railAt } from '../china/Gates.ts';
 import { palaceHall, sizesOf } from '../china/Houses.ts';
 import { tower } from '../china/Storeys.ts';

@@ -3,7 +3,7 @@
 //
 // A pane of shell is 75 mm square and 1 mm thick, set in slim laths; the paper of a window is changed once a
 // year and mended where a finger went through it.
-import type { Carved, Colour, PartMaterial, Point, Stroke, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
+import type { Carved, Colour, PartMaterial, Point, DrawnStroke as Stroke, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../render/building.ts';
 import { growPane, growSheet, laid, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { coarseOf } from '../Drawn.ts';

@@ -4,7 +4,7 @@
 //
 // A wall whose stones stand out of their joints is one table: how wide a groove is, how deep, and how round or how
 // rough what stands between two of them. Colours are reflectances told from photographs of what still stands.
-import type { Block, Colour, PartMaterial } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Colour, PartMaterial } from '../../../render/building.ts';
 import { type Look } from '../Drawn.ts';
 import { TONES, bright } from '../Making.ts';
 import type { Band, Masonry } from '../Masonry.ts';

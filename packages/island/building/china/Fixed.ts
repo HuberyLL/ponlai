@@ -5,7 +5,7 @@
 //
 // No skeleton knows of them: they find their places from the posts, the openings, the rails and the hips that it
 // has, so the same hall hangs full of them in a palace and bare in a village.
-import { type Carved, type Point, type Rail, type Skeleton, type Structure, type Vec, type Wall, laid, within } from '../../../render/building.ts';
+import { type Carved, type Point, type Rail, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, laid, within } from '../../../render/building.ts';
 import { type CoatedTimber, type Plane, Y, carved, from, jog, spot, timber, way } from '../Laying.ts';
 import { type Skin, skinned } from '../Skins.ts';
 import { METALS } from './Metals.ts';

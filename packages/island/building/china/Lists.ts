@@ -3,7 +3,7 @@
 // A list says nothing of a house's size or shape ( Houses.ts, Storeys.ts, Gates.ts, Works.ts ), so any of them
 // may be laid under any list, and a new material gives a new kind of building as soon as it has a list. Most
 // lists are another one with a few entries changed.
-import { type Block, type Build, type Carved, type Coat, type ThinSheet, type Timber, coffered, frameOf, ringOf } from '../../../render/building.ts';
+import { type MasonryBlock as Block, type StructureBuild as Build, type Carved, type PlasterCoat as Coat, type ThinSheet, type Timber, coffered, frameOf, ringOf } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type CoatedTimber, type Finish, type Sample, treated } from '../Laying.ts';
 import { FIRED, THIN } from '../Making.ts';

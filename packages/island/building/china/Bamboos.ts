@@ -4,7 +4,7 @@
 // about a tenth of that thick. They are cut green, go straw-yellow within months, brown over a hearth and grey in
 // the rain. A half of one is a gutter and a tile, a slat of it a lath, and its skin, shaved to a millimetre, what
 // mats and ties are made of.
-import type { Coat, Culm, CulmCoat, CulmPiece, LaidRope, PartMaterial, Solid, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
+import type { PlasterCoat as Coat, Culm, CulmCoat, CulmPiece, LaidRope, PartMaterial, Solid, Structure, ThinSheet, Timber, BuildingVec as Vec } from '../../../render/building.ts';
 import { growCoat, growCulm, growPipe, layLine, layRope, limp, wayOf } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, jog, sloping, spot, standing, timber, way } from '../Laying.ts';

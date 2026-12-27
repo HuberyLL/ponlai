@@ -3,7 +3,7 @@
 // A hall is one span said again and again ( render/building/plan/Spans.ts ): a station's great arch, the light roof
 // of a street of shops, the bent ribs of a house for palms. What holds water, steam or gas is a vessel
 // ( render/building/plan/Vessels.ts ). The brick round them is planned as any block in bays.
-import { type Corner, type LeadPlan, Leads, type LedTo, ORDERS, type Point, SPANS, type Skeleton, type Vec, type Wall, bones, box, carried, drum, gridded, ironLadder, mainOn, moveOut, moved, parted, pieces, pilastered, ranged, ringWalk, ringWall, roofed, roundPath, sideOf, spanAlong, spanHall, spanPoints, spanScreen, spanned, stepsUp, together, walkRound, walledAs } from '../../../render/building.ts';
+import { type Corner, type LeadPlan, Leads, type LedTo, ORDERS, type Point, SPANS, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, drum, gridded, ironLadder, mainOn, moveOut, moved, parted, pieces, pilastered, ranged, ringWalk, ringWall, roofed, roundPath, sideOf, spanAlong, spanHall, spanPoints, spanScreen, spanned, stepsUp, skeletonsTogether as together, walkRound, walledAs } from '../../../render/building.ts';
 import type { Piped } from './Building.ts';
 import { level, runsOn } from './Palaces.ts';
 

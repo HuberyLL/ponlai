@@ -8,7 +8,7 @@
 //
 // Tubes, wires and bars are sheets rolled round a line ( `growPipe` ), so that a wire may be woven, a tube bent
 // and a bar carry ribs without the cost of asking a lattice.
-import type { Carved, Colour, Form, Pane, PartMaterial, Place, Placed, Point, Run, Stroke, Structure, ThinSheet, Touch, Vec } from '../../../render/building.ts';
+import type { Carved, Colour, Form, Pane, PartMaterial, TouchedPlace as Place, Placed, Point, Run, DrawnStroke as Stroke, Structure, ThinSheet, Touch, BuildingVec as Vec } from '../../../render/building.ts';
 import { arc, bentAt, drawnIn, growCarved, growPane, growPipe, growSheet, runsAt, touched, wayOf } from '../../../render/building.ts';
 import { mulberry32, noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';

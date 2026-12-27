@@ -1,7 +1,7 @@
 // The roof of the ancients: large flat tiles with a raised edge on both sides, side by side in rows from the eave
 // to the ridge, and over every joint a row of narrow ones, round or with a crest. At the eave each of these rows
 // ends in a small upright shield. In clay on houses; on temples the same in marble.
-import type { Carved, Point, Stroke } from '../../../render/building.ts';
+import type { Carved, Point, DrawnStroke as Stroke } from '../../../render/building.ts';
 import { disc, roofed } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Look, type Member, strip } from '../Drawn.ts';

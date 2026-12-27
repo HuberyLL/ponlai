@@ -5,7 +5,7 @@
 // moulding. A column is five to six times as high as it is thick, and one to one and a half times its own thickness
 // is left between two. What stands higher in the middle lets the light in at its sides. And a pyramid's slope is
 // so many hands across for each ell up: the Great Pyramid's five and a half to seven.
-import { type Bar, type Corner, type Floor, type Ground, type Panel, type Post, type Skeleton, type Vec, type Wall, bones, oblongArea, ringAt, together } from '../../../render/building.ts';
+import { type Bar, type Corner, type Floor, type Ground, type Panel, type Post, type Skeleton, type BuildingVec as Vec, type Wall, bones, oblongArea, ringAt, skeletonsTogether as together } from '../../../render/building.ts';
 import { about, apart, crowned, flight, mass, oblong, rolled, sunk } from './Shapes.ts';
 
 /** Two towers with a gate between them. `wide`, `high`: the whole front; `deep`: a tower at its foot; `gate`: how wide the way through is, how high, how high its own walls stand; `masts`: how many before each tower; `needle`: how high the two before it are, their pedestal not counted; `seated`: how high the figures on either side of the way are. */

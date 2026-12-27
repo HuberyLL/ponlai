@@ -1,7 +1,7 @@
 // Masses, walls that lean and stairs of blocks: what is built by laying a face round a body, stone, brick or a coat,
 // whatever the age. The body is the skeleton's ( render/building/plan/Masses.ts ); here each of its faces takes a
 // skin ( Skins.ts ), and what two faces of stone share at a corner is told to both.
-import { type Aging, type Carved, type Flight, type Ground, type MassFace, type Spot, type Structure, type Vec, type Wall, facesOfLeaning, facesOfMass, growCarved, heightOver, insetRing, ringAt, seedOf } from '../../render/building.ts';
+import { type Aging, type Carved, type StairFlight as Flight, type Ground, type MassFace, type Spot, type Structure, type BuildingVec as Vec, type Wall, facesOfLeaning, facesOfMass, growCarved, heightOver, insetRing, ringAt, seedOf } from '../../render/building.ts';
 import type { Fitted, Hewn, Quoin } from './Fitted.ts';
 import { Y, carved, from, jog, seenBy } from './Laying.ts';
 import { type Pictured, picturedOn } from './Pictures.ts';

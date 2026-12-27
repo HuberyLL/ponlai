@@ -3,7 +3,7 @@
 //
 // Earth asks for thick walls that grow thinner upward, small openings, flat roofs on palm trunks, and a coat put
 // on by hand every year, for which the beams that stand out of the wall are the scaffold.
-import { type Corner, type Skeleton, type Vec, bones, box, carried, evenly, moved, terraced, together, widened } from '../../../render/building.ts';
+import { type Corner, type Skeleton, type BuildingVec as Vec, bones, box, carried, evenly, moved, terraced, skeletonsTogether as together, widened } from '../../../render/building.ts';
 import { bayed, opens, paved, tipped } from './Planning.ts';
 
 /** Beams that stand out of a face in bundles of three: the face's left end and its way, where along it, how high. */

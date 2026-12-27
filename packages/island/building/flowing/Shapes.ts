@@ -1,6 +1,6 @@
 // What several of the white and flowing buildings are put together of: a round floor, a level slab, a straight wall whose
 // head goes up and down, a flat pane under a line.
-import { type Curved, type Lattice, type Point, type Skeleton, type Vec, clippedNet, cornered, curveThrough, latticeOn, surfaceOf, within } from '../../../render/building.ts';
+import { type Curved, type Lattice, type Point, type Skeleton, type BuildingVec as Vec, clippedNet, cornered, curveThrough, latticeOn, surfaceOf, within } from '../../../render/building.ts';
 
 /** A round floor or anything level, as a skeleton takes its corners: the front first and then to the right. */
 export const disc = ( r: number, n = 48, [ x, z ]: Point = [ 0, 0 ] ): Point[] => Array.from( { length: n }, ( _, k ): Point => { const a = k / n * 2 * Math.PI; return [ x + r * Math.sin( a ), z + r * Math.cos( a ) ]; } );

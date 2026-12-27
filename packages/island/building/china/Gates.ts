@@ -4,7 +4,7 @@
 // None is a kind of its own. A gate is a small house with its doors on the line of its ridge; an arch is one line
 // of posts with ties, brackets and a roof as shallow as a wall over each of its bays; a screen is a wall on a
 // moulded foot.
-import { type Corner, type FramePlan, type Rail, type Skeleton, type Vec, type Wall, bones, frameOf, inBays, rectangle, terraced, together } from '../../../render/building.ts';
+import { type Corner, type FramePlan, type Rail, type Skeleton, type BuildingVec as Vec, type Wall, bones, frameOf, inBays, rectangle, terraced, skeletonsTogether as together } from '../../../render/building.ts';
 import { greatHall, smallHouse, stepped } from './Frames.ts';
 import { all } from './Houses.ts';
 

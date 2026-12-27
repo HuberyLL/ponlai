@@ -1,6 +1,6 @@
 // What hangs on a house or is let down from it on iron: chains, a shop's sign, a lantern on its arm, the hook of
 // a crane on its rope. A thing of several parts stands where a skeleton names it, as one.
-import { type Bar, type Carved, type Form, type LaidRope, type Placed, type Point, type Structure, type Vec, layRope } from '../../../render/building.ts';
+import { type Bar, type Carved, type Form, type LaidRope, type Placed, type Point, type Structure, type BuildingVec as Vec, layRope } from '../../../render/building.ts';
 import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
 import { plainSkin, sharp } from '../Making.ts';
 import { TRIBE } from '../Tribe.ts';

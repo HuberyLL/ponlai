@@ -1,0 +1,56 @@
+// Small things in the air, drawn over a frame (specks.wgsl): whoever fills their buffer says where each is
+// and what it is like (speck.wgsl), and the light then lights them (Light.ts `air`).
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import type { Seen } from './Light.ts';
+import common from './common.wgsl?raw';
+import mistCode from './mist.wgsl?raw';
+import speck from './speck.wgsl?raw';
+import specks from './specks.wgsl?raw';
+import overlay from './overlay.wgsl?raw';
+
+/** Numbers in a speck. */
+const WORDS = 16;
+
+export class Specks {
+
+	readonly all: GpuBuffer;
+	private picture: GpuTexture | null = null;
+
+	constructor( private readonly kit: Kit, readonly count: number ) {
+
+		this.all = kit.buffer( 'specks', count * WORDS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+
+	}
+
+	/** Lays them over a frame's lit things, all but those that stand behind one; `mist`: what is between them and the eye (mist.wgsl). */
+	lay( seen: Seen, frame: GpuBuffer, mist: Bindings ): void {
+
+		const { kit } = this, { width, height } = seen;
+		if ( this.picture?.width !== width || this.picture.height !== height ) {
+
+			this.picture?.destroy();
+			this.picture = kit.texture( 'specks', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+
+		}
+		const picture = this.picture, over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+		const step = kit.render( 'specks', [ common, mistCode, speck, specks ], { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: over, alpha: over } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		kit.submit( 'specks', ( encoder ) => {
+
+			const pass = encoder.beginRenderPass( { label: 'specks', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
+			step.set( pass, { eye: seen.eye, specks: this.all, ...mist } );
+			pass.draw( 4, this.count );
+			pass.end();
+
+		} );
+		kit.computing( 'overlay', ( pass ) => kit.compute( 'overlay', overlay ).run( pass, { over: picture, frame }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+	}
+
+	destroy(): void {
+
+		this.all.destroy();
+		this.picture?.destroy();
+
+	}
+
+}

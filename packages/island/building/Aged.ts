@@ -5,7 +5,7 @@
 // What becomes of a place is worked out from the skeleton ( packages/render/building/plan/Decay.ts ); here each
 // piece is asked what it is, since a tile goes long before the rafter it hung on and plaster before the post
 // beside it. A piece is looked at where it was first put, so what stands in a ruin is what stood in the house.
-import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type Form, type PieceLine, type Skeleton, type Vec, acrossOf, alongRun, growCarved, lieOf, onSide, tipOf } from '../../render/building.ts';
+import { Aging, type Asked, type Bearing, type StructureBuild as Build, type Decay, type Fate, type Form, type PieceLine, type Skeleton, type BuildingVec as Vec, acrossOf, alongRun, growCarved, lieOf, onSide, tipOf } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
 import { type Block, apart, blockOf, borne } from './Borne.ts';
 import { columned, dirsOf } from './Columned.ts';

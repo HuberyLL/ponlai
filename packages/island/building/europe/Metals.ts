@@ -5,7 +5,7 @@
 // The smith had no screws and welded only in the fire: what crosses is riveted, what touches is held by a
 // band closed round it hot, and what lies on wood is nailed. A bell's lip is a thirteenth of its mouth
 // thick, and its height without the crown is five sixths of that mouth.
-import type { Block, Carved, Carving, Form, PartMaterial, Placed, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, Carving, Form, PartMaterial, Placed, Point, DrawnStroke as Stroke, Structure, Timber, BuildingVec as Vec } from '../../../render/building.ts';
 import { arc, disc, growBlock, laid, pathOf, petal, scroll, touched } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';

@@ -12,7 +12,7 @@ import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
 import { TEST_MODE, highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, Villagers, loadVillager, placePeople, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
 import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 import { version } from '../package.json';
 import { worldJob, landOptions, world, savedIsland } from './WorldBoot.ts';
@@ -138,6 +138,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			render.scene.add( island.characters.group );
 
 		}
+		const people = params.get( 'people' );
+		if ( people ) island.people.add( await placePeople( people, surfaceHeights( island.data ) ) );
 		render.mark( 'villagers' );
 
 	},

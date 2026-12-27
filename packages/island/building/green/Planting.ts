@@ -8,7 +8,7 @@
 // is one steep hillside: what sows itself takes the ledges and the open heads of walls, ivy comes up from the ground,
 // and a fig that began in a crack lets its roots down over everything. Between the two the beds are still there and
 // nobody weeds them any more.
-import { type SoilBed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type CreptStrand, type Vec, type Aging, boundsOf, clingingTo, creptOver, facesOfWalls, insetBy, livesIn, lotAt, nearestSteads, plantedOn, rootedOver, steadsOf, within, cladInLeaves } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type CreptStrand, type BuildingVec as Vec, type Aging, boundsOf, clingingTo, creptOver, facesOfWalls, insetBy, livesIn, lotAt, nearestSteads, plantedOn, rootedOver, steadsOf, within, cladInLeaves } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { CHARACTERS, type Climate, character } from './Plants.ts';
 

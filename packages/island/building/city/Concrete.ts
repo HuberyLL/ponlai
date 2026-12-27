@@ -9,7 +9,7 @@
 //
 // Sizes: Japanese formwork 900 by 1800 with its ties 600 and 450 apart, a tie's hole 30 across; a block 390
 // by 190 by 190 with walls of 32; a half-battered kerb 125 by 255 by 915; cladding 30 thick, its joints 8.
-import type { Block, Carved, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, BuildingVec as Vec } from '../../../render/building.ts';
 import { growCarved, growSheet } from '../../../render/building.ts';
 import { hash3i, noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';

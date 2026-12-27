@@ -3,7 +3,7 @@
 // and two of our own, a street a hundred years on and a dwelling that was grown.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type PlantPut, type Bar, type SoilBed, type Corner, type Ground, type Opening, type Skeleton, type CreptStrand, type Vec, blockOf, bones, box, lotAt, moved, oblongFace, pitchedOver, sideOf, stepsTo, together, walledIn } from '../../../render/building.ts';
+import { type PlantPut, type Bar, type SoilBed, type Corner, type Ground, type Opening, type Skeleton, type CreptStrand, type BuildingVec as Vec, blockOf, bones, box, lotAt, moved, oblongFace, pitchedOver, sideOf, stepsTo, skeletonsTogether as together, walledIn } from '../../../render/building.ts';
 import { type GreenPart, type GreenPlace, type Netted, type Spread, bed, bow, curved, hoop, plant, strand } from './Place.ts';
 
 const lot = ( a: number, b = 0, c = 0 ) => lotAt( [ a, b, c ], 6 ), TURN = 2 * Math.PI;

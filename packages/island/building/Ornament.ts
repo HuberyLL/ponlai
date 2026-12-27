@@ -5,7 +5,7 @@
 // Each is a piece ( Orders.ts, `PieceKit` ), its face to z, and stands wherever a skeleton has a place of its name
 // ( `pieces`, render/building/plan/Ranged.ts ). They are seen from the street: a leaf is a swelling, not a leaf
 // with veins.
-import type { Form, Placed, Point, Vec } from '../../render/building.ts';
+import type { Form, Placed, Point, BuildingVec as Vec } from '../../render/building.ts';
 import type { PieceKit, Stone } from './Orders.ts';
 
 const T = Math.PI / 2, UPRIGHT: Vec = [ 0, 0, T ], FACING: Vec = [ 0, - T, 0 ];

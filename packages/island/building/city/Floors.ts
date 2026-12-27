@@ -1,7 +1,7 @@
 // Floors of a city's buildings, from the slab of a block of flats to the ribbed steel under a store, and what
 // keeps the rain off a flat roof: felt in lengths, gravel, slabs, sheet metal, and the edge of each.
 // ( how they are laid: ../Floors.ts )
-import { bones, moved, rectangle, stairs, together, walledIn } from '../../../render/building.ts';
+import { bones, moved, rectangle, stairs, skeletonsTogether as together, walledIn } from '../../../render/building.ts';
 import { type Member, strip } from '../Drawn.ts';
 import { type FloorKit } from '../Floors.ts';
 import { type Sample } from '../Laying.ts';

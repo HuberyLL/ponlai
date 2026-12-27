@@ -4,7 +4,7 @@
 //
 // Beds, wires, felt, strands and woven skins are the same whatever the building is of, and have no list ( Beds.ts,
 // Strands.ts, Webs.ts ).
-import type { Coat, Colour } from '../../../render/building.ts';
+import type { PlasterCoat as Coat, Colour } from '../../../render/building.ts';
 import { type Look, type Member, oblong, strip, tube } from '../Drawn.ts';
 import type { FrontKit } from '../Fronts.ts';
 import type { GroundKit } from '../Masses.ts';

@@ -1,6 +1,6 @@
 // Pieces of the city's buildings to look at: two bays by two storeys, a corner, a small house whole. The same plans
 // and lists as the whole buildings ( Houses.ts, Lists.ts ), only shorter.
-import { type FrontBay, type Opening, type Skeleton, type Vec, balconyOn, bones, curtained, insetBy, moved, parted, pitchedOver, sideOf, stairs, street, together, walledIn } from '../../../render/building.ts';
+import { type FrontBay, type Opening, type Skeleton, type BuildingVec as Vec, balconyOn, bones, curtained, insetBy, moved, parted, pitchedOver, sideOf, stairs, street, skeletonsTogether as together, walledIn } from '../../../render/building.ts';
 import { type Sample } from '../Laying.ts';
 import { built } from './Building.ts';
 import { capeCod, crate, escapeOn, flats, office, rampTower, school, stagedFront } from './Houses.ts';

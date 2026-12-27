@@ -544,6 +544,14 @@ export class SeaMirror {
 		} else copy = new THREE.Mesh( mesh.geometry, material );
 		copy.name = mesh.name + '-mirror';
 		copy.userData.prepassCopy = true;
+		// (a person's numbers, and how many of their strands this view takes, are kept with the drawn
+		// mesh: people/PeopleMaterial.ts `own`, people/Hair.ts `draws`)
+		if ( mesh.userData.person !== undefined ) {
+
+			copy.userData.person = mesh.userData.person;
+			copy.onBeforeRender = mesh.onBeforeRender;
+
+		}
 		copy.matrixAutoUpdate = false;
 		copy.matrixWorldAutoUpdate = false;
 		copy.castShadow = false;

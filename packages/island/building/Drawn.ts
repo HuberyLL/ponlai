@@ -4,7 +4,7 @@
 //
 // A section is drawn as one sees it at the end of the piece: its first number goes out of the wall, toward who
 // stands before it, its second up. For something that stands upright the second goes to the left.
-import { type Carved, type Point, type Structure, type ThinSheet, type Vec, growCarved, growDrawn, oblongSection, seedOf, touched } from '../../render/building.ts';
+import { type Carved, type Point, type Structure, type ThinSheet, type BuildingVec as Vec, growCarved, growDrawn, oblongSection, seedOf, touched } from '../../render/building.ts';
 import { X, Y, Z, jog } from './Laying.ts';
 import { type Wear, weathered } from './Wear.ts';
 

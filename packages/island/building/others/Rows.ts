@@ -4,7 +4,7 @@
 //
 // All of it asks the vault only for its faces ( plan/Vaults.ts ), each a patch from its foot to its crown, so
 // what lies on an onion lies on the keel-shaped roof of a gable as well.
-import { type Bundle, type Point, type Structure, type ThinSheet, type Vault, type Vec, growBundle, growPipe, growSheet, vaultOf, wayOf } from '../../../render/building.ts';
+import { type Bundle, type Point, type Structure, type ThinSheet, type Vault, type BuildingVec as Vec, growBundle, growPipe, growSheet, vaultOf, wayOf } from '../../../render/building.ts';
 import { keyed } from '../desert/Fields.ts';
 import type { Straw } from '../europe/Coverings.ts';
 import { type CoatedTimber, X, Y, from, jog, seenBy, timber } from '../Laying.ts';

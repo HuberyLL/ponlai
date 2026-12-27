@@ -4,7 +4,7 @@
 // A bed says of what it is ( `of` ), its outline from above, how high it is and how thick its rim. The rim is one section
 // led round the outline with a mitre at every corner, so a trough of any form is made from the same few lines; the earth
 // is a sheet cut along the inside of it, a hand's breadth under its edge and never level.
-import { type SoilBed, type Corner, type Point, type Structure, type SteadFace, type Vec, boundsOf, growSheet, within } from '../../../render/building.ts';
+import { type SoilBed, type Corner, type Point, type Structure, type SteadFace, type BuildingVec as Vec, boundsOf, growSheet, within } from '../../../render/building.ts';
 import { mulberry32, noise3, smoothstep } from '../../../render/data.ts';
 import { type Look, type Member, coarseOf, drawn, drawnAlong, keyOf, oblong, strip, tube } from '../Drawn.ts';
 import { X, Y, timber } from '../Laying.ts';

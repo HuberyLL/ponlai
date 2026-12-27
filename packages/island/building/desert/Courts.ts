@@ -1,6 +1,6 @@
 // Buildings that turn their backs to the street, as skeletons: an inn for caravans, a covered market, a house
 // round a court with a tower that catches the wind, a palace court with columns like reeds.
-import { type Skeleton, type Vec, arcade, bones, box, carried, moved, oblongArea, roofed, spandrels, together } from '../../../render/building.ts';
+import { type Skeleton, type BuildingVec as Vec, arcade, bones, box, carried, moved, oblongArea, roofed, spandrels, skeletonsTogether as together } from '../../../render/building.ts';
 import { type Arched, arched, basin, bayed, domed, field, fronted, opens, paved, portal, ringed } from './Planning.ts';
 
 /** An inn on the road: a blind wall with round towers and one gate, within a court with a deep niche in the middle of each side and rooms behind arches between them. `near`: only the side one does not look over is left out. */

@@ -1,0 +1,265 @@
+// The sky that runs: the one place that keeps the clear air, the clouds and what stands beyond them going from frame to frame, and that
+// tells everything else what it has to know of them.
+//
+// A frame first asks `ready` for its second (a worker makes ready who is up, and the grown clouds come from their files), then `frame`.
+// After that stand here, for whoever wants them:
+//   `picture`   the clouds as the camera sees them, to lay over what stands behind: their light, and how much is left of the clear air's and of
+//               what stands beyond that;
+//   `dome`      how bright the whole sky is any way, for what mirrors it;
+//   `falls`     how it lights a surface by the way that faces;
+//   `shadow`    how much of the lamp's light comes through the clouds to the sea, near by and far round; `clouds.lamp` tells it for any place in the air;
+//   `lamps`     the lamp's own light at sixteen heights, and the sky's on level ground;
+//   `open`      how open the sky is, for the colour step;
+//   `now`       the lamp's way and breadth, the weather's numbers, and the stroke of lightning that burns.
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { PLAIN_AIR } from '../clouds/Air.ts';
+import type { Book } from '../clouds/Book.ts';
+import type { BookFile } from '../clouds/BookIndex.ts';
+import { ClearSky, type SkyLamp } from '../clouds/ClearSky.ts';
+import { Openness, type V3 } from '../clouds/Clouds.ts';
+import type { View } from '../clouds/Lists.ts';
+import { HASTE, LiveClouds, PACE, type Pace } from '../clouds/Live.ts';
+import { LiveAir, type AirState } from '../clouds/LiveAir.ts';
+import { RIM } from '../clouds/Rounds.ts';
+import { Sight, type SightOptions } from '../clouds/Sight.ts';
+import type { StockOptions } from '../clouds/Stock.ts';
+import { Beyond, type Heaven } from './Beyond.ts';
+import { dayAt, nightAt, type Day } from './Day.ts';
+import { flares, strokeNext, type Stroke } from './Lightning.ts';
+import { shader } from './shaders.ts';
+import { Slicer } from './Slicer.ts';
+import { skiesBy, type Told } from './Told.ts';
+import type { Above, Skies } from './Weathers.ts';
+
+const RAD = Math.PI / 180;
+/** Texels of the round picture, and of a map of the clouds' shadow; m, a texel of the near one and of the far one. */
+const ROUND: [ number, number ] = [ 1024, 256 ], SHADOW = 512, CELLS = [ 25, 200 ];
+/** s before it burns that a stroke of lightning is told to the clouds. */
+const AHEAD = 0.6;
+/** Frames that the light in the clouds is given before a sky is shown for the first time, and how many of them in haste. */
+const COMES = 100, HASTY = 80;
+/** Frames after which what stands beyond the air is looked at anew all round: it goes with the hour. */
+const BEYOND = 30;
+/** Frames after which the coloured light is read back as a lamp for the air; s after which what was read tells nothing any more. */
+const GLEAMS = 240, STALE = 60;
+/** What the sea sends back of the light, and 1/m for a gram of cloud in a cubic metre. */
+export const GROUND: V3 = [ 0.065, 0.08, 0.095 ], THICK = 0.1;
+export const toward = ( way: number, up: number ): [ number, number, number ] => [ Math.cos( up * RAD ) * Math.cos( way * RAD ), Math.cos( up * RAD ) * Math.sin( way * RAD ), Math.sin( up * RAD ) ];
+
+export interface LiveSkyOptions {
+	kit: Kit;
+	told: Told;
+	file: BookFile;
+	book: Book;
+	beyond: Beyond;
+	/** px of the camera's picture */
+	size: readonly [ number, number ];
+	sight?: SightOptions;
+	round?: SightOptions;
+	stock?: StockOptions;
+}
+/** `s`: the scene's second, which may stand still; `seconds`: how many went by for the eye since the last frame: what it saw before counts for less and less. */
+export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace> }
+/** What goes on in the sky at that moment. */
+export interface SkyNow {
+	day: Day;
+	weather: Omit<Above, 'clouds'>;
+	heaven: Heaven;
+	/** where the lamp stands that lights the world, half its breadth, radians */
+	lamp: { way: V3; half: number };
+	/** the stroke that burns, and how strongly just now */
+	stroke: { of: Stroke; burns: number } | null;
+}
+
+/** Which way on the map a camera looks, as long as 1; one that looks straight down has it over its head. */
+function onTheMap( { ahead, up }: View ): [ number, number ] {
+
+	const [ x, y ] = Math.hypot( ahead[ 0 ], ahead[ 1 ] ) > 1e-3 ? ahead : up, l = Math.hypot( x, y );
+	return [ x / l, y / l ];
+
+}
+
+export class LiveSky {
+
+	readonly clouds: LiveClouds;
+	readonly air: LiveAir;
+	readonly dome: GpuTexture;
+	readonly falls: GpuBuffer;
+	readonly shadow: GpuTexture;
+	private readonly clear: ClearSky;
+	private readonly main: Sight;
+	private readonly rest: Sight;
+	private readonly skies: Skies;
+	private readonly slicer: Slicer;
+	private readonly Q: GpuBuffer;
+	private readonly opens: Openness;
+	/** which slices have their pages on the card, which are on their way, and which one is up */
+	private readonly here = new Set<number>();
+	private readonly coming = new Set<number>();
+	private taken = - 1;
+	private frames = 0;
+	/** the last picture of the whole sky that others were told of */
+	private heard = 0;
+	private unit = 1;
+	private second: number | null = null;
+	private last: SkyNow | null = null;
+	private lost: Error | null = null;
+	/** the coloured light as a lamp for the air: when it was asked for, and what came; whether an answer is on its way */
+	private glow: { at: number; lamp: SkyLamp | null } | null = null;
+	private asked = false;
+
+	constructor( private readonly options: LiveSkyOptions ) {
+
+		const { kit, told, file, book, size, sight, round, stock } = options, both = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC;
+		this.clear = new ClearSky( kit );
+		this.air = new LiveAir( kit, this.clear );
+		this.clouds = new LiveClouds( kit, book, this.air, 25, stock );
+		this.main = new Sight( kit, size, sight );
+		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 0.8, every: 2, ...round } );
+		this.skies = skiesBy( told, book.library );
+		this.slicer = new Slicer( told, file, Math.max( told.pace / 2, 2.5 ) );
+		this.dome = kit.texture( 'sky, the whole of it', 'rgba16float', ROUND, both );
+		this.shadow = kit.texture( 'sky, shadow of the clouds', 'r16float', [ SHADOW, SHADOW, CELLS.length ], both );
+		this.falls = kit.buffer( 'sky, falls on', 9 * 16 );
+		this.Q = kit.buffer( 'sky, asked', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.opens = new Openness( kit, { RIM } );
+
+	}
+
+	/** Whether all is here that a second needs; it asks for what is not, and for what comes after. The seconds go on one after the other: for another time a sky is made anew. */
+	ready( s: number ): boolean {
+
+		if ( this.lost ) throw this.lost;
+		const k = this.sliceAt( s );
+		if ( this.taken >= 0 && ( k < this.taken || k > this.taken + 1 ) ) throw new Error( `sky: from slice ${ this.taken } to ${ k }: its time goes on without leaps` );
+		this.bring( k );
+		if ( ! this.here.has( k ) ) return false;
+		this.bring( k + 1 );
+		return true;
+
+	}
+
+	/** Whether the light in the clouds has settled enough to be shown. */
+	get shown(): boolean {
+
+		return this.frames >= COMES;
+
+	}
+
+	frame( { s, seconds, view, pace }: Moment ): SkyNow {
+
+		const { options: { kit, told, beyond }, skies, clouds, main, rest, slicer, air } = this, t = told.own + s * told.pace, k = this.sliceAt( s );
+		if ( this.taken !== k ) {
+
+			clouds.take( slicer.at( k )! );
+			this.taken = k;
+
+		}
+		const weather = skies.layers( t ), clock_ = told.hour * 60 + s, day = dayAt( told.hour + s * told.hours, nightAt( told.seed, clock_ ) ), { lamp: { way, up, half }, unit } = day, lamp = { way: toward( way, up ), half: half * RAD }, heaven: Heaven = { ...day.heaven, moon: { ...day.heaven.moon, way: toward( ...day.heaven.moon.at ) } };
+
+		// the clear sky, and what stands beyond it
+		beyond.clear = air;
+		kit.submit( 'sky, air', ( encoder ) => air.frame( encoder, s, ( at ) => this.airAt( at, view.eye[ 2 ] ) ) );
+		beyond.goOn( s, ( at ) => dayAt( told.hour + at * told.hours, nightAt( told.seed, told.hour * 60 + at ) ).heaven.curtains );
+		if ( this.frames % BEYOND === 0 ) beyond.all_round( heaven, unit );
+		this.gleam( s, day );
+		beyond.on_ground();
+		clouds.aglow = beyond.aglow;
+
+		const of = strokeNext( told.seed, clock_, Math.min( Math.max( weather.kind.drops - 1, 0 ), 1 ), AHEAD ), burns = of ? flares( of, clock_ ) : 0, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit ) as unknown as V3 } : undefined;
+		const does = { ...this.frames < HASTY ? HASTE : PACE, ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { looked } = rest;
+		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even }, sheets: weather.sheets, showers: weather.showers, soon: { after, sheets: skies.layers( t + after ).sheets }, winds: skies.winds, seconds: Math.max( seconds, 1 / 240 ), own: goes, gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does );
+		this.unit = unit;
+		this.second = s;
+		this.frames ++;
+		// ( each picture of the whole sky once, in the frame after it: not all in one frame )
+		if ( burns > 0 || looked > this.heard ) this.tell( view.eye, burns );
+		this.heard = looked;
+		return this.last = { day, weather, heaven, lamp, stroke: of && burns > 0 ? { of, burns } : null };
+
+	}
+
+	/** The last frame. */
+	get now(): SkyNow {
+
+		if ( ! this.last ) throw new Error( 'sky: no frame yet' );
+		return this.last;
+
+	}
+
+	/** The clouds as the camera sees them, and all round: light, what is left behind them, how far they are (Sight.ts). */
+	get picture(): Sight { return this.main; }
+	get round(): Sight { return this.rest; }
+	get lamps(): GpuBuffer { return this.air.lamps; }
+	async open(): Promise<number> { return this.opens.told(); }
+
+	private sliceAt( s: number ): number { return Math.floor( s * this.options.told.pace / this.slicer.long + 1e-6 ); }
+
+	private bring( k: number ): void {
+
+		const { options: { book }, slicer, coming } = this, slice = slicer.at( k );
+		if ( ! slice || coming.has( k ) ) return;
+		coming.add( k );
+		// ( the pages of the slice that is up stay, and those of the one that follows it )
+		book.next();
+		for ( const one of slicer.held ) if ( one !== slice ) one.pages.forEach( ( page ) => book.ask( page ) );
+		book.bringAll( slice.pages ).then( () => {
+
+			this.clouds.stage( slice );
+			this.here.add( k );
+
+		} ).catch( ( error: Error ) => { this.lost = error; } );
+
+	}
+
+	private airAt( s: number, high: number ): AirState {
+
+		const { told, beyond } = this.options, { lamps, heaven: { moon }, unit } = dayAt( told.hour + s * told.hours ), air = { ...PLAIN_AIR, ...this.skies.layers( told.own + s * told.pace ).air };
+		return { lamps: [ ...lamps.map( ( { way, up, moon: wide } ): SkyLamp => wide ? beyond.moon.lampNow( { ...moon, way: toward( ...moon.at ) }, air ) : { way: toward( way, up ) } ), ...this.glow?.lamp ? [ this.glow.lamp ] : [] ], air, eye: high / 1e3, unit };
+
+	}
+
+	/** The coloured light lights the air as well. How much is read back from the card, now and then: some frames late, which nobody sees, so slowly does it change; only where nothing was known of it the air begins again. */
+	private gleam( s: number, { heaven: { curtains, share }, unit }: Day ): void {
+
+		const { glow, frames } = this, knows = glow && Math.abs( s - glow.at ) < STALE;
+		if ( ! curtains ) this.glow = { at: s, lamp: null };
+		else if ( ! this.asked && ( ! knows || frames % GLEAMS === 0 ) ) {
+
+			this.asked = true;
+			this.options.beyond.lamp( share, unit ).then( ( lamp ) => {
+
+				this.glow = { at: s, lamp };
+				this.asked = false;
+				if ( ! knows ) this.air.anew();
+
+			} ).catch( ( error: Error ) => { this.lost = error; } );
+
+		}
+
+	}
+
+	/** Works out what others ask of the sky. */
+	private tell( [ x, y ]: V3, burns: number ): void {
+
+		const { kit, beyond } = this.options, { Q, clouds, rest, dome, falls, shadow } = this, code = shader( 'dome.wgsl' ), step = ( name: string ) => kit.compute( `sky, ${ name }`, code, name, { RIM } ), { light, kept } = rest.seen, flash = rest.flash;
+		kit.device.queue.writeBuffer( Q, 0, Float32Array.from( [ flash ? burns : 0, 0, 0, 0, ...CELLS.flatMap( ( cell ) => [ ( Math.round( x / cell ) - SHADOW / 2 ) * cell, ( Math.round( y / cell ) - SHADOW / 2 ) * cell, cell, 0 ] ) ] ) );
+		kit.computing( 'sky, told', ( pass ) => {
+
+			step( 'whole' ).run( pass, { ...clouds.lamp, Q, round_: light, kept, flash: flash ?? light, mirror: beyond.mirror, dome_out: dome }, ROUND[ 0 ] / 8, ROUND[ 1 ] / 8 );
+			step( 'falls' ).run( pass, { dome, falls_on: falls }, 1 );
+			step( 'shadow' ).run( pass, { ...clouds.lamp, Q, shadow_out: shadow }, SHADOW / 8, SHADOW / 8, CELLS.length );
+			this.opens.count( pass, clouds.lamp, 1 );
+
+		} );
+
+	}
+
+	destroy(): void {
+
+		this.slicer.destroy();
+		for ( const one of [ this.clear, this.air, this.clouds, this.main, this.rest, this.dome, this.falls, this.shadow, this.Q, this.opens ] ) one.destroy();
+
+	}
+
+}

@@ -2,7 +2,7 @@
 // covers, what cools and airs, what holds water and gas, what is sold and eaten, what lights. Each is grown to the
 // size it is asked for, its 0 the middle of its foot: on the wall for what hangs there, below its middle for what
 // stands. Two are nobody's yet: the deck and the hatch where small freight comes in by air, and what carries it.
-import { type Colour, type Point, type Structure, type Vec, bentAt, touched } from '../../../render/building.ts';
+import { type Colour, type Point, type Structure, type BuildingVec as Vec, bentAt, touched } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { type Look, coarseOf, oblong } from '../Drawn.ts';
 import { X, Y, Z } from '../Laying.ts';

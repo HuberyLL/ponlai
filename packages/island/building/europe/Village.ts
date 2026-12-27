@@ -2,7 +2,7 @@
 // houses of the north, what is built at the water's edge. None of them needs a mason.
 //
 // A list says what they are of ( logs, hazel and clay, boards ), these say only where a wall or a trunk stands.
-import { type Bar, type Corner, type Opens, type Post, type Roofing, type Skeleton, type Swelled, type Vec, bones, box, carried, evenly, married, moved, roofed, together } from '../../../render/building.ts';
+import { type Bar, type Corner, type Opens, type Post, type Roofing, type Skeleton, type Swelled, type BuildingVec as Vec, bones, box, carried, evenly, married, moved, roofed, skeletonsTogether as together } from '../../../render/building.ts';
 import { across, opens, pitched } from './Houses.ts';
 
 const DEG = Math.PI / 180;

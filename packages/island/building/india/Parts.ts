@@ -1,6 +1,6 @@
 // What buildings of India and of the lands east of it alone have, by itself, as one would lay it on a bench or see it from
 // an arm's length: for the eye that judges whether each is what it should be, and for whoever wants to see what there is.
-import { type Build, type Skeleton, bones, moved } from '../../../render/building.ts';
+import { type StructureBuild as Build, type Skeleton, bones, moved } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { about, crowned, mass } from '../ancient/Shapes.ts';
 import { risen } from './Building.ts';

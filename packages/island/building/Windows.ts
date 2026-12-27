@@ -4,7 +4,7 @@
 //
 // Both are fitted to the opening the skeleton tells of, whatever its size and however its head is struck, so a list
 // says once "gabled, of travertine, with leaves of six panes" and that does for every window of the name.
-import { type Dressing, type Form, ORDERS, type Point, type Skeleton, type Structure, type Vec, dressed, halfAt, mouldingLine, outlineOf, topOf } from '../../render/building.ts';
+import { type Dressing, type Form, ORDERS, type Point, type Skeleton, type Structure, type BuildingVec as Vec, dressed, halfAt, mouldingLine, outlineOf, topOf } from '../../render/building.ts';
 import { type Look, type Member, drawn, oblong, strip } from './Drawn.ts';
 import { Y, carved, from, jog } from './Laying.ts';
 import { type OrderKit, type Stone, inOrder, ordered } from './Orders.ts';

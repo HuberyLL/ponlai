@@ -5,7 +5,7 @@
 // last: tiles, slates of stone, shingles; squared stones that lie flush climb a spire in the same way. Hollow
 // tiles run in rows from the eave to the ridge. Straw hangs in tufts from every lath and is cut off along the
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
-import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, reachAt, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
+import { type MasonryBlock as Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type BuildingVec as Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, reachAt, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, from, jog, plain as bar, spot, timber, tooThin, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';

@@ -12,7 +12,7 @@
 // and a room has windows of its own, on which people hang things in their turn. What came early is weathered most.
 //
 // Nothing here says what anything is made of.
-import { type Corner, type Floor, type Led, type LedFace, Leads, type LeadPlan, type LedTo, type Oblong, type Opening, type Skeleton, type Vec, type Wall, boundsOf, bones, crossingsAt, facesOfWalls, gridded, heaped, moved, together, walledIn, within } from '../../../render/building.ts';
+import { type Corner, type Floor, type Led, type LedFace, Leads, type LeadPlan, type LedTo, type Oblong, type Opening, type Skeleton, type BuildingVec as Vec, type Wall, boundsOf, bones, crossingsAt, facesOfWalls, gridded, heaped, moved, skeletonsTogether as together, walledIn, within } from '../../../render/building.ts';
 
 /** A thing that is made by itself: `at` the middle of its foot on what it is fixed to or stands on; it looks toward `along` × `up`. `older`: how long it has been there, 0 to 1. */
 export interface Put { of: string; at: Vec; along: Vec; up: Vec; wide: number; high: number; deep: number; seed: number; older: number }

@@ -4,7 +4,7 @@
 // Such a wall is not laid of pieces. Its face, its rounded head and a little of what is behind that are one sheet
 // that runs round the corner as far as the line where the next wall's begins, so a tower is four sheets without a
 // seam. An opening is a hole with a soft lip and a sheet of its own round its sides.
-import { type Area, type Hole, type Spot, type Structure, type ThinSheet, type Vec, type Wall, archArea, growSheet, straightened, within } from '../../../render/building.ts';
+import { type Area, type Hole, type Spot, type Structure, type ThinSheet, type BuildingVec as Vec, type Wall, archArea, growSheet, straightened, within } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { Y, from, seenBy } from '../Laying.ts';
 import { keyed } from './Fields.ts';

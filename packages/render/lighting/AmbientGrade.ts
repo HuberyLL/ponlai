@@ -220,9 +220,9 @@ export function diffuseOcclusion( builder: THREE.NodeBuilder ): F {
 	if ( ! occlusion ) {
 
 		const ao = ( builder.context as unknown as Context ).ambientOcclusion;
-		const screen = ( builder as unknown as { material: THREE.Material | null } ).material?.userData.screenAO === true;
+		const { screenAO, screenAOCounted } = ( builder as unknown as { material: THREE.Material | null } ).material?.userData ?? {}, screen = screenAO === true;
 		// (while the occlusion is off, its own alone: post/GTAO.ts `screenAOEnabled`)
-		occlusion = gradeOcclusion( screen ? select( screenAOEnabled(), floorOcclusion( ao.mul( screenAOAt() ) ), ao ) : ao ).toVar();
+		occlusion = gradeOcclusion( screen ? select( screenAOEnabled(), floorOcclusion( ao.mul( screenAOAt( screenAOCounted as number | undefined ) ) ), ao ) : ao ).toVar();
 		occlusions.set( builder, occlusion );
 
 	}

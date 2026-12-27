@@ -1,6 +1,6 @@
 // Puts up a place of the crowded city: its houses under their coats, what was built on to them, what runs along their
 // walls, the things and the signs, and, by the hour and the weather, lamps in its rooms and water on its ground.
-import { type Bearing, type Build, type Facade, type Skeleton, type Structure, type Vec, boundsOf, growPipe, touched, wayOf, within } from '../../../render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Facade, type Skeleton, type Structure, type BuildingVec as Vec, boundsOf, growPipe, touched, wayOf, within } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { coarseOf, keyOf, strip } from '../Drawn.ts';
 import { Y } from '../Laying.ts';

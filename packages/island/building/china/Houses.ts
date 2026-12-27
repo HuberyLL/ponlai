@@ -1,5 +1,5 @@
 // Houses as skeletons: what a few numbers of each kind come to by the carpenters' rules ( Frames.ts ).
-import { type Fill, type FramePlan, type Skeleton, bones, coffered, frameOf, heightOf, inBays, moved as movedBy, onSide, ringOf, riseOf, together, widened } from '../../../render/building.ts';
+import { type Fill, type FramePlan, type Skeleton, bones, coffered, frameOf, heightOf, inBays, moved as movedBy, onSide, ringOf, riseOf, skeletonsTogether as together, widened } from '../../../render/building.ts';
 import { type Hall as Sizes, LAID, bent, greatHall, oldHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 
 export const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );

@@ -6,7 +6,7 @@
 // are often only half ones on the room's wall.
 //
 // A temple's front looks to z. Nothing here says what it is of ( Lists.ts ).
-import { type Order, type Skeleton, type Wall, ORDERS, and, bones, box, carried, colonnade, contracted, entablature, gabled, moveOut, raked, ringOf, ringWall, roofed, rotunda, sizesOf, steppedUnder, stepsUp, together, walledAs } from '../../../render/building.ts';
+import { type Order, type Skeleton, type Wall, ORDERS, and, bones, box, carried, colonnade, contracted, entablature, gabled, moveOut, raked, ringOf, ringWall, roofed, rotunda, sizesOf, steppedUnder, stepsUp, skeletonsTogether as together, walledAs } from '../../../render/building.ts';
 import type { Corner } from '../../../render/building.ts';
 
 export interface Temple {

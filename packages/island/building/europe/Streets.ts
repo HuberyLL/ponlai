@@ -1,6 +1,6 @@
 // A street of cobbles: river stones set on end, one against the other, falling from both sides to a gutter of
 // flat stones that runs along its middle. It follows any line, as broad as is asked for.
-import type { Block, Point, Structure, Vec } from '../../../render/building.ts';
+import type { MasonryBlock as Block, Point, Structure, BuildingVec as Vec } from '../../../render/building.ts';
 import { block, carved, jog } from '../Laying.ts';
 import { BROAD, EUROPE_STONES, cellOf, clipped, middle, rounded } from './Stones.ts';
 

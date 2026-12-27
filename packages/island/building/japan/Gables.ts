@@ -3,7 +3,7 @@
 // Each is a small roof of its own whose ridge comes out of the greater one, straight like any gable or in one curve
 // that swells over the middle and runs out level to both ends. Whoever sets it on a roof marries the two; where the
 // one ends under the other there is a valley, as under any two roofs that meet.
-import { type Skeleton, type Vec, bones, heightOf, moved, rectangle, roofOver } from '../../../render/building.ts';
+import { type Skeleton, type BuildingVec as Vec, bones, heightOf, moved, rectangle, roofOver } from '../../../render/building.ts';
 
 export interface GableOn {
 	/** from eave to eave, how far back its ridge goes, how high that is over the eaves */

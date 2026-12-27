@@ -3,7 +3,7 @@
 // A flight is a slab with its steps on it, cast in one; or treads between two strings, with risers behind them or
 // air; or the slab with a tread and a riser of something better laid over every step. The skeleton says where it
 // begins and ends and how many steps there are ( plan/Stairs.ts finds that ), so the tread's depth comes out of it.
-import type { Flight, Structure, ThinSheet, Vec } from '../../render/building.ts';
+import type { StairFlight as Flight, Structure, ThinSheet, BuildingVec as Vec } from '../../render/building.ts';
 import { type Look, type Member, drawn, oblong, strip } from './Drawn.ts';
 import { type CoatedTimber, Y, jog, timber } from './Laying.ts';
 import type { Wear } from './Wear.ts';

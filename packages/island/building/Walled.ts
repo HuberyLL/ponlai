@@ -1,6 +1,6 @@
 // A wall of whatever its list says: laid in courses ( Masonry.ts ), or thin, with a skin on either face
 // ( Skins.ts ): boards, plaster on a lath, matting. Where it stands and where it opens is the skeleton's.
-import { type Stretch, type Structure, type Vec, facesOfWalls } from '../../render/building.ts';
+import { type Stretch, type Structure, type BuildingVec as Vec, facesOfWalls } from '../../render/building.ts';
 import { type Masonry, masoned } from './Masonry.ts';
 import { type Skin, skinned } from './Skins.ts';
 

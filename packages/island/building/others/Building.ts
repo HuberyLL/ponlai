@@ -4,7 +4,7 @@
 //
 // What a list names one of these for is laid here; everything else in the skeleton is laid the way the desert's and
 // medieval Europe's is.
-import { type Bearing, type Block, type Build, type Cord, type Decay, type Held, type Hung, type LaidRope, type Roof, type Skeleton, type Structure, type ThinSheet, type Vec, type Wall, alongRun, reachAt, growSheet, layRope, levelsOn, limp, longOf, offCloth, onCloth, rowOn, tautOf, tipOf } from '../../../render/building.ts';
+import { type Bearing, type MasonryBlock as Block, type StructureBuild as Build, type Cord, type Decay, type Held, type Hung, type LaidRope, type Roof, type Skeleton, type Structure, type ThinSheet, type BuildingVec as Vec, type Wall, alongRun, reachAt, growSheet, layRope, levelsOn, limp, longOf, offCloth, onCloth, rowOn, tautOf, tipOf } from '../../../render/building.ts';
 import { mulberry32, noise3 } from '../../../render/data.ts';
 import { X, Y, block, from, jog, seenBy } from '../Laying.ts';
 import { type DesertKit, erected } from '../desert/Building.ts';

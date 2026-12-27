@@ -1,7 +1,7 @@
 // White and flowing buildings that go round something: a saucer on a stem with its ramp, a wound band that widens as it
 // climbs, floors with bands round them that flow from one tower to the next, a tower that turns, an arena under foil.
 // Each is a skeleton with its numbers: where the drawn curves run and what lies on them, never of what.
-import { type Curved, type Point, type Skeleton, type Vec, bones, cornered, curveThrough, outlines, oval, ribbon, turnedBody } from '../../../render/building.ts';
+import { type Curved, type Point, type Skeleton, type BuildingVec as Vec, bones, cornered, curveThrough, outlines, oval, ribbon, turnedBody } from '../../../render/building.ts';
 import { disc, slab, upright } from './Shapes.ts';
 
 

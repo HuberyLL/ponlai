@@ -1,7 +1,7 @@
 // What people in a crowded city keep in pots: blades that stand up, blades that hang over, round leaves on stalks, a
 // small bush, a creeper that hangs down, and the vegetables in a box of foam. Every leaf is one strip a few cells
 // long, bent and folded along its middle; a street has a thousand of them and none is looked at for itself.
-import type { Colour, Vec } from '../../../render/building.ts';
+import type { Colour, BuildingVec as Vec } from '../../../render/building.ts';
 import { type Grow, body, rod } from './Shapes.ts';
 import { EARTH, leaf } from './Stuffs.ts';
 

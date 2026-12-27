@@ -3,7 +3,7 @@
 //
 // Both go along the line of a skeleton's rail and round its corners, on a slope as well, and fill the length between
 // two turns with as many like pieces as come nearest.
-import { type Point, type Structure, type ThinSheet, type Vec, growPipe, limp, touched, wayOf } from '../../render/building.ts';
+import { type Point, type Structure, type ThinSheet, type BuildingVec as Vec, growPipe, limp, touched, wayOf } from '../../render/building.ts';
 import { type Look, type Member, coarseOf, drawnAlong, keyOf, oblong, strip } from './Drawn.ts';
 import { Y, carved, from, jog } from './Laying.ts';
 import type { Stone } from './Orders.ts';

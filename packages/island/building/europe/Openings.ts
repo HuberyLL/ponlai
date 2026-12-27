@@ -6,7 +6,7 @@
 // face, how wide and how high it is, how its arch is struck. Everything here is told from that arch, so the same
 // kit fills a slit and a cathedral's window. Orders make it narrower, one behind the other; what fills it stands
 // in what they leave.
-import { type Arch, type Block, type Carved, type Placed, type Point, type Skeleton, type Stroke, type Structure, type Timber, type Vec, arcsOf, halfAt, outlineOf, topOf } from '../../../render/building.ts';
+import { type Arch, type MasonryBlock as Block, type Carved, type Placed, type Point, type Skeleton, type DrawnStroke as Stroke, type Structure, type Timber, type BuildingVec as Vec, arcsOf, halfAt, outlineOf, topOf } from '../../../render/building.ts';
 import { type Moulding, type Stand, mouldedArch, mouldedRound } from '../Arches.ts';
 import { drawn, strip } from '../Drawn.ts';
 import { type CoatedTimber, Y, block, carved, from, jog, timber } from '../Laying.ts';

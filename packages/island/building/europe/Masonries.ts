@@ -1,7 +1,7 @@
 // What the walls of medieval Europe are laid of: stones of the field with squared ones at the corners,
 // squared stone all through, split flint, the great bricks of the north, and lime over any of them.
 // ( how a wall is laid: ../Masonry.ts )
-import { type Block, type Hole, type Stretch, type Timber, type Vec, roundRun } from '../../../render/building.ts';
+import { type MasonryBlock as Block, type Hole, type Stretch, type Timber, type BuildingVec as Vec, roundRun } from '../../../render/building.ts';
 import { type Sample } from '../Laying.ts';
 import { ADZED, GREAT_STEM, JOINER, OAK } from '../Making.ts';
 import { type Band, type Masonry, masoned } from '../Masonry.ts';

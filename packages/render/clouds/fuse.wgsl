@@ -1,0 +1,327 @@
+// fuse.wgsl: puts the few looks of a frame into the picture of all the frames before. What was seen then is taken to where the wind has carried
+// it since, and to where the camera looks now; every new look adds to the texels close round it, and what is old counts for less and less.
+// Where the new looks agree that it is not so any more, all of it goes with them.
+//!use common.wgsl
+//!use sight.wgsl
+//!use sea.wgsl
+
+@group( 0 ) @binding( 22 ) var smooth_: sampler;									// goes round across
+@group( 0 ) @binding( 59 ) var<storage, read> shots: array<vec4u>;					// glance.wgsl
+@group( 0 ) @binding( 60 ) var far0: texture_2d<f32>;								// of the frame before: how much the clouds hide, times how far they are, km; times 1; how much is known; and times which air they ride on
+@group( 0 ) @binding( 61 ) var<storage, read> crowded: array<u32>;					// pick.wgsl
+@group( 0 ) @binding( 62 ) var light0: texture_2d<f32>;								// the clouds' light, and what is left of what stands behind
+@group( 0 ) @binding( 63 ) var light_out: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 64 ) var far_out: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 66 ) var<storage, read> flashes: array<vec2u>;				// the light of a stroke of lightning alone, for each look
+@group( 0 ) @binding( 67 ) var flash0: texture_2d<f32>;								// and in the frame before; w: how much is known of it
+@group( 0 ) @binding( 68 ) var flash_out: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 76 ) var kept0: texture_2d<f32>;								// how much of the clear air's own light is left, which stands behind and between the clouds
+@group( 0 ) @binding( 77 ) var kept_out: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 80 ) var<storage, read_write> news: array<News>;
+@group( 0 ) @binding( 81 ) var shift_out: texture_storage_2d<rgba16float, write>;	// for every tile what is to be added to what was known: to the light, and to what is left of what stands behind;
+@group( 0 ) @binding( 82 ) var shift_kept_out: texture_storage_2d<rgba16float, write>;	// to what is left of the air's;
+@group( 0 ) @binding( 83 ) var shift_far_out: texture_storage_2d<rgba16float, write>;	// and to how far they are, how much they hide, and which air they ride on
+@group( 0 ) @binding( 84 ) var shift: texture_2d<f32>;
+@group( 0 ) @binding( 85 ) var shift_kept: texture_2d<f32>;
+@group( 0 ) @binding( 86 ) var shift_far: texture_2d<f32>;
+
+override STRUCK: bool = false;	// whether there is one
+override NEAR: f32 = 1.6;		// how fast a look's say falls with the square of how many texels away it is
+const WIDE = 0.1;				// and that of its little say, where nothing better is known
+const LITTLE = 0.002;
+const GUESSED = 0.03;			// the say of one whose light was only guessed. One that did not know a part of its way has none, where there is any other: the sun would shine through the gap
+const SOLID = 0.25;			// what hides so much counts as a cloud that hides what is behind it
+const NEARER = 0.8;			// and one that is at so much of another's distance as nearer than that
+
+// A look between texels that keeps their edges ( Catmull and Rom's curve; Jimenez 2016 ).
+//
+// A card reads between two texels in 256 steps. Where the wind takes the clouds by less than such a step in a frame, that would leave
+// more of what is finest than there was, frame after frame, till a chequer stands over the clouds: so the place goes to the nearest step.
+const STEPS = 256.0;
+fn keen( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
+
+	let n = vec2f( E.size );
+	let p = uv * n;
+	let lo = select( vec2f( 0.5 ), vec2f( - n.x, 0.5 ), E.ahead.w > 0.0 );
+	let hi = n - lo;
+	let m = floor( p - 0.5 ) + 0.5;
+	var f = p - m;
+	let second = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) );
+	let both = 1.0 + 0.5 * f * ( 1.0 - f );
+	let step_ = round( second / both * STEPS ) / STEPS;
+	f += ( step_ - second / both ) * both * both / ( ( 0.5 + f * ( 4.0 - 4.5 * f ) ) * both - second * ( 0.5 - f ) );
+	let w0 = f * ( - 0.5 + f * ( 1.0 - 0.5 * f ) );
+	let w1 = 1.0 + f * f * ( - 2.5 + 1.5 * f );
+	let w2 = f * ( 0.5 + f * ( 2.0 - 1.5 * f ) );
+	let w3 = f * f * ( - 0.5 + 0.5 * f );
+	let w12 = w1 + w2;
+	let a = clamp( m - 1.0, lo, hi ) / n;
+	let b = clamp( m + step_ + 0.25 / STEPS, lo, hi ) / n;		// ( a little past it, whether the card takes the nearest or the one below )
+	let c = clamp( m + 2.0, lo, hi ) / n;
+	var s = textureSampleLevel( t, smooth_, b, 0.0 ) * w12.x * w12.y;
+	s += textureSampleLevel( t, smooth_, vec2f( b.x, a.y ), 0.0 ) * w12.x * w0.y;
+	s += textureSampleLevel( t, smooth_, vec2f( a.x, b.y ), 0.0 ) * w0.x * w12.y;
+	s += textureSampleLevel( t, smooth_, vec2f( c.x, b.y ), 0.0 ) * w3.x * w12.y;
+	s += textureSampleLevel( t, smooth_, vec2f( b.x, c.y ), 0.0 ) * w12.x * w3.y;
+	return s / ( w12.x * w12.y + w12.x * w0.y + w0.x * w12.y + w3.x * w12.y + w12.x * w3.y );
+
+}
+
+// One between its texels. Beside the picture there is nothing, unless it goes all the way round.
+fn even( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
+
+	let half_ = 0.5 / vec2f( E.size );
+	return textureSampleLevel( t, smooth_, select( clamp( uv, half_, 1.0 - half_ ), uv, E.ahead.w > 0.0 ), 0.0 );
+
+}
+
+// What the looks of a tile found more than the picture had where they fell.
+//
+// Each texel would learn of what is new only when a look falls there, the one sooner and the other later: a cloud that forms in a moment would be a
+// cloud of dots for a second, and the picture of a sky that darkens would always lag behind. Where the picture is right, a look finds now more and now
+// less. Where all of them round a place find the same, all texels there go with them, those too that none fell on ( as Salvi, 2016, and Schied and
+// others, 2018, find out whether what is old still holds ).
+struct News {
+	light: vec4f,
+	kept: vec3f,
+	brighter: f32,			// by what share of both together
+	far: vec3f,
+	many: f32,				// how much say they have: 0 if there is nothing to tell
+	spread: vec2f,			// the squares of `brighter` and of how much more they hide
+	pad: vec2f,
+};
+override AGREES: bool = true;
+
+// Of what stands before the sea little is cloud, and none of what goes on in the sky over the horizon has a say there.
+fn wet( d: vec3f ) -> bool { return E.ahead.w == 0.0 && meets_sea( E.eye.xyz, d ) < 1e8; }
+const FOLLOWS = 0.3;							// so much of it is made up for in a frame,
+const AGREED = vec2f( 0.15, 0.45 );				// where so great a share of the squares is not chance
+const ROUND = vec3f( 1.0, 0.726, 0.278 );		// the say of a tile, and of those one and two farther on
+
+@compute @workgroup_size( 8, 8 )
+fn compare( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= E.tiles ) ) { return; }
+	let i = g.y * E.tiles.x + g.x;
+	let looks = select( 1u, FEW, crowded[ i ] > 0u );
+	var all_ = News( vec4f( 0.0 ), vec3f( 0.0 ), 0.0, vec3f( 0.0 ), 0.0, vec2f( 0.0 ), vec2f( 0.0 ) );
+	for ( var n = 0u; n < looks; n ++ ) {
+
+		let s = unpacked( shots[ shot_at( g.xy, n ) ], E.frame );
+		if ( ! s.good || s.poor == 2u ) { continue; }
+		let far = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
+		let d = way_at( spot( g.xy, n, E.frame ) );
+		if ( wet( d ) ) { continue; }
+		let at = stood( d, far );
+		if ( ! inside( at ) ) { continue; }
+		let was = even( far0, at );
+		if ( was.z < 0.5 ) { continue; }
+		let say = select( 1.0, GUESSED, s.poor == 1u );
+		let old = even( light0, at ) * vec4f( vec3f( E.gain ), 1.0 );
+		let more = ( s.light.y - old.y ) / ( s.light.y + old.y + 1e-9 );
+		all_.light += say * ( s.light - old );
+		all_.kept += say * ( s.light.w * s.keeps - even( kept0, at ).xyz );
+		all_.brighter += say * more;
+		all_.far += say * ( far - was.xyw );
+		all_.spread += say * vec2f( more * more, ( s.hides - was.y ) * ( s.hides - was.y ) );
+		all_.many += say;
+
+	}
+	news[ i ] = all_;
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn agree( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= E.tiles ) ) { return; }
+	var light = vec4f( 0.0 );
+	var kept = vec3f( 0.0 );
+	var far = vec3f( 0.0 );
+	var brighter = 0.0;
+	var spread = vec2f( 0.0 );
+	var many = 0.0;
+	var squares = 0.0;
+	for ( var n = 0; n < 25; n ++ ) {
+
+		let d = vec2i( n % 5, n / 5 ) - 2;
+		var q = vec2i( g.xy ) + d;
+		if ( E.ahead.w > 0.0 ) { q.x = ( q.x + i32( E.tiles.x ) ) % i32( E.tiles.x ); }
+		if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( E.tiles ) ) ) { continue; }
+		let one = news[ u32( q.y ) * E.tiles.x + u32( q.x ) ];
+		let w = ROUND[ abs( d.x ) ] * ROUND[ abs( d.y ) ];
+		light += w * one.light;
+		kept += w * one.kept;
+		far += w * one.far;
+		brighter += w * one.brighter;
+		spread += w * one.spread;
+		many += w * one.many;
+		squares += w * w * one.many * one.many;
+
+	}
+	var goes = 0.0;
+	if ( squares > 0.0 ) {
+
+		// ( the mean of a few looks has a square too, by chance alone )
+		let one = squares / ( many * many );
+		let mean = vec2f( brighter, far.y ) / many;
+		let share = ( mean * mean / ( spread / many + 1e-5 ) - one ) / max( 1.0 - one, 1e-3 );
+		if ( one < 0.2 ) { goes = FOLLOWS * smoothstep( AGREED.x, AGREED.y, max( share.x, share.y ) ) / many; }
+
+	}
+	textureStore( shift_out, g.xy, goes * light );
+	textureStore( shift_kept_out, g.xy, vec4f( goes * kept, 0.0 ) );
+	textureStore( shift_far_out, g.xy, vec4f( goes * far, 0.0 ) );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= E.size ) ) { return; }
+	let p = vec2f( g.xy ) + 0.5;
+	let tile = vec2i( g.xy / SIDE );
+	let side = select( vec2i( - 1 ), vec2i( 1 ), ( g.xy % SIDE ) >= vec2u( SIDE / 2u ) );
+	let round_ = E.ahead.w > 0.0;
+	var light = vec4f( 0.0 );
+	var kept = vec3f( 0.0 );
+	var flash = vec3f( 0.0 );
+	var many = 0.0;
+	var spare = vec4f( 0.0 );
+	var spare_kept = vec3f( 0.0 );
+	var spares = 0.0;
+	var there = vec3f( 0.0 );		// how much they hide, times how far that is, times 1, times which air it rides on
+	var seen = vec4f( 0.0 );		// the same of all of the new looks near by, and how many they are
+	var near = vec2f( 1e9, 0.0 );	// how far the nearest cloud about here is, km, and which air it rides on
+
+	for ( var i = 0; i < 4; i ++ ) {
+
+		var q = tile + vec2i( i & 1, i >> 1u ) * side;
+		var off = vec2f( 0.0 );
+		if ( round_ ) {
+
+			off.x = select( select( 0.0, - f32( E.size.x ), q.x < 0 ), f32( E.size.x ), q.x >= i32( E.tiles.x ) );
+			q.x = ( q.x + i32( E.tiles.x ) ) % i32( E.tiles.x );
+
+		}
+		if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( E.tiles ) ) ) { continue; }
+		let looks = select( 1u, FEW, crowded[ u32( q.y ) * E.tiles.x + u32( q.x ) ] > 0u );
+		for ( var n = 0u; n < looks; n ++ ) {
+
+			let shot = shot_at( vec2u( q ), n );
+			let s = unpacked( shots[ shot ], E.frame );
+			if ( ! s.good ) { continue; }
+			let v = spot( vec2u( q ), n, E.frame ) + off - p;
+			let far = dot( v, v );
+			let clear = s.light.w * s.keeps;
+			if ( s.poor == 2u ) { let w = exp( - far * WIDE ); spare += w * s.light; spare_kept += w * clear; spares += w; continue; }
+			let say = select( 1.0, GUESSED, s.poor == 1u );
+			let wide = say * exp( - far * WIDE );
+			let w = say * exp( - far * NEAR ) + LITTLE * wide;
+			let hides = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
+			light += w * s.light;
+			kept += w * clear;
+			if ( STRUCK ) { flash += w * vec3f( unpack2x16float( flashes[ shot ].x ), unpack2x16float( flashes[ shot ].y ).x ); }
+			many += w;
+			there += w * hides;
+			seen += wide * vec4f( hides, 1.0 );
+			if ( s.hides > SOLID && s.far < near.x ) { near = vec2f( s.far, f32( s.kind ) ); }
+
+		}
+
+	}
+
+	// Where what is here now was in the frame before. Most of it goes with the clouds that are seen here now and were seen there
+	let d = way_at( p );
+	seen /= max( seen.w, 1e-9 );
+	var at = stood( d, seen.xyz );
+	var known = 0.0;
+	var old_far = vec4f( 0.0 );
+	var uv = at;
+	if ( inside( at ) ) {
+
+		let first = even( far0, at );
+		let r = seen.xyz + select( 0.0, 2.0, first.z > 0.1 ) * first.xyw;
+		uv = stood( d, r );
+		// but where a nearer cloud is about, its edge may have come over this place, or gone from it
+		for ( var i = 0; i < 4; i ++ ) {
+
+			let f = even( far0, at + vec2f( vec2i( i & 1, i >> 1u ) * 4 - 2 ) / vec2f( E.size ) );
+			if ( f.y > SOLID && f.z > 0.1 && f.x < near.x * f.y ) { near = f.xw / f.y; }
+
+		}
+		if ( inside( uv ) ) { old_far = even( far0, uv ); known = old_far.z; }
+		let far = select( 0.001 * SKY, r.x / max( r.y, 1e-6 ), r.y > 0.02 );
+		if ( near.x < NEARER * far ) {
+
+			let to = stood( d, vec3f( near.x, 1.0, near.y ) );
+			if ( inside( to ) ) {
+
+				let f = even( far0, to );
+				if ( f.y > SOLID && f.x < near.x / NEARER * f.y ) { uv = to; old_far = f; known = f.z; } else if ( old_far.y > SOLID && old_far.x < NEARER * far * old_far.y ) {
+
+					// that cloud stood here and does not any more: what was seen beside it is the best guess of what it hid
+					uv = to;
+					old_far = f;
+					known = 0.3 * f.z;
+
+				}
+
+			}
+
+		}
+
+	}
+	known *= E.lasts;
+	var old = vec4f( 0.0 );
+	var old_kept = vec3f( 0.0 );
+	if ( known > 0.0 ) {
+
+		old = max( keen( light0, uv ), vec4f( 0.0 ) ) * vec4f( vec3f( E.gain ), 1.0 );
+		old_kept = max( keen( kept0, uv ).xyz, vec3f( 0.0 ) );
+		if ( AGREES && ! wet( d ) ) {
+
+			var tile = p / f32( SIDE ) / vec2f( E.tiles );
+			if ( ! round_ ) { tile = clamp( tile, 0.5 / vec2f( E.tiles ), 1.0 - 0.5 / vec2f( E.tiles ) ); }
+			old = max( old + textureSampleLevel( shift, smooth_, tile, 0.0 ), vec4f( 0.0 ) );
+			old_kept = clamp( old_kept + textureSampleLevel( shift_kept, smooth_, tile, 0.0 ).xyz, vec3f( 0.0 ), vec3f( 1.0 ) );
+			let more = textureSampleLevel( shift_far, smooth_, tile, 0.0 ).xyz;
+			let hides = clamp( old_far.y + more.y, 0.0, 1.0 );
+			old_far = vec4f( max( old_far.x + more.x, 0.0 ), hides, old_far.z, clamp( old_far.w + more.z, 0.0, 2.0 * hides ) );
+
+		}
+
+	}
+
+	if ( STRUCK ) {
+
+		var before = vec4f( 0.0 );
+		if ( known > 0.0 ) { before = even( flash0, uv ); before.w *= E.burns; }
+		textureStore( flash_out, g.xy, vec4f( ( flash + before.w * before.xyz ) / max( many + before.w, 1e-6 ), many + before.w ) );
+
+	}
+	let all_ = known + many;
+	if ( all_ < 1e-4 ) {
+
+		textureStore( light_out, g.xy, select( vec4f( 0.0, 0.0, 0.0, 1.0 ), spare / max( spares, 1e-9 ), spares > 0.0 ) );
+		textureStore( kept_out, g.xy, vec4f( select( vec3f( 1.0 ), spare_kept / max( spares, 1e-9 ), spares > 0.0 ), 0.0 ) );
+		textureStore( far_out, g.xy, vec4f( 0.0 ) );
+		return;
+
+	}
+	light = ( light + known * old ) / all_;
+	kept = ( kept + known * old_kept ) / all_;
+	there = ( there + known * old_far.xyw ) / all_;
+	textureStore( light_out, g.xy, vec4f( light.xyz, min( light.w, 1.0 ) ) );
+	textureStore( kept_out, g.xy, vec4f( min( kept, vec3f( 1.0 ) ), 0.0 ) );
+	textureStore( far_out, g.xy, vec4f( there.xy, all_, there.z ) );
+
+}
+
+// Where in the frame before a place was that goes with some clouds: how much they hide, times how far they are, times 1, times which air they ride on. With hardly any it goes with the sky.
+fn stood( d: vec3f, clouds: vec3f ) -> vec2f {
+
+	if ( clouds.y <= 0.02 ) { return was_at( E.eye.xyz + d * SKY, 0u ); }
+	return was_at( E.eye.xyz + d * 1000.0 * clouds.x / clouds.y, u32( clouds.z / clouds.y + 0.5 ) );
+
+}

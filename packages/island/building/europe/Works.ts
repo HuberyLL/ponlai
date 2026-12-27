@@ -1,7 +1,7 @@
 // Pieces of medieval buildings, two to five metres each, that show how the structures are laid: the field, the
 // edge, the corner. Every one is a small skeleton under one of the lists; one whose name ends in `turned` is the
 // same way of laying at another length, in another direction, under another seed.
-import { type Bearing, type Build, type Opens, type Skeleton, type Vec, arcade, bones, box, bridge, carried, evenly, moved, together } from '../../../render/building.ts';
+import { type Bearing, type StructureBuild as Build, type Opens, type Skeleton, type BuildingVec as Vec, arcade, bones, box, bridge, carried, evenly, moved, skeletonsTogether as together } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
 import { type EuropeKit, housed } from './Building.ts';

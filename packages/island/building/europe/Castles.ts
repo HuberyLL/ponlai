@@ -1,6 +1,6 @@
 // What is built to be held, to grind and to cross: keeps, gates, castles, mills, bridges, a house for doves.
 // ( what the numbers mean: Houses.ts )
-import { type Corner, type Head, type Opens, type Skeleton, type Stretch, type Vec, type Wall, bones, box, bridge, carried, evenly, headed, married, moved, roofed, sails, together, wheel } from '../../../render/building.ts';
+import { type Corner, type Head, type Opens, type Skeleton, type Stretch, type BuildingVec as Vec, type Wall, bones, box, bridge, carried, evenly, headed, married, moved, roofed, sails, skeletonsTogether as together, wheel } from '../../../render/building.ts';
 import { BATTLED, across, arched, chimney, loop, opens, pitched } from './Houses.ts';
 
 const DEG = Math.PI / 180;

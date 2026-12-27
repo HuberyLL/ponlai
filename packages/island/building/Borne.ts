@@ -5,7 +5,7 @@
 // near two have to come is measured between the boxes themselves, so that neither a wide joint nor a stone that
 // lies askew decides it by chance.
 
-import type { PieceLine, Vec } from '../../render/building.ts';
+import type { PieceLine, BuildingVec as Vec } from '../../render/building.ts';
 
 export interface Block { middle: Vec; dirs: readonly Vec[]; half: Vec; low: Vec; high: Vec; /** how near what holds it has to come, metres */ near: number; /** may hang under what holds it */ hangs: boolean }
 

@@ -3,7 +3,7 @@
 //
 // Every one is drawn for its opening: the panes are shared out as the list says, the boards round it are as long as
 // they have to be, only what is carved is drawn once and laid as wide as the window is.
-import type { Carved, Point, Skeleton, Structure, Vec } from '../../../render/building.ts';
+import type { Carved, Point, Skeleton, Structure, BuildingVec as Vec } from '../../../render/building.ts';
 import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type Glazing, glazed } from '../Panes.ts';
 

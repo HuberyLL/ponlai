@@ -5,7 +5,7 @@
 // of stone, for a fire burns under it; the eave hangs out by half a post's height and rises along all of its length,
 // not only at the corners; between the posts the wall is a field of white clay in a net of ties; a room's doors stand
 // on a low wall. Next to a house stands its chimney, apart from it, no higher than its eave.
-import { type Bar, type Corner, type Fill, type FramePlan, type Rail, type Skeleton, type Vec, type Wall, bones, frameOf, inBays, moved, stacked, together } from '../../../render/building.ts';
+import { type Bar, type Corner, type Fill, type FramePlan, type Rail, type Skeleton, type BuildingVec as Vec, type Wall, bones, frameOf, inBays, moved, stacked, skeletonsTogether as together } from '../../../render/building.ts';
 import { greatHall, stepped } from '../china/Frames.ts';
 import { freeWall, yardWall } from '../china/Gates.ts';
 import { all, setsIn } from '../china/Houses.ts';

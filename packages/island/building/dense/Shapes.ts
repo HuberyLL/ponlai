@@ -1,7 +1,7 @@
 // How the small things of the crowded city are grown: bars, bodies of a round or a square section, tubes and bent
 // sheets, one after another into one part. A pot, a stool and a cooker are pressed, blown or folded in a works, so
 // a few such bodies with the wear of the street on them are enough; none of them is carved.
-import { type Laid, type Point, type Vec, growDrawn, growPipe, growSheet, touched, wayOf } from '../../../render/building.ts';
+import { type Laid, type Point, type BuildingVec as Vec, growDrawn, growPipe, growSheet, touched, wayOf } from '../../../render/building.ts';
 import { mulberry32 } from '../../../render/data.ts';
 import { type Look, oblong, strip } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';
