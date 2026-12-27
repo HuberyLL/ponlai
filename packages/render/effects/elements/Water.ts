@@ -58,13 +58,13 @@ export interface Poured {
 	level: number;
 	/** 0: it runs along the shape's lines; else, where those go every way as a ball's do, it is wrung: all of it goes round one slanting axis, and climbs so much up that for each metre round */
 	winds: number;
-	/** 1: its body is a sheet, as a wave's wall is: `bodies` strands of it lie side by side across the shape's lines, which must stand in a ring, from where those begin to where they end */
+	/** 1: its body is a sheet, as a wave's wall is: `bodies` strands of it lie side by side across the shape's lines, which must stand in a ring, from where those begin to where they end; and its ropes are the wet strips that it leaves behind on the ground */
 	sheets: number;
 	/** how steep the small waves on it are, over what they are on running water: a ball that hangs still has hardly any */
 	ripples: number;
 	/** how far its body is thicker here and thinner there, 0: not at all, 1: from a third to half as thick again */
 	swells: number;
-	/** how far it sways to and fro, and how wide the eddies are that sway it, metres; and how often a rope turns round itself on a metre */
+	/** how far it sways to and fro, or, where it is wrung, how far all of it is drawn out as it wobbles, and how wide the eddies are that sway it, metres; and how often a rope turns round itself on a metre */
 	sways: number;
 	eddy: number;
 	twists: number;
@@ -86,19 +86,19 @@ export const water = element<Poured>( 'water', {
 	winds: 0, sheets: 0, ripples: 1, swells: 1, weighs: 0.7, keeps: 0.6, froths: 0.5, airs: 0.03, dyes: 1, glows: 0.002, runs: 0.7, lifts: 1.3, lives: 2.4,
 } );
 
-/** A wave that runs out over the ground all round: a thin sheet behind it, a wall that stands up, and a crest that leans over and curls down in front. Its lines run as the water does, from behind up the wall and over the crest.
+/** A wave that runs out over the ground all round: thin water runs ahead of it, then it stands up as a wall, and its crest leans over and curls down in front. Its lines run as the water does, from the ground before it up the wall and over the crest.
  * `high`: how high it stands, `far`: how far it comes, and `under`: how far below the event the ground lies, metres; `lasts`: how long it is told, seconds. */
-export function surge( high = 0.5, far = 2.4, under = 0.9, lasts = 2.4 ): Shape {
+export function surge( high = 0.5, far = 2.2, under = 0.9, lasts = 2.4 ): Shape {
 
-	/** its side at its highest: how far before its foot, and how high, both over how high it stands */
-	const SIDE = [ [ - 2.6, - 0.016 ], [ - 1.9, - 0.01 ], [ - 1.2, 0.08 ], [ - 0.68, 0.4 ], [ - 0.32, 0.8 ], [ 0.02, 1 ], [ 0.28, 0.92 ], [ 0.42, 0.7 ], [ 0.38, 0.48 ] ] as const;
+	/** its side at its highest: how far before the foot of its wall, and how high, both over how high it stands */
+	const SIDE = [ [ 1.0, 0 ], [ 0.62, 0.015 ], [ 0.27, 0.05 ], [ 0.02, 0.16 ], [ - 0.09, 0.4 ], [ - 0.07, 0.67 ], [ 0.05, 0.88 ], [ 0.22, 0.99 ], [ 0.4, 0.95 ], [ 0.52, 0.8 ], [ 0.54, 0.62 ] ] as const;
 	const LINES = 88, POINTS = 33, STEPS = 64, each = 1 / 12, moments = Math.ceil( lasts / each ) + 1, at = new Float32Array( moments * LINES * POINTS * 3 ), off = new Float32Array( at.length );
 	const soft = ( from: number, to: number, x: number ): number => { const k = Math.min( Math.max( ( x - from ) / ( to - from ), 0 ), 1 ); return k * k * ( 3 - 2 * k ); };
 	for ( let m = 0; m < moments; m ++ ) for ( let n = 0; n < LINES; n ++ ) {
 
 		const s = m * each, a = 2 * Math.PI * ( n + 0.5 ) / LINES, uneven = 0.5 * Math.sin( 2 * a + 1 ) + 0.4 * Math.sin( 3 * a + 2.1 ) + 0.35 * Math.sin( 5 * a + 0.7 );
 		// (it comes up as it sets out, leans over farther and farther, and lies down at the end)
-		const foot = 0.3 + ( far - 0.3 ) * ( 1 - Math.exp( - 2 * s ) ) * ( 1 + 0.05 * uneven ), stands = high * ( 1 + 0.25 * uneven ) * soft( 0, 0.22, s ) * ( 1 - soft( 0.75, 1.5, s - 0.15 * uneven ) ), leans = 0.45 + 0.75 * soft( 0.05, 0.7, s + 0.15 * uneven );
+		const foot = 0.3 + ( far - 0.3 ) * ( 1 - Math.exp( - 2 * s ) ) * ( 1 + 0.05 * uneven ), stands = high * ( 1 + 0.25 * uneven ) * soft( 0, 0.22, s ) * ( 1 - soft( 0.75, 1.5, s - 0.15 * uneven ) ), leans = 0.35 + 0.9 * soft( 0.05, 0.75, s + 0.15 * uneven ), spreads = ( 0.4 + 0.8 * soft( 0, 1.2, s ) ) * ( 1 + 0.3 * uneven );
 		const side = Array.from( { length: STEPS }, ( _, i ): [ number, number ] => {
 
 			const x = i / ( STEPS - 1 ) * ( SIDE.length - 1 ), k = Math.min( Math.floor( x ), SIDE.length - 2 ), t = x - k, by = ( c: 0 | 1 ): number => {
@@ -107,7 +107,7 @@ export function surge( high = 0.5, far = 2.4, under = 0.9, lasts = 2.4 ): Shape 
 				return q + 0.5 * t * ( r - p + t * ( 2 * p - 5 * q + 4 * r - u + t * ( 3 * ( q - r ) + u - p ) ) );
 
 			}, out = by( 0 ), up = by( 1 );
-			return [ Math.max( foot + high * out * ( out > - 0.32 ? leans : 1 ) - ( out > - 0.32 ? 0 : 0.32 * high * ( leans - 1 ) ), 0.08 + 0.002 * i ), up < 0 ? high * up : stands * up ];
+			return [ foot + high * out * ( out < 0 ? 1 : x < 4 ? spreads : leans ), stands * up ];
 
 		} );
 		// (its points lie evenly along it)
@@ -130,11 +130,11 @@ export function surge( high = 0.5, far = 2.4, under = 0.9, lasts = 2.4 ): Shape 
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const waterOn: Fits<typeof water> = {
-	ball: [ { what: { bodies: 1, parts: 1, ropes: 5, veils: 0, threads: 10, drops: 30, mists: 100, thick: 0.15, wide: 0.024, fine: 0.004, span: 0.75, core: 0.9, deep: 0.011, level: 0.75, sways: 0.012, eddy: 0.3, twists: 0, winds: 0.35, ripples: 0.3, swells: 0.25, dyes: 0.35, weighs: 0.6, froths: 0, runs: 0.45, lifts: 0.3, lives: 3 } } ],
+	ball: [ { what: { bodies: 1, parts: 1, ropes: 5, veils: 0, threads: 10, drops: 30, mists: 100, thick: 0.15, wide: 0.024, fine: 0.004, span: 0.75, core: 0, deep: 0.011, level: 0.75, sways: 0.014, eddy: 0.3, twists: 0, winds: 0.35, ripples: 0.3, swells: 0.25, dyes: 0.35, weighs: 0.6, froths: 0, runs: 0.45, lifts: 0.3, lives: 3 } } ],
 	person: [ { what: { bodies: 0, ropes: 320, veils: 0, threads: 90, drops: 160, mists: 300, wide: 0.015, fine: 0.004, span: 0.5, deep: 0, level: 1, sways: 0.012, eddy: 0.25, froths: 0, runs: - 0.5, lifts: 0.1, lives: 0.8 } } ],
 	ring: [ { what: { ropes: 24, veils: 14, thick: 0.055, wide: 0.024, deep: 0.02, sways: 0.02 } } ],
 	blade: [ { what: { bodies: 1, parts: 1, ropes: 36, veils: 4, threads: 40, drops: 100, mists: 300, thick: 0.03, wide: 0.009, broad: 0.025, fine: 0.003, span: 0.8, core: 0, deep: 0.003, level: 0.5, sways: 0.003, eddy: 0.25, swells: 0.2, lifts: 0.3 } } ],
-	wave: [ { where: surge(), how: { points: [ [ 0, 1 ], [ 0.9, 1 ], [ 1.9, 0 ] ] }, what: { bodies: 24, parts: 4, ropes: 0, veils: 0, threads: 420, drops: 3200, mists: 9000, thick: 0.05, broad: 0.05, fine: 0.008, span: 0.6, core: 0, deep: 0, sheets: 1, ripples: 0.6, sways: 0.015, eddy: 0.5, swells: 0.6, froths: 0.7, dyes: 1.3, runs: 1.6, lifts: 1.2, keeps: 0.9 } } ],
+	wave: [ { where: surge(), how: { points: [ [ 0, 1 ], [ 0.9, 1 ], [ 1.9, 0 ] ] }, what: { bodies: 26, parts: 4, ropes: 44, veils: 0, threads: 420, drops: 3200, mists: 9000, thick: 0.09, broad: 0.05, fine: 0.008, span: 0.5, core: 0, deep: 0, sheets: 1, ripples: 0.6, sways: 0.015, eddy: 0.5, swells: 0.6, weighs: 1, froths: 0.7, dyes: 0.85, runs: 1.6, lifts: 0.7, keeps: 0.7 } } ],
 	phoenix: [
 		{ what: { bodies: 0, ropes: 300, veils: 0, threads: 60, drops: 200, wide: 0.02, fine: 0.004, span: 0.5, deep: 0, level: 0.5, sways: 0.01, runs: 0.5 } },
 		{ what: { bodies: 0, ropes: 70, veils: 0, threads: 10, drops: 40, wide: 0.036, fine: 0.004, span: 0.4, deep: 0.02, sways: 0.01, runs: 0.4 } },

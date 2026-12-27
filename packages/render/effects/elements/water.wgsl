@@ -98,6 +98,9 @@ fn roundAt( middle: vec3f, reach: f32, high: f32, turn: f32, climbs: f32 ) -> Sp
 
 }
 
+/** How far a ball of water is drawn out along both ways at a second, metres: it wobbles as one, slowly, now longer and now broader. */
+fn drawnOut( w: Poured, since: f32 ) -> vec2f { let t = 2 * PI * since / 1.15; return w.sways * vec2f( 1 + sin( t ), 1 - sin( t + 0.5 ) ); }
+
 /** Where the water is that set out from a place on the shape and is `run` metres on: along the shape's line, or, where it winds, round the axis. */
 fn wayOf( w: Poured, f: Form, line_: u32, along: f32, run: f32, copy: u32, second: f32 ) -> Spot {
 
@@ -107,7 +110,10 @@ fn wayOf( w: Poured, f: Form, line_: u32, along: f32, run: f32, copy: u32, secon
 	let reach = max( length( from_ ), 1e-4 );
 	let high = clamp( dot( from_, AXIS ) / reach, - 0.85, 0.85 );
 	let turn = atan2( dot( from_, cross( AXIS, ASIDE ) ), dot( from_, ASIDE ) + 1e-6 );
-	return roundAt( middle, reach, asin( high ) + w.winds * run / reach, turn + run / ( reach * sqrt( 1 - high * high ) ), w.winds );
+	var p = roundAt( middle, reach, asin( high ) + w.winds * run / reach, turn + run / ( reach * sqrt( 1 - high * high ) ), w.winds );
+	let drawn = drawnOut( w, second - f.begins );
+	p.at += ASIDE * ( dot( p.off, ASIDE ) * drawn.x ) + AXIS * ( dot( p.off, AXIS ) * drawn.y );
+	return p;
 
 }
 
@@ -148,15 +154,18 @@ fn broken( pull: vec3f, off: vec3f, lot: f32 ) -> f32 { return smoothstep( 0.4, 
 /** How far a line of the shape still lies on it: one that leaves it goes off it, and no water follows that. */
 fn clings( p: Spot ) -> f32 { return smoothstep( 0.45, 0.2, dot( p.off, p.along ) ); }
 
-/** Where the body of the water is, and the place opposite: on two lines of the shape, or, where it winds, on one ring round the axis. */
+/** Where the body of the water is, and the place opposite: on two lines of the shape, or, where it winds, in the midst of the ball, on a small ring that is as long and as broad as the ball is drawn out. */
 struct Across { here: Spot, there: vec3f }
 fn acrossOf( w: Poured, f: Form, line_: u32, along: f32, run: f32, copy: u32, second: f32 ) -> Across {
 
 	if ( w.winds <= 0 ) { return Across( spotOf( f, line_, along, run, copy, second ), spotOf( f, ( line_ + f.lines / 2 ) % f.lines, along, run, copy, second ).at ); }
 	let middle = standsAt( f, copy, second );
 	let reach = max( distance( spotOf( f, line_, 0, 0, copy, second ).at, middle ), 1e-4 );
-	let here = roundAt( middle, reach, 0, 2 * PI * along + run / reach, 0 );
-	return Across( here, 2 * middle - here.at );
+	let turn = 2 * PI * along + run / reach;
+	let drawn = drawnOut( w, second - f.begins );
+	var here = roundAt( middle, reach, 0, turn, 0 );
+	here.at = middle + ASIDE * ( cos( turn ) * drawn.x ) + AXIS * ( sin( turn ) * drawn.y );
+	return Across( here, middle );
 
 }
 
@@ -187,10 +196,10 @@ fn bodyAt( w: Poured, e: Power, f: Form, own: u32, n: u32 ) -> Knot {
 	let first = curled( q + vec3f( 0.31, - 0.17, 0.23 ) * slow + 3.7 * f32( own ) );
 	let second_ = curled( q * 2.3 + vec3f( - 0.27, 0.33, 0.12 ) * slow + 7.7 * f32( own ) );
 	var wide = w.thick * clamp( 0.85 + w.swells * ( 0.6 * first.x + 0.35 * second_.x ), 0.3, 1.5 );
-	if ( w.core > 0 && w.winds <= 0 ) { wide = min( wide, 0.72 * half ); }
+	if ( w.core > 0 ) { wide = min( wide, 0.72 * half ); }
 	if ( f.round == 0 ) { wide *= sqrt( smoothstep( 0.0, 0.1, along ) * smoothstep( 1.0, 0.95, along ) ); }
 	wide *= sqrt( l.left ) * smoothstep( 0.0, 0.6, l.came ) * clings( p );
-	var at = mix( p.at, across.there, 0.5 * w.core ) - p.off * w.deep + w.sways * ( 0.8 * first + 0.5 * second_ );
+	var at = mix( p.at, across.there, 0.5 * w.core ) - p.off * w.deep + select( w.sways, 0.2 * w.sways, w.winds > 0 ) * ( 0.8 * first + 0.5 * second_ );
 	if ( loose > 0 ) {
 
 		let goes = ( p.at - acrossOf( w, f, line_, along, - e.runs * 0.02, copy, second - 0.02 ).here.at ) * ( w.keeps / 0.02 ) + 0.4 * e.lifts * ( second_ + 0.5 * p.off );
@@ -220,7 +229,7 @@ fn ownOf( w: Poured, f: Form, line_: u32, along: f32, run: f32, copy: u32, secon
 
 }
 
-/** The body as a sheet: knot `n` of so many round one of the strands that lie across the shape's lines, side by side. It is thickest where it stands up, thin where it begins, and torn and full of foam where it ends. */
+/** The body as a sheet: knot `n` of so many round one of the strands that lie across the shape's lines, side by side. It begins thin, on the ground before it, is thickest at the foot of its wall, leans over, and is torn and full of foam where it ends. */
 fn sheetAt( w: Poured, e: Power, f: Form, own: u32, n: u32 ) -> Knot {
 
 	let since = now.x - f.begins;
@@ -249,10 +258,28 @@ fn sheetAt( w: Poured, e: Power, f: Form, own: u32, n: u32 ) -> Knot {
 	let first = curled( q + vec3f( 0.31, - 0.17, 0.23 ) * slow );
 	let second_ = curled( q * 2.3 + vec3f( - 0.27, 0.33, 0.12 ) * slow + 7.7 );
 	let torn = mix( 1, smoothstep( - 0.35, 0.3, second_.x + 0.4 * first.y ), smoothstep( 0.86, 1.0, along ) );
-	let wide = w.thick * ( 0.3 + 0.7 * smoothstep( 0.3, 0.6, along ) * smoothstep( 1.1, 0.75, along ) ) * clamp( 1 + w.swells * 0.4 * first.x, 0.5, 1.5 ) * torn * sqrt( l.left ) * smoothstep( 0.0, 0.6, l.came );
-	var at = p.at + w.sways * first;
+	let foot = smoothstep( 0.26, 0.46, along ) * smoothstep( 0.84, 0.46, along );
+	let wide = w.thick * ( 0.14 + 0.86 * foot + 0.14 * smoothstep( 0.5, 0.75, along ) ) * clamp( 1 + w.swells * 0.4 * first.x, 0.5, 1.5 ) * torn * sqrt( l.left ) * smoothstep( 0.0, 0.6, l.came );
+	// (its front is where the lines are: how thick it is goes to its back, which is the gentler side)
+	var at = p.at + w.sways * first + p.off * ( 0.8 * foot * wide );
 	if ( loose > 0 ) { at += ( a.at - spotOf( f, line_, along, 0, 0, second - 0.02 ).at ) * ( w.keeps / 0.02 * loose ) - vec3f( 0, 4.9 * w.weighs * loose * loose, 0 ); }
 	return Knot( at, wide, p.along, 0.8 * whole * 0.7 * pow( k, - 0.3 ) / f32( w.bodies ), along * whole - e.runs * held, 0, w.froths * smoothstep( 0.84, 1.0, along + 0.05 * first.x ) * broken( pullAt( w, e, f, line_, along, 0, 0, second ), p.off, first.z + 0.5 * second_.z ), 0, 0.06 * abs( many * fract( ( f32( n ) - 1 ) / many + 1 ) - 0.5 * many ), w.ripples, 1, 0 );
+
+}
+
+/** What a sheet leaves behind on what it has run over: a strip that it wetted, from where it began to where its foot is now, and that dries. */
+fn wettedAt( w: Poured, f: Form, own: u32, n: u32 ) -> Knot {
+
+	let since = now.x - f.begins;
+	let ran = f.lasts * f32( n ) / f32( KNOTS - 1 );
+	if ( ran > since + f.lasts / f32( KNOTS - 1 ) ) { return NOTHING; }
+	let long = min( ran, since );
+	let line_ = u32( ( f32( own ) + 0.5 ) / f32( w.ropes ) * f32( f.lines ) ) % f.lines;
+	let p = spotOf( f, line_, 0.35, 0, 0, f.begins + long );
+	let next = spotOf( f, ( line_ + max( f.lines / w.ropes, 1 ) ) % f.lines, 0.35, 0, 0, f.begins + long );
+	// (all of it dries at once, and is dry when the last of the water has gone)
+	let wet = smoothstep( f.lasts + 1.1, 0.6 * f.lasts, since ) * smoothstep( 0.0, 0.1, since );
+	return Knot( vec3f( p.at.x, min( p.at.y, next.at.y ), p.at.z ), 0.0025 * wet, normalize( next.at - p.at ), max( distance( p.at, next.at ), 0.02 ) * sqrt( wet ), 0, 0, 0, 0, distance( p.at, spotOf( f, line_, 0.35, 0, 0, f.begins ).at ), 0.5, 0, 2 );
 
 }
 
@@ -292,7 +319,9 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 	let last = clamp( u32( span / ( 0.7 * across_ ) ) + 3, 6, KNOTS - 1 );
 	if ( n > last ) { return NOTHING; }
 	let u = f32( n ) / f32( last );
-	let lag = select( 0.0, mix( 0.04, 0.16, b.y ), what == THREAD );
+	// (what a wave throws is torn off quickly: tongues and drops, no long threads)
+	let quick = select( 1.0, 0.3, w.sheets > 0 );
+	let lag = select( 0.0, quick * mix( 0.04, 0.16, b.y ), what == THREAD );
 	let lets = l.lets - lag * u;
 	let held = min( since, lets );
 	let loose = max( since - lets, 0 );
@@ -308,7 +337,7 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 	let first = curled( q + vec3f( 0.31, - 0.17, 0.23 ) * slow );
 	let second = curled( q * 2.6 + vec3f( - 0.27, 0.33, 0.12 ) * slow + 7.7 );
 	let gathers = 0.5 + 0.5 * clamp( curled( q * 0.7 + 19.3 + vec3f( 0.2, 0.1, - 0.3 ) * slow ).y, - 1, 1 );
-	var at = p.at + w.sways * ( first + 0.35 * second );
+	var at = p.at + select( w.sways, 0.2 * w.sways, w.winds > 0 ) * ( first + 0.35 * second );
 	var under = w.deep * mix( 0.35, 1, gathers );
 	if ( what == VEIL ) { under *= 0.6; }
 	if ( what == THREAD ) { under *= mix( 0.9, 0.2, u ); }
@@ -395,7 +424,7 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 		out.froth = 0.5 * w.froths;
 		out.wide = thick * mix( 1.5, 0.75, smoothstep( 0.0, 0.5, u ) );
 		// (the thinner it is, the sooner it parts)
-		out.parted = smoothstep( 0.5, 1.6, loose / ( 0.12 + 60 * w.fine * mix( 0.3, 1.0, a.z * a.z ) ) );
+		out.parted = smoothstep( 0.5, 1.6, loose / ( quick * ( 0.12 + 60 * w.fine * mix( 0.3, 1.0, a.z * a.z ) ) ) );
 		out.beads = u * ( span + 0.7 * lag * ( e.lifts + e.runs ) ) / ( APART * max( w.fine * mix( 0.3, 1.0, a.z * a.z ), 5e-4 ) );
 
 	}
@@ -456,6 +485,7 @@ fn dropAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, holdsBa
 		var what = ROPE;
 		var many = w.ropes;
 		if ( own >= w.ropes + w.veils ) { what = THREAD; many = w.threads; own -= w.ropes + w.veils; } else if ( own >= w.ropes ) { what = VEIL; many = w.veils; own -= w.ropes; }
+		if ( what == ROPE && w.sheets > 0 ) { out = wettedAt( w, f, own, id.x % KNOTS ); continue; }
 		out = strandAt( w, e, f, what, own, many, id.x % KNOTS );
 
 	}
