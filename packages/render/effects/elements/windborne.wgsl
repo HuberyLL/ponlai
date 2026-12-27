@@ -44,13 +44,16 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 	var at: array<vec3f, 2>;
 	for ( var j = 0u; j < 2; j ++ ) {
 
-		let t = age - f32( j ) * before;
+		// (when it is let go they fly off the way they were going)
+		let now_ = since - f32( j ) * before;
+		let free = select( 0, now_ - max( f.until, born ), f.until > 0 && now_ > f.until );
+		let t = age - f32( j ) * before - free;
 		film.stands = f.begins + born + t * exp( - t / e.clings );
 		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 ) ) );
 		let side = cross( s.along, s.off );
 		let round = 2 * PI * d.x + turns * t;
 		let out = normalize( s.off + 0.7 * ( d.y - 0.5 ) * side );
-		let p = s.at + s.off * ( 0.02 + e.lifts * t + 0.6 * wide ) + ( out * cos( round ) - s.along * sin( round ) ) * wide - vec3f( 0, 0.12 * heavy * t * t, 0 );
+		let p = s.at + s.off * ( 0.02 + e.lifts * t + 0.6 * wide ) + ( out * cos( round ) - s.along * sin( round ) ) * wide + normalize( s.along + 0.4 * out ) * ( max( e.throws * mix( 0.6, 1.3, d.z ), run ) * ( 1 - exp( - 1.5 * free ) ) / 1.5 ) - vec3f( 0, heavy * ( 0.12 * t * t + 1.2 * free * free ), 0 );
 		let large = min( f.size, 1.6 );
 		at[ j ] = p + curled( ( p - f.flow * ( e.runs * t ) ) / large + vec3f( 0, 0.21 * f32( k % 7 ), 0 ) ) * ( 0.2 * e.curls * large * ( 1 - exp( - 1.6 * t / sqrt( large ) ) ) );
 

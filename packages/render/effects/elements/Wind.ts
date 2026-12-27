@@ -36,14 +36,14 @@ export const wind = element<Blows>( 'wind', { films: 90, rolls: 0.12, turns: 1.9
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const windOn: Fits<typeof wind> = {
-	ball: [ { what: { films: 30, thick: 3.5, long: 0.8, broad: 0.02, fine: 5e-4, rolled: 0.25, curls: 0.03, trails: 0.14, leaf: 0.045, leaves: 8 } } ],
-	person: [ { what: { films: 52, orbits: 0.93, thick: 2.6 } } ],
+	ball: [ { what: { films: 38, thick: 3.5, long: 0.8, broad: 0.026, runs: 3.6, fine: 5e-4, rolled: 0.25, curls: 0.03, trails: 0.14, leaf: 0.045, leaves: 8 } } ],
+	person: [ { what: { films: 36, orbits: 0.93, thick: 2.4, broad: 0.05, gauze: 0.1 } } ],
 	blade: [ { what: { streams: 0 } } ],
 	phoenix: [ { what: { streams: 0 } }, { what: { streams: 0 } }, { what: { streams: 0 } } ],
 };
 
 /** The most films, energies, leaves and grains at a time; the numbers of an energy, of a film and of a leaf; lines of a film, places along each and places where light is asked for (windflow.wgsl); corners of a leaf (windleaf.wgsl), and places on a shape that tell how far they may be. */
-const MOST = 192, ENERGIES = 32, LEAVES = 64, MOTES = 2048, NUMBERS = 20, FILM = 31, LEAF = 16, ROWS = 44, ALONG = 193, ASKED = 16, CORNERS = 8 * 4 * 6, PLACES = 12;
+const MOST = 192, ENERGIES = 32, LEAVES = 64, MOTES = 2048, NUMBERS = 20, FILM = 32, LEAF = 16, ROWS = 44, ALONG = 193, ASKED = 16, CORNERS = 8 * 4 * 6, PLACES = 12;
 const FINDS = [ common, volume, shape, power, curled, lumps, speck, flow, finds ];
 const BORNE = [ common, shape, power, curled, lumps, speck, flow, borne ];
 const leafWith = ( writes: Writes ) => [ common, volume, writes.code, castmap, castown, leaf ];

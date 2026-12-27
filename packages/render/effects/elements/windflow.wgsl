@@ -46,6 +46,7 @@ struct Film {
 	high: f32,
 	low: f32,
 	tall: f32,
+	flies: f32,       // how far it has flown off since it was let go, metres; 0: it stays
 	arms: f32,        // and how much farther out its tail goes round, for each turn that it is behind
 	much: f32,        // how much of it there is; 0: it is not there
 	half: f32,        // half how long it is, and half how broad, metres
@@ -158,9 +159,10 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 	let out = s.at - middle;
 	let high = dot( out, axis );
 	let aside = out - axis * high;
-	let a = run / max( length( aside ), 0.08 * f.size );
+	let far = roundAt( length( aside ), f );
+	let a = run / far;
 	// (it winds inward: so its tail stands off as an arm, and one sees which way it turns)
-	let arm = film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / max( length( aside ), 0.3 * f.size ), 9 ), 1.25 );
+	let arm = film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / far, 9 ), 1.25 );
 	let round = ( aside * cos( a ) + cross( axis, aside ) * sin( a ) ) * ( 1 + arm );
 	s.at = middle + axis * ( high * ( 1 - 0.35 * min( arm, 1 ) ) ) + round;
 	s.off = normalize( round + axis * high );
@@ -168,6 +170,9 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 	return s;
 
 }
+/** How far is once round in a ball, over a full turn: at its middle it turns as one, farther out more and more slowly. */
+fn roundAt( aside: f32, f: Form ) -> f32 { return sqrt( aside * aside + 0.36 * f.size * f.size ); }
+
 /** What such films go round: the way the event goes; in a ball aslant, so that one sees into it. */
 fn axisOf( e: Power, f: Form ) -> vec3f { return normalize( e.toward + select( 0.0, 1.4, f.round > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
 
@@ -202,9 +207,12 @@ fn filmAt( film: Film, e: Power, along: f32, across: f32 ) -> vec3f {
 	let behind = clamp( 0.5 - 0.5 * along / film.half, 0, 1 );
 	let apart = 1 + film.frays * ( 1 - smoothstep( 0.0, 0.45, wentOf( film, along ) ) );
 	var at = s.at + over * ( across * film.broad * drawn * apart ) + up * to.y + s.off * ( film.lift + film.trail * behind * behind );
+	// (what is let go flies on the way it was going, and eddies take hold of it)
+	let loose = film.flies > 0;
+	if ( loose ) { at += normalize( s.along + 0.35 * s.off ) * film.flies; }
 	let wide = min( f.size, 1.6 );
 	let q = at - f.flow * ( e.runs * film.age );
-	at += curled( q / ( 1.3 * wide ) + vec3f( 0, 0.21 * film.stands, 0 ) ) * ( 0.17 * e.curls * wide * ( 1 - exp( - 1.6 * film.age / sqrt( wide ) ) ) );
+	at += curled( q / ( 1.3 * wide ) + vec3f( 0, 0.21 * film.stands, 0 ) ) * ( 0.17 * select( e.curls, 1.2, loose ) * wide * ( 1 - exp( - 1.6 * film.age / sqrt( wide ) ) ) );
 	return at;
 
 }
