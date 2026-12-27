@@ -1,4 +1,4 @@
-// needs: frame.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl
+// needs: frame.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl
 // The water's face: a net over the sea, finer near the eye, and bands along the rivers. It writes down which way the water faces, how rough it is below what a pixel shows, and how much foam lies on it; water.wgsl lights it.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 2 ) var lace: texture_2d_array<f32>;                 // foam as it grows old ( lace.wgsl )
@@ -44,19 +44,63 @@ fn lifted( moved: texture_2d_array<f32>, rest: vec2f, wide: f32, ground: f32, ti
 
 }
 
-/** Where the water really moves ( shallows.wgsl ): a point of its face, `ago` seconds before now, with the waves on it that are too short for those windows. */
-fn liftedNear( moved: texture_2d_array<f32>, w: Shallow, rest: vec2f, wide: f32, ground: f32, ago: f32 ) -> vec3f {
+/** How far foam that can be seen stands above the water, metres for each layer of it that hides what is under it, and no more than so many of them; how high a front that tumbles heaps up, how large the largest of its heads are, and how fast they ride north with it. */
+const FOAM_THICK = 0.006;
+const FOAM_MOST = 3.0;
+const LUMPS = 0.12;
+const HEADS = 1.25;
+const RIDES = 3.13;
+
+/** The heads of white water, that lean on each other as a cauliflower's ( packages/render/sea/domes.wgsl ). */
+fn headsAt( x: vec2f, k: i32 ) -> f32 {
+
+	let i = vec2i( floor( x ) );
+	var top = 0.0;
+	for ( var v = -1; v <= 1; v ++ ) { for ( var u = -1; u <= 1; u ++ ) {
+
+		let c = i + vec2i( u, v );
+		let d = x - vec2f( c ) - vec2f( lot2( c, k ), lot2( c, k + 1 ) );
+		top = max( top, ( 0.55 + 0.45 * lot2( c, k + 2 ) ) * ( 1 - dot( d, d ) / 0.9 ) );
+
+	} }
+	return top;
+
+}
+/** How much of it heaps up. */
+fn heapOf( f: vec4f, deep: f32 ) -> f32 { return f.x * smoothstep( 0.35, 0.9, f.y ) * clamp( deep * 2.5, 0.0, 1.0 ); }
+/** How far foam stands above the water that it lies on ( packages/render/sea/skin.wgsl ). `wide`: heads smaller than some of that are left out. */
+fn foamHigh( f: vec4f, at: vec2f, deep: f32, wide: f32 ) -> f32 {
+
+	let heap = heapOf( f, deep );
+	var high = FOAM_THICK * f.x * min( f.z, FOAM_MOST );
+	if ( heap > 0.01 && wide < 0.6 ) {
+
+		let time = frame.eye.w;
+		let y = ( at + vec2f( 0, RIDES * time ) ) / HEADS;
+		var lump = 0.6 * headsAt( y, 33 );
+		if ( wide < 0.26 ) { lump += 0.42 * headsAt( y * 2.375 + vec2f( 0, 0.4 * time ), 37 ); }
+		if ( wide < 0.1 ) { lump += 0.2 * headsAt( y * 5.75 + vec2f( 0.7 * time, 0 ), 41 ); }
+		high += LUMPS * heap * lump;
+
+	}
+	return high;
+
+}
+
+/** Where the water really moves ( shallows.wgsl ): a point of its face, `ago` seconds before now, with the waves on it that are too short for those windows and the foam ( foams.wgsl ) that lies there. */
+fn liftedNear( moved: texture_2d_array<f32>, w: Shallow, f: vec4f, up: f32, rest: vec2f, wide: f32, ground: f32, ago: f32 ) -> vec3f {
 
 	let level = frame.lens.w;
 	var at = vec3f( rest.x, level + w.high - w.rises * ago, rest.y );
 	// ( what is thinner than the ground is known to these windows lies on the ground that is seen )
-	at.y = mix( ground + w.deep, at.y, smoothstep( 0.02, 0.25, w.deep ) );
+	at.y = mix( ground + w.deep, at.y, smoothstep( 0.02, 0.25, w.deep ) ) + up;
 	if ( w.river > 0.5 ) { return at; }
 	for ( var k = 2; k < 4; k ++ ) {
 
 		let t = tides.tiles[ k ];
 		let s = textureSampleLevel( moved, again, turnedBy( rest, -t.y ) / t.x, k, log2( max( 1.0, wide * 1.4 / t.x * 512 ) ) );
-		at += vec3f( s.x, s.z, s.y ) * leftOf( k, w.deep );
+		// ( foam stills the short ones; a wave of some metres carries it )
+		at += vec3f( s.x, s.z, s.y ) * leftOf( k, w.deep ) * select( 1.0, 1 - 0.85 * f.x, k > 2 );
 
 	}
 	return at;
@@ -104,7 +148,9 @@ fn netted( vertex: u32, ring: u32, level: f32, which: f32 ) -> Out {
 	}
 	if ( w.part > 0 ) {
 
-		var now = liftedNear( waves, w, rest, wide, ground, 0.0 );
+		let f = frothOn( rest, w.runs, wide );
+		let up = foamHigh( f, rest, w.deep, wide );
+		var now = liftedNear( waves, w, f, up, rest, wide, ground, 0.0 );
 		let part = select( w.part, 1.0, which < -1.5 );
 		if ( which < -1.5 && w.part < 1 ) {
 
@@ -112,7 +158,7 @@ fn netted( vertex: u32, ring: u32, level: f32, which: f32 ) -> Out {
 			if ( r.past < 3 ) { now.y = mix( r.level, now.y, whollyNear( w ) ); }
 
 		}
-		o.moved = mix( o.moved, now - liftedNear( waves_before, w, rest, wide, ground, shallows.side.w ), part );
+		o.moved = mix( o.moved, now - liftedNear( waves_before, w, f, up, rest, wide, ground, shallows.side.w ), part );
 		o.at = mix( o.at, now, part );
 
 	}
@@ -210,7 +256,7 @@ fn shoreAt( at: vec2f, deep: f32, steep: f32, c: Comes, dx: vec2f, dy: vec2f ) -
 	let uv = at / ( 2 * frame.world.x ) + 0.5;
 	let q = e / ( 2 * frame.world.x );
 	let slope = length( vec2f( textureSampleLevel( grounds, evenly, uv + q, 0 ).x - textureSampleLevel( grounds, evenly, uv - q, 0 ).x, textureSampleLevel( grounds, evenly, uv + q.yx, 0 ).x - textureSampleLevel( grounds, evenly, uv - q.yx, 0 ).x ) ) / ( 2 * e.x );
-	let rock = smoothstep( 0.32, 0.5, slope );
+	let rock = smoothstep( 0.3, 0.45, slope );
 	let off = max( deep, 0.0 ) / max( slope, 0.05 );                       // metres to the shore, about
 	let tongue = uneven( at / 21, 77 );
 	let patch_ = uneven( at / 5.5, 78 ) * 0.6 + uneven( at / 2.1, 79 ) * 0.4;
@@ -237,12 +283,14 @@ fn shoreAt( at: vec2f, deep: f32, steep: f32, c: Comes, dx: vec2f, dy: vec2f ) -
 		let milk = 0.24 * broke * exp( -old / 1.5 ) * smoothstep( 0.0, 0.2, old );
 		clear *= ( 1 - min( front, 0.97 ) ) * ( 1 - net ) * ( 1 - milk );
 		// ---- against rock: thrown back white from the shore, and draining for a while
-		if ( rock > 0 && off < 14 ) {
+		if ( off < 24 ) {
 
-			let hit = old - off * ( c.slow + 0.45 );
-			let reach = ( 1.5 + 8 * w.size ) * mix( 0.4, 1.4, uneven( at / 7, now + k + 90 ) );
-			let much = rock * smoothstep( reach, 0.25 * reach, off ) * smoothstep( 0.0, 0.3, hit ) * clamp( w.size * 2.2, 0.0, 1.0 ) * mix( 0.9 * exp( -max( hit, 0.0 ) / 1.4 ) + 0.5 * exp( -max( hit, 0.0 ) / 6 ), 0.35, far );
-			clear *= 1 - laced( at + c.way * 0.3 * old, c.way, max( hit, 0.0 ) * 0.8, much, 0.7, now + k + 300, dx, dy );
+			let hit = old - off * ( c.slow + 0.4 );
+			let reach = ( 3 + 12 * w.size ) * mix( 0.4, 1.5, uneven( at / 7, now + k + 90 ) );
+			let thrown = rock * smoothstep( reach, 0.3 * reach, off ) * mix( 0.95 * exp( -max( hit, 0.0 ) / 2 ) + 0.75 * exp( -max( hit, 0.0 ) / 8 ), 0.45, far );
+			// ( from sand too the water that runs back takes the foam of the shore out with it, here farther and there less )
+			let taken = ( 1 - rock ) * smoothstep( 6 + 20 * tongue, 3.0, off ) * patch_ * mix( 0.62 * exp( -max( hit - 1.5, 0.0 ) / 7 ), 0.22, far );
+			clear *= 1 - laced( at + c.way * 0.3 * old, c.way, max( hit, 0.0 ) * 0.8, ( thrown + taken ) * smoothstep( 0.0, 0.4, hit ) * clamp( w.size * 3, 0.0, 1.0 ), 0.75, now + k + 300, dx, dy );
 
 		}
 
@@ -296,7 +344,7 @@ fn riverFace( at: vec2f, r: River, deep: f32, dx: vec2f, dy: vec2f ) -> RiverFac
 			o.rough += max( 0.0, g.z - dot( g.xy, g.xy ) ) * w * calm * calm * 0.6;
 
 		}
-		let l = laceAt( vec2f( u.y, u.x / 1.7 ) * 2.2, vec2f( ex.y, ex.x / 1.7 ) * 2.2, vec2f( ey.y, ey.x / 1.7 ) * 2.2, mix( 6.0, 1.5, wild ), white );
+		let l = laceAt( vec2f( u.y, u.x / 1.4 ) * 3.4, vec2f( ex.y, ex.x / 1.4 ) * 3.4, vec2f( ey.y, ey.x / 1.4 ) * 3.4, mix( 6.0, 1.5, wild ), white );
 		o.foam += w * l.x * mix( 0.5, 1.0, l.y );
 
 	}
@@ -311,14 +359,15 @@ fn riverFace( at: vec2f, r: River, deep: f32, dx: vec2f, dy: vec2f ) -> RiverFac
 
 /** What a river's water has on it that is smaller than its cells: the whirls in it dent its face, and those dents go along with it. They are as deep as it is stirred there
 ( stirs.wgsl ), so a tongue of quick water is smooth and the wake of a stone is not, and drawn out along the way it runs. */
-fn rippled( w: Shallow, rest: vec2f, dx: vec2f, dy: vec2f ) -> Near {
+fn rippled( w: Shallow, rest: vec2f, calm: f32, dx: vec2f, dy: vec2f ) -> Near {
 
 	var o = Near( w.leans * smoothstep( 0.0, 0.04, w.deep ), 0, 0 );
 	let speed = length( w.runs );
 	let way = select( vec2f( 1, 0 ), w.runs / speed, speed > 1e-3 );
 	// ( a breath of air, in patches; and what the whirls do: their pressure holds the face down by k / g over a few hand's breadths )
 	let steep = 0.012 + 0.02 * uneven( rest / 6 + frame.eye.w * 0.05, 1 ) + min( 0.62 * sqrt( w.stirs ), 0.34 ) * smoothstep( 0.0, 0.05, w.deep );
-	let drawn = 1 + 1.2 * smoothstep( 0.1, 1.2, speed );
+	// ( as long everywhere: so far from the world's middle the least change of it from place to place would tear them to noise )
+	const DRAWN = 1.9;
 	// ( twice the same, each taken anew at another place before it is pulled too far, and not everywhere at once )
 	const LONG = 1.5;
 	let t = frame.eye.w / LONG + 0.8 * uneven( rest / 3.1, 7 );
@@ -340,11 +389,11 @@ fn rippled( w: Shallow, rest: vec2f, dx: vec2f, dy: vec2f ) -> Near {
 			for ( var j = 0; j < 2; j ++ ) {
 
 				// ( the sea's shortest waves, as large as they are and half as large )
-				let size = vec2f( drawn, 1 ) * select( 0.55, 1.0, j == 0 );
+				let size = vec2f( DRAWN, 1 ) * select( 0.55, 1.0, j == 0 );
 				let off = vec2f( lot2( vec2i( anew, e ), 51 + j ), lot2( vec2i( anew, e ), 53 + j ) );
 				let u = textureSampleGrad( slopes, again, turnedBy( at, -a ) / size / SHORT + off, 4, turnedBy( dx, -a ) / size / SHORT, turnedBy( dy, -a ) / size / SHORT );
-				let much = part * steep * 0.8 / sqrt( max( textureSampleLevel( slopes, again, vec2f( 0 ), 4, 9 ).z, 1e-6 ) );
-				o.slope += turnedBy( u.xy / vec2f( drawn, 1 ), a ) * much;
+				let much = calm * part * steep * 0.8 / sqrt( max( textureSampleLevel( slopes, again, vec2f( 0 ), 4, 9 ).z, 1e-6 ) );
+				o.slope += turnedBy( u.xy / vec2f( DRAWN, 1 ), a ) * much;
 				o.rough += max( 0.0, u.z - dot( u.xy, u.xy ) ) * much * much / max( part, 0.05 );
 
 			}
@@ -352,7 +401,6 @@ fn rippled( w: Shallow, rest: vec2f, dx: vec2f, dy: vec2f ) -> Near {
 		}
 
 	}
-	o.foam = laced( rest, way, 0.6, whitens( w ), 1.0, 5, dx, dy );
 	return o;
 
 }
@@ -362,15 +410,35 @@ const SHORT = 4.2;
 /** A river's net ends where half of it is told by the windows ( `fs` ): how much of it is theirs up to there. */
 fn whollyNear( w: Shallow ) -> f32 { return smoothstep( 0.5, 0.95, w.part ); }
 
-/** The face of water that really moves: its slopes, how rough it is below a pixel, how much of it is foam. */
+/** The face of water that really moves: its slopes, how rough it is below a pixel, how much of it is foam, as far as the fields near the eye tell of it. */
 struct Near { slope: vec2f, rough: f32, foam: f32 }
 fn nearby( w: Shallow, rest: vec2f, dx: vec2f, dy: vec2f ) -> Near {
 
-	if ( w.river > 0.5 ) { return rippled( w, rest, dx, dy ); }
+	let wide = max( length( dx ), length( dy ) );
+	let f = frothOn( rest, w.runs, wide );
+	// ( foam lays the short waves )
+	let calm = 1 - 0.85 * f.x;
+	var o: Near;
+	if ( w.river > 0.5 ) { o = rippled( w, rest, calm, dx, dy ); } else { o = waved( w, rest, calm, dx, dy ); }
+	o.foam = f.x;
+	// ( and has a face of its own )
+	if ( f.x > 0.01 && wide < 0.4 ) {
+
+		let e = max( wide, 0.03 );
+		let own = foamHigh( f, rest, w.deep, wide );
+		let east = rest + vec2f( e, 0 );
+		let south = rest + vec2f( 0, e );
+		o.slope += vec2f( foamHigh( frothOn( east, w.runs, wide ), east, w.deep, wide ) - own, foamHigh( frothOn( south, w.runs, wide ), south, w.deep, wide ) - own ) / e;
+
+	}
+	return o;
+
+}
+/** The sea's: its short waves go along with the water, twice the same, each taken anew before it is pulled too far. */
+fn waved( w: Shallow, rest: vec2f, calm: f32, dx: vec2f, dy: vec2f ) -> Near {
 
 	var o = Near( w.leans * smoothstep( 0.0, 0.1, w.deep ), 0, 0 );
 	let gust = 0.55 + 0.9 * uneven( rest / 90 + frame.eye.w * 0.03, 1 );
-	// ( the short waves go along with the water: twice the same, each taken anew before it is pulled too far )
 	const LONG = 1.6;
 	let t = frame.eye.w / LONG;
 	for ( var k = 0; k < 2; k ++ ) {
@@ -381,14 +449,13 @@ fn nearby( w: Shallow, rest: vec2f, dx: vec2f, dy: vec2f ) -> Near {
 		for ( var j = 2; j < 5; j ++ ) {
 
 			let u = slopeOf( j, at, dx, dy );
-			let much = share * leftOf( j, w.deep ) * select( 1.0, gust, j > 2 );
+			let much = share * leftOf( j, w.deep ) * select( 1.0, gust * calm, j > 2 );
 			o.slope += u.xy * much;
 			o.rough += max( 0.0, u.z - dot( u.xy, u.xy ) ) * much * much / max( share, 0.01 );
 
 		}
 
 	}
-	o.foam = laced( rest, normalize( w.runs + vec2f( 0, 1e-3 ) ), 0.6, w.breaks, 1.0, 5, dx, dy );
 	return o;
 
 }
@@ -456,6 +523,8 @@ struct Told {
 	} else {
 
 		let r = riverAt( i.rest, frame.world.x );
+		// ( the band is wider than its water, for the bank to cut it off; where there is none, over a cliff, it ends itself )
+		if ( r.past > 0.2 && r.level - ground > 0.7 ) { discard; }
 		let f = riverFace( i.rest, r, r.level - ground, dx, dy );
 		s = f.leans;
 		rough = f.rough;
@@ -477,7 +546,8 @@ struct Told {
 		}
 		s = mix( s, own.slope, part );
 		rough = mix( rough, own.rough, part );
-		foam = mix( foam, own.foam, part );
+		// ( where no field tells of it, what is said of it farther out counts )
+		foam = own.foam + foam * ( 1 - frothPart( i.rest ) );
 		gone *= 1 - part;
 		// ( a river's face goes with its water: told as standing still, what is kept of the last pictures would wipe its ripples away )
 		if ( w.river > 0.5 ) { gone += w.runs * part * ( frame.eye.w - frame.was.x ); }

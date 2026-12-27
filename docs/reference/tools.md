@@ -39,8 +39,10 @@ Contents:
 - [Render: the render pipeline's tools
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
 - [Camera: the camera system's tools (`tools/camera/`)](#camera-the-camera-systems-tools-toolscamera)
+- [Creatures: the beasts' tools (`tools/creatures/`)](#creatures-the-beasts-tools-toolscreatures)
 - [Content: the game's content's tools (`game/tools/`)](#content-the-games-contents-tools-gametools)
 - [NPC: the minds' check (`game/tools/npc/`)](#npc-the-minds-check-gametoolsnpc)
+- [People: how the people are made (`tools/people/`)](#people-how-the-people-are-made-toolspeople)
 - [Motion: the library people move by
   (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
 - [Terrain: the terrain generator's tools
@@ -131,29 +133,40 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | --- | --- |
 | Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, stays out of walls with its subject in sight, cuts a scene without a jar, and finds its way over any land when it films one | `tools/camera/verify-camera.mjs` |
 
+## Creatures: the beasts' tools (`tools/creatures/`)
+
+| Question | Tool |
+| --- | --- |
+| A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `tools/creatures/export.mjs`, `tools/creatures/move.mjs` |
+
 ## Content: the game's content's tools (`game/tools/`)
 
 | Question | Tool |
 | --- | --- |
-| How a beast's bare body comes out of its card or its table of measures | `game/tools/creatures/pull.mjs` |
-| How a new model's table of joints, lips, lids and ears is made from some twenty places read off one side picture | `game/tools/creatures/measure.mjs` |
-| How a beast on four legs that was sculpted or scanned keeps its own skin, its eyes and its mouth opened, and how one is pulled towards another or given another's head | `game/tools/creatures/beast.mjs`, `game/tools/creatures/body.mjs`; one that turns its head or steps is made to stand square first, `game/tools/creatures/straight.mjs` |
-| How a scanned snake, fish, turtle or bird becomes a map along its line, cleaned of its fins, legs and what it lay on, that cards can name | `game/tools/creatures/unroll.mjs` |
-| How a scanned animal, a gorilla, a frog, a crab, gets its bones, and keeps its own skin where a card mixes nothing into it | `game/tools/creatures/whole.mjs` |
-| How a body is put together from any animals of the library by their bones, a head of one on the trunk of another or two of them half and half, where no one animal can lend its skin to it | `game/tools/creatures/spliced.mjs` |
-| A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `game/tools/creatures/export.mjs`, `game/tools/creatures/move.mjs` |
 | How a rock face or a loose ground of `game/content/ground/` comes out on a shape or a whole land: grown there and written as raw arrays, to be looked at in Blender | `game/tools/ground/export.mjs` |
 | Grow corals, sponges, anemones and shells one at a time and write them as raw arrays for Blender, a variant of their numbers too (`--variants`), and how much light each small patch gives off by night (`--gives`) | `game/tools/reef/export.mjs` |
 | Grow a stretch of sea floor, with everything that stands on it, and write it as raw arrays for Blender; the places it knows are `game/tools/reef/places.mjs` | `game/tools/reef/scene.mjs` |
 | How a part of a building, or a piece of a roof or a wall, of `game/content/buildings/` comes out: grown there and written as raw arrays, to be looked at in Blender | `game/tools/buildings/export.mjs` |
 | How a thing people hold, of `game/content/items/`, comes out, in any of its poses (a box half open, a bow drawn): grown and written as raw arrays, to be looked at in Blender | `game/tools/items/export.mjs` |
 | Whether the things people hold weigh what such things weigh, hang together, can be held where they say and have no face turned inside out | `game/tools/items/verify-items.mjs` |
+| Deal new NPCs, strangers or the children of two, as cards with everything thrown by dice; the same names always give the same people | `game/tools/people/deal.py` |
 
 ## NPC: the minds' check (`game/tools/npc/`)
 
 | Question | Tool |
 | --- | --- |
 | Whether the NPCs' minds ask the right one at the right time, give their models what they should read, make the right thing of every answer, remember, talk and forget as they should, and keep the keys out of errors, records and the page | `game/tools/npc/verify-npc.mjs` (`--faults`: each part catches the fault planted for it) |
+
+## People: how the people are made (`tools/people/`)
+
+A person is a card of a few dozen numbers and a face of 934 (`game/content/people/`); these tools make of
+them the files `packages/render/people/` draws. They are Python and need no GPU. What each module does is in
+its header; `looks.py` is where a card's numbers get their meaning.
+
+| Question | Tool |
+| --- | --- |
+| Make people out of their cards: what everybody is made from, once, then a file for each and the one they share | `tools/people/make.py` |
+| Pack the scanned head and the two sculpted bodies everybody comes from, once, out of their own files | `tools/people/ictpack.py`, `tools/people/basepack.py` (inside Blender) |
 
 ## Motion: the library people move by (`tools/motion/`)
 

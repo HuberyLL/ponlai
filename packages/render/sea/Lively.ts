@@ -42,6 +42,8 @@ export interface LivelyOptions {
 	rest?: number;
 	/** water less deep than this is always run over, metres */
 	shallow?: number;
+	/** and any other once in so many steps */
+	every?: number;
 }
 
 /** What makes foam on a shore, for lively.wgsl. */
@@ -57,10 +59,11 @@ export class Lively {
 	private readonly seen: GpuBuffer;
 	private readonly count: GpuBuffer;
 	private stirs: GpuBuffer | null = null;
-	private readonly numbers: Block;
+	private aside: GpuBuffer | null = null;
+	private numbers: Block;
 	private readonly size: readonly [ number, number ];
 
-	constructor( private readonly kernels: Kernels, { cells, cell, corner, fast = 8, dt, rest = 1, shallow = 0.5 }: LivelyOptions ) {
+	constructor( private readonly kernels: Kernels, { cells, cell, corner, fast = 8, dt, rest = 1, shallow = 0.5, every = 31 }: LivelyOptions ) {
 
 		const { kit } = kernels, [ w, h ] = this.size = across( cells );
 		this.now = room( kernels, cells, 'lively tiles' );
@@ -68,7 +71,7 @@ export class Lively {
 		this.alive = kit.buffer( 'tiles with foam', w * h * 4 );
 		this.seen = kit.buffer( 'tiles run over', w * h * 4 );
 		this.count = kit.buffer( 'how many tiles', 4 );
-		this.numbers = { cells, cell, corner, reach: Math.max( Math.ceil( fast * dt / ( 8 * cell ) ), 1 ), rest: Math.ceil( rest / dt ), shallow, every: 31, since: 0, from_cells: [ 1, 1 ], from_cell: 1, from_corner: [ 0, 0 ], runs: 0 };
+		this.numbers = { cells, cell, corner, reach: Math.max( Math.ceil( fast * dt / ( 8 * cell ) ), 1 ), rest: Math.ceil( rest / dt ), shallow, every, since: 0, by: [ 0, 0 ], from_cells: [ 1, 1 ], from_cell: 1, from_corner: [ 0, 0 ], runs: 0 };
 
 	}
 
@@ -88,14 +91,40 @@ export class Lively {
 
 	}
 
+	settle( corner: readonly [ number, number ] ): void { this.numbers = { ...this.numbers, corner }; }
+
+	/** The field has gone on by so many tiles, to another corner: those that are new are run over in the next step. */
+	slide( work: Work, by: readonly [ number, number ], corner: readonly [ number, number ] ): void {
+
+		const { kernels, size, alive, seen } = this, aside = this.aside ??= kernels.kit.buffer( 'tiles aside', size[ 0 ] * size[ 1 ] * 4 );
+		this.settle( corner );
+		for ( const field of [ alive, seen ] ) {
+
+			work.run( kernels.kernel( 'lively.wgsl', 'slide' ), { P: { ...this.numbers, step: this.step, by }, from_: field, into: aside }, size[ 0 ] / 8, size[ 1 ] / 8 );
+			work.copy( aside, field );
+
+		}
+
+	}
+
 	private next( work: Work, by: Block, count_: number, stir: ( stirs: GpuBuffer ) => void ): Tiles {
 
-		const { kernels, seen, count, alive, size, now, now: { list, groups } } = this, stirs = this.stirs ??= kernels.kit.buffer( 'what stirs the water', count_ * 4 );
+		const { kernels, seen, count, alive, size, now, now: { list, groups } } = this, stirs = this.stirsFor( count_ );
 		this.step ++;
 		stir( stirs );
 		work.run( kernels.kernel( 'lively.wgsl', 'choose' ), { P: { ...this.numbers, step: this.step, ...by }, stirs, alive, seen, count, list }, size[ 0 ] / 8, size[ 1 ] / 8 );
 		work.run( kernels.kernel( 'lively.wgsl', 'tell' ), { count, list, groups }, 1 );
 		return now;
+
+	}
+
+	/** ( what stirs it may be told on other cells than a moment ago ) */
+	private stirsFor( count: number ): GpuBuffer {
+
+		if ( this.stirs && this.stirs.size >= count * 4 ) return this.stirs;
+		const { kit } = this.kernels, old = this.stirs;
+		if ( old ) void kit.device.queue.onSubmittedWorkDone().then( () => old.destroy() );
+		return this.stirs = kit.buffer( 'what stirs the water', count * 4 );
 
 	}
 
@@ -110,7 +139,7 @@ export class Lively {
 
 	destroy(): void {
 
-		for ( const thing of [ this.alive, this.seen, this.count, this.stirs, this.now.list, this.now.groups, this.drawn.list, this.drawn.groups ] ) thing?.destroy();
+		for ( const thing of [ this.alive, this.seen, this.count, this.stirs, this.aside, this.now.list, this.now.groups, this.drawn.list, this.drawn.groups ] ) thing?.destroy();
 
 	}
 

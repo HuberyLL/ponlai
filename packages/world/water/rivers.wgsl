@@ -51,7 +51,7 @@ fn riverRuns( r: River, deep: f32 ) -> vec3f {
 	// fastest over its deepest, slow along the banks, and quicker outside of a bend
 	let fast = r.fast * mix( 0.72, 1.3, steps ) * 1.25 * pow( clamp( deep / most, 0.0, 1.3 ), 0.6 ) * clamp( 1 - 1.3 * r.bends * r.half * e, 0.55, 1.45 );
 	let swift = fast / sqrt( 9.81 * max( deep, 0.12 ) );
-	return vec3f( r.way * fast, smoothstep( 0.42, 1.0, swift ) );
+	return vec3f( r.way * fast, smoothstep( 0.48, 1.05, swift ) );
 
 }
 fn riffled( x: f32 ) -> f32 { let i = floor( x ); let f = x - i; return mix( lot2( vec2i( i32( i ), 0 ), 71 ), lot2( vec2i( i32( i ) + 1, 0 ), 71 ), f * f * ( 3 - 2 * f ) ); }

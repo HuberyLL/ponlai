@@ -8,3 +8,8 @@ fn as_flow( f: vec4f ) -> vec2u { return vec2u( pack2x16float( f.xy ), pack2x16f
 // what crosses a cell's right and upper sides
 fn sides_of( s: u32 ) -> vec2f { return unpack2x16float( s ); }
 fn as_sides( s: vec2f ) -> u32 { return pack2x16float( s ); }
+
+// The stirring that carry.wgsl hands on is below nothing where the water is another, a river's beside the sea, whose foam has numbers of its own ( foam.wgsl ).
+fn as_other( stir: f32, other: bool ) -> f32 { return select( stir, - stir - 1e-4, other ); }
+fn is_other( w: f32 ) -> bool { return w < 0.0; }
+fn stir_of( w: f32 ) -> f32 { return select( w, max( - w - 1.01e-4, 0.0 ), w < 0.0 ); }

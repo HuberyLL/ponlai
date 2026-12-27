@@ -118,7 +118,13 @@ fn hill( ago: f32, broke: f32, blur: f32 ) -> f32 {
 /** The swell at the coast: how high the water stands over its rest, how fast it runs which way ( x, z ), how much of it is broken, and how it leans. */
 struct Surf { high: f32, broken: f32, runs: vec2f, leans: vec2f }
 /** A place, how deep it is there at rest, a second. For whoever asks: the simulated water near the eye takes its waves from this at its edges. */
-fn surfAt( at: vec2f, deep: f32, time: f32 ) -> Surf { return surfOf( at, deep, time, comesTo( at ), 0 ); }
+fn surfAt( at: vec2f, deep: f32, time: f32 ) -> Surf {
+
+	// ( most who ask lie too deep or too dry for it: they cost nothing )
+	if ( deep > 15 || deep < -3 ) { return Surf( 0, 0, vec2f( 0 ), vec2f( 0 ) ); }
+	return surfOf( at, deep, time, comesTo( at ), 0 );
+
+}
 fn surfOf( at: vec2f, deep: f32, time: f32, c: Comes, blur: f32 ) -> Surf {
 
 	var o = Surf( 0, 0, vec2f( 0 ), vec2f( 0 ) );

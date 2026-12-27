@@ -1,0 +1,70 @@
+{
+	"sex": "man",
+	"parents": ["mn4", "w06"],
+	"seed": 956,
+	"eye": 0.192,
+	"fold": "none",
+	"browfull": 0.012,
+	"lips": 0.94,
+	"nod": [1.0821, 2.1276, 1.2103],
+	"dark": 0.972,
+	"curl": 0.325,
+	"do": {
+		"kind": "halfknot",
+		"comb": "back",
+		"long": [0.301, 0.301, 0.301],
+		"ahead": 0.54,
+		"ties": [
+			{"of": "upper", "at": [0, 0.872, -0.6], "as": "knot", "size": 0.91, "full": 0.557, "girth": 0.6}
+		]
+	},
+	"frame": {
+		"tall": 173.1,
+		"leg": -0.36,
+		"shoulder": -0.19,
+		"hip": -0.27,
+		"bone": 0.42,
+		"fat": 0.42,
+		"fit": 0.65,
+		"age": 47.0
+	},
+	"life": {
+		"mel": 0.423,
+		"blood": 0.562,
+		"tan": 0.592,
+		"freckles": 0.078,
+		"moles": 0.132,
+		"scars": 0.189,
+		"rough": 0.647,
+		"oily": 0.483
+	},
+	"grey": 0.03,
+	"mood": 0.5,
+	"wear": {
+		"hips": {"long_": 0.423, "at": 0.806, "dye": "moss", "pattern": "plain", "second": "hemp", "slit": 0.216},
+		"sash": {
+			"high": 0.044,
+			"dye": "ochre",
+			"pattern": "stripes",
+			"second": "smoke",
+			"at": 0.906,
+			"tails": [0.271, 0.235]
+		},
+		"neck": {"what": "beads", "drop": 0.099},
+		"ears": [],
+		"arms": [
+			{"g0": 0.215, "sg": 1, "kind": "cord2", "r": 0.0024, "turns": 5},
+			{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 3}
+		]
+	},
+	"ink": [
+		{
+			"on": "fore",
+			"side": 1,
+			"at": 35.62,
+			"rows": [["line", 0.22], ["gap", 0.16], ["cloud", 2.0], ["gap", 0.16], ["line", 0.22]],
+			"round": 26.0
+		}
+	],
+	"fur": 0.414
+}

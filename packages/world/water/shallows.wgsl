@@ -22,10 +22,6 @@ struct Shallow {
 	part: f32,                  // how much of what lies here these windows tell; the rest is sea.wgsl's
 }
 
-/** How much of the water here takes in air and turns white, 0 to 1: where it breaks, and in a river where its whirls throw it up faster than it falls back, from about half a metre a
-second on ( Brocchini and Peregrine, J. Fluid Mech. 449, 2001 ). */
-fn whitens( w: Shallow ) -> f32 { return max( w.breaks, smoothstep( 0.45, 0.95, sqrt( w.stirs ) ) ); }
-
 /** The weights of a cubic B-spline between four cells. */
 fn splined( f: f32 ) -> vec4f { let g = 1 - f; return vec4f( g * g * g, 3 * f * f * f - 6 * f * f + 4, 3 * g * g * g - 6 * g * g + 4, f * f * f ) / 6; }
 

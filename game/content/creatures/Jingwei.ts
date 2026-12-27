@@ -1,7 +1,6 @@
 // The jingwei ( 精卫: "its shape is like a crow's, with a patterned head, a white beak and red feet; its call is its own
 // name" ). A crow, black with a blue and violet lustre; its crown and its nape are set with white drops in rows, and a red brow is drawn
-// over its eye and on behind it. Its numbers are millimetres, those of the raven it is made of
-// ( game/tools/creatures/measures/jingwei.mjs ).
+// over its eye and on behind it. Its numbers are millimetres, those of the raven it is made of.
 import type { Creature } from '../../../packages/render/creatures.ts';
 import { bird, perch, spread } from './Birds.ts';
 import { ARM, coverts, feather } from './Quills.ts';

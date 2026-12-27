@@ -1,0 +1,120 @@
+{
+	"sex": "man",
+	"face": "m16",
+	"seed": 156,
+	"eye": 0.705,
+	"fold": "none",
+	"browfull": -0.722,
+	"lips": -0.069,
+	"nod": [1.29, -1.613, -1.828],
+	"dark": 0.104,
+	"curl": 0.202,
+	"do": {
+		"kind": "undertail",
+		"comb": "back",
+		"long": [0.0025, 0.0025, 0.0025],
+		"ties": [
+			{
+				"of": "crown",
+				"at": [0, 0.788, -0.6],
+				"as": "tail",
+				"long": 0.299,
+				"size": 0.85,
+				"full": 0.42,
+				"girth": 0.54,
+				"spread": 0
+			}
+		]
+	},
+	"frame": {
+		"tall": 190,
+		"leg": 0.5,
+		"shoulder": 0.8,
+		"hip": 0,
+		"bone": 0.6,
+		"fat": 0.3,
+		"fit": 0.95,
+		"age": 29
+	},
+	"life": {
+		"mel": 0.6,
+		"blood": 0.5,
+		"tan": 0.9,
+		"freckles": 0.0,
+		"moles": 0.2,
+		"scars": 1.0,
+		"rough": 0.7,
+		"oily": 0.55
+	},
+	"mood": 0.11,
+	"whiskers": {
+		"kind": "full",
+		"lip": 0.8,
+		"chin": 0.9,
+		"jaw": 0.65,
+		"cheek": 0.16,
+		"neck": 0.35,
+		"long": [0.013, 0.04, 0.018]
+	},
+	"wear": {
+		"hips": {
+			"long_": 0.458,
+			"at": 5.4712,
+			"dye": "walnut",
+			"pattern": "border",
+			"second": "hemp",
+			"slit": 0.09
+		},
+		"sash": {
+			"high": 0.065,
+			"dye": "ochre",
+			"pattern": "lozenge",
+			"second": "hemp",
+			"at": 5.5712,
+			"tails": [0.225, 0.217]
+		},
+		"neck": {"what": "huang", "drop": 0.111},
+		"ears": [1, -1],
+		"arms": [
+			{"g0": 0.232, "sg": 1, "stone": true},
+			{"g0": 0.215, "sg": -1, "kind": "cord2", "r": 0.0024, "turns": 3}
+		]
+	},
+	"ink": [
+		{
+			"on": "cap",
+			"side": 1,
+			"at": 0.0,
+			"rows": [
+				["gap", 2.0], ["line", 0.18], ["gap", 0.12], ["scale", 1.75], ["gap", -0.1], ["scaleb", 1.75],
+				["gap", -0.1], ["scale", 1.75], ["gap", -0.1], ["scaleb", 1.75], ["gap", -0.1], ["scale", 1.75],
+				["gap", -0.1]
+			]
+		},
+		{
+			"on": "arm",
+			"side": 1,
+			"at": 46.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]]
+		},
+		{
+			"on": "fore",
+			"side": -1,
+			"at": 34.53,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["dots", 0.42], ["gap", 0.14],
+				["line", 0.12], ["gap", 0.18], ["spiral", 1.9], ["gap", 0.18], ["line", 0.12], ["gap", 0.14],
+				["dots", 0.42], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			],
+			"round": 26.0
+		},
+		{
+			"on": "calf",
+			"side": 1,
+			"at": 32.32,
+			"rows": [["line", 0.22], ["gap", 0.16], ["water", 2.6], ["gap", 0.16], ["line", 0.22]],
+			"round": 35.0
+		}
+	],
+	"fur": 0.62
+}

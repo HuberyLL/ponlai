@@ -15,11 +15,14 @@ import type { Things } from '../things/Things.ts';
 import { shows, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import waters from '../water/kinds.wgsl?raw';
+import { MIRRORS } from '../water/mirrors.ts';
+import { SOAKED } from '../water/damp.ts';
 import above from './above.wgsl?raw';
 import beams from './beams.wgsl?raw';
 import breeze from './breeze.wgsl?raw';
 import faces from './faces.wgsl?raw';
 import landmap from './landmap.wgsl?raw';
+import past from './past.wgsl?raw';
 import shown from './shown.wgsl?raw';
 import veil from './veil.wgsl?raw';
 
@@ -34,7 +37,7 @@ export interface Told {
 }
 interface Found { instances: GpuBuffer; strewn: Strewn[] }
 /** What of a picture this reads ( faces.wgsl, shown.wgsl ), and where it leaves the light of each pixel. */
-export interface Pictured { readonly width: number; readonly height: number; depth: GpuTexture; front: GpuTexture; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; /** ( sunken.wgsl ) */ sunken: GpuTexture; near: GpuBuffer; /** how much of the lamp's light gets to the water's face ( beams.wgsl ) */ watered: GpuTexture }
+export interface Pictured { readonly width: number; readonly height: number; depth: GpuTexture; front: GpuTexture; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; /** ( sunken.wgsl ) */ sunken: GpuTexture; near: GpuBuffer; /** how much of the lamp's light gets to the water's face ( beams.wgsl ) */ watered: GpuTexture; /** the water's face, and what stands where it mirrors ( water/mirrors.wgsl ) */ faces: GpuTexture; met: GpuTexture }
 
 /** the numbers of a thing's place, three rows of four */
 const ROWS = 12;
@@ -53,7 +56,7 @@ const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
 const GIVES = [ 280, 390 ] as const;
 
-const READER: Reader = { faces, shown: waters + shown };
+const READER: Reader = { faces, shown: waters + SOAKED + shown };
 
 export class Around implements Stuff<Found>, Stands {
 
@@ -76,6 +79,7 @@ export class Around implements Stuff<Found>, Stands {
 	private readonly light: Light;
 	private readonly asks: GpuBuffer;
 	private readonly gives: GpuBuffer;
+	private readonly comes_: GpuBuffer;
 	/** which points each thing has */
 	private readonly sets: Told[ 'sets' ][];
 	private readonly eye: GpuBuffer;
@@ -132,6 +136,7 @@ export class Around implements Stuff<Found>, Stands {
 		this.soil = { map, half: told.soil.half };
 		this.airs = kit.texture( 'light, airs', 'rgba16float', [ ...FOG, FOGS ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
 		this.asks = kit.uniform( 'light, asks', new Float32Array( 4 ) );
+		this.comes_ = kit.uniform( 'light, comes', new Float32Array( 4 ) );
 		this.gives = kit.uniform( 'light, gives', new Float32Array( 4 ) );
 		this.sets = told.kinds.map( ( _, thing ) => told.sets.filter( ( s ) => s.thing === thing ) );
 		this.here = told.kinds.map( () => [] );
@@ -240,7 +245,7 @@ export class Around implements Stuff<Found>, Stands {
 	/** Lights what a picture shows near by, into its `near`. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
 	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number ): number {
 
-		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, near, watered } = seen;
+		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, near, watered, faces: skin, met } = seen;
 		if ( comes === 0 ) return 0;
 		eyes.set( view.clip, 0 );
 		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, 0 ], 16 );
@@ -250,6 +255,8 @@ export class Around implements Stuff<Found>, Stands {
 		kit.device.queue.writeBuffer( this.gives, 0, Float32Array.of( ...GIVES, comes, this.heard ? this.heard.lamp.reduce( ( a, b ) => a + b ) / Math.PI : 0 ) );
 		light.asking( 'beams in the air', beams, 'air', { ...asked, airs: this.airs }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
 		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
+		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
 		light.shade( { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER }, near, { first: true, turn } );
 		return comes;
 

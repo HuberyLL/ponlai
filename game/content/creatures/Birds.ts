@@ -1,4 +1,4 @@
-// What every bird is moved by, whichever sculpted body it was pulled from ( game/tools/creatures/joints.mjs, `winged` ),
+// What every bird is moved by, whichever sculpted body it has,
 // and what every bird does besides going somewhere.
 import type { Act, Build, Flight, Hold } from '../../../packages/render/creatures.ts';
 

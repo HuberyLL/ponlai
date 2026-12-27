@@ -62,9 +62,10 @@ fn sharesAt( at: vec3f, n: vec3f, what: vec4f, wide: f32 ) -> Shares {
 
 	// ( rock comes out where nothing holds on; what is loose lies steeper than turf does )
 	let bare = clamp( smoothstep( 0.8, 0.64, n.y + 0.05 * ruffled ) + smoothstep( 0.4, 0.15, what.z + 0.2 * ruffled ) * smoothstep( 0.93, 0.84, n.y ) * 0.9, 0.0, 1.0 );
-	let shore = smoothstep( 3.4, 2.1, over + 0.9 * broad + 0.4 * ruffled );
+	// ( a river has its stones with it as far as the sea: what the sand of the shore covers is the land beside it )
+	let bed = smoothstep( 0.5, 0.88, what.w + 0.26 * ruffled ) * smoothstep( -1.8, -0.6, over );
+	let shore = smoothstep( 3.4, 2.1, over + 0.9 * broad + 0.4 * ruffled ) * ( 1 - bed );
 	let soaked = smoothstep( 0.55, 0.15, over + 0.12 * ruffled );
-	let bed = smoothstep( 0.5, 0.88, what.w + 0.26 * ruffled ) * ( 1 - shore );
 	let sunk = smoothstep( -0.6, -1.6, over + 0.3 * ruffled );
 	let wood = smoothstep( 0.3, 0.72, seen.y + 0.34 * ruffled );
 	let steep = smoothstep( 0.9, 0.8, n.y + 0.04 * ruffled );

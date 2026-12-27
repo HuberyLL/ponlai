@@ -1,0 +1,86 @@
+{
+	"sex": "man",
+	"parents": ["mn1", "w25"],
+	"seed": 239,
+	"eye": 0.654,
+	"fold": "inner",
+	"browfull": -0.292,
+	"lips": 0.298,
+	"nod": [1.5121, 1.6074, -2.9365],
+	"dark": 0.951,
+	"curl": 0.181,
+	"do": {
+		"kind": "mantail",
+		"ties": [{"at": [0, -0.261, -1], "as": "tail", "long": 0.29, "full": 0.577, "girth": 0.792}],
+		"wear": [["band", 7.9]]
+	},
+	"frame": {
+		"tall": 177.0,
+		"leg": 0.72,
+		"shoulder": 0.44,
+		"hip": -0.75,
+		"bone": 0.39,
+		"fat": 0.26,
+		"fit": 0.29,
+		"age": 25.0
+	},
+	"life": {
+		"mel": 0.469,
+		"blood": 0.492,
+		"tan": 0.626,
+		"freckles": 0.767,
+		"moles": 0.231,
+		"scars": 0.277,
+		"rough": 0.495,
+		"oily": 0.365
+	},
+	"grey": -0.11,
+	"mood": 0.58,
+	"wear": {
+		"hips": {
+			"long_": 0.346,
+			"at": 5.9252,
+			"dye": "plum",
+			"pattern": "stripes",
+			"second": "hemp",
+			"slit": 0.159
+		},
+		"sash": {
+			"high": 0.059,
+			"dye": "sky",
+			"pattern": "meander",
+			"second": "hemp",
+			"at": 6.0252,
+			"tails": [0.212, 0.263]
+		},
+		"neck": {"what": "huang", "drop": 0.113},
+		"ears": [],
+		"arms": []
+	},
+	"ink": [
+		{
+			"on": "cap",
+			"side": -1,
+			"at": 0.0,
+			"rows": [
+				["gap", 2.0], ["line", 0.18], ["gap", 0.12], ["scale", 1.75], ["gap", -0.1], ["scaleb", 1.75],
+				["gap", -0.1], ["scale", 1.75], ["gap", -0.1], ["scaleb", 1.75], ["gap", -0.1], ["scale", 1.75],
+				["gap", -0.1]
+			]
+		},
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 47.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]]
+		},
+		{
+			"on": "fore",
+			"side": -1,
+			"at": 36.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]],
+			"round": 26.0
+		}
+	],
+	"fur": 0.096
+}

@@ -1,0 +1,96 @@
+{
+	"sex": "woman",
+	"face": "w04",
+	"seed": 140,
+	"eye": 0.095,
+	"fold": "inner",
+	"browfull": 0.737,
+	"lips": -0.126,
+	"nod": [0.315, -1.781, 7.763],
+	"dark": 0.188,
+	"curl": 0.1,
+	"do": {
+		"kind": "crownknot",
+		"part": -0.265,
+		"long": [0.475, 0.475, 0.475],
+		"ahead": 0.381,
+		"ties": [
+			{
+				"of": "upper",
+				"at": [0, 0.795, -0.45],
+				"as": "knot",
+				"size": 1.077,
+				"girth": 0.62,
+				"count": 2,
+				"tall": 1.15,
+				"lean": 0.55,
+				"pin": -1
+			}
+		],
+		"wear": [["wisps", [[1, 1], [-1, 1]]]]
+	},
+	"frame": {
+		"tall": 166.1,
+		"leg": 0.3,
+		"shoulder": 0.65,
+		"hip": -0.02,
+		"bone": 0.67,
+		"fat": 0.22,
+		"fit": 0.58,
+		"age": 36.0
+	},
+	"life": {
+		"mel": 0.423,
+		"blood": 0.541,
+		"tan": 0.75,
+		"freckles": 0.054,
+		"moles": 0.175,
+		"scars": 0.077,
+		"rough": 0.421,
+		"oily": 0.366
+	},
+	"grey": -0.9,
+	"mood": 0.88,
+	"wear": {
+		"hips": {
+			"long_": 0.563,
+			"at": 0.571,
+			"dye": "hemp",
+			"pattern": "border",
+			"second": "madder",
+			"slit": 0.138
+		},
+		"sash": {
+			"high": 0.055,
+			"dye": "madder",
+			"pattern": "stripes",
+			"second": "hemp",
+			"at": 0.671,
+			"tails": [0.251, 0.259]
+		},
+		"chest": {"dye": "hemp", "pattern": "plain", "second": "madder"},
+		"neck": {"what": "huang", "drop": 0.118},
+		"ears": [],
+		"arms": [{"g0": 0.232, "sg": -1, "stone": true}]
+	},
+	"ink": [
+		{
+			"on": "calf",
+			"side": 1,
+			"at": 32.18,
+			"rows": [
+				["teeth", 1.15], ["gap", 0.14], ["line", 0.16], ["gap", 0.16], ["dots", 0.42], ["gap", 0.16],
+				["line", 0.16], ["gap", 0.14], ["teeth2", 1.15]
+			],
+			"round": 35.0
+		},
+		{
+			"on": "calf",
+			"side": -1,
+			"at": 33.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]],
+			"round": 35.0
+		}
+	],
+	"fur": 0.0
+}

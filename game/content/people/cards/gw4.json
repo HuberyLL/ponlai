@@ -1,0 +1,71 @@
+{
+	"sex": "woman",
+	"face": "w04",
+	"seed": 140,
+	"eye": 0.095,
+	"fold": "inner",
+	"browfull": 0.737,
+	"lips": -0.126,
+	"nod": [0.315, -1.781, 7.763],
+	"dark": 0.188,
+	"curl": 0.187,
+	"do": {
+		"kind": "oneplait",
+		"part": -0.646,
+		"ties": [
+			{
+				"at": [0, -0.227, -0.95],
+				"as": "plait",
+				"long": 0.447,
+				"girth": 0.86,
+				"full": 0.814,
+				"size": 1.097
+			}
+		],
+		"wear": [["wisps", [[-1, 3], [1, 3]]]]
+	},
+	"frame": {
+		"tall": 163,
+		"leg": 0,
+		"shoulder": 0.7,
+		"hip": 0.2,
+		"bone": 0.5,
+		"fat": 0.42,
+		"fit": 0.95,
+		"age": 30
+	},
+	"life": {
+		"mel": 0.57,
+		"blood": 0.5,
+		"tan": 0.8,
+		"freckles": 0.2,
+		"moles": 0.3,
+		"scars": 0.5,
+		"rough": 0.6,
+		"oily": 0.65
+	},
+	"mood": 0.86,
+	"wear": {
+		"hips": {
+			"long_": 0.496,
+			"at": 0.423,
+			"dye": "smoke",
+			"pattern": "lozenge",
+			"second": "hemp",
+			"slit": 0.079
+		},
+		"sash": {
+			"high": 0.045,
+			"dye": "madder",
+			"pattern": "stripes",
+			"second": "hemp",
+			"at": 0.523,
+			"tails": [0.342, 0.225]
+		},
+		"chest": {"dye": "smoke", "pattern": "border", "second": "hemp"},
+		"ears": [1, -1],
+		"arms": [{"g0": 0.545, "sg": -1, "kind": "cord2", "r": 0.0034, "turns": 2}]
+	},
+	"ink": [],
+	"fur": 0.0
+}

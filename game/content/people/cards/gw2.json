@@ -1,0 +1,75 @@
+{
+	"sex": "woman",
+	"face": "w07",
+	"seed": 4,
+	"eye": 0.731,
+	"fold": "fan",
+	"browfull": -0.392,
+	"lips": -0.185,
+	"nod": [1.564, -0.102, 1.043],
+	"dark": 0.465,
+	"curl": 0.056,
+	"do": {
+		"kind": "lowknot",
+		"part": -0.962,
+		"ties": [
+			{
+				"at": [-0.22, -0.205, -1],
+				"as": "knot",
+				"size": 1.535,
+				"girth": 0.86,
+				"full": 1.098,
+				"pin": -1
+			}
+		],
+		"wear": []
+	},
+	"frame": {
+		"tall": 166,
+		"leg": 0,
+		"shoulder": 0.1,
+		"hip": 0.8,
+		"bone": 0.2,
+		"fat": 0.72,
+		"fit": 0.4,
+		"age": 33
+	},
+	"life": {
+		"mel": 0.44,
+		"blood": 0.5,
+		"tan": 0.4,
+		"freckles": 0.15,
+		"moles": 0.6,
+		"scars": 0.1,
+		"rough": 0.5,
+		"oily": 0.6
+	},
+	"mood": 0.69,
+	"wear": {
+		"hips": {"long_": 0.61, "at": 0.79, "dye": "moss", "pattern": "stripes", "second": "hemp", "slit": 0.099},
+		"sash": {
+			"high": 0.067,
+			"dye": "ochre",
+			"pattern": "waves",
+			"second": "smoke",
+			"at": 0.89,
+			"tails": [0.211, 0.189]
+		},
+		"chest": {"dye": "hemp", "pattern": "border", "second": "moss"},
+		"neck": {"what": "huang", "drop": 0.104},
+		"ears": [1, -1],
+		"arms": [
+			{"g0": 0.232, "sg": 1, "stone": true},
+			{"g0": 0.215, "sg": -1, "kind": "cord2", "r": 0.0024, "turns": 5}
+		]
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 50.62,
+			"rows": [["line", 0.22], ["gap", 0.16], ["cloud", 2.0], ["gap", 0.16], ["line", 0.22]]
+		}
+	],
+	"fur": 0.0
+}
