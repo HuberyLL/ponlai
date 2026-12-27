@@ -16,8 +16,8 @@ import { type Wear, dusted, shaded, threads, tinted, weathered } from './Wear.ts
 
 /** One skin from edge to edge: lime, concrete, earth, felt. `fine`: metres between two of its points; `back`: how far it lies behind the surface's face; `marks`: how dark the water draws under every cut and every upper edge, 0 to 1. */
 export interface Cover { look: Look; fine: number; back?: number; wear?: Wear; marks?: number; more?: Partial<ThinSheet> }
-/** A skin in pieces: how it is divided, how far a piece stands before the face, how deep its edges are folded or cut, how far those are rounded. `askew`: how far one may stand out of true, metres; `differ`: how much one shines and is toned otherwise than the next, 0 to 1. */
-export interface Panelled extends Parting { look: Look; out?: number; thick: number; fine: number; round?: number; askew?: number; differ?: number; wear?: Wear; marks?: number }
+/** A skin in pieces: how it is divided, how far a piece stands before the face, how deep its edges are folded or cut, how far those are rounded. `askew`: how far one may stand out of true, metres; `differ`: how much one is toned otherwise than the next, 0 to 1; `gleam`: how much one shines otherwise. */
+export interface Panelled extends Parting { look: Look; out?: number; thick: number; fine: number; round?: number; askew?: number; differ?: number; gleam?: number; wear?: Wear; marks?: number }
 /** What closes the edge between the two sides. With no `line` it goes round from the one to the other, standing out by `roll`; else that is its section, closed: the first number goes out from the edge, the second the way the surface looks, 0 in its face. */
 export interface Edge { look: Look; roll?: number; line?: readonly Point[]; round?: number; fine?: number; wear?: Wear }
 export interface RibKit { look: Look; as?: 'oblong' | 'round'; /** or a section of its own, closed: the first number 0 at its outer edge and - 1 at its inner one, the second from - 0.5 to 0.5 */ line?: readonly Point[]; round?: number; fine?: number; wear?: Wear; /** no piece is longer, metres, and the joint between two */ most?: number; joint?: number }
@@ -37,7 +37,7 @@ export interface TrailKit { look: Look; line: readonly Point[]; round?: number; 
 export type Said<T> = Readonly<Record<string, T | null>>;
 /** A skin of single pieces laid by hand in courses, that no cut goes through: stones with mortar behind their joints, or shingles and slates, each course over the last and only so much of it seen, `shown`, metres. */
 export type Pieced = { as: 'stones'; stone: Block; bed: Block; joint: number; /** how far the mortar lies behind the faces */ back: number; long?: readonly number[] } | { as: 'shingles'; one: CoatedTimber; shown: number; joint: number };
-export interface SurfaceKit { face?: Cover; panels?: Panelled; pieces?: Pieced; inside?: Cover; lining?: Panelled; rim?: Edge | null; cut?: Edge | null; ribs?: Said<RibKit>; nets?: Said<NetKit>; trails?: Said<TrailKit> }
+export interface SurfaceKit { face?: Cover; /** or two layers of them: what shows of the lower in the joints of the upper is a border round each piece */ panels?: Panelled | readonly Panelled[]; pieces?: Pieced; inside?: Cover; lining?: Panelled; rim?: Edge | null; cut?: Edge | null; ribs?: Said<RibKit>; nets?: Said<NetKit>; trails?: Said<TrailKit> }
 
 type Mesh = Parameters<typeof growSheet>[ 0 ];
 const picked = <T>( of: Said<T> | undefined, name = 'other' ): T | null | undefined => of && ( of[ name ] === undefined ? of.other : of[ name ] );
@@ -77,36 +77,46 @@ function levelOf( f: Surface ): ( p: Readonly<Vec> ) => number {
 	return ( p ) => ( p[ 0 ] * along[ 0 ] + p[ 2 ] * along[ 2 ] ) / l;
 
 }
-/** From where water draws a line down it: under what lies open, and under an edge that is over it. */
-function runsUnder( f: Surface, level: ( p: Readonly<Vec> ) => number, sides: 1 | - 1 ): Run[] {
+/** From where water draws a line down it: under the two ends of what lies open, where all that ran along its edge comes together, and here and there under an edge that is over it. No line is finer than the skin can show: a thin one is a broader, fainter one there. */
+function runsUnder( f: Surface, level: ( p: Readonly<Vec> ) => number, sides: 1 | - 1, fine: number ): Run[] {
 
-	const out: Run[] = [], own = ( k: number ) => ( ( k * 0.6180339887 ) % 1 + 1 ) % 1, add = ( p: Vec, k: number ) => out.push( { at: [ level( p ), p[ 1 ] ], long: 0.5 + 1.6 * own( k ) ** 2, wide: 0.02 + 0.07 * own( 3 * k + 1 ), much: 0.35 + 0.65 * own( 7 * k + 2 ) } );
+	const out: Run[] = [], own = ( k: number ) => ( ( k * 0.6180339887 ) % 1 + 1 ) % 1, add = ( p: Vec, k: number, much: number, long = 1 ) => { const wide = 0.004 + 0.012 * own( 3 * k + 1 ) ** 2, seen = Math.max( wide, 0.8 * fine ); out.push( { at: [ level( p ), p[ 1 ] ], long: long * ( 0.35 + 1.3 * own( k ) ** 2 ), wide: seen, much: much * ( 0.4 + 0.6 * own( 7 * k + 2 ) ) * wide / seen } ); };
 	( f.of.cuts ?? [] ).forEach( ( { line, sharp }, c ) => {
 
-		const track = trackOn( f, line, { closed: true, sharp } ), n = Math.max( 6, Math.round( track.long / 0.5 ) ), all = Array.from( { length: n }, ( _, k ) => track.at( ( k + own( k + 31 * c ) ) / n ).at ), m = middle( all );
-		all.forEach( ( p, k ) => { const d = minus( p, m ); if ( d[ 1 ] < - 0.45 * Math.hypot( ...d ) ) add( p, k + 57 * c ); } );
+		const track = trackOn( f, line, { closed: true, sharp } ), n = Math.max( 24, Math.round( track.long / 0.05 ) ), all = Array.from( { length: n }, ( _, k ) => track.at( ( k + own( k + 31 * c ) ) / n ).at ), m = middle( all ), far = Math.max( ...all.map( ( p ) => Math.abs( level( p ) - level( m ) ) ) );
+		all.forEach( ( p, k ) => { const end = smoothstep( 0.8, 0.97, Math.abs( level( p ) - level( m ) ) / far ), low = p[ 1 ] < m[ 1 ] ? 1 : 0; if ( low && ( end > 0.05 || own( 5 * k + c ) < 0.05 ) ) add( p, k + 57 * c, Math.max( 0.3, end ), 1 + end ); } );
 
 	} );
 	for ( const rim of f.of.rims ?? [] ) if ( rim === 'last' || rim === 'first' ) {
 
-		const v = rim === 'last' ? 1 : 0, track = trackOn( f, [ [ 0, v ], [ 0.5, v ], [ 1, v ] ] ), n = Math.min( 400, Math.round( track.long / 0.6 ) );
-		for ( let k = 0; k < n; k ++ ) { const { at, on } = track.at( ( k + own( k ) ) / n ), below = f.at( on[ 0 ], v ? 0.97 : 0.03 ), look = f.look( ...on ); if ( below[ 1 ] < at[ 1 ] - 0.01 && sides * look[ 1 ] < 0.92 ) add( at, k + 211 ); }
+		const v = rim === 'last' ? 1 : 0, track = trackOn( f, [ [ 0, v ], [ 0.5, v ], [ 1, v ] ] ), n = Math.min( 400, Math.round( track.long / 0.7 ) );
+		for ( let k = 0; k < n; k ++ ) { const { at, on } = track.at( ( k + own( k ) ) / n ), below = f.at( on[ 0 ], v ? 0.97 : 0.03 ), look = f.look( ...on ); if ( below[ 1 ] < at[ 1 ] - 0.01 && sides * look[ 1 ] < 0.92 ) add( at, k + 211, 0.6 ); }
 
 	}
 	return out;
 
 }
+/** How high the ground lies along the foot of a surface that stands on it, or nothing where it does not. */
+function footOf( f: Surface ): number | null {
 
-/** What the weather leaves on a place of a large skin, told in the building's own metres. */
-function aged( p: Parameters<Parameters<typeof touched>[ 2 ]>[ 0 ], o: Readonly<Vec>, level: ( p: Readonly<Vec> ) => number, { dust = 0, rain = 0, worn = 0 }: Wear, runs: readonly Run[], marks: number, own: number ): void {
+	const all = Array.from( { length: 9 }, ( _, k ) => f.at( k / 8, 0 )[ 1 ] ), low = Math.min( ...all );
+	return Math.max( ...all ) - low < 0.4 && f.at( 0.5, 0.2 )[ 1 ] > low && ! f.of.rims?.includes( 'first' ) ? low : null;
+
+}
+
+/** What the weather leaves on a place of a large skin, told in the building's own metres. Threads of dirt are drawn only where the skin's points lie close enough for them: over larger ones they would be broad stripes. */
+function aged( p: Parameters<Parameters<typeof touched>[ 2 ]>[ 0 ], o: Readonly<Vec>, level: ( p: Readonly<Vec> ) => number, { dust = 0, rain = 0, worn = 0 }: Wear, runs: readonly Run[], marks: number, own: number, fine: number, foot: number | null ): void {
 
 	const x = level( [ p.x + o[ 0 ], p.y + o[ 1 ], p.z + o[ 2 ] ] ), y = p.y + o[ 1 ], steep = smoothstep( 0.97, 0.5, Math.abs( p.ny ) );
-	if ( worn ) shaded( p, 1 + 0.16 * worn * ( noise3( p.x / 1.7 + own, p.y / 1.7, p.z / 1.7 ) + 0.5 * noise3( p.x / 0.5, p.y / 0.5 + own, p.z / 0.5 ) ) );
-	if ( rain ) { const k = rain * steep * ( 0.38 * threads( x, y, own, 0.05 ) + 0.3 * smoothstep( 0, 0.9, noise3( x / 0.45 + own, y / 4, 3.1 ) ) ); tinted( p, [ 0.2, 0.185, 0.155 ], k, Math.min( 0.95, p.rough + 0.2 ) ); }
-	if ( marks && runs.length ) tinted( p, [ 0.16, 0.145, 0.115 ], 0.8 * marks * runsAt( runs, x, y, own % 60 ), 0.9 );
+	if ( worn ) shaded( p, 1 + 0.07 * worn * ( noise3( p.x / 1.7 + own, p.y / 1.7, p.z / 1.7 ) + 0.5 * noise3( p.x / 0.5, p.y / 0.5 + own, p.z / 0.5 ) ) );
+	if ( rain ) tinted( p, SOOT, 0.16 * rain * steep * threads( x, y, own, 0.02 ) * smoothstep( 0.05, 0.015, fine ), Math.min( 0.95, p.rough + 0.1 ) );
+	if ( marks && runs.length ) tinted( p, SOOT, 0.6 * marks * runsAt( runs, x, y, own % 60 ), 0.85 );
+	// ( what splashes up from the ground: its edge is ragged, and a hand higher in one place than in the next )
+	if ( marks && foot !== null ) tinted( p, [ 0.27, 0.245, 0.2 ], 0.32 * marks * Math.exp( - Math.max( 0, y - foot ) / ( 0.16 + 0.1 * noise3( x / 0.7, own, 2.7 ) ) ) * ( 0.8 + 0.4 * noise3( x / 0.12, y / 0.1, own ) ), 0.9 );
 	if ( dust ) dusted( p, dust, own );
 
 }
+const SOOT = [ 0.2, 0.185, 0.155 ] as const;
 
 /** Evenly spaced rows over a way of `long` metres, but one on every fold and one close by on either side of it, so that a fold stays sharp however far apart they are: how many there are, a whole number of times `by`, and at which share of the way so many of them are gone. */
 function rowsOver( long: number, fine: number, folds: readonly number[], by: number ): { count: number; at: ( row: number ) => number } {
@@ -125,7 +135,7 @@ function rowsOver( long: number, fine: number, folds: readonly number[], by: num
 /** One of its two sides in one skin. */
 function covered( s: Structure, c: Curved, name: string, { look, fine: usual, back = 0, wear, marks = 0, more }: Cover, inside: boolean ): void {
 
-	const { surface: f, print } = answering( c ), coarse = coarseOf( s ), fine = Math.min( usual * coarse, f.long / 8, f.wide / 4 ), cells = f.long * f.wide / fine / fine, ku = Math.max( 1, Math.ceil( cells / 250000 * ( f.long > f.wide ? 1 : 0.5 ) ) ), kv = Math.max( 1, Math.ceil( cells / 250000 / ku ) ), o = middle( [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( u ) => [ 0, 0.5, 1 ].map( ( v ) => f.at( u, v ) ) ) ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1 ) : [], open = c.cuts?.length ? f.open : null, us = rowsOver( f.long, fine, f.folds.along, ku ), vs = rowsOver( f.wide, fine, f.folds.across, kv ), n = thin( look, f.wide / vs.count, { along: f.long / us.count, ...more } );
+	const { surface: f, print } = answering( c ), coarse = coarseOf( s ), fine = Math.min( usual * coarse, f.long / 8, f.wide / 4 ), cells = f.long * f.wide / fine / fine, ku = Math.max( 1, Math.ceil( cells / 250000 * ( f.long > f.wide ? 1 : 0.5 ) ) ), kv = Math.max( 1, Math.ceil( cells / 250000 / ku ) ), o = middle( [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( u ) => [ 0, 0.5, 1 ].map( ( v ) => f.at( u, v ) ) ) ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1, usual * coarse ) : [], foot = marks ? footOf( f ) : null, open = c.cuts?.length ? f.open : null, us = rowsOver( f.long, fine, f.folds.along, ku ), vs = rowsOver( f.wide, fine, f.folds.across, kv ), n = thin( look, f.wide / vs.count, { along: f.long / us.count, ...more } );
 	for ( let i = 0; i < ku; i ++ ) for ( let j = 0; j < kv; j ++ ) {
 
 		// ( the under side is walked the other way, so that it looks down )
@@ -133,7 +143,7 @@ function covered( s: Structure, c: Curved, name: string, { look, fine: usual, ba
 		s.place( s.kind( name, [ print, keyOf( look ), i, j, ku, kv, fine, + inside, back, marks, keyOf( wear ?? {} ) ], 1, ( mesh, _own ) => {
 
 			if ( open ) growTrimmed( mesh, n, [ long, wide ], at, print, ( x, z ) => open( ...on( x, z ) ) ); else growSheet( mesh, n, [ long, wide ], at, print );
-			if ( wear || runs.length ) touched( mesh, look.surface, ( p ) => aged( p, o, level, wear ?? {}, runs, marks, print % 97 ) );
+			if ( wear || marks ) touched( mesh, look.surface, ( p ) => aged( p, o, level, wear ?? {}, runs, marks, print % 97, fine, foot ) );
 
 		}, { n, print, wear, grows: 'face' } ), o, X, Y );
 
@@ -144,7 +154,7 @@ function covered( s: Structure, c: Curved, name: string, { look, fine: usual, ba
 /** One of its two sides in pieces. */
 function panelled( s: Structure, c: Curved, name: string, kit: Panelled, inside: boolean ): void {
 
-	const { look, out = 0, thick, fine: usual, round = 0, askew = 0.0015, differ = 0.5, wear, marks = 0 } = kit, { surface: f, print } = answering( c ), coarse = coarseOf( s ), all = parts( f, kit ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1 ) : [], open = c.cuts?.length ? f.open : null;
+	const { look, out = 0, thick, fine: usual, round = 0, askew = 0.0015, differ = 0.5, gleam = differ, wear, marks = 0 } = kit, { surface: f, print } = answering( c ), coarse = coarseOf( s ), all = parts( f, kit ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1, usual * coarse ) : [], foot = marks ? footOf( f ) : null, open = c.cuts?.length ? f.open : null;
 	const steps = ( l: number ) => Math.max( 3, Math.round( l / ( usual * coarse ) ) ), bevel = round > 0 && coarse < 3 ? round : 0;
 	grouped( all, ( q ) => ( steps( q.long ) + 2 ) * ( steps( q.tall ) + 2 ) ).forEach( ( group, g ) => {
 
@@ -162,18 +172,18 @@ function panelled( s: Structure, c: Curved, name: string, kit: Panelled, inside:
 
 			};
 			if ( open && ! [ 0, 0.5, 1 ].every( ( a ) => [ 0, 0.5, 1 ].every( ( b ) => open( ...q.to( a, b ) ) < - Math.max( q.long, q.tall ) / 2 ) ) ) growTrimmed( mesh, n, size, laid, lot, ( x, z ) => { const [ a, b ] = on( inside ? - x : x, z ); return open( ...q.to( a, b ) ); } ); else growSheet( mesh, n, size, laid, lot );
-			const m = minus( place( q.to( 0.5, 0.5 ) ), o ), w = f.look( ...q.to( 0.5, 0.5 ) ), h = Math.abs( w[ 1 ] ) > 0.96 ? unit( f.ways( ...q.to( 0.5, 0.5 ) ).along ) : unit( [ w[ 2 ], 0, - w[ 0 ] ] ), up = cross( w, h ), tone = 1 + 0.05 * differ * ( luck( 4 ) - 0.5 ), rough = 0.16 * differ * ( luck( 5 ) - 0.5 ), warm = 0.02 * differ * ( luck( 6 ) - 0.5 );
+			const m = minus( place( q.to( 0.5, 0.5 ) ), o ), w = f.look( ...q.to( 0.5, 0.5 ) ), h = Math.abs( w[ 1 ] ) > 0.96 ? unit( f.ways( ...q.to( 0.5, 0.5 ) ).along ) : unit( [ w[ 2 ], 0, - w[ 0 ] ] ), up = cross( w, h ), tone = 1 + 0.05 * differ * ( luck( 4 ) - 0.5 ), rough = 0.16 * gleam * ( luck( 5 ) - 0.5 ), warm = 0.02 * differ * ( luck( 6 ) - 0.5 );
 			touched( mesh, look.surface, ( p ) => {
 
 				p.r *= tone * ( 1 + warm );
 				p.g *= tone;
 				p.b *= tone * ( 1 - warm );
 				p.rough += rough;
-				if ( ! wear && ! runs.length ) return;
+				if ( ! wear && ! marks ) return;
 				const { x, y, z } = p, d: Vec = [ x - m[ 0 ], y - m[ 1 ], z - m[ 2 ] ];
-				// ( told along the piece and up it: every joint begins the threads anew )
-				if ( wear?.rain ) { const a = dot( d, h ), b = dot( d, up ), k = wear.rain * smoothstep( 0.97, 0.5, Math.abs( p.ny ) ) * ( 0.42 * threads( a, b, lot % 97, 0.03 ) + 0.35 * smoothstep( 0.1, 0.95, noise3( a / 0.22 + lot % 53, b / 2.4, 3.1 ) ) * smoothstep( - 0.5 * q.tall, 0.5 * q.tall, b ) ); tinted( p, [ 0.2, 0.185, 0.155 ], k, Math.min( 0.95, p.rough + 0.2 ) ); }
-				aged( p, o, level, { dust: wear?.dust, worn: wear?.worn }, runs, marks, lot % 97 );
+				// ( told along the piece and up it: from the joint over it a little dirt runs down a hand or two, and every piece begins anew )
+				if ( wear?.rain ) { const a = dot( d, h ), b = q.tall / 2 - dot( d, up ), k = wear.rain * smoothstep( 0.97, 0.5, Math.abs( p.ny ) ) * Math.exp( - Math.max( 0, b ) / ( 0.1 + 0.25 * q.tall * ( 0.5 + 0.5 * noise3( a / 0.09, lot % 53, 3.1 ) ) ) ) * ( 0.06 + 0.3 * smoothstep( 0.1, 0.8, noise3( a / 0.025 + lot % 53, b / 1.4, 3.1 ) ) * smoothstep( 0.05, 0.015, usual * coarse ) ); tinted( p, SOOT, k, Math.min( 0.95, p.rough + 0.1 ) ); }
+				aged( p, o, level, { dust: wear?.dust, worn: wear?.worn }, runs, marks, lot % 97, usual * coarse, foot );
 
 			}, first );
 
@@ -260,7 +270,7 @@ export function surfaced( s: Structure, c: Curved, kit: SurfaceKit ): void {
 	if ( ! c.bare ) {
 
 		if ( kit.face ) covered( s, c, `${ name } face`, kit.face, false );
-		if ( kit.panels ) panelled( s, c, `${ name } panels`, kit.panels, false );
+		if ( kit.panels ) ( [ kit.panels ].flat() as readonly Panelled[] ).forEach( ( k, i ) => panelled( s, c, `${ name } panels${ i ? ` ${ i + 1 }` : '' }`, k, false ) );
 		if ( kit.pieces ) pieced( s, f, name, kit.pieces );
 		if ( kit.inside ) covered( s, c, `${ name } inside`, kit.inside, true );
 		if ( kit.lining ) panelled( s, c, `${ name } lining`, kit.lining, true );

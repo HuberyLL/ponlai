@@ -25,8 +25,8 @@ const shelter = ( { wide = 5, high = 3.1, deep = 3.6, thick = 0.16 } = {} ): Cur
 /** One and the same surface: plates, lime, stones, shingles, and only a net with cushions. */
 const SKINS: readonly SurfaceKit[] = [
 	{ panels: { look: WHITE_METAL, long: 0.95, tall: 0.48, joint: 0.012, thick: 0.03, fine: 0.03, round: 0.006, shift: 0.5, apart: true, wear: { rain: 0.35, dust: 0.25 }, marks: 0.6 }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: WHITE_METAL, roll: 0.05, fine: 0.02 } },
-	{ face: { look: PAINTED, fine: 0.02, wear: { rain: 0.55, dust: 0.35, worn: 0.6 }, marks: 1, more: TROWELLED }, inside: { look: PAINTED, fine: 0.025, more: TROWELLED }, rim: { look: PAINTED, roll: 0.09, fine: 0.02 } },
-	{ pieces: { as: 'stones', stone: { ...EUROPE_STONES.ashlar, size: [ 0.38, 0.19, 0.075 ] }, bed: EUROPE_STONES.bed, joint: 0.009, back: 0.006, long: [ 0.7, 0.85, 1, 1.15, 1.35 ] }, inside: { look: POURED, fine: 0.03 }, rim: { look: POURED, roll: 0.01, fine: 0.02 } },
+	{ face: { look: PAINTED, fine: 0.02, wear: { rain: 0.4, dust: 0.2, worn: 0.6 }, marks: 1, more: TROWELLED }, inside: { look: PAINTED, fine: 0.025, more: TROWELLED }, rim: { look: PAINTED, roll: 0.09, fine: 0.02 } },
+	{ pieces: { as: 'stones', stone: { ...EUROPE_STONES.ashlar, size: [ 0.38, 0.19, 0.075 ], fine: 0.004 }, bed: EUROPE_STONES.bed, joint: 0.009, back: 0.006, long: [ 0.7, 0.85, 1, 1.15, 1.35 ] }, inside: { look: POURED, fine: 0.03 }, rim: { look: POURED, roll: 0.01, fine: 0.02 } },
 	{ pieces: { as: 'shingles', one: COMMON.shingle, shown: 0.15, joint: 0.004 }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: DARK_METAL, roll: 0.02, fine: 0.02 } },
 	{ nets: { net: { bar: { look: WHITE_METAL, high: 0.09, wide: 0.05 }, cell: { as: 'cushion', look: FOIL, full: [ 0.2, 0.12 ], at: - 0.02, gap: 0.03, fine: 0.03 } } }, rim: null, trails: { hem: { look: WHITE_METAL, line: [ [ - 0.05, - 0.06 ], [ 0.05, - 0.06 ], [ 0.05, 0.05 ], [ - 0.05, 0.05 ] ], round: 0.012, fine: 0.03 } } },
 ];
@@ -41,7 +41,7 @@ const parts = (): Skeleton => bones( {
 } );
 const PARTS = {
 	...FLOWING_LISTS.house, nets: { cells: { bar: { look: GREY_METAL, high: 0.05, wide: 0.05, as: 'round' as const }, cell: { as: 'cushion' as const, glass: { surface: 'clearFoil', thick: 0.0004, dust: 0.5, fine: 0.03 }, full: [ 0.2, 0.12 ] as const, at: 0.02, gap: 0.03, fine: 0.03 } } }, surfaces: {
-		wall: { face: { look: PAINTED, fine: 0.018, wear: { rain: 0.55, dust: 0.35, worn: 0.6 }, marks: 1, more: TROWELLED }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: PAINTED, roll: 0.13, fine: 0.015 }, cut: { look: PAINTED, roll: 0.06, fine: 0.012 }, nets: { other: { bar: { look: DARK_METAL, high: 0.07, wide: 0.03 }, cell: { as: 'pane', glass: { surface: 'coated', thick: 0.012, dust: 0.3, fine: 0.05 }, at: - 0.02, gap: 0.008 } } }, trails: { strip: { look: stripOf( [ 1, 0.83, 0.62 ] ), line: [ [ - 0.014, - 0.01 ], [ 0.014, - 0.01 ], [ 0.014, 0.004 ], [ - 0.014, 0.004 ] ], fine: 0.03 } } },
+		wall: { face: { look: PAINTED, fine: 0.018, wear: { rain: 0.4, dust: 0.2, worn: 0.6 }, marks: 1, more: TROWELLED }, inside: { look: PAINTED, fine: 0.04 }, rim: { look: PAINTED, roll: 0.13, fine: 0.015 }, cut: { look: PAINTED, roll: 0.06, fine: 0.012 }, nets: { other: { bar: { look: DARK_METAL, high: 0.07, wide: 0.03 }, cell: { as: 'pane', glass: { surface: 'coated', thick: 0.012, dust: 0.3, fine: 0.05 }, at: - 0.02, gap: 0.008 } } }, trails: { strip: { look: stripOf( [ 1, 0.83, 0.62 ] ), line: [ [ - 0.014, - 0.01 ], [ 0.014, - 0.01 ], [ 0.014, 0.004 ], [ - 0.014, 0.004 ] ], fine: 0.03 } } },
 		trunk: { nets: { other: { bar: { look: WHITE_METAL, high: 0.1, wide: 0.035, bent: true }, cell: { as: 'pane', glass: { surface: 'clear', thick: 0.012, dust: 0.3, fine: 0.05, tilt: 0.004 }, at: - 0.02, gap: 0.012 } } } },
 	} as const,
 };

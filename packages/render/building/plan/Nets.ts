@@ -15,10 +15,12 @@ export interface Lattice { knots: Array<{ at: Vec; look: Vec; on?: Point }>; bar
 /** Puts bars round cells: each once. */
 export const barsOf = ( cells: readonly ( readonly number[] )[] ): Array<readonly [ number, number ]> => { const seen = new Map<string, readonly [ number, number ]>(); for ( const c of cells ) c.forEach( ( a, i ) => { const b = c[ ( i + 1 ) % c.length ]; if ( a !== b ) seen.set( a < b ? `${ a } ${ b }` : `${ b } ${ a }`, a < b ? [ a, b ] : [ b, a ] ); } ); return [ ...seen.values() ]; };
 
+const turnsLeft = ( line: readonly Point[] ) => line.reduce( ( t, p, k ) => { const q = line[ ( k + 1 ) % line.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ) > 0;
 /** A net over a surface. The knots stand evenly in shares, so its lines run as the surface does; cells whose middle lies in a cut are left out. `fills`: the cuts alone have it, up to their edges. */
 export function latticeOn( s: Surface, { as, long, tall, within = [ 0, 1, 0, 1 ], lean = 0 }: Netting, fills = false ): Lattice {
 
-	if ( as === 'whole' ) { const knots: Lattice[ 'knots' ] = [], cells = s.rounds.map( ( line ) => line.map( ( on ) => knots.push( { at: s.at( ...on ), look: s.look( ...on ), on } ) - 1 ) ); return { knots, bars: barsOf( cells ), cells }; }
+	// ( a cut may be drawn either way round, a cell goes round as the others do )
+	if ( as === 'whole' ) { const knots: Lattice[ 'knots' ] = [], cells = s.rounds.map( ( line ) => ( turnsLeft( line ) ? line : [ ...line ].reverse() ).map( ( on ) => knots.push( { at: s.at( ...on ), look: s.look( ...on ), on } ) - 1 ) ); return { knots, bars: barsOf( cells ), cells }; }
 	const [ u0, u1, v0, v1 ] = within, closed = s.round && u0 === 0 && u1 === 1, broad = Math.max( ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( k ) => paced( ( t ) => s.at( u0 + ( u1 - u0 ) * t, v0 + ( v1 - v0 ) * k ) ).all ) ), ups = [ 0.1, 0.35, 0.65, 0.9 ].map( ( t ) => paced( ( k ) => s.at( u0 + ( u1 - u0 ) * t, v0 + ( v1 - v0 ) * k ) ) ), up = ups.reduce( ( a, b ) => b.all > a.all ? b : a ), nu = Math.max( closed ? 3 : 1, Math.round( broad / long ) ), nv = Math.max( 1, Math.round( up.all / tall ) );
 	const knots: Lattice[ 'knots' ] = [], known = new Map<string, number>(), cells: number[][] = [];
 	/** a knot so many cells along and so many up, halves too */

@@ -26,18 +26,18 @@ export function crown( { ribs = 16, high = 40, across = 70, waist = 27, narrow =
 
 }
 
-/** A hall over a station: ribs of steel rise from an oval in the ground, lean in to two arches beside a slit of sky, and go on out over both sides as wings. */
-export function wings( { long = 107, wide = 35, spine = 29, tips = 49, count = 57 } = {} ): Skeleton {
+/** A hall over a station: ribs of steel rise from an oval in the ground, lean in to two arches beside a slit of sky, and go on beyond them as two wings that lie out over both sides, longest in the middle. */
+export function wings( { long = 107, wide = 35, spine = 29, tips = 37, span = 27, count = 57 } = {} ): Skeleton {
 
 	const L = long / 2, W = wide / 2, n = 13, at = ( k: number ) => - 1 + 2 * k / ( n - 1 ), oval1 = ( s: number ) => Math.sqrt( Math.max( 0, 1 - s * s ) );
-	// ( from one end of the hall to the other, and from the ground up; the arch is a crease where the ribs turn outward )
-	const line = ( f: ( s: number, o: number ) => Vec ) => Array.from( { length: n }, ( _, k ) => f( at( k ), oval1( at( k ) * 0.985 ) ) );
-	const arch = line( ( s, o ) => [ L * 0.97 * s, 7.5 + ( spine - 7.5 ) * o ** 1.1, 0.7 + 1.7 * o ] ), half: Curved = {
+	// ( from one end of the hall to the other, and from the ground up; the arch is a crease, where the ribs turn outward and go on as a wing: far out in the middle, short at the ends )
+	const line = ( f: ( s: number, o: number ) => Vec ) => Array.from( { length: n }, ( _, k ) => f( at( k ), oval1( at( k ) * 0.985 ) ) ), up = ( s: number, o: number ) => 7.5 + ( spine - 7.5 ) * o ** 1.1;
+	const arch = line( ( s, o ) => [ L * 0.97 * s, up( s, o ), 0.7 + 1.9 * o ] ), wing = ( t: number, rise: number ) => line( ( s, o ) => { const l = 5 + ( span - 5 ) * o ** 1.5; return [ L * ( 0.97 + 0.12 * t ) * s, up( s, o ) + ( tips - spine ) * rise * ( 0.35 + 0.65 * o ), 0.7 + 1.9 * o + l * t ]; } ), half: Curved = {
 		of: 'hall', thick: 0.2, bare: true, lines: [
 			line( ( s, o ) => [ L * s, - 0.1, 0.6 + W * o ] ), line( ( s, o ) => [ L * 1.005 * s, 3.4 + 4.6 * o, 0.7 + ( W + 0.7 ) * o ] ), line( ( s, o ) => [ L * s, 5.6 + 11.5 * o, 0.7 + ( W - 3 ) * o ] ), line( ( s, o ) => [ L * 0.985 * s, 6.8 + 18 * o, 0.7 + ( W - 9 ) * o ] ), arch, arch,
-			line( ( s, o ) => [ L * 1.0 * s, 8.6 + ( spine + 4.4 - 8.6 ) * o, 1.6 + 7.4 * o ] ), line( ( s, o ) => [ L * 1.05 * s, 9.6 + ( spine + 11 - 9.6 ) * o, 2.2 + 17 * o ] ), line( ( s, o ) => [ L * 1.12 * s, 10.4 + ( tips - 10.4 ) * o, 2.6 + 28.5 * o ] ),
+			wing( 0.25, 0.42 ), wing( 0.6, 0.78 ), wing( 1, 1 ),
 		],
-		ribs: [ { of: 'rib', way: 'across', count, deep: [ 0.9, 0.95, 1, 1.05, 1.15, 1.2, 1, 0.7, 0.28 ], wide: [ 0.34, 0.3, 0.3, 0.26, 0.2 ], out: [ 0.45 ] } ], nets: [ { of: 'glass', net: { as: 'squares', long: 1.9, tall: 2.6, within: [ 0.02, 0.98, 0.12, 0.485 ] }, out: - 0.3 } ],
+		ribs: [ { of: 'rib', way: 'across', count, deep: [ 0.9, 0.95, 1, 1.05, 1.2, 1.3, 1, 0.65, 0.22 ], wide: [ 0.34, 0.3, 0.3, 0.26, 0.2 ], out: [ 0.45 ] } ], nets: [ { of: 'glass', net: { as: 'squares', long: 1.9, tall: 2.6, within: [ 0.02, 0.98, 0.12, 0.485 ] }, out: - 0.3 } ],
 		trails: [ { of: 'arch', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 0.5 ] ) }, { of: 'base', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 0.05 ] ) } ],
 	};
 	// ( between the two arches lies the sky: a long lens of glass )
@@ -55,11 +55,11 @@ export function eye( { long = 110, wide = 55.5, high = 26, ball = 34, open = 1 }
 	const line = ( half: number, f: ( x: number ) => Vec ) => Array.from( { length: n }, ( _, k ) => f( half * Math.sin( ( k / ( n - 1 ) - 0.5 ) * Math.PI ) ) ), across = ( t: number, bulge: number, x: number ): Vec => { const a = arch( x ), h = hem( x ), k = 4 * t * ( 1 - t ) * bulge * ( a[ 1 ] - foot ) / 15; return [ x, h[ 1 ] + ( a[ 1 ] - h[ 1 ] ) * t, h[ 2 ] + ( a[ 2 ] - h[ 2 ] ) * t + k ]; };
 	const shell: Curved = { of: 'shell', thick: [ 0.35, 0.7, 0.9, 0.7, 0.35 ], rims: [ 'first', 'last', 'left', 'right' ], lines: [ [ 0, 1 ], [ 0.62, 0.55 ], [ 1, 0 ], [ 0.62, - 0.55 ], [ 0, - 1 ] ].map( ( [ t, q ] ) => line( 0.985 * L, ( x ) => { const e = eaves( x ), top = foot + arc( x, L, high - foot ); return [ x, Math.max( 0.2, e[ 1 ] + ( top - e[ 1 ] ) * t ), q * e[ 2 ] ]; } ) ) };
 	const glass = ( of: string, more: Partial<Curved> ): Curved => ( { of, thick: 0.1, bare: true, lines: [], ...more } ), front: Curved[] = [
-		glass( 'high glass', { lines: [ line( 0.75 * L, arch ), line( 0.75 * L, ( x ) => { const a = arch( x ), e = eaves( x ); return [ x, ( a[ 1 ] + e[ 1 ] ) / 2, ( a[ 2 ] + e[ 2 ] ) / 2 + 0.5 ]; } ), line( 0.75 * L, eaves ) ], nets: [ { of: 'high glass', net: { as: 'squares', long: 3.1, tall: 3.3 } } ] } ),
+		glass( 'high glass', { lines: [ line( 0.64 * L, arch ), line( 0.64 * L, ( x ) => { const a = arch( x ), e = eaves( x ); return [ x, ( a[ 1 ] + e[ 1 ] ) / 2, ( a[ 2 ] + e[ 2 ] ) / 2 + 0.5 ]; } ), line( 0.64 * L, eaves ) ], nets: [ { of: 'high glass', net: { as: 'squares', long: 3.1, tall: 3.3 } } ] } ),
 		glass( 'lid', { lines: [ 0, 0.33, 0.67, 1 ].map( ( t ) => line( 0.82 * L, ( x ) => across( t, 2.6, x ) ) ), nets: [ { of: 'lid', net: { as: 'squares', long: 1.5, tall: 1.6 } } ], ribs: [ { of: 'strut', way: 'across', apart: 1.5, row: [ 0.01, 0.99 ], deep: [ 0.3, 0.55, 0.3 ], wide: [ 0.09 ], out: [ 0.25, 0.5, 0.25 ] } ], trails: [ { of: 'arch', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 1 ] ) }, { of: 'hem', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 0 ] ) } ] } ),
 	];
 	// ( a leg from the foot of the arches up to the edge of the shell, and glass between it and the point of the eye )
-	const legs = ( side: 1 | - 1 ): Curved[] => { const path = [ [ 0.84 * L, 0, 2.6, 2.6, 1.5 ], [ 0.8 * L, 3, 4.8, 1.5, 0.9 ], [ 0.755 * L, 7, eaves( 0.755 * L )[ 2 ] - 0.8, 1, 0.7 ], [ 0.72 * L, eaves( 0.72 * L )[ 1 ] + 0.3, eaves( 0.72 * L )[ 2 ] - 0.3, 1.5, 0.6 ] ], ring = ( [ x, y, z, w, d ]: number[] ) => cornered( [ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ p, q ] ): Vec => [ side * x + p * w, y, z + q * d ] ) ), ends = side > 0 ? [ 0.76, 0.86, 0.95 ] : [ - 0.95, - 0.86, - 0.76 ]; return [ { of: 'leg', round: true, thick: 0.3, lines: path.map( ring ) }, glass( 'high glass', { lines: [ ends.map( ( e ): Vec => [ e * L, foot, eaves( e * L )[ 2 ] - 0.4 ] ), ends.map( ( e ): Vec => [ e * L, eaves( e * L )[ 1 ], eaves( e * L )[ 2 ] - 0.4 ] ) ], nets: [ { of: 'high glass', net: { as: 'squares', long: 2, tall: 2 } } ] } ) ]; };
+	const legs = ( side: 1 | - 1 ): Curved[] => { const top = eaves( 0.62 * L )[ 1 ], to = eaves( 0.62 * L )[ 2 ] - 0.4, path = [ [ 0, 1.7 ], [ 0.16, 1 ], [ 0.55, 0.8 ], [ 0.86, 0.95 ], [ 1, 1.7 ] ].map( ( [ t, w ] ) => [ ( 0.83 - 0.21 * t ) * L, ( top + 0.3 ) * t, 3.2 + ( to - 3.2 ) * t, w, 0.65 ] ), ring = ( [ x, y, z, w, d ]: number[] ) => cornered( [ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ p, q ] ): Vec => [ side * x + p * w, y, z + q * d ] ) ), ends = side > 0 ? [ 0.67, 0.81, 0.95 ] : [ - 0.95, - 0.81, - 0.67 ]; return [ { of: 'leg', round: true, thick: 0.3, lines: path.map( ring ) }, glass( 'high glass', { lines: [ ends.map( ( e ): Vec => [ e * L, foot, eaves( e * L )[ 2 ] - 0.4 ] ), ends.map( ( e ): Vec => [ e * L, eaves( e * L )[ 1 ], eaves( e * L )[ 2 ] - 0.4 ] ) ], nets: [ { of: 'high glass', net: { as: 'squares', long: 2, tall: 2 } } ] } ) ]; };
 	const half = [ ...front, ...legs( 1 ), ...legs( - 1 ) ], shore = ( k: number ): Point[] => Array.from( { length: 48 }, ( _, i ): Point => { const a = i / 48 * 2 * Math.PI, c = Math.cos( a ); return [ ( L + 1 ) * k * Math.sin( a ), ( wide / 2 + 1.2 ) * k * Math.sign( c ) * Math.abs( c ) ** 1.15 ]; } );
 	return bones( {
 		surfaces: [
