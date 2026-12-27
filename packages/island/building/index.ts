@@ -58,6 +58,8 @@ import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import { OTHERS_WORKS, OTHERS_WORK_SAMPLES } from './others/Works.ts';
+import { EUROPE1500_SCENE_SAMPLES } from './europe1500/Scenes.ts';
+import { EUROPE1500_WHOLE_SAMPLES, EUROPE1500_WORKS } from './europe1500/Wholes.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -207,6 +209,7 @@ export const TABLES = apart( {
 	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
+	europe1500Wholes: { numbers: EUROPE1500_WORKS, samples: { ...EUROPE1500_WHOLE_SAMPLES, ...EUROPE1500_SCENE_SAMPLES } },
 	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
 	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
 } as const );

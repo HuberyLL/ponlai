@@ -41,7 +41,7 @@ const BOARDED = ( EUROPE_LISTS.weald.floors as Record<string, FloorKit> ).other,
 const SAND = cast( { ...brickwork, surface: 'earth', skin: { ...brickwork.skin, beds: [ [ 0.5, 0.41, 0.28 ], [ 0.46, 0.37, 0.25 ], [ 0.54, 0.45, 0.32 ] ] } } );
 
 /** What a list says that is built of one stone all through. `courses`: how its walls are laid. */
-const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, more = {}, plainColumns = false }: { courses?: Parameters<typeof squaredWall>[ 1 ]; roofed?: PitchedKit; more?: Partial<EuropeKit>; plainColumns?: boolean } = {} ): EuropeKit => {
+export const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, more = {}, plainColumns = false }: { courses?: Parameters<typeof squaredWall>[ 1 ]; roofed?: PitchedKit; more?: Partial<EuropeKit>; plainColumns?: boolean } = {} ): EuropeKit => {
 
 	const wall = squaredWall( quarry, courses ), step = squaredWall( quarry, { name: 'step block', high: [ 0.45 ], long: 1.4, deep: 0.5, low: 0.16 } ), orders = Object.values( ORDERS ).map( ( o ) => inOrder( o, quarry.cut, { plain: plainColumns && o.shaft.flutes !== undefined } ) );
 	return {
