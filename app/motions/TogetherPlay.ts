@@ -3,7 +3,7 @@
 //
 // They are asked as the game asks them (packages/motion Together.ts). The preview draws them, and tools/motion/verify-moves.mjs
 // reads the same plays.
-import { Together, type Performer, type Place } from '../../packages/motion/index.ts';
+import { Together, type Performer, type BodyPlace } from '../../packages/motion/index.ts';
 import { STEP } from './MotionPlay.ts';
 
 /** seconds they stand first, and after it; those it is gone on with where it can be; and the most they have to begin in */
@@ -20,7 +20,7 @@ export class TogetherPlay {
 	readonly together: Together;
 	steps = 0;
 	private readonly begins: readonly string[];
-	private from: readonly Place[];
+	private from: readonly BodyPlace[];
 	private left = Infinity;
 
 	/** `pick` in [ 0, 1): which of the act's captures they set out for, and how they stand to each other at first. `apart`: how far (m). */
@@ -85,7 +85,7 @@ export class TogetherPlay {
 	}
 
 	/** Two who come to stand where one of them would be in the other stand that far apart. */
-	private parted( [ a, b ]: readonly Place[] ): void {
+	private parted( [ a, b ]: readonly BodyPlace[] ): void {
 
 		const x = b.x - a.x, z = b.z - a.z, far = Math.hypot( x, z ), by = ( APART * ( this.performers[ 0 ].body.leg + this.performers[ 1 ].body.leg ) / 2 - far ) / 2;
 		if ( by <= 0 ) return;

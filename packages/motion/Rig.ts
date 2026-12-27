@@ -1,5 +1,5 @@
 import type { Object3D, SkinnedMesh } from 'three/webgpu';
-import type { Figure } from './Performer.ts';
+import type { BodyFigure } from './Performer.ts';
 import type { Shown } from './Shown.ts';
 import type { Fingers } from './Fingers.ts';
 import { PARTS, PART_OF, volumeOf } from './Volume.ts';
@@ -78,7 +78,7 @@ function roll( q: Float64Array, angle: number ): void {
 export class Rig {
 
 	/** the figure as a performer poses it (Performer.ts) */
-	readonly body: Figure;
+	readonly body: BodyFigure;
 	private readonly model: Object3D;
 	private readonly names: RigNames;
 	private readonly offsets = new Float64Array( COUNT * 3 );

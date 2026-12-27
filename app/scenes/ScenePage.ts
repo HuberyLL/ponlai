@@ -14,14 +14,14 @@
 //   the scene's own.
 // - The scene's plant kinds join the registry before `placeVegetation` closes it.
 import * as THREE from 'three/webgpu';
-import { startScene, bakeRainCollision, defaultPlant, placeVegetation, vegetationCasters, neutralFields, neutralLattice, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, renderEvent, type SceneContext } from '../../packages/render/index.ts';
+import { startScene, bakeRainCollision, createMovingShadows, defaultPlant, placeVegetation, vegetationCasters, neutralFields, neutralLattice, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, renderEvent, type SceneContext } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
 import { SCENES } from './index.ts';
 import type { ReadingContext, SceneReading, Triple } from './TestScene.ts';
 
-/** `look` is the entry's pick (ScenesBoot.ts). */
-export async function startScenePage( name: string, look: Look ): Promise<void> {
+/** `look` is the entry's pick, `who` the names its address gives (ScenesBoot.ts). */
+export async function startScenePage( name: string, look: Look, who: string[] = [] ): Promise<void> {
 
 	const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: document.getElementById( 'loading' ) } );
 	const testScene = Object.hasOwn( SCENES, name ) ? SCENES[ name ] : null;
@@ -32,6 +32,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 
 	}
 
+	await testScene.load?.( who );
 	const views = testScene.views;
 	// (a jump poses the first view before the key is the new hour's: TestScene.ts `SceneView`)
 	if ( typeof views[ 0 ].eye === 'function' || typeof views[ 0 ].target === 'function' ) throw new Error( `scenes: '${ testScene.name }''s first view follows the key; the first view is fixed` );
@@ -69,6 +70,12 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 
 			};
 			poseView( shownView );
+
+		},
+		afterLight( { render } ) {
+
+			const { moving } = testScene, low = ground.kind === 'land' ? ground.height : 0;
+			if ( moving !== undefined ) createMovingShadows( render, { low, high: low + moving, top: low + moving } );
 
 		},
 		// the rain's ceiling: over the tallest thing a scene stands on its ground, or on the sea
@@ -136,7 +143,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 				rebuild: async () => {
 
 					await running.dispose();
-					await startScenePage( name, look );
+					await startScenePage( name, look, who );
 
 				},
 				scenePage: {

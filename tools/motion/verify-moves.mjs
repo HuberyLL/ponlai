@@ -74,7 +74,7 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from '../../app/motions/MotionPlay.ts';
 import { TogetherPlay, actsOf } from '../../app/motions/TogetherPlay.ts';
 import { THINGS, fits } from '../../app/motions/things.ts';
-import { Choice, Performer } from '../../packages/motion/index.ts';
+import { MotionChoice, Performer } from '../../packages/motion/index.ts';
 import { newPose } from '../../packages/motion/Library.ts';
 import { COUNT, J, JOINTS, MIRROR, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
 import { from, mul, toVector, wrap } from '../../packages/motion/quat.ts';
@@ -586,7 +586,7 @@ class Blind extends Performer {
 
 	constructor( { library }, body ) {
 
-		super( new Choice( Object.create( library, { leaving: { value: library.leaving.map( () => 0 ) } } ) ), body );
+		super( new MotionChoice( Object.create( library, { leaving: { value: library.leaving.map( () => 0 ) } } ) ), body );
 
 	}
 

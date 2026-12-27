@@ -2,7 +2,7 @@
 //
 // A seek back starts the play over; a time past the end wraps round.
 import * as THREE from 'three/webgpu';
-import { Performer, type Choice, type Load } from '../../packages/motion/index.ts';
+import { Performer, type MotionChoice, type Load } from '../../packages/motion/index.ts';
 import type { Villager } from '../../packages/island/index.ts';
 import { TogetherPlay, actsOf } from './TogetherPlay.ts';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
@@ -93,15 +93,15 @@ export class MotionPlayer {
 	stays = SHOWN.stays;
 	holds: ThingName | null = SHOWN.holds;
 	body = SHOWN.body;
-	private readonly further: Choice;
+	private readonly further: MotionChoice;
 	private readonly who: Pick<Showing, 'sex' | 'years'>;
 	private play: MotionPlay | Two;
-	private readonly partner: { root: THREE.Group; figure: Villager; further: Choice };
+	private readonly partner: { root: THREE.Group; figure: Villager; further: MotionChoice };
 	private readonly thing = new THREE.Group();
 	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
 
 	/** `partner`: who does with it what two do together, and what that one moves by. */
-	constructor( root: THREE.Group, figure: Villager, further: Choice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: Villager; further: Choice } ) {
+	constructor( root: THREE.Group, figure: Villager, further: MotionChoice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: Villager; further: MotionChoice } ) {
 
 		this.root = root;
 		this.figure = figure;

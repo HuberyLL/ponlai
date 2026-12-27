@@ -1,4 +1,4 @@
-import type { Place } from './Performer.ts';
+import type { BodyPlace } from './Performer.ts';
 import { from, mul, normalize, seenFrom, turn, type Floats } from './quat.ts';
 
 // A body's own space in the world: up from the ground under it, ahead (+z) the way it faces, its left +x, and leaning as
@@ -6,7 +6,7 @@ import { from, mul, normalize, seenFrom, turn, type Floats } from './quat.ts';
 
 export class Space {
 
-	readonly place: Place = { x: 0, z: 0, turn: 0 };
+	readonly place: BodyPlace = { x: 0, z: 0, turn: 0 };
 	/** the ground under the body (m) */
 	height = 0;
 	/** how the ground rises ahead of the body and to its left (m a metre), as far as the body is down
@@ -18,7 +18,7 @@ export class Space {
 	readonly up = Float64Array.of( 0, 1, 0 );
 	private leg = 1;
 
-	set( { x, z, turn: way }: Readonly<Place>, height: number, ahead: number, left: number, leg: number ): void {
+	set( { x, z, turn: way }: Readonly<BodyPlace>, height: number, ahead: number, left: number, leg: number ): void {
 
 		const { place, tilt, turned } = this, a = - Math.atan( ahead ) / 2, b = Math.atan( left ) / 2;
 		place.x = x;

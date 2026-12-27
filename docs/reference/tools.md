@@ -40,6 +40,7 @@ Contents:
 - [Kit: generic tools (`tools/kit/`)](#kit-generic-tools-toolskit)
 - [Render: the render pipeline's tools
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
+- [Camera: the camera system's tools (`tools/camera/`)](#camera-the-camera-systems-tools-toolscamera)
 - [Island: the island's tools (`tools/island/`)](#island-the-islands-tools-toolsisland)
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
 - [Motion: the library people move by
@@ -91,6 +92,7 @@ Contents:
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |
 | The frame graph's compiler and runtime, on the CPU | `tools/render/verify-framegraph.mjs` |
+| The detail system's builder: levels that fit, no gap, no thinning from afar | `tools/render/verify-detail.mjs` |
 | Whether three.js draws the frame graph's passes into their MRT layouts as the graph expects | `tools/render/verify-frame-graph-gpu.mjs` |
 | Whether your own definition registers at each of the render pipeline's extension points, and each definition's declared cost names a field of a layer's quality table | `tools/render/verify-extensions.mjs` |
 | Whether each system reads its own look tables and changes no other system's | `tools/render/verify-look-params.mjs` |
@@ -124,6 +126,12 @@ what the GPU ran: `tools/render/profile-frame.mjs --instruments metal` records o
 the GPU's encoders named by our passes ([Frame profiler](profile-frame.md#instruments)). Extend our
 tools only for what these profilers do not give: automation, A/B statistics and our own pass names.
 
+## Camera: the camera system's tools (`tools/camera/`)
+
+| Question | Tool |
+| --- | --- |
+| Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, stays out of walls with its subject in sight, cuts a scene without a jar, and finds its way over any land when it films one | `tools/camera/verify-camera.mjs` |
+
 ## Island: the island's tools (`tools/island/`)
 
 | Question | Tool |
@@ -140,6 +148,13 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
 | Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
+| How a beast's bare body comes out of its card or its table of measures | `tools/island/creature/pull.mjs` |
+| How a new model's table of joints, lips, lids and ears is made from some twenty places read off one side picture | `tools/island/creature/measure.mjs` |
+| How a sculpted or scanned animal, or a statue's head, becomes a shape that cards can name: laid under the skin that all beasts on four legs share | `tools/island/creature/lay.mjs`; one that turns its head or steps is made to stand square first, `tools/island/creature/straight.mjs` |
+| How a scanned snake, fish, turtle or bird becomes a map along its line, cleaned of its fins, legs and what it lay on, that cards can name | `tools/island/creature/unroll.mjs` |
+| How a scanned animal, a gorilla, a frog, a crab, gets its bones, and keeps its own skin where a card mixes nothing into it | `tools/island/creature/whole.mjs` |
+| How a body is put together from any animals of the library by their bones, a head of one on the trunk of another or two of them half and half; beasts on four legs alone are mixed on their one skin | `tools/island/creature/spliced.mjs`; `tools/island/creature/mixed.mjs` |
+| A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `tools/island/creature/export.mjs`, `tools/island/creature/move.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
 | How an islander goes into a way of moving, through it and out of it, frame by frame, as one contact sheet of stills | `tools/island/motion-sheet.mjs` |
@@ -160,6 +175,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How a rock face or a loose ground of `packages/island/ground/` comes out on a shape or a whole land: grown there and written as raw arrays, to be looked at in Blender | `tools/island/ground/export.mjs` |
 | Grow corals, sponges, anemones and shells one at a time and write them as raw arrays for Blender, a variant of their numbers too (`--variants`), and how much light each small patch gives off by night (`--gives`) | `tools/island/reef/export.mjs` |
 | Grow a stretch of sea floor, with everything that stands on it, and write it as raw arrays for Blender; the places it knows are `tools/island/reef/places.mjs` | `tools/island/reef/scene.mjs` |
+| How a part of a building, or a piece of a roof or a wall, of `packages/island/building/` comes out: grown there and written as raw arrays, to be looked at in Blender | `tools/island/building/export.mjs` |
 
 ## Game: the game's tools (`tools/game/`)
 

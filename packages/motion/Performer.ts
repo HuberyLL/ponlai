@@ -1,4 +1,4 @@
-import { COMING, EACH, MAKES_UP, ROAD, folded, type Choice, type Found, type Goal } from './Choice.ts';
+import { COMING, EACH, MAKES_UP, ROAD, folded, type MotionChoice, type Found, type Goal } from './Choice.ts';
 import { AHEAD, BETWEEN, FEATURES, FROM, Library, NEAR, TURNING, legsOf, newPose, palmsOf, spotOf, type Arrival, type Pose } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
 import { Fit } from './Fit.ts';
@@ -49,7 +49,7 @@ import type { Part, Together } from './Together.ts';
 // from when they set out for it (`acts`).
 
 /** A place on the ground and the way faced there: x, z (m) and rad about the vertical, 0 along +z. */
-export interface Place { x: number; z: number; turn: number }
+export interface BodyPlace { x: number; z: number; turn: number }
 
 export interface Intent {
 	/** how it is to move: one of the library's ways. One that goes with travelling is the load's own
@@ -61,19 +61,19 @@ export interface Intent {
 	where( ahead: number, out: Float64Array ): void;
 	/** where it is to be in the end, and the way it faces there; for a way of moving made on the
 	 * spot, where its hips are in it (null: wherever it is) */
-	to: Readonly<Place> | null;
+	to: Readonly<BodyPlace> | null;
 	/** what it is to carry as it travels. It lies beside the body while its hands are wanted for
 	 * another way */
 	load?: Load | null;
 	/** where the load it is to take up lies, or the one it no longer has is to lie: its middle, and
 	 * the way its length lies (null: before the body) */
-	lies?: Readonly<Place> | null;
+	lies?: Readonly<BodyPlace> | null;
 	/** what it is to do with another (Together.ts): it goes to it, and does that until it is over, whatever else is said here */
 	with?: Together | null;
 }
 
 /** The figure that is posed (Rig.ts reads it from one). Lengths but the first are in legs. */
-export interface Figure {
+export interface BodyFigure {
 	/** the height of its hip joints over the ground (m) */
 	leg: number;
 	/** its joints' places from their parents at the T pose (Skeleton.ts) */
@@ -158,20 +158,20 @@ interface Wish {
 	folds: number;
 	loose: number;
 	/** where its load is to lie once it is put down (null: wherever that brings it) */
-	lies: Readonly<Place> | null;
+	lies: Readonly<BodyPlace> | null;
 	/** where it goes on its feet to come there (null: where the intent leads) */
-	start: Place | null;
+	start: BodyPlace | null;
 }
 
 export class Performer {
 
 	readonly library: Library;
-	private readonly choice: Choice;
-	body: Figure;
+	private readonly choice: MotionChoice;
+	body: BodyFigure;
 	/** what is seen of it now. All else here is the body as far ahead of that as it is worked out */
 	readonly shown = new Shown();
 	/** where the body is, and which way it faces */
-	readonly place: Place = { x: 0, z: 0, turn: 0 };
+	readonly place: BodyPlace = { x: 0, z: 0, turn: 0 };
 	/** its pose: each joint's turn in the space of the place, and its place there (legs, from the ground under it) */
 	readonly turns = new Float32Array( COUNT * 4 );
 	readonly places = new Float32Array( COUNT * 3 );
@@ -203,7 +203,7 @@ export class Performer {
 	private late = 0;
 	// and those in which it has hardly stirred though it is to go; and how fast it moves, its turning included (m/s)
 	private stalled = 0;
-	private readonly sought: Place = { x: 0, z: 0, turn: 0 };
+	private readonly sought: BodyPlace = { x: 0, z: 0, turn: 0 };
 	private stirs = 0;
 	// and those since it passed to the moment it follows; and how many frames more it goes by that, once it is to leave it (Infinity: it is not)
 	private held = 0;
@@ -283,7 +283,7 @@ export class Performer {
 	// the hand that goes down alone has touched in this step what it went for
 	private touched = false;
 
-	constructor( choice: Choice, body: Figure ) {
+	constructor( choice: MotionChoice, body: BodyFigure ) {
 
 		this.choice = choice;
 		this.library = choice.library;
@@ -315,7 +315,7 @@ export class Performer {
 	}
 
 	/** Where it comes to stand if it goes no further: who walks takes a step or two for that. */
-	stops(): Place {
+	stops(): BodyPlace {
 
 		const { place: { x, z, turn }, speed } = this, fast = Math.hypot( speed[ 0 ], speed[ 1 ] ), far = stopsIn( fast ) / Math.max( fast, 0.01 );
 		return { x: x + speed[ 0 ] * far, z: z + speed[ 1 ] * far, turn };
@@ -363,7 +363,7 @@ export class Performer {
 
 	/** Put it somewhere, already moving as asked, or at rest so. `pick` in [ 0, 1): which of the moments
 	 * the library has of that. `load`: what it carries, or what lies beside it. */
-	put( place: Readonly<Place>, way: string, pick: number, load: Load | null, ground: Ground ): void {
+	put( place: Readonly<BodyPlace>, way: string, pick: number, load: Load | null, ground: Ground ): void {
 
 		const { library, body: { leg } } = this, asked = this.wayOf( way ), goes = library.travels[ asked ], single = load !== null && singly( holdOf( load, leg ) ), w = goes && load && ! single ? this.wayWith( load ) : asked;
 		const still = library.comes[ w ].filter( ( a ) => a.still ), enters = library.enters[ w ], a = still[ Math.floor( pick * still.length ) ] ?? enters[ Math.floor( pick * enters.length ) ];
@@ -678,7 +678,7 @@ export class Performer {
 
 	// where a load lies out of the way of a body that works at a place: on the side of the hand it does not
 	// lead with, on the nearest even ground there, along the body or across it
-	private aside( load: Load, { x, z, turn }: Readonly<Place>, ground: Ground ): [ number, number ] {
+	private aside( load: Load, { x, z, turn }: Readonly<BodyPlace>, ground: Ground ): [ number, number ] {
 
 		const side = this.leftHanded ? - 1 : 1, sx = Math.cos( turn ) * side, sz = - Math.sin( turn ) * side, uneven = ( way: number ) => unevenUnder( load, ground, x + sx * out, z + sz * out, way ) >= EVEN;
 		let out = CLEAR * this.body.leg + Math.min( load.half[ 0 ], load.half[ 2 ] );
@@ -696,7 +696,7 @@ export class Performer {
 	};
 
 	// lay a load beside a place, or before it, its length across
-	private beside( load: Load, place: Readonly<Place>, ground: Ground, before = false ): void {
+	private beside( load: Load, place: Readonly<BodyPlace>, ground: Ground, before = false ): void {
 
 		const { x, z, turn } = place, far = CLEAR * this.body.leg + Math.min( load.half[ 0 ], load.half[ 2 ] );
 		if ( before ) this.hands.lay( x + Math.sin( turn ) * far, z + Math.cos( turn ) * far, turn + Math.PI / 2, ground );
@@ -706,9 +706,9 @@ export class Performer {
 
 	// Where to be on the feet, facing which way, to come to what is wished for as some arrival does:
 	// the nearest.
-	private before( { arrivals, goal, height, lay, folds, way }: Wish ): Place {
+	private before( { arrivals, goal, height, lay, folds, way }: Wish ): BodyPlace {
 
-		const { place, body: { leg } } = this, out: Place = { ...place };
+		const { place, body: { leg } } = this, out: BodyPlace = { ...place };
 		if ( ! goal ) return out;
 		let best = Infinity;
 		const heading = Math.hypot( goal.x - place.x, goal.z - place.z ) > CLEAR * leg ? Math.atan2( goal.x - place.x, goal.z - place.z ) : place.turn;
@@ -1070,7 +1070,7 @@ export class Performer {
 
 	/** The seconds in which it comes to a place in the world that a moment of the library has one at, if it goes on by that from now, so much
 	 * quicker than the captured one. */
-	comesTo( { x, z, turn }: Readonly<Place>, frame: number, mirrored: boolean, quicker: number ): number {
+	comesTo( { x, z, turn }: Readonly<BodyPlace>, frame: number, mirrored: boolean, quicker: number ): number {
 
 		const { place, speed, library, body: { leg } } = this, each = library.fps * quicker * leg;
 		library.rootAt( frame, mirrored, _r0 );

@@ -171,7 +171,7 @@ A thing that goes from one to the other is where `thing` says: in a hand, going 
 
 ```ts
 const library = await readLibrary( files ); // one or more files of tools/motion/
-const choice = new Choice( library ); // shared by every body that moves by it
+const choice = new MotionChoice( library ); // shared by every body that moves by it
 const rig = new Rig( figure, names );
 const performer = new Performer( choice, rig.body );
 performer.put( { x, z, turn }, 'free', pick, null, ground ); // null: the load it carries

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, abs, acos, clamp, cos, cross, dot, float, floor, int, ivec2, length, max, min, mix, mod, normalize, positionView,
-	round, screenCoordinate, select, sign, sin, texture, textureLoad, uniform, vec2, vec3, vec4,
+	round, screenCoordinate, select, sign, sin, smoothstep, texture, textureLoad, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tuneUniform } from '../debug/Tune.ts';
@@ -52,7 +52,9 @@ type V4 = THREE.Node<'vec4'>;
 // their own occlusion (`aoNode`). The ground on the turf alone takes the smaller factor of it and
 // its roots' share of the sky (world/Grass.ts `GRASS_ROOTS`, materials/TerrainMaterial.ts
 // `cliffSurface`), so the soil among the blades, a grove's litter and a culm's foot take none of
-// this wherever the sky a slice leaves is above about a third. The islanders and the game's props
+// this wherever the sky a slice leaves is above about a third. The detailed people (people/), whose
+// own openness is measured at every point, take it only from far enough for it to reach past their
+// own bodies (`receiveScreenAO`'s `counted`). The islanders and the game's props
 // do not take it: they are not in the depth it reads (post/OpaquePrepass.ts). That depth holds the
 // blades themselves, so on a blade it counts a second time the occlusion the blade's own term
 // already holds; the cutoff (below) keeps that count small.
@@ -222,9 +224,17 @@ function load( map: THREE.TextureNode, q: V2 ): V4 {
 
 }
 
-export function receiveScreenAO( material: THREE.Material ): void {
+/**
+ * Marks a material as a receiver. `counted` (m): how far off what stands round a point is in the
+ * material's own occlusion already, measured finely. The screen's then counts only as far as its
+ * kernel reaches past that: from near by it would darken the same creases a second time (the corner
+ * of an eye went black).
+ */
+export function receiveScreenAO( material: THREE.Material, counted = 0 ): void {
 
-	if ( GTAO ) material.userData.screenAO = true;
+	if ( ! GTAO ) return;
+	material.userData.screenAO = true;
+	if ( counted > 0 ) material.userData.screenAOCounted = counted;
 
 }
 
@@ -241,9 +251,9 @@ export function gtaoProjection( camera: THREE.Camera, out: THREE.Vector4 ): void
  * loads sit in a branch on uniforms and run only where the receiver takes them (the occlusion
  * running, the opaque pass, the scene camera). Built as an operand of a `select`, the loads were
  * emitted before the choice and ran in every pass on every tier (three-behaviour.md, select() of
- * large operands).
+ * large operands). `counted` (m) as in `receiveScreenAO`.
  */
-export function screenAOAt(): F {
+export function screenAOAt( counted = 0 ): F {
 
 	return Fn( () => {
 
@@ -274,7 +284,15 @@ export function screenAOAt(): F {
 
 			}
 			const ao = select( weight.greaterThan( 1e-3 ), sum.div( max( weight, 1e-3 ) ), nearest );
-			occlusion.assign( mix( float( 1 ), ao, on ) );
+			let part = on as unknown as F;
+			if ( counted > 0 ) {
+
+				// how far (m) the kernel reaches over a surface that faces the eye there (`gtaoMaterial`)
+				const reach = min( z.negate(), gtaoUniforms.fullDistance ).mul( gtaoUniforms.maxTexels ).mul( 4 ).div( gtaoView.render.y.mul( gtaoView.proj.y ) );
+				part = on.mul( smoothstep( counted * 0.5, counted * 1.5, reach ) ) as unknown as F;
+
+			}
+			occlusion.assign( mix( float( 1 ), ao, part ) );
 
 		} );
 		return occlusion;

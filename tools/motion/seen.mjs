@@ -57,7 +57,7 @@ export class Seen {
 	#thing = null;
 
 	/** A body seen every `dt` seconds: its legs' length (m), and where its feet turn about, if not where a person's do
-	 * (packages/motion Performer.ts `Figure`). */
+	 * (packages/motion Performer.ts `BodyFigure`). */
 	constructor( dt, { leg, ankle = null } ) {
 
 		this.#dt = dt;

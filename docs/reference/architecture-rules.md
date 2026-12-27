@@ -264,10 +264,11 @@ every part for every new resource.
 The code has four layers: the render pipeline ([packages/render/](../../packages/render/)), the
 island ([packages/island/](../../packages/island/)), the game
 ([packages/game/](../../packages/game/)) and the app layer ([app/](../../app/)). A file's folder is
-its layer. A layer imports only from its own layer and the layers below it. Where a lower layer
-needs something an upper one has (the ground's albedo for the bounced light, the land's extent for
-the sea, a pass of the island's in the frame), the lower layer declares the interface and the upper
-one fills it when the app assembles the layers.
+its layer. A layer imports only from its own layer and the layers below it. The lowest layer has two
+more packages, the camera system ([packages/camera/](../../packages/camera/)) and the interface
+system ([packages/ui/](../../packages/ui/)): none of the three imports another. Where a lower layer needs something an upper one has (the ground's
+albedo for the bounced light, the land's extent for the sea, a pass of the island's in the frame),
+the lower layer declares the interface and the upper one fills it when the app assembles the layers.
 
 The rule also holds where no import shows the dependency. A lower layer never tells an upper
 layer's objects apart by a name. A key a layer names in an object's `userData` is one that the
@@ -290,39 +291,55 @@ every change to the island then risks the frame. The worker's files are hashed i
 cache's key and run in Node.js under the tools, so one import of three.js there fails the build.
 
 **Enforced by:** [verify-layers.mjs](../../tools/repo/verify-layers.mjs). It reads every import
-(static, type-only, re-export, dynamic, a worker's URL). It fails on an import that points upward,
-on a package import within the reach of the worker or a headless entry point, and on a `userData`
-key that no list declares. It does not see a key reached through an alias of the `userData` object
-or by a computed name.
+(static, type-only, re-export, dynamic, a worker's URL). It fails on an import that points upward
+or to the package beside, on a package import within the reach of the worker or a headless entry
+point, and on a `userData` key that no list declares. It does not see a key reached through an alias
+of the `userData` object or by a computed name.
 
 **Came from:** none on record.
 
 ## Rule 11: A package is imported through its entry points
 
-The render pipeline, the island and the game are packages. Each offers two entry points, files
-that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
-`entryPoints`):
+The render pipeline, the camera system, the interface system, the island and the game are packages. Each offers two entry
+points, files that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
+`entryPoints`); the camera system's are one file, since all of it is free of three.js:
 
 - the main one, for the app layer: [render/index.ts](../../packages/render/index.ts),
-  [island/index.ts](../../packages/island/index.ts), [game/index.ts](../../packages/game/index.ts);
+  [island/index.ts](../../packages/island/index.ts), [ui/index.ts](../../packages/ui/index.ts),
+  [game/index.ts](../../packages/game/index.ts);
 - a headless one, free of three.js, for the chunk worker and Node.js:
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
+  [ui/sentences.ts](../../packages/ui/sentences.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has five more. Its setup entry point
+The render pipeline has fifteen more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
 look's types and neutral set, which the app picks from. Its weather entry point
 ([render/weather.ts](../../packages/render/weather.ts)) holds the weather's chain, which the game's
 rules run: headless too, but apart from render/data.ts, which the chunk worker loads, so a change
-to the chain leaves the world generator's pin alone. Its plants, ground and reef entry points
+to the chain leaves the world generator's pin alone. Its plants, ground, reef and building entry points
 ([render/plants.ts](../../packages/render/plants.ts),
 [render/ground.ts](../../packages/render/ground.ts),
-[render/reef.ts](../../packages/render/reef.ts)) hold what the numbers of a grown plant, of a grown
-ground and of a grown sea floor are made of, apart for the same reason. Its browser entry point
-([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The game
-has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
-screen, which the app shows before the game loads. Each entry point exports only the names another
+[render/reef.ts](../../packages/render/reef.ts),
+[render/building.ts](../../packages/render/building.ts)) hold what the numbers of a grown plant, of a
+grown ground, of a grown sea floor and of a building's parts are made of, apart for the same reason, and its
+creatures entry point ([render/creatures.ts](../../packages/render/creatures.ts)) what an animal is told by. Its
+browser entry point
+([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The detail
+system has two of its own while it stands beside the pipeline and nothing of the pipeline uses it:
+[render/detail/index.ts](../../packages/render/detail/index.ts) for a page, and, headless,
+[render/detail/data.ts](../../packages/render/detail/data.ts) for what builds things ahead. Its light
+entry point ([render/light/index.ts](../../packages/render/light/index.ts)) holds the new light, which
+stands on its own beside the running pipeline and is loaded by the page it is built on alone; its
+effects entry point ([render/effects/index.ts](../../packages/render/effects/index.ts)) holds the
+effects, which that light lights, on the same page alone. Its sea entry point
+([render/sea/index.ts](../../packages/render/sea/index.ts)) holds the new water, which stands on its
+own in the same way and is loaded by its two pages alone. The new sky has two as well
+([render/clouds/index.ts](../../packages/render/clouds/index.ts),
+[render/heavens/index.ts](../../packages/render/heavens/index.ts)), loaded by a page of its own alone.
+The game has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the
+loading screen, which the app shows before the game loads. Each entry point exports only the names another
 package takes, and each name comes from one entry point.
 Another package, or the app layer, imports a package only through them. The modules the app loads
 on demand (the debug probes and the game itself) are lazy entry points, imported dynamically, so

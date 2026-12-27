@@ -6,7 +6,8 @@ import { ball } from './ball.ts';
 import { campfire } from './campfire.ts';
 import { empty } from './empty.ts';
 import { instances } from './instances.ts';
+import { people } from './people.ts';
 import { plants } from './plants.ts';
 import { sea } from './sea.ts';
 
-export const SCENES: Readonly<Record<string, TestScene>> = { ball, empty, sea, plants, instances, campfire };
+export const SCENES: Readonly<Record<string, TestScene>> = { ball, empty, sea, plants, instances, campfire, people };

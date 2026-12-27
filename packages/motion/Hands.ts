@@ -1,4 +1,4 @@
-import type { Figure, Place } from './Performer.ts';
+import type { BodyFigure, BodyPlace } from './Performer.ts';
 import { OFF, type Moment } from './Shown.ts';
 import { Space } from './Space.ts';
 import type { Fingers } from './Fingers.ts';
@@ -127,7 +127,7 @@ const GIVES = 4, LIES = 3000, TURNS = 8, SPILLS = 200;
 /** What the hands are fitted to: a body on its feet (`turns`, `places`: legs, from the ground under it). */
 export interface Holding {
 	library: Library;
-	body: Figure;
+	body: BodyFigure;
 	space: Space;
 	/** the ground's height under a point of it (legs) */
 	under: Ground;
@@ -169,7 +169,7 @@ export interface Holding {
 	slow: number;
 	/** the body by itself as the capture has it so many frames on */
 	later( frames: number ): Bodily;
-	lies: Readonly<Place> | null;
+	lies: Readonly<BodyPlace> | null;
 	/** whether the hand that goes down alone has just touched what it went for */
 	touched: boolean;
 	leftHanded: boolean;
@@ -1186,7 +1186,7 @@ export class Hands {
 	}
 
 	// by which of its sides both hands take it
-	private turnTo( place: Readonly<Place>, palms: ArrayLike<number> ): void {
+	private turnTo( place: Readonly<BodyPlace>, palms: ArrayLike<number> ): void {
 
 		const turned = wrap( this.turn - place.turn - across( palms ) ), quarter = Math.PI / 2;
 		this.fold = foldsOf( this.load! ) === 2 ? Math.sign( turned || 1 ) * quarter : Math.round( turned / quarter ) * quarter;

@@ -1,4 +1,4 @@
-import type { Figure, Place } from './Performer.ts';
+import type { BodyFigure, BodyPlace } from './Performer.ts';
 import { newLying, singly, type Hold, type Load } from './Load.ts';
 import { smooth } from './Feet.ts';
 import { BONES, FINGERS_A_HAND } from './Fingers.ts';
@@ -100,7 +100,7 @@ export class Shown {
 	private leg = 1;
 
 	/** Where the body is, and which way it faces. */
-	get place(): Readonly<Place> {
+	get place(): Readonly<BodyPlace> {
 
 		return this.space.place;
 
@@ -155,7 +155,7 @@ export class Shown {
 	}
 
 	/** The body `early` seconds before the last moment. */
-	see( figure: Figure, early: number ): void {
+	see( figure: BodyFigure, early: number ): void {
 
 		const { leg, offsets } = figure, { turns, places, bends, moment, space } = this, b = early / STEP, n = Math.ceil( b - 1e-6 ), u = Math.max( n - b, 0 );
 		const m0 = this.back( n + 1 ), m1 = this.back( n ), m2 = this.back( n - 1 ), m3 = this.back( n - 2 ), m = u < 0.5 ? m1 : m2;
@@ -216,7 +216,7 @@ export class Shown {
 	}
 
 	// What it has to do with, as the nearest moment has it.
-	private hands( { load, hold, lead }: Moment, m0: Moment, m1: Moment, m2: Moment, m3: Moment, u: number, { leg }: Figure ): void {
+	private hands( { load, hold, lead }: Moment, m0: Moment, m1: Moment, m2: Moment, m3: Moment, u: number, { leg }: BodyFigure ): void {
 
 		const { turns, places, space, at, turned } = this, one = singly( hold! );
 		// (through the moments that have to do with it)
@@ -332,6 +332,6 @@ function turning( out: Float64Array, o: number, a: Float64Array, b: Float64Array
 /** which of a turn's two ways of being written is the nearer to another's */
 const alike = ( a: Float64Array, b: Float64Array, o: number ): number => a[ o ] * b[ o ] + a[ o + 1 ] * b[ o + 1 ] + a[ o + 2 ] * b[ o + 2 ] + a[ o + 3 ] * b[ o + 3 ] < 0 ? - 1 : 1;
 
-const _place = new Float64Array( 6 ), _at: Place = { x: 0, z: 0, turn: 0 }, _hips = new Float64Array( 3 ), _local = new Float64Array( COUNT * 4 ), _change = new Float64Array( CHANGES );
+const _place = new Float64Array( 6 ), _at: BodyPlace = { x: 0, z: 0, turn: 0 }, _hips = new Float64Array( 3 ), _local = new Float64Array( COUNT * 4 ), _change = new Float64Array( CHANGES );
 const _held = newLying(), _grip: Held = { load: null, hold: null, lead: 1, within: [ 0, 0, 0, 1 ], tasted: 0 }, _thing = new Float64Array( 7 ), _lies = new Float64Array( 7 ), _p = new Float64Array( 3 ), _v = new Float64Array( 3 ), _q = new Float64Array( 4 );
 const _places = new Float64Array( 6 ), _points = new Float64Array( 6 ), _firm = new Float64Array( 2 );

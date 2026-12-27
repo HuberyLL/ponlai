@@ -8,7 +8,7 @@
 // it is found in rounds, each by the costs of the last one. A round adds to them all what a body pays at every change, which is of
 // no matter to a choice; so that is taken off them, and the cheapest cost nothing (a relative value iteration: Puterman, Markov
 // Decision Processes, 8.5.5). A module; it is no command of its own.
-import { Choice, EACH, ROAD } from '../../packages/motion/Choice.ts';
+import { EACH, MotionChoice, ROAD } from '../../packages/motion/Choice.ts';
 import { LEAVING } from '../../packages/motion/Coding.ts';
 import { AHEAD, FEATURES, FROM } from '../../packages/motion/Library.ts';
 
@@ -20,7 +20,7 @@ const EVERY = 3, ELSE = 2;
 /** A byte a frame, in 1 / LEAVING. `library`: one that has none yet (all 0), and has them then. */
 export function leavings( library ) {
 
-	const { features, fps, leaving, root, scale, stretches, travels, way } = library, choice = new Choice( library ), { road } = choice, half = fps >> 1;
+	const { features, fps, leaving, root, scale, stretches, travels, way } = library, choice = new MotionChoice( library ), { road } = choice, half = fps >> 1;
 	const most = 255 / LEAVING, path = scale[ FROM.path ], face = scale[ FROM.facing ];
 	const asked = stretches.flatMap( ( { start, count } ) => Array.from( { length: Math.ceil( count / EVERY ) }, ( _, i ) => [ start + i * EVERY, start, start + count ] ) ).filter( ( [ f ] ) => travels[ way[ f ] ] );
 	let off = 0;

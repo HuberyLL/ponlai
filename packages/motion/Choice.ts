@@ -128,7 +128,7 @@ const stirs = ( row: Float32Array, o: number ): number => {
 /** what each part is off a frame's by, squared, how much of that is made up by the way to the next, and that way, squared */
 const _parts = new Float64Array( PARTS.length * 3 );
 
-export class Choice {
+export class MotionChoice {
 
 	readonly library: Library;
 	// the least and the most of each feature over each run of SMALL and of LARGE frames

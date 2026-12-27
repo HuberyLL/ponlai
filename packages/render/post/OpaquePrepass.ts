@@ -27,7 +27,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // - Left out: what has its own prepass (the vegetation's coverage meshes, `userData.vegetation`),
 //   skinned meshes (the islanders: their skinning would have to repeat bit for bit), instanced
 //   meshes (none outside the vegetation; a copy would have to follow its instances and bounds),
-//   what writes no depth or blends, and what lies off the view's layer.
+//   what writes no depth or blends, what lies off the view's layer, and what a material leaves out
+//   itself (`userData.prepassUnread`: a person's hair, whose strands are finer than these pixels).
 // - A plain mesh over an instanced geometry whose vertex stage places each instance (the coral's,
 //   the crabs') is copied as any mesh is: the copy shares the geometry, so it draws the same
 //   instances (`instanceCount`), and takes the material's position nodes, the previous one too.
@@ -50,7 +51,7 @@ function eligible( object: THREE.Object3D ): object is THREE.Mesh {
 	if ( ! mesh.isMesh || ( mesh as THREE.SkinnedMesh ).isSkinnedMesh || ( mesh as THREE.InstancedMesh ).isInstancedMesh || mesh.userData.prepassCopy || Array.isArray( mesh.material ) ) return false;
 	if ( ! mesh.layers.isEnabled( 0 ) ) return false;
 	const m = mesh.material as THREE.Material;
-	return ( m as THREE.NodeMaterial ).isNodeMaterial === true && m.depthWrite && ! m.transparent && m.userData.vegetation !== true && m.colorWrite;
+	return ( m as THREE.NodeMaterial ).isNodeMaterial === true && m.depthWrite && ! m.transparent && m.userData.vegetation !== true && m.userData.prepassUnread !== true && m.colorWrite;
 
 }
 
@@ -95,6 +96,8 @@ export function installOpaquePrepass( roots: THREE.Object3D[] ): number {
 		copy.matrixWorldAutoUpdate = false;
 		copy.castShadow = false;
 		copy.receiveShadow = false;
+		// (what a person's vertex stage reads is kept with the drawn mesh: people/PeopleMaterial.ts `own`)
+		if ( mesh.userData.person !== undefined ) copy.userData.person = mesh.userData.person;
 		// a plant's draw picks its instances as it draws (vegetation/PlantInstances.ts): the copy
 		// asks it for the same view and takes its draw and count
 		if ( mesh.userData.plantDraw !== undefined ) copy.onBeforeRender = ( renderer, scene, camera, geometry, m, group ) => {

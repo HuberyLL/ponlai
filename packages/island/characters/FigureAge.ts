@@ -196,7 +196,7 @@ export class FigureAge {
 	age = NaN;
 	/** feet to crown as the body stands (m), the hat left out */
 	height = 0;
-	/** how far each joint leans forward (rad): the old's stoop (packages/motion Performer.ts `Figure`) */
+	/** how far each joint leans forward (rad): the old's stoop (packages/motion Performer.ts `BodyFigure`) */
 	readonly bearing = new Float32Array( JOINTS.length );
 	private readonly parts: AgeingParts;
 	private readonly skeleton: THREE.Skeleton;

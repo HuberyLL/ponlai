@@ -8,7 +8,7 @@ import { relaxHands } from './Hands.ts';
 import { KIT_RIG, loadMotions } from './Motions.ts';
 import { reproportion, PROPORTIONS, type Proportions } from './Proportions.ts';
 import { FigureAge, derivedShapeKeys, mergeShapeKeys, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
-import { Performer, Rig, type Choice, type Intent } from '../../motion/index.ts';
+import { Performer, Rig, type MotionChoice, type Intent } from '../../motion/index.ts';
 import { MovingShadows } from '../../render/index.ts';
 import { elderAt, type Body, type Sex } from './Ages.ts';
 import { GROWN } from './LookFeatures.ts';
@@ -58,7 +58,7 @@ export interface Villager {
 	/** its bones as a person's joints, which a performer poses */
 	readonly rig: Rig;
 	/** what it moves by */
-	readonly motions: Choice;
+	readonly motions: MotionChoice;
 	/** feet to crown as it stands (m), hat left out: the game's interface hangs its marks over it */
 	readonly height: number;
 	/** its body's age (a figure loaded with a body), else null */

@@ -1,4 +1,4 @@
-import { Choice, readLibrary, type RigNames } from '../../motion/index.ts';
+import { MotionChoice, readLibrary, type RigNames } from '../../motion/index.ts';
 import { fetchAsset } from '../../render/index.ts';
 import type { Sex } from './Ages.ts';
 
@@ -20,16 +20,16 @@ const file = ( set: string ) => fetchAsset( `characters/motions/${ set }.motion`
 
 } );
 
-const loaded = new Map<string, Promise<Choice>>();
+const loaded = new Map<string, Promise<MotionChoice>>();
 
 /** The moments a figure of a sex moves by; `further`: with its further set. */
-export function loadMotions( sex: Sex, further = false ): Promise<Choice> {
+export function loadMotions( sex: Sex, further = false ): Promise<MotionChoice> {
 
 	const sets = [ SETS[ sex ], SHARED, ...further ? FURTHER[ sex ] : [] ], key = sets.join();
 	let motions = loaded.get( key );
 	if ( ! motions ) {
 
-		loaded.set( key, motions = Promise.all( sets.map( file ) ).then( readLibrary ).then( ( library ) => new Choice( library ) ) );
+		loaded.set( key, motions = Promise.all( sets.map( file ) ).then( readLibrary ).then( ( library ) => new MotionChoice( library ) ) );
 		// a load that failed is tried again by the next figure, not kept as every figure's failure
 		motions.catch( () => loaded.delete( key ) );
 

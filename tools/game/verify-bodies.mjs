@@ -83,7 +83,7 @@ import { bagOf } from '../../packages/game/sim/items.ts';
 import { mark } from '../../packages/game/sim/marks.ts';
 import { MOTIONS, buildingKind } from '../../packages/game/sim/registry.ts';
 import { Drawn } from '../../packages/game/view/Drawn.ts';
-import { Choice, J, Performer, readLibrary } from '../../packages/motion/index.ts';
+import { MotionChoice, J, Performer, readLibrary } from '../../packages/motion/index.ts';
 import { STANDARD } from '../../packages/motion/Skeleton.ts';
 import { Aloof, Cut, Loose, Snatching, Unturned, after, bodyWith, nothing, twisted } from '../motion/faults.mjs';
 import { halts, hastes } from '../motion/going.mjs';
@@ -550,7 +550,7 @@ const said = [];
 let frames = 0;
 for ( const [ name, parts ] of Object.entries( LIBRARIES ) ) {
 
-	const library = await readLibrary( parts.map( ( p ) => files.get( p ) ) ), choice = new Choice( library );
+	const library = await readLibrary( parts.map( ( p ) => files.get( p ) ) ), choice = new MotionChoice( library );
 	for ( const way of [ ...MOTIONS, 'free', 'front', 'shoulder', 'sit', 'lie' ] ) assert.ok( library.runs[ library.ways.indexOf( way ) ]?.length > 0, `the ${ name }'s library shows the way of moving '${ way }'` );
 	const r = play( choice, { trace: TRACE === name } );
 	assert.equal( judge( name, r ).join( '; ' ), '', `the ${ name }'s movements keep the rules` );

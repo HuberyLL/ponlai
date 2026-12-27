@@ -1,4 +1,4 @@
-import type { Intent, Performer, Place } from './Performer.ts';
+import type { Intent, Performer, BodyPlace } from './Performer.ts';
 import { palmsOf } from './Library.ts';
 import type { Act } from './Coding.ts';
 import type { Bodily } from './Hands.ts';
@@ -45,13 +45,13 @@ export interface Part {
 	readonly mirrored: boolean;
 	readonly quicker: number;
 	/** where the act has it; and the seconds from this part's beginning in which it is to come there */
-	readonly place: Readonly<Place>;
+	readonly place: Readonly<BodyPlace>;
 	readonly since: number;
 	readonly soon: number;
 }
 
 /** A capture of the act played from one of its moments on. */
-interface Played { act: number; mirrored: boolean; from: number; begins: number; place: Place }
+interface Played { act: number; mirrored: boolean; from: number; begins: number; place: BodyPlace }
 
 /** seconds between two searches; those the act is known before it begins, so that no body has gone past that yet */
 const SEARCH = 0.1, SOON = 2 * STEP;
@@ -93,15 +93,15 @@ export class Together {
 	private readonly plays: Played[] = [];
 	/** until it begins: which capture they set out for, where that has them at its beginning, and the point each goes after there */
 	private readonly plan: { act: number; mirrored: boolean };
-	private readonly starts: [ Place, Place ];
-	private readonly points: [ Place, Place ];
+	private readonly starts: [ BodyPlace, BodyPlace ];
+	private readonly points: [ BodyPlace, BodyPlace ];
 	private readonly seated: [ boolean, boolean ];
 	private searched = 0;
 	private stood = 0;
 	/** who of them stays, for the other to come to him (-1: neither yet); the seconds each has stood, and where he was as that was last looked at */
 	private stays: number;
 	private readonly rests = [ 0, 0 ];
-	private readonly was: [ Place, Place ];
+	private readonly was: [ BodyPlace, BodyPlace ];
 	/** how far each of them last was off where the act has him (m) */
 	private readonly strays = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
 	/** whether it is over by itself; what can be gone on with is, once it is no longer asked for */
@@ -121,9 +121,9 @@ export class Together {
 		const act = Math.floor( pick * known[ 0 ].length ), { begins } = known[ 0 ][ act ];
 		this.seated = begins.map( ( way, i ) => way !== 'free' && bodies[ i ].moves === way ) as [ boolean, boolean ];
 		this.stays = this.seated.indexOf( true );
-		this.was = bodies.map( ( { place } ) => ( { ...place } ) ) as [ Place, Place ];
-		this.points = bodies.map( ( { place } ) => ( { ...place } ) ) as [ Place, Place ];
-		this.starts = bodies.map( ( { place } ) => ( { ...place } ) ) as [ Place, Place ];
+		this.was = bodies.map( ( { place } ) => ( { ...place } ) ) as [ BodyPlace, BodyPlace ];
+		this.points = bodies.map( ( { place } ) => ( { ...place } ) ) as [ BodyPlace, BodyPlace ];
+		this.starts = bodies.map( ( { place } ) => ( { ...place } ) ) as [ BodyPlace, BodyPlace ];
 		this.plan = { act, mirrored: this.sides( act ).reduce( ( a, b ) => this.laid( act, 0, b ).off < this.laid( act, 0, a ).off ? b : a ) };
 		this.plans();
 
@@ -176,7 +176,7 @@ export class Together {
 	/** What one of them is to do until it begins: to go to where it does, with nothing in its hands. */
 	sends( body: Performer, intent: Intent ): Intent {
 
-		const who = this.whoIs( body ), pace = body.strolls, at: Place = { x: 0, z: 0, turn: 0 };
+		const who = this.whoIs( body ), pace = body.strolls, at: BodyPlace = { x: 0, z: 0, turn: 0 };
 		return { way: this.waited( who ), by: intent.by, load: null, to: this.seated[ who ] ? this.points[ who ] : this.starts[ who ], where: ( ahead, out ) => {
 
 			this.ahead( who, ahead * pace, at );
@@ -188,7 +188,7 @@ export class Together {
 	}
 
 	// where the point one goes after is once that has gone so far toward where he begins
-	private ahead( who: number, far: number, out: Place ): void {
+	private ahead( who: number, far: number, out: BodyPlace ): void {
 
 		const { x, z } = this.points[ who ], to = this.starts[ who ], left = Math.hypot( to.x - x, to.z - z ), by = left > far ? far / left : 1;
 		out.x = x + ( to.x - x ) * by;
@@ -280,7 +280,7 @@ export class Together {
 	/** Where one of them is in the act at a moment of it: seen from the middle between the two at its beginning, on the captured people's
 	 * own floor, or laid at a `place` in the world. The two are as far from each other as goes with their mean size, and get as far with each
 	 * step as the smaller can: who walks with a child takes shorter ones. */
-	private placeOf( who: number, act: number, at: number, mirrored: boolean, place: Readonly<Place> | null, out: Place ): Place {
+	private placeOf( who: number, act: number, at: number, mirrored: boolean, place: Readonly<BodyPlace> | null, out: BodyPlace ): BodyPlace {
 
 		const mid = this.middleOf( act ), [ a, b ] = this.both( act, ( was, own ) => own / was ), size = ( a + b ) / 4, steps = Math.min( a, b ), flip = mirrored ? - 1 : 1, r = this.rootOf( who, act, at, _r ), o = this.rootOf( 1 - who, act, at, _o );
 		const x = ( ( ( r[ 0 ] + o[ 0 ] ) / 2 - mid[ 0 ] ) * steps + ( r[ 0 ] - o[ 0 ] ) * size ) * flip, z = ( ( r[ 1 ] + o[ 1 ] ) / 2 - mid[ 1 ] ) * steps + ( r[ 1 ] - o[ 1 ] ) * size, turn = r[ 2 ] * flip;
@@ -301,7 +301,7 @@ export class Together {
 
 	/** Where the act is to be for both to be as near as can be to where it has them at one of its moments (least squares; a turn counts
 	 * for TURNS of a leg); and how far off they are there: more or less what it costs them. */
-	private laid( act: number, at: number, mirrored: boolean ): { place: Place; mirrored: boolean; off: number } {
+	private laid( act: number, at: number, mirrored: boolean ): { place: BodyPlace; mirrored: boolean; off: number } {
 
 		const own = [ 0, 1 ].map( ( who ) => this.placeOf( who, act, at, mirrored, null, { x: 0, z: 0, turn: 0 } ) ), are = this.bodies.map( ( { place } ) => place );
 		const heavy = this.seated.map( ( _, i ) => i === this.stays ? STAYS : 1 ), all = heavy[ 0 ] + heavy[ 1 ], legs = this.bodies.map( ( { body } ) => body.leg ), mean = ( of: ( i: number ) => number ) => ( of( 0 ) * heavy[ 0 ] + of( 1 ) * heavy[ 1 ] ) / all;
@@ -542,7 +542,7 @@ export class Together {
 
 	// How the act lies in the world at a time: as it was laid, or for two who are sent somewhere as far turned that way as they can be
 	// by then. It is worked out every STEP once, for both.
-	private lies( nth: number, t: number ): Readonly<Place> {
+	private lies( nth: number, t: number ): Readonly<BodyPlace> {
 
 		const { place, begins, act } = this.plays[ nth ], { where, turned } = this;
 		if ( ! where || ! this.walks( act ) ) return place;
@@ -562,7 +562,7 @@ export class Together {
 	}
 
 	// the same a step further on
-	private turns( nth: number, was: Readonly<Place>, t: number, where: ( seconds: number, out: Float64Array ) => void ): Place {
+	private turns( nth: number, was: Readonly<BodyPlace>, t: number, where: ( seconds: number, out: Float64Array ) => void ): BodyPlace {
 
 		const { act, mirrored } = this.plays[ nth ], f = this.frameAt( nth, t ), ahead = Math.min( f + 10, this.acts[ 0 ][ act ].frames - 1 ), mid = ( at: number ) => {
 
@@ -581,7 +581,7 @@ export class Together {
 	}
 
 	private turning = 0;
-	private readonly turned: Place[][] = [];
+	private readonly turned: BodyPlace[][] = [];
 
 	private readonly them = [ 0, 1 ].map( () => ( { space: new Space(), bodily: { turns: new Float64Array( COUNT * 4 ), places: new Float64Array( COUNT * 3 ), high: 0 } as Bodily } ) );
 
@@ -628,4 +628,4 @@ const MIRRORED = PARTS.map( ( j ) => PARTS.indexOf( MIRROR[ j ] ) ), alike = ( a
 const STILL = [ 0, 0, 0 ];
 const _r = new Float64Array( 3 ), _o = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _at = new Float64Array( 3 ), _spot = new Float64Array( 4 ), _palms = new Float64Array( 6 );
 const _to = new Float64Array( 2 ), _from = new Float64Array( 3 );
-const _place: Place = { x: 0, z: 0, turn: 0 };
+const _place: BodyPlace = { x: 0, z: 0, turn: 0 };

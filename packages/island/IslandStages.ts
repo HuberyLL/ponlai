@@ -138,6 +138,8 @@ export interface IslandParts {
 	buildIslander: ( name: ProportionName ) => Promise<Villager>;
 	compileDraws: ( objects: THREE.Object3D[] ) => Promise<void>;
 	characters: Villagers | null;
+	/** the detailed people the address sets down (`people`), among the opaque prepass's roots from the start */
+	people: THREE.Group;
 	worldInfo: { worldTriangles: number };
 }
 
@@ -550,7 +552,9 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 	}
 	// every kind is registered: the registry takes no more
-	placeVegetation( render, vegetation, { ground: island.crabs ? [ world.group, outcrops.mesh, island.crabs.group ] : [ world.group, outcrops.mesh ] } );
+	island.people = new THREE.Group();
+	render.scene.add( island.people );
+	placeVegetation( render, vegetation, { ground: [ world.group, outcrops.mesh, island.people, ...island.crabs ? [ island.crabs.group ] : [] ] } );
 	// The figures cast through their own map, and the sea floor's stones only into the refracted one. The
 	// game's props grow the box (`holdOpaque`).
 	const sunCasters = new THREE.Box3();

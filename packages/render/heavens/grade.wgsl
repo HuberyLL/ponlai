@@ -1,0 +1,148 @@
+// grade.wgsl: develops a picture of the sky's light as a camera would, and to the chosen look (Tone.ts tells what the numbers mean).
+//
+// `expose` holds the glare back and sets the exposure and the colours, in the light itself. `shrink` and `spread` make what the lens
+// scatters: three wide glows. `finish` adds them, bends the light to what a screen can show and has the last word on contrast and white.
+
+struct Numbers {
+	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks
+	size: vec2u,
+	held: f32,			// 1 to hold the glare back
+	unit: f32,			// how much light the picture counts as 1
+	sun: vec4f,			// where it stands
+	gain: vec4f,		// the balance of the colours, the exposure and the unit in it; w: bloom
+	rods: vec4f,		// w: own
+	night: vec4f,		// from, to, keen, dusk
+	blues: vec4f,		// cyan, deep, pale, gold
+	white: vec4f,		// w: contrast
+};
+struct Blur { way: vec2i, sigma: f32, block: u32 };
+
+@group( 0 ) @binding( 0 ) var<uniform> D: Numbers;
+@group( 0 ) @binding( 1 ) var picture: texture_2d<f32>;		// light; w: 1 where there is sky
+@group( 0 ) @binding( 2 ) var keeps: texture_2d<f32>;		// glare.wgsl
+@group( 0 ) @binding( 3 ) var edge: sampler;
+@group( 0 ) @binding( 4 ) var out: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 5 ) var<uniform> B: Blur;
+@group( 0 ) @binding( 6 ) var glow0: texture_2d<f32>;
+@group( 0 ) @binding( 7 ) var glow1: texture_2d<f32>;
+@group( 0 ) @binding( 8 ) var glow2: texture_2d<f32>;
+@group( 0 ) @binding( 9 ) var<storage, read_write> parts: array<vec4f>;	// sums over squares of the picture: the light of the sky as it is exposed, w: how many pixels
+
+const LIGHT = vec3f( 0.2126, 0.7152, 0.0722 );
+const SQUARE = 32u;
+
+fn kept( g: vec2u ) -> f32 {
+
+	if ( D.held == 0.0 ) { return 1.0; }
+
+	let q = ( vec2f( g ) + 0.5 ) / vec2f( D.size ) * 2.0 - 1.0;
+	let d = normalize( D.ahead.xyz + q.x * D.right.xyz - q.y * D.up.xyz );
+	let high = degrees( asin( clamp( d.z, - 1.0, 1.0 ) ) );
+	let off = abs( atan2( D.sun.x * d.y - D.sun.y * d.x, D.sun.x * d.x + D.sun.y * d.y ) );
+	// the sea gives back what is held back over it
+	return textureSampleLevel( keeps, edge, vec2f( ( off * 60.0 / PI + 0.5 ) / 61.0, select( high, 2.0 - high, high < 0.0 ) / 45.0 ), 0.0 ).x;
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn expose( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= D.size ) ) { return; }
+
+	var a = max( textureLoad( picture, g.xy, 0 ).xyz, vec3f( 0.0 ) ) * kept( g.xy ) * D.gain.xyz;
+
+	// at night
+	let mean = max( ( a.x + a.y + a.z ) / 3.0, 1e-7 );
+	let colour = 1.0 - min( a.x, min( a.y, a.z ) ) / max( max( a.x, max( a.y, a.z ) ), 1e-7 );
+	let bright = mean * ( 1.0 + D.night.z * pow( colour, 8.0 ) );
+	let f = D.rods.w * smoothstep( log( D.night.x ), log( D.night.y ), log( bright ) );
+	// where coloured light begins, its own colour comes sooner than the light grows: without this the night's blue would sink there, and a dull edge run round it
+	let least = a.z * D.rods.z * pow( min( D.night.x / bright, 1.0 ), 0.385 ) * smoothstep( 0.6, 0.8, colour );
+	a *= mix( D.rods.xyz, vec3f( 1.0 ), f );
+	a.z = max( a.z, least );
+	a *= pow( max( dot( a, LIGHT ), 1e-7 ) / 0.5, D.night.w - 1.0 );
+
+	// colours run into each other, so the brighter one is, the paler
+	let y = dot( a, LIGHT );
+	a += D.blues.z * y / ( y + 1.0 ) * ( y - a );
+	a = vec3f( max( a.x - D.blues.y * max( a.z - a.x, 0.0 ), a.x * 0.15 ), a.y + D.blues.x * max( a.z - a.y, 0.0 ), a.z );
+	textureStore( out, g.xy, vec4f( a, 1.0 ) );
+
+}
+
+// How bright the sky is, for the exposure: no place counts for more than a white card in the open and a half.
+@compute @workgroup_size( 1 )
+fn measure( @builtin( global_invocation_id ) g: vec3u ) {
+
+	let across = ( D.size.x + SQUARE - 1u ) / SQUARE;
+	var sum = vec4f( 0.0 );
+	for ( var j = 0u; j < SQUARE; j ++ ) { for ( var i = 0u; i < SQUARE; i ++ ) {
+
+		let p = g.xy * SQUARE + vec2u( i, j );
+		if ( any( p >= D.size ) ) { continue; }
+		let c = textureLoad( picture, p, 0 );
+		sum += vec4f( min( max( c.xyz, vec3f( 0.0 ) ) * kept( p ) * D.unit, vec3f( 1.5 ) ), 1.0 ) * step( 0.5, c.w );
+
+	} }
+	parts[ g.y * across + g.x ] = sum;
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn shrink( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= textureDimensions( out ) ) ) { return; }
+
+	var sum = vec3f( 0.0 );
+	for ( var j = 0u; j < B.block; j ++ ) { for ( var i = 0u; i < B.block; i ++ ) { sum += min( textureLoad( picture, g.xy * B.block + vec2u( i, j ), 0 ).xyz, vec3f( 60.0 ) ); } }
+	textureStore( out, g.xy, vec4f( sum / f32( B.block * B.block ), 1.0 ) );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn spread( @builtin( global_invocation_id ) g: vec3u ) {
+
+	let n = vec2i( textureDimensions( out ) );
+	if ( any( vec2i( g.xy ) >= n ) ) { return; }
+
+	var sum = vec4f( 0.0 );
+	let far = i32( 3.0 * B.sigma + 0.5 );
+	for ( var k = - far; k <= far; k ++ ) { sum += vec4f( textureLoad( picture, clamp( vec2i( g.xy ) + k * B.way, vec2i( 0 ), n - 1 ), 0 ).xyz, 1.0 ) * exp( - 0.5 * f32( k * k ) / ( B.sigma * B.sigma ) ); }
+	textureStore( out, g.xy, vec4f( sum.xyz / sum.w, 1.0 ) );
+
+}
+
+// Yellow turned towards orange: a hue between red ( 0 ) and yellow ( 1 ) goes back by much times its square, one between yellow and
+// green ( 2 ) less and less; what its light loses by that is mostly given back.
+fn amber( x: vec3f, much: f32 ) -> vec3f {
+
+	if ( much <= 0.0 || x.z > x.x || x.z > x.y ) { return x; }
+
+	let hi = max( x.x, x.y );
+	let c = max( hi - x.z, 1e-6 );
+	let h = select( 2.0 - ( x.x - x.z ) / c, ( x.y - x.z ) / c, x.x >= x.y );
+	let k = h - much * pow( select( 2.0 - h, h, h < 1.0 ), 2.0 );
+	let y = vec3f( select( x.z + c * ( 2.0 - k ), hi, k <= 1.0 ), select( hi, x.z + c * k, k <= 1.0 ), x.z );
+	return y * pow( max( dot( x, LIGHT ), 1e-6 ) / max( dot( y, LIGHT ), 1e-6 ), 0.6 );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn finish( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= D.size ) ) { return; }
+
+	// a lens is a little soft
+	var a = vec3f( 0.0 );
+	let n = vec2i( D.size ) - 1;
+	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) { a += textureLoad( picture, clamp( vec2i( g.xy ) + vec2i( i, j ), vec2i( 0 ), n ), 0 ).xyz * select( 0.7217, 0.13915, i != 0 ) * select( 0.7217, 0.13915, j != 0 ); } }
+	let q = ( vec2f( g.xy ) + 0.5 ) / vec2f( D.size );
+	a = mix( a, 0.5 * textureSampleLevel( glow0, edge, q, 0.0 ).xyz + 0.3 * textureSampleLevel( glow1, edge, q, 0.0 ).xyz + 0.2 * textureSampleLevel( glow2, edge, q, 0.0 ).xyz, D.gain.w ) * 0.6;
+
+	// Narkowicz's fit of the ACES curve, colour by colour: a deep blue stays deep
+	a = clamp( a * ( 2.51 * a + 0.03 ) / ( a * ( 2.43 * a + 0.59 ) + 0.14 ), vec3f( 0.0 ), vec3f( 1.0 ) );
+	a = select( 1.055 * pow( max( a, vec3f( 1e-9 ) ), vec3f( 1.0 / 2.4 ) ) - 0.055, 12.92 * a, a <= vec3f( 0.0031308 ) );
+	a = clamp( 0.42 + ( a - 0.42 ) * D.white.w, vec3f( 0.0 ), vec3f( 1.0 ) );
+	textureStore( out, g.xy, vec4f( clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) * D.white.xyz, 1.0 ) );
+
+}

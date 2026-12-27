@@ -1,4 +1,4 @@
-import type { Place, Figure } from './Performer.ts';
+import type { BodyPlace, BodyFigure } from './Performer.ts';
 import type { Pose } from './Library.ts';
 import type { Fit } from './Fit.ts';
 import { PUSH, Passing, away, decay, gone, takes, timeFor } from './Inertia.ts';
@@ -76,8 +76,8 @@ export type Ground = ( x: number, z: number ) => number;
 /** What the feet are fitted to: the figure, where it is, and its pose, written into `turns` and `places`
  * (legs, from the ground under the body). */
 export interface Stepping {
-	body: Figure;
-	place: Readonly<Place>;
+	body: BodyFigure;
+	place: Readonly<BodyPlace>;
 	pose: Pose;
 	/** the capture's own, whatever is still laid over it: its feet are where the body's are to be */
 	own: Pose;
@@ -486,7 +486,7 @@ export class Feet {
 
 	/** The legs bent for the feet to be where they are to, as firmly as each stands; or wholly for them to be where they are
 	 * `given`. */
-	stand( { offsets }: Figure, turns: Float32Array, places: Float32Array, given: readonly Float64Array[] | null = null ): void {
+	stand( { offsets }: BodyFigure, turns: Float32Array, places: Float32Array, given: readonly Float64Array[] | null = null ): void {
 
 		for ( let i = 0; i < 2; i ++ ) {
 
@@ -502,7 +502,7 @@ export class Feet {
 	}
 
 	/** Where they are, into a moment: how firmly, and how long the legs may be. */
-	tell( { ends, firm, long }: Moment, { offsets }: Figure, space: Space ): void {
+	tell( { ends, firm, long }: Moment, { offsets }: BodyFigure, space: Space ): void {
 
 		for ( let i = 0; i < 2; i ++ ) {
 
@@ -598,7 +598,7 @@ export class Feet {
 	}
 
 	// how the ground rises under a body that is down on it, by `share`
-	private lean( dt: number, body: Figure, place: Readonly<Place>, ground: Ground, share: number ): void {
+	private lean( dt: number, body: BodyFigure, place: Readonly<BodyPlace>, ground: Ground, share: number ): void {
 
 		const { tilt, rise, riseRate } = this;
 		if ( share > 0 || rise[ 0 ] || rise[ 1 ] ) {

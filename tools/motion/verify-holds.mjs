@@ -48,7 +48,7 @@ import '../kit/help.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { THINGS, fits } from '../../app/motions/things.ts';
-import { Choice, Performer, holdOf, readLibrary, singly } from '../../packages/motion/index.ts';
+import { MotionChoice, Performer, holdOf, readLibrary, singly } from '../../packages/motion/index.ts';
 import { BONES } from '../../packages/motion/Fingers.ts';
 import { J, STANDARD } from '../../packages/motion/Skeleton.ts';
 import { turn } from '../../packages/motion/quat.ts';
@@ -247,7 +247,7 @@ function about( choice, { pick = 0.35, leg = LEG, leftHanded = false, Body = Per
 /** A choice from motion libraries' files. */
 export async function read( names ) {
 
-	return new Choice( await readLibrary( names.map( ( name ) => {
+	return new MotionChoice( await readLibrary( names.map( ( name ) => {
 
 		const file = `${ ROOT }/public/characters/motions/${ name }.motion`;
 		if ( ! existsSync( file ) ) {

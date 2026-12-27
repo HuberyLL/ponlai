@@ -14,7 +14,7 @@
 // person's body does.
 import { usualWalk } from '../../packages/game/sim/index.ts';
 import type { Sex } from '../../packages/island/land.ts';
-import { holdOf, singly, type Choice, type Load, type Performer, type Place } from '../../packages/motion/index.ts';
+import { holdOf, singly, type MotionChoice, type Load, type Performer, type BodyPlace } from '../../packages/motion/index.ts';
 import { THINGS, type ThingName } from './things.ts';
 
 /** the figures step at the display's rate (s) */
@@ -30,7 +30,7 @@ const wayBy = ( ...by: [ number, number ][] ): Way => ( { by, long: by.slice( 1 
 /** to where it stops first, or does what is shown; from there off, and off with what goes with travelling */
 const THERE = wayBy( [ 0, 0 ], [ 0, 2.5 ] ), OFF = wayBy( [ 0, 2.5 ], [ 0, 5.5 ], [ 3, 5.5 ] ), AROUND = wayBy( [ 0, 2.5 ], [ 0, 7.5 ], [ 4, 7.5 ], [ 7, 4.5 ], [ 12, 4.5 ] );
 
-const START: Place = { x: 0, z: 0, turn: 0 };
+const START: BodyPlace = { x: 0, z: 0, turn: 0 };
 
 /** what a way that holds something is shown with, by what holds it (packages/motion Library.ts `Holder`) */
 const CARRIED: Readonly<Partial<Record<string, ThingName>>> = { hands: 'box', shoulder: 'log' };
@@ -56,10 +56,10 @@ export interface Showing {
 export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walkSpeed: GAME_WALK, stays: 10, body: 1, sex: 'male', years: 30 };
 
 /** The ways of moving a library has captures of. */
-export const waysOf = ( { library: { ways, runs } }: Choice ): string[] => ways.filter( ( _, i ) => runs[ i ].length > 0 );
+export const waysOf = ( { library: { ways, runs } }: MotionChoice ): string[] => ways.filter( ( _, i ) => runs[ i ].length > 0 );
 
 /** The library a way is shown by: the game's own, or the further one, of what no job of the game asks for (Motions.ts). */
-export const shownBy = ( way: string, own: Choice, further: Choice ): Choice => waysOf( own ).includes( way ) ? own : further;
+export const shownBy = ( way: string, own: MotionChoice, further: MotionChoice ): MotionChoice => waysOf( own ).includes( way ) ? own : further;
 
 /** The point `far` along a way whose corners are `wide` times as far apart. */
 function along( { by }: Way, far: number, wide: number, out: Float64Array | number[] ): void {
@@ -100,7 +100,7 @@ export class MotionPlay {
 	private readonly pace: number;
 	private readonly wide: number;
 	private readonly round: Way;
-	private readonly at: Place[];
+	private readonly at: BodyPlace[];
 
 	constructor( performer: Performer, showing: Readonly<Showing> ) {
 

@@ -1,4 +1,4 @@
-import { Performer, type Choice, type Figure, type Intent, type Load, type Place } from '../../motion/index.ts';
+import { Performer, type MotionChoice, type BodyFigure, type Intent, type Load, type BodyPlace } from '../../motion/index.ts';
 import { motionOf, type Motion } from '../sim/registry.ts';
 import type { ActionCall, Vec2, Villager } from '../sim/types.ts';
 
@@ -28,7 +28,7 @@ import type { ActionCall, Vec2, Villager } from '../sim/types.ts';
  * work facing a point. */
 export interface Rest {
 	posture?: 'sit' | 'lie';
-	seat?: Place;
+	seat?: BodyPlace;
 	face?: { x: number; z: number };
 }
 
@@ -56,7 +56,7 @@ export class Drawn {
 	private pick = 0;
 	private last: Villager[ 'last' ] | undefined;
 	private under: ActionCall | null = null;
-	private gesture: { way: Motion; to: Place; left: number; waited: number } | null = null;
+	private gesture: { way: Motion; to: BodyPlace; left: number; waited: number } | null = null;
 	private load: string | undefined;
 	// the way its point goes on from here, and how fast (m a second)
 	private readonly way: number[] = [];
@@ -86,7 +86,7 @@ export class Drawn {
 	} };
 
 	/** Its figure's body, and what it moves by. */
-	attach( motions: Choice, body: Figure, pick: number, leftHanded = false ): void {
+	attach( motions: MotionChoice, body: BodyFigure, pick: number, leftHanded = false ): void {
 
 		this.performer = new Performer( motions, body );
 		this.performer.leftHanded = leftHanded;
@@ -101,7 +101,7 @@ export class Drawn {
 	 * game ticks a second. `ground`: the height of what it stands on at a point. `kindOf`: the kind of
 	 * place a place id names, for its work's movement.
 	 */
-	step( v: Mover, alpha: number, rest: Rest | null, load: Load | null, lies: Place | null, dt: number, ticksPerSecond: number, ground: ( x: number, z: number ) => number, kindOf?: ( place: unknown ) => string | undefined ): void {
+	step( v: Mover, alpha: number, rest: Rest | null, load: Load | null, lies: BodyPlace | null, dt: number, ticksPerSecond: number, ground: ( x: number, z: number ) => number, kindOf?: ( place: unknown ) => string | undefined ): void {
 
 		const { performer, intent, way } = this;
 		const x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha, z = v.prev.z + ( v.pos.z - v.prev.z ) * alpha;

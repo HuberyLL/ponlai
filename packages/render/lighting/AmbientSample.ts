@@ -205,8 +205,9 @@ export interface AmbientReceiver {
 	kind?: string;
 	/** how much light it lets through, 0..1 (see the header) */
 	translucency?: F | number;
-	/** a thin layer: `ambientEnvironment` also returns its single scattering's light */
-	thin?: boolean;
+	/** a thin layer: `ambientEnvironment` also returns its single scattering's light; or flesh, which
+	 * scatters it too: how much of the light's direction it keeps, by colour (people/PeopleLighting.ts) */
+	thin?: boolean | V3;
 	tier?: AmbientTier;
 	/** weighs the eight probes round its point by the side of the surface they stand on: what people
 	 * build, whose walls are thinner than a cell */
@@ -439,7 +440,8 @@ export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irra
 	const P = positionWorld, N = normalWorld, t = receiver.translucency ?? 0;
 	const point = receiver.offset === 'up' ? P.add( vec3( 0, LIFT, 0 ) ) : ambientPoint( P, N );
 	// the environment's stand-in is a uniform sky's, its irradiance
-	const thinAt = ( field: AmbientField ): V3 => field.low( normalWorldGeometry.mul( faceDirection ).mul( 0.75 ) );
+	const kept = receiver.thin;
+	const thinAt = ( field: AmbientField ): V3 => typeof kept === 'object' ? mix( field.low( vec3( 0 ) ), field.low( normalWorldGeometry ), kept ) : field.low( normalWorldGeometry.mul( faceDirection ).mul( 0.75 ) );
 	let E: V3, front: V3, thin: V3 | undefined;
 	if ( receiver.weight ) {
 

@@ -77,9 +77,9 @@ export default defineConfig( ( { mode } ) => ( {
 		chunkSizeWarningLimit: 1500,
 		// keep third-party licence notices ( /*! ... */ ) in the bundle
 		rolldownOptions: {
-			// the island's page, and with `--mode scenes` the test scenes' (app/scenes/) and the
-			// motion preview's (app/motions/)
-			input: mode === 'scenes' ? [ 'index.html', 'scenes.html', 'motions.html' ] : [ 'index.html' ],
+			// the island's page, and with `--mode scenes` the test scenes' (app/scenes/), the
+			// motion preview's (app/motions/) and the camera's (app/cameras/)
+			input: mode === 'scenes' ? [ 'index.html', 'scenes.html', 'motions.html', 'cameras.html' ] : [ 'index.html' ],
 			output: {
 				comments: { legal: true },
 				// A chunk that is no entry of its own holds the code the page and its lazy parts
