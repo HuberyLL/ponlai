@@ -8,6 +8,7 @@ import type { Bearing, Build, Outfit } from '../../../render/building.ts';
 import { type HeapKit, heaped } from '../Heaped.ts';
 import { type Wrap, wrappedFacet, wrappedShell } from '../Wrapped.ts';
 import type { By } from '../europe/Building.ts';
+import { type SurfaceKit, surfaced } from '../Surfaced.ts';
 import { type Kit1500, raised } from '../europe1500/Building.ts';
 import type { Palette } from './Stuffs.ts';
 import { type Made, set } from './Things.ts';
@@ -18,6 +19,8 @@ export interface SpaceKit extends Kit1500 {
 	/** what the parts of a thing are made of, by the thing's name */
 	things: By<Palette>;
 	heaps?: By<HeapKit>;
+	/** what is laid on surfaces bent both ways */
+	surfaces?: By<SurfaceKit>;
 	/** things that only this list has */
 	made?: Readonly<Record<string, Made>>;
 }
@@ -34,6 +37,7 @@ export function assembled( build: Build, bearing: Bearing, seed: number, { thing
 	{ const s = next(); for ( const v of house.vessels ) if ( v.as === 'shell' && isWrapped( v ) ) { const one = got( wraps, v.of ); if ( one ) wrappedShell( s, v, one ); } }
 	{ const s = next(); for ( const f of facets ) { const one = got( wraps, f.of ); if ( one ) wrappedFacet( s, f, one ); } }
 	{ const s = next(); for ( const t of things ) { const one = got( kit.things, t.of ); if ( one ) set( s, t, one, kit.made ); } }
+	for ( const c of house.surfaces ) { const s = next(), one = got( kit.surfaces, c.of ); if ( one ) surfaced( s, c, one ); }
 	if ( kit.heaps ) { const s = next(); for ( const m of mounds ) { const one = got( kit.heaps, m.of ); if ( one ) heaped( s, m, one ); } }
 	// ( the older lists know a name only as it stands: each is called what this list calls it )
 	const named = <T extends { of?: string }>( all: readonly T[], by: By<unknown> | undefined ): T[] => all.map( ( one ) => { const of = known( by, one.of ); return of === undefined || of === one.of ? one : { ...one, of }; } );

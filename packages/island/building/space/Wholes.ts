@@ -1,13 +1,15 @@
 // The places this kind was examined on: real ones by their published measures and two of our own, each a skeleton with
 // numbers of its own and the name of a list. Where the numbers come from is told in the look's own notes.
-import type { Outfit, Vec } from '../../../render/building.ts';
+import { type Outfit, type Vec, outfitAt } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
 import { MATERIALS_1500 } from '../europe1500/Stones.ts';
 import { assembled } from './Building.ts';
 import { firstLander, moonBase, redSettlement } from './Grounds.ts';
 import { type SpaceList, SPACE_LISTS } from './Lists.ts';
-import { clothRooms, firstStation, insideRing, mendingHarbour, trussStation, turningRing } from './Orbit.ts';
+import { clothRooms, firstStation, mendingHarbour, trussStation, turningRing } from './Orbit.ts';
+import { insideRing } from './Ring.ts';
+import { joinedThreeWays, thingsSetOut } from './Scenes.ts';
 import { detectorHall, drillPlatform, foldingPad, launchTower, polarStation, radioDish, refineryCorner, yardCrane } from './Yards.ts';
 
 /** A place or a piece of one, and how it is looked at: `coarse`, how coarse its parts are, by how far one stands before it; `near`, what of it stands there. */
@@ -24,7 +26,7 @@ export const SPACE_WHOLES = {
 	polarstation: { list: 'polar', plan: () => polarStation(), coarse: 5 },
 	// ---- in orbit
 	trussstation: { list: 'orbit', plan: () => trussStation(), coarse: 6 },
-	firststation: { list: 'seventies', plan: () => firstStation(), coarse: 4 },
+	firststation: { list: 'seventies', plan: () => outfitAt( firstStation(), { at: [ 0, 0, 0 ], x: [ 0, 1, 0 ], y: [ - 1, 0, 0 ], z: [ 0, 0, 1 ] } ), coarse: 4 },
 	clothmodule: { list: 'orbit', plan: () => clothRooms(), coarse: 4 },
 	turningring: { list: 'colony', plan: () => turningRing(), coarse: 1 },
 	insidering: { list: 'colony', plan: () => insideRing(), coarse: 1 },
@@ -34,6 +36,9 @@ export const SPACE_WHOLES = {
 	// ---- our own
 	orbitharbour: { list: 'orbit', plan: () => mendingHarbour(), coarse: 6 },
 	redsettlement: { list: 'mars', plan: () => redSettlement(), coarse: 5 },
+	// ---- what is new here, by itself
+	kit: { list: 'orbit', plan: () => joinedThreeWays(), coarse: 3 },
+	parts: { list: 'setout', plan: () => thingsSetOut(), coarse: 1 },
 } as const satisfies Readonly<Record<string, SeenPlace>>;
 
 /** The lists with the materials they name. */
@@ -65,5 +70,7 @@ export const SPACE_WHOLE_SAMPLES: Readonly<Record<string, Laid>> = {
 	spfirstlander: ( build, works, seed ) => whole( 'firstlander', build, works, seed ),
 	spmoonbase: ( build, works, seed ) => whole( 'moonbase', build, works, seed ),
 	sporbitharbour: ( build, works, seed ) => whole( 'orbitharbour', build, works, seed ),
+	spkit: ( build, works, seed ) => whole( 'kit', build, works, seed ),
+	spparts: ( build, works, seed ) => whole( 'parts', build, works, seed ),
 	spredsettlement: ( build, works, seed ) => whole( 'redsettlement', build, works, seed ),
 };

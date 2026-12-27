@@ -22,8 +22,8 @@ export interface Thing { of: string; at: Vec; along: Vec; out: Vec; size: Vec; w
 export interface Facet { of: string; corners: readonly [ Vec, Vec, Vec, Vec ] }
 /** Something long and round that earth lies on. */
 export interface Hull { from: Vec; to: Vec; radius: number }
-/** Loose earth or sand heaped over things until it lies as steep as it can: over an oblong of the ground, from which it rises. `thick`: how much lies over their crowns; `slope`: how steep it comes down, a rise to a metre; `layer`: it was laid by a machine in bands so high. */
-export interface Mound { of: string; size: readonly [ number, number, number, number ]; ground: number; over: readonly Hull[]; thick: number; slope: number; layer?: number; /** what is left open in it: whatever lies in one of these stays free */ open?: readonly Hull[] }
+/** Loose earth or sand heaped over things until it lies as steep as it can: over an oblong of the ground, from which it rises. With nothing to lie over it is the ground itself. `thick`: how much lies over their crowns; `slope`: how steep it comes down, a rise to a metre; `layer`: it was laid by a machine in bands so high. */
+export interface Mound { of: string; size: readonly [ number, number, number, number ]; ground: number; over: readonly Hull[]; thick: number; slope: number; layer?: number; /** what is left open in it: whatever lies in one of these stays free */ open?: readonly Hull[]; /** what went over it: wheels along a line, two so far apart or, with 0, one, each so wide and pressed in so deep; and where people walk, by how far about */ ruts?: ReadonlyArray<{ line: readonly Vec[]; apart: number; wide: number; deep?: number }>; trodden?: readonly Hull[]; /** where one stands who looks at it: further off it may be coarser */ near?: Vec }
 
 export interface Outfit extends Skeleton { things: Thing[]; facets: Facet[]; leads: Led[]; mounds: Mound[] }
 export const outfit = ( some: Partial<Outfit> = {} ): Outfit => ( { ...bones(), things: [], facets: [], leads: [], mounds: [], ...some } );
@@ -53,7 +53,7 @@ export function outfitAt( o: Skeleton | Outfit, s: Stand ): Outfit {
 		things: things.map( ( t ) => ( { ...t, at: at( t.at ), along: way( t.along ), out: way( t.out ) } ) ),
 		facets: facets.map( ( f ) => ( { ...f, corners: f.corners.map( at ) as unknown as Facet[ 'corners' ] } ) ),
 		leads: leads.map( ( l ) => ( { ...l, line: l.line.map( at ), holds: l.holds.map( ( h ) => ( { ...h, at: at( h.at ), along: way( h.along ), side: way( h.side ), out: way( h.out ) } ) ), strands: l.strands.map( ( q ) => ( { ...q, line: q.line.map( at ), out: way( q.out ), pieces: q.pieces.map( ( p ) => p.as === 'straight' ? { ...p, from: at( p.from ), to: at( p.to ), out: way( p.out ) } : { ...p, at: at( p.at ), into: way( p.into ), onto: way( p.onto ) } ) } ) ) } ) ),
-		mounds: mounds.map( ( m ) => { if ( ! upright || Math.abs( s.x[ 0 ] ) < 0.9999 ) throw new Error( 'a mound lies as the ground does' ); const over = ( h: Hull ): Hull => ( { ...h, from: at( h.from ), to: at( h.to ) } ); return { ...m, size: [ m.size[ 0 ] + s.at[ 0 ], m.size[ 1 ] + s.at[ 0 ], m.size[ 2 ] + s.at[ 2 ], m.size[ 3 ] + s.at[ 2 ] ], ground: m.ground + s.at[ 1 ], over: m.over.map( over ), ...m.open ? { open: m.open.map( over ) } : {} }; } ),
+		mounds: mounds.map( ( m ) => { if ( ! upright || Math.abs( s.x[ 0 ] ) < 0.9999 ) throw new Error( 'a mound lies as the ground does' ); const over = ( h: Hull ): Hull => ( { ...h, from: at( h.from ), to: at( h.to ) } ); return { ...m, size: [ m.size[ 0 ] + s.at[ 0 ], m.size[ 1 ] + s.at[ 0 ], m.size[ 2 ] + s.at[ 2 ], m.size[ 3 ] + s.at[ 2 ] ], ground: m.ground + s.at[ 1 ], over: m.over.map( over ), ...m.open ? { open: m.open.map( over ) } : {}, ...m.ruts ? { ruts: m.ruts.map( ( r ) => ( { ...r, line: r.line.map( at ) } ) ) } : {}, ...m.trodden ? { trodden: m.trodden.map( over ) } : {}, ...m.near ? { near: at( m.near ) } : {} }; } ),
 	};
 
 }

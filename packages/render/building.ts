@@ -70,7 +70,7 @@ export { SPANS, roundPath, spanAlong, spanHall, spanPoints, spanScreen, spanned 
 export { type Pile, type SteppedPlan, type StoreyLayer, type StoreyPiece, facing, fourfold, pileHigh, pileLine, piled, steppedRing, steppedSection, tapered } from './building/plan/Towers.ts';
 export { drum, ironLadder, mainOn, ringWalk } from './building/plan/Vessels.ts';
 export { type Dressing, DRESSINGS, dressed } from './building/plan/Windows.ts';
-export { type Facet, type Hull, type Mound as HeapedMound, type Outfit, type Thing, boxFacets, cornersAbout, gatheredOutfits, loftedFacets, outfit, outfitAt, standAt, thingAt } from './building/plan/Outfit.ts';
+export { type Facet, type Hull, type Mound as HeapedMound, type Outfit, type Thing, boxFacets, cornersAbout, gatheredOutfits, loftedFacets, outfit, outfitAt, placeIn, standAt, thingAt } from './building/plan/Outfit.ts';
 export { latticeBars } from './building/plan/Lattices.ts';
 export { cellField, cellWing, radiatorWing } from './building/plan/Wings.ts';
 export { type Link as DoorLink, type Module, MODULE_DOOR, ballModule, blownModule, bodiesOfModules, dockedModules, drumModule, hullsOfModules, lockModule, nodeModule, servedModules, tunnelModule } from './building/plan/Modules.ts';

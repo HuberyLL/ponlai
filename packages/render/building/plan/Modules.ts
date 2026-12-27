@@ -82,7 +82,7 @@ export function drumModule( { of = 'drum', long, radius, fore = DOORED, aft = DO
 
 }
 /** A node: six doors, before and behind, to both sides, above and below. `radius` of its drum; it is no longer than its doors need. */
-export const nodeModule = ( { radius = 2.1, long = 2 * radius + 1.2, uses = { power: 1, hands: true } }: { radius?: number; long?: number; uses?: Uses } = {} ): Module => ( { ...drumModule( { of: 'node', long, radius, sides: { up: [ 0.5, 0 ], front: [ 0.5, Math.PI / 2 ], down: [ 0.5, Math.PI ], back: [ 0.5, - Math.PI / 2 ] }, hoops: [ 0.02, 0.98 ], uses } ) } );
+export const nodeModule = ( { radius = 2.1, long = 2 * radius + 1.2, skin, uses = { power: 1, hands: true } }: { radius?: number; long?: number; skin?: string; uses?: Uses } = {} ): Module => ( { ...drumModule( { of: 'node', long, radius, skin, sides: { up: [ 0.5, 0 ], front: [ 0.5, Math.PI / 2 ], down: [ 0.5, Math.PI ], back: [ 0.5, - Math.PI / 2 ] }, hoops: [ 0.02, 0.98 ], uses } ) } );
 /** A ball with doors where one wants them. */
 export function ballModule( { of = 'ball', radius, doors: ways, uses }: { of?: string; radius: number; doors: Readonly<Record<string, readonly [ out: Vec, up: Vec ]>>; uses?: Uses } ): Module {
 
@@ -95,7 +95,7 @@ export function ballModule( { of = 'ball', radius, doors: ways, uses }: { of?: s
 /** A way from one door to another: no wider than its doors, with a hoop every so often. */
 export const tunnelModule = ( long: number, { radius = MODULE_DOOR.ring + 0.1, of = 'tunnel', hoops = Math.max( 2, Math.round( long / 1.4 ) + 1 ) }: { radius?: number; of?: string; hoops?: number } = {} ): Module => drumModule( { of, long, radius, fore: { as: 'door', deep: 0.12 }, aft: { as: 'door', deep: 0.12 }, hoops: Array.from( { length: hoops }, ( _, k ) => k / ( hoops - 1 ) ), sheet: [ 1.4, 7 ], uses: { hands: true } } );
 /** A lock: a small drum with one door to its house and one, larger in its frame, to the outside. */
-export const lockModule = ( { long = 4.4, radius = 1.7, windows = [ [ 0.6, 0.9, 0.34 ] ] }: Partial<Pick<DrumModule, 'long' | 'radius' | 'windows'>> = {} ): Module => drumModule( { of: 'lock', long, radius, aft: { as: 'door', deep: 0.5 }, fore: { as: 'door', deep: 0.45, free: 'lock' }, windows, hoops: [ 0.05, 0.5, 0.95 ], uses: { hands: true, power: 0.5 } } );
+export const lockModule = ( { long = 4.4, radius = 1.7, windows = [ [ 0.6, 0.9, 0.34 ] ], skin }: Partial<Pick<DrumModule, 'long' | 'radius' | 'windows' | 'skin'>> = {} ): Module => drumModule( { of: 'lock', long, radius, skin, aft: { as: 'door', deep: 0.5 }, fore: { as: 'door', deep: 0.45, free: 'lock' }, windows, hoops: [ 0.05, 0.5, 0.95 ], uses: { hands: true, power: 0.5 } } );
 /** A room of cloth, blown up once it is there: far wider than what it was carried in, stiff at both ends, held by a net of straps. */
 export function blownModule( { of = 'blown', long, radius, windows = [], uses }: Pick<DrumModule, 'of' | 'long' | 'radius' | 'windows' | 'uses'> ): Module {
 

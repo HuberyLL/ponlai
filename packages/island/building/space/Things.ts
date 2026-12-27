@@ -85,6 +85,34 @@ export const SPACE_THINGS: Readonly<Record<string, Made>> = {
 	tyre: { cell: 0.04, grow: ( g, [ w, , d ], p ) => { const r = w / 2; disc( g, p.metal, [ [ 0.62 * r, 0.1 * d ], [ 0.94 * r, 0.02 * d ], [ r, 0.2 * d ], [ r, 0.8 * d ], [ 0.94 * r, 0.98 * d ], [ 0.62 * r, 0.9 * d ] ] ); disc( g, p.second, [ [ 0.62 * r, 0.12 * d ], [ 0.62 * r, 0.5 * d ], [ 0.2 * r, 0.7 * d ], [ 0.2 * r, 0.95 * d ], [ 0.001, d ] ] ); for ( let k = 0; k < 18; k ++ ) { const q = turn( k, 18, 1.01 * r, d / 2 ), l = Math.hypot( q[ 0 ], q[ 1 ] ), u: Vec = [ q[ 0 ] / l, q[ 1 ] / l, 0 ]; box( g, p.metal, [ 0.03, 0.09 * r, 0.8 * d ], q, { along: u, up: [ - u[ 1 ], u[ 0 ], 0 ] } ); } } },
 	/** bottles for gas stood in a frame */
 	bottles: { cell: 0.04, grow: ( g, [ w, h, d ], p ) => { const n = Math.max( 2, Math.round( w / 0.3 ) ), m = Math.max( 1, Math.round( h / 0.3 ) ); for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < m; j ++ ) { const r = 0.42 * Math.min( w / n, h / m ), at: Vec = [ ( ( i + 0.5 ) / n - 0.5 ) * w, ( ( j + 0.5 ) / m - 0.5 ) * h, 0 ]; disc( g, i % 3 === 1 ? p.signal : p.body, [ [ r, 0.02 ], [ r, 0.8 * d ], [ 0.7 * r, 0.88 * d ], [ 0.3 * r, 0.92 * d ], [ 0.3 * r, d ], [ 0.001, d ] ], at ); } for ( const z of [ 0.25, 0.7 ] ) for ( const e of [ - 1, 1 ] ) { box( g, p.metal, [ w + 0.05, 0.03, 0.05 ], [ 0, e * h / 2, z * d ] ); box( g, p.metal, [ 0.03, h + 0.05, 0.05 ], [ e * w / 2, 0, z * d ] ); } } },
+	/** a sheet riveted over a hole that was mended; `size[ 2 ]` the radius of what it lies on, 0 for flat */
+	patch: { of: 3, cell: 0.05, grow: ( g, [ w, h, bend ], p ) => { const on = ( u: number, v: number, o: number ): Vec => { const a = bend ? v / bend : 0; return bend ? [ u, ( bend + o ) * Math.sin( a ), ( bend + o ) * Math.cos( a ) - bend ] : [ u, v, o ]; }; pane( g, [ p.second, p.metal, p.signal ][ g.own % 3 ], [ w, h ], ( u, v ) => on( u, v, 0.012 + 0.003 * noise3( u * 3, v * 3, g.own ) ), { fine: Math.min( 0.12, h / 5 ), along: w / 6 } ); const n = Math.max( 2, Math.round( w / 0.13 ) ), m = Math.max( 2, Math.round( h / 0.13 ) ); for ( let i = 0; i <= n; i ++ ) for ( let j = 0; j <= m; j ++ ) if ( ! i || i === n || ! j || j === m ) box( g, p.metal, [ 0.018, 0.018, 0.012 ], on( ( i / n - 0.5 ) * ( w - 0.05 ), ( j / m - 0.5 ) * ( h - 0.05 ), 0.016 ) ); } },
+	/** somebody in a suit, standing, at work with both hands, or afloat ( `which` ). x is the way they look, z their upright, `size[ 2 ]` how tall they are */
+	suit: { of: 3, cell: 0.03, grow: ( g, [ , , tall ], p ) => {
+
+		const k = tall / 1.92, s = ( v: Vec ): Vec => [ v[ 0 ] * k, v[ 1 ] * k, v[ 2 ] * k ], limb = ( look: Look, line: readonly Vec[], r: number ) => rod( g, look, line.map( s ), r * k ), afloat = g.own % 3 === 2, busy = g.own % 3 > 0;
+		disc( g, p.cover, ( [ [ 0.001, 0.86 ], [ 0.17, 0.87 ], [ 0.225, 0.95 ], [ 0.215, 1.1 ], [ 0.255, 1.28 ], [ 0.255, 1.44 ], [ 0.17, 1.55 ], [ 0.001, 1.56 ] ] as const ).map( ( [ r, z ] ): Point => [ r * k, z * k ] ) );
+		disc( g, p.metal, ( [ [ 0.232, 1.03 ], [ 0.24, 1.045 ], [ 0.24, 1.075 ], [ 0.232, 1.09 ] ] as const ).map( ( [ r, z ] ): Point => [ r * k, z * k ] ) );
+		// ( a round helmet, and before it a visor with gold on it )
+		const round = ( r: number, z: number, n = 9 ): Point[] => Array.from( { length: n }, ( _, i ): Point => { const a = Math.PI * i / ( n - 1 ); return [ Math.max( 0.001, r * Math.sin( a ) ) * k, ( z - r * Math.cos( a ) ) * k ]; } );
+		disc( g, p.body, round( 0.185, 1.7 ) ); disc( g, p.back, round( 0.165, 1.695 ), s( [ 0.052, 0, 0 ] ) );
+		// ( what keeps them alive on their back, what they read on their breast: boxes with their edges rounded )
+		const soft = ( [ w, h, d ]: Vec, at: Vec, r: number ) => body( g, p.body, ( [ [ 0.001, 0 ], [ 0.5 - r, 0 ], [ 0.5 - 0.3 * r, 0.3 * r ], [ 0.5, r ], [ 0.5, 1 - r ], [ 0.5 - 0.3 * r, 1 - 0.3 * r ], [ 0.5 - r, 1 ], [ 0.001, 1 ] ] as const ).map( ( [ a, b ] ): Point => [ a * h * k, b * d * k ] ), s( at ), { ...out, along: Y, squash: w / h, ring: Array.from( { length: 24 }, ( _, i ): Point => { const a = 2 * Math.PI * i / 24, c = Math.cos( a ), q = Math.sin( a ); return [ Math.sign( c ) * Math.abs( c ) ** 0.45, Math.sign( q ) * Math.abs( q ) ** 0.45 ]; } ) } );
+		soft( [ 0.24, 0.52, 0.74 ], [ - 0.31, 0, 0.95 ], 0.13 ); soft( [ 0.15, 0.32, 0.25 ], [ 0.27, 0, 1.2 ], 0.16 ); box( g, p.dark, s( [ 0.02, 0.2, 0.1 ] ), s( [ 0.355, 0, 1.36 ] ) );
+		for ( const e of [ - 1, 1 ] ) {
+
+			const hip: Vec = [ 0, 0.115 * e, 0.92 ], knee: Vec = afloat ? [ 0.16, 0.16 * e, 0.52 + 0.05 * e ] : [ 0.05 * e, 0.14 * e, 0.5 ], ankle: Vec = afloat ? [ - 0.06 + 0.06 * e, 0.17 * e, 0.14 ] : [ - 0.02 + 0.07 * e, 0.16 * e, 0.12 ], shoulder: Vec = [ 0, 0.27 * e, 1.44 ], elbow: Vec = busy ? [ 0.2, 0.36 * e, 1.24 ] : [ 0.03, 0.4 * e, 1.16 ], hand: Vec = busy ? [ 0.5, 0.17 * e, 1.34 + 0.06 * e ] : [ 0.17, 0.38 * e, 0.93 ];
+			limb( p.cover, [ hip, knee, ankle ], 0.108 ); limb( p.metal, [ [ knee[ 0 ], knee[ 1 ], knee[ 2 ] - 0.012 ], [ knee[ 0 ], knee[ 1 ], knee[ 2 ] + 0.012 ] ], 0.116 );
+			box( g, p.second, s( [ 0.31, 0.135, 0.13 ] ), s( [ ankle[ 0 ] + 0.05, ankle[ 1 ], ankle[ 2 ] - 0.055 ] ) );
+			limb( p.cover, [ shoulder, elbow, hand ], 0.082 ); limb( p.second, [ hand, [ hand[ 0 ] + ( busy ? 0.11 : 0.02 ), hand[ 1 ], hand[ 2 ] - ( busy ? 0 : 0.11 ) ] ], 0.062 );
+			// ( bands of colour, so that one is told from the other )
+			limb( p.signal, [ [ elbow[ 0 ] * 0.52, ( shoulder[ 1 ] + elbow[ 1 ] ) / 2, ( shoulder[ 2 ] + elbow[ 2 ] ) / 2 + 0.02 ], [ elbow[ 0 ] * 0.6, ( shoulder[ 1 ] + elbow[ 1 ] ) / 2, ( shoulder[ 2 ] + elbow[ 2 ] ) / 2 - 0.02 ] ], 0.087 );
+
+		}
+
+	} },
+	/** where a tree stands, by a plain crown on a stem: whoever draws the place puts a grown one there */
+	tree: { of: 5, cell: 0.5, grow: ( g, [ w, , d ], p ) => { const tip = g.own % 5 > 2; disc( g, p.dark, [ [ 0.03 * d, 0 ], [ 0.02 * d, 0.5 * d ], [ 0.001, 0.52 * d ] ] ); disc( g, p.cover, ( tip ? [ [ 0.001, 0.12 * d ], [ 0.42 * w, 0.16 * d ], [ 0.3 * w, 0.45 * d ], [ 0.14 * w, 0.76 * d ], [ 0.001, d ] ] : [ [ 0.001, 0.3 * d ], [ 0.36 * w, 0.38 * d ], [ 0.5 * w, 0.58 * d ], [ 0.4 * w, 0.82 * d ], [ 0.18 * w, 0.96 * d ], [ 0.001, d ] ] ) as Point[] ); } },
 	/** a stone, as it lies about */
 	stone: { of: 7, cell: 0.06, grow: ( g, [ w, h, d ], p ) => { const o = g.own % 7 * 3.1, n = 12; body( g, p.back, Array.from( { length: 7 }, ( _, k ): Point => { const a = Math.PI * k / 6; return [ Math.max( 0.001, Math.sin( a ) * w / 2 ), d * ( 0.4 - 0.6 * Math.cos( a ) ) ]; } ), [ 0, 0, 0 ], { ...out, squash: h / w, ring: ROUND( n ).map( ( [ a, b ], k ): Point => { const q = 1 + 0.35 * noise3( ( k % n ) * 0.7, o, 1.3 ); return [ a * q, b * q ]; } ) } ); } },
 	// ---- marks: numbers and stripes, all invented
