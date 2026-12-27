@@ -10,6 +10,7 @@
 // out is where the face lies.
 import { smax } from '../util/noise.ts';
 import type { Vec } from '../vegetation/grown/Axis.ts';
+import type { Rgb } from '../ground/Skin.ts';
 import { type Drawn, type Paint, type Point, type Stroke, draw, laid, outlineOf, readFrom } from './Drawing.ts';
 import { type Body, trusted } from './Net.ts';
 
@@ -23,6 +24,8 @@ export interface Turned {
 	arc?: number;
 	/** its round is made of so many ribs with a groove between two of them, so deep, metres; or it is fluted instead, so many hollows side by side that meet in an edge, or with a flat strip between two */
 	ribs?: { count: number; deep: number; as?: 'edge' | 'fillet' };
+	/** it is not round but goes by this outline, seen from its end, across ( z ) and toward y, drawn for a radius of 1: a tower on a plan with steps, a square baluster. One that every line from its middle leaves once only */
+	section?: readonly Point[];
 }
 
 /** Cut to an outline in x and y, as thick across it as said. */
@@ -66,6 +69,8 @@ export interface Placed {
 	less?: boolean;
 	soft?: number;
 	carved?: readonly Carving[];
+	/** all of it is painted in this colour, but for what is painted on it by itself */
+	hue?: Rgb;
 }
 
 export type Form = Turned | Sawn | Pierced | Run | Box | Ball | Limb | Joined;
@@ -228,6 +233,34 @@ function boxOf( line: readonly Point[], { low, step, nx, ny, outside }: Drawn ):
 
 }
 
+/** How far a turned thing reaches where it goes by an outline and not round: for a place along it and across, the radius that its line is to be asked for. What stands out of its line stands out of the outline by as much, whichever way a side looks, and is not drawn out where that is far from the middle. */
+function sectioned( section: readonly Point[], line: readonly Point[], step: number ): { reach: ( x: number, y: number, z: number ) => number; wide: Point } {
+
+	const n = section.length, from = Math.min( ...line.map( ( p ) => p[ 0 ] ) ), to = Math.max( ...line.map( ( p ) => p[ 0 ] ) ), m = Math.max( 2, Math.ceil( ( to - from ) / step ) + 1 ), radius = new Float64Array( m );
+	for ( let i = 1; i < line.length; i ++ ) {
+
+		const [ [ a, p ], [ b, q ] ] = line[ i ][ 0 ] < line[ i - 1 ][ 0 ] ? [ line[ i ], line[ i - 1 ] ] : [ line[ i - 1 ], line[ i ] ];
+		for ( let k = Math.ceil( ( a - from ) / step - 1e-6 ); k <= Math.floor( ( b - from ) / step + 1e-6 ) && k < m; k ++ ) radius[ k ] = Math.max( radius[ k ], b - a < 1e-9 ? Math.max( p, q ) : p + ( q - p ) * Math.max( 0, Math.min( 1, ( from + k * step - a ) / ( b - a ) ) ) );
+
+	}
+	const ax = Float64Array.from( section, ( p ) => p[ 0 ] ), ay = Float64Array.from( section, ( p ) => p[ 1 ] );
+	return { wide: [ Math.max( ...ax.map( Math.abs ) ), Math.max( ...ay.map( Math.abs ) ) ], reach: ( x, y, z ) => {
+
+		const R = Math.max( 1e-6, radius[ Math.max( 0, Math.min( m - 1, Math.round( ( x - from ) / step ) ) ) ] ), u = z / R, v = y / R;
+		let least = Infinity, within = false;
+		for ( let i = 0, j = n - 1; i < n; j = i ++ ) {
+
+			const ex = ax[ j ] - ax[ i ], ey = ay[ j ] - ay[ i ], px = u - ax[ i ], py = v - ay[ i ], t = Math.max( 0, Math.min( 1, ( px * ex + py * ey ) / ( ex * ex + ey * ey || 1e-12 ) ) ), dx = px - t * ex, dy = py - t * ey, d = dx * dx + dy * dy;
+			if ( d < least ) least = d;
+			if ( ay[ i ] > v !== ay[ j ] > v && u < ex * ( v - ay[ i ] ) / ( ay[ j ] - ay[ i ] ) + ax[ i ] ) within = ! within;
+
+		}
+		return Math.max( 0, R + ( within ? - 1 : 1 ) * R * Math.sqrt( least ) );
+
+	} };
+
+}
+
 /** A form with nothing on it. `edge`: how far an edge between two of its faces is rounded, metres. */
 function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 
@@ -307,7 +340,9 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 		}
 		case 'turned': {
 
-			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], out = outlineOf( line, step, n.straight ), [ l, h ] = boxOf( n.line, out ), R = h[ 1 ], { ribs, arc } = n;
+			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], grain = n.section ? Math.max( step, Math.max( ...n.line.map( ( p ) => Math.max( Math.abs( p[ 0 ] ), p[ 1 ] ) ) ) / 1000 ) : step, out = outlineOf( line, grain, n.straight ), [ l, h ] = boxOf( n.line, out ), R = h[ 1 ], { ribs, arc } = n, cut = n.section && sectioned( n.section, n.line, grain );
+			// (a tower is as large as a house: its line is worked out as finely as one sees it, not as an ornament's)
+			if ( cut ) return { low: [ l[ 0 ], - R * cut.wide[ 1 ], - R * cut.wide[ 0 ] ], high: [ h[ 0 ], R * cut.wide[ 1 ], R * cut.wide[ 0 ] ], at: plainAt, far: ( x, y, z ) => readFrom( out, out.outside, x, cut.reach( x, y, z ) ) };
 			const mid = arc === undefined ? R : ( l[ 1 ] + R ) / 2, half = arc === undefined ? 0 : arc / 2, wide = half && half < Math.PI / 2 ? R * Math.sin( half ) : R, down = half ? Math.min( R, l[ 1 ] ) * Math.cos( Math.min( Math.PI, half ) ) : - R;
 			return {
 				low: [ l[ 0 ], half ? down : - R, - wide ], high: [ h[ 0 ], R, wide ], round: arc === undefined ? R : undefined,
@@ -429,7 +464,7 @@ export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge:
 			} );
 
 		}
-		return { own, m, ox, oy, oz, low, high, less: p.less === true, soft: p.soft ?? form.soft ?? 0 };
+		return { own, m, ox, oy, oz, low, high, less: p.less === true, soft: p.soft ?? form.soft ?? 0, hue: p.hue };
 
 	} ), added = parts.filter( ( p ) => ! p.less );
 	type Part = typeof parts[ number ];
@@ -495,11 +530,12 @@ export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge:
 			p.own.at( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
 
 		},
-		paint: parts.some( ( p ) => p.own.paint ) ? ( x, y, z, look, to ) => {
+		paint: parts.some( ( p ) => p.own.paint || p.hue ) ? ( x, y, z, look, to ) => {
 
 			const p = nearest( x, y, z ), [ q, l ] = inward( p, x, y, z, look );
 			to[ 4 ] = 0;
 			p.own.paint?.( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
+			if ( p.hue && to[ 4 ] < 0.5 ) to.set( [ ...p.hue, 0, 1 ] );
 
 		} : undefined,
 	} );

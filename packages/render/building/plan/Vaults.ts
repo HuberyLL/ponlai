@@ -14,8 +14,8 @@ import type { Placed } from './Courses.ts';
 
 /** A place on a curved face: so far along a course and so far up from where it springs, each from 0 to 1. */
 export type Patch = ( u: number, v: number ) => Vec;
-/** `round`: its courses close on themselves. `faces`: a place under it, from which it is seen, the stones lying on the other side; `away`: it is seen from without instead, and every stone looks away from that place, wherever round it the stone lies. */
-export interface Shell { patch: Patch; round?: boolean; faces: Vec; away?: boolean }
+/** `round`: its courses close on themselves. `faces`: a place under it, from which it is seen, the stones lying on the other side; `away`: it is seen from without instead, and every stone looks away from that place, wherever round it the stone lies. `looks`: which way its face looks at each place, for one that goes so far round that no single place is under all of it. */
+export interface Shell { patch: Patch; round?: boolean; faces: Vec; away?: boolean; looks?: Patch }
 /** A stone of a curved face: `at` is the middle of what is seen of it, and it is so high. `bows`: how far the face itself stands out of its corners' plane there, less than 0 if it is hollow. */
 export interface FaceStone extends Placed { high: number; bows: number }
 /** An arch of ribs in an upright plane: the place under its crown at the height where it springs, the way from there to its right foot, its arcs, and whether its left half is there too. */
@@ -114,7 +114,7 @@ export function vaultOf( { as, corners, spring, rise, thick, arch = 'arc', crown
 }
 
 /** The stones of a curved face: each about so long and so broad up the face, a joint between two. `next`: how long the next one is, a share of the usual. */
-export function stonesOn( { patch, round, faces, away = false }: Shell, { long: usual, tall, joint, next }: { long: number; tall: number; joint: number; next?: () => number } ): FaceStone[] {
+export function stonesOn( { patch, round, faces, away = false, looks }: Shell, { long: usual, tall, joint, next }: { long: number; tall: number; joint: number; next?: () => number } ): FaceStone[] {
 
 	const out: FaceStone[] = [], STEPS = 24;
 	/** the shares of a line at which it has gone so far of its way */
@@ -149,7 +149,7 @@ export function stonesOn( { patch, round, faces, away = false }: Shell, { long: 
 			const share = ( s: number ) => round ? ( ( line.at( ( s % all + all ) % all ) ) + ( s >= all - 1e-9 ? 1 : 0 ) ) : line.at( s ), a = share( cuts[ k - 1 ] ), b = share( cuts[ k ] ), corners = [ patch( a, v0 ), patch( b, v0 ), patch( b, v1 ), patch( a, v1 ) ], m = corners.reduce( ( s, p ): Vec => [ s[ 0 ] + p[ 0 ] / 4, s[ 1 ] + p[ 1 ] / 4, s[ 2 ] + p[ 2 ] / 4 ], [ 0, 0, 0 ] as Vec );
 			const low = less( corners[ 1 ], corners[ 0 ] ), high = less( corners[ 2 ], corners[ 3 ] ), x = unit( [ low[ 0 ] + high[ 0 ], low[ 1 ] + high[ 1 ], low[ 2 ] + high[ 2 ] ] ), rise = less( mix( corners[ 3 ], corners[ 2 ], 0.5 ), mix( corners[ 0 ], corners[ 1 ], 0.5 ) );
 			let look = unit( cross( x, rise ) );
-			if ( ( dot( look, less( faces, m ) ) < 0 ) !== away ) look = [ - look[ 0 ], - look[ 1 ], - look[ 2 ] ];
+			if ( looks ? dot( look, looks( ( a + b ) / 2, ( v0 + v1 ) / 2 ) ) < 0 : ( dot( look, less( faces, m ) ) < 0 ) !== away ) look = [ - look[ 0 ], - look[ 1 ], - look[ 2 ] ];
 			// (`along` goes so that up the face is up the stone, whichever way the course was walked)
 			const up = unit( cross( look, x ) ), e = dot( up, rise ) < 0 ? - 1 : 1, along: Vec = [ x[ 0 ] * e, x[ 1 ] * e, x[ 2 ] * e ], upward: Vec = [ up[ 0 ] * e, up[ 1 ] * e, up[ 2 ] * e ], g = joint / 2;
 			// (half the joint all round)

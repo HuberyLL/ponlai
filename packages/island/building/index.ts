@@ -44,11 +44,15 @@ import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
 import { GREEN_CHINA_SAMPLES, GREEN_CHINA_WORKS, GREEN_EUROPE_SAMPLES, GREEN_EUROPE_WORKS, GREEN_STONE_SAMPLES, GREEN_STONE_WORKS, GREEN_WORKS, GREEN_WORK_SAMPLES } from './green/Works.ts';
+import { FLOWING_WORKS, FLOWING_WORK_SAMPLES } from './flowing/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import { ANCIENT } from './ancient/Lists.ts';
 import { ANCIENT_PART_SAMPLES } from './ancient/Parts.ts';
 import { ANCIENT_WHOLE_SAMPLES } from './ancient/Wholes.ts';
+import { INDIA } from './india/Lists.ts';
+import { INDIA_PART_SAMPLES } from './india/Parts.ts';
+import { INDIA_WHOLE_SAMPLES } from './india/Wholes.ts';
 import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
 import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
@@ -59,6 +63,8 @@ import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import { OTHERS_WORKS, OTHERS_WORK_SAMPLES } from './others/Works.ts';
+import { EUROPE1500_SCENE_SAMPLES } from './europe1500/Scenes.ts';
+import { EUROPE1500_WHOLE_SAMPLES, EUROPE1500_WORKS } from './europe1500/Wholes.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -192,6 +198,7 @@ export const TABLES = apart( {
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	greenWorks: { numbers: GREEN_WORKS, samples: GREEN_WORK_SAMPLES }, greenStoneWorks: { numbers: GREEN_STONE_WORKS, samples: GREEN_STONE_SAMPLES }, greenEuropeWorks: { numbers: GREEN_EUROPE_WORKS, samples: GREEN_EUROPE_SAMPLES }, greenChinaWorks: { numbers: GREEN_CHINA_WORKS, samples: GREEN_CHINA_SAMPLES },
+	flowingWorks: { numbers: FLOWING_WORKS, samples: FLOWING_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },
@@ -209,6 +216,9 @@ export const TABLES = apart( {
 	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
+	europe1500Wholes: { numbers: EUROPE1500_WORKS, samples: { ...EUROPE1500_WHOLE_SAMPLES, ...EUROPE1500_SCENE_SAMPLES } },
 	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
 	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
+	indiaWholes: { numbers: INDIA, samples: INDIA_WHOLE_SAMPLES },
+	indiaParts: { numbers: INDIA, samples: INDIA_PART_SAMPLES },
 } as const );

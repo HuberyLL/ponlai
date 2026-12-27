@@ -21,6 +21,10 @@ export function moved( s: Skeleton, by: Readonly<Vec>, turn = 0 ): Skeleton {
 		ceilings: s.ceilings.map( ( c ) => ( { ...c, along: way( c.along ), back: way( c.back ), high: c.high + up, panes: c.panes.map( ( p ) => ( { ...p, middle: corner( p.middle ), ...p.well ? { well: { ...p.well, is: { ...p.well.is, at: corner( p.well.is.at ), top: p.well.is.top + up, tiers: p.well.is.tiers.map( ( t ) => ( { ...t, foot: t.foot + up } ) ) } } } : {} } ) ) } ) ),
 		combs: s.combs.map( ( c ) => ( { ...c, at: at( c.at ), out: way( c.out ) } ) ), panels: s.panels.map( ( p ) => ( { ...p, at: at( p.at ), along: way( p.along ), out: way( p.out ) } ) ),
 		cloths: s.cloths.map( ( c ) => ( { ...c, held: c.held.map( ( h ) => ( { ...h, at: at( h.at ), ...h.to ? { to: { ...h.to, at: at( h.to.at ) } } : {} } ) ), ...c.blown ? { blown: way( c.blown ) } : {}, ...c.ropes ? { ropes: c.ropes.map( ( r ) => ( { ...r, from: at( r.from ), to: at( r.to ), ...r.by ? { by: r.by.map( at ) } : {} } ) ) } : {} } ) ),
+		// ( an edge that comes square to an axis no longer does when it has been turned )
+		surfaces: s.surfaces.map( ( c ) => ( { ...c, lines: c.lines.map( ( l ) => l.map( at ) ), ...c.ends && turn ? { ends: Object.fromEntries( Object.entries( c.ends ).filter( ( [ , e ] ) => e === 'level' || e === 'upright' ) ) } : {} } ) ),
+		nets: s.nets.map( ( n ) => ( { ...n, knots: n.knots.map( ( k ) => ( { ...k, at: at( k.at ), look: way( k.look ) } ) ) } ) ),
+		vessels: s.vessels.map( ( v ) => v.as === 'shell' ? { ...v, at: at( v.at ), axis: way( v.axis ) } : { ...v, line: v.line.map( at ) } ),
 	};
 
 }
