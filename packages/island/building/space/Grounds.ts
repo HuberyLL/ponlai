@@ -57,7 +57,7 @@ export function firstLander( { across = 9.4, foot = 0.94, left = false }: { acro
 
 }
 
-/** Mounds over what was dockedModules, open where a lock looks out. `out`: how far a heap reaches past what it covers. */
+/** Mounds over modules that were joined, open where a lock looks out. `out`: how far a heap reaches past what it covers. */
 const covered = ( hulls: readonly Hull[], thick: number, open: readonly Hull[], layer?: number, slope = 0.75, ground = 0, of = 'earth' ): Outfit => {
 
 	const far = Math.max( ...hulls.map( ( h ) => ( Math.max( h.from[ 1 ], h.to[ 1 ] ) + h.radius + thick - ground ) / slope + h.radius ) ), ends = hulls.flatMap( ( h ) => [ h.from, h.to ] ), [ xs, zs ] = [ ends.map( ( p ) => p[ 0 ] ), ends.map( ( p ) => p[ 2 ] ) ];

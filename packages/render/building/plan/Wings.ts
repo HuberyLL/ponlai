@@ -2,7 +2,7 @@
 // row of white plates on a pair of scissors, a field of cells on frames over the ground, a dish on its arm.
 //
 // All of them lie along x from their root, across y, and look toward z: whoever fixes one says where its root is and
-// where the sun or home lies ( Outfit.ts, `stoodAt` ).
+// where the sun or home lies ( Outfit.ts, `outfitAt` ).
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { latticeBars } from './Lattices.ts';
 import { type Outfit, outfit, thingAt } from './Outfit.ts';
