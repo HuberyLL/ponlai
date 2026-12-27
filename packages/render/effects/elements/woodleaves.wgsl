@@ -4,7 +4,6 @@
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> leaves_: array<Leaf>;
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
-@group( 0 ) @binding( 3 ) var<uniform> glows: vec4f;      // xyz: the sap's colour at its brightest
 
 /** Rows along a leaf, the first of them its stalk, and squares across: fewer from afar, and for the sun; so much of its length is stalk. */
 override ROWS: u32 = 13u;
@@ -28,6 +27,10 @@ fn outline( t: f32 ) -> f32 {
 	return 1.9 * pow( max( t, 0 ), 0.55 ) * pow( max( 1 - t, 0 ), 1.1 ) * drawn;
 
 }
+
+/** A leaf, and which energy it is of (woodgrows.wgsl puts the two into one number). */
+fn leafOf( which: u32 ) -> Leaf { var l = leaves_[ which ]; l.lot = fract( l.lot ); return l; }
+fn sapOf( which: u32 ) -> vec3f { return powers[ u32( leaves_[ which ].lot ) ].hot; }
 
 struct Sheet { at: vec3f, faces: vec3f, goes: vec3f, on: vec3f }
 fn onLeaf( l: Leaf, row: u32, x: f32 ) -> Sheet {
@@ -67,7 +70,7 @@ fn cornerOf( v: u32 ) -> vec2u { let c = v % 6; return vec2u( select( 0u, 1u, c 
 
 fn leafy( v: u32, which: u32 ) -> Corner {
 
-	let l = leaves_[ which ];
+	let l = leafOf( which );
 	let c = cornerOf( v ) + vec2u( v / 6 % ACROSS, v / 6 / ACROSS );
 	let p = onLeaf( l, c.y, f32( c.x ) / f32( ACROSS / 2 ) - 1 );
 	return Corner( vec4f( 0 ), p.at, p.faces, p.goes, p.on, which );
@@ -99,7 +102,7 @@ fn line_( d: f32, wide: f32, pixel: f32 ) -> f32 { return ( 1 - smoothstep( 0.5 
 
 @fragment fn fs( i: Corner ) -> Thing {
 
-	let l = leaves_[ i.which ];
+	let l = leafOf( i.which );
 	let v = normalize( eye.at.xyz - i.at );
 	let up = normalize( i.off );
 	let upper = dot( up, v ) > 0;
@@ -137,7 +140,7 @@ fn line_( d: f32, wide: f32, pixel: f32 ) -> f32 { return ( 1 - smoothstep( 0.5 
 	if ( ! upper ) { front = mix( front, vec3f( 0.16, 0.2, 0.09 ), 0.5 ); }
 	through *= 1 - 0.55 * max( main, 0.8 * sides ) - 0.15 * rungs;
 	let sap = l.sap * smoothstep( 1.0, 0.0, t ) * max( main, 0.6 * sides );
-	let glow = glows.rgb * sap;
+	let glow = sapOf( i.which ) * sap;
 	let faces = select( - 1.0, 1.0, upper );
 	return stands( Solid( front, select( 0.6, mix( 0.36, 0.5, veins ), upper ) + 0.3 * dries, through, select( 0.25, 0.55, upper ) * ( 1 - 0.6 * dries ), n0 * faces, up * faces, LEAF | FIRM | ( 60u << 8 ), 1, glow ) );
 
@@ -150,7 +153,7 @@ const PETAL = LONG * 2 * 6;
 struct Bloom { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) off: vec3f, @location( 2 ) on: vec2f, @location( 3 ) @interpolate( flat ) which: u32 }
 fn blooming( v: u32, which: u32 ) -> Bloom {
 
-	let l = leaves_[ which ];
+	let l = leafOf( which );
 	let k = v % PETAL;
 	let c = cornerOf( k ) + vec2u( k / 6 % 2, k / 12 );
 	let part = f32( c.y ) / f32( LONG );
@@ -189,14 +192,14 @@ fn blooming( v: u32, which: u32 ) -> Bloom {
 }
 @fragment fn petals( i: Bloom ) -> Thing {
 
-	let l = leaves_[ i.which ];
+	let l = leafOf( i.which );
 	let v = normalize( eye.at.xyz - i.at );
 	let up = normalize( i.off );
 	let upper = select( - 1.0, 1.0, dot( up, v ) > 0 );
 	let throat = 1 - smoothstep( 0.05, 0.42, i.on.x );
 	let lines = 0.9 + 0.1 * cos( i.on.y * 22 );
 	let front = mix( mix( vec3f( 0.8, 0.79, 0.7 ) * lines, vec3f( 0.75, 0.6, 0.12 ), throat ), vec3f( 0.4, 0.28, 0.14 ), l.dry );
-	let glow = glows.rgb * ( 0.05 * l.open * ( 1 - l.dry ) * throat * throat );
+	let glow = sapOf( i.which ) * ( 0.025 * l.open * ( 1 - l.dry ) * throat * throat );
 	return stands( Solid( front, 0.55, vec3f( 0.42, 0.42, 0.3 ) * ( 1 - 0.7 * l.dry ), 0.3, up * upper, up * upper, LEAF | FIRM | ( 40u << 8 ), 1, glow ) );
 
 }

@@ -79,7 +79,7 @@ fn wayAt( s: Stem, f: Form, x: f32, tip: f32, time: f32 ) -> Way_ {
 	// (the tip has nothing to hold on to yet: it lifts itself off and goes round in search of something)
 	let free = 1 - clamp( ( tip - x ) / ( 3.2 * s.crook ), 0, 1 );
 	let lot = chances( vec3u( who, 1 ), 0 );
-	let seeks = min( s.rolls, 1 ) * s.crook * free * free * vec2f( 0.55 + 0.3 * cos( 3.4 * time + 6.28 * lot.x ), 0.45 * sin( 3.4 * time + 6.28 * lot.x ) );
+	let seeks = min( s.rolls, 1 ) * s.crook * free * free * vec2f( 0.85 + 0.3 * cos( 2.6 * time + 6.28 * lot.x ), 0.5 * sin( 2.6 * time + 6.28 * lot.x ) );
 	let ends = s.lifts * s.ends * pow( smoothstep( 0.45, 1.0, x / s.reaches ), 2.0 );
 	return Way_( p.at + p.off * ( s.high + round * cos( turn ) + by.x + seeks.x + ends ) + side * ( round * sin( turn ) + by.y + seeks.y ), p.off, p.along );
 
@@ -161,7 +161,7 @@ const CURL = 40u;
 	let who = vec3u( j, 13, s.own );
 	let a = chances( who, 0 );
 	let b = chances( who, 1 );
-	let x = ( f32( j ) + 0.5 * a.x ) * s.leafs * 3;
+	let x = ( f32( j ) + 0.25 + 0.5 * a.x ) * s.leafs;
 	let tip = grownBy( s, time );
 	let age = time - laidAt( s, x + s.crook );
 	let gone = goneAt( s, x, time );
@@ -171,7 +171,9 @@ const CURL = 40u;
 	let rolled = smoothstep( 0.35, 1.3, age );
 	let step_ = long / f32( CURL - 1 );
 	let side = cross( p.along, p.off );
-	let out = normalize( p.off * ( 0.5 + b.x ) + side * select( - 1.0, 1.0, b.y < 0.5 ) * ( 0.4 + b.z ) + p.along * 0.8 );
+	// (slowly it goes on feeling its way)
+	let feels = 0.5 * vec2f( sin( 1.3 * time + 6.28 * b.y ), sin( 0.9 * time + 6.28 * b.z ) );
+	let out = normalize( p.off * ( 0.5 + b.x + feels.x ) + side * ( select( - 1.0, 1.0, b.y < 0.5 ) * ( 0.4 + b.z ) + feels.y ) + p.along * 0.8 );
 	var goes = normalize( p.along + 0.4 * out );
 	var up = square( out, goes );
 	var at = p.at;
@@ -180,7 +182,7 @@ const CURL = 40u;
 
 		let part = f32( k ) / f32( CURL - 1 );
 		var n = Node( at, 0, up, age, goes, gone, x, 0.4 + 0.6 * part, which, 0.4 * sapAt( s, x + part * long, time ) * ( 1 - gone ) );
-		n.wide = 0.0011 * mix( 1, 0.45, part ) * smoothstep( 0.0, 0.1, age ) * ( 1 - 0.5 * gone );
+		n.wide = 0.0015 * mix( 1, 0.5, part ) * smoothstep( 0.0, 0.1, age ) * ( 1 - 0.5 * gone );
 		nodes[ id.x * CURL + k ] = n;
 		let wound = rolled * smoothstep( 0.25, 0.42, part ) * select( 1.0, - 1.0, part > 0.66 );
 		let bends = mix( 6 * ( 1 - 2 * part ), tight * mix( 0.7, 1.25, part ), abs( wound ) );
@@ -229,7 +231,7 @@ fn falls( since: f32, lot: vec3f, at: vec3f, time: f32 ) -> vec4f {
 	let then_ = min( time, loose );
 	let tip = grownBy( s, then_ );
 	let p = placeAt( s, f, x, tip, then_ );
-	let age = ( time - laidAt( s, x + s.crook ) ) / s.opens - 0.12 * b.y;
+	let age = ( time - laidAt( s, x + s.crook ) ) / s.opens - 0.12 * b.y - select( 0.0, 2.5 * c.z * c.z, flower );
 	let opens = smoothstep( 0.0, 1.0, age / mix( 0.75, 1.2, b.z ) );
 	let grows = smoothstep( - 0.1, 1.0, age / 1.1 );
 	let dry = clamp( fell / 1.1 + 0.6 * smoothstep( loose - 0.5 * s.withers, loose, time ), 0, 1 );
@@ -250,7 +252,7 @@ fn falls( since: f32, lot: vec3f, at: vec3f, time: f32 ) -> vec4f {
 	var at = p.at + out * ( 0.5 * s.thick );
 	// the wind takes hold of its blade and turns it about its stalk
 	let blows = breezeAt( at, time );
-	let shakes = sin( ( 9 + 5 * c.x ) * time + 6.28 * c.y ) * min( length( blows ), 1.5 );
+	let shakes = sin( ( 9 + 5 * c.x ) * time + 6.28 * c.y ) * min( 0.3 + length( blows ), 1.5 );
 	goes = normalize( goes + ( 0.35 * blows + face * ( 0.09 * shakes ) ) * opens );
 	face = square( face + cross( goes, face ) * ( 0.22 * shakes * opens ), goes );
 	if ( fell > 0 ) {
@@ -265,6 +267,6 @@ fn falls( since: f32, lot: vec3f, at: vec3f, time: f32 ) -> vec4f {
 	}
 	let size = mix( 0.36, 1, pow( a.y * 7.77 % 1, 1.3 ) ) * mix( 1, 0.55, smoothstep( 0.7, 1.0, x / s.reaches ) * s.ends );
 	let there = smoothstep( 0.0, 0.08, age ) * smoothstep( 1.5, 0.9, fell );
-	leaves_[ id.x ] = Leaf( at, s.long * size * mix( 0.22, 1, grows ) * there * select( 1.0, 0.5, flower ), goes, opens, face, dry, b.z, s.sap * sapAt( s, x, time ) * ( 1 - dry ), age, mix( 0.25, 0.34, c.z ) * mix( 1, 0.68, s.lies * s.lies ) );
+	leaves_[ id.x ] = Leaf( at, s.long * size * mix( 0.22, 1, grows ) * there * select( 1.0, 0.5, flower ), goes, opens, face, dry, f32( s.form ) + min( b.z, 0.999 ), s.sap * sapAt( s, x, time ) * ( 1 - dry ), age, mix( 0.25, 0.34, c.z ) * mix( 1, 0.68, s.lies * s.lies ) );
 
 }

@@ -6,17 +6,16 @@
 // ago that is (wood.wgsl). Which stems there are just now is worked out here, all their places by the shaders.
 import { BUFFER, type Bindings, type GpuBuffer, type RenderPass } from '../../detail/Gpu.ts';
 import type { Vec } from '../../light/Directions.ts';
-import { PARTS } from '../Course.ts';
 import { Specks } from '../../light/Specks.ts';
 import { GREATER, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
 import { nightly } from '../energies.ts';
 import type { Lamp } from '../../light/Lamps.ts';
 import { lampFor, placesOn, standsAt, type Holding } from '../Held.ts';
-import { lots } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { WRITES, type Writes } from '../Writes.ts';
-import { POINT, heart, windings, type Ways } from './WoodWays.ts';
+import { LEAVES, NODES, STEM, STEMS, TENDRILS, growing, isLeft, type Rooted } from './WoodStems.ts';
+import { POINT, heart, windings } from './WoodWays.ts';
 import common from '../../light/common.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
 import speck from '../../light/speck.wgsl?raw';
@@ -84,38 +83,33 @@ export interface Grown {
 }
 
 export const wood = element<Grown>( 'wood', {
-	ropes: 6, twines: 3, runners: 1, keeps: 1, thick: 0.02, least: 0.35, loose: 1.05, pitch: 0.45, reaches: 1.6, lifts: 0.04, rolls: 1, opens: 0.8, strays: 0.02, high: 0.012, crook: 0.12, every: 0.08, bare: 0.4, leaf: 0.14, lies: 0, blooms: 19, tendrils: 6, withers: 0.7, sap: 0.004, pollen: 30, lights: 0.0011,
+	ropes: 6, twines: 3, runners: 1, keeps: 1, thick: 0.02, least: 0.35, loose: 1.05, pitch: 0.45, reaches: 1.6, lifts: 0.04, rolls: 1, opens: 0.8, strays: 0.02, high: 0.012, crook: 0.12, every: 0.08, bare: 0.4, leaf: 0.14, lies: 0, blooms: 19, tendrils: 6, withers: 0.7, sap: 0.0014, pollen: 20, lights: 0.0004,
 	runs: 1.6, lives: 2.6, hot: nightly( [ 0.8, 1, 0.24 ] ), cool: nightly( [ 0.42, 0.8, 0.16 ], 0.4 ), gives: 0,
 } );
 /** The light that comes out from among its leaves: warm, so that bark, leaf and flower each keep a colour of their own in it. */
-const LIGHT = nightly( [ 1, 0.84, 0.5 ] );
+const LIGHT = nightly( [ 1, 0.88, 0.62 ] );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const woodOn: Fits<typeof wood> = {
-	ball: [ { what: { ropes: 11, keeps: 1.5, thick: 0.017, least: 0.25, pitch: 0.2, reaches: 0.75, lifts: 0.08, strays: 0.014, high: 0, deep: 0.075, crook: 0.08, opens: 0.45, every: 0.07, leaf: 0.12, runs: 1.3, blooms: 13, within: 0.04, lights: 0.0017 } } ],
-	stream: [ { what: { clings: 0, sets: 0.88, ropes: 7, thick: 0.027, least: 0.3, deep: 0.13, winds: 0.45, lags: 0.25, strays: 0.03, pitch: 0.6, crook: 0.2, opens: 0.4, every: 0.12, bare: 0.42, leaf: 0.17, within: 0.05, lights: 0.0005 } } ],
-	person: [ { what: { ropes: 25, twines: 1, keeps: 1.3, thick: 0.013, least: 0.5, climbs: 0.42, clear: 0.13, reaches: 1.5, pitch: 0.2, lifts: 0.05, strays: 0.008, high: 0.018, crook: 0.06, every: 0.055, bare: 0.25, leaf: 0.11, lies: 0.75, runs: 1.4, lives: 6, blooms: 17, tendrils: 7 } } ],
-	ring: [ { what: { ropes: 6, thick: 0.024, reaches: 3.8, runs: 4.5, opens: 0.5, winds: 0.8, deep: 0.06, every: 0.09, leaf: 0.15 } } ],
-	blade: [ { what: { ropes: 1, thick: 0.016, heart: true, pitch: 0.3, reaches: 1.2, lifts: 0, rolls: 0, sets: 0, strays: 0.004, high: 0, crook: 0.16, every: 0.026, bare: 0, leaf: 0.17, lies: 1, runs: 1.8, opens: 0.35, lives: 6, blooms: 0, tendrils: 9, lights: 0.003 } } ],
-	wave: [ { what: { ropes: 60, twines: 1, keeps: 0, thick: 0.026, clings: 0, strays: 0.2, crook: 0.2, opens: 0.12, every: 0.08, leaf: 0.17, lives: 1.2, lights: 0.003 }, how: { points: [ [ 0, 1 ], [ 0.55, 1 ], [ 1.2, 0 ] ] } } ],
+	ball: [ { what: { ropes: 11, keeps: 1.3, thick: 0.017, least: 0.25, pitch: 0.2, reaches: 0.75, lifts: 0.08, strays: 0.014, high: 0, deep: 0.075, crook: 0.11, opens: 0.5, every: 0.07, leaf: 0.12, runs: 0.95, blooms: 9, within: 0.04, lights: 0.0004 } } ],
+	stream: [ { what: { clings: 0, sets: 0.88, ropes: 7, thick: 0.027, least: 0.3, deep: 0.13, winds: 0.45, lags: 0.25, strays: 0.03, pitch: 0.6, crook: 0.2, opens: 0.4, every: 0.12, bare: 0.42, leaf: 0.17, within: 0.05, lights: 0.0006 } } ],
+	person: [ { what: { ropes: 25, twines: 1, keeps: 1.3, thick: 0.013, least: 0.5, climbs: 0.42, clear: 0.13, reaches: 1.5, pitch: 0.2, lifts: 0.05, strays: 0.008, high: 0.018, crook: 0.075, every: 0.055, bare: 0.25, leaf: 0.11, lies: 0.75, runs: 1.4, lives: 6, blooms: 17, tendrils: 7 } } ],
+	ring: [ { what: { ropes: 7, thick: 0.026, keeps: 0.6, reaches: 3.8, runs: 4.5, opens: 0.5, winds: 0.8, deep: 0.06, every: 0.09, leaf: 0.17, blooms: 13, lights: 0.0009 } } ],
+	blade: [ { what: { ropes: 1, thick: 0.016, heart: true, pitch: 0.3, reaches: 1.2, lifts: 0, rolls: 0, sets: 0, strays: 0.004, high: 0, crook: 0.16, every: 0.026, bare: 0, leaf: 0.17, lies: 1, runs: 1.8, opens: 0.35, lives: 6, blooms: 0, tendrils: 9, lights: 0.0011 } } ],
+	wave: [ { what: { ropes: 60, twines: 1, keeps: 0, thick: 0.026, clings: 0, strays: 0.2, crook: 0.2, opens: 0.12, every: 0.08, leaf: 0.17, lives: 1.2, lights: 0.0005 }, how: { points: [ [ 0, 1 ], [ 0.55, 1 ], [ 1.2, 0 ] ] } } ],
 	phoenix: [
-		{ what: { ropes: 166, twines: 1, runners: 0, keeps: 0.3, thick: 0.008, least: 0.8, reaches: 1.3, lifts: 0, sets: 0, strays: 0.004, high: 0, crook: 0.05, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.003, lies: 1, runs: 1.6, lives: 6, blooms: 0, tendrils: 0 } },
-		{ what: { ropes: 38, twines: 1, runners: 0, keeps: 0, thick: 0.012, least: 0.8, reaches: 1.6, lifts: 0, sets: 0, strays: 0.006, high: 0, crook: 0.03, every: 0.035, bare: 0.3, leaf: 0.07, lights: 0.003, lies: 0.9, runs: 2.2, lives: 6, blooms: 0, tendrils: 0 } },
-		{ what: { ropes: 45, twines: 1, runners: 0, keeps: 0.3, thick: 0.009, least: 0.7, reaches: 2.2, lifts: 0, sets: 0, strays: 0.012, high: 0, crook: 0.08, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.003, lies: 1, runs: 2.2, lives: 6, blooms: 31, tendrils: 9 } },
+		{ what: { ropes: 166, twines: 1, runners: 0, keeps: 0.3, thick: 0.008, least: 0.8, reaches: 1.3, lifts: 0, sets: 0, strays: 0.004, high: 0, crook: 0.05, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0012, lies: 1, runs: 1.6, lives: 6, blooms: 0, tendrils: 0 } },
+		{ what: { ropes: 38, twines: 1, runners: 0, keeps: 0, thick: 0.012, least: 0.8, reaches: 1.6, lifts: 0, sets: 0, strays: 0.006, high: 0, crook: 0.03, every: 0.035, bare: 0.3, leaf: 0.07, lights: 0.0012, lies: 0.9, runs: 2.2, lives: 6, blooms: 0, tendrils: 0 } },
+		{ what: { ropes: 45, twines: 1, runners: 0, keeps: 0.3, thick: 0.009, least: 0.7, reaches: 2.2, lifts: 0, sets: 0, strays: 0.012, high: 0, crook: 0.08, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0012, lies: 1, runs: 2.2, lives: 6, blooms: 31, tendrils: 9 } },
 	],
 };
 
-/** The most stems, nodes, tendrils and leaves there are at a time; numbers to a stem and to a node (wood.wgsl), nodes to a tendril; and corners of a flower. */
-const STEMS = 1024, NODES = 32768, TENDRILS = 1024, LEAVES = 8192, STEM = 40, NODE = 16, CURL = 40, LEAF = 16;
-const THIN = 5, BLOOM = 8 * 2 * 6 * 5;
+/** Numbers to a node and to a leaf (wood.wgsl), nodes to a tendril and its sides; and corners of a flower. */
+const NODE = 16, LEAF = 16, CURL = 40, THIN = 5, BLOOM = 8 * 2 * 6 * 5;
 /** How finely a stem and a leaf are drawn, near by and from where a leaf is seen no larger than `SMALL`, its length over how far off it is. */
 const FINE = { SIDES: 10, sheet: { ROWS: 13, STALKS: 2, ACROSS: 4 } }, COARSE = { SIDES: 6, sheet: { ROWS: 7, STALKS: 1, ACROSS: 2 } }, SMALL = 0.045;
-/** Nodes that tell a rolled tip, and what a flower is told with (woodgrows.wgsl). */
-const TIP = 20, FLOWER = 65536;
 /** The most grains of pollen there are at a time, and how many energies have some. */
 const POLLEN = 512, ENERGIES = 32;
-/** So long is a loose leaf on its way, seconds. */
-const FALLS = 1.6;
 /** So many places on a shape tell how far all of it reaches; and the most points of ways found beforehand. */
 const PLACES = 16, WAYS = 16384;
 
@@ -134,9 +128,6 @@ function carried( one: Holding, sets: number ): number {
 
 }
 
-/** One energy, and what of it does not change: the ways it goes, if those are not the shape's lines, and where the first of them lies among all; it again as what gives its light; how long each of the shape's lines is, how fast the shape leaves behind what does not cling to it, and how high the ground is under it. */
-interface Rooted { form: number; one: Holding; what: typeof wood; lines: number; far: ( line: number ) => number; carried: number; ground: number; trails: Ways | null; lit: Holding }
-
 export class Wood implements Drawer {
 
 	private all: Rooted[] = [];
@@ -145,7 +136,6 @@ export class Wood implements Drawer {
 	private counts = { nodes: 0, tendrils: 0, leaves: 0, flowers: 0 };
 	private readonly now: GpuBuffer;
 	private readonly flowersNow: GpuBuffer;
-	private readonly glows: GpuBuffer;
 	private readonly stems: GpuBuffer;
 	private readonly whose: Record<'nodes' | 'tendrils' | 'leaves' | 'flowers', GpuBuffer>;
 	private readonly nodes: GpuBuffer;
@@ -162,7 +152,6 @@ export class Wood implements Drawer {
 		const { kit } = lent, told = ( label: string, words: number ) => kit.buffer( label, words * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), found = ( label: string, words: number ) => kit.buffer( label, words * 4, BUFFER.STORAGE );
 		this.now = kit.uniform( 'now, for wood', new Float32Array( 4 ) );
 		this.flowersNow = kit.uniform( 'now, for flowers', new Float32Array( 4 ) );
-		this.glows = kit.uniform( 'how sap shines', new Float32Array( 4 ) );
 		this.stems = told( 'stems', STEMS * STEM );
 		this.whose = { nodes: told( 'whose nodes', NODES ), tendrils: told( 'whose tendrils', TENDRILS * 2 ), leaves: told( 'whose leaves', LEAVES * 2 ), flowers: told( 'whose flowers', TENDRILS * 2 ) };
 		this.nodes = found( 'nodes of stems', NODES * NODE );
@@ -204,80 +193,18 @@ export class Wood implements Drawer {
 	/** Whether there is anything of it just now: what is over, or has not begun, costs nothing. */
 	private get there(): boolean { return this.counts.nodes + this.counts.leaves > 0; }
 
-	/** The stems there are at a second, and what grows on them. */
+	/** Works out which stems there are at a second, and tells the shaders. */
 	private grown( time: number ): void {
 
-		const stems = new Float32Array( STEMS * STEM ), whole = new Uint32Array( stems.buffer ), nodes: number[] = [], tendrils: number[] = [], leaves: number[] = [], flowers: number[] = [];
-		let count = 0, used = 0;
-		for ( const { form, one, what, trails, lines, far, carried, ground } of this.all ) {
-
-			const { shape: { round, ways }, size, course: { comes, goes }, begins, held } = one, root = Math.sqrt( size ), since = time - begins;
-			const { twines, runners, runs, lives, withers, clings, pitch, loose, crook, every, bare, blooms, tendrils: curls } = what, ropes = Math.max( Math.round( what.ropes * ( one.of.much ?? 1 ) ), 1 ), each = twines + runners, left = clings !== undefined && carried > 0.05, dries = withers * root;
-			if ( since < 0 || time > one.over ) continue;
-			for ( let slot = 0; slot < ropes * each; slot ++ ) {
-
-				const rope = Math.floor( slot / each ), member = slot % each, runner = member >= twines, own = lots( held.what.of!.length + slot * 7 + form * 1013 + one.of.seed * 7919 ), lot = Array.from( { length: 8 }, own ), ropes_ = lots( rope * 31 + form * 977 + one.of.seed * 104729 ), shared = Array.from( { length: 6 }, ropes_ );
-				// (those of a rope set out one soon after the other, and the ropes one after another as the whole comes)
-				const share = ( rope * 0.618034 + 0.5 ) % 1, late = ropes > 1 ? rope / ( ropes - 1 ) : 0, first = ( comes.whole > 0 ? comes.due[ Math.floor( share * PARTS ) ] : 0 ) + ( 0.12 * lot[ 0 ] + ( left ? 0 : what.keeps * late ** 2 ) ) * root, dies = begins + ( goes.whole > 0 ? goes.due[ Math.floor( lot[ 1 ] * 0.6 * PARTS ) ] : 1e6 );
-				// (`inner`: 0 in the middle of the whole, 1 at its skin: what runs there comes later)
-				const inner = runner && what.winds ? 1 : late;
-				// (a few are strong and wound of many, most are thin)
-				const bulk = 1 + ( what.least - 1 ) * late ** 0.6, strands = Math.max( Math.round( twines * bulk ), 1 );
-				if ( ! runner && member >= strands ) continue;
-				const trailOf = ( rope: number, turn: number ) => trails && trails.first.length > 0 ? ( rope + turn * ropes ) % trails.first.length : - 1;
-				const reach = what.reaches * size * ( trails ? 1 : 0.72 + 0.4 * shared[ 0 ] ) * ( runner ? 0.9 : 1 ) * ( 0.92 + 0.08 * lot[ 2 ] ), stands = lives * root * ( 0.75 + 0.5 * shared[ 1 ] );
-				// where the shape moves on, a stem is one with its way and goes on as long as that does; else it comes to its end, dries after a while, and another grows elsewhere
-				const takes = left ? 60 : 2 * reach / ( runs * root ), period = left ? Infinity : takes + stands + 0.4 * dries, last = left ? 0 : Math.max( Math.floor( ( since - first ) / period ), 0 );
-				for ( let turn = Math.max( last - 1, 0 ); turn <= last; turn ++ ) {
-
-					const sets = begins + first + ( turn > 0 ? turn * period : 0 );
-					if ( time < sets || sets > dies || time > dies + 1.7 * dries + FALLS || count >= STEMS ) continue;
-					const from = ( shared[ 2 ] + turn * 0.381966 ) % 1, trod = trailOf( rope, turn ), line = Math.min( Math.floor( ( ( rope * 0.618034 + one.of.seed * 0.7548 + turn * 0.236068 ) % 1 ) * lines ), lines - 1 ), long = trod < 0 ? far( line ) : ( trails!.many[ trod ] - 1 ) * trails!.step * size;
-					const reaches = left ? carried * takes : round && trod < 0 ? reach : Math.min( reach, long ), starts = what.sets ?? ( round ? from : from * Math.max( 1 - reaches / long, 0 ) );
-					const bold = what.thick * size * bulk, thick = bold * ( runner ? 0.22 + 0.14 * lot[ 3 ] : 0.75 + 0.25 * lot[ 3 ] ), wound = strands > 1 ? loose * bold * 0.85 / Math.sin( Math.PI / strands ) : 0, gap = Math.min( pitch / 11, 0.05 ) * size;
-					const grown = ( at: number ) => { const part = Math.min( Math.max( ( at - sets ) / takes, 0 ), 1 ); return reaches * ( left ? part : part * ( 2 - part ) ); };
-					const rolled = crook * size * ( runner ? 0.7 : 1 ), tip = grown( time ), begin = Math.max( Math.floor( grown( time - stands - 1.3 * dries ) / gap ), 0 ), many = Math.max( Math.floor( Math.max( tip - rolled, 0 ) / gap ) - begin, 0 ) + 1 + TIP, o = count * STEM;
-					const there = time < dies + 1.7 * dries && used + many <= NODES;
-					whole.set( [ form, line, Math.floor( lot[ 4 ] * ( ways?.length ?? 1 ) ), slot + turn * 4099 ], o );
-					stems.set( [
-						starts, left ? 0 : trod < 0 ? 1 : 1 / ( trails!.step * size ), sets, takes, reaches, left ? 0 : 1, ( clings ?? 1e6 ) * root, thick,
-						runner ? wound + ( 1.3 + lot[ 5 ] ) * bold : wound, 2 * Math.PI / ( pitch * size ) * ( runner ? 0.55 + 0.5 * lot[ 6 ] : 1 ), 2 * Math.PI * ( runner ? lot[ 7 ] : member / strands + shared[ 4 ] ), ( what.high - ( what.deep ?? 0 ) * ( 1 - inner ) ) * size + wound, what.strays * size * ( runner ? 1.4 : 0.25 + 0.5 * inner ), rolled, stands, dries, dies, gap,
-					], o + 4 );
-					whole.set( [ used, begin, there ? many : 0 ], o + 22 );
-					stems.set( [ every * size * ( runner ? 1 : 1.6 ), what.leaf * size, what.lies, ground, what.sap, ( what.winds ?? 0 ) / size * lines * ( 0.75 + 0.5 * shared[ 3 ] ) * ( runner ? 1.7 : inner ), left ? ( what.lags ?? 0 ) * root * ( 0.7 * inner + 0.3 * lot[ 6 ] ) : 0 ], o + 25 );
-					whole[ o + 32 ] = trod < 0 ? 0 : trails!.first[ trod ] + 1;
-					stems.set( [ trod < 0 ? 0 : trails!.many[ trod ] - 1, what.rolls, what.lifts * size * ( 0.5 + lot[ 7 ] ), what.opens * root ], o + 33 );
-					if ( there ) for ( let k = 0; k < many; k ++, used ++ ) nodes.push( count );
-					// (those that are still on their way down come from what is gone already)
-					const apart = every * size * ( runner ? 1 : 1.6 ), kept = Math.max( Math.floor( grown( time - stands - 0.4 * dries - FALLS ) / apart ), 0 ), until = Math.floor( tip / apart );
-					for ( let j = kept; j <= until && every > 0 && leaves.length < LEAVES * 2; j ++ ) {
-
-						// (they stand together in some stretches, and others are bare: most of an old thick stem)
-						const x = j * apart / size;
-						if ( 0.5 + 0.27 * ( Math.sin( 7.3 * x + 6.28 * lot[ 5 ] ) + Math.sin( 12.1 * x + 6.28 * lot[ 6 ] ) ) < bare * ( runner ? 0.8 : 0.6 + 0.8 * ( bulk - what.least ) ) ) continue;
-						leaves.push( count, j );
-						if ( blooms > 0 && ( j * 5 + slot * 3 ) % blooms === 0 && flowers.length < TENDRILS * 2 ) flowers.push( count + FLOWER, j );
-						if ( curls > 0 && there && ( j + slot ) % curls === 0 && tendrils.length < TENDRILS * 2 ) tendrils.push( count, j );
-
-					}
-					count ++;
-
-				}
-
-			}
-
-		}
-		const { queue } = this.lent.kit.device;
+		const { queue } = this.lent.kit.device, { stems, count, ...lists } = growing( this.all, time ), { nodes, tendrils, leaves, flowers } = lists, dusty = this.all.slice( 0, ENERGIES );
 		this.counts = { nodes: nodes.length, tendrils: tendrils.length / 2, leaves: leaves.length / 2, flowers: flowers.length / 2 };
 		if ( count === 0 ) return;
 		queue.writeBuffer( this.stems, 0, stems, 0, count * STEM );
-		for ( const [ name, list ] of Object.entries( { nodes, tendrils, leaves, flowers } ) ) if ( list.length > 0 ) queue.writeBuffer( this.whose[ name as keyof Wood[ 'whose' ] ], 0, Uint32Array.from( list ) );
+		for ( const [ name, list ] of Object.entries( lists ) ) if ( list.length > 0 ) queue.writeBuffer( this.whose[ name as keyof Wood[ 'whose' ] ], 0, Uint32Array.from( list ) );
 		queue.writeBuffer( this.now, 0, Float32Array.of( time, nodes.length, tendrils.length / 2, leaves.length / 2 ) );
 		queue.writeBuffer( this.flowersNow, 0, Float32Array.of( time, 0, 0, flowers.length / 2 ) );
-		const dusty = this.all.slice( 0, ENERGIES );
 		queue.writeBuffer( this.dustNow, 0, Float32Array.of( time, dusty.length, 0, 0 ) );
 		queue.writeBuffer( this.dusty, 0, Float32Array.from( dusty.flatMap( ( { form, what: { pollen, sap, clings = 1e6 } } ) => [ form, pollen, 4 * sap, clings ] ) ) );
-		queue.writeBuffer( this.glows, 0, Float32Array.of( ...this.all[ 0 ].what.hot, 0 ) );
 
 	}
 
@@ -304,7 +231,7 @@ export class Wood implements Drawer {
 	/** Draws all of it: as the eye sees it, or as the sun does. */
 	private drawn( pass: RenderPass, more: Bindings, writes: Writes | null ): void {
 
-		const { lent: { kit, told, uneven }, stems, glows, counts } = this, { powers } = told(), { SIDES, sheet } = this.near && writes ? FINE : COARSE, bindings = { ...more, ...uneven, stems, powers, glows };
+		const { lent: { kit, told, uneven }, stems, counts } = this, { powers } = told(), { SIDES, sheet } = this.near && writes ? FINE : COARSE, bindings = { ...more, ...uneven, stems, powers };
 		const parts = [ common, volume, ( writes ?? WRITES ).code, castmap, castown, lumps, power, code ], targets = ( writes ?? WRITES ).targets.map( ( format ) => ( { format } ) );
 		const step = ( label: string, file: string, vertex: string, fragment: string, constants: Record<string, number> = {} ) => kit.render( writes ? label : `${ label } as the sun sees them`, [ ...parts, file ], writes ? { vertex, fragment, targets, depth: GREATER, constants } : { vertex: 'sunward', fragment: null, depth: SUNWARD, constants } );
 		if ( counts.nodes > 1 ) {
@@ -349,10 +276,10 @@ export class Wood implements Drawer {
 	/** It is lit from among its own leaves: that light is what lights the ground and the people too. */
 	lamps( time: number ): Lamp[] {
 
-		return this.all.flatMap( ( { lit, what } ) => {
+		return this.all.flatMap( ( root ) => {
 
 			// (it comes on as they grow)
-			const lamp = lampFor( lit, time, this.lent.ground ), grown = Math.min( Math.max( ( time - lit.begins ) / ( Math.sqrt( lit.size ) * ( 0.3 + 0.8 * what.reaches / what.runs ) ), 0 ), 1 );
+			const { lit, what } = root, lamp = lampFor( lit, time, this.lent.ground ), takes = isLeft( root ) ? 0.4 : 0.3 + 0.8 * what.reaches / what.runs, grown = Math.min( Math.max( ( time - lit.begins ) / ( Math.sqrt( lit.size ) * takes ), 0 ), 1 );
 			return lamp ? { ...lamp, light: lamp.light.map( ( c ) => c * grown ** 2 ) as unknown as Vec } : [];
 
 		} );
@@ -366,6 +293,6 @@ export class Wood implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.flowersNow, this.glows, this.stems, this.nodes, this.tendrils, this.leaves, this.flowers, this.trodden, this.dusty, this.dustNow, this.pollen, ...Object.values( this.whose ) ] ) one.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.flowersNow, this.stems, this.nodes, this.tendrils, this.leaves, this.flowers, this.trodden, this.dusty, this.dustNow, this.pollen, ...Object.values( this.whose ) ] ) one.destroy(); }
 
 }

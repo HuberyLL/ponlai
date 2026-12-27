@@ -81,11 +81,11 @@ fn barkAt( q: vec3f ) -> vec2f {
 	let e = powers[ s.form ];
 	let v = normalize( eye.at.xyz - i.at );
 	let lot = chances( vec3u( i.who.x, 29, 1 ), 0 );
-	// (down to half a pixel it may be drawn too wide: to leave some of it out shows more, as a line of dots)
-	if ( i.cover < 0.5 ) {
+	// (down to a third of a pixel it may be drawn too wide: to leave some of it out shows more, as a line of dots)
+	if ( i.cover < 0.33 ) {
 
 		let grain = chances( vec3u( vec2u( i.clip.xy ), bitcast<u32>( eye.jitter.x ) ), 0 ).x;
-		if ( grain > 2 * i.cover ) { discard; }
+		if ( grain > 3 * i.cover ) { discard; }
 
 	}
 	var n = normalize( i.off );
