@@ -13,7 +13,7 @@ struct Lively {
 	from_cell: f32,
 	runs: f32,				// how far ahead of a front its lobes run, metres
 	from_corner: vec2f,
-	thin: f32,				// water less deep than this may be the edge of it
+	shallow: f32,			// water less deep than this may be the edge of it: there is always something to do in it
 	every: u32,				// a tile left alone is run over once in so many steps
 	since: u32,				// for a picture: the tiles that have been run over since this step
 	slack: vec3u,
@@ -50,10 +50,12 @@ fn stir( @builtin( global_invocation_id ) id: vec3u ) {
 
 			let q = clamp( vec2i( id.xy * BLOCK ) + vec2i( u, v ), vec2i( 0 ), vec2i( P.from_cells ) - 1 );
 			let i = u32( q.y ) * P.from_cells.x + u32( q.x );
+			// (a film down steep ground is water too; -1 is ground far from any, level.wgsl)
 			let h = water[ i ].y;
-			makes = makes || front[ i ].x > 1e-3 || landed[ min( i, arrayLength( &landed ) - 1u ) ] > 0u || ( h != 0.0 && h < P.thin );
-			wet = wet || h != 0.0;
-			dry = dry || h == 0.0;
+			let has = h > 0.0 || h < - 1.5;
+			makes = makes || front[ i ].x > 1e-3 || landed[ min( i, arrayLength( &landed ) - 1u ) ] > 0u || ( has && h < P.shallow );
+			wet = wet || has;
+			dry = dry || ! has;
 
 		}
 

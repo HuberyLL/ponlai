@@ -36,6 +36,8 @@ export interface FoamOptions extends Partial<FoamLook>, Partial<BoilKind> {
 	fades?: number;
 	/** a step's length, s, where it runs only over the tiles that anything happens in; by default it runs over all */
 	lively?: number;
+	/** water less deep than this is run over even where nothing happens in it, metres */
+	shallow?: number;
 }
 
 const LOOK: FoamLook = { boil: 1, rise: 0.8, calm: 1.2, burst: 0.12, thin: 6, full: 0.02, press: 0.0008, yields: 1, most: 2.5, way: 0, grain: 0.06, weak: 0, streak: 3.5, skin: 5e-5, sharp: 0, keep: 1, swept: 0, broad: 1, filmy: 1, slip: 0, drags: 0, sheds: 0 };
@@ -99,7 +101,7 @@ export class Foam implements FoamField {
 	private readonly all: GpuBuffer;
 	private readonly band: number[][];
 
-	constructor( private readonly kernels: Kernels, { corner, cells, cell, fades, lively, ...rest }: FoamOptions ) {
+	constructor( private readonly kernels: Kernels, { corner, cells, cell, fades, lively, shallow, ...rest }: FoamOptions ) {
 
 		const { kit } = kernels, n = cells[ 0 ] * cells[ 1 ], boils = pick( BOILS, rest ), least = Math.max( boils.smallest, 3.5 * cell );
 		this.corner = corner;
@@ -119,7 +121,7 @@ export class Foam implements FoamField {
 		this.flow = room( 'foam flow', 8 );
 		this.sides = room( 'foam sides', 4 );
 		this.layers = room( 'foam layers', 8 );
-		this.lively = lively ? new Lively( kernels, { corner, cells, cell, dt: lively } ) : null;
+		this.lively = lively ? new Lively( kernels, { corner, cells, cell, dt: lively, shallow } ) : null;
 		this.now = this.all_ = everywhere( kernels, cells );
 		this.alive = this.lively?.alive ?? kit.buffer( 'tiles with foam', Math.ceil( cells[ 0 ] / 8 ) * Math.ceil( cells[ 1 ] / 8 ) * 4 );
 		this.ways = boils.rides ? room( 'foam ways', 16 ) : kit.buffer( 'foam ways', 16 );
@@ -192,7 +194,7 @@ export class Foam implements FoamField {
 
 		if ( ! this.boils.rides ) throw new Error( 'sea: only the whirls of water that carries its foam\'s grain along ( `rides` ) raise its surface' );
 		this.raised ??= this.kernels.kit.buffer( 'heads of the whirls', this.cells[ 0 ] * this.cells[ 1 ] * 4 );
-		work.run( this.kernels.kernel( 'foam.wgsl', 'heave' ), { P: this.numbers( 0 ), last: this.state, boils: this.all, deep: this.deep, ways: this.ways, heads: this.raised }, this.cells[ 0 ] / 8, this.cells[ 1 ] / 8 );
+		work.over( this.kernels.kernel( 'foam.wgsl', 'heave' ), { P: this.numbers( 0 ), last: this.state, boils: this.all, deep: this.deep, ways: this.ways, heads: this.raised }, this.now );
 		return this.raised;
 
 	}

@@ -40,6 +40,8 @@ export interface LivelyOptions {
 	dt: number;
 	/** how long a tile is still run over when nothing is left in it, s */
 	rest?: number;
+	/** water less deep than this is always run over, metres */
+	shallow?: number;
 }
 
 /** What makes foam on a shore, for lively.wgsl. */
@@ -58,7 +60,7 @@ export class Lively {
 	private readonly numbers: Block;
 	private readonly size: readonly [ number, number ];
 
-	constructor( private readonly kernels: Kernels, { cells, cell, corner, fast = 8, dt, rest = 1 }: LivelyOptions ) {
+	constructor( private readonly kernels: Kernels, { cells, cell, corner, fast = 8, dt, rest = 1, shallow = 0.5 }: LivelyOptions ) {
 
 		const { kit } = kernels, [ w, h ] = this.size = across( cells );
 		this.now = room( kernels, cells, 'lively tiles' );
@@ -66,7 +68,7 @@ export class Lively {
 		this.alive = kit.buffer( 'tiles with foam', w * h * 4 );
 		this.seen = kit.buffer( 'tiles run over', w * h * 4 );
 		this.count = kit.buffer( 'how many tiles', 4 );
-		this.numbers = { cells, cell, corner, reach: Math.max( Math.ceil( fast * dt / ( 8 * cell ) ), 1 ), rest: Math.ceil( rest / dt ), thin: 0.5, every: 31, since: 0, from_cells: [ 1, 1 ], from_cell: 1, from_corner: [ 0, 0 ], runs: 0 };
+		this.numbers = { cells, cell, corner, reach: Math.max( Math.ceil( fast * dt / ( 8 * cell ) ), 1 ), rest: Math.ceil( rest / dt ), shallow, every: 31, since: 0, from_cells: [ 1, 1 ], from_cell: 1, from_corner: [ 0, 0 ], runs: 0 };
 
 	}
 

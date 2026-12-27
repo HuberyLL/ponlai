@@ -96,8 +96,8 @@ export class Breakers implements Coast {
 		this.shore = new Shore( kernels, waves, shore );
 		const { falls } = this.shore;
 		this.drops = falls?.drops;
-		// (small waves run over all of the water, and with falls it comes down where no front is)
-		this.foam = new Foam( kernels, { ...foam, lively: ripples || falls ? undefined : FOAM_STEPS * this.shore.dt } );
+		// (small waves run over all of the water, and with falls it comes down where no front is: only dry ground is left out there)
+		this.foam = new Foam( kernels, { ...foam, lively: FOAM_STEPS * this.shore.dt, shallow: ripples || falls ? 1e9 : undefined } );
 		this.foam.deep.destroy();
 		this.foam.deep = kit.buffer( 'foam depth', n * 8 );
 		this.foam.before = kit.buffer( 'foam depth before', n * 8 );

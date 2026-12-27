@@ -504,8 +504,9 @@ fn told( s: vec4f ) -> vec4f {
 // Whirls press the surface out of its level: it sinks over one that turns fast and stands up where water wells up between them, by the height that their speed is worth. They drift down with the water
 // that they turn in, so the pattern is looked up at the place it set out from, on each of the two journeys that are kept; and it changes on its way. ( ripples.wgsl lets the surface follow. )
 @compute @workgroup_size( 8, 8 )
-fn heave( @builtin( global_invocation_id ) id: vec3u ) {
+fn heave( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
 
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
