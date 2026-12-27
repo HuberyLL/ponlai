@@ -1,5 +1,5 @@
 // The lioness: a sculpted bare skin, standing, snarling, its tail hanging behind it. x to its left, y up, z ahead; its shoulder as high
-// as the shared skin's ( shared.mjs ). It gives a shape alone ( lay.mjs ).
+// as the cat's ( yardstick.mjs ).
 export default {
 	file: 'thin/lioness.mesh', credit: '"Lioness" by Pedro B. Goulart ( CC BY 4.0 )', scale: 4.52, near: 0.4, one: true,
 	ridges: {

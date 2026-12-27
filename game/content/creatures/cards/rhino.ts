@@ -6,12 +6,8 @@ import { TONES } from '../Palette.ts';
 export const RHINO: Card = {
 	name: 'rhino', tall: 1.7, hooved: true,
 	body: {
-		parts: { body: 'rhino', tail: 'cat' }, grow: { tail: 0.62 }, feet: 'pig', neck: 4, nose: 40,
-		horns: [ { stuff: 'horn', bone: 'head', cell: 2.6, furrow: 0.06, many: 9, long: 5, beams: [
-			{ path: [ [ 0, 446, 446 ], [ 0, 478, 458 ], [ 0, 516, 462 ], [ 0, 556, 454 ], [ 0, 590, 436 ] ], r: [ 21, 15, 10.5, 6, 0.9 ] },
-			{ path: [ [ 0, 470, 414 ], [ 0, 492, 418 ], [ 0, 516, 416 ], [ 0, 532, 410 ] ], r: [ 16, 11, 6, 0.9 ] },
-		] } ],
-		build: { girth: { tail1: 0.8, tail2: 0.7, tail3: 0.6, tail4: 0.55, tail5: 0.5, tail6: 0.5, tail7: 0.5, tail8: 0.5 } },
+		// ( its horns are its own )
+		host: 'rhino', neck: 4, nose: 40,
 	},
 	coat: { tones: TONES, fur: fur( SHORT, 1, { only: true, tufts: [ ...tassel( 46, 0.8 ), { where: { on: 'ear', along: [ 0.7, 1 ], soft: 0.08 }, long: 18, but: { lift: 1.2 } } ] } ), paint: [ { tones: { peat: 0.6, slate: 0.4 } } ] },
 	flesh: { tones: { slate: [ 0.13, 0.12, 0.108 ], dust: [ 0.2, 0.175, 0.145 ], dark: [ 0.07, 0.062, 0.056 ] }, paint: [ { tones: { slate: 1 } }, { tones: { dust: 1 }, where: { high: [ 0.2, 1 ], soft: 0.4, ragged: 0.3, grain: 0.3 }, share: 0.6 }, { tones: { dark: 1 }, where: { beside: [ 'eye', 1.5 ], soft: 0.3 }, share: 0.7 }, { tones: { dark: 1 }, where: { on: 'trunk', high: [ - 1, - 0.6 ], soft: 0.2 }, share: 0.4 } ] },

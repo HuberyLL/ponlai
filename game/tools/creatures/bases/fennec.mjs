@@ -1,4 +1,4 @@
-// The fennec: a sculpted bare skin, standing, its mouth shut. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ).
+// The fennec: a sculpted bare skin, standing, its mouth shut. x to its left, y up, z ahead.
 export default {
 	file: 'thin/fennec-even.mesh',
 	credit: '"Fennec Fox" by yanix ( CC BY 4.0 )',

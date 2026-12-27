@@ -10,12 +10,9 @@
 // own shape, which is good as it is: its bones come from the joints that the base names ( joints.mjs ), and all
 // that makes it another animal is its `build`, how long and how thick each bone is.
 //
-// A card with a `host` is made of the library's animals on their own skins: one pulled towards another, or with another's head ( body.mjs ). It is the way that every beast on four legs goes over to; the next is the old one.
-//
-// A kind that has a card ( game/content/creatures/cards/, figures/ ) needs no table: the card says of which animals its body is, part by part, and any animal of the
-// library mixes with any other. Which way that is done is found here. All of them beasts on four legs: they are mixed on the one skin that they share ( mixed.mjs tells what a mix is,
-// lay.mjs makes that library ), which knows an eye from a lip and keeps a mouth that opens. One scanned animal and nothing else: it keeps its own skin ( whole.mjs ). Anything else, a snake,
-// a bird, a tiger with an elephant's head: they are joined by their bones ( spliced.mjs ). `build` is a last touch on any of them.
+// A kind that has a card ( game/content/creatures/cards/, figures/ ) needs no table. With a `host` it is a beast on four legs made of the library's animals on their own skins: one pulled towards another, or
+// with another's head ( body.mjs ). Otherwise the card says of which animals its body is, part by part ( `parts` ): one scanned animal and nothing else keeps its own skin ( whole.mjs ); anything else, a snake, a bird,
+// a tiger with an elephant's head, is joined by its bones ( spliced.mjs ), any animal of the library with any other. `build` is a last touch on any of them.
 //
 // The base's one skin is moved as a whole: cut nowhere, and nothing is put on. Out comes <kind>.skin, the
 // left half of the body with its bones, its bare parts and its own coordinates
@@ -35,7 +32,6 @@ import { add, size, sub } from '../../../packages/render/creature/Vec.ts';
 import { CARDS } from '../../content/creatures/cards/index.ts';
 import { FIGURES } from '../../content/creatures/figures/index.ts';
 import { readBase } from './base.mjs';
-import { onFour } from './animal.mjs';
 import { bodyOf } from './body.mjs';
 import { buildOf, rebuilt, rounded } from './build.mjs';
 import { cutsOf } from './cuts.mjs';
@@ -44,7 +40,6 @@ import { allHorn, grownHorns, hornOn } from './horn.mjs';
 import { pinsOn } from './joints.mjs';
 import { fleshOf } from './moulded.mjs';
 import { recut } from './lids.ts';
-import { mixedOf, planted } from './mixed.mjs';
 import { mouthOn } from './mouth.mjs';
 import { offSkin, pull } from './pins.mjs';
 import { sproutedWing } from './plucked.mjs';
@@ -54,20 +49,21 @@ import { framesOf } from './volume.ts';
 import { splicedOf } from './spliced.mjs';
 import { wholeOf } from './whole.mjs';
 import { alongNeck, evenAlong, weightsOn } from './weights.mjs';
+import { planted } from './yardstick.mjs';
 
 const args = process.argv.slice( 2 ), option = ( name ) => { const i = args.indexOf( name ); if ( i < 0 ) throw new Error( `${ name } <folder> is missing; the manual is this file's header` ); return args.splice( i, 2 )[ 1 ]; };
 const folder = option( '--from' ), out = option( '--out' ), [ name ] = args, table = new URL( `./measures/${ name }.mjs`, import.meta.url ), card = CARDS.find( ( c ) => c.name === name ), figure = FIGURES.find( ( f ) => f.name === name );
 if ( ! card && ! figure && ( ! name || ! existsSync( table ) ) ) throw new Error( `no card and no table for '${ name }'` );
-const told = ( card ?? figure )?.body, animals = told?.parts && [ ...new Set( Object.values( told.parts ).flatMap( ( v ) => typeof v === 'string' ? [ v ] : Object.keys( v ) ) ) ], hosted = told?.host, shared = ! hosted && animals?.every( ( n ) => onFour( folder, n ) ), { body: whole } = told?.parts ?? {};
-/** What grows out of the shared skin: a card's limbs, and the arm of its wings, on which their feathers stand. */
+const told = ( card ?? figure )?.body, hosted = told?.host, { body: whole } = told?.parts ?? {};
+/** What grows out of a beast's skin: a card's limbs, and the arm of its wings, on which their feathers stand. */
 const grownOn = ( wings, limbs ) => { const w = wings ? sproutedWing( wings ) : { limbs: [] }; return { ...w, limbs: [ ...limbs, ...w.limbs ] }; };
-let plan = hosted ? ( ( { host, pull, head, grow, neck, nose, flews, teeth, eyes, limbs = [], ...own } ) => ( { name, cut: eyes, ...own, limbs, own: { host, pull, head, grow, neck, nose, flews, teeth } } ) )( told ) : shared ? ( ( { parts, grow, neck = 40, nose, feet, paws, teeth, eyes, wings, limbs = [], ...own } ) => ( { name, cut: eyes, ...own, ...grownOn( wings, limbs ), mix: { mix: Object.fromEntries( Object.entries( parts ).map( ( [ k, v ] ) => [ k, typeof v === 'string' ? { [ v ]: 1 } : v ] ) ), grow, neck, nose, feet, paws, teeth } } ) )( told ) : told ? { name, ...told } : ( await import( table ) ).default;
+let plan = hosted ? ( ( { host, pull, head, grow, neck, nose, flews, teeth, eyes, wings, limbs = [], ...own } ) => ( { name, cut: eyes, ...own, ...grownOn( wings, limbs ), own: { host, pull, head, grow, neck, nose, flews, teeth } } ) )( told ) : told ? { name, ...told } : ( await import( table ) ).default;
 let last = performance.now();
 const say = ( what ) => { const now = performance.now(); console.log( `${ ( ( now - last ) / 1000 ).toFixed( 1 ) } s  ${ what }` ); last = now; };
 
 // ( one scan that nothing is mixed into keeps its own skin )
-const joined = told && ! shared && ! hosted ? await ( typeof whole === 'string' && Object.keys( told.parts ).length === 1 ? wholeOf( folder, { whole, eyes: told.eyes } ) : splicedOf( folder, told ) ) : null, mixed = joined ?? ( plan.own ? await bodyOf( folder, plan.own ) : plan.mix && await mixedOf( folder, plan.mix ) );
-if ( joined ) { plan = { ...joined.plan, name, build: plan.build, ...joined.stands }; say( `put together: ${ joined.say }` ); } else if ( mixed ) { plan = { ...mixed.plan, ...planted( plan, mixed ), eye: recut( mixed.plan.eye, plan.cut ?? {} ), bones: mixed.bones, bare: { ...mixed.plan.bare, ...plan.bare }, soft: { ...mixed.plan.soft, ...plan.soft }, fine: [ ...mixed.plan.fine, ...plan.fine ?? [] ] }; say( `${ hosted ? 'made' : 'mixed' } of ${ mixed.credit.length } animals: ${ mixed.base.n } points` ); }
+const joined = told && ! hosted ? await ( typeof whole === 'string' && Object.keys( told.parts ).length === 1 ? wholeOf( folder, { whole, eyes: told.eyes } ) : splicedOf( folder, told ) ) : null, mixed = joined ?? ( plan.own && await bodyOf( folder, plan.own ) );
+if ( joined ) { plan = { ...joined.plan, name, build: plan.build, ...joined.stands }; say( `put together: ${ joined.say }` ); } else if ( mixed ) { plan = { ...mixed.plan, ...planted( plan, mixed ), eye: recut( mixed.plan.eye, plan.cut ?? {} ), bones: mixed.bones, bare: { ...mixed.plan.bare, ...plan.bare }, soft: { ...mixed.plan.soft, ...plan.soft }, fine: [ ...mixed.plan.fine, ...plan.fine ?? [] ] }; say( `made of ${ mixed.credit.length } animals: ${ mixed.base.n } points` ); }
 const from = mixed ? {} : plan.scans[ plan.base ], file = from.file && join( folder, from.file ), base = mixed?.base ?? readBase( file, from ), frames = framesOf( plan.frames ?? ( mixed && { head: { at: [ 0, 0, 0 ], pitch: 0 } } ) ?? {} ), { pins, chains, ...pulled } = mixed ? { places: mixed.places, chains: mixed.chains } : plan.parts ? pull( base, from, plan, cutsOf( plan, folder ), frames, say ) : { places: base.P.slice(), ...( from.volumes ? fleshOf( from.volumes, base, from.chains ) : pinsOn( base, plan.bones ) ) };
 let { places } = pulled;
 if ( plan.parts ) for ( const [ part, o ] of Object.entries( offSkin( places, base.I, pins ) ) ) console.log( `${ o.most > 0.03 ? '*' : ' ' } ${ part.padEnd( 11 ) } half ${ ( o.half * 100 ).toFixed( 1 ).padStart( 4 ) }  nine tenths ${ ( o.most * 100 ).toFixed( 1 ).padStart( 4 ) }  worst ${ ( o.worst * 100 ).toFixed( 1 ).padStart( 4 ) } ( ${ o.far.toFixed( 1 ) } at ${ o.at.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) } )` );
@@ -97,7 +93,7 @@ if ( ! plan.marks.tail ) plan = { ...plan, marks: { ...plan.marks, tail: [ '', .
 
 const grown = limbs.map( ( l ) => ( { ...l, bones: l.path.slice( 1 ).map( ( _, k ) => names.indexOf( `${ l.name }${ k + 1 }.L` ) ) } ) );
 if ( limbs.length ) console.log( `  limbs begin ${ limbs.slice( 1 ).map( ( l, i ) => size( sub( l.path[ 0 ], limbs[ i ].path[ 0 ] ) ).toFixed( 1 ) ).join( ', ' ) } apart` );
-const horn = [ ...mixed?.claws( names ) ?? [], ...from.horn ? [ hornOn( file, from, base, places, weights, wide ) ] : [], ...mouth.teeth, ...grownHorns( plan.horns ?? [], names ) ];
+const horn = [ ...mixed?.claws?.( names ) ?? [], ...from.horn ? [ hornOn( file, from, base, places, weights, wide ) ] : [], ...mouth.teeth, ...grownHorns( plan.horns ?? [], names ) ];
 if ( plan.horns ) say( `horn: ${ horn.map( ( h ) => `${ h.stuff } of ${ h.bone.length } points` ).join( ', ' ) }` );
 const half = finish( { P: places, I: base.I, middle: base.middle, inside: base.inside, rest: base.P, weights }, names, { ...plan, bones, credit: mixed?.credit ?? [ from.credit ] }, grown, frames, horn.length ? allHorn( horn ) : null, mouth.linings );
 say( `${ half.skin.position.length / 3 } points in the left half, of the base's ${ base.n }` );

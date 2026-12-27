@@ -7,9 +7,8 @@ export const WOLF: Card = {
 	name: 'wolf', tall: 0.85,
 	body: {
 		// ( a dog's body with a bigger head, a narrower chest and longer legs )
-		parts: { body: 'dog', head: { wolf: 0.8, dog: 0.2 }, nose: { dog: 0.6, wolf: 0.4 } },
-		grow: { ear: 0.8, head: 1.1, legs: 1.05 },
-		paws: 1.12, eyes: { long: 1.1, open: 0.86, slant: 6 },
+		host: 'dog', pull: { head: [ 'wolf', 0.7, { nose: 0.3, nostril: 0.3, eye: 0.3 } ] },
+		grow: { head: 1.1, ear: 0.9, legs: 1.05, paws: 1.1 }, neck: 40, eyes: { long: 1.1, open: 0.86, slant: 6 },
 		build: { girth: { chest: [ 0.94, 1.02 ], neck1: 1.08, neck2: 1.08, neck3: 1.08 } },
 	},
 	coat: { tones: TONES, fur: fur( WINTER ), paint: [

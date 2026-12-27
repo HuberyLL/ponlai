@@ -10,9 +10,8 @@ const STRIPES: Layer = { tones: { black: 0.8, umber: 0.2 }, stripes: { apart: { 
 export const ZEBRA: Card = {
 	name: 'zebra', tall: 1.3, hooved: true,
 	body: {
-		parts: { body: 'horse' },
-		grow: { head: 1.1, ear: 1.3, legs: 0.93, belly: 1.05 },
-		neck: 50, nose: 40,
+		host: 'horse',
+		grow: { head: 1.1, ear: 1.3, legs: 0.93 }, neck: 50, nose: 40,
 		build: { girth: { neck1: [ 1, 1.08 ], neck2: [ 1.04, 1.12 ], neck3: [ 1.06, 1.12 ], neck4: 1.06, radius: 1.08, hand: 1.08, tibia: 1.06, foot: 1.06 }, long: { neck1: 0.92, neck2: 0.92, neck3: 0.92 } },
 	},
 	coat: { tones: TONES, fur: fur( SHORT, 1.1, { tufts: [ ...mane( 36, { up: true, wide: 0.06 } ), ...tassel( 120, 0.5 ) ] } ), paint: [

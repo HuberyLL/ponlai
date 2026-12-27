@@ -1,4 +1,4 @@
-// The house mouse: a modelled bare skin, crouching, its mouth shut under a long snout. x to its left, y up, z ahead. It gives a shape alone ( lay.mjs ).
+// The house mouse: a modelled bare skin, crouching, its mouth shut under a long snout. x to its left, y up, z ahead.
 export default {
 	file: 'thin/mouse-even.mesh',
 	credit: '"House Mouse" by Jean-Christophe Sekinger ( CC BY 4.0 )',

@@ -1,4 +1,4 @@
-// A lion's head on a fountain, its mouth open: the face alone, which stands out of the wall half as far as a lion's would, and is drawn out by half here. x to its left, y up, z ahead. Of its head alone a shape is made ( lay.mjs, `only` ).
+// A lion's head on a fountain, its mouth open: the face alone, which stands out of the wall half as far as a lion's would, and is drawn out by half here. x to its left, y up, z ahead. Its head alone is used.
 export default {
 	file: 'thin/leo-even.mesh',
 	credit: '"Meet Leo!" by JackMGlauser ( CC BY 4.0 )',
@@ -27,5 +27,4 @@ export default {
 		nostril: [ [ 6.4, - 18.2, 148.2 ], [ 7.9, - 17.2, 146.4 ], [ 10.4, - 15.9, 142.7 ], [ 7.2, - 25.5, 144.6 ] ],
 	},
 	beyond: [ { at: [ 0, - 24.9, 68.5 ], way: [ 0, 0, - 1 ] }, { at: [ 0, 54, 74.7 ], way: [ 0, 1, 0 ] }, { at: [ 0, - 78.9, 74.7 ], way: [ 0, - 1, 0 ] } ],
-	tail: false,
 };

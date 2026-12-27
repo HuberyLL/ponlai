@@ -1,5 +1,5 @@
 // The pig: a sculpted bare skin of a boar, standing on cloven hooves, its mouth shut, its tail up. x to its left, y up, z ahead.
-// It gives a shape alone ( lay.mjs ).
+//
 export default {
 	file: 'thin/pig.mesh', credit: '"Pig" by Noa Seller ( CC BY 4.0 )', scale: 550, near: 0.4, one: true,
 	ridges: {
@@ -13,8 +13,8 @@ export default {
 		blade: [ 33, 451, 198 ], shoulder: [ 66, 286, 253 ], elbow: [ 66, 212, 192 ], wrist: [ 54.7, 118.3, 215.6 ], knuckle: [ 55, 41.3, 211.8 ], finger: [ 58, 8, 256 ],
 		hip: [ 55, 341, - 220 ], knee: [ 72, 225, - 200 ], hock: [ 61.8, 145.8, - 291.5 ], ball: [ 61.3, 46.8, - 262.9 ], toe: [ 62, 8, - 216 ],
 	},
+	sawn: [ { at: [ 0, 258, - 336 ], way: [ 0, - 0.36, - 0.93 ], tip: [ 20, 245, - 375 ] } ],
 	neck: { withers: [ 0, 465, 209 ], breast: [ 0, 190, 275 ], poll: [ 0, 415, 404 ], throat: [ 0, 201, 385 ] },
-	hooves: true, tail: false,
 	places: {
 		eye: [ [ 30.1, 326.2, 465.8 ], [ 32.2, 333.9, 464.6 ], [ 39.8, 332.4, 462.1 ], [ 43.6, 331.1, 456.4 ], [ 43.4, 330.1, 451.2 ], [ 41.8, 328.2, 454.8 ], [ 35.8, 327.1, 458.7 ], [ 32.2, 327.4, 463.8 ] ],
 		nose: [ [ 0, 285.4, 573.7 ], [ 0, 269.5, 566.5 ], [ 0, 248.6, 555.6 ], [ 26.7, 261.3, 555.4 ] ], nostril: [ [ 6.9, 264.8, 559.6 ], [ 12.1, 270.6, 564.9 ], [ 19.8, 265.1, 559.1 ], [ 14.3, 258.5, 555.9 ] ],

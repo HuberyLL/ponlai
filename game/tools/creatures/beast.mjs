@@ -3,20 +3,22 @@
 // another's, another's head is set on its neck ( body.mjs ).
 //
 // Its table ( bases/ ) names its places: the joints, the lids' edge, the nose, the ear, the lips. A mouth that was sculpted open has its two lips under `ridges` and a place in it under `inside`;
-// one that was sculpted shut the line where they meet, `lips`, or that of both ridges. A head alone ( `only` ) is a beast of one bone and what hangs on it.
+// one that was sculpted shut the line where they meet, `lips`, or that of both ridges. Horns that it was sculpted with are sawn off where `sawn` says so. What is `bare` on it of hoof and horn is told in its own numbers. A head alone ( `only` ) is a beast of one bone and what hangs on it.
 import { basename, extname, join } from 'node:path';
 import { skeletonOf } from '../../../packages/render/creature/Bones.ts';
+import { roundEach } from '../../../packages/render/creature/Skin.ts';
 import { add, dot, size, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { known, readBase } from './base.mjs';
+import { eyeOf, rimOf } from './eye.mjs';
 import { jawsOf, mouthed, passed } from './jaws.mjs';
-import { NECK, fourLegged, pinsOn } from './joints.mjs';
+import { NECK, TAIL, fourLegged, pinsOn } from './joints.mjs';
 import { kept } from './kept.mjs';
-import { TAIL, eyeOf, rimOf } from './shared.mjs';
 import { TUCKED, shut } from './shut.mjs';
-import { eyeOpened, lipsOf, lipsSlit, only, placeOn } from './slit.mjs';
+import { endsOf, eyeOpened, lipsOf, lipsSlit, only, placeOn, stopped } from './slit.mjs';
+import { cutWhere, mixOf } from './split.mjs';
 import { alongNeck, evenAlong, weightsOn } from './weights.mjs';
 
-const CODE = [ 'beast.mjs', 'slit.mjs', 'refine.mjs', 'jaws.mjs', 'base.mjs', 'scan.mjs', 'joints.mjs', 'weights.mjs', 'springs.mjs', 'cuts.mjs', 'shared.mjs', 'shut.mjs', 'mouth.mjs', 'alike.mjs', 'lids.ts', 'feet.mjs' ];
+const CODE = [ 'beast.mjs', 'slit.mjs', 'refine.mjs', 'jaws.mjs', 'base.mjs', 'scan.mjs', 'joints.mjs', 'weights.mjs', 'springs.mjs', 'cuts.mjs', 'yardstick.mjs', 'eye.mjs', 'shut.mjs', 'mouth.mjs', 'alike.mjs', 'lids.ts', 'split.mjs' ];
 const at = ( P, i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ];
 
 /** A head's length from the nape to the nose, and so many of them is a beast high at its shoulder. */
@@ -55,29 +57,52 @@ function jawed( { P, I, n }, pins, lips, { jaw, chin } ) {
 
 }
 
-/** A jaw's hinge, set so that the lower lip comes to lie behind the upper one when it is shut, not before it: what is marked on a gaping head is no more than a guess of where the bone turns. */
+/** A jaw's hinge, set so that the lower lip comes to lie behind the upper one when it is shut, not before it: what is marked on a gaping head is no more than a guess of where the bone turns. Lips that touch already tell nothing of it. */
 function hinged( hinge, upper, lower, long ) {
 
 	let h = hinge;
+	if ( size( sub( unit( sub( upper, h ) ), unit( sub( lower, h ) ) ) ) < 0.05 ) return h;
 	for ( let turn = 0; turn < 12; turn ++ ) { const u = sub( upper, h ), l = sub( lower, h ), over = size( l ) - size( u ) + 0.03 * long; if ( over < 1e-3 ) break; const way = sub( unit( l ), unit( u ) ), rate = dot( way, unit( l ) ) - dot( way, unit( u ) ); h = add( h, way, over / rate ); }
 	return [ 0, h[ 1 ], h[ 2 ] ];
 
 }
 
-/** An animal by its table: its left half `P`, `I`, what is `inside` its mouth, its `bones`, their `names` and the shares `each` has of every point, its `joints`, its `eye` ( lids.ts ), its lips' points, the `linings` and `teeth` of its mouth. */
+/**
+ * A skin without what stands out of it beyond a plane through `at`, square to `way`: a horn, the neck that a head was sculpted on, as far as it hangs together with the place nearest to its `tip`. The hole is closed.
+ * `stumps`: where that is, the middle of the cut and a place as far out from it as the cut is wide: a horn that a card gives stands there.
+ */
+function sawnOff( { P, I }, { at: o, way, tip }, stumps ) {
+
+	const n = P.length / 3, { start, round } = roundEach( I, n ), w = unit( way ), value = Float64Array.from( { length: n }, ( _, i ) => Math.abs( dot( sub( at( P, i ), o ), w ) ) + 1e-6 ), beyond = ( i ) => dot( sub( at( P, i ), o ), w ) > 0;
+	let first = 0;
+	for ( let i = 1; i < n; i ++ ) if ( size( sub( at( P, i ), tip ) ) < size( sub( at( P, first ), tip ) ) ) first = i;
+	const open = [ first ]; value[ first ] *= - 1;
+	while ( open.length ) { const i = open.pop(); for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) { const j = round[ k ]; if ( value[ j ] > 0 && beyond( j ) ) { value[ j ] *= - 1; open.push( j ); } } }
+	// ( each line of the cut is closed about its middle: one all round, or half of one from the skin's middle to that again )
+	const { points, I: J } = cutWhere( I, value ), Q = mixOf( points, P, 3 ), cuts = endsOf( { P: Q, I: J } ).filter( ( { line } ) => line.filter( ( i ) => points[ i ][ 0 ] !== points[ i ][ 1 ] ).length > 0.3 * line.length ).map( ( { ring, line } ) => { const m = times( line.reduce( ( s, i ) => add( s, at( Q, i ) ), [ 0, 0, 0 ] ), 1 / line.length ), middle = ring ? m : [ 0, m[ 1 ], m[ 2 ] ]; return { ring, line, middle, wide: line.reduce( ( s, i ) => s + size( sub( at( Q, i ), middle ) ), 0 ) / line.length }; } );
+	// ( points that lay near the plane were set on it, so the edge has teeth: it is evened along itself )
+	for ( const { ring, line } of cuts ) for ( let turn = 0; turn < 8; turn ++ ) { const was = line.map( ( i ) => at( Q, i ) ), l = was.length; for ( let k = ring ? 0 : 1; k < ( ring ? l : l - 1 ); k ++ ) Q.set( add( times( was[ k ], 0.5 ), add( was[ ( k + l - 1 ) % l ], was[ ( k + 1 ) % l ] ), 0.25 ), line[ k ] * 3 ); }
+	// ( what was cut before beyond this plane went with it )
+	for ( const { ring, middle, wide } of cuts ) if ( ring ) { const gone = stumps.findIndex( ( [ q ] ) => size( sub( q, middle ) ) < 2 * wide ); stumps.splice( gone < 0 ? stumps.length : gone, gone < 0 ? 0 : 1, [ middle, add( middle, w, wide ) ] ); }
+	return { P: Float64Array.from( [ ...Q, ...cuts.flatMap( ( c ) => c.middle ) ] ), I: Uint32Array.from( [ ...J, ...cuts.flatMap( ( { ring, line }, q ) => line.slice( ring ? 0 : 1 ).flatMap( ( i, k ) => [ i, line[ ring ? ( k + line.length - 1 ) % line.length : k ], points.length + q ] ) ) ] ) };
+
+}
+
+/** An animal by its table: its left half `P`, `I`, what is `inside` its mouth, its `bones`, their `names` and the shares `each` has of every point, its `joints`, its `eye` ( lids.ts ), its lips' points, the `linings` and `teeth` of its mouth; `rest`: where each point lay as it was sculpted. */
 export function beastOf( folder, table ) {
 
 	const file = join( folder, table.file );
 	return kept( join( folder, 'kept', `${ basename( file, extname( file ) ) }.beast` ), CODE, table, () => {
 
-		const { ridges, inside, ...plain } = table, eye = eyeOf( table.places?.eye ?? rimOf( table.eye ) ), long = headLong( table.joints ), corner = ( table.lips ?? ridges.upperLip ).at( - 1 ), raw = readBase( file, plain );
-		let skin = eyeOpened( raw, eye );
-		if ( inside ) { const k = known( skin, { ...table, ridges } ), edge = new Set( [ ...k.ridges.upperLip, ...k.ridges.lowerLip ] ), gone = ( i ) => k.inside[ i ]; skin = only( skin, ( a, b, c ) => ! gone( a ) && ! gone( b ) && ! gone( c ) && ! ( edge.has( a ) && edge.has( b ) && edge.has( c ) ) ); }
+		const { ridges, inside, ...plain } = table, eye = eyeOf( table.places?.eye ?? rimOf( table.eye ) ), long = headLong( table.joints ), corner = ( table.lips ?? ridges.upperLip ).at( - 1 ), raw = readBase( file, plain ), stumps = [];
+		let skin = stopped( eyeOpened( ( table.sawn ?? [] ).reduce( ( s, h ) => sawnOff( s, h, stumps ), raw ), eye ), eye );
+		if ( inside ) { const k = known( skin, { ...table, ridges } ), edge = new Set( [ ...k.ridges.upperLip, ...k.ridges.lowerLip ] ), gone = ( i ) => k.inside[ i ]; skin = only( skin, ( a, b, c ) => ! gone( a ) && ! gone( b ) && ! gone( c ) && ! ( edge.has( a ) && edge.has( b ) && edge.has( c ) ) ); skin.above = Array.from( k.ridges.upperLip, ( i ) => skin.id[ i ] ).filter( ( i ) => i >= 0 ); }
 		else skin = lipsSlit( skin, seamOf( table ), table.reach ?? 0.06 * long );
 		const lips = lipsOf( skin, corner, skin.above );
 		// ( the cut goes from point to point of the skin, in teeth: each lip's edge is evened along itself )
 		for ( const ids of [ lips.upper, lips.lower ] ) for ( let turn = 0; turn < 6; turn ++ ) { const was = ids.map( ( i ) => at( skin.P, i ) ); for ( let k = 0; k < ids.length - 1; k ++ ) { const a = was[ k - 1 ] ?? [ - was[ 1 ][ 0 ], was[ 1 ][ 1 ], was[ 1 ][ 2 ] ]; skin.P.set( add( times( was[ k ], 0.5 ), add( a, was[ k + 1 ] ), 0.25 ), ids[ k ] * 3 ); } }
 		skin = known( skin );
+		const rest = skin.P.slice();
 
 		const { jaw, chin } = table.joints;
 		let joints = { ...table.joints, jaw: inside ? hinged( jaw, at( skin.P, lips.upper[ 0 ] ), at( skin.P, lips.lower[ 0 ] ), size( sub( chin, jaw ) ) ) : jaw, eye: eye.at, look: add( eye.at, eye.out, eye.ball ) }, bones = joints.shoulder ? fourLegged( joints, TAIL ) : headed( joints );
@@ -89,7 +114,7 @@ export function beastOf( folder, table ) {
 		const m = mouthed( jawsOf( folder ), { P, I: skin.I, N: known( { P, I: skin.I } ).N, lower: each[ of( 'jaw' ) ] }, lips, { joints, eye } ), n = skin.n, all = m.P.length / 3;
 		// ( what is in the mouth goes with the jaw or with the head )
 		const shares = names.map( ( b, k ) => { const out = new Float64Array( all ); out.set( each[ k ] ); if ( b === 'jaw' || b === 'head' ) for ( let i = n; i < all; i ++ ) out[ i ] = b === 'jaw' ? m.lower[ i ] : 1 - m.lower[ i ]; return out; } );
-		return { P: m.P, I: m.I, n: all, inside: m.inside, own: n, each: shares, names, bones, joints, eye, lips: { upper: Uint32Array.from( lips.upper ), lower: Uint32Array.from( lips.lower ) }, linings: m.linings, teeth: m.teeth, gape, credit: table.credit };
+		return { P: m.P, rest: Float64Array.from( [ ...rest, ...m.P.subarray( rest.length ) ] ), I: m.I, n: all, inside: m.inside, own: n, each: shares, names, bones, joints, eye, lips: { upper: Uint32Array.from( lips.upper ), lower: Uint32Array.from( lips.lower ) }, linings: m.linings, teeth: m.teeth, stumps, gape, credit: table.credit };
 
 	} );
 

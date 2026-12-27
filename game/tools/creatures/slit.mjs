@@ -2,7 +2,7 @@
 // along its lips, whether it was sculpted shut, as one skin with a groove, or open, with something in it.
 import { normalsOf, roundEach } from '../../../packages/render/creature/Skin.ts';
 import { add, cross, dot, size, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
-import { cutWhere, mixOf } from './feet.mjs';
+import { cutWhere, mixOf } from './split.mjs';
 import { lidLines } from './lids.ts';
 import { largest } from './base.mjs';
 import { refine } from './refine.mjs';
@@ -18,16 +18,29 @@ export function only( { P, I }, wanted ) {
 
 }
 
-/** The lines along which a skin ends, each as its points follow one another with the triangles on their left: closed ones as rings, and those that run from the middle back to it. */
+/**
+ * The lines along which a skin ends, each as its points follow one another with the triangles on their left: closed ones as rings, and those that run from the middle back to it. Where two of them touch in one point each goes on
+ * round the triangles that it came along.
+ */
 export function endsOf( { P, I } ) {
 
-	const n = P.length / 3, on = new Set(), next = new Map(), into = new Set(), out = [];
-	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) on.add( I[ t + k ] * n + I[ t + ( k + 1 ) % 3 ] );
-	for ( const e of on ) { const a = Math.floor( e / n ), b = e % n; if ( ! on.has( b * n + a ) && ! ( P[ a * 3 ] === 0 && P[ b * 3 ] === 0 ) ) { next.set( a, b ); into.add( b ); } }
-	const walk = ( first ) => { const line = [ first ]; for ( let i = first; next.has( i ); ) { const j = next.get( i ); next.delete( i ); if ( j === first ) return { line, ring: true }; line.push( j ); i = j; } return { line, ring: false }; };
-	for ( const i of [ ...next.keys() ] ) if ( ! into.has( i ) ) out.push( walk( i ) );
-	while ( next.size ) out.push( walk( next.keys().next().value ) );
+	const n = P.length / 3, third = new Map(), left = new Set(), out = [];
+	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) third.set( I[ t + k ] * n + I[ t + ( k + 1 ) % 3 ], I[ t + ( k + 2 ) % 3 ] );
+	const after = ( e ) => { const b = e % n; let c = third.get( e ); for ( let turn = 0; turn < 200 && third.has( c * n + b ); turn ++ ) c = third.get( c * n + b ); return b * n + c; };
+	for ( const e of third.keys() ) { const a = Math.floor( e / n ), b = e % n; if ( ! third.has( b * n + a ) && ! ( P[ a * 3 ] === 0 && P[ b * 3 ] === 0 ) ) left.add( e ); }
+	const walk = ( first ) => { const line = [ Math.floor( first / n ) ]; for ( let e = first; ; ) { left.delete( e ); const f = after( e ); if ( f === first ) return { line, ring: true }; line.push( e % n ); if ( ! left.has( f ) ) return { line, ring: false }; e = f; } };
+	const into = new Set( [ ...left ].map( after ) );
+	for ( const e of [ ...left ] ) if ( ! into.has( e ) ) out.push( walk( e ) );
+	while ( left.size ) out.push( walk( left.values().next().value ) );
 	return out;
+
+}
+
+/** A skin without any hole that runs round in itself but the one nearest to its `eye`: where a scan saw nothing, in a corner of a mouth or a nostril or under a sole, it is closed. */
+export function stopped( { P, I }, eye ) {
+
+	const middle = ( line ) => times( line.reduce( ( s, i ) => add( s, at( P, i ) ), [ 0, 0, 0 ] ), 1 / line.length ), all = endsOf( { P, I } ).filter( ( e ) => e.ring && e.line.length > 2 ).map( ( { line } ) => ( { line, at: middle( line ) } ) ).sort( ( a, b ) => b.line.length - a.line.length ), own = all.reduce( ( a, r ) => size( sub( r.at, eye.at ) ) < size( sub( a.at, eye.at ) ) ? r : a, all[ 0 ] ), rings = all.filter( ( r ) => r !== own ), n = P.length / 3;
+	return { P: Float64Array.from( [ ...P, ...rings.flatMap( ( r ) => r.at ) ] ), I: Uint32Array.from( [ ...I, ...rings.flatMap( ( { line }, r ) => line.flatMap( ( i, k ) => [ line[ ( k + 1 ) % line.length ], i, n + r ] ) ) ] ) };
 
 }
 

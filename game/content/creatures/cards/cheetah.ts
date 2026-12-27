@@ -8,9 +8,8 @@ const DARK = { black: 0.8, umber: 0.2 };
 export const CHEETAH: Card = {
 	name: 'cheetah', tall: 0.8,
 	body: {
-		parts: { body: 'cheetah', ear: { cheetah: 0.5, lioness: 0.5 } },
-		grow: { ear: 0.72, eye: 1.05 },
-		neck: 22, eyes: { long: 1.08, open: 0.7, slant: 9 },
+		host: 'cheetah',
+		grow: { ear: 0.85 }, neck: 22, eyes: { long: 1.08, open: 0.8, slant: 6 },
 	},
 	coat: { tones: TONES, fur: fur( CLOSE, 0.95, { long: { nape: 20, ruff: 18, cheek: 16, jowl: 15, tailTip: 16 } } ), paint: [
 		{ tones: { honey: 0.4, hay: 0.4, fawn: 0.2 } },

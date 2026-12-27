@@ -19,9 +19,8 @@ const SHOULDER: Where = { on: 'fore', along: [ 0.04, 0.2 ], high: [ 0.1, 1 ], so
 export const PIXIU: Card = {
 	name: 'pixiu', tall: 1.2,
 	body: {
-		parts: { body: { lioness: 0.65, bear: 0.2, tiger: 0.15 }, head: { roarer: 0.8, leo: 0.2 }, brow: { roarer: 0.6, leo: 0.4 }, nose: 'roarer', ear: 'lioness', tail: 'cat' },
-		grow: { head: 1.3, front: 1.16, fore: 1.06, ear: 0.7, muzzle: 1.16, chin: 1.12, nose: 0.94, eye: 1.24, tail: 0.94 },
-		feet: 'lioness', paws: 1.36, neck: 46, nose: 6, eyes: { long: 1.24, open: 0.56, slant: 15 },
+		host: 'lioness', pull: { body: [ 'bear', 0.25 ] }, head: 'roarer',
+		grow: { head: 1.3, ear: 0.7, paws: 1.2 }, neck: 46, nose: 6, eyes: { long: 1.24, open: 0.56, slant: 15 },
 		horns: [
 			// ( in the middle of its brow, swept back )
 			{ stuff: 'jade', bone: 'head', cell: 2, furrow: 0.14, many: 6, long: 4, beams: [ { path: [ [ 0, 508, 392 ], [ 0, 546, 392 ], [ 0, 586, 372 ], [ 0, 614, 334 ], [ 0, 624, 286 ], [ 0, 616, 240 ], [ 0, 600, 206 ] ], r: [ 15, 14.4, 12.6, 10, 7, 3.8, 0.8 ] } ] },

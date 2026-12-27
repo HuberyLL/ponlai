@@ -2,11 +2,12 @@
 import { join } from 'node:path';
 import { add, dot, size, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { bent } from './alike.mjs';
+import { eyeOf } from './eye.mjs';
 import { mouthOn } from './mouth.mjs';
 import { treeOf } from './near.mjs';
-import { SHARED, eyeOf, sharedSkin } from './shared.mjs';
 import { lipsOf, only, placeOn } from './slit.mjs';
 import { edgesOf, solve } from './springs.mjs';
+import { CAT, catSkin } from './yardstick.mjs';
 
 const at = ( P, i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], mirror = ( v ) => [ - v[ 0 ], v[ 1 ], v[ 2 ] ], smooth = ( t ) => { const x = Math.max( 0, Math.min( 1, t ) ); return x * x * ( 3 - 2 * x ); };
 
@@ -38,7 +39,7 @@ export function passed( { P, I }, known ) {
 /** It as it lies in its own head: its skin from the lips' edge in, the skins and teeth in it, how much each point follows the jaw ( `lower` ), and the `places` by which it is bent into another. */
 export function jawsOf( folder ) {
 
-	const all = sharedSkin( folder ), S = { ...all, I: all.I.subarray( 0, all.sculpted ) }, skin = only( S, ( a, b, c ) => S.inside[ a ] || S.inside[ b ] || S.inside[ c ] ), lips = lipsOf( skin, SHARED.ridges.upperLip.at( - 1 ) ), m = mouthOn( join( folder, SHARED.file ), SHARED, [ 'head', 'jaw' ] ), eye = eyeOf( SHARED.places.eye );
+	const all = catSkin( folder ), S = { ...all, I: all.I.subarray( 0, all.sculpted ) }, skin = only( S, ( a, b, c ) => S.inside[ a ] || S.inside[ b ] || S.inside[ c ] ), lips = lipsOf( skin, CAT.ridges.upperLip.at( - 1 ) ), m = mouthOn( join( folder, CAT.file ), CAT, [ 'head', 'jaw' ] ), eye = eyeOf( CAT.places.eye );
 	const teeth = m.teeth.map( ( { bone, ...t } ) => ( { ...t, bone: bone[ 0 ] ? 'jaw' : 'head' } ) );
 	// ( a gum goes with the jaw whose teeth stand in it: told where the middle of each tooth's root is, for in a shut mouth its crown lies by the other one's )
 	const rooted = ( gum ) => {
@@ -57,7 +58,7 @@ export function jawsOf( folder ) {
 	return {
 		P: skin.P, I: skin.I, lips, lower: passed( skin, [ ...lips.upper.map( ( i ) => [ i, 0 ] ), ...lips.lower.slice( 0, - 1 ).map( ( i ) => [ i, 1 ] ), [ lips.upper.at( - 1 ), 0.5 ] ] ), teeth,
 		linings: m.linings.map( ( { part, P, I, weights } ) => part === 'gum' ? { part, ...rooted( { P, I } ) } : { part, P, I, lower: weights.filter( ( _, i ) => i % 2 ) } ),
-		places: placesIn( skin.P, lips, SHARED.joints, eye, only( S, ( a, b, c ) => ! S.inside[ a ] && ! S.inside[ b ] && ! S.inside[ c ] ) ),
+		places: placesIn( skin.P, lips, CAT.joints, eye, only( S, ( a, b, c ) => ! S.inside[ a ] && ! S.inside[ b ] && ! S.inside[ c ] ) ),
 	};
 
 }
@@ -88,12 +89,12 @@ const SLOPE = 0.4;
 function under( skin, lips, joints, eye ) {
 
 	const tree = treeOf( skin.P, skin.I ), [ front, back ] = middleOf( skin.P, lips, joints ), way = sub( back, front ), long = dot( way, way ), ball = 1.12 * eye.ball;
-	/** How far a place has to go, and which way. */
+	/** How far a place has to go, and which way. ( In the middle plane itself the skin's edge may be passed by: it is felt for a little beside that too. ) */
 	const low = ( v, least ) => {
 
 		const m = add( front, way, Math.max( 0.15, Math.min( 1, dot( sub( v, front ), way ) / long ) ) ), d = sub( v, m ), far = size( d );
 		if ( far < 1e-6 ) return { by: 0, way: d };
-		const u = times( d, 1 / far ), o = sub( eye.at, m ), on = dot( o, u ), off = dot( o, o ) - on * on, met = Math.min( tree.met( [ Math.max( 1e-3, m[ 0 ] ), m[ 1 ], m[ 2 ] ], u, 0, Infinity )?.far ?? Infinity, on > 0 && off < ball * ball ? on - Math.sqrt( ball * ball - off ) : Infinity );
+		const u = times( d, 1 / far ), o = sub( eye.at, m ), on = dot( o, u ), off = dot( o, o ) - on * on, met = Math.min( ...[ 1e-3, 0.02 * Math.sqrt( long ) ].map( ( x ) => tree.met( [ Math.max( x, m[ 0 ] ), m[ 1 ], m[ 2 ] ], u, 0, Infinity )?.far ?? Infinity ), on > 0 && off < ball * ball ? on - Math.sqrt( ball * ball - off ) : Infinity );
 		return { by: Math.max( 0, Math.min( far, far + least - met ) ), way: times( u, - 1 ) };
 
 	};
@@ -169,6 +170,17 @@ export function mouthed( jaws, { P, I, N, lower }, lips, { joints, eye } ) {
 		P: all, I: Uint32Array.from( [ ...I, ...Array.from( jaws.I, ( i ) => i + n ), ...sewn ] ), inside: Uint8Array.from( { length: n + many }, ( _, i ) => Number( i >= n ) ), lower: Float64Array.from( [ ...lower, ...follows ] ),
 		linings: jaws.linings.map( ( l ) => ( { ...l, P: hold.soft( { P: moved( l.P ), I: l.I }, 1.6 * least ) } ) ), teeth: jaws.teeth.map( ( t ) => ( { ...t, position: Float32Array.from( hold.hard( t, moved( t.position ), least ) ) } ) ),
 	};
+
+}
+
+/** A head whose skin was pulled to another shape after its mouth was put in: what is in there is drawn under the new skin again, all but its edge at the lips. */
+export function heldIn( a, eye ) {
+
+	const { P, I, own, n, joints } = a, lips = { ...a.lips, line: [ ...a.lips.upper, ...a.lips.lower.toReversed().slice( 1 ) ] }, outer = [], inner = [], least = DEEP * size( sub( joints.nose, joints.nape.at( - 1 ) ) );
+	for ( let t = 0; t < I.length; t += 3 ) { const c = [ I[ t ], I[ t + 1 ], I[ t + 2 ] ]; if ( c.every( ( i ) => i < own ) ) outer.push( ...c ); else if ( c.every( ( i ) => i >= own ) ) inner.push( ...c.map( ( i ) => i - own ) ); }
+	const hold = under( { P: P.slice( 0, own * 3 ), I: Uint32Array.from( [ ...outer, ...lidOver( P, lips ) ] ) }, lips, joints, eye ), rim = lips.line.map( ( i ) => at( P, i ) ), away = Array.from( { length: n - own }, ( _, i ) => Math.min( ...rim.map( ( r ) => size( sub( at( P, own + i ), r ) ) ) ) ), Q = Float64Array.from( P );
+	Q.set( hold.soft( { P: P.slice( own * 3 ), I: Uint32Array.from( inner ) }, away.map( ( d ) => Math.min( least, 0.25 * d ) ), away.map( ( d ) => 0.7 * d ) ), own * 3 );
+	return { ...a, P: Q, linings: a.linings.map( ( l ) => ( { ...l, P: hold.soft( l, 1.6 * least ) } ) ), teeth: a.teeth.map( ( t ) => ( { ...t, position: Float32Array.from( hold.hard( t, t.position, least ) ) } ) ) };
 
 }
 

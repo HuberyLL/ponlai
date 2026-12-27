@@ -12,9 +12,9 @@ const MANE = [ { on: 'head', along: [ 1.08, 2 ], high: [ [ [ 1.08, 0.94 ], [ 1.2
 export const SHISHI: Card = {
 	name: 'shishi', tall: 1.35,
 	body: {
-		parts: { body: { lioness: 0.8, tiger: 0.2 }, head: { leo: 0.6, lioness: 0.4 }, brow: { leo: 0.85, lioness: 0.15 }, nose: { roarer: 0.6, leo: 0.2, lioness: 0.2 }, muzzle: { leo: 0.7, lioness: 0.3 }, eye: { leo: 0.6, lioness: 0.4 }, chin: { leo: 0.6, lioness: 0.4 }, skull: 'lioness', cheek: 'lioness', ear: 'lioness', tail: 'cat' },
-		grow: { head: 1.26, front: 1.14, fore: 1.1, ear: 0.7, muzzle: 1.24, chin: 1.12, nose: 0.92, eye: 1.16 },
-		feet: 'lioness', paws: 1.3, neck: 28, nose: 12, horns: fangs( 1.1 ), eyes: { long: 1.18, open: 0.6, slant: 11 },
+		host: 'lioness', pull: { body: [ 'tiger', 0.25 ], head: [ 'leo', 0.7, { eye: 0.2, ear: 0, skull: 0.15 } ] },
+		grow: { head: 1.3, ear: 0.7, paws: 1.2 }, flews: 0.05, neck: 28, nose: 12, eyes: { long: 1.2, open: 0.6, slant: 11 },
+		horns: fangs( 1.1 ),
 		build: { girth: { chest: [ 1.1, 1.06 ], neck1: 1.12, neck2: 1.14, neck3: 1.12, humerus: 1.12, radius: 1.16, tail6: 1.3, tail7: 1.5, tail8: 1.3 } },
 	},
 	coat: { tones: { ...TONES, azure: AZURE }, fur: fur( CLOSE, 1, { long: { chin: 14, lip: 5 }, tufts: [
