@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Library</title>
+<link rel="icon" href="data:,">
+<style>
+	:root { color-scheme: dark; --back: #15181b; --raised: #1d2125; --line: #2e343a; --text: #e6e8ea; --soft: #98a1a9; --ship: #5fbf8f; --hold: #d9a94e; --never: #8b929a; --mark: #7fb4e6; --bad: #e08a78; }
+	* { box-sizing: border-box; }
+	body { margin: 0; background: var(--back); color: var(--text); font: 14px/1.5 system-ui, "PingFang SC", sans-serif; }
+	button, input, select, textarea { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+	button { cursor: pointer; } button:hover { border-color: var(--soft); } button[aria-pressed=true] { border-color: var(--mark); color: var(--mark); } button:disabled { opacity: .45; cursor: default; }
+	:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+	header { position: sticky; top: 0; z-index: 2; background: var(--back); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+	header .views { display: flex; gap: 6px; } header input { width: 210px; } header .sum { color: var(--soft); margin-left: auto; font-variant-numeric: tabular-nums; }
+	main { padding: 18px 20px 60px; } main.open { margin-right: 400px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+	.card { display: block; width: 100%; text-align: left; padding: 0; overflow: hidden; border-radius: 8px; content-visibility: auto; contain-intrinsic-size: 168px 210px; }
+	.card.on { border-color: var(--mark); }
+	.shot { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #0f1113; color: var(--soft); font-size: 12px; overflow: hidden; } .shot img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+	.card .in { display: block; padding: 8px 10px 10px; } .card b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .card small { color: var(--soft); display: flex; justify-content: space-between; gap: 8px; }
+	.ship { color: var(--ship); } .hold { color: var(--hold); } .never { color: var(--never); } .bad { color: var(--bad); }
+	aside { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100vw; overflow: auto; background: var(--raised); border-left: 1px solid var(--line); padding: 16px 18px 40px; z-index: 3; }
+	aside h2 { font-size: 17px; margin: 12px 0 2px; overflow-wrap: anywhere; } aside .shot { border-radius: 8px; } aside .shot img { object-fit: contain; } aside canvas { width: 100%; height: 100%; }
+	dl { display: grid; grid-template-columns: 84px 1fr; gap: 6px 10px; margin: 14px 0; } dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; } dd input, dd textarea { width: 100%; background: var(--back); }
+	.row { display: flex; gap: 6px; flex-wrap: wrap; } a { color: var(--mark); }
+	table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; } th { color: var(--soft); font-weight: 400; } td.n { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; } td button { white-space: nowrap; }
+	h3 { font-size: 15px; font-weight: 600; margin: 28px 0 8px; } h3:first-child { margin-top: 0; } p { color: var(--soft); max-width: 70ch; } #said { position: fixed; left: 20px; bottom: 20px; background: var(--raised); border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; max-width: 520px; white-space: pre-line; z-index: 5; } [hidden] { display: none !important; }
+	@media (max-width: 900px) { main.open { margin-right: 0; } }
+</style>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<header></header>
+<main></main>
+<aside hidden></aside>
+<div id="said" role="alert" hidden></div>
+<script type="module">
+const $ = ( q ) => document.querySelector( q ), head = $( 'header' ), main = $( 'main' ), side = $( 'aside' ), said = $( '#said' );
+let all, view = 'assets', open = null, stop = null;
+const pick = { text: '', kind: '', class: '', publish: '' };
+const t = ( word ) => all.words[ word ] ?? word;
+const size = ( b ) => b >= 1e9 ? `${ ( b / 1e9 ).toFixed( 1 ) } GB` : b >= 1e6 ? `${ Math.round( b / 1e6 ) } MB` : b ? `${ Math.max( 1, Math.round( b / 1e3 ) ) } KB` : '–';
+const when = ( ms ) => ms ? new Date( ms ).toLocaleDateString( undefined, { month: 'numeric', day: 'numeric' } ) : '–';
+
+function el( tag, props = {}, ...inside ) {
+
+	const e = document.createElement( tag );
+	for ( const [ k, v ] of Object.entries( props ) ) k in e && k !== 'list' ? e[ k ] = v : e.setAttribute( k, v );
+	e.append( ...inside.filter( ( i ) => i !== null && i !== undefined ) );
+	return e;
+
+}
+// a reason's words, whose first part has a translation
+const reason = ( why ) => { const [ first, ...rest ] = why.split( ': ' ); return rest.length ? `${ t( first ) }: ${ rest.map( t ).join( ': ' ) }` : t( why ); };
+
+function tell( text ) { said.textContent = text; said.hidden = false; clearTimeout( tell.wait ); tell.wait = setTimeout( () => { said.hidden = true; }, 9000 ); }
+async function ask( where, what ) {
+
+	const answer = await fetch( where, { method: 'POST', headers: { 'x-library': '1' }, body: what instanceof Blob ? what : JSON.stringify( what ) } );
+	if ( ! answer.ok ) { tell( await answer.text() ); return false; }
+	return true;
+
+}
+async function load() { all = await ( await fetch( '/all' ) ).json(); }
+const change = async ( where, what ) => { const done = await ask( where, what ); await load(); draw(); return done; };
+
+const shot = ( c, big ) => el( 'span', { className: 'shot' }, c.picture && ( big || ! c.thumb ) ? el( 'img', { src: `/picture?id=${ encodeURIComponent( c.id ) }`, alt: '', loading: 'lazy' } ) : c.thumb ? el( 'img', { src: `/thumb?id=${ encodeURIComponent( c.id ) }`, alt: '', loading: 'lazy' } ) : t( 'no picture' ) );
+const found = () => all.cards.filter( ( c ) => c.class !== 'work' && ( ! pick.kind || c.kind === pick.kind ) && ( ! pick.class || c.class === pick.class ) && ( ! pick.publish || c.publish === pick.publish )
+	&& ( ! pick.text || `${ c.id } ${ c.name } ${ c.author } ${ c.licence } ${ c.note }`.toLowerCase().includes( pick.text.toLowerCase() ) ) );
+
+function drawHead() {
+
+	const select = ( key, options ) => { const s = el( 'select', { 'aria-label': t( key ), onchange: () => { pick[ key ] = s.value; drawMain(); } }, el( 'option', { value: '' }, `${ t( key ) }: ${ t( 'all' ) }` ), ...options.map( ( o ) => el( 'option', { value: o, selected: o === pick[ key ] }, t( o ) ) ) ); return s; };
+	const tab = ( name ) => el( 'button', { 'aria-pressed': String( view === name ), onclick: () => { view = name; close(); draw(); } }, t( name ) );
+	const search = el( 'input', { type: 'search', placeholder: t( 'search' ), value: pick.text, oninput: () => { pick.text = search.value; drawMain(); } } );
+	head.replaceChildren( el( 'span', { className: 'views' }, tab( 'assets' ), tab( 'clear up' ), tab( 'no card' ) ),
+		...( view === 'assets' ? [ search, select( 'kind', [ ...new Set( all.cards.filter( ( c ) => c.class !== 'work' ).map( ( c ) => c.kind ) ) ].sort() ), select( 'class', [ 'made', 'source', 'reference' ] ), select( 'publish', [ 'ship', 'hold', 'never' ] ) ] : [] ), el( 'span', { className: 'sum' } ) );
+
+}
+
+function drawMain() {
+
+	main.className = open ? 'open' : '';
+	const sum = ( text ) => { $( '.sum' ).textContent = text; };
+	if ( view === 'assets' ) {
+
+		const those = found();
+		sum( `${ those.length } · ${ size( those.reduce( ( s, c ) => s + c.bytes, 0 ) ) }` );
+		main.replaceChildren( el( 'div', { className: 'grid' }, ...those.map( ( c ) => el( 'button', { className: `card${ c.id === open ? ' on' : '' }`, 'data-id': c.id, onclick: () => show( c.id ) }, shot( c ),
+			el( 'span', { className: 'in' }, el( 'b', { title: c.name }, c.name ), el( 'small', {}, el( 'span', {}, `${ t( c.kind ) } · ${ size( c.bytes ) }` ), el( 'span', { className: c.publish }, t( c.publish ) ) ) ) ) ) ) );
+		if ( ! those.length ) main.replaceChildren( el( 'p', {}, t( 'Nothing matches.' ) ) );
+
+	} else if ( view === 'clear up' ) {
+
+		const work = all.cards.filter( ( c ) => c.class === 'work' && c.bytes > 0 ).sort( ( a, b ) => b.bytes - a.bytes ), free = work.filter( ( c ) => ! c.why.length ),
+			soon = work.filter( ( c ) => c.why.length && c.why.every( ( w ) => w === 'changed within the last day' ) ), stay = work.filter( ( c ) => c.why.length && ! soon.includes( c ) );
+		sum( `${ t( 'can go' ) } ${ size( free.reduce( ( s, c ) => s + c.bytes, 0 ) ) } · ${ t( 'can go once a day old' ) } ${ size( soon.reduce( ( s, c ) => s + c.bytes, 0 ) ) } · ${ t( 'stays' ) } ${ size( stay.reduce( ( s, c ) => s + c.bytes, 0 ) ) }` );
+		const table = ( rows, last ) => el( 'table', {}, el( 'tr', {}, ...[ 'name', 'size', 'changed', last, '' ].map( ( h ) => el( 'th', {}, t( h ) ) ) ), ...rows );
+		const row = ( c, text, ...more ) => el( 'tr', {}, el( 'td', {}, el( 'button', { onclick: () => show( c.id ) }, c.name ) ), el( 'td', { className: 'n' }, size( c.bytes ) ), el( 'td', { className: 'n' }, when( c.newest ) ), el( 'td', {}, text ), el( 'td', {}, ...more ) );
+		main.replaceChildren(
+			el( 'h3', {}, t( 'Can go' ) ), free.length ? table( free.map( ( c ) => row( c, c.note ?? c.by ?? '', el( 'button', { onclick: () => confirm( `${ t( 'Move to the trash?' ) } ${ c.name } (${ size( c.bytes ) })` ) && change( '/trash', { ids: [ c.id ] } ) }, t( 'to the trash' ) ) ) ), 'why' ) : el( 'p', {}, t( 'Nothing yet.' ) ),
+			...( soon.length ? [ el( 'h3', {}, t( 'Can go once it is a day old' ) ), table( soon.map( ( c ) => row( c, c.note ?? c.by ?? '' ) ), 'why' ) ] : [] ),
+			el( 'h3', {}, t( 'Stays for now' ) ), table( stay.map( ( c ) => row( c, [ c.keep ? '' : c.note, ...c.why.map( reason ) ].filter( Boolean ).join( ' · ' ) ) ), 'why' ),
+			el( 'h3', {}, t( 'In the trash' ) ), all.trash.length ? el( 'table', {}, ...all.trash.map( ( one ) => el( 'tr', {}, el( 'td', {}, one.card.name ), el( 'td', { className: 'n' }, size( one.bytes ) ), el( 'td', { className: 'n' }, when( one.at ) ), el( 'td', {}, el( 'button', { onclick: () => change( '/restore', { name: one.name } ) }, t( 'put back' ) ) ) ) ) ) : el( 'p', {}, t( 'Empty.' ) ) );
+
+	} else {
+
+		sum( `${ all.loose.length } · ${ size( all.loose.reduce( ( s, l ) => s + l.bytes, 0 ) ) }` );
+		main.replaceChildren( el( 'table', {}, el( 'tr', {}, ...[ 'place', 'size', 'files', 'changed' ].map( ( h ) => el( 'th', {}, t( h ) ) ) ), ...all.loose.map( ( l ) => el( 'tr', {}, el( 'td', {}, l.place ), el( 'td', { className: 'n' }, size( l.bytes ) ), el( 'td', { className: 'n' }, String( l.files ) ), el( 'td', { className: 'n' }, when( l.newest ) ) ) ) ) );
+
+	}
+
+}
+
+function close() { stop?.(); stop = null; open = null; side.hidden = true; }
+
+function show( id ) {
+
+	stop?.();
+	stop = null;
+	open = id;
+	const c = all.cards.find( ( one ) => one.id === id );
+	if ( ! c ) { close(); drawMain(); return; }
+	const save = ( key ) => ( e ) => change( '/set', { ids: [ id ], set: { [ key ]: e.target.value.trim() } } );
+	const field = ( key, tag = 'input' ) => el( tag, { value: c[ key ] ?? '', 'aria-label': t( key ), onchange: save( key ) } );
+	const line = ( name, value ) => value === null || value === '' ? [] : [ el( 'dt', {}, t( name ) ), el( 'dd', {}, value ) ];
+	const picture = shot( c, true ), model = c.paths.some( ( p ) => p.endsWith( '.glb' ) );
+	side.hidden = false;
+	side.replaceChildren( ...[ el( 'div', { className: 'row', style: 'justify-content: flex-end; margin-bottom: 10px' }, el( 'button', { onclick: () => { close(); drawMain(); } }, t( 'close' ) ) ), picture,
+		model ? el( 'div', { className: 'row', style: 'margin-top: 8px' }, el( 'button', { onclick: ( e ) => { e.target.remove(); look( c, picture ).catch( ( error ) => tell( error.message ) ); } }, `${ t( 'turn it in 3D' ) } (${ size( c.bytes ) })` ) ) : null,
+		el( 'h2', {}, c.name ), el( 'small', { style: 'color: var(--soft)' }, c.id ),
+		el( 'dl', {},
+			...( c.class === 'work' ? [] : line( 'publish', el( 'div', { className: 'row' }, ...[ 'ship', 'hold', 'never' ].map( ( s ) => el( 'button', { 'aria-pressed': String( c.publish === s ), disabled: s === 'ship' && Boolean( c.barred ), title: s === 'ship' && c.barred ? c.barred : '', onclick: () => change( '/set', { ids: [ id ], set: { publish: s } } ) }, t( s ) ) ) ) ) ),
+			...( c.class !== 'work' && c.barred ? line( 'why not', el( 'span', { className: 'bad' }, reason( c.barred ) ) ) : [] ),
+			...line( 'name', field( 'name' ) ), ...line( 'class', t( c.class ) ), ...line( 'kind', t( c.kind ) ), ...line( 'author', field( 'author' ) ), ...line( 'licence', field( 'licence' ) ),
+			...line( 'comes from', /^https?:/.test( c.source ?? '' ) ? el( 'a', { href: c.source, target: '_blank', rel: 'noreferrer' }, c.source ) : field( 'source' ) ),
+			...line( 'made from', ( c.from ?? [] ).length ? el( 'div', { className: 'row' }, ...c.from.map( ( f ) => el( 'button', { onclick: () => { show( f ); drawMain(); } }, all.cards.find( ( o ) => o.id === f )?.name ?? f ) ) ) : '' ),
+			...line( 'made with', c.by ?? '' ), ...( c.class === 'work' ? line( 'again?', el( 'div', { className: 'row' }, ...[ 'yes', 'no', 'unknown' ].map( ( s ) => el( 'button', { 'aria-pressed': String( ( c.remake ?? 'unknown' ) === s ), onclick: () => change( '/set', { ids: [ id ], set: { remake: s } } ) }, t( s ) ) ) ) ) : [] ),
+			...line( 'keep', field( 'keep' ) ), ...line( 'note', field( 'note', 'textarea' ) ), ...line( 'size', `${ size( c.bytes ) } · ${ c.files } ${ t( 'files' ) } · ${ when( c.newest ) }` ),
+			...line( 'branches', c.branches.join( ', ' ) ), ...line( 'used by', c.users.slice( 0, 12 ).join( '\n' ) ), ...line( 'place', c.paths.join( '\n' ) ), ...( c.missing.length ? line( 'files gone', el( 'span', { className: 'bad' }, c.missing.join( '\n' ) ) ) : [] ) ) ].filter( Boolean ) );
+	main.className = 'open';
+	for ( const one of main.querySelectorAll( '.card' ) ) one.classList.toggle( 'on', one.dataset.id === id );
+
+}
+
+/** The model itself, to turn; its first view is kept as the card's picture. */
+async function look( c, place, keep = true ) {
+
+	const [ THREE, { GLTFLoader }, { DRACOLoader }, { MeshoptDecoder }, { OrbitControls }, { RoomEnvironment } ] = await Promise.all( [ 'three', 'three/addons/loaders/GLTFLoader.js', 'three/addons/loaders/DRACOLoader.js', 'three/addons/libs/meshopt_decoder.module.js', 'three/addons/controls/OrbitControls.js', 'three/addons/environments/RoomEnvironment.js' ].map( ( m ) => import( m ) ) );
+	const renderer = new THREE.WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } ), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera( 32, 4 / 3, 0.01, 1000 ), room = new THREE.PMREMGenerator( renderer );
+	renderer.setSize( 640, 480, false );
+	renderer.toneMapping = THREE.NeutralToneMapping;
+	scene.background = new THREE.Color( 0x23282d );
+	scene.environment = room.fromScene( new RoomEnvironment(), 0.04 ).texture;
+	const sun = new THREE.DirectionalLight( 0xffffff, 1.6 );
+	sun.position.set( 2, 4, 3 );
+	scene.add( sun );
+	const draco = new DRACOLoader().setDecoderPath( '/three/examples/jsm/libs/draco/gltf/' );
+	const loader = new GLTFLoader().setDRACOLoader( draco ).setMeshoptDecoder( MeshoptDecoder ), { scene: thing } = await loader.loadAsync( `/model?id=${ encodeURIComponent( c.id ) }` );
+	scene.add( thing );
+	thing.updateMatrixWorld( true );
+	const box = new THREE.Box3().setFromObject( thing, true ), middle = box.getCenter( new THREE.Vector3() ), reach = box.getSize( new THREE.Vector3() ).length() / 2 || 1;
+	camera.near = reach / 100; camera.far = reach * 20; camera.updateProjectionMatrix();
+	camera.position.copy( middle ).add( new THREE.Vector3( 0.75, 0.35, 0.8 ).normalize().multiplyScalar( reach * 3 ) );
+	const controls = new OrbitControls( camera, renderer.domElement );
+	controls.target.copy( middle );
+	controls.update();
+	renderer.render( scene, camera );
+	if ( keep && ! c.thumb ) { await ask( `/thumb?id=${ encodeURIComponent( c.id ) }`, await new Promise( ( r ) => renderer.domElement.toBlob( r, 'image/jpeg', 0.86 ) ) ); c.thumb = true; }
+	const end = () => { controls.dispose(); room.dispose(); draco.dispose(); thing.traverse( ( o ) => { o.geometry?.dispose(); for ( const m of [ o.material ?? [] ].flat() ) { for ( const v of Object.values( m ) ) if ( v?.isTexture ) v.dispose(); m.dispose(); } } ); renderer.dispose(); renderer.forceContextLoss(); };
+	if ( ! place ) return end();
+	place.replaceChildren( renderer.domElement );
+	controls.addEventListener( 'change', () => renderer.render( scene, camera ) );
+	stop = end;
+
+}
+
+function draw() { document.title = t( 'Library' ); document.documentElement.lang = all.words.lang ?? 'en'; drawHead(); drawMain(); if ( open ) show( open ); }
+
+await load();
+draw();
+addEventListener( 'keydown', ( e ) => { if ( e.key === 'Escape' && open ) { close(); drawMain(); } } );
+// for the tool that takes the models' pictures (library.mjs pictures)
+window.takePictures = async ( most ) => {
+
+	const left = all.cards.filter( ( c ) => ! c.thumb && ! c.picture && c.bytes < most && c.paths.some( ( p ) => p.endsWith( '.glb' ) ) ), failed = [];
+	for ( const c of left ) try { await look( c, null ); } catch ( error ) { failed.push( `${ c.id }: ${ error.message }` ); }
+	return { taken: left.length - failed.length, failed };
+
+};
+</script>
+</html>

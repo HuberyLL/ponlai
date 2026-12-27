@@ -44,6 +44,10 @@
 // release: no release holds those sets, so the commits that carry them pull nothing, and `release`
 // packs public/ again over such a lock even when nothing changed.
 //
+// What leaves the machine is the owner's word, held on the library's cards (tools/repo/library.mjs), where
+// there is a library: `release` leaves out what is not marked to ship and names it, and `publish` refuses
+// a pack that holds any. `release --local` packs everything, for the checkouts here.
+//
 // Rules:
 // - A file the page loads is placed under public/ and loaded through
 //   `import.meta.env.BASE_URL + '<path under public/>'` (a stylesheet: `url( '/<path>' )`, which
@@ -79,6 +83,7 @@ import { createHash } from 'node:crypto';
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { heldBack } from './library/store.mjs';
 
 const LOCK = 'assets.lock.json';
 const PUBLIC = 'public';
@@ -303,8 +308,9 @@ export function releaseAssets( root, { notes = '', attach = [], local = false } 
 	if ( local && attach.length > 0 ) throw new Error( '--attach goes with publish, not with --local' );
 	if ( ! local ) needGh();
 	const old = readLock( root );
-	const names = listFiles( join( root, PUBLIC ) );
-	if ( names.length === 0 ) throw new Error( 'public/ is empty' );
+	const all = listFiles( join( root, PUBLIC ) ), held = local ? [] : heldBack( root, all ), names = all.filter( ( n ) => ! held.some( ( h ) => h.name === n ) );
+	if ( all.length === 0 ) throw new Error( 'public/ is empty' );
+	if ( names.length === 0 ) throw new Error( `nothing in public/ is marked to ship: ${ held[ 0 ].why }` );
 
 	const files = {};
 	for ( const name of names ) {
@@ -347,7 +353,7 @@ export function releaseAssets( root, { notes = '', attach = [], local = false } 
 	const lock = { repo, release, archive: { name: `ponlai-assets-${ version }.tar.gz`, size: statSync( archive ).size, sha256: sha256( archive ) }, files };
 	if ( ! local ) upload( root, lock, attach );
 	writeFileSync( join( root, LOCK ), JSON.stringify( lock, null, '\t' ) + '\n' );
-	return { release, added, changed, removed };
+	return { release, added, changed, removed, held };
 
 }
 
@@ -360,6 +366,8 @@ export function publishAssets( root, { attach = [] } = {} ) {
 	const archive = join( dir, lock.archive.name );
 	if ( ! existsSync( archive ) || statSync( archive ).size !== lock.archive.size || sha256( archive ) !== lock.archive.sha256 ) throw new Error( `${ lock.archive.name } in the cache does not match assets.lock.json: ${ lock.release } was not packed on this machine` );
 	if ( ! existsSync( join( dir, 'notes.md' ) ) ) writeFileSync( join( dir, 'notes.md' ), `The game's assets, version ${ versionOf( lock ) } (tools/repo/assets.mjs).` );
+	const held = heldBack( root, Object.keys( lock.files ) );
+	if ( held.length > 0 ) throw new Error( `${ lock.release } holds ${ held.length } file(s) that are not to be published:\n${ held.map( ( h ) => `  ${ h.name }: ${ h.why }` ).join( '\n' ) }\nmark them to ship (tools/repo/library.mjs), or \`release\` packs a set without them` );
 	upload( root, lock, attach );
 	return lock.release;
 
@@ -403,7 +411,8 @@ async function main() {
 
 	} else if ( command === 'release' ) {
 
-		const { release, added, changed, removed } = releaseAssets( root, options );
+		const { release, added, changed, removed, held } = releaseAssets( root, options );
+		for ( const { name, why } of held ) console.log( `left out  ${ name }: ${ why }` );
 		console.log( `${ release }${ options.local ? ' (packed, not published)' : '' }: ${ added.length } added, ${ changed.length } changed, ${ removed.length } removed; commit ${ LOCK } with the change that needs it` );
 
 	} else if ( command === 'publish' ) {

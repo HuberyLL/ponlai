@@ -3,6 +3,8 @@ dist/
 __pycache__/
 .DS_Store
 artifacts/
+# the owner's own: designs, plans and the library of assets (tools/repo/library.mjs)
+/local/
 # .claude/ is local but for the public skills: each is a link to skills/<name>, named here
 .claude/*
 !.claude/skills/

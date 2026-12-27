@@ -64,6 +64,9 @@ export default Object.freeze( {
 		worlds: '.world-store',
 	} ),
 
+	// the library of assets, in the main checkout and git-ignored (tools/repo/library.mjs)
+	library: 'local/assets',
+
 	// the names the tools give what they share across the checkouts on this machine; changing one
 	// parts the sessions that still use the old one, so a running machine keeps them
 	machine: Object.freeze( {

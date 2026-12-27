@@ -244,8 +244,10 @@ The generator, which the open world's ground comes from: `packages/terrain/kerne
 | Run every check a commit passes (`npm run check`) | `tools/check.mjs` |
 | Which file does something: every source file under `packages/`, `app/` and `tools/` with its header's first line | `tools/repo/code-map.mjs` |
 | Which assets a commit runs with, whether `public/` matches them, and how to publish a change | `tools/repo/assets.mjs` |
+| Which assets this machine holds, where each comes from, whether it may be published, and what can be cleared | `tools/repo/library.mjs` |
 | No asset and no binary file in git | `tools/verify-no-binaries.mjs` |
 | Every file's copyright and licence (REUSE), and the SPDX tags in each third-party notice | `tools/repo/verify-licences.mjs` |
+| That nothing held is published and nothing needed is cleared | `tools/repo/verify-library.mjs` |
 | The direction of imports between the layers | `tools/repo/verify-layers.mjs` |
 | The packages' entry points load without doing work or reading browser globals | `tools/repo/verify-entry-points.mjs` |
 | The app's settings against their docs and the tools' addresses | `tools/repo/verify-settings.mjs` |
