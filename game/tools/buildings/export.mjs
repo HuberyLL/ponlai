@@ -14,12 +14,13 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { isMainThread, threadId, workerData } from 'node:worker_threads';
-import { THIN, filed, hands, hash, helps, judged, painter, read } from '../parts.mjs';
+import { filed, hands, hash, helps, judged, painter, read, thinBy } from '../parts.mjs';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { TABLES } = await import( `${ root }../game/content/buildings/index.ts` );
 const { MATERIALS } = await import( `${ root }../game/content/materials/index.ts` );
 const { Build, Stock } = await import( `${ root }render/making/Build.ts` );
+const { THINNED } = await import( `${ root }render/making/Thin.ts` );
 
 /** `numbers` with the values at the dotted paths replaced. */
 function changed( numbers, changes ) {
@@ -38,7 +39,7 @@ function changed( numbers, changes ) {
 
 }
 
-const args = isMainThread ? process.argv.slice( 2 ) : [ ...workerData ], given = [ ...args ], out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) );
+const args = isMainThread ? process.argv.slice( 2 ) : [ ...workerData ], given = [ ...args ], out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) ), THIN = thinBy( THINNED );
 const { described, painted } = painter( join( out, 'sheets' ) ), { helped, rest } = hands( import.meta.url, given );
 // (where a file takes something from is no part of what it does: a file that moves grows nothing anew)
 const told = ( f ) => read( f ).replace( /^import [^;]*;$/gm, '' );
@@ -107,7 +108,7 @@ class Store extends Stock {
 		if ( ! existsSync( about ) ) {
 
 			// (whole or not at all: several exports may run at once)
-			const { mesh } = again(), part = `${ key }.${ process.pid }.${ threadId }`, to = filed( join( stored, `${ part }.bin` ) ), surfaces = to.surfaces( judged( name, mesh ) );
+			const { mesh } = again(), part = `${ key }.${ process.pid }.${ threadId }`, to = filed( join( stored, `${ part }.bin` ) ), surfaces = to.surfaces( judged( name, mesh, MATERIALS, THIN ) );
 			to.close();
 			writeFileSync( join( stored, `${ part }.json` ), JSON.stringify( { name, surfaces } ) );
 			renameSync( join( stored, `${ part }.bin` ), join( stored, `${ key }.bin` ) );
@@ -217,7 +218,7 @@ async function written( want ) {
 	const own = filed( join( dir, 'parts.bin' ) ), kinds = stands.map( ( i ) => stock.kinds[ i ] ).map( ( k ) => {
 
 		if ( k.file ) return { part: k.part, file: k.file, surfaces: k.surfaces };
-		return { part: k.part, surfaces: own.surfaces( judged( `${ want } ${ k.part }`, k.mesh ) ) };
+		return { part: k.part, surfaces: own.surfaces( judged( `${ want } ${ k.part }`, k.mesh, made, THIN ) ) };
 
 	} ), lines = own.lay( build.array() );
 	own.close();

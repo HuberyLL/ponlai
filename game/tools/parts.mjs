@@ -19,12 +19,13 @@ import zlib from 'node:zlib';
 
 const render = new URL( '../../packages/render/', import.meta.url ).pathname;
 const { paintPart } = await import( `${ render }making/Paint.ts` );
-const { THINNED, thinReady, thinned } = await import( `${ render }making/Thin.ts` );
+const { thinReady, thinned, turnedIn } = await import( `${ render }making/Thin.ts` );
 const { growGrain } = await import( `${ render }ground/Grain.ts` );
 const { paintBlade, paintRind } = await import( `${ render }vegetation/grown/Paint.ts` );
 
 await thinReady;
-export const THIN = Number( process.env.THIN ?? THINNED );
+/** How far a surface is thinned: what the tool is told to, or else its `usual`. */
+export const thinBy = ( usual ) => Number( process.env.THIN ?? usual );
 const HANDS = Number( process.env.HANDS ?? Math.max( 2, Math.floor( availableParallelism() / 2 ) ) );
 
 export const hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 ), read = ( f ) => readFileSync( f, 'utf8' );
@@ -52,23 +53,6 @@ function png16( { width, height, data } ) {
 
 }
 
-/** The share of a surface's area whose triangles agree with none of their three normals: these were wound the wrong way round, a renderer lights them from inside, and they come out black. (By area: where a sheet is cut to a rim there are always slivers folded over, many by number and too small to be seen.) */
-export function turnedIn( { position, normal, index } ) {
-
-	let all = 0, bad = 0;
-	for ( let t = 0; t < index.length; t += 3 ) {
-
-		const a = 3 * index[ t ], b = 3 * index[ t + 1 ], c = 3 * index[ t + 2 ];
-		const ex = position[ b ] - position[ a ], ey = position[ b + 1 ] - position[ a + 1 ], ez = position[ b + 2 ] - position[ a + 2 ], fx = position[ c ] - position[ a ], fy = position[ c + 1 ] - position[ a + 1 ], fz = position[ c + 2 ] - position[ a + 2 ];
-		const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, area = Math.hypot( nx, ny, nz );
-		all += area;
-		if ( [ a, b, c ].every( ( v ) => nx * normal[ v ] + ny * normal[ v + 1 ] + nz * normal[ v + 2 ] < 0 ) ) bad += area;
-
-	}
-	return all && bad / all;
-
-}
-
 /** Writes arrays into a file one after another; `lay` says where each came to lie. */
 export function filed( path ) {
 
@@ -85,10 +69,10 @@ export function filed( path ) {
 
 }
 
-/** A part's arrays as they are written, thinned; it says so where some of its faces are wound the wrong way round. */
-export function judged( of, mesh ) {
+/** A part's arrays as they are written, thinned by `thin`; it says so where some of its faces are wound the wrong way round. `made`: the catalogue of materials. */
+export function judged( of, mesh, made, thin ) {
 
-	const arrays = Object.fromEntries( Object.entries( mesh.arrays() ).map( ( [ surface, a ] ) => [ surface, thinned( a, THIN ) ] ) );
+	const arrays = Object.fromEntries( Object.entries( mesh.arrays() ).map( ( [ surface, a ] ) => [ surface, thinned( a, thin, made[ surface ]?.kind === 'wood' ) ] ) );
 	for ( const [ surface, a ] of Object.entries( arrays ) ) {
 
 		const share = turnedIn( a );

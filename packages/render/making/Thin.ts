@@ -13,17 +13,24 @@ import type { SurfaceArrays } from '../vegetation/grown/GrownMesh.ts';
 
 /** How far the surface may move, as a share of the cells it was grown in, and never further than so many metres: a cloth is grown in wide cells, and its scalloped hem would come out in corners. */
 export const THINNED = 1 / 8;
+/** The same for what is held in a hand and seen from an arm's length or nearer: with the other one the edge of a groove is ragged. */
+export const THINNED_HELD = 1 / 16;
 const FURTHEST = 0.0006;
 /** A turn of 1 / TURN, or a tone or a wear of 1 / TONE, counts as much as a move as far as that. ( The
  * simplifier takes an error for the mean over all a corner stood for, and a stain is small in that: so these
  * are far stricter than what an eye would tell. With a tenth of TONE stains blur and a lacquer's cloudiness is
  * gone, for hardly fewer triangles. ) */
 const TURN = 100, TONE = 2000, CARRIED = 9;
+/** So much for how old the tree was, which wood carries across its sheet ( Timbered, Material.ts ): one unit of it is all the sheet's years, and an error of one year is a fold in the grain of whatever is bent or shaped. For other materials that place in the array holds a wear, and as strict as this it would cost three times the triangles. */
+const YEARS = 40000;
+/** The most of a surface's area that thinning may turn over. Where it would be more the surface may move half as far, TRIES times in all, and then it stays as it was grown: a hair has three sides, and with one corner less it is inside out. */
+const TURNED = 0.001, TRIES = 3;
 
 /** The simplifier's program has to be there before the first piece is thinned. */
 export const thinReady = simplifier.ready;
 
-export function thinned( { position, normal, uv, tone, sway, index }: SurfaceArrays, share = THINNED ): SurfaceArrays {
+/** `share`: see THINNED, 0 leaves it as it is; `wood`: whether it is solid wood. */
+export function thinned( { position, normal, uv, tone, sway, index }: SurfaceArrays, share = THINNED, wood = false ): SurfaceArrays {
 
 	const n = position.length / 3, all = { position, normal, uv, tone, sway };
 	if ( ! share || index.length < 3 * 64 ) return { ...all, index };
@@ -36,9 +43,16 @@ export function thinned( { position, normal, uv, tone, sway, index }: SurfaceArr
 		for ( let k = 0; k < 2; k ++ ) carried[ i * CARRIED + 7 + k ] = uv[ i * 2 + k ];
 
 	}
-	// ( it takes weights against the size of what it is given )
-	const weight = far / size, turn = TURN * weight, shade = TONE * weight;
-	const [ left ] = simplifier.simplifyWithAttributes( index, position, 3, carried, CARRIED, [ turn, turn, turn, shade, shade, shade, shade, shade, shade ], null, 0, far, [ 'ErrorAbsolute' ] );
+	const simpler = ( by: number ) => {
+
+		// ( it takes weights against the size of what it is given )
+		const weight = by / size, turn = TURN * weight, shade = TONE * weight, across = ( wood ? YEARS : TONE ) * weight;
+		return simplifier.simplifyWithAttributes( index, position, 3, carried, CARRIED, [ turn, turn, turn, shade, shade, shade, shade, across, shade ], null, 0, by, [ 'ErrorAbsolute' ] )[ 0 ];
+
+	};
+	const most = turnedIn( { position, normal, index } ) + TURNED;
+	let left = simpler( far );
+	for ( let k = 1; k <= TRIES && turnedIn( { position, normal, index: left } ) > most; k ++ ) left = k < TRIES ? simpler( far / 2 ** k ) : index;
 	if ( left.length === 0 || left.length === index.length ) return { ...all, index };
 
 	const to = new Uint32Array( n ).fill( n ), was: number[] = [], out = new Uint32Array( left.length );
@@ -57,6 +71,23 @@ export function thinned( { position, normal, uv, tone, sway, index }: SurfaceArr
 
 	};
 	return { position: kept( position, 3 ), normal: kept( normal, 3 ), uv: kept( uv, 2 ), tone: kept( tone, 4 ), sway: kept( sway, 3 ), index: out };
+
+}
+
+/** The share of a surface's area whose triangles agree with none of their three normals: these were wound the wrong way round, a renderer lights them from inside, and they come out black. (By area: where a sheet is cut to a rim there are always slivers folded over, many by number and too small to be seen.) */
+export function turnedIn( { position, normal, index }: Pick<SurfaceArrays, 'position' | 'normal' | 'index'> ): number {
+
+	let all = 0, bad = 0;
+	for ( let t = 0; t < index.length; t += 3 ) {
+
+		const a = 3 * index[ t ], b = 3 * index[ t + 1 ], c = 3 * index[ t + 2 ];
+		const ex = position[ b ] - position[ a ], ey = position[ b + 1 ] - position[ a + 1 ], ez = position[ b + 2 ] - position[ a + 2 ], fx = position[ c ] - position[ a ], fy = position[ c + 1 ] - position[ a + 1 ], fz = position[ c + 2 ] - position[ a + 2 ];
+		const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, area = Math.hypot( nx, ny, nz );
+		all += area;
+		if ( [ a, b, c ].every( ( v ) => nx * normal[ v ] + ny * normal[ v + 1 ] + nz * normal[ v + 2 ] < 0 ) ) bad += area;
+
+	}
+	return all && bad / all;
 
 }
 
