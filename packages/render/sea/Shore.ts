@@ -33,6 +33,8 @@ export interface ShoreOptions extends Partial<ShoreKind> {
 	falls?: Partial<FallsKind>;
 	/** seconds of one step */
 	dt?: number;
+	/** who tells what the sea outside is like at a moment, where it is not these waves alone: writes the surface and the velocities of every cell that lies in the rim into `outer`, from its number `first` on (rim.wgsl does so) */
+	outside?: ( work: Work, outer: GpuBuffer, first: number, time: number ) => void;
 }
 
 const KIND: ShoreKind = { over: 1.5, broken: 0.6, calmed: 0.3, shallow: 0.08, soak: 0.0015, mixing: 0.05, tumbling: 1, rubbing: 0.5, meets: 1, calms: 0.008, steepest: 1e9, squeezed: 0, sweeps: 10, short: 1 };
@@ -60,6 +62,7 @@ export class Shore {
 	time = 0;
 
 	private readonly kind: ShoreKind;
+	private readonly tells: ShoreOptions[ 'outside' ];
 	private readonly rim: number;
 	private last: GpuBuffer;
 	private next: GpuBuffer;
@@ -69,7 +72,7 @@ export class Shore {
 	/** which half of `outer` is written next */
 	private slot = 0;
 
-	constructor( private readonly kernels: Kernels, private readonly waves: Waves, { corner, cells, cell, bed, rough = 0.018, feels = 1, sides = [ 0, 0, 0, 0 ], rim = 1, still: deep, springs, falls, dt = STEP, ...kind }: ShoreOptions ) {
+	constructor( private readonly kernels: Kernels, private readonly waves: Waves, { corner, cells, cell, bed, rough = 0.018, feels = 1, sides = [ 0, 0, 0, 0 ], rim = 1, still: deep, springs, falls, dt = STEP, outside, ...kind }: ShoreOptions ) {
 
 		const { kit } = kernels, n = cells[ 0 ] * cells[ 1 ], room = ( label: string, bytes: number ) => kit.buffer( label, n * bytes );
 		if ( bed.length !== n ) throw new Error( `sea: a shore of ${ cells } cells needs as many heights, not ${ bed.length }` );
@@ -78,6 +81,7 @@ export class Shore {
 		this.cell = cell;
 		this.sides = sides;
 		this.dt = dt;
+		this.tells = outside;
 		this.rim = rim / cell;
 		this.kind = { ...KIND, ...kind };
 		const heights = felt( bed, cells, cell, feels ), own = new Float32Array( 2 * n ), still = new Float32Array( 4 * n );
@@ -123,8 +127,14 @@ export class Shore {
 	private outside( work: Work, time: number ): void {
 
 		const { kernels, waves, corner, cells, cell, sides, rim, kind: { short }, own: { outer } } = this;
-		waves.move( work, time, { maps: false } );
-		work.run( kernels.kernel( 'rim.wgsl' ), { S: waves.sea(), P: { cells, cell, depth: waves.options.depth ?? 15, corner, reach: rim + 2, first: this.slot * cells[ 0 ] * cells[ 1 ], sides, short }, sums: waves.sums, outer }, ...this.groups );
+		const first = this.slot * cells[ 0 ] * cells[ 1 ];
+		if ( this.tells ) this.tells( work, outer, first, time );
+		else {
+
+			waves.move( work, time, { maps: false } );
+			work.run( kernels.kernel( 'rim.wgsl' ), { S: waves.sea(), P: { cells, cell, depth: waves.options.depth ?? 15, corner, reach: rim + 2, first, sides, short }, sums: waves.sums, outer }, ...this.groups );
+
+		}
 		this.slot ^= 1;
 
 	}

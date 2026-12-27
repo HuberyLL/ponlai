@@ -20,7 +20,7 @@ export class Swell {
 	private turn = 0;
 	private moved = false;
 
-	private constructor( private readonly kit: Kit, private readonly kernels: Kernels, private readonly waves: Waves ) {
+	private constructor( private readonly kit: Kit, readonly kernels: Kernels, readonly waves: Waves ) {
 
 		const map = ( name: string ): GpuTexture => kit.texture( name, 'rgba16float', [ N, N, TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '2d', LEVELS );
 		this.shapes = [ map( 'waves' ), map( 'waves before' ) ];
