@@ -44,6 +44,7 @@ import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
 import kinds from './water/kinds.wgsl?raw';
 import type { Swell } from './water/Swell.ts';
+import { ALONE, FACETS } from './water/mirrors.ts';
 import wet from './water/water.wgsl?raw';
 
 /** how far what is drawn may lie from the finest, pixels: always the same, however long the card takes. Only where the lists of what is drawn are fuller than FULL would something be left out: there it is more, at most AT_ALL, until they are emptier than NEARLY */
@@ -62,7 +63,7 @@ export interface Sight extends Weather { eye: Vec; turn: number; lift: number; a
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
 
 /** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. */
-interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; near: GpuBuffer; watered: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
+interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; near: GpuBuffer; watered: GpuTexture; met: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
 interface Whole { width: number; height: number; gathered: GpuTexture; shown: GpuTexture }
 
 const free = ( of: object ): void => { for ( const t of Object.values( of ).flat() ) if ( typeof t === 'object' && t ) ( t as GpuTexture | GpuBuffer ).destroy(); };
@@ -170,7 +171,7 @@ export class OpenWorld {
 
 		}
 		const target = own | TEXTURE.TARGET, drawn = this.drawns.take( width, height, () => ( {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float' ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
 			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
 		} ) );
 		return { ...this.whole, ...drawn };
@@ -282,8 +283,10 @@ export class OpenWorld {
 			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
 
 		} );
-		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, seas, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, sunken: t.wetted }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
-		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( this.around?.shade( still, shift, { ...t, sunken: t.wetted }, wide / width, n ) ?? 0, 0, 0, 0 ) );
+		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, seas, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted }, wide / width, n ) ?? 0;
+		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, 0, 0, 0 ) );
+		if ( round === 0 ) kit.computing( 'mirrored alone', ( pass ) => kit.compute( 'mirrored alone', ALONE, 'main' ).run( pass, { frame: uniform, fronts: t.front, depths: t.depth, skin: t.faces, met: t.met }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const beyond = sky.beyondIt( view, shift, [ width, height ] );
 		// ( several passes in one; where they are timed, one for each )
 		const passes = ( encoder: Encoder, label: string, fill: ( within: <T>( label: string, go: ( pass: ComputePass ) => T ) => T, run: ( name: string, code: Parameters<Kit[ 'compute' ]>[ 1 ], bindings: Bindings, x: number, y: number, z?: number, entry?: string, constants?: Record<string, number> ) => void ) => void ): void => {
@@ -308,7 +311,7 @@ export class OpenWorld {
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows }, ...half );
 			this.hollowed = hollows;
 			run( 'light', [ ...aloft, kinds, seas, WGSL.spread, light ], { ...water.lies, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', RIMS );
-			run( 'water', [ ...aloft, kinds, wet ], { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
+			run( 'water', [ ...aloft, kinds, ...FACETS, wet ], { met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			run( 'heaven', [ ...aloft, heaven ], { fronts: t.front, before: t.wetted, after: t.lit, ...beyond }, ...whole, 1, 'main', RIMS );
 			within( 'level', ( pass ) => sky.level( pass ) );

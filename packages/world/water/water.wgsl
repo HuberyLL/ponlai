@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -11,57 +11,21 @@
 @group( 0 ) @binding( 6 ) var fog: texture_3d<f32>;
 @group( 0 ) @binding( 9 ) var watered: texture_2d<f32>;                   // near by: how much of the lamp's light gets to its face, and how much that counts ( light/beams.wgsl )
 
-fn mirrored( c: f32, rough: f32 ) -> f32 { return 0.02 + 0.98 * pow( 1 - c, 5 * exp( -2.69 * rough ) ) / ( 1 + 22.7 * pow( rough, 1.5 ) ); }
+@group( 0 ) @binding( 60 ) var met: texture_2d<f32>;                      // what stands where it mirrors ( mirrors.wgsl )
 
-/** What stands there along a way from the water, as far as the picture shows it; w: how sure that is. */
-fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
+/** how many pixels tell one what it mirrors, and which */
+const ASKS = 5;
+const NEXT = array<vec2i, 9>( vec2i( 0, 0 ), vec2i( 1, 0 ), vec2i( -1, 0 ), vec2i( 0, 1 ), vec2i( 0, -1 ), vec2i( 1, 1 ), vec2i( -1, -1 ), vec2i( 1, -1 ), vec2i( -1, 1 ) );
+struct Mirrored { light: vec3f, stood: f32 }
+/** What the small face that a pixel drew sends to the eye of what it mirrors, and how much of what lies under it does. */
+fn mirroredAt( pixel: vec2u, v: vec3f ) -> Mirrored {
 
-	let far = distance( p, frame.eye.xyz );
-	// ( steps grow with the way: what is mirrored near is small )
-	let reach = min( 600.0, far * 1.6 + 25 );
-	var last = 0.0;
-	for ( var k = 0; k < 22; k ++ ) {
-
-		let e = ( f32( k ) + turn ) / 22.0;
-		let s = e * e * reach + 0.05 * far / 10;
-		let q = frame.toClip * vec4f( p + way * s, 1 );
-		if ( q.w <= 0 ) { break; }
-		let o = q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5;
-		if ( any( o < vec2f( 0 ) ) || any( o > vec2f( 1 ) ) ) { break; }
-		let there = textureLoad( depths, vec2i( min( o, vec2f( 0.9999 ) ) * frame.size.xy ), 0 );
-		let own = q.z / q.w;
-		if ( there > own ) {
-
-			// ( how far behind what is seen it has gone; past more than a step it went behind something that stands before it )
-			let behind = frame.lens.x / own - frame.lens.x / there;
-			if ( behind < ( s - last ) * 1.5 + 0.4 + far * 0.01 ) {
-
-				// halve the last step a few times
-				var a = last;
-				var b = s;
-				for ( var i = 0; i < 4; i ++ ) {
-
-					let m = ( a + b ) / 2;
-					let r = frame.toClip * vec4f( p + way * m, 1 );
-					let u = r.xy / r.w * vec2f( 0.5, -0.5 ) + 0.5;
-					if ( textureLoad( depths, vec2i( clamp( u, vec2f( 0 ), vec2f( 0.9999 ) ) * frame.size.xy ), 0 ) > r.z / r.w ) { b = m; } else { a = m; }
-
-				}
-				let r = frame.toClip * vec4f( p + way * b, 1 );
-				let u = clamp( r.xy / r.w * vec2f( 0.5, -0.5 ) + 0.5, vec2f( 0 ), vec2f( 0.9999 ) );
-				let edge = smoothstep( 0.0, 0.06, min( min( u.x, 1 - u.x ), min( u.y, 1 - u.y ) ) );
-				let i = vec2i( u * frame.size.xy );
-				// ( the ground under water is no thing that stands there )
-				if ( textureLoad( fronts, i, 0 ) > textureLoad( depths, i, 0 ) ) { return vec4f( 0 ); }
-				return vec4f( textureLoad( lit, i, 0 ).rgb, edge );
-
-			}
-
-		}
-		last = s;
-
-	}
-	return vec4f( 0 );
+	let face = textureLoad( faces, pixel, 0 );
+	let facet = facetOf( round8( face.xy ), v, max( face.z, 2e-5 ), drawn( pixel, frame.lens.z ) );
+	let stands = textureLoad( met, pixel, 0 );
+	var light = vec3f( 0 );
+	if ( stands.w < 0 ) { light = textureLoad( lit, vec2u( stands.xy ), 0 ).rgb; } else { light = stands.rgb + bright( facet.back ) * stands.w; }
+	return Mirrored( light * facet.sent, facet.stood + facet.inner );
 
 }
 
@@ -114,7 +78,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	let lamp_ = sunlight( p.y - frame.lens.w );
 	let sunny = lamp_ * shade;
 	let above = skyLight( vec3f( 0, 1, 0 ) );
-	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - mirrored( max( sun.y, 0.0 ), 0.1 ) ) + above * 0.94 ) / PI;
+	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - fresnel( max( sun.y, 0.0 ), WATER ) ) + above * 0.94 ) / PI;
 	// ( light that is on its way down is lost as well as what comes back: about twice the way )
 	let gone = exp( -takes * long );
 	let own = light * select( OWN, RIVER_OWN, river ) * ( 1 - exp( -fills * long ) );
@@ -123,22 +87,34 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	let through_ = pow( max( 0.0, dot( way, normalize( sun + n * 0.35 ) ) ), 4.0 ) * max( 0.0, 1 - n.y ) * 2.4;
 	c += sunny * vec3f( 0.02, 0.12, 0.1 ) * through_ * select( 1.0, 0.2, river );
 
-	// ---- and what its face mirrors
-	let rough = sqrt( max( face.z, 0.0 ) / 2 );
-	let nv = max( dot( n, v ), 0.0 );
-	let f = mirrored( nv, rough );
-	var back = reflect( way, n );
-	back = normalize( vec3f( back.x, abs( back.y ) + rough * 0.35 + 0.004, back.z ) );
-	var seen = bright( back );
-	let stands = standing( p + vec3f( 0, 0.02, 0 ), back, turn, v );
-	seen = mix( seen, stands.rgb, stands.a );
-	// the sun in many small faces ( Beckmann's; its own width counts as roughness )
+	// ---- and what its face mirrors: one of its small faces in each picture and those that its neighbours drew, or it would be a grain that no
+	// upscaler gathers
+	let r = max( face.z, 2e-5 );
+	let nv = max( dot( n, v ), 1e-3 );
+	var many = Mirrored( vec3f( 0 ), 0 );
+	var counted = 0.0;
+	let first = i32( frame.lens.z ) % 4;
+	for ( var k = 0; k < ASKS; k ++ ) {
+
+		let q = vec2i( at.xy ) + NEXT[ select( 0, 1 + ( k + first * 2 ) % 8, k > 0 ) ];
+		if ( any( q < vec2i( 0 ) ) || any( vec2f( q ) >= frame.size.xy ) ) { continue; }
+		let there = textureLoad( fronts, q, 0 );
+		if ( there <= textureLoad( depths, q, 0 ) || abs( there - front ) > 0.05 * front ) { continue; }
+		let one = mirroredAt( vec2u( q ), v );
+		many.light += one.light;
+		many.stood += one.stood;
+		counted += 1;
+
+	}
+	let seen = many.light / max( counted, 1 );
+	// ( the sun is too small to be met so: how many of them send it to the eye is worked out; its own width counts as roughness )
 	let h = normalize( v + sun );
-	let lean = -vec2f( h.x / h.y - n.x / max( n.y, 0.1 ), h.z / h.y - n.z / max( n.y, 0.1 ) );
-	let r2 = max( face.z, 2e-5 ) + frame.sun.w * frame.sun.w * 0.5 + 2.5e-5;
-	let d = exp( -dot( lean, lean ) / r2 ) / ( PI * r2 * pow( max( h.y, 0.1 ), 4.0 ) );
-	let glint = sunny * ( 0.02 + 0.98 * pow( 1 - max( dot( v, h ), 0.0 ), 5.0 ) ) * d / ( 4 * max( nv, 0.08 ) );
-	c = c * ( 1 - f ) + seen * f + min( glint, vec3f( 400.0 ) * lamp_ );
+	let o_ = max( dot( v, h ), 0.05 );
+	let R = r + frame.sun.w * frame.sun.w / ( 2 * o_ );
+	let ns = dot( n, sun );
+	var glint = vec3f( 0 );
+	if ( ns > 0 ) { glint = sunny * fresnel( o_, WATER ) * facets( dot( n, h ), R ) / ( 4 * nv * ( 1 + hidden( nv, R ) + hidden( ns, R ) ) ); }
+	c = c * many.stood / max( counted, 1 ) + seen + min( glint, vec3f( 400.0 ) * lamp_ );
 
 	// ---- foam, thick where it is much
 	if ( foam > 0 ) {

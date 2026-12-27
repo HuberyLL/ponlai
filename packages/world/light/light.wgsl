@@ -79,7 +79,7 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	if ( sunk ) {
 
 		let under = textureLoad( sunken, at, 0 );
-		left = exp( -TAKES * under.a * 1.15 );
+		left = exp( -takesAt( under.a ) * abs( under.a ) * 1.15 );
 		sunny *= under.rgb;
 
 	}

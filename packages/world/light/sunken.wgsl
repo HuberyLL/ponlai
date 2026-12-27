@@ -4,6 +4,7 @@
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var depths: texture_depth_2d;
 @group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
+@group( 0 ) @binding( 4 ) var faces: texture_2d<f32>;                   // that water's face ( water/surface.wgsl )
 @group( 0 ) @binding( 3 ) var sunken: texture_storage_2d<rgba16float, write>;
 
 /** The sun's light on the ground under waves: gathered where they are lenses, spread where they are not. */
@@ -40,6 +41,7 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let sun = frame.sun.xyz;
 	let c = sqrt( 1 - ( 1 - sun.y * sun.y ) / 1.796 );
 	let past = 0.02 + 0.98 * pow( 1 - max( sun.y, 0.0 ), 5.0 );
-	textureStore( sunken, at.xy, vec4f( exp( -TAKES * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), deep ) );
+	let told = deepTold( deep, textureLoad( faces, at.xy, 0 ).w >= 1.5 );
+	textureStore( sunken, at.xy, vec4f( exp( -takesAt( told ) * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), told ) );
 
 }

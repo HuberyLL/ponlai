@@ -20,7 +20,7 @@ fn shownAt( pixel: vec2u ) -> Shown {
 
 		let under = textureLoad( sunken, pixel, 0 );
 		s.beam = under.rgb;
-		s.round *= exp( - TAKES * under.a * 1.15 );
+		s.round *= exp( - takesAt( under.a ) * abs( under.a ) * 1.15 );
 		s.through.w = 0;
 
 	}
