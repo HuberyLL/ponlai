@@ -297,7 +297,7 @@ export class OpenWorld {
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted }, wide / width, n ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, 0, 0, 0 ) );
 		if ( round === 0 ) kit.computing( 'mirrored alone', ( pass ) => kit.compute( 'mirrored alone', ALONE, 'main' ).run( pass, { frame: uniform, fronts: t.front, depths: t.depth, skin: t.faces, met: t.met }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) ) );
-		const beyond = sky.beyondIt( view, shift, [ width, height ] );
+		const beyond = sky.beyondIt( view, shift, [ width, height ], t.front );
 		// ( several passes in one; where they are timed, one for each )
 		const passes = ( encoder: Encoder, label: string, fill: ( within: <T>( label: string, go: ( pass: ComputePass ) => T ) => T, run: ( name: string, code: Parameters<Kit[ 'compute' ]>[ 1 ], bindings: Bindings, x: number, y: number, z?: number, entry?: string, constants?: Record<string, number> ) => void ) => void ): void => {
 

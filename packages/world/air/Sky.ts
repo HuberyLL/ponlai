@@ -232,12 +232,12 @@ export class Sky {
 
 	}
 
-	/** What stands beyond the clouds, and what the rest of the picture of the sky needs. `seen`: as the picture looks, with its shift, and as large as it is drawn. */
-	beyondIt( { toward, right, up: over, wide, half }: View, [ jx, jy ]: readonly [ number, number ], size: readonly [ number, number ] ): Bindings {
+	/** What stands beyond the clouds, and what the rest of the picture of the sky needs. `seen`: as the picture looks, with its shift, and as large as it is drawn; `fronts`: how deep what stands before it lies there. */
+	beyondIt( { toward, right, up: over, wide, half }: View, [ jx, jy ]: readonly [ number, number ], size: readonly [ number, number ], fronts?: GpuTexture ): Bindings {
 
 		const { kit, beyond, dark, lent, halo, turned } = this, live = this.live!, { heaven, day: { unit }, stroke } = live.now, across = right.map( ( v ) => v * wide ) as Vec, high = over.map( ( v ) => v * half ) as Vec;
 		const view: SkyView = { eye: this.view!.eye, ahead: up( toward.map( ( v, k ) => v - across[ k ] * 2 * jx - high[ k ] * 2 * jy ) as Vec ), right: up( across ), up: up( high ), size: [ ...size ] };
-		lent.push( beyond.picture( heaven, view, unit ) );
+		lent.push( beyond.picture( heaven, view, unit, fronts ) );
 		const { N, grams, wraps } = live.clouds.lamp, flash = live.picture.flash, struck = stroke && flash ? boltIn( kit, { N, grams, wraps }, stroke.of, view, THICK, unit ) : null;
 		if ( struck ) lent.push( struck );
 		return { heaven: lent[ 0 ], bolt: struck ?? dark, flash: flash && stroke ? flash : dark, halo, turned_back: turned };
