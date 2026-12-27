@@ -126,7 +126,20 @@ fn sharply( uv: vec2f ) -> vec3f {
 		share = max( share, 1 / ( 1 + many ) );
 
 	}
-	here = mix( here, mean, 1 / ( 1 + many ) );
+	if ( many < 4 ) {
+
+		// ( without what is nearer: that is the thing that has gone by )
+		var round_ = vec4f( mean, 1 ) * 0.01;
+		for ( var j = -3; j <= 3; j ++ ) { for ( var i = -3; i <= 3; i ++ ) {
+
+			let q = clamp( base + vec2i( i, j ), vec2i( 0 ), most );
+			if ( textureLoad( depths, q, 0 ) > 1.06 * near ) { continue; }
+			round_ += vec4f( toY( soft( max( vec3f( 0 ), textureLoad( lit, q, 0 ).rgb ) ) ), 1 ) * exp( -0.22 * f32( i * i + j * j ) );
+
+		} }
+		here = mix( here, round_.xyz / round_.w, 1 / ( 1 + many ) );
+
+	}
 	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), min( many + 1, 32 ) ) );
 	textureStore( knows, at, vec4f( differs, select( 0.0, 1 / now.w, near > 0 ), goes ) );
 
