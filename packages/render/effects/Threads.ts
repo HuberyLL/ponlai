@@ -26,7 +26,8 @@ export class Threads {
 
 	/** all shapes there are, for whoever asks where a place on one is (shape.wgsl) */
 	forms: GpuBuffer;
-	private powers: GpuBuffer;
+	/** and all energies (power.wgsl) */
+	powers: GpuBuffer;
 	private bits: GpuBuffer | null = null;
 	private readonly skeins: GpuBuffer;
 	private readonly now: GpuBuffer;

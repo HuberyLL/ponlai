@@ -166,7 +166,7 @@ export function told( all: readonly Holding[] ): { forms: Float32Array; powers: 
 
 }
 
-/** The skeins that may be seen at a second (power.wgsl `Skein`). Where there is no room for so many, every flow has fewer of them, each so much the brighter, and none goes without. */
+/** The skeins that may be seen at a second (power.wgsl `Skein`), of all that is threads of light. Where there is no room for so many, every flow has fewer of them, each so much the brighter, and none goes without. */
 export function skeinsAt( all: readonly Holding[], time: number, room: number ): Float32Array {
 
 	// (`light`: what a flow sends out in all; `by`: so many of its skeins only make sense together)
@@ -174,7 +174,7 @@ export function skeinsAt( all: readonly Holding[], time: number, room: number ):
 	all.forEach( ( one, form ) => {
 
 		const { held: { what }, shape, course: { comes, goes, ...course }, begins, from, over, size, much } = one;
-		if ( time < from || time > over || what.gives <= 0 ) return;
+		if ( what.of !== undefined || time < from || time > over || what.gives <= 0 ) return;
 		const { skeins = SKEINS, veils = 0, torn, forks = 1, lives, long, cools, reach = 2.4, throws = 4, gives } = what, root = Math.sqrt( size ), since = time - begins, wide = shape.size * size, light = Math.PI * gives * much * size * size;
 		const add = ( flow: number, many: number, light: number, eddy: number, by = 1 ) => flows.push( { form, flow, many, light, veils, eddy, by } ), first = ( due: Float32Array ) => due[ 0 ], last = ( due: Float32Array ) => due[ PARTS - 1 ], many = Math.round( skeins * Math.min( Math.sqrt( much ), 2 ) ), late = comes.whole > 0.02 ? lateOf( one, time ) : 0;
 		if ( torn !== undefined ) {
