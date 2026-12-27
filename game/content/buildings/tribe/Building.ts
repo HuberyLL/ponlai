@@ -3,10 +3,12 @@
 // that stand about; everything else goes the way the other kinds' does ( ../others/Building.ts ).
 //
 // Nothing of theirs is cut to fit, so in the end every place where two sticks meet is found and tied ( Ties.ts ).
-import { type Bearing, type StructureBuild as Build, type Bundle, type Decay, type Floor, type Mat, type Post, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, growBundle, weaveMat } from '../../../../packages/render/building.ts';
-import { type Sort, aged } from '../Aged.ts';
+import { type Bearing, type StructureBuild as Build, type Bundle, type Decay, type Floor, type Mat, type Post, type Skeleton, type Structure, type BuildingVec as Vec, type Wall, growBundle, headAt, weaveMat } from '../../../../packages/render/building.ts';
+import { type Aged, type Sort, aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
 import type { By } from '../europe/Building.ts';
+import { CORE } from '../europe/Masonries.ts';
+import { EUROPE_WOODS } from '../europe/Woods.ts';
 import { type OthersKit, roofNetted, stood } from '../others/Building.ts';
 import { type Banked, banked } from './Bank.ts';
 import { type TribeRoof, bedOf, jointed, roofed } from './Covers.ts';
@@ -78,13 +80,13 @@ function matted( s: Structure, name: string, { corners, top }: Floor, { mat, wid
 
 }
 
-function set( s: Structure, name: string, { foot, head, way = X }: Post, { of, high, climbs, variants = 2 }: Thing ): void {
+function set( s: Structure, name: string, { foot, head, way = X }: Post, { of, high, climbs, variants = 2, thin = Math.min( 0.03, 0.25 * high ) }: Thing ): void {
 
 	const d = less( head, foot ), size = long( d ) / high, side: Vec = [ way[ 0 ], way[ 1 ], way[ 2 ] ];
 	for ( const [ k, one ] of of.entries() ) {
 
 		// ( however far away it is seen from, a bowl keeps its wall and a ladder its rungs )
-		const kind = carved( s, of.length > 1 ? `${ name } ${ k }` : name, one, variants, Math.min( 0.03, 0.25 * high ) );
+		const kind = carved( s, of.length > 1 ? `${ name } ${ k }` : name, one, variants, thin );
 		// ( what climbs is drawn along x; the rest stands: its y is the way from its foot to its head )
 		if ( climbs ) s.place( kind, foot, d, side, { size, older: jog( s, 0.12 ) } );
 		else { const t = ( side[ 0 ] * d[ 0 ] + side[ 1 ] * d[ 1 ] + side[ 2 ] * d[ 2 ] ) / ( d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 ); s.place( kind, foot, from( side, d, - t ), d, { size, older: jog( s, 0.12 ) } ); }
@@ -114,13 +116,22 @@ function behind( w: Wall, of: string, core: number, alone: boolean ): Wall {
 
 }
 
+/** What is left of a wall that lies behind others' faces: rain washes it down as far as they have fallen. */
+function washed( w: Wall, { aging }: Aged ): Wall {
+
+	if ( w.about || ! aging.decay.fallen ) return w;
+	const d = less( w.to, w.from ), l = long( d ), n = Math.max( 2, Math.ceil( l / 0.2 ) );
+	return { ...w, head: Array.from( { length: n + 1 }, ( _, k ) => { const x = l * k / n, p = from( w.from, d, k / n ), least = Math.min( ...[ - 0.2, 0, 0.2 ].map( ( s ) => aging.standing( p[ 0 ] + s * d[ 0 ] / l, p[ 2 ] + s * d[ 2 ] / l ) ) ); return [ x, Math.max( 0.06, Math.min( headAt( w.head, x ), least - w.from[ 1 ] - 0.12 ) ) ] as const; } ) };
+
+}
+
 /** Lays a building; `seed` and `decay` as everywhere. */
 export function builtByHand( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: TribeKit, decay?: Decay ): void {
 
 	let k = 0;
 	const old = decay && aged( house, decay, seed ), next = ( sort: Sort, more: Partial<Bearing> = {} ) => build.structure( { ...old ? old.bearing( bearing, sort ) : bearing, ...more }, ( seed + 16384 ) * 64 + k ++ ), { walls, posts, bars, floors, roofs, ties } = kit, sticks: Stick[] = [];
 	const wallOf = ( w: Wall ) => named( walls, w.of, w.as ), own = house.walls.filter( ( w ) => isOwn<TribeWall>( wallOf( w ), 'staves', 'mats', 'bark', 'shells', 'found' ) ), under: Wall[] = [];
-	for ( const one of new Set( own.map( ( w ) => wallOf( w ) as TribeWall & Behind ) ) ) { const all = own.filter( ( w ) => wallOf( w ) === one ); sticks.push( ...walled( next( 'walls' ), all[ 0 ].of ?? 'wall', one, all ) ); if ( one.under ) under.push( ...all.map( ( w ) => behind( w, one.under!, one.core ?? 0, one.as === 'found' && !! one.both ) ) ); }
+	for ( const one of new Set( own.map( ( w ) => wallOf( w ) as TribeWall & Behind ) ) ) { const all = own.filter( ( w ) => wallOf( w ) === one ); sticks.push( ...walled( next( 'walls' ), all[ 0 ].of ?? 'wall', one, all ) ); if ( one.under ) under.push( ...all.map( ( w ) => { const core = behind( w, one.under!, one.core ?? 0, one.as === 'found' && !! one.both ); return old ? washed( core, old ) : core; } ) ); }
 	const stuckPosts = house.posts.filter( ( p ) => isOwn<Stuck>( named( posts, p.of ), 'stick' ) ), things = house.posts.filter( ( p ) => isOwn<Thing>( named( posts, p.of ), 'thing' ) );
 	if ( stuckPosts.length ) { const s = next( 'posts' ), wet = next( 'posts', { damp: 0.9 } ); for ( const p of stuckPosts ) { const one = named( posts, p.of ) as Stuck, laid = planted( s, wet, p.of ?? 'post', p, one ); if ( ! one.free ) sticks.push( ...laid ); } }
 	if ( things.length ) { const s = next( 'posts' ); for ( const p of things ) set( s, p.of!, p, named( posts, p.of ) as Thing ); }
@@ -132,5 +143,8 @@ export function builtByHand( build: Build, bearing: Bearing, seed: number, house
 	if ( ownRoofs.length ) { const s = next( 'roofs' ); for ( const r of ownRoofs ) { const one = named( roofs, r.of ) as TribeRoof, net = named( kit.nets, r.of ); sticks.push( ...roofed( s, r, one ) ); if ( net ) roofNetted( s, 'net', net, { ...r, rafter: bedOf( one ) } ); } }
 	if ( ties && sticks.length ) tied( next( 'bars' ), jointsIn( sticks ), ties );
 	stood( build, bearing, seed, { ...house, walls: [ ...house.walls.filter( ( w ) => ! own.includes( w ) ), ...under ], posts: house.posts.filter( ( p ) => ! stuckPosts.includes( p ) && ! things.includes( p ) ), bars: house.bars.filter( ( b ) => ! stuckBars.includes( b ) ), floors: house.floors.filter( ( f ) => ! ownFloors.includes( f ) ), roofs: house.roofs.filter( ( r ) => ! ownRoofs.includes( r ) ) }, kit as OthersKit, decay );
+	// ( what has come down lies at its foot )
+	const stones = own.map( wallOf ).find( ( w ) => isOwn<Extract<TribeWall, { as: 'found' }>>( w, 'found' ) ) as Extract<TribeWall, { as: 'found' }> | undefined;
+	old?.settled( build, bearing, ( seed + 16384 ) * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, stones?.stone ?? CORE );
 
 }

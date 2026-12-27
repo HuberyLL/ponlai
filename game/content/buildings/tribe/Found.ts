@@ -62,8 +62,8 @@ function lies( line: readonly Spot[] ): { turn: number; at: Spot; long: number; 
 /** Sets one stone, so long and so high, its flatter side toward `out` and its face there. Long ones go deeper in. */
 function setStone( s: Structure, name: string, { stone, shapes = SHAPES, each = 6 }: Found, face: Vec, x: Vec, y: Vec, out: Vec, long: number, high: number, square = false ): void {
 
-	const aspect = shapes.reduce( ( b, v ) => Math.abs( Math.log( v * high / long ) ) < Math.abs( Math.log( b * high / long ) ) ? v : b ), base = SIZES[ high < 0.18 ? 0 : 1 ], size = Math.sqrt( long * high / aspect ) / base, deep = base * ( square ? 0.95 : 1.1 * Math.max( 1, aspect / 2.2 ) ), of = seenBy( s, { fine: stone.stone.fine, deep, stone } ), flip = s.rng() < 0.5 ? - 1 : 1;
-	const kind = s.kind( name, square ? [ tidy( aspect * base ), base, 1 ] : [ tidy( aspect * base ), base ], square ? 3 : each, ( mesh, seed ) => growCarved( mesh, { ...roughStone( stone, shapeOf( aspect, seed, square ).map( ( [ u, v ] ): Point => [ u * base, v * base ] ), deep, seed ), fine: Math.min( of.fine, base / 12 ) }, seed ), of );
+	const aspect = shapes.reduce( ( b, v ) => Math.abs( Math.log( v * high / long ) ) < Math.abs( Math.log( b * high / long ) ) ? v : b ), base = SIZES[ high < 0.18 ? 0 : 1 ], size = Math.sqrt( long * high / aspect ) / base, deep = base * ( square ? 0.95 : 1.1 * Math.max( 1, aspect / 2.2 ) ), of = seenBy( s, { fine: stone.stone.fine, deep, stone, size: [ aspect * base, base, deep ] } ), flip = s.rng() < 0.5 ? - 1 : 1;
+	const kind = s.kind( name, square ? [ tidy( aspect * base ), base, deep ] : [ tidy( aspect * base ), base ], square ? 3 : each, ( mesh, seed ) => growCarved( mesh, { ...roughStone( stone, shapeOf( aspect, seed, square ).map( ( [ u, v ] ): Point => [ u * base, v * base ] ), deep, seed ), fine: Math.min( of.fine, base / 12 ) }, seed ), of );
 	// ( turned half round it is another stone )
 	s.place( kind, from( face, out, - deep * size / 2 ), [ x[ 0 ] * flip, x[ 1 ] * flip, x[ 2 ] * flip ], [ y[ 0 ] * flip, y[ 1 ] * flip, y[ 2 ] * flip ], { size, older: jog( s, 0.35 ) } );
 
@@ -89,7 +89,7 @@ function faced( s: Structure, name: string, kit: Found, { at, along, out, long, 
 
 		}
 		const { turn, at: [ x, y ], long: l, high: h } = lies( line ), share = Math.sqrt( areaOf( line ) / ( 0.8 * l * h ) ), long2 = Math.max( 0.05, 1.07 * l * Math.min( 1.04, share ) - kit.gap ), high2 = Math.max( 0.035, 1.07 * h * Math.min( 1.04, share ) - kit.gap );
-		if ( high2 < 0.04 ) continue;
+		if ( ! ( high2 > 0.04 ) ) continue;
 		const a = turn + jog( s, 0.06 ), u = from( from( [ 0, 0, 0 ], along, Math.cos( a ) ), Y, Math.sin( a ) ), v = from( from( [ 0, 0, 0 ], along, - Math.sin( a ) ), Y, Math.cos( a ) );
 		setStone( s, name, kit, at( x, y, kit.stands + jog( s, kit.proud ) ), u, v, out, long2, high2 );
 		if ( kit.wedged ) for ( let k = 0; k < 2; k ++ ) {

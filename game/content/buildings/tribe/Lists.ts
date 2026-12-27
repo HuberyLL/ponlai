@@ -46,7 +46,7 @@ export const TRIBE_LISTS = {
 	/** daub on woven rods under reeds */
 	daubed: list( { other: SMEARED_YELLOW }, { roofs: { other: REEDED } } ),
 	/** boulders in mud under an arm's length of seaweed */
-	seaweed: list( { other: { ...SHORE, under: 'bed' }, bed: BED }, { roofs: { other: WEEDED }, nets: { other: { look: CORD, thick: 0.009, apart: 0.34, off: 0.06, aslant: true, upon: SEAWEED } } } ),
+	seaweed: list( { other: { ...SHORE, under: 'bed' }, bed: BED }, { roofs: { other: WEEDED }, nets: { other: { look: CORD, thick: 0.009, apart: 0.34, off: 0.015, aslant: true, upon: SEAWEED } } } ),
 	/** shells of oysters in mud */
 	shelled: list( { other: SHELLS, mud: SMEARED_GREY, inner: SMEARED_GREY }, { roofs: { other: { ...THATCHED, straw: DEEP_GRASS } } } ),
 	/** what the reef gives, in lime of its own; dry between the fields */

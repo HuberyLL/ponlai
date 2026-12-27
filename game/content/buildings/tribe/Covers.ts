@@ -129,13 +129,13 @@ export function barked( s: Structure, name: string, { look, sheet: [ wide, tall 
 	const kept = seenBy( s, look ), rows = Math.max( 1, Math.round( ( up - 0.2 ) / shows ) ), each = Math.max( 0.3, ( up - 0.2 ) / rows ), n = Math.max( 1, Math.round( ( a1 - a0 ) / ( wide - lap ) ) ), step = ( a1 - a0 ) / n;
 	for ( let j = 0; j < rows; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
-		const l = step + lap * ( 0.7 + 0.6 * s.rng() ), a = a0 + ( i + 0.5 ) * step + ( j % 2 ? 0.3 : - 0.1 ) * step * ( n > 1 ? ( i && i < n - 1 ? 1 : 0.15 ) : 0 ) + jog( s, 0.03 ), b0 = j * each + jog( s, 0.05 ), h = Math.min( tall * ( 0.94 + 0.12 * s.rng() ), up - b0 + 0.05 ), cut = 0.02 + jog( s, 0.015 ), which = ( i + j ) % 2;
+		const slid = ( j % 2 ? 0.26 : - 0.08 ) * step, left = i ? a0 + i * step + slid - lap * ( 0.35 + 0.3 * s.rng() ) : a0 - 0.03, right = i < n - 1 ? a0 + ( i + 1 ) * step + slid + lap * ( 0.35 + 0.3 * s.rng() ) : a1 + 0.03, l = right - left, a = ( left + right ) / 2, b0 = j * each + jog( s, 0.05 ), h = Math.min( tall * ( 0.94 + 0.12 * s.rng() ), up - b0 + 0.05 ), cut = 0.02 + jog( s, 0.015 ), which = ( i + j ) % 2;
 		if ( open( a, b0 + 0.5 * h ) ) continue;
 		const own = s.rng() * 200, curl = 0.03 + 0.03 * s.rng(), slip = jog( s, 0.025 );
 		s.place( s.kind( name, [ Math.round( own * 1e6 ), Math.round( 1000 * l ), Math.round( 1000 * h ) ], 1, ( mesh, seed ) => growSheet( mesh, { ...kept, fine: Math.min( kept.fine, l / 8 ), along: Math.min( kept.along ?? kept.fine, h / 8 ), unshut: true }, [ h, l ], ( u, v ) => {
 
-			// ( an uneven edge, the lower corners curling away )
-			const t = u / h + 0.5, e = v / l, edge = cut * noise3( e * 5, own, 1.1 ) + cut * noise3( t * 6, own, 7.3 ) * 2 * e, off = thick * ( 1.2 + 2.2 * ( 1 - t ) + 1.1 * which ) + curl * Math.max( 0, 1 - t * 3.2 ) ** 2 * ( 0.35 + 2.6 * Math.abs( e ) ) + 0.012 * noise3( e * 2.6, t * 1.4, own );
+			// ( an uneven edge, the lower corners curling away; what lies over another follows its bulges )
+			const t = u / h + 0.5, e = v / l, edge = cut * noise3( e * 5, own, 1.1 ) + cut * noise3( t * 6, own, 7.3 ) * 2 * e, off = thick * ( 1.2 + 2.2 * ( 1 - t ) + 1.1 * which ) + curl * Math.max( 0, 1 - t * 3.2 ) ** 2 * ( 0.35 + 2.6 * Math.abs( e ) ) + 0.012 * noise3( ( a + v ) * 2, ( b0 + t * h ) * 1.6, 3.7 );
 			return laid( Math.max( a0 - 0.12, Math.min( a1 + 0.12, a + v + edge + slip * t ) ), Math.max( - 0.12, Math.min( up + 0.04, b0 + t * h + ( 1 - t ) * edge ) ), off );
 
 		}, seed ), { ...look, unshut: true } ), [ 0, 0, 0 ], [ 1, 0, 0 ], Y, { older: jog( s, 0.25 ) } );
