@@ -30,19 +30,30 @@ export function rounded( points: readonly Point[], step = 0.002 ): Point[] {
 
 }
 export const edged = ( points: readonly Point[] ) => rounded( points.flatMap( ( p ) => [ p, p ] ) ), circle = ( x: number, y: number, r: number ) => arc( x, y, r, 0, 2 * Math.PI * 71 / 72, 71 ), oblong = ( x0: number, y0: number, x1: number, y1: number ) => edged( [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ] );
-const holds = ( line: readonly Point[], x: number, y: number ): boolean => {
+/** A shape's sides are kept in so many slices of its height. */
+const SLICES = 48;
+/** Whether a place lies in a shape: only the sides that reach its height are looked at. */
+function holding( line: readonly Point[], low: number, high: number ): ( x: number, y: number ) => boolean {
 
-	let odd = false;
-	for ( let i = 0, j = line.length - 1; i < line.length; j = i ++ ) { const [ ax, ay ] = line[ i ], [ bx, by ] = line[ j ]; if ( ay > y !== by > y && x < ax + ( y - ay ) / ( by - ay ) * ( bx - ax ) ) odd = ! odd; }
-	return odd;
+	const slices: number[][] = Array.from( { length: SLICES }, () => [] ), of = ( y: number ) => Math.max( 0, Math.min( SLICES - 1, Math.floor( ( y - low ) / ( high - low || 1 ) * SLICES ) ) );
+	for ( let i = 0, j = line.length - 1; i < line.length; j = i ++ ) { const [ ax, ay ] = line[ i ], [ bx, by ] = line[ j ]; if ( ay !== by ) for ( let k = of( Math.min( ay, by ) ); k <= of( Math.max( ay, by ) ); k ++ ) slices[ k ].push( ax, ay, bx, by ); }
+	return ( x, y ) => {
 
-};
+		const sides = slices[ of( y ) ];
+		let odd = false;
+		for ( let i = 0; i < sides.length; i += 4 ) { const ax = sides[ i ], ay = sides[ i + 1 ], bx = sides[ i + 2 ], by = sides[ i + 3 ]; if ( ay > y !== by > y && x < ax + ( y - ay ) / ( by - ay ) * ( bx - ax ) ) odd = ! odd; }
+		return odd;
+
+	};
+
+}
 
 /** Which shape is seen at a place, by its number; - 1 outside the window. */
 function seenIn( { size: [ wide, high ], shapes }: Drawing ): ( x: number, y: number ) => number {
 
 	const boxes = shapes.map( ( { line } ) => [ Math.min( ...line.map( ( p ) => p[ 0 ] ) ), Math.max( ...line.map( ( p ) => p[ 0 ] ) ), Math.min( ...line.map( ( p ) => p[ 1 ] ) ), Math.max( ...line.map( ( p ) => p[ 1 ] ) ) ] );
-	const inside = ( k: number, x: number, y: number ): boolean => { const b = boxes[ k ], w = shapes[ k ].within; return x >= b[ 0 ] && x <= b[ 1 ] && y >= b[ 2 ] && y <= b[ 3 ] && holds( shapes[ k ].line, x, y ) && ( w === undefined || inside( w, x, y ) ); };
+	const holds = shapes.map( ( { line }, k ) => holding( line, boxes[ k ][ 2 ], boxes[ k ][ 3 ] ) );
+	const inside = ( k: number, x: number, y: number ): boolean => { const b = boxes[ k ], w = shapes[ k ].within; return x >= b[ 0 ] && x <= b[ 1 ] && y >= b[ 2 ] && y <= b[ 3 ] && holds[ k ]( x, y ) && ( w === undefined || inside( w, x, y ) ); };
 	return ( x, y ) => {
 
 		if ( Math.abs( x ) > wide / 2 || Math.abs( y ) > high / 2 ) return - 1;

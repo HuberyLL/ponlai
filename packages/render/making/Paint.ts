@@ -187,8 +187,8 @@ function paintRings( p: RingPaint, seed: number ): Painting {
 		let dark = 0.34 * late * year * shows + 0.3 * smoothstep( 0.2, 0.5, pores );
 		for ( const q of end.cracks ) {
 
-			const off = Math.abs( Math.sin( ( a - q.a - 0.07 * tiledFbm( r * 5 + 7, q.a + 7, 64, 2, s + 9 ) ) / 2 ) ) * 2 * own, w = q.wide * smoothstep( q.from, q.from + 0.3, r ) * ( 1 - smoothstep( q.to - 0.1, q.to, r ) );
-			if ( w > 0 ) dark = Math.max( dark, 1 - smoothstep( 0.5 * w, w, off ) );
+			const w = q.wide * smoothstep( q.from, q.from + 0.3, r ) * ( 1 - smoothstep( q.to - 0.1, q.to, r ) );
+			if ( w > 0 ) dark = Math.max( dark, 1 - smoothstep( 0.5 * w, w, Math.abs( Math.sin( ( a - q.a - 0.07 * tiledFbm( r * 5 + 7, q.a + 7, 64, 2, s + 9 ) ) / 2 ) ) * 2 * own ) );
 
 		}
 		const heart = 1 - smoothstep( p.heart - 0.05, p.heart + 0.05, r + 0.05 * tiledFbm( ( c + 2 ) * 3, ( d + 2 ) * 3, 64, 3, s + 11 ) ), stain = tiledFbm( X * 2 + 60, Y * 2 + 60, 256, 4, s + 13 );
