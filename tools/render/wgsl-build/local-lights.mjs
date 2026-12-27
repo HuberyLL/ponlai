@@ -18,7 +18,7 @@ import { makeLitFigureMaterial } from '../../../packages/figure/FigureSurfaces.t
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
-import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 
 export default function ( { renderer } ) {
 
@@ -27,7 +27,7 @@ export default function ( { renderer } ) {
 	installAmbientVolume( volume );
 	// as ambient-materials builds it
 	installEnvironmentHarmonics( new AmbientRelight( {
-		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
+		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( NEUTRAL_LOOK.day ), grade: createAmbientTables( NEUTRAL_LOOK.ambient ),
 	} ) );
 	const scene = new THREE.Scene();
 	const light = new THREE.DirectionalLight( 0xffffff, 1 );

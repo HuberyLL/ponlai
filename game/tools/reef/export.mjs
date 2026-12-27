@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { writeColony } from './write.mjs';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
-const { REEF } = await import( `${ root }island/reef/index.ts` );
+const { REEF } = await import( `${ root }../game/content/reef/index.ts` );
 const { growCoral } = await import( `${ root }render/reef/Coral.ts` );
 
 /** `numbers` with the values at the dotted paths replaced. */

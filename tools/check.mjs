@@ -60,7 +60,8 @@ for ( let i = 2; i < process.argv.length; i ++ ) {
 
 }
 
-const node = ( tool, ...args ) => [ process.execPath, [ `tools/${ tool }`, ...args ] ];
+// (the tools of the game's own part are beside it, in game/tools/)
+const node = ( tool, ...args ) => [ process.execPath, [ tool.startsWith( 'game/' ) ? tool : `tools/${ tool }`, ...args ] ];
 const npm = ( script ) => [ 'npm', [ 'run', '--silent', script ] ];
 
 function markdownStaged() {
@@ -108,7 +109,7 @@ const byFiles = ( folder, ...names ) => checks( folder, ...names ).map( ( [ name
 
 // the longest first
 const all = [
-	...byFiles( 'npc', 'npc' ),
+	...byFiles( 'game/tools/npc', 'npc' ),
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
 	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && if [ -z "$PONLAI_WITHOUT_ASSETS" ]; then npm run --silent build:template; else npx tsc -p templates/blank && node -e "$TEMPLATE"; fi' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],

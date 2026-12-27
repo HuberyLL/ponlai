@@ -1,4 +1,4 @@
-// The render pipeline's setup entry point: the settings, quality tiers and look types loaded first.
+// The render pipeline's setup entry point: the settings, quality tiers and neutral look loaded first.
 //
 // It holds what the app layer needs before the render pipeline's other modules load, since they
 // read it as they load. The app's first module (PageSettings.ts) installs the settings through it.
@@ -10,6 +10,5 @@ export type { QualityTier } from './Quality.ts';
 export { RENDER_GRAPHICS, createGraphics } from './GraphicsOptions.ts';
 export { installSettings, mergeSettings, parseSettings, RENDER_SETTINGS, settingProblems, settingsFor } from './Settings.ts';
 export type { SettingsQuery, SettingsTable } from './Settings.ts';
-export type { AmbientLook, AmbientRowLook, BloomKey, DayLook, DesaturationKey, DisplayLook, ExposureKey, ExposureLook, FullKey, HazeLook, LandSkyRow, LocalLightsLook, Look, OcclusionLook, Rgb, SeaLook, SharingKey, SkyLook, WindLook } from './look/Look.ts';
+export type { Look } from './look/Look.ts';
 export { NEUTRAL_LOOK } from './look/NeutralLook.ts';
-export { PREVAILING_HEADING } from './sky/Weather.ts';

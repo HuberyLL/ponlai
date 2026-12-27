@@ -32,7 +32,7 @@ export const LAYERS = [
 
 async function floorOf( layer ) {
 
-	const { GROUND, LOOSE_GROUND } = await load( 'island/ground/index.ts' ), { Floor } = await load( 'render/ground/Floor.ts' ), n = structuredClone( LOOSE_GROUND );
+	const { GROUND, LOOSE_GROUND } = await load( '../game/content/ground/index.ts' ), { Floor } = await load( 'render/ground/Floor.ts' ), n = structuredClone( LOOSE_GROUND );
 	const kinds = n.stones.map( ( s ) => GROUND[ s.kind ] ), asked = Object.fromEntries( layer.asks.map( ( a ) => [ a, () => 1 ] ) );
 	return { n, kinds, floor: new Floor( n, { height: () => 5, asked }, 3, kinds.map( ( k ) => k.body ) ) };
 
@@ -40,7 +40,7 @@ async function floorOf( layer ) {
 
 async function rockOf( layer ) {
 
-	const { GROUND } = await load( 'island/ground/index.ts' ), { growRock } = await load( 'render/ground/Rock.ts' ), { Mass } = await load( 'render/ground/Mass.ts' ), { skinOf } = await load( 'render/ground/Skin.ts' ), { fitted } = await load( 'render/ground/Fit.ts' ), { noise3 } = await load( 'render/util/noise.ts' ), kind = GROUND[ layer.rock ];
+	const { GROUND } = await load( '../game/content/ground/index.ts' ), { growRock } = await load( 'render/ground/Rock.ts' ), { Mass } = await load( 'render/ground/Mass.ts' ), { skinOf } = await load( 'render/ground/Skin.ts' ), { fitted } = await load( 'render/ground/Fit.ts' ), { noise3 } = await load( 'render/util/noise.ts' ), kind = GROUND[ layer.rock ];
 	// ( a plumb face, a little uneven, that looks along +z )
 	const rock = fitted( kind.rock, layer.deep ), body = ( x, y, z ) => z + 0.7 * rock.mass.trim - 0.22 * noise3( x / 2.6, y / 3.4, 7 ), mass = new Mass( rock.mass, body, 5 ), skin = skinOf( kind.skin, 5 );
 	return { grow: ( window, voxel ) => growRock( rock, body, skin, 5, voxel, window, 3, mass ) };
@@ -151,7 +151,7 @@ if ( ! isMainThread ) {
 	/** One plant's triangles, whole, with what paints them. */
 	async function plantOf( name, seed ) {
 
-		const { FLORA } = await load( 'island/flora/index.ts' ), { growPlant } = await load( 'render/vegetation/grown/Grown.ts' ), { paintBlade, paintRind } = await load( 'render/vegetation/grown/Paint.ts' ), plant = growPlant( FLORA[ name ], seed ), sets = [], STOPS = [ 0, 0.25, 0.5, 0.75, 0.88, 1 ];
+		const { FLORA } = await load( '../game/content/plants/index.ts' ), { growPlant } = await load( 'render/vegetation/grown/Grown.ts' ), { paintBlade, paintRind } = await load( 'render/vegetation/grown/Paint.ts' ), plant = growPlant( FLORA[ name ], seed ), sets = [], STOPS = [ 0, 0.25, 0.5, 0.75, 0.88, 1 ];
 		const painted = Object.fromEntries( Object.entries( plant.surfaces ).map( ( [ k, s ] ) => [ k, ( s.kind === 'sheet' ? paintBlade : paintRind )( s.paint, 7 ) ] ) );
 		const add = ( arrays, move ) => {
 
@@ -196,7 +196,7 @@ if ( ! isMainThread ) {
 
 	async function bake( layer ) {
 
-		const t0 = performance.now(), { wide } = layer, texel = wide / N, M = Math.round( N * MORE ), all = sheet( N + M ), span = wide + M * texel, { GROUND, LOOSE_GROUND } = await load( 'island/ground/index.ts' );
+		const t0 = performance.now(), { wide } = layer, texel = wide / N, M = Math.round( N * MORE ), all = sheet( N + M ), span = wide + M * texel, { GROUND, LOOSE_GROUND } = await load( '../game/content/ground/index.ts' );
 		let to, numbers;
 		if ( layer.rock ) {
 

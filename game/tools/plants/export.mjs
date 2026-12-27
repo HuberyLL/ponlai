@@ -17,7 +17,7 @@ import zlib from 'node:zlib';
 import { join } from 'node:path';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
-const { FLORA } = await import( `${ root }island/flora/index.ts` );
+const { FLORA } = await import( `${ root }../game/content/plants/index.ts` );
 const { growPlant } = await import( `${ root }render/vegetation/grown/Grown.ts` );
 const { PLACE } = await import( `${ root }render/vegetation/grown/GrownMesh.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );

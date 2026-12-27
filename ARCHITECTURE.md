@@ -26,15 +26,18 @@ or a check of its own, and the render pipeline with its test scenes. `/` is a pl
 
 ### The layers
 
-The code has three layers, lowest first. The first two are packages, each a folder under `packages/`;
-the third, the app layer, is `app/`. A file's folder is its layer. A layer imports only from itself
+The code has four layers, lowest first. The first two are the technology's packages, each a folder
+under `packages/`; the third is the game, in `game/`; the fourth, the app layer, is `demos/`. A file's
+folder is its layer. A layer imports only from itself
 and the layers below it (rule 10), and imports a package only through that package's entry points
 (rule 11). The packages of one layer do not import each other: the lowest holds the render pipeline,
-the motion library, the camera system, the interface system, the terrain generator and the NPCs'
-minds; above them stand the island's content, the figures and the open world.
+the motion library, the camera system, the interface system and the terrain generator; above
+them stand the figures and the open world; above those the game's content and its NPCs' minds. The
+packages are under the MIT licence and the game is not ([LICENSE](LICENSE)), so no package imports
+from `game/`.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
-  specific to this island. It owns the environment (the sky, the day cycle, the weather and the
+  specific to one world. It owns the environment (the sky, the day cycle, the weather and the
   wind, the sea, the shared lighting that every material receives, the generic materials, and what
   every plant kind shares). It owns the frame (a frame graph of passes, from the scene's passes to
   the display), the look's parameter tables, the settings schema, the quality tiers and every use of
@@ -82,13 +85,12 @@ minds; above them stand the island's content, the figures and the open world.
   models' keys stay on a server's side (`brain/Server.ts`, `server.ts`): a page's client
   (`brain/Remote.ts`) posts each question there, so no key reaches the page. It is plain TypeScript
   without three.js, and nothing in the repository gives it a world yet.
-- **The island's content** (`game/content/`) is what an island is made of, as numbers for the render
-  pipeline's makers: the plants (`flora/`), the ground (`ground/`), the sea floor (`reef/`), the
-  buildings of many ages (`building/`), the creatures (`creature/`) and the values of its look
-  (`look/`).
+- **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
+  pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
+  buildings of many ages (`buildings/`) and the creatures (`creatures/`).
 - **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
   camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
-- **The app layer** (`app/`) is the one place that assembles the packages into pages (rule 12), a folder
+- **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage, installs the settings and picks the look. Its
   pages on the render pipeline build through the pipeline's assembly: the test scenes (`demos/scenes/`)
   on neutral data and the neutral look, the motion preview (`demos/motions/`) and the camera page
@@ -138,7 +140,7 @@ The folders, with what each holds. For the files in a folder, run
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app layer: each page's entry module, and the layers' quality merged with the graphics menu's records. |
+| `demos/` | The app layer: each page's entry module, and the layers' quality merged with the graphics menu's records. |
 | `demos/open/` | The open world's page, `world.html`. |
 | `demos/scenes/` | The test scenes, `scenes.html`. |
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
@@ -181,7 +183,6 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
-| `game/content/look/` | The island's values for the look's tables. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
 | `game/npc/mind/` | Who is asked what and when, what is said and heard, what is remembered. |
@@ -190,7 +191,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `game/tools/`, `game/tools/npc/` | The tools and checks for each package. |
+| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

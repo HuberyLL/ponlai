@@ -15,17 +15,10 @@ SPDX-License-Identifier = "MIT"
 # The game's content: what grows, stands and lives in the world, the NPCs' minds, and their tools. No
 # package of the technology imports from here (tools/repo/verify-licences.mjs).
 [[annotations]]
-path = [ "game/content/**", "game/npc/**", "game/tools/**", "game/tools/npc/**" ]
+path = "game/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Hubery"
 SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0"
-
-# The look's values: the pipeline's checks and pages start from them.
-[[annotations]]
-path = "game/content/look/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Hubery"
-SPDX-License-Identifier = "MIT"
 
 # The interface's fonts come from npm; their licence texts travel with the build.
 [[annotations]]

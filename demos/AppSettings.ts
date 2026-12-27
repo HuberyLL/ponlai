@@ -7,7 +7,6 @@ import { mergeSettings, RENDER_SETTINGS, settingsFor, type SettingsQuery, type S
 
 export const APP_SETTINGS = {
 	// the test scenes (scenes.html)
-	renderLook: { type: 'choice', default: 'neutral', values: [ 'neutral', 'ponlai' ], debug: true, about: 'the look the test scenes are drawn with: `neutral` (the render pipeline\'s) or `ponlai` (the island\'s)' },
 	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire', 'detail', 'wood', 'cove', 'glade', 'sky', 'people', 'ui' ], about: 'the test scene `scenes.html` shows' },
 	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town`' },
 	who: { type: 'list', default: 'seven of all ages', about: 'who stands in the test scene `people`, by the names of their files' },

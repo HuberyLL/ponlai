@@ -87,7 +87,7 @@ Split draws) and changing the order in which materials are first built (Build or
 - The test scenes: on the start commit's server, run
   `node tools/render/scenes.mjs <url> <out> --verify --write-ref`. Without `--scenes`, it takes
   the scenes whose captures are pixel-identical between runs, which excludes `sea`. The references
-  go to `artifacts/scenes/reference/<look>/` (git-ignored), or to `--ref <dir>`, which keeps one
+  go to `artifacts/scenes/reference/neutral/` (git-ignored), or to `--ref <dir>`, which keeps one
   comparison's references apart from that default folder.
 
 ## Compare

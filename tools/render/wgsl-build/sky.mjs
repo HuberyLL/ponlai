@@ -13,7 +13,7 @@ import { createExposure } from '../../../packages/render/look/ExposureLook.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createKeyLift } from '../../../packages/render/look/AmbientLook.ts';
 import { createSkyTables } from '../../../packages/render/look/SkyLook.ts';
-import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 import { VolumetricHaze } from '../../../packages/render/weather/VolumetricHaze.ts';
 import { sceneMRT } from '../../../packages/render/post/Motion.ts';
 import { buildView } from '../../../packages/render/sky/CloudView.ts';
@@ -32,8 +32,8 @@ export default function ( { renderer } ) {
 	let sky;
 	try {
 
-		// the exposure and the sky's tables from the island's look, as the page's sky stage makes them
-		sky = new Sky( renderer, { exposure: createExposure( ISLAND_LOOK ), dayWindows: createDayWindows( ISLAND_LOOK.day ), keyLift: createKeyLift( ISLAND_LOOK.ambient.keyLift ), look: createSkyTables( ISLAND_LOOK.sky ) } );
+		// the exposure and the sky's tables from the neutral look, as the page's sky stage makes them
+		sky = new Sky( renderer, { exposure: createExposure( NEUTRAL_LOOK ), dayWindows: createDayWindows( NEUTRAL_LOOK.day ), keyLift: createKeyLift( NEUTRAL_LOOK.ambient.keyLift ), look: createSkyTables( NEUTRAL_LOOK.sky ) } );
 
 	} finally {
 

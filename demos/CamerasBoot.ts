@@ -1,9 +1,8 @@
-// The camera page's entry: installs the settings, then loads the page with the island's look.
+// The camera page's entry: installs the settings, then loads the page with the render pipeline's neutral look.
 //
 // The page loads by a dynamic import, so every module that reads a setting as it loads does so
 // after the install.
-import { installSettings, parseSettings, settingProblems } from '../packages/render/setup.ts';
-import { ISLAND_LOOK } from '../game/content/data.ts';
+import { installSettings, parseSettings, settingProblems, NEUTRAL_LOOK } from '../packages/render/setup.ts';
 import { GRAPHICS, tierOf } from './Graphics.ts';
 import { PAGE_SETTINGS } from './AppSettings.ts';
 
@@ -17,4 +16,4 @@ for ( const key of GRAPHICS.unknownOverrides( query.prefixed( 'tier.' ) ) ) thro
 installSettings( query, tierOf( query ) );
 
 const { startCameraPage } = await import( './cameras/CameraPage.ts' );
-await startCameraPage( ISLAND_LOOK );
+await startCameraPage( NEUTRAL_LOOK );

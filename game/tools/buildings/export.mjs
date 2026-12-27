@@ -20,7 +20,7 @@ import { basename, dirname, join } from 'node:path';
 import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
-const { TABLES } = await import( `${ root }island/building/index.ts` );
+const { TABLES } = await import( `${ root }../game/content/buildings/index.ts` );
 const { Build, Stock } = await import( `${ root }render/building/Build.ts` );
 const { paintPart } = await import( `${ root }render/building/Paint.ts` );
 const { growGrain } = await import( `${ root }render/ground/Grain.ts` );
@@ -199,7 +199,7 @@ class Store extends Stock {
 }
 
 /** The file a sample is laid in, and every other of this folder that one takes something from, near or far. */
-const tables = join( root, 'island/building' ), every = readdirSync( tables, { recursive: true } ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( tables, f ) );
+const tables = join( root, '../game/content/buildings' ), every = readdirSync( tables, { recursive: true } ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( tables, f ) );
 function filesOf( name ) {
 
 	const lays = every.find( ( f ) => read( f ).includes( `\n\t${ name }: ( build` ) ) ?? every.find( ( f ) => read( f ).includes( `\nfunction ${ name }( build` ) );

@@ -270,8 +270,8 @@ try {
 	const { installSettings, parseSettings } = await load( 'Settings.ts' );
 	installSettings( parseSettings( '' ) );
 	const { createShared, installShared } = await load( 'shared.ts' );
-	const { ISLAND_LOOK } = await server.ssrLoadModule( '/game/content/look/IslandLook.ts' );
-	const shared = createShared( ISLAND_LOOK );
+	const { NEUTRAL_LOOK } = await server.ssrLoadModule( '/packages/render/look/NeutralLook.ts' );
+	const shared = createShared( NEUTRAL_LOOK );
 	installShared( shared );
 	const THREE = await server.ssrLoadModule( 'three/webgpu' );
 
@@ -308,14 +308,14 @@ try {
 	check( 'the stage that places the kinds closes the registry', placing !== null && placing[ 0 ].includes( 'vegetation.close(' ) );
 
 	const { createLocalLights, DEFAULT_SOURCE } = await load( 'lighting/LocalLights.ts' );
-	const lights = createLocalLights( ISLAND_LOOK );
+	const lights = createLocalLights( NEUTRAL_LOOK );
 	const lamps = [ { position: new THREE.Vector3( 1, 6, 2 ) } ];
 	const e2 = thrown( () => lights.add( { name: 'verify light', ...DECLARED, sources: () => lamps } ) );
 	check( 'a kind of local light registers', e2 === null && lights.sources.length === 1, e2?.stack ?? `${ lights.sources.length } sources` );
 	const lamp = lights.sources[ 0 ];
 	check( 'a source given by its position is the default light', lamp?.range === DEFAULT_SOURCE.range && lamp.intensity?.x === DEFAULT_SOURCE.intensity && lamp.position === lamps[ 0 ].position );
 	check( 'a kind of light without its declarations is refused', thrown( () => lights.add( { name: 'undeclared light', sources: () => [] } ) ) !== null && lights.kinds.length === 1 );
-	check( 'a second light table on the page is refused', thrown( () => createLocalLights( ISLAND_LOOK ) ) !== null );
+	check( 'a second light table on the page is refused', thrown( () => createLocalLights( NEUTRAL_LOOK ) ) !== null );
 
 	const { declareExtraPasses, SCENE_PASSES } = await load( 'post/ExtraPass.ts' );
 	const declaredPasses = [];

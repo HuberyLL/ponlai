@@ -46,7 +46,7 @@ function changed( numbers, name, changes, asked ) {
 /** What is asked for, the same in every thread: its numbers, and the shape it lies on. */
 async function wanted( { kind, seed, on, water, least, changes } ) {
 
-	const { GROUND, LOOSE_GROUND } = await load( 'island/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites } = await load( 'render/ground/Land.ts' ), { landOf } = await import( './lands.mjs' );
+	const { GROUND, LOOSE_GROUND } = await load( '../game/content/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites } = await load( 'render/ground/Land.ts' ), { landOf } = await import( './lands.mjs' );
 	const own = ( k ) => { if ( ! GROUND[ k ] ) throw new Error( `no ground '${ k }' (${ [ 'floor', ...Object.keys( GROUND ) ].join( ', ' ) })` ); return changed( GROUND[ k ], k, changes, k === kind ); };
 	const [ place, which ] = on?.split( '/' ) ?? [], land = on && landOf( place );
 	if ( kind === 'floor' ) {

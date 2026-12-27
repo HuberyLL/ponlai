@@ -8,24 +8,22 @@
 //
 // Usage:
 //   node tools/render/scenes.mjs <baseUrl> <outDir> [--scenes ball,sea] [--times a,b] [--views a,b]
-//       [--look neutral|ponlai] [--verify] [--rebuild n] [--write-ref | --check] [--ref <dir>]
+//       [--verify] [--rebuild n] [--write-ref | --check] [--ref <dir>]
 //       [--q "extra&query"] [--size 1920x1080@1] [--timeout 240000]
 //   node tools/render/scenes.mjs http://127.0.0.1:5190/ artifacts/scenes/run --check
 //
 // Options:
 //   baseUrl       the server (the dev server or a production preview)
-//   outDir        the output folder; the look's folder is made in it
+//   outDir        the output folder; a folder `neutral`, the look's name, is made in it
 //   --scenes a,b  the scenes to capture (default ball,empty,plants,instances)
 //   --times a,b   only these of each scene's times (default every one)
 //   --views a,b   only these of each scene's views (default every one)
-//   --look l      neutral (the render pipeline's neutral look, the default) or ponlai (the island's
-//                 look)
 //   --verify      takes every capture three ways, which must agree to the pixel
 //   --rebuild n   on each scene's page, disposes the scene and starts it again n times, then takes
 //                 every capture again, which must equal the first to the pixel
 //   --check       compares every capture with the reference image of its name
 //   --write-ref   writes the run's captures as the reference (with --verify, only when it passed)
-//   --ref dir     the reference folder (default artifacts/scenes/reference/<look>/, git-ignored)
+//   --ref dir     the reference folder (default artifacts/scenes/reference/neutral/, git-ignored)
 //   --q query     extra URL options for every page
 //   --size WxH@s  the viewport in CSS pixels and its pixel ratio (default 1920x1080@1)
 //   --timeout ms  each wait's limit (default 240000)
@@ -67,7 +65,7 @@
 // key light's direction, colour and elevation, the sky's irradiance); this tool adds `code`, the
 // mean of the capture's pixels over the box as fractions of 255 (the display values).
 //
-// Output, under <outDir>/<look>/:
+// Output, under <outDir>/neutral/:
 //   <scene>/<time>.<view>.png, .json     the capture, and its readiness record, diagnostics and readings
 //   readings.json                        every reading of the run: scene, time, view, light, readings
 //   readings.tsv                         the same as a table: luminance (opaque, hdr) and code per reading
@@ -96,7 +94,7 @@ import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const argv = process.argv.slice( 2 );
 const flags = new Set( [ 'verify', 'write-ref', 'check' ] );
-const known = [ ...flags, 'scenes', 'times', 'views', 'look', 'ref', 'q', 'size', 'timeout', 'rebuild' ];
+const known = [ ...flags, 'scenes', 'times', 'views', 'ref', 'q', 'size', 'timeout', 'rebuild' ];
 const options = {}, positional = [];
 for ( let i = 0; i < argv.length; i ++ ) {
 
@@ -116,8 +114,8 @@ const unknown = Object.keys( options ).filter( ( k ) => ! known.includes( k ) );
 if ( unknown.length ) usage( `unknown option --${ unknown[ 0 ] }` );
 if ( positional.length !== 2 ) usage( 'a base URL and an output folder are needed' );
 if ( options[ 'write-ref' ] && options.check ) usage( '--write-ref and --check exclude each other' );
-const look = options.look ?? 'neutral';
-if ( look !== 'neutral' && look !== 'ponlai' ) usage( `bad --look ${ look } (neutral, ponlai)` );
+// (the look every scene is drawn with, in the names of the folders and the records)
+const look = 'neutral';
 const size = ( options.size ?? PROJECT.size ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) usage( `bad --size ${ options.size }` );
 const [ , W, H, scale = '1' ] = size.map( ( s, i ) => i ? Number( s ) : s );
@@ -134,7 +132,6 @@ const DEFAULT_SCENES = [ 'ball', 'empty', 'plants', 'instances' ];
 const sceneNames = wanted.scenes ?? DEFAULT_SCENES;
 
 let common = `debug&paused&t=12&quality=${ DEFAULT_QUALITY }`;
-if ( look === 'ponlai' ) common += '&renderLook=ponlai';
 if ( options.q ) common += `&${ options.q }`;
 const queryOf = ( scene, time ) => {
 

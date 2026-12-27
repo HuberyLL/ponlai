@@ -3,7 +3,7 @@
 const packages = new URL( '../../../packages/', import.meta.url ).pathname;
 const { mulberry32, noise3, smoothstep } = await import( `${ packages }render/util/noise.ts` );
 const { whaleForm } = await import( `${ packages }render/reef/Whale.ts` );
-const { bones, onBones, openSand, whale } = await import( `${ packages }island/reef/Whale.ts` );
+const { bones, onBones, openSand, whale } = await import( `${ packages }../game/content/reef/Whale.ts` );
 
 /** A body of round masses grown into one another; each: its middle, its half axes, how far it is turned about the upright. */
 function masses( list, blend = 0.09 ) {

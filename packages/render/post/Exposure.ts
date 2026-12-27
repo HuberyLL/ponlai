@@ -17,7 +17,7 @@ type V4 = THREE.Node<'vec4'>;
 // - m_C: log2 of the white card's metering illuminance (Metering.ts `buildMeter`): the sky's upper
 //   hemisphere and the key by the cosine level ground takes it by, with no shadow and no cloud's
 //   shadow at a point. A cloud's shadow passing over the island darkens it on screen.
-// - The look chooses the meter (look/Look.ts `ExposureLook.meter`): the island's look meters the
+// - The look chooses the meter (look/Look.ts `ExposureLook.meter`): a set that asks for `incident` meters the
 //   white card, the neutral look of the test scenes the frame (the frame meter: m_M, m_H and the
 //   highlight key κ_H below are its terms), where a key of 0 puts the frame's typical light at 1.
 //   `post.exposure.incident` switches the meter on debug pages; a look's keys are set for its own

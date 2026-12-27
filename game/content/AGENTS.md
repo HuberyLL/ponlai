@@ -1,9 +1,8 @@
 # The content's rules
 
-`game/content/` is what stands, lies, grows and lives in a scene, each thing told in numbers: the
-plants (`flora/`), the grounds and rock faces (`ground/`), the sea floor (`reef/`), the parts and houses
-of many ages (`building/`), the animals (`creature/`), and Ponlai's values for the look's tables
-(`look/`). These rules apply to this folder alone; the root `AGENTS.md` holds the rules every change
+`game/content/` is what stands, lies, grows and lives in a world, each thing told in numbers: the
+plants (`plants/`), the grounds and rock faces (`ground/`), the sea floor (`reef/`), the parts and houses
+of many ages (`buildings/`) and the animals (`creatures/`). These rules apply to this folder alone; the root `AGENTS.md` holds the rules every change
 follows.
 
 - A thing here is data. How a plant, a ground, a coral, a house or an animal is made from its numbers

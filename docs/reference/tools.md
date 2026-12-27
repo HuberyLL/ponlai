@@ -39,8 +39,8 @@ Contents:
 - [Render: the render pipeline's tools
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
 - [Camera: the camera system's tools (`tools/camera/`)](#camera-the-camera-systems-tools-toolscamera)
-- [Island: the island's tools (`game/tools/`)](#island-the-islands-tools-toolsisland)
-- [NPC: the minds' check (`game/tools/npc/`)](#npc-the-minds-check-toolsnpc)
+- [Content: the game's content's tools (`game/tools/`)](#content-the-games-contents-tools-gametools)
+- [NPC: the minds' check (`game/tools/npc/`)](#npc-the-minds-check-gametoolsnpc)
 - [Motion: the library people move by
   (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
 - [Terrain: the terrain generator's tools
@@ -122,6 +122,7 @@ Trace, Game Performance and Animation Hitches templates show when frames reached
 what the GPU ran: `tools/render/profile-frame.mjs --instruments metal` records one of a scene with
 the GPU's encoders named by our passes ([Frame profiler](profile-frame.md#instruments)). Extend our
 tools only for what these profilers do not give: automation, A/B statistics and our own pass names.
+| Build the moon's and the Milky Way's textures and the star list | `tools/render/build-moon-textures.py`, `tools/render/build-milky-way.py`, `tools/render/build-star-catalog.mjs` |
 
 ## Camera: the camera system's tools (`tools/camera/`)
 
@@ -129,7 +130,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | --- | --- |
 | Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, stays out of walls with its subject in sight, cuts a scene without a jar, and finds its way over any land when it films one | `tools/camera/verify-camera.mjs` |
 
-## Island: the island's tools (`game/tools/`)
+## Content: the game's content's tools (`game/tools/`)
 
 | Question | Tool |
 | --- | --- |
@@ -140,7 +141,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How a scanned animal, a gorilla, a frog, a crab, gets its bones, and keeps its own skin where a card mixes nothing into it | `game/tools/creatures/whole.mjs` |
 | How a body is put together from any animals of the library by their bones, a head of one on the trunk of another or two of them half and half; beasts on four legs alone are mixed on their one skin | `game/tools/creatures/spliced.mjs`; `game/tools/creatures/mixed.mjs` |
 | A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `game/tools/creatures/export.mjs`, `game/tools/creatures/move.mjs` |
-| Build the moon's and the Milky Way's textures and the star list | `tools/render/build-moon-textures.py`, `tools/render/build-milky-way.py`, `tools/render/build-star-catalog.mjs` |
 | How a rock face or a loose ground of `game/content/ground/` comes out on a shape or a whole land: grown there and written as raw arrays, to be looked at in Blender | `game/tools/ground/export.mjs` |
 | Grow corals, sponges, anemones and shells one at a time and write them as raw arrays for Blender, a variant of their numbers too (`--variants`), and how much light each small patch gives off by night (`--gives`) | `game/tools/reef/export.mjs` |
 | Grow a stretch of sea floor, with everything that stands on it, and write it as raw arrays for Blender; the places it knows are `game/tools/reef/places.mjs` | `game/tools/reef/scene.mjs` |
@@ -180,7 +180,7 @@ The generator, which the open world's ground comes from: `packages/terrain/kerne
 | Question | Tool |
 | --- | --- |
 | Run every check a commit passes (`npm run check`) | `tools/check.mjs` |
-| Which file does something: every source file under `packages/`, `app/` and `tools/` with its header's first line | `tools/repo/code-map.mjs` |
+| Which file does something: every source file under `packages/`, `game/`, `demos/` and `tools/` with its header's first line | `tools/repo/code-map.mjs` |
 | Which assets a commit runs with, whether `public/` matches them, and how to publish a change | `tools/repo/assets.mjs` |
 | Which assets this machine holds, where each comes from, whether it may be published, and what can be cleared | `tools/repo/library.mjs` |
 | No asset and no binary file in git | `tools/verify-no-binaries.mjs` |

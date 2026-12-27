@@ -382,11 +382,10 @@ brackets.
   The twilight's shares are weights on the sun's light. The names and what each one forces are in
   `packages/render/sky/DayCycle.ts` DUSK_FORCES.
 
-`renderLook=neutral` (debug pages only) loads a page with the render pipeline's neutral look
+The pages of the test scenes, the motion library and the cameras are drawn with the render pipeline's neutral look
 (`packages/render/look/NeutralLook.ts`): gains of 1, no colour grade, no vignette, no
 bloom, a clear atmosphere, one exposure keyframe all day, and no night-specific adjustment. The
-tunables then start from the neutral values. It is not an image to judge the look by. The pages draw
-with it by default, and take the island's look with `renderLook=ponlai` (see The test scenes).
+tunables then start from the neutral values. It is not an image to judge the look by.
 
 ## The test scenes
 
@@ -446,8 +445,6 @@ with it by default, and take the island's look with `renderLook=ponlai` (see The
     another picture, `place=atlas/ink//shade` (or `both`) draws the map's land another way. Mouse, keys
     and a pad work. The pictures are not in the repository; without them a plain sky lies there. A tool
     films it through `window.__UI__.film( n )` (`demos/ui/UiPage.ts`).
-- `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
-  render pipeline's neutral one, to compare a scene with the island's own values.
 - On a debug page it mounts `window.__PONLAI__`
   (the render pipeline's parts, `establishScene( query )`, `loop`, `radiance`, `tune`) and
   `window.__THREE_GAME_DIAGNOSTICS__` with its `settled`. `__PONLAI__.scenePage` holds the scene's
@@ -700,7 +697,6 @@ the two equal).
 | `vegPrepass` | `0`, `coverage` | on | render | the vegetation's depth prepass: off, or with coverage kept |
 | `ambientProbes` | `off`, `sky`, `bounce`, `irradiance` | off | render | shows the ambient light's probes (debug pages only) |
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |
-| `renderLook` | `neutral`, `ponlai` | neutral | app | the look the test scenes are drawn with: `neutral` (the render pipeline's) or `ponlai` (the island's) (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `cove`, `glade`, `sky`, `people`, `ui` | none | app | the test scene `scenes.html` shows |
 | `place` | text | none | app | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `who` | a comma list | seven of all ages | app | who stands in the test scene `people`, by the names of their files |

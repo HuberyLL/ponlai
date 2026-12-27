@@ -3,7 +3,7 @@
 // The way of planting itself ( render/building/plan/Planted.ts ) knows none of them. A plant is taken for what it looks
 // like and for how its like behaves in the real world: a small fig is the tree of a balcony and the one that splits old
 // temples; box is clipped; grass and moss come where nobody sweeps. The sizes are those of the grown plants
-// ( island/flora/ ), measured. Each lives in some climates and not in others, and every place has one: what is good for a
+// ( game/content/plants/ ), measured. Each lives in some climates and not in others, and every place has one: what is good for a
 // hotel at the equator is no weed of an abbey.
 import type { PlantCharacter } from '../../../../packages/render/building.ts';
 

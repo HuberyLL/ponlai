@@ -36,7 +36,7 @@ type V3 = THREE.Node<'vec3'>;
 // points with a natural spread of brightness, kept below white except the brightest few; only those
 // near the horizon scintillate. The night is art-directed:
 // the sky's colours are drawn as authored, and any night-vision shift is the post chain's
-// (Purkinje.ts, at the look's strength: on at night in the island's look, off in the render
+// (Purkinje.ts, at the look's strength: off in the render
 // pipeline's neutral look), over the whole frame.
 
 // The drawn disk's angular radius: five times the true moon's (Radiometry.ts MOON_GLINT_RADIUS,

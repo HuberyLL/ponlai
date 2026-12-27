@@ -35,7 +35,6 @@ For the agent skills, install Ponlai's Claude Code plugin (see
 | `src/main.ts` | Applies the page settings, then loads the scene (the render pipeline reads the settings when its modules load) |
 | `src/scene.ts` | The scene: a rock, the ground and the water, passed to `startScene` |
 | `src/render/` | The render pipeline |
-| `src/looks/ponlai/` | Ponlai's look: the lighting, fog and post-processing settings Ponlai's own scenes use |
 | `public/` | Cloud noise textures, the star catalogue, the Milky Way and the moon (see Assets in [Credits](https://github.com/HuberyLL/ponlai/blob/main/CREDITS.md)) |
 | `tools/kit/` | The tools (see [their README](https://github.com/HuberyLL/ponlai/blob/main/tools/kit/README.md)) |
 | `tools/project.mjs` | The tools' settings for this project |
@@ -46,19 +45,14 @@ inputs, and the optional `after...` hooks add your own objects. For a scene with
 own, the neutral inputs (`neutralFields`, `neutralSeaLattice`,
 `neutralLattice`) describe a flat sea floor or flat ground. The camera (`render.camera`) has a
 vertical field of view of 27 degrees; position it in `afterSky`. The hooks and options are
-documented in `packages/render/assemble/StartScene.ts`, and the test scenes in `app/scenes/` are
+documented in `packages/render/assemble/StartScene.ts`, and the test scenes in `demos/scenes/` are
 fuller examples. To load the assets from another URL, pass `assetBase` to `startScene`.
 
-## Choose a look
+## Make a look
 
-`LOOK` at the top of `src/scene.ts` picks one of two starting looks:
-
-- `PONLAI_LOOK` (recommended, the default): Ponlai's own exposure, fog, ambient light, bloom and
-  colour grading for each weather and time of day.
-- `NEUTRAL_LOOK`: all gains at 1, with no fog, bloom or colour grading. A clean slate for your own
-  look, with the skill for fitting it to your reference images.
-
-In both, the sky, the sun and the sea are physically based; the look only sets the values around
+`LOOK` at the top of `src/scene.ts` is the look the scene starts from, `NEUTRAL_LOOK`: all gains at 1, with
+no fog, bloom or colour grading. Make a set of your own from it, with the skill for fitting a look to your
+reference images. The sky, the sun and the sea are physically based; the look only sets the values around
 them.
 
 ## Capture and compare

@@ -20,7 +20,7 @@ import { vegetationMaterial } from '../../../packages/render/vegetation/Material
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
-import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 
 export default async function ( { renderer } ) {
 
@@ -35,7 +35,7 @@ export default async function ( { renderer } ) {
 		const { AmbientRelight, AmbientSky } = await import( '../../../packages/render/lighting/AmbientRelight.ts' );
 		const sky = new AmbientSky( renderer );
 		sample.installEnvironmentHarmonics( new AmbientRelight( {
-			renderer, volume, shared, sky, weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
+			renderer, volume, shared, sky, weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( NEUTRAL_LOOK.day ), grade: createAmbientTables( NEUTRAL_LOOK.ambient ),
 		} ) );
 
 	}

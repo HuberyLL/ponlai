@@ -12,11 +12,11 @@ import { writeColony } from './write.mjs';
 import { PLACES, WATER } from './places.mjs';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
-const { reef } = await import( `${ root }island/reef/Reef.ts` );
-const { BED_SURFACES, ROCK_SURFACES } = await import( `${ root }island/reef/Rock.ts` );
+const { reef } = await import( `${ root }../game/content/reef/Reef.ts` );
+const { BED_SURFACES, ROCK_SURFACES } = await import( `${ root }../game/content/reef/Rock.ts` );
 const { growReef } = await import( `${ root }render/reef/Reef.ts` );
 const { growSparks } = await import( `${ root }render/reef/Sparks.ts` );
-const { SPARK_SURFACES, sparks } = await import( `${ root }island/reef/Glow.ts` );
+const { SPARK_SURFACES, sparks } = await import( `${ root }../game/content/reef/Glow.ts` );
 
 const [ out, want, , gives = 0 ] = process.argv.slice( 2 ), [ name, seed = '1' ] = want.split( ':' ), place = PLACES[ name ];
 if ( ! place ) throw new Error( `no place '${ name }' (${ Object.keys( PLACES ).join( ', ' ) })` );

@@ -1,9 +1,9 @@
-// The motion preview's entry: installs the settings, then loads the motion preview with the island's look.
+// The motion preview's entry: installs the settings, then loads the motion preview with the render pipeline's
+// neutral look.
 //
 // The preview loads by a dynamic import, so every module that reads a setting as it loads does so
 // after the install.
-import { installSettings, parseSettings, settingProblems } from '../packages/render/setup.ts';
-import { ISLAND_LOOK } from '../game/content/data.ts';
+import { installSettings, parseSettings, settingProblems, NEUTRAL_LOOK } from '../packages/render/setup.ts';
 import { GRAPHICS, tierOf } from './Graphics.ts';
 import { PAGE_SETTINGS } from './AppSettings.ts';
 
@@ -13,4 +13,4 @@ for ( const key of GRAPHICS.unknownOverrides( query.prefixed( 'tier.' ) ) ) thro
 installSettings( query, tierOf( query ) );
 
 const { startMotionPage } = await import( './motions/MotionPage.ts' );
-await startMotionPage( ISLAND_LOOK );
+await startMotionPage( NEUTRAL_LOOK );

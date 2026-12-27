@@ -2,7 +2,7 @@
 //
 // A scene declares its views, times and readings, so a tool captures and reads it without knowing
 // the scene (tools/render/scenes.mjs). Rules:
-// - A scene imports the render pipeline through its entry points only, never the island
+// - A scene imports the render pipeline through its entry points only, never the game's content
 //   (tools/repo/verify-layers.mjs).
 // - Its surfaces are lit as every other surface is (`surface`;
 //   docs/bindings/writing-tsl-and-passes.md, Materials).

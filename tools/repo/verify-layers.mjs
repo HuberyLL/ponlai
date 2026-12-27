@@ -15,7 +15,7 @@
 // layer defines an interface and the higher one fills it.
 //
 // Each package offers entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
-// only, by side. One that no other package imports (terrain, npc) offers none:
+// only, by side. One that no other package imports (terrain, content, npc) offers none:
 // - main: for the app.
 // - headless: for the code that loads without three.js, in a worker and in node. A package
 //   that is headless throughout (motion) offers this one alone.

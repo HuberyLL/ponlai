@@ -19,7 +19,7 @@ import { sceneMRT } from '../../../packages/render/post/Motion.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
-import { ISLAND_LOOK } from '../../../game/content/look/IslandLook.ts';
+import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
 
 const BYTES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, float32: Float32Array };
 const MASKS = [ 'big0', 'mid0', 'big1', 'mid1', 'red', 'blush', 'pale', 'lids', 'rim', 'oil', 'pore', 'sun', 'palm', 'blot', 'flush', 'freck', 'aged', 'moles', 'deep', 'lid', 'head', 'above', 'below', 'lips', 'thin' ];
@@ -84,7 +84,7 @@ export default function ( { renderer } ) {
 	installAmbientVolume( volume );
 	installEnvironmentHarmonics( new AmbientRelight( {
 		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1,
-		dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
+		dayWindows: createDayWindows( NEUTRAL_LOOK.day ), grade: createAmbientTables( NEUTRAL_LOOK.ambient ),
 	} ) );
 	const scene = new THREE.Scene(), light = new THREE.DirectionalLight( 0xffffff, 1 ), camera = new THREE.PerspectiveCamera();
 	light.position.set( 1, 2, 1 );

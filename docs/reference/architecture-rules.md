@@ -44,7 +44,7 @@ the world refuses with a reason what it cannot do now.
 
 **Why:** one check keeps the rest short and the refusals uniform.
 
-**Enforced by:** [verify-npc.mjs](../../game/game/tools/npc/verify-npc.mjs) and review.
+**Enforced by:** [verify-npc.mjs](../../game/tools/npc/verify-npc.mjs) and review.
 
 **Came from:** rules that each defended against bad data did it differently and missed cases: a
 count that was not a number fell back to 1, and a key named `__proto__` broke a copy.
@@ -132,7 +132,7 @@ one.
 
 **Why:** the minds serve any game's world, and a game's content grows without a change to them.
 
-**Enforced by:** [verify-npc.mjs](../../game/game/tools/npc/verify-npc.mjs), which plays on kinds registered as
+**Enforced by:** [verify-npc.mjs](../../game/tools/npc/verify-npc.mjs), which plays on kinds registered as
 an example ([sample.ts](../../game/npc/sample.ts)).
 
 **Came from:** with content written into the core, each new resource touched the tick, what a
@@ -140,16 +140,16 @@ character perceived, the rules of its bag and the interface.
 
 ## Rule 10: Three layers, one direction
 
-The code has three layers. The lowest holds the render pipeline
+The code has four layers. The lowest holds the render pipeline
 ([packages/render/](../../packages/render/)), the motion library
 ([packages/motion/](../../packages/motion/)), the camera system
 ([packages/camera/](../../packages/camera/)), the interface system
-([packages/ui/](../../packages/ui/)), the terrain generator
-([packages/terrain/](../../packages/terrain/)) and the NPCs' minds
-([game/npc/](../../game/npc/)). Above it stand the island's content
-([game/content/](../../game/content/)), the figures
+([packages/ui/](../../packages/ui/)) and the terrain generator
+([packages/terrain/](../../packages/terrain/)). Above it stand the figures
 ([packages/figure/](../../packages/figure/)) and the open world
-([packages/world/](../../packages/world/)); on top the app layer ([app/](../../demos/)). A file's folder
+([packages/world/](../../packages/world/)); above those the game's content
+([game/content/](../../game/content/)) and its NPCs' minds ([game/npc/](../../game/npc/)); on top the
+app layer ([demos/](../../demos/)). A file's folder
 is its layer. A layer imports only from its own layer and the layers below it, and the packages of one
 layer do not import each other. Where a lower layer
 needs something an upper one has (the ground's albedo for the bounced light, the land's extent for the
@@ -387,8 +387,7 @@ and hour), are the look: typed tables, one per system
 does not own. The render pipeline carries a neutral set
 ([NeutralLook.ts](../../packages/render/look/NeutralLook.ts): every gain one, every offset zero, no
 grade, one exposure keyframe for the whole day), and its own modules hold only physical constants
-and the constants of their methods. The island's values are the island's data
-([game/content/look/](../../game/content/look/)). Every system takes its tables as an argument
+and the constants of their methods. Every system takes its tables as an argument
 where it is created, from the set the app passes to its stages; no module holds a look. Where each
 table is created, and the values that do not pass through the look yet:
 [Look.ts](../../packages/render/look/Look.ts), its header.

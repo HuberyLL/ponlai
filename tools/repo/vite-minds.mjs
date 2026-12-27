@@ -9,8 +9,8 @@
 // passes it the headers that say so. Once the questions have cost PONLAI_MINDS_BUDGET US dollars
 // since the server's start, a page is refused.
 import { HEADER, mindsServer } from '../../game/npc/server.ts';
-import { costOf, hasPrice } from '../../game/game/tools/npc/model-prices.mjs';
-import { readKeys } from '../../game/game/tools/npc/model-keys.mjs';
+import { costOf, hasPrice } from '../../game/tools/npc/model-prices.mjs';
+import { readKeys } from '../../game/tools/npc/model-keys.mjs';
 
 export const MINDS = '/__minds/';
 /** bytes: the largest of some 120,000 recorded questions read about 38 KB (a waking on the fourth
