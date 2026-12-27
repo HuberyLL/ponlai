@@ -94,7 +94,7 @@ export interface TemporalSettings {
 	// sequence. Per tier (a runtime setting, since the phase count follows the render's ratio to the
 	// output): the shortest multiple of the paused page's phase count after which a rest of twice its
 	// length differs from it by more than one level in under 0.1 % of the pixels on three close views
-	// (meadow-24, low-36, flowers-close). High, 18 phases (4K output rendered at 1440p): 126 (7
+	// (meadow-24, low-36). High, 18 phases (4K output rendered at 1440p): 126 (7
 	// phases; 108 left 0.16 % on the meadow, 126 0.075 %). Ultra, 8 phases (native): 128 (96 left
 	// 0.73 % on low-36, 112 0.17 %, 128 0.031 %; the odd multiples of 8, 56, 104 and 120, left 2.5 to
 	// 9.5 % there). FSR blends each frame into a running history rather than averaging the sequence,

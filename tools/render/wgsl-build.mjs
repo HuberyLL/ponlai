@@ -30,21 +30,13 @@
 //   ambient-materials  the lit materials that read the ambient volume, with it or, under
 //                      `--q "flags=ambientVolume:0"`, without (packages/render/lighting/AmbientSample.ts)
 //   gtao               the ambient occlusion's depth, slices and blur (packages/render/post/GTAO.ts)
-//   meadow             the displacement field's sprites and the blades that read it, from an empty plan
-//                      (packages/render/vegetation/Displacement.ts, packages/island/world/Grass.ts)
-//   plants             the bamboo's culms and leaves and the yunpeng's whole and fading draws
-//                      (packages/island/things/bamboo/Materials.ts, packages/island/world/Yunpeng.ts)
-//   falling-leaves     the falling leaves' step and prewarm kernels and draw (packages/island/world/FallingLeaves.ts)
 //   local-lights       the clusters kernel and the lit materials that bind the most with their lookup
-//                      (the terrain's cliff and seabed, the islanders' figure; packages/render/lighting/LocalLights.ts)
+//                      (the islanders' figure; packages/render/lighting/LocalLights.ts)
 //   haze               the volumetric haze's light kernel and the dome's haze (packages/render/weather/VolumetricHaze.ts)
 //   night              the moon on the dome, the flare and its visibility, the composite's rods' colour
 //                      (packages/render/sky/NightSky.ts, packages/render/post/Flare.ts, packages/render/post/Purkinje.ts)
 //   people             a person's four draws: skin, eyes, hair and what they wear, on the ambient volume
 //                      (packages/render/people/)
-//   terrain            the island's ground, the stones and the sea floor (packages/island/materials/TerrainMaterial.ts)
-//   floor-life         each kind of the sea floor's fixed life (the seagrasses, the corals, the rocks, ...)
-//                      as one instanced draw (packages/island/life/FloorLife.ts, FloorMaterial.ts)
 //   wave-maps          the caustics' splats at their four focal planes, each drawn as its grid's two
 //                      halves of triangles, and its mip chains' kernels (packages/render/ocean/WaveMaps.ts)
 //   ocean-fft          the ocean FFT's kernels of a frame, its fields' mip chains included, and its spectrum

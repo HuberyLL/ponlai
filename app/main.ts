@@ -9,10 +9,10 @@
 //   entry point loads its whole package, and no module does anything at load that depends on the
 //   order the modules load in.
 import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
-import { TEST_MODE, highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
+import { TEST_MODE, highlight, startScene, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, Villagers, loadVillager, placePeople, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourcePointing } from '../packages/island/index.ts';
+import { Villagers, loadVillager, placePeople, PROPORTIONS, createIslandCamera, createIslandShadows, type IslandParts, readPlanting, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, resourcePointing } from '../packages/island/index.ts';
 import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 import { version } from '../package.json';
 import { worldJob, landOptions, world, savedIsland } from './WorldBoot.ts';
@@ -32,9 +32,6 @@ const page = {} as PageParts;
 // (filled as the assembly builds the parts: every slot below runs once they exist)
 let render = {} as RenderParts;
 
-const ground = { soil: params.get( 'soil' ) !== '0' };
-page.ground = ground;
-setSoilStrength( ground.soil );
 // The entry chose the tier with the settings (PageSettings.ts), since the anti-aliasing mode and
 // other load-time settings are read as the modules load, before this code runs.
 page.qualityChoice = QUALITY_CHOICE;
@@ -47,9 +44,6 @@ island.characters = null;
 page.game = null;
 page.front = null;
 page.titleTurn = false;
-// Made once the world exists (the test mode leaves them out); their step is a pass the pipeline
-// declares from this list.
-island.fallingLeaves = null as FallingLeaves | null;
 
 // The record of the island the game stands on and its saves keep: a saved game's own, else made
 // from the world as generated, its walkable ground the chunks' walk tiles.
@@ -65,21 +59,12 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		createIslandCamera( render, island );
 
 	},
-	afterSky() {
-
-		createTrample( render, island );
-		createCameraViews( render, island, page );
-
-	},
+	afterSky: () => createCameraViews( render, island, page ),
 	afterLight: () => createIslandShadows( render ),
-	async afterEnvironment() {
-
-		island.textures = await bakeIslandGround( render );
-
-	},
+	afterEnvironment: readPlanting,
 	// The figures reach two metres above the ground; the rain's ceiling keeps a margin over them and
 	// the plants on the land's highest top, so no drop falls through their tops.
-	passes: () => ( { rainCeiling: ISLAND_PEAK + 4, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] as ExtraPass[] } ),
+	passes: () => ( { rainCeiling: ISLAND_PEAK + 4, extraPasses: [] } ),
 	async ground() {
 
 		island.worldCache = await awaitWorld( render, island, { worldJob } );
@@ -91,7 +76,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 	ambient() {
 
 		createWorldViews( render, island );
-		return { ambientData: island.data.ambient, world: { group: island.world.group, subsets: island.world.subsets, placed: island.floorLife.casters } };
+		return { ambientData: island.data.ambient, world: { group: island.world.group, subsets: island.world.subsets } };
 
 	},
 	async afterAmbient() {
@@ -165,25 +150,6 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 	async afterShared() {
 
 		if ( page.game ) await startFront( render, island, page );
-		// (each builds its draws as it is called, in this order; their pipelines are awaited together,
-		// so the browser compiles them side by side)
-		const compiles: Promise<void>[] = [];
-		// The falling leaves, which the warm-up ran before they existed, and their kernels are precompiled
-		// as latents of the opaque pass, so the view that first finds them builds no pipeline.
-		if ( island.fallingLeaves ) compiles.push( render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] ) );
-		// the same for the seabirds and their splashes; their draws and the crabs' go into the
-		// shadow map of what moves too
-		if ( island.birds ) {
-
-			compiles.push( render.latents.latent( 'opaque', [ island.birds.mesh ] ), createBirdSplash( render, island ) );
-
-		}
-		if ( island.crabs ) compiles.push( render.latents.latent( 'opaque', [ island.crabs.group, island.crabs.sea ] ) );
-		// (the lobsters cast into the swimmers' shadow map, which compiled its casters before them)
-		if ( island.crabs?.lobsters ) compiles.push( page.shared.swimmerShadows.prepare( render.renderer, render.waveMaps ) );
-		if ( island.birds || island.crabs ) compiles.push( render.movingShadows!.compileCasters( render.renderer ) );
-		await Promise.all( compiles );
-
 	},
 	...islandLoop( () => render, page ),
 	jump: () => islandJump( render, island, page ),

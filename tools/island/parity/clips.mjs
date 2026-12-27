@@ -129,7 +129,7 @@ export function clipNames( group = 'all' ) {
 // The anti-aliasing gates' entries per quality tier (tools/kit/parity/baseline.mjs): on ultra, the
 // reference, every view at rest, the views of the default group also as whole frames (for the
 // overall fidelity gate), and the gates' clips; on the lower tiers the views below at rest.
-const TIER_VIEWS = [ 'meadow-close', 'meadow-24', 'flowers-close', 'island-fair-noon', 'horizon-fair-noon', 'night-moon' ];
+const TIER_VIEWS = [ 'meadow-close', 'meadow-24', 'island-fair-noon', 'horizon-fair-noon', 'night-moon' ];
 const GATE_CLIPS = [
 	[ 'pan-slow', null ], [ 'pan-slow', 'island-fair-noon' ], [ 'pan-fast', null ], [ 'flick', null ], [ 'zoom', null ],
 	[ 'islander-walk', null ], [ 'islander-orbit', null ], [ 'wind-still', null ], [ 'sea-still', null ], [ 'sea-pan', null ],
@@ -149,7 +149,7 @@ export const BASELINE_PLAN = {
 
 // The carry-over's spot checks (tools/kit/parity/carry.mjs), captured under aa=off; of `gtViews`,
 // the first one stored is taken.
-export const CARRY_SPOT = { clips: [ 'pan-slow', 'islander-walk' ], gtViews: [ 'island-fair-noon', 'meadow-close', 'meadow-24', 'flowers-close', 'rim-sea' ] };
+export const CARRY_SPOT = { clips: [ 'pan-slow', 'islander-walk' ], gtViews: [ 'island-fair-noon', 'meadow-close', 'meadow-24' ] };
 
 // The ground truth's frames: every frame of a clip of up to GT_DENSE_MAX, else every 4th, plus the
 // clip's `gtDense` runs [ first, last ] where a gate reads single frames or consecutive pairs. Only

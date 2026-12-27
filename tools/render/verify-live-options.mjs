@@ -83,8 +83,8 @@ const NOON = { q: 'weather=fair&preset=noon', eval: '' };
 const CLOSE = { q: 'weather=fair&preset=noon', eval: 'const b = isl(); const d = { x: Math.cos( 0.7 ), z: Math.sin( 0.7 ) }; const p = [ b.cx + d.x * b.rx * 0.45, b.top + 1.6, b.cz + d.z * b.rz * 0.45 ]; free( p, [ p[ 0 ] + d.x * 10, p[ 1 ] - 2.2, p[ 2 ] + d.z * 10 ], 55 );' };
 const VIEWS = {
 	filtering: CLOSE, materials: CLOSE, shadowMap: CLOSE, meadowShadows: CLOSE, contactShadows: CLOSE, shadowFilter: CLOSE, ao: CLOSE, particles: CLOSE,
-	vegetation: { q: 'like=meadow-24', eval: '' }, detail: { q: 'like=meadow-24', eval: '' },
-	seaFloor: { q: 'like=water-skim-cliffs', eval: '' }, water: { q: 'like=water-skim-cliffs', eval: '' },
+	detail: { q: 'like=meadow-24', eval: '' },
+	water: { q: 'like=water-skim-cliffs', eval: '' },
 	reflections: { q: 'like=island-from-sea', eval: '' },
 };
 

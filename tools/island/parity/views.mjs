@@ -21,10 +21,10 @@
 //
 // Groups: `parity` (the default: the profiler's non-parked scenes, paused, and more) and `taa`
 // (close views for the temporal anti-aliasing work: thin and moving detail); `all` and `normal` are
-// both. `bed` holds the plant bed's views and `hamlet` the test hamlet's, in no other group.
+// both.
 // `special` holds the parked weathers' views, which no other group lists, so `all,special` is every
-// view but the bed's and the hamlet's. Every tool that takes --views takes names and groups mixed
-// (`normal,flowers-close`).
+// view. Every tool that takes --views takes names and groups mixed
+// (`normal,meadow-24`).
 //
 // Crop anchors: each view names the subjects worth a 1:1 look (`crops`). When the page reads
 // `window.__PONLAI_CROPS__` each anchor's world point is projected into a 384 px box of the
@@ -152,26 +152,18 @@ const lips = () => { const g = heightGrid(); return cells( ( x, y, z, i, k ) => 
 	if ( ! o ) return null; const p = V( x, y, z ); return facing( p, o ) || p.y > s.camera.position.y ? { p, o } : null; } ); };
 const coast = ( y0 ) => cells( ( x, y, z, i, k ) => { if ( y < y0 + 0.3 ) return null; const o = outward( i, k, - 0.5, 2 );
 	if ( ! o ) return null; const p = V( x + o[ 0 ] * CELL, y0, z + o[ 1 ] * CELL ); return facing( p, o ) ? { p, o } : null; } );
-const flowerBeds = () => { const bins = new Map();
-	for ( const [ x, y, z ] of s.grass.userData.flowerHeads() ) {
-			const key = Math.floor( x / 2 ) + ',' + Math.floor( z / 2 ); const b = bins.get( key ) ?? { n: 0, x: 0, y: 0, z: 0 };
-			b.n ++; b.x += x; b.y += y; b.z += z; bins.set( key, b ); }
-	return [ ...bins.values() ].map( ( b ) => ( { n: b.n, p: V( b.x / b.n, b.y / b.n + 0.25, b.z / b.n ) } ) ); };
 const bone = ( name ) => { const b = s.characters.walker.group.getObjectByName( name ); return b ? b.getWorldPosition( V( 0, 0, 0 ) ) : null; };
 const keyDir = () => s.sky.sunDir.y > 0.02 ? s.sky.sunDir : s.sky.moonDir;
 const horizonPoint = ( dx, dz ) => { const c = s.camera.position; return V( c.x + dx * 5000, 0, c.z + dz * 5000 ); };
 const sky = ( dir ) => dir.y > 0.03 && skyBehind( s.camera.position.clone().addScaledVector( dir, 0.5 ) );
 // Each anchor gives a world point or null. Visibility is judged against the height grid above;
-// anchors with a choice of points (the meadow, the lip, the coast, the flowers) take the nearest
+// anchors with a choice of points (the meadow, the lip, the coast) take the nearest
 // visible one whose box fits the frame and keeps clear of the boxes placed before it.
 const ANCHORS = {
 	// meadow ground about 5, 40 and 70 m from the camera (the lawn's blade bands)
 	'meadow-near': () => meadowAt( 5, 2.5, 20 ),
 	'meadow-band-40m': () => meadowAt( 40, 34, 46 ),
 	'meadow-band-70m': () => meadowAt( 70, 62, 80 ),
-	// the nearest 2 m cell of the meadow with a few flowering plants in it (the meadow has none now,
-	// Grass.ts flowerHeads: the anchor is missing and its crop skipped)
-	'flowers': () => pick( flowerBeds().filter( ( b ) => b.n >= 4 && dist( b.p ) < 90 ).map( ( b ) => ( { p: b.p, score: dist( b.p ) - b.n * 0.05 } ) ), clearView ),
 	// the nearest stretch of the lip (with the meadow draped over it) facing the camera
 	'rim-lip': () => pick( lips().map( ( c ) => ( { p: c.p, score: dist( c.p ) } ) ).filter( ( c ) => c.score > 4 ) ),
 	// the cliff's foot at the waterline, facing the camera
@@ -259,7 +251,7 @@ const ISLANDER = 'while ( ! islanderCentre() ) await new Promise( ( r ) => setTi
 // view.
 export const VIEWS = {
 	// the profiler's scenes (tools/render/profile-frame/options.mjs SCENES), paused
-	'island-fair-noon': { q: 'weather=fair&preset=noon', crops: [ 'meadow-band-70m', 'flowers', 'rim-lip', 'cliff-edge-sea', 'islander-head' ] },
+	'island-fair-noon': { q: 'weather=fair&preset=noon', crops: [ 'meadow-band-70m', 'rim-lip', 'cliff-edge-sea', 'islander-head' ] },
 	// orbit to the island's far side from the sun: the view looks into the low sun
 	'island-clear-golden': { q: 'weather=clear&preset=golden-hour', eval: 'orbitAround( - s.sky.sunDir.x, - s.sky.sunDir.z );', crops: [ 'rim-lip', 'cliff-edge-sea' ] },
 	'horizon-fair-noon': { q: 'weather=fair&preset=noon', eval: `s.setCameraView( 'horizon' );`, crops: [ 'cliff-edge-sea', 'rim-lip', 'horizon-line' ] },
@@ -313,89 +305,26 @@ export const VIEWS = {
 		free( [ c.x, c.y, c.z ], [ c.x + m.x / l * Math.cos( e ) * 5000, c.y + Math.sin( e ) * 5000, c.z + m.z / l * Math.cos( e ) * 5000 ], 55 );`, crops: [ 'moon-limb', 'stars', 'sea-glints', 'horizon-line' ] },
 
 	// the orbit at 24 m, 60 degrees from the zenith
-	'meadow-24': { group: 'taa', q: 'weather=fair&preset=noon&dist=24&polar=60&az=300', crops: [ 'islander-head', 'flowers', 'meadow-near', 'rim-lip' ] },
+	'meadow-24': { group: 'taa', q: 'weather=fair&preset=noon&dist=24&polar=60&az=300', crops: [ 'islander-head', 'meadow-near', 'rim-lip' ] },
 	// the orbit low over the sea at 36 m: the lip against the sky
 	'low-36': { group: 'taa', q: 'weather=fair&preset=noon&dist=36&polar=80&az=330', crops: [ 'rim-lip', 'cliff-edge-sea', 'meadow-band-40m', 'horizon-line' ] },
 	// the islander a few metres away (skinned motion, ears, hands)
 	'islander-close': { group: 'taa', q: 'weather=fair&preset=noon', eval: `${ ISLANDER }
 		s.controls.minDistance = 2; s.controls.target.copy( c ); s.camera.position.set( c.x + 3.2, c.y + 2.4, c.z + 3.6 ); s.camera.lookAt( c ); ( s.controls.settle ?? s.controls.update ).call( s.controls );`,
 	crops: [ 'islander-head', 'islander-hands', 'meadow-near' ] },
-	// 1.2 m over the densest flowers, looking 35 degrees down and away from the island's centre;
-	// the meadow has no flowering plants now (Grass.ts flowerHeads is empty), so it looks at the
-	// island's centre
-	'flowers-close': { group: 'taa', q: 'weather=fair&preset=noon', eval: `const b = isl(), bins = new Map();
-		for ( const [ x, y, z ] of s.grass.userData.flowerHeads() ) {
-				const key = Math.floor( x / 3 ) + ',' + Math.floor( z / 3 ); const e = bins.get( key ) ?? { n: 0, x: 0, y: 0, z: 0, key };
-				e.n ++; e.x += x; e.y += y; e.z += z; bins.set( key, e ); }
-		// (a page without them, as a jump from one: the island's centre)
-		const best = [ ...bins.values() ].sort( ( a, c ) => c.n - a.n || ( a.key < c.key ? - 1 : 1 ) )[ 0 ] ?? { n: 1, x: b.cx, y: b.top, z: b.cz };
-		const f = [ best.x / best.n, best.y / best.n, best.z / best.n ];
-		let dx = f[ 0 ] - b.cx, dz = f[ 2 ] - b.cz; const len = Math.hypot( dx, dz ) || 1; dx /= len; dz /= len;
-		const back = 1.2 / Math.tan( 35 * Math.PI / 180 );
-		free( [ f[ 0 ] - dx * back, f[ 1 ] + 1.2, f[ 2 ] - dz * back ], f, 55 );`, crops: [ 'flowers', 'meadow-near' ] },
-	// 25 m out over the sea and 4 m up, facing the densest stretch of the meadow's tufts at the
-	// cliff's edge
-	'rim-sea': { group: 'taa', q: 'weather=fair&preset=noon', eval: `const b = isl(); const n = 72, bins = Array.from( { length: n }, () => ( { n: 0, x: 0, y: 0, z: 0 } ) );
-		for ( const [ x, y, z, w ] of s.grass.userData.edgeRoots() ) {
-			const k = Math.floor( ( Math.atan2( z - b.cz, x - b.cx ) / ( 2 * Math.PI ) + 0.5 ) * n ) % n; const e = bins[ k ]; e.n += w; e.x += x * w; e.y += y * w; e.z += z * w; }
-		const e = bins.reduce( ( a, c ) => c.n > a.n ? c : a ); const p = [ e.x / e.n, e.y / e.n, e.z / e.n ];
-		let dx = p[ 0 ] - b.cx, dz = p[ 2 ] - b.cz; const len = Math.hypot( dx, dz ) || 1; dx /= len; dz /= len;
-		free( [ p[ 0 ] + dx * 25, 4, p[ 2 ] + dz * 25 ], p, 35 );`, crops: [ 'rim-lip', 'cliff-edge-sea' ] },
 	// golden hour from the sea, 3 m up, the island between the camera and the low sun (turned 20
 	// degrees off it so the disk stays clear of the island): backlit cliff edges and the sun's glare
 	'cliff-sea-golden': { group: 'taa', q: 'weather=clear&preset=golden-hour', eval: `const b = isl(); const r = Math.max( b.rx, b.rz );
 		const a = Math.atan2( - s.sky.sunDir.z, - s.sky.sunDir.x ) + 0.35;
 		free( [ b.cx + Math.cos( a ) * ( r + 30 ), 3, b.cz + Math.sin( a ) * ( r + 30 ) ], [ b.cx, 2.5, b.cz ], 45 );`, crops: [ 'cliff-edge-sea', 'cliff-edge-sky', 'sea-glints', 'horizon-line' ] },
 
-	// the plant bed: from the coast's side along its bearing, 30 degrees down, 6 m up (about the
-	// trees' middle), and the whole island from the same bearing
-	'bed-near': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 35 ), crops: [] },
-	'bed-mid': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 70 ), crops: [] },
-	'bed-far': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 210 ), crops: [] },
-	'bed-island': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( null ), crops: [] },
-
-	// the test hamlet: the first at the game's management distance; then from the yard at eye
-	// height into the hall's open door, and into the west alley under the eaves
-	'hamlet-mgmt': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletView( 60, 45 ), crops: [] },
-	'hamlet-near': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletView( 22, 35 ), crops: [] },
-	'hamlet-door': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletAt( [ 0.6, 3.5, 1.6 ], [ 0, - 6, 1.2 ], 55 ), crops: [] },
-	'hamlet-alley': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletAt( [ - 3.2, 3.5, 1.7 ], [ - 4.65, - 6, 1.4 ], 55 ), crops: [] },
 };
 
-// `distance` m off its centre toward the coast, `down` degrees down.
-function hamletView( distance, down ) {
-
-	return `const H = s.hamlet; if ( ! H ) throw new Error( 'a hamlet view needs the hamlet option' );
-		const e = ${ down } * Math.PI / 180, l = [ H.centre.x, H.centre.y + 2, H.centre.z ], d = ${ distance };
-		free( [ l[ 0 ] + H.toward.x * d * Math.cos( e ), l[ 1 ] + d * Math.sin( e ), l[ 2 ] + H.toward.z * d * Math.cos( e ) ], l, 27 );`;
-
-}
-
-// `eye` and `look` are each ( u across, v toward the coast, height over the
-// centre's ground ), at `fov` degrees.
-function hamletAt( eye, look, fov ) {
-
-	return `const H = s.hamlet; if ( ! H ) throw new Error( 'a hamlet view needs the hamlet option' );
-		const p = ( [ u, v, h ] ) => [ H.centre.x + H.across.x * u + H.toward.x * v, H.centre.y + h, H.centre.z + H.across.z * u + H.toward.z * v ];
-		free( p( ${ JSON.stringify( eye ) } ), p( ${ JSON.stringify( look ) } ), ${ fov } );`;
-
-}
-
-// `distance` m off the bed's centre, or the whole island (null).
-function bedView( distance ) {
-
-	return `const B = s.plantBed; if ( ! B ) throw new Error( 'a bed view needs the plantBed option' );
-		const b = isl(), e = 30 * Math.PI / 180, l = ${ distance === null ? '[ b.cx, b.top, b.cz ]' : '[ B.centre.x, B.centre.y + 6, B.centre.z ]' };
-		const d = ${ distance === null ? '1.15 * Math.max( b.rx, b.rz ) / Math.sin( 13.5 * Math.PI / 180 )' : distance };
-		free( [ l[ 0 ] + B.toward.x * d * Math.cos( e ), l[ 1 ] + d * Math.sin( e ), l[ 2 ] + B.toward.z * d * Math.cos( e ) ], l, 27 );`;
-
-}
-
 // what an ad-hoc view's eval may call and still only place the camera (tools/kit/parity/camera-eval.mjs):
-// PRE's helpers, and the methods of the sea's ground (packages/island/life/SeaHabitat.ts)
-export const CAMERA_EVAL = { places: [ 'free', 'isl', 'orbitAround', 'islanderCentre' ], reads: [ 'bed', 'coast', 'floor', 'offStones', 'reefInside', 'reefTop' ] };
+// PRE's helpers
+export const CAMERA_EVAL = { places: [ 'free', 'isl', 'orbitAround', 'islanderCentre' ], reads: [] };
 
-export const VIEW_GROUPS = [ 'parity', 'taa', 'bed', 'hamlet', 'all', 'normal', 'special' ];
+export const VIEW_GROUPS = [ 'parity', 'taa', 'all', 'normal', 'special' ];
 
 export function viewNames( group = 'parity' ) {
 
@@ -404,7 +333,7 @@ export function viewNames( group = 'parity' ) {
 
 		if ( group === 'special' ) return VIEWS[ v ].special === true;
 		const own = VIEWS[ v ].group ?? 'parity';
-		return VIEWS[ v ].special !== true && ( group === 'all' || group === 'normal' ? own !== 'bed' && own !== 'hamlet' : own === group );
+		return VIEWS[ v ].special !== true && ( group === 'all' || group === 'normal' || own === group );
 
 	} );
 

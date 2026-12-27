@@ -423,7 +423,7 @@ attributes when the geometry's attributes and the instance buffers fit in 8 vert
 shader then does not depend on the capacity. Otherwise, up to 1024 instances, it keeps the matrices
 in a uniform array whose length is exactly the capacity, the shader states that length, and each
 mesh builds its own shader (`nodes/accessors/Instance.js`). A fixed capacity keeps one shader on
-either path (`vegetation/Instances.ts`).
+either path.
 
 Check: none; judgement.
 

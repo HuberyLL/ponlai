@@ -177,14 +177,12 @@ const OFF_GRAPH_DRAWS = new Set( [
 	'packages/render/lighting/RefractedSun.ts',
 	'packages/render/lighting/SolarShadow.ts',
 	'packages/render/lighting/SwimmerShadows.ts',
-	'packages/render/materials/ProceduralTextures.ts',
 	'packages/render/ocean/ShoreWaves.ts',
 	'packages/render/ocean/WaveMaps.ts',
 	'packages/render/sky/Atmosphere.ts',
 	'packages/render/sky/SkyBake.ts',
 	'packages/render/sky/Sky.ts',
 	'packages/render/sky/Streaks.ts',
-	'packages/render/vegetation/TreeSurfaces.ts',
 	'packages/render/weather/RainCollision.ts',
 ] );
 const PASS_ON_GRAPH = 'New frame work is a pass on the frame graph: add it with `addPass`, declare its target with a size class and every texture it binds as a read (a pass that draws for itself is a `callback` pass, as lighting/SwimmerShadows.ts `swimmerShadowsPass`). Read the header of packages/render/post/Pipeline.ts and docs/reference/three-behaviour.md, Frame work on the graph.';
@@ -267,7 +265,7 @@ const chunkNormals = selectorRule(
 const noDynamicDraw = selectorRule(
 	'no DynamicDrawUsage',
 	[ 'MemberExpression[computed=false][property.name="DynamicDrawUsage"]', 'ImportSpecifier[imported.name="DynamicDrawUsage"]' ],
-	'With DynamicDrawUsage three r187 re-uploads the whole buffer on every draw. Leave the attribute at its static usage and, after writing it, bump its version with update ranges (`addUpdateRange`, `needsUpdate = true`), so only what changed is uploaded, once. Read packages/render/weather/LightningStrike.ts (the comment on its static usage) and packages/render/vegetation/Instances.ts.',
+	'With DynamicDrawUsage three r187 re-uploads the whole buffer on every draw. Leave the attribute at its static usage and, after writing it, bump its version with update ranges (`addUpdateRange`, `needsUpdate = true`), so only what changed is uploaded, once. Read packages/render/weather/LightningStrike.ts (the comment on its static usage).',
 );
 
 // ---- timestamp-owner

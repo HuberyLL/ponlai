@@ -10,15 +10,15 @@ import { type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
 import { settings as params } from './AppSettings.ts';
 import GUI from 'lil-gui';
 import { qualityLines } from './QualityDetect.ts';
-import { soilUniforms, setSoilStrength, groundGains, PROPORTION_NAMES, type ProportionName, type IslandParts } from '../packages/island/index.ts';
+import { PROPORTION_NAMES, type ProportionName, type IslandParts } from '../packages/island/index.ts';
 import type { Sex } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
 
 export function createGui( render: RenderParts, island: IslandParts, page: PageParts ) {
 
-	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, ambient, ambientView } = render;
+	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, ambient, ambientView } = render;
 	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
-	const { ground, qualityChoice, cameraSettings, reviewView, setCameraMode, setCameraView, resize } = page;
+	const { qualityChoice, cameraSettings, reviewView, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
 	// A tier change rebuilds materials and the frame graph, so it reloads the page, into where this
 	// load opened: the detector's reload comes before the page shows, and a world entered from the
@@ -105,13 +105,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 
 	}
 	const groundF = gui.addFolder( 'Ground' );
-	groundF.add( ground, 'soil' ).name( 'soil layer' ).onChange( ( enabled: boolean ) => {
-
-		setSoilStrength( enabled );
-		invalidateSunShadow();
-
-	} );
-	groundF.add( soilUniforms.depth, 'value', 0.5, 1.75, 0.05 ).name( 'soil depth' ).onChange( invalidateSunShadow );
 	groundF.add( chunkView, 'borders' ).name( 'chunk borders' ).onChange( showChunkBorders );
 	groundF.add( ambientView, 'mode', [ 'off', 'sky', 'bounce', 'irradiance' ] ).name( 'ambient probes' ).onChange( ( mode: AmbientView ) => ambient.show( mode, scene ) );
 	const sunF = gui.addFolder( 'Sun' );
@@ -252,8 +245,6 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 	}
 	postF.add( S, 'lut', 0, 1, 0.01 ).name( 'grade table blend' );
 	// gains over the materials' own colours, tuned with the exposure
-	postF.add( groundGains.lawnGain, 'value', 0.5, 3, 0.01 ).name( 'meadow albedo (x)' );
-	postF.add( groundGains.rockGain, 'value', 0.5, 3, 0.01 ).name( 'cliff albedo (x)' );
 	postF.add( shared.leafGain, 'value', 0.5, 3, 0.01 ).name( 'tree leaves albedo (x)' );
 	{
 

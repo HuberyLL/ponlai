@@ -126,7 +126,6 @@ const quick = [
 		'items', 'item-pictures', 'i18n', 'ink', 'player-settings', 'palette', 'opening' ),
 	...byFiles( 'motion', 'moves', 'holds' ),
 	...checks( 'island', 'world-seed' ),
-	...byFiles( 'island', 'appendages' ),
 	...checks( 'render', 'graphics-options' ),
 	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params', 'detail' ),
 	...byFiles( 'camera', 'camera' ),
@@ -137,11 +136,10 @@ const quick = [
 // list, then those of a release
 const world = ( name, always, few, whole = [] ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...always, ...( list === 'release' ? whole : few ), ...forced ) ];
 const worlds = [
-	world( 'sea-life', [ '--schools', '--birds', '--crabs' ], [ '--sizes', 'small,medium', '--seeds', '1' ], [ '--sizes', 'small,medium,large' ] ),
 	world( 'world-chunks', [], [], [ '--lands', '1:small,1:medium,1:large' ] ),
 	world( 'world-minimums', [], [], [ '--seeds', '1..40' ] ),
 	world( 'chunk-derived', [], [], [ '--size', 'medium' ] ),
-	...[ 'plants-off', 'built-probes' ].map( ( name ) => world( name, [], [] ) ),
+	world( 'plants-off', [], [] ),
 ];
 const slow = [
 	...[ 'gathering', 'felling' ].map( ( name ) => [ `verify-${ name } --world 2:small`, node( `game/verify-${ name }.mjs`, '--world', '2:small' ) ] ),

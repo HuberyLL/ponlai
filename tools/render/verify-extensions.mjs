@@ -17,7 +17,7 @@
 //   an object literal with both `cost` and `testMode`. Every string literal in its `cost` is 'none'
 //   or a top-level field of a layer's quality table (each constant typed `QualityTable<...>`; a
 //   dotted path by its first name), since the type is a plain string. In a file that reads a
-//   quality field off a tier reader (`qualityProfile( ... ).x`, `islandQuality().x`, `.quality.x`,
+//   quality field off a tier reader (`qualityProfile( ... ).x`, `.quality.x`,
 //   `runtimeQuality.x`, a name bound to a reader's call) or has a parameter typed
 //   `Pick<...Profile, ...>` (a runtime part's function), no definition's `cost` is the bare 'none':
 //   a definition whose file reads a setting names it (a condition naming it counts).
@@ -78,7 +78,7 @@ const GENERIC = [ 'leaves', 'crowns', 'needles', 'falling', 'default', 'plant', 
 const SOURCES = [ 'packages', 'app' ];
 // A field read off one of these, or off a name bound to its call, is a read of a quality setting
 // (the header's declared costs).
-const READER_CALLS = new Set( [ 'qualityProfile', 'islandQuality' ] );
+const READER_CALLS = new Set( [ 'qualityProfile' ] );
 const READER_NAMES = new Set( [ 'quality', 'runtimeQuality' ] );
 
 for ( const a of process.argv.slice( 2 ) ) {
@@ -208,7 +208,7 @@ for ( const file of SOURCES.flatMap( sourceFiles ) ) {
 
 const SETTINGS = new Set( tables.flatMap( ( t ) => [ ...t.fields ] ) );
 const tableNames = tables.map( ( t ) => `${ t.file } ${ t.name }` ).join( ', ' );
-check( `the layers' quality tables are found (${ tableNames })`, tables.length >= 2 && SETTINGS.size > 0, `${ tables.length } tables, ${ SETTINGS.size } settings` );
+check( `the layers' quality tables are found (${ tableNames })`, tables.length >= 1 && SETTINGS.size > 0, `${ tables.length } tables, ${ SETTINGS.size } settings` );
 check( `the registered definitions are found (${ definitions.length })`, definitions.length > 0 );
 const at = ( d ) => `${ d.file }:${ d.line } ${ d.label }`;
 const unknown = definitions.flatMap( ( d ) => d.literals.filter( ( s ) => s !== 'none' && ! SETTINGS.has( s.split( '.' )[ 0 ] ) ).map( ( s ) => `${ at( d ) } declares cost '${ s }', which no layer's quality table holds: write the field of a quality table (${ tableNames }) that governs its cost, or 'none'` ) );

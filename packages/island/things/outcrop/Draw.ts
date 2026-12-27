@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { ResourcePart } from '../../world/ResourceView.ts';
 import { meshGeometry } from '../../world/World.ts';
-import { outcropMaterial, type OutcropScene } from './Materials.ts';
+import { plainGround } from '../../world/PlainGround.ts';
 import type { OutcropMeshes } from './Mesh.ts';
 import { outcropId, stonesGone, type Outcrop } from './Place.ts';
 
@@ -20,13 +20,13 @@ export interface OutcropView extends ResourcePart {
 	part( id: string ): { geometry: THREE.BufferGeometry; box: THREE.Box3 } | null;
 }
 
-function build( outcrops: readonly Outcrop[], { mesh: m, ranges }: OutcropMeshes, scene: OutcropScene ): OutcropView {
+export function buildOutcrops( outcrops: readonly Outcrop[], { mesh: m, ranges }: OutcropMeshes ): OutcropView {
 
 	// (the index buffer is a copy, which `show` writes: the record keeps every stone's)
 	const all = m.indices, geo = meshGeometry( { ...m, indices: all.slice() } ), index = geo.index!;
 	geo.computeBoundingBox();
 	geo.computeBoundingSphere();
-	const mesh = new THREE.Mesh( geo, outcropMaterial( scene ) );
+	const mesh = new THREE.Mesh( geo, plainGround( 'plain outcrops', { rock: true } ) );
 	mesh.name = 'outcrops';
 	mesh.castShadow = true;
 	mesh.receiveShadow = true;
@@ -81,7 +81,3 @@ function build( outcrops: readonly Outcrop[], { mesh: m, ranges }: OutcropMeshes
 	};
 
 }
-
-/** The view is built once; the material is made anew on an open page once Materials.ts is edited
- * (IslandStages.ts `rebuildThing`). */
-export const outcropDrawn = { build, material: outcropMaterial };

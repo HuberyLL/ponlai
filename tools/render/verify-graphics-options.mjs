@@ -1,8 +1,8 @@
 // Checks the graphics menu's options against the layers' quality tables, with no browser and no GPU.
 //
 // It loads the app's merged model (app/Graphics.ts: the render pipeline's part of the quality,
-// packages/render/GraphicsOptions.ts `RENDER_GRAPHICS`, and the island's,
-// packages/island/IslandQuality.ts). Run it after a change to the options or the tiers' rows; it is
+// packages/render/GraphicsOptions.ts `RENDER_GRAPHICS`, the one layer today) and, for what needs two,
+// a small layer of its own beside it. Run it after a change to the options or the tiers' rows; it is
 // part of `npm run check`. It checks:
 // - The layers: no two declare the same field, option or runtime part, and merging two that do
 //   throws; every runtime setting belongs to one part or one read of one layer.
@@ -197,12 +197,15 @@ const refused = ( run ) => {
 	}
 
 };
-assert.equal( qualityProfile( 'high', [ [ 'tier.grassDensity', '0.6' ] ] ).ao, true );
-assert.equal( GRAPHICS.profile( 'high', [ [ 'tier.grassDensity', '0.6' ] ] ).grassDensity, 0.6 );
+// a second layer, as a scene with settings of its own would declare it
+const EXTRA = { name: 'extra', table: Object.fromEntries( QUALITY_TIERS.map( ( tier ) => [ tier, { extraDensity: 1, extraReach: 2 } ] ) ), options: [], parts: { density: [ 'extraDensity' ], reach: [ 'extraReach' ] }, read: {} };
+const BOTH = createGraphics( [ RENDER_GRAPHICS, EXTRA ] );
+assert.equal( qualityProfile( 'high', [ [ 'tier.extraDensity', '0.6' ] ] ).ao, true );
+assert.equal( BOTH.profile( 'high', [ [ 'tier.extraDensity', '0.6' ] ] ).extraDensity, 0.6 );
 assert.ok( refused( () => qualityProfile( 'high', [ [ 'tier.water.nope', '1' ] ] ) ), 'a wrong path under a field was not refused' );
 assert.ok( refused( () => GRAPHICS.profile( 'high', [ [ 'tier.nope', '1' ] ] ) ), 'an override of no layer was not refused' );
-assert.ok( same( GRAPHICS.unknownOverrides( [ [ 'tier.nope', '1' ], [ 'tier.grassDensity', '1' ], [ 'tier.water.mirrorScale', '1' ] ] ), [ 'tier.nope' ] ) );
-assert.ok( same( createGraphics( [ RENDER_GRAPHICS ] ).unknownOverrides( [ [ 'tier.grassDensity', '1' ] ] ), [ 'tier.grassDensity' ] ) );
+assert.ok( same( BOTH.unknownOverrides( [ [ 'tier.nope', '1' ], [ 'tier.extraDensity', '1' ], [ 'tier.water.mirrorScale', '1' ] ] ), [ 'tier.nope' ] ) );
+assert.ok( same( createGraphics( [ RENDER_GRAPHICS ] ).unknownOverrides( [ [ 'tier.extraDensity', '1' ] ] ), [ 'tier.extraDensity' ] ) );
 
 // Code that writes two of the tiers' names in a row lists them. This file's own pattern spells them
 // otherwise.
@@ -237,7 +240,7 @@ for ( const f of code ) {
 
 {
 
-	const [ renderLayer, islandLayer ] = GRAPHICS.layers;
+	const [ renderLayer, extraLayer ] = BOTH.layers;
 	const calls = [];
 	const parts = new QualityParts();
 	const render = parts.layer( renderLayer, renderLayer.table.high );
@@ -246,11 +249,11 @@ for ( const f of code ) {
 	for ( const part of [ ...declared ].reverse() ) render.add( part, ( q ) => calls.push( [ part, q ] ) );
 	assert.throws( () => render.add( declared[ 0 ], () => {} ), /registered twice/ );
 	assert.throws( () => render.add( 'noSuchPart', () => {} ), /declares no part/ );
-	// the island's layer is not registered, as on the title's page
-	parts.apply( { ...GRAPHICS.table.low } );
+	// the second layer is not registered, as on a page without it
+	parts.apply( { ...BOTH.table.low } );
 	assert.deepEqual( calls.map( ( [ part ] ) => part ), declared, 'the parts apply in their declared order' );
 	assert.equal( render.current.ao, GRAPHICS.table.low.ao );
-	assert.ok( ! ( 'grassDensity' in render.current ), 'a layer takes only its own fields' );
+	assert.ok( ! ( 'extraDensity' in render.current ), 'a layer takes only its own fields' );
 	calls.length = 0;
 	parts.apply( { ao: ! GRAPHICS.table.low.ao } );
 	assert.equal( calls.length, declared.length, 'every part is called on every apply' );
@@ -258,13 +261,13 @@ for ( const f of code ) {
 	assert.equal( render.current.cloudMarch, GRAPHICS.table.low.cloudMarch, 'an apply keeps what was last applied' );
 	parts.applyOver( { ao: false } );
 	assert.equal( render.current.cloudMarch, GRAPHICS.table.high.cloudMarch, 'applyOver starts from the loaded profile' );
-	const island = parts.layer( islandLayer, GRAPHICS.profile( 'high' ) );
-	const missing = Object.keys( islandLayer.parts ).slice( 1 );
-	island.add( Object.keys( islandLayer.parts )[ 0 ], () => {} );
-	assert.throws( () => parts.seal(), new RegExp( `island layer declares the runtime parts? ${ missing.join( ', ' ) }` ) );
-	for ( const part of missing ) island.add( part, () => {} );
+	const extra = parts.layer( extraLayer, BOTH.profile( 'high' ) );
+	const missing = Object.keys( extraLayer.parts ).slice( 1 );
+	extra.add( Object.keys( extraLayer.parts )[ 0 ], () => {} );
+	assert.throws( () => parts.seal(), new RegExp( `extra layer declares the runtime parts? ${ missing.join( ', ' ) }` ) );
+	for ( const part of missing ) extra.add( part, () => {} );
 	parts.seal();
-	assert.throws( () => island.add( missing[ 0 ], () => {} ), /sealed/ );
+	assert.throws( () => extra.add( missing[ 0 ], () => {} ), /sealed/ );
 
 }
 console.log( `verify-graphics-options: ${ GRAPHICS.layers.length } layers, ${ options.length } options over ${ QUALITY_TIERS.length } tiers, records and precedence ok (${ assertions() } assertions)` );

@@ -475,8 +475,8 @@ export const CLIP = {
 // it). Each in order of preference.
 const SAMPLES = [
 	[ 'island-fair-noon', 'horizon-fair-noon', 'low-36', 'island-clear-golden' ],
-	[ 'meadow-close', 'flowers-close', 'meadow-24' ],
-	[ 'water-skim-cliffs', 'rim-sea', 'island-from-sea', 'cliff-sea-golden' ],
+	[ 'meadow-close', 'meadow-24' ],
+	[ 'water-skim-cliffs', 'island-from-sea', 'cliff-sea-golden' ],
 ];
 const SAMPLE_COUNT = 3;
 

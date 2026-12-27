@@ -3,11 +3,9 @@
 // Another package imports the island through this file (or through island/land.ts, for the land and the
 // look's numbers), never one of its modules by its path (tools/repo/verify-layers.mjs). It holds
 // re-exports only; no module it loads awaits or reads a browser global at load
-// (tools/repo/verify-entry-points.mjs). The wind probe (debug/WindProbe.ts), which the app loads on
-// demand, is a lazy entry point (tools/repo/layers.json).
-export { awaitWorld, bakeIslandGround, createBirdSplash, createIslandCamera, createIslandFrame, createIslandShadows, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories, surfCoast } from './IslandStages.ts';
+// (tools/repo/verify-entry-points.mjs).
+export { awaitWorld, createIslandCamera, createIslandFrame, createIslandShadows, createLand, createVegetation, createWorld, createWorldViews, holdOpaque, readPlanting, registerIslandHistories, surfCoast } from './IslandStages.ts';
 export type { IslandFraming, IslandParts } from './IslandStages.ts';
-export type { DrawnThing } from './things/Drawn.ts';
 export { isCameraInputTarget } from './camera/FreeCameraControls.ts';
 export { CAMERA_KEYS, CLICK_SLOP, IslandCameraControls, type CameraAction } from './camera/IslandCameraControls.ts';
 export { ISLAND_NEAREST, farthestDistance, frameIsland, startDistance } from './camera/IslandFraming.ts';
@@ -19,10 +17,6 @@ export { loadMotions } from './characters/Motions.ts';
 export type { Villager } from './characters/Villagers.ts';
 export { bareLook } from './characters/looks.ts';
 export type { LookColours } from './characters/looks.ts';
-export { MEADOW_EXTENT, groundGains, setGroundGain } from './materials/Meadow.ts';
-export { setSoilStrength, soilUniforms } from './materials/Soil.ts';
-export { FallingLeaves, leavesPass } from './world/FallingLeaves.ts';
-export { swardField } from './world/SwardField.ts';
 export { namedWorld, startWorld } from './world/WorldStart.ts';
 export { resourcePointing, type ResourcePointing } from './world/ResourceHighlight.ts';
 export { surfaceHeights } from './world/ChunkMerge.ts';

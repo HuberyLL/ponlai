@@ -1,31 +1,18 @@
 import * as THREE from 'three/webgpu';
-import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
-import type { GroundTextures } from '../materials/GroundTextures.ts';
-import type { ReefMapNodes } from '../materials/GroundLook.ts';
-import { type WaveMaps, type Shared } from '../../render/index.ts';
-import { ISLAND_TOP } from './WorldShapes.ts';
+import { plainGround } from './PlainGround.ts';
 import { GROUND_SIZE } from './SeabedTile.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { CasterColumns, SubmergedSubset } from '../../render/data.ts';
 import type { IslandChunk, MeshData, WorldData } from './types.ts';
-import type { WorldFields } from './WorldFields.ts';
 
 // Turns the merged world (WorldChunks.ts) into meshes (its fields' textures: WorldFields.ts).
 //
-// - The island is a mesh per land chunk, all under the group 'island', sharing the cliff material
+// - The island is a mesh per land chunk, all under the group 'island', sharing one material (PlainGround.ts)
 //   and one attribute set, so the chunks share one pipeline. Each is placed in world coordinates (identity matrices: the derived products below are world
 //   space) and frustum-culled by its box, which the chunk's ground grid carries (the exact box of
 //   the island as meshed, which holds the drawn mesh: the chunk's job simplifies it, its border
 //   locked, IslandSimplify.ts): the main thread walks none of the island's vertices. The meshes
 //   keep the chunks' order ( cj, ci ).
-// - A chunk whose ground the water never reaches (ChunkDerived.ts `wholeDry`: above the sea level
-//   and farther from it than the wave maps put a wave) takes a material that leaves the light under
-//   the water out (TerrainMaterial.ts `dry`). The GPU keeps registers for a shader's costliest path
-//   even where no pixel takes it: the water's made the ground's shader spill on every pixel. A
-//   chunk with any wet ground keeps the full material: splitting it into a dry and a wet draw cost
-//   the main thread more per frame (each draw again in every shadow cascade and the mirror) than
-//   the GPU saved. A dry chunk neither draws into the refracted sun's map nor takes it, as none of
-//   its triangles reaches below the level its subsets are cut at.
 // - The stones and the sea floor stay one mesh each (ChunkMerge.ts), as every small kind does.
 // - What the chunks' jobs derived from the meshes comes back with them, keyed for its consumers:
 //   the island parts' caster columns (SunShadow.setCasters), the triangle subsets of the island
@@ -46,53 +33,47 @@ export interface WorldMeshes {
 	island: THREE.Group;
 	rocks: THREE.Mesh;
 	seabed: THREE.Mesh;
-	// the island's material, which every land chunk's mesh shares
-	cliff: THREE.Material;
 	triangles: number;
 	columns: Map<THREE.Object3D, CasterColumns>;
 	subsets: Map<THREE.Object3D, SubmergedSubset>;
 	grounds: GroundGrid[];
 }
 
-/** The world's meshes; the sea floor reads `reefMap`, the floor round the reefs (GroundLook.ts
- * ReefMapNodes, which life/ReefMap.ts fills). */
-export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, reefMap: ReefMapNodes ): WorldMeshes {
+export function buildWorldMeshes( data: WorldData ): WorldMeshes {
 
 	const group = new THREE.Group();
 	group.name = 'world';
-	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform } );
-	const dryMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, dry: true } );
-	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
+	const ground = plainGround( 'plain land' );
 	const island = new THREE.Group();
 	island.name = 'island';
-	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat, dryMat ) );
+	for ( const part of data.islands ) island.add( islandMesh( part, ground ) );
 	group.add( island );
 
 	// The sea floor's stones lie well under the surface, so they cannot shade anything lit through the
 	// air; submerged receivers take their shadows from the refracted map. Keeping them out of the sun's
 	// map lets it fit the island alone.
-	const rocks = new THREE.Mesh( stonesGeometry( data ), rockMat );
+	const rocks = new THREE.Mesh( stonesGeometry( data ), plainGround( 'plain stones', { rock: true } ) );
 	rocks.name = 'rocks';
 	rocks.receiveShadow = true;
 	group.add( rocks );
 
 	// the sea floor: its near tiles and the far floor, one mesh (their normals come with them:
 	// the floor function's slopes, which agree along every tile's border)
-	const seabed = new THREE.Mesh( seabedGeometry( data ), makeTerrainMaterial( 'seabed', tex, shared, waveMaps, fields.shore, { reefMap } ) );
+	const seabed = new THREE.Mesh( seabedGeometry( data ), ground );
 	seabed.name = 'seabed';
 	seabed.receiveShadow = true;
 	group.add( seabed );
 
-	const world: WorldMeshes = { group, island, rocks, seabed, cliff: cliffMat, triangles: 0, columns: new Map(), subsets: new Map(), grounds: [] };
+	const world: WorldMeshes = { group, island, rocks, seabed, triangles: 0, columns: new Map(), subsets: new Map(), grounds: [] };
 	derive( world, data );
 	return world;
 
 }
 
 /** A land chunk's mesh, with what its job derived from it in `userData.part`. */
-function islandMesh( part: IslandChunk, material: THREE.Material, dryMaterial: THREE.Material ): THREE.Mesh {
+function islandMesh( part: IslandChunk, material: THREE.Material ): THREE.Mesh {
 
-	const mesh = new THREE.Mesh( islandGeometry( part ), part.dry ? dryMaterial : material );
+	const mesh = new THREE.Mesh( islandGeometry( part ), material );
 	mesh.name = `island ${ part.ci },${ part.cj }`;
 	mesh.castShadow = true;
 	mesh.receiveShadow = true;
@@ -144,7 +125,7 @@ function derive( world: WorldMeshes, data: WorldData ): void {
 
 }
 
-/** A mesh's geometry with its attributes as the cliff material reads them (`detail` and `detail2`: the
+/** A mesh's geometry with its attributes as the chunks' jobs made them (`detail` and `detail2`: the
  * island's). */
 export function meshGeometry( m: MeshData ): THREE.BufferGeometry {
 

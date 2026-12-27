@@ -1,8 +1,7 @@
 // tools/render/wgsl-build.mjs's entry for the lit materials that read the ambient volume
 // (packages/render/lighting/AmbientSample.ts): a game prop (degree 2) twice, as two materials of
 // one model, to check that the second's code names its own bindings; the islanders' lit figure
-// (characters/); the bamboo's culms and leaves (degree 1, as the page draws them:
-// wgsl-build/plants.mjs); a surface with the meadow's reading (degree 1, straight above the point);
+// (characters/); a surface with the meadow's reading (degree 1, straight above the point);
 // and a surface with an under-water share at degree 1 (the terrain's and the stones' reading,
 // without the terrain's own inputs). The specular's relight reads the environment's own harmonics
 // from an AmbientRelight over a sky that has projected nothing (its storage buffer of zeros). With
@@ -19,7 +18,6 @@ import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { SurfaceLightingModel } from '../../../packages/render/lighting/SurfaceLighting.ts';
 import { propMaterial } from '../../../packages/game/view/Props.ts';
 import { makeLitFigureMaterial } from '../../../packages/island/characters/FigureSurfaces.ts';
-import { plantDraws, standInBamboo } from './plants.mjs';
 import { vegetationMaterial } from '../../../packages/render/vegetation/Material.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
@@ -75,20 +73,10 @@ export default async function ( { renderer } ) {
 		wet: { tint: 0.75, roughness: 0.35 },
 		light: { scale: float( 1 ), translucency: 0, ambient: { bands: 1, offset: 'up' } },
 	} );
-	// painted on canvases in the page
-	const atlasTexture = ( name ) => {
-
-		const texture = new THREE.DataTexture( new Uint8Array( 4 ), 1, 1 );
-		texture.name = name;
-		return texture;
-
-	};
-	const atlas = { map: atlasTexture( 'leafMap' ), alpha: atlasTexture( 'leafAlpha' ), ids: atlasTexture( 'leafIds' ) };
 	return [
 		[ 'prop-a', draw( propMaterial( 'prop a' ) ) ],
 		[ 'prop-b', draw( propMaterial( 'prop b' ) ) ],
 		[ 'figure', draw( makeLitFigureMaterial() ) ],
-		...plantDraws( standInBamboo( atlas ) ).map( ( [ name, mesh ] ) => [ name, { material: mesh.material, object: mesh, scene, camera } ] ),
 		[ 'meadow-reading', draw( meadow ) ],
 		[ 'terrain-reading', draw( surface( 'terrain reading', () => new SurfaceLightingModel( { bands: 1, weight: depth } ) ) ) ],
 	];

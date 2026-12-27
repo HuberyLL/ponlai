@@ -28,10 +28,6 @@ export const USER_DATA = {
 		reads: 'SunShadow.ts, VegetationPrepass.ts, OpaquePrepass.ts, vegetation/Registry.ts, the rain\'s bake, the kinds\' view, the island\'s wind probe and terrain',
 		means: 'a cut-out vegetation material: it takes the vegetation\'s shadow filter and the depth prepass, and is found by this mark, never by a material flag',
 	},
-	meadowDetail: {
-		on: 'material', sets: 'the island\'s terrain material', reads: 'vegetation/Coverage.ts (documented there)',
-		means: 'a ground material that draws the meadow\'s far detail: vegetation in look, but it keeps the ordinary shadow filter',
-	},
 	prepassCopy: {
 		on: 'object', sets: 'VegetationPrepass.ts, OpaquePrepass.ts',
 		reads: 'the two prepasses, vegetation/Registry.ts, RainCollision.ts',

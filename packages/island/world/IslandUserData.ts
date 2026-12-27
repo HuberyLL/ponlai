@@ -14,40 +14,4 @@ export const ISLAND_USER_DATA = {
 		on: 'object', sets: 'world/World.ts', reads: 'world/World.ts',
 		means: 'the land chunk a world mesh draws, with what its job derived from it',
 	},
-	topY: {
-		on: 'material', sets: 'materials/TerrainMaterial.ts', reads: 'world/IslandClasses.ts',
-		means: 'the terrain\'s material: the plateau top\'s height uniform, which marks it as the ground',
-	},
-	terrainVariant: {
-		on: 'material', sets: 'materials/TerrainMaterial.ts', reads: 'world/IslandClasses.ts, the console (TerrainMaterial.ts)',
-		means: 'builds the terrain\'s other tiling variant, so a running page can swap them; marks a terrain material',
-	},
-	culms: {
-		on: 'object', sets: 'things/bamboo/Draw.ts', reads: 'world/IslandClasses.ts',
-		means: 'a mesh of the bamboo\'s culms, wood in the radiance grid\'s kinds',
-	},
-	blades: {
-		on: 'object', sets: 'world/Grass.ts', reads: 'world/Grass.ts',
-		means: 'the meadow group\'s blades',
-	},
-	plan: {
-		on: 'object', sets: 'world/Grass.ts', reads: 'world/Grass.ts edgeRoots',
-		means: 'the meadow group\'s current plan of roots',
-	},
-	edgeRoots: {
-		on: 'object', sets: 'world/Grass.ts', reads: 'tools/island/parity/views.mjs',
-		means: 'the meadow\'s roots at its edges, for the views that look at them',
-	},
-	flowerHeads: {
-		on: 'object', sets: 'world/Grass.ts', reads: 'tools/island/parity/views.mjs',
-		means: 'the meadow\'s flower heads (none), for the views that look for them',
-	},
-	update: {
-		on: 'object', sets: 'world/Grass.ts', reads: 'nothing now',
-		means: 'the meadow group\'s work ahead of a frame (none: the blades are generated as they draw)',
-	},
-	wind: {
-		on: 'material', sets: 'world/Grass.ts', reads: 'nothing now',
-		means: 'the blades\' material: the wind\'s direction uniform',
-	},
 } as const satisfies Record<string, UserDataKey> & { [ K in UserDataName ]?: never };

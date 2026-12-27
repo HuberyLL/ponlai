@@ -1,5 +1,5 @@
 // A record of passed runs for the CPU world verifiers (verify-world-chunks,
-// verify-chunk-derived, verify-built-probes, verify-sea-life), so a merge that does not touch the
+// verify-chunk-derived), so a merge that does not touch the
 // world's generator does not spend a quarter of an hour proving it again.
 //
 // A run's key is a hash of everything its verdict depends on: the node version, the verifier's
@@ -97,7 +97,7 @@ export function refuseShaders( cache ) {
 	console.error( `FAIL the simulation's sources reach shader code, so every change to the picture would run it again: ${ found.length } of its ${ files.length } files import three/tsl or packages/render/index.ts` );
 	for ( const f of found.slice( 0, 5 ) ) console.error( `     ${ f }` );
 	if ( found.length > 5 ) console.error( `     and ${ found.length - 5 } more` );
-	console.error( `     Move what the simulation needs from the first of them into a module that draws nothing (as life/birds/BirdsMotion.ts is to Birds.ts, a thing's Place.ts to its Draw.ts), take plain code from packages/render/data.ts, and use \`import type\` for types.` );
+	console.error( `     Move what the simulation needs from the first of them into a module that draws nothing (as a thing's Place.ts is to things/Drawn.ts), take plain code from packages/render/data.ts, and use \`import type\` for types.` );
 	process.exit( 1 );
 
 }

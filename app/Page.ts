@@ -10,7 +10,6 @@ import type { CameraView } from './CameraViews.ts';
 import type { QualityChoice, QualityLines } from './QualityDetect.ts';
 
 export interface PageParts {
-	ground: { soil: boolean };
 	qualityChoice: QualityChoice;
 	shared: Shared;
 	reloadWithQuality: ( tier: QualityTier | null ) => void;

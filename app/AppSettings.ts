@@ -15,7 +15,6 @@ export const APP_SETTINGS = {
 	gui: { type: 'switch', default: 'hidden', about: 'shows the GUI' },
 	camera: { type: 'choice', default: 'orbit', values: [ 'orbit', 'free' ], about: 'the island camera or the free flight' },
 	// the island
-	soil: { type: 'choice', default: 'on', values: [ '0', '1' ], about: '`0`: the ground without its soil layer' },
 	// quality, anti-aliasing and the frame
 	autoQuality: { type: 'choice', default: 'a first visit times the GPU', values: [ 'detect', 'off' ], about: '`detect` times the GPU again to choose the tier, `off` keeps the default tier' },
 	graphicsStore: { type: 'choice', default: 'on (off in an automated browser)', values: [ 'on', 'off' ], about: 'whether the page reads and writes the player\'s settings and language' },

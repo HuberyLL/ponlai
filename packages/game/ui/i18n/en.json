@@ -490,13 +490,6 @@
 				"name": "Ambient Occlusion",
 				"low": "Off"
 			},
-			"seaFloor": {
-				"name": "Sea Floor",
-				"cost": "Corals and seaweed on the underwater reefs. Lower settings improve performance",
-				"high": "High",
-				"medium": "Medium",
-				"low": "Low"
-			},
 			"clouds": {
 				"name": "Cloud Quality"
 			},
@@ -527,9 +520,6 @@
 			},
 			"reflections": {
 				"name": "Water Reflections"
-			},
-			"vegetation": {
-				"name": "Vegetation Density"
 			},
 			"bloom": {
 				"name": "Bloom"

@@ -14,15 +14,8 @@ export const ISLAND_SETTINGS = {
 	size: { type: 'choice', default: 'medium', values: [ 'small', 'medium', 'large' ], about: 'the island\'s size: 3,000, 5,000 or 8,000 m² of flat land' },
 	worldCache: { type: 'choice', default: 'on', values: [ 'on', 'off', '0', '' ], about: '`off` or `0`: generates every chunk instead of reading the browser\'s cache' },
 	bamboo: { type: 'list', default: 'the default groves', about: 'another look of the bamboo: `cover,height`' },
-	plants: { type: 'choice', default: 'on', values: [ 'off' ], debug: true, about: '`off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light' },
-	birds: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the island without its seabirds' },
-	crabs: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the island without its crabs and lobsters' },
-	plantBed: { type: 'switch', default: 'off', about: 'the plant bed: one plant and a patch of each kind on an open stretch of the land' },
-	hamlet: { type: 'switch', default: 'off', about: 'the test hamlet: three houses round a yard on the plant bed\'s stretch of the land, for the light round buildings' },
+	plants: { type: 'choice', default: 'on', values: [ 'off' ], debug: true, about: '`off`: the land without its plants, nor the sky they hide from the ambient light' },
 	amounts: { type: 'text', default: 'every resource whole', debug: true, about: 'the resources drawn at these amounts from the load: `<id>=<left>[@<size>]`, `;` between them (a tree\'s or a shrub\'s size while it grows back, 0 to 1)' },
-	plantStand: { type: 'choice', default: 'off', values: [ 'broadleaf', 'fern', 'banana', 'palm', '' ], debug: true, about: 'the plant bed, and one of its kinds (named bare, all four) over the island\'s groves in place of their bamboo: a load to measure the kinds by' },
-	// quality, anti-aliasing and the frame
-	terrainHex: { type: 'choice', default: 'on', values: [ '0' ], about: '`0`: the cliff\'s plain triplanar tiling' },
 	// debug
 	chunkBorders: { type: 'switch', default: 'off', about: 'shows the world\'s chunks as lines' },
 	// islanders

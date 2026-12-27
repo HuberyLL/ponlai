@@ -104,9 +104,9 @@ export default Object.freeze( {
 		// the build inputs whose change can alter what a stored capture shows without touching a
 		// paused frame (tools/kit/parity/carry.mjs; an entry ending in '/' is a folder)
 		watch: Object.freeze( {
-			// what moves: the frame loop, weather, the islanders, the sea, the creatures; the
+			// what moves: the frame loop, weather, the islanders, the sea; the
 			// dependencies because a three.js upgrade can change any shader, motion vectors included
-			motion: Object.freeze( [ 'app/main.ts', 'packages/render/RenderStages.ts', 'packages/render/FrameStages.ts', 'packages/island/IslandStages.ts', 'app/', 'packages/render/weather/', 'packages/island/world/FallingLeaves.ts', 'packages/island/characters/', 'packages/render/lighting/MovingShadows.ts', 'packages/render/ocean/', 'packages/game/view/', 'packages/motion/', 'packages/island/life/', 'package.json', 'package-lock.json' ] ),
+			motion: Object.freeze( [ 'app/main.ts', 'packages/render/RenderStages.ts', 'packages/render/FrameStages.ts', 'packages/island/IslandStages.ts', 'app/', 'packages/render/weather/', 'packages/island/characters/', 'packages/render/lighting/MovingShadows.ts', 'packages/render/ocean/', 'packages/game/view/', 'packages/motion/', 'package.json', 'package-lock.json' ] ),
 			// the temporal graph aa=gt renders through: the ground truth, its rest and jitter, the mode
 			// switch, motion vectors, the frame graph and the events that reset history
 			gt: Object.freeze( [ 'packages/render/post/GroundTruth.ts', 'packages/render/post/TemporalRest.ts', 'packages/render/post/Jitter.ts', 'packages/render/post/Antialiasing.ts', 'packages/render/post/Motion.ts', 'packages/render/post/Pipeline.ts',
@@ -124,7 +124,7 @@ export default Object.freeze( {
 	// what an open page takes without a reload (tools/kit/look-page.mjs `rebuild`): an edit of a file
 	// that `file` matches has the page load `module` anew and hand its exports to the handle's
 	// function `call`; null: every edit reloads
-	rebuild: Object.freeze( { file: /^packages\/island\/things\/([^/]+)\/Materials\.ts$/, module: 'packages/island/things/$1/Draw.ts', call: 'rebuildThing' } ),
+	rebuild: null,
 
 	// the module whose installScript() gives an eval's `pipelines` (tools/kit/page-eval.mjs)
 	pipelines: 'tools/render/pipeline-trace.mjs',
@@ -194,7 +194,7 @@ export default Object.freeze( {
 				files: /^packages\/render\/lighting\/(SunShadow|SolarShadow|SunDisc|CasterFormat)\.ts$/,
 				run: ( { url } ) => [ 'tools/render/verify-solar-shadows.mjs', url ] },
 			{ name: 'verify-plant-amounts', after: 'the plants\' instances or what draws them at their amounts',
-				files: /^packages\/island\/(world\/ResourceView|things\/\w+\/Draw)\.ts$|\/PlantInstances\.ts$/,
+				files: /^packages\/island\/(world\/ResourceView|things\/(Drawn|outcrop\/Draw))\.ts$|\/PlantInstances\.ts$/,
 				run: ( { url, out } ) => [ 'tools/island/verify-plant-amounts.mjs', url, out ] },
 			{ name: 'verify-saved-island', after: 'how the page hands a saved island over', apart: true,
 				files: /^app\/(WorldBoot|main)\.ts$|^packages\/game\/Game\.ts$/,

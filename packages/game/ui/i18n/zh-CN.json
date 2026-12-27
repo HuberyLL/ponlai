@@ -484,13 +484,6 @@
 				"name": "环境光遮蔽",
 				"low": "关"
 			},
-			"seaFloor": {
-				"name": "海底",
-				"cost": "水下礁石上的珊瑚与海藻，调低可提升性能",
-				"high": "高",
-				"medium": "中",
-				"low": "低"
-			},
 			"clouds": {
 				"name": "云层质量"
 			},
@@ -521,9 +514,6 @@
 			},
 			"reflections": {
 				"name": "水面反射"
-			},
-			"vegetation": {
-				"name": "植被密度"
 			},
 			"bloom": {
 				"name": "泛光"

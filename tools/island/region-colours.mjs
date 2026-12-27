@@ -2,8 +2,7 @@
 //
 // Where a hand-placed box mixes sun and shade, this reads L, C and h per view, per kind of surface
 // and per kind of light, with the sky, the sea, the land's darkest 5 % and any boxes. It judges
-// nothing. For the lighting in scene units over the meadow's blades use
-// tools/island/meadow-light.mjs. To cover the day, give it a view per hour.
+// nothing. To cover the day, give it a view per hour.
 //
 // Usage:
 //   node tools/island/region-colours.mjs capture <url> <dir> --views-file f.json [--pages normal,light,ambient,classes]

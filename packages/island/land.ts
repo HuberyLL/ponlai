@@ -10,7 +10,6 @@ export type { Body, Sex } from './characters/Ages.ts';
 export { featuresOf } from './characters/LookFeatures.ts';
 export type { Features } from './characters/LookFeatures.ts';
 export { ISLAND_LOOK } from './look/IslandLook.ts';
-export { ISLAND_GRAPHICS } from './IslandQuality.ts';
 export { ISLAND_SETTINGS } from './IslandSettings.ts';
 export { outcropParts } from './things/outcrop/Place.ts';
 export { LAND } from './world/LandLattice.ts';

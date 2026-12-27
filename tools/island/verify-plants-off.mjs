@@ -1,7 +1,6 @@
 // Checks that a land without its plants (`plants=off`) holds none: no plant of any kind.
 //
-// tools/island/meadow-light.mjs measures the land's own light on a page loaded so, and a planter
-// that forgets the switch puts its plants back without a sign on screen. Run it after a change to a
+// A planter that forgets the switch puts its plants back without a sign on screen. Run it after a change to a
 // planter of the land; `npm run check` runs it.
 //
 // Usage:
