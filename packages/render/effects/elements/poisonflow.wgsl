@@ -138,25 +138,35 @@ fn stroked( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 	let a = 2 * f32( i ) / f32( ROUND - 1 ) - 1;
 	let lot = chances( vec3u( own.own, 81, e.seed ), 0 );
 	let second = max( now.x - 0.12 * x * x - 0.05 * a * a, f.begins );
-	let p = spotOf( f, line_, x, 0, copy, second );
-	let side = normalize( cross( p.along, p.off ) + vec3f( 0, 0, 1e-5 ) );
+	// (short ones lie anywhere along it, and a few more of them at its ends, so that these are as full as the rest; those that
+	// go nearly all the way round a ring begin together, so that one sees where the brush came down and where it left off)
+	let free = 1 - b.reach;
+	let from_start = select( clamp( mix( - 0.2, 0.2 + free, lot.z ), 0, free ), select( lot.z, 0.025 * lot.z, b.reach > 0.7 ), f.round > 0 ) + x * b.reach;
+	// (each runs from where the shape has more ink to where it has less: a dragon's back from its head)
+	let on_line = select( from_start, 1 - from_start, b.loads < 0 );
+	let p = spotOf( f, line_, on_line, 0, copy, second );
+	let side = normalize( cross( select( p.along, - p.along, b.loads < 0 ), p.off ) + vec3f( 0, 0, 1e-5 ) );
 	// (where the lines lie close together, at the root of a wing or round a neck, so do the strokes)
-	let next = spotOf( f, ( line_ + apart ) % f.lines, x, 0, copy, second ).at;
-	let wide = clamp( 1.5 * distance( p.at, next ), 0.22 * b.pen, b.pen * mix( 0.85, 1.15, lot.x ) ) * mix( 0.35, 1, smoothstep( 0.0, 0.35, x ) ) * pow( max( 1 - x * x * x * x, 0 ), 0.8 ) + 1e-4;
-	let curl = 0.02 + 2.8 * smoothstep( 0.2, 0.95, sin( 8 * x + 6.3 * lot.y + 2.1 * sign( a ) - 0.7 * now.x ) ) * smoothstep( 0.05, 0.4, x );
+	let next = spotOf( f, ( line_ + apart ) % f.lines, on_line, 0, copy, second ).at;
+	// (a brush that is full comes down broad)
+	let bold = saturate( b.loads );
+	let wide = clamp( max( 1.5 * distance( p.at, next ), b.keen * b.pen ), 0.22 * b.pen, b.pen * mix( 0.85, 1.15, lot.x ) ) * mix( mix( 0.35, 0.75, bold ), 1, smoothstep( 0.0, mix( 0.35, 0.05, bold ), x ) ) * pow( max( 1 - x * x * x * x, 0 ), 0.8 ) + 1e-4;
+	let curl = 0.02 + 2.8 * smoothstep( 0.2, 0.95, sin( 8 * x + 6.3 * lot.y + 2.1 * sign( a ) - 0.7 * now.x ) ) * smoothstep( 0.05, 0.4, x ) * select( 1, 1 - b.keen, a > 0 );
 	let turn = curl * max( abs( a ) - 0.62, 0 ) / 0.38;
 	let r = 0.38 * wide / curl;
-	let across = sign( a ) * ( min( abs( a ), 0.62 ) * wide + r * sin( turn ) );
+	// (what is sharp is sharp where the shape ends, and all that runs out lies behind it)
+	let across = sign( a ) * ( min( abs( a ), 0.62 ) * wide + r * sin( turn ) ) - 0.36 * b.keen * wide;
 	let up = r * ( 1 - cos( turn ) ) + 0.2 * wide * ( 1 - a * a );
 	let much = muchAt( f, since ).x;
 	let goes = select( 0, 1 - much, since > f.until );
-	var at = p.at + side * across + p.off * ( up + 0.003 * f32( own.own % 5 ) );
+	var at = p.at + side * across + p.off * ( up + 0.003 * f32( own.own % 5 ) + b.stands * lot.y * lot.y * x * x );
 	at += curled( p.own / 0.4 + vec3f( 0.1, - 0.3, 0.2 ) * now.x + 0.6 * lot ) * ( 0.03 * ( 0.15 * x + 0.6 * x * x + 0.3 * a * a ) * ( 1 + 3 * goes ) );
 	// (when it is over it comes off, its end first, and sinks)
 	at.y -= goes * goes * ( 0.15 + 0.35 * x );
 	// it is painted from its root to its tip
 	let painted = select( smoothstep( 0.85 * x, 0.85 * x + 0.15, much ), pow( much, 0.7 ), since > f.until );
-	return Corner( at, - max( painted * mix( 1.15, 0.7, x ), 1e-6 ) );
+	let left = exp( 1.6 * b.loads * ( 0.5 - select( on_line, x, f.round > 0 ) ) );
+	return Corner( at, - max( painted * mix( 1.15, 0.7, x ) * left, 1e-6 ) );
 
 }
 
@@ -392,7 +402,7 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	var at = p.at + y + p.off * ( 0.004 + select( 0.35 * wide, 0, heart ) ) + deep;
 	// on the ground it spreads, and creeps on
 	let low = floorAt( at ) + 0.006 + 0.03 * n.y * ( 1 - part );
-	if ( pools ) { at.y = low + select( 0.05, 0.8, rides ) * max( y.y + 0.8 * wide, 0 ); } else if ( at.y < low ) {
+	if ( pools ) { at.y = low + select( 0.05, 0.5, rides ) * max( y.y + 0.8 * wide, 0 ); } else if ( at.y < low ) {
 
 		let away = y.xz + 2 * foot.xz + 1e-4;
 		at += vec3f( away.x, 0, away.y ) * ( 1.3 * ( low - at.y ) / length( away ) );

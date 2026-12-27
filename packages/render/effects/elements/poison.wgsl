@@ -24,6 +24,10 @@ struct Brew {
 	apart: f32,       // every so many-th line of the shape bears a stroke
 	pen: f32,         // how wide a stroke is at most, half across, metres
 	wells: f32,       // how many drops it wells up in at first
+	reach: f32,       // on how much of its line a stroke lies
+	loads: f32,       // how much more ink the brush had at first than at last; less than 0: the other way about
+	keen: f32,        // how sharp a stroke is on one side; it runs out on the other
+	stands: f32,      // how far the tip of a stroke stands off the shape at most, metres
 }
 /** One of its sheets, bubbles, drops or strokes, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }
