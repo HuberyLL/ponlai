@@ -41,6 +41,8 @@ export interface Keen {
 	/** how pointed they are, 0 blunt as armour's to 1; and what part of the shape they cover, in patches, 1: all of it */
 	sharp: number;
 	fills: number;
+	/** what part of the scales is blue and brown from the fire and the oil, the others are polished */
+	dark: number;
 	/** how many blades there are, how long the longest is, and how far off the shape they fly at the most, metres */
 	blades: number;
 	blade: number;
@@ -73,19 +75,19 @@ export interface Keen {
 const GOLD = nightly( [ 1, 0.5, 0.12 ] ), WHITE = nightly( [ 0.8, 0.9, 1 ] );
 
 export const metal = element<Keen>( 'metal', {
-	scale: 0.06, row: 0.05, sharp: 1, fills: 0.6, blades: 110, blade: 0.6, away: 0.1, filings: 9000, spreads: 0.16, heads: 1, darts: 0, locks: 0, frays: 0, opens: 0.1, swells: 0.4, waves: 1.6, pace: 0.7, turns: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
+	scale: 0.06, row: 0.05, sharp: 1, fills: 0.6, dark: 0.5, blades: 110, blade: 0.6, away: 0.1, filings: 9000, spreads: 0.16, heads: 1, darts: 0, locks: 0, frays: 0, opens: 0.1, swells: 0.4, waves: 1.6, pace: 0.7, turns: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
 	reach: 1.1, arrives: 0.55, throws: 2.4, lives: 0.55,
 	sparks: [ { of: sparks( nightly( [ 1, 0.6, 0.2 ], 0.4 ) ), leaves: 'stays', sizes: [ 1.2e-4, 5e-4 ], many: 26, law: - 1, along: 0.7, speed: [ 0.4, 2.2 ], opens: 0.5, lives: 0.5 } ],
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const metalOn: Fits<typeof metal> = {
-	stream: [ { what: { frays: 0.45 } } ],
+	stream: [ { what: { fills: 0.45, away: 0.17, frays: 0.45, waves: 2.6, pace: 1.1 } } ],
 	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 2500, spreads: 0.07, turns: 2.6 } } ],
-	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.06, swells: 0.3, varied: 0.35, upTo: 0.77 } } ],
+	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, dark: 0.1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.04, swells: 0.3, varied: 0.2, upTo: 0.77 } } ],
 	ring: [ { what: { scale: 0.045, row: 0.036, blades: 40, blade: 0.42, away: 0.1, runs: 1.2 } } ],
-	blade: [ { what: { scale: 0.13, row: 0.17, fills: 1, locks: 1, blades: 0, filings: 1500, spreads: 0.05, opens: 0, swells: 0, varied: 0, edge: 0.02 } } ],
-	wave: [ { what: { scale: 0.05, row: 0.06, fills: 0.6, blades: 70, blade: 0.55, away: 0.25, opens: 1, darts: 1 } } ],
+	blade: [ { what: { scale: 0.13, row: 0.17, fills: 1, dark: 0, locks: 1, blades: 0, filings: 1500, spreads: 0.05, opens: 0, swells: 0, varied: 0, edge: 0.02 } } ],
+	wave: [ { what: { scale: 0.09, row: 0.11, fills: 1, blades: 40, blade: 0.72, away: 0.25, opens: 1, darts: 1 } } ],
 	phoenix: [
 		{ what: { scale: 0.05, row: 0.06, fills: 1, blades: 60, blade: 0.5, away: 0.05, opens: 0.1, swells: 0.4 } },
 		{ what: { scale: 0.035, row: 0.03, fills: 1, blades: 0, filings: 2000, opens: 0.05, swells: 0.3 } },
@@ -94,7 +96,7 @@ export const metalOn: Fits<typeof metal> = {
 };
 
 /** The most pieces and metals at a time; how many numbers one is told in, and a piece that is found; and the corners of a piece (metaldrawn.wgsl). */
-const MOST = 20480, METALS = 32, NUMBERS = 32, FOUND = 20, CORNERS = 2 * 2 * 5 * 6, FILINGS = 49152, TRAIL = 6;
+const MOST = 20480, METALS = 32, NUMBERS = 32, FOUND = 24, CORNERS = 2 * 2 * 5 * 6, FILINGS = 49152, TRAIL = 6;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 24;
 const FINDS = [ common, shape, power ];
@@ -108,6 +110,15 @@ function laidOn( where: Shape, wide: number, long: number, varied = 0, upTo = 1 
 	const own = kept.get( where.at ) ?? new Map<string, Laid>(), key = `${ wide } ${ long } ${ varied } ${ upTo }`, there = own.get( key ) ?? laid( where, { wide, long, most: MOST, varied, upTo } );
 	kept.set( where.at, own.set( key, there ) );
 	return there;
+
+}
+
+/** How long the first of its lines is, metres. */
+function lengthOf( { at, long }: Shape ): number {
+
+	let sum = 0;
+	for ( let n = 3; n < 3 * long; n += 3 ) sum += Math.hypot( at[ n ] - at[ n - 3 ], at[ n + 1 ] - at[ n - 2 ], at[ n + 2 ] - at[ n - 1 ] );
+	return sum;
 
 }
 
@@ -150,19 +161,19 @@ export class Metal implements Drawer {
 		this.all.forEach( ( { form, one: { held: { what }, shape: where, size, much } }, i ) => {
 
 			const w = what as typeof metal, root = Math.sqrt( size ), copies = where.ways?.length ?? 1, first = this.count, scales = laidOn( where, w.scale, w.row, w.varied, w.upTo ), blades = w.blades > 0 ? laidOn( where, 0.22 * w.blade, 0.55 * w.blade, 0, w.upTo ) : null;
+			// (what locks has a last piece, and that ends in a point)
+			const last = w.locks ? scales.pieces.reduce( ( most, v, k ) => k % PIECE === 7 ? Math.max( most, v ) : most, 0 ) : 1;
 			const put = ( { pieces: own, count }: Laid, many: number, together = 0 ): number => {
 
 				// (of more than are asked for some are taken here and there, always the same ones; `together`: how much rather those that lie near one another)
 				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( [ own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0 ], 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
-				// (what locks has a last piece, and that ends in a point)
-				const all = w.locks ? own.reduce( ( most, v, k ) => k % PIECE === 7 ? Math.max( most, v ) : most, 0 ) : 1;
 				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
 
 					if ( this.count >= MOST ) return this.count - begins;
 					const o = this.count * 8, [ line, along, x, y, z, turn, large, on, fits ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
 					bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, ( i | copy << 8 | Math.round( 255 * ( w.locks ? own[ PIECE - 1 ] : fits ) ) << 24 ) >>> 0, this.count - first ], o );
 					pieces[ o + 1 ] = along;
-					pieces.set( [ large, on / all ], o + 4 );
+					pieces.set( [ large, on / last ], o + 4 );
 					this.count ++;
 
 				}
@@ -176,7 +187,7 @@ export class Metal implements Drawer {
 				( w.reach ?? 1 ) * size, ( w.arrives ?? 0.5 ) * root, ( w.throws ?? 3 ) * root, w.lives * root, w.edge,
 			], i * NUMBERS + 4 );
 			whole.set( [ filings, fine ], i * NUMBERS + 20 );
-			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts, w.locks, w.frays ], i * NUMBERS + 22 );
+			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts, w.locks, w.frays, last * lengthOf( where ) * size, w.dark ], i * NUMBERS + 22 );
 			// (behind them the light that its blades draw)
 			filings = Math.min( filings + fine + laidBlades * TRAIL, FILINGS );
 

@@ -2,7 +2,7 @@
 // Scales and blades: thin steel, folded hard along a ridge down the middle of each side and ground to an edge all round. The
 // outline goes straight from corner to corner, so each side is a few planes with a sharp fold between them: that one of
 // two planes side by side is bright and the other dark is what makes it steel, and not the bend of anything.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32 }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, spare_: f32, more_: vec2f }
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> found: array<Found>;
 @group( 0 ) @binding( 2 ) var<uniform> edges: array<vec4f, 2>;     // the light on an edge: cold, and where it has just been scraped
@@ -18,10 +18,17 @@ const LINE = 0.018;
 const GLARE = 2.0;
 /** The open sky over the shoulder of whoever looks: how bright, and where from the eye's own way, up and to its left. By night it is what makes steel white. */
 const SHOULDER = 0.05;
-const OVER = vec2f( 0.5, - 0.3 );
-/** How steep the broad planes fall from the ridge, and the ground ones to the edge: of scales, of blades and of what is locked. */
-const FALLS_ = vec3f( 0.24, 0.3, 0.42 );
-const GROUND_ = vec3f( 0.5, 0.62, 0.75 );
+/** On what is locked, how far it is from one light that runs over it to the next, metres (metalfound.wgsl). */
+const BAND = 1.3;
+const OVER = vec2f( 0.28, - 0.35 );
+/** How steep the broad planes fall from the ridge, and the ground ones to the edge: of blunt scales, of pointed ones, of blades and of what is locked. (On mail they are nearly flat: what lies side by side mirrors the same, and the light runs along the body.) */
+const FALLS_ = vec4f( 0.13, 0.24, 0.3, 0.42 );
+const GROUND_ = vec4f( 0.35, 0.5, 0.62, 0.8 );
+/** How much farther up they look than they lie: there is more of the sky in steel then, and less of the ground. */
+const SKYWARD = vec4f( 0.12, 0.06, 0.06, 0.2 );
+/** How much higher a lame lies at its point than where it is held, over its width, on both sides; and how wide the gap round its point is. */
+const LIFTS = 0.07;
+const GAP = 0.03;
 
 /** A corner of the outline: how far along it is, and how wide it is there, over the most. No two pieces have them in the same places. */
 fn corner( p: Found, row: u32 ) -> vec2f {
@@ -37,9 +44,8 @@ fn corner( p: Found, row: u32 ) -> vec2f {
 	if ( p.locks > 0 ) {
 
 		// its sides go on into those of the next, that it lies over with its point; the last of them ends in a long one
-		let point = select( 0.74, 0.34, p.locks > 1.5 );
-		let lame = array( vec2f( 0, 1 ), vec2f( 0.15, 1 ), vec2f( point, 1 ), vec2f( mix( point, 1.0, 0.4 ), select( 0.6, 0.72, p.locks > 1.5 ) ), vec2f( mix( point, 1.0, 0.75 ), select( 0.25, 0.34, p.locks > 1.5 ) ), vec2f( 1, 0 ) );
-		return lame[ row ];
+		if ( p.locks < 1.5 ) { return array( vec2f( 0, 1 ), vec2f( 0.2, 1 ), vec2f( 0.4, 1 ), vec2f( 0.6, 1 ), vec2f( 0.8, 1 ), vec2f( 1, 0 ) )[ row ]; }
+		return array( vec2f( 0, 1 ), vec2f( 0.15, 1 ), vec2f( 0.34, 1 ), vec2f( 0.6, 0.72 ), vec2f( 0.835, 0.34 ), vec2f( 1, 0 ) )[ row ];
 
 	}
 	// (a pointed one goes straight from its shoulder to its point, a blunt one is cut off in two more corners)
@@ -50,8 +56,8 @@ fn corner( p: Found, row: u32 ) -> vec2f {
 
 }
 
-/** Which of the three it is. */
-fn sortOf( p: Found ) -> u32 { return select( select( 0u, 1u, p.blade > 0.5 ), 2u, p.locks > 0 ); }
+/** One of four numbers, by which of them it is. */
+fn ofIt( p: Found, all: vec4f ) -> f32 { return select( select( mix( all.x, all.y, smoothstep( 0.3, 0.8, p.sharp ) ), all.z, p.blade > 0.5 ), all.w, p.locks > 0 ); }
 
 struct Place { at: vec3f, across: f32, v: f32, half: f32, slopes: f32, side: f32 }
 fn placed( p: Found, vertex: u32 ) -> Place {
@@ -70,7 +76,8 @@ fn placed( p: Found, vertex: u32 ) -> Place {
 	// (a blade is bent like a sabre, some more and some less)
 	let w = c.x - 0.35;
 	let bows = select( 0.0, 0.5 * p.bend * w * w * p.long, p.blade > 0.5 );
-	let high = side * FALLS_[ sortOf( p ) ] * ( half - abs( across ) );
+	// (the planes of what is locked go on from one lame to the next, that lies only a hair lower: its point is cut out of them)
+	let high = side * ( ofIt( p, FALLS_ ) * ( select( half, p.wide, p.locks == 1 ) - abs( across ) ) + select( 0.0, LIFTS * p.wide * c.x, p.locks > 0 ) );
 	return Place( p.root + p.ahead * ( c.x * p.long ) + x * ( across + bows ) + p.off * high, across, c.x, half, p.wide * ( b.y - a.y ) / ( p.long * ( b.x - a.x ) ), side );
 
 }
@@ -108,16 +115,18 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let v = i.on.y;
 	let pixel = 2 * dot( i.at - eye.at.xyz, eye.ahead.xyz ) * length( eye.up.xyz ) / eye.up.w;
 	// how far it is to the edge, straight; and the way to it
-	let slant = 1 / sqrt( 1 + i.slopes * i.slopes );
-	let edge = max( i.on.z - abs( across ), 0 ) * slant;
+	let cut = p.locks == 1;
+	let slopes = select( i.slopes, 0.0, cut );
+	let slant = 1 / sqrt( 1 + slopes * slopes );
+	let edge = max( select( i.on.z, p.wide, cut ) - abs( across ), 0 ) * slant;
 	let right = clamp( across / max( 0.012 * p.wide, 0.6 * pixel ), - 1, 1 );
-	let out_ = ( x * right - p.ahead * ( i.slopes * abs( right ) ) ) * slant;
+	let out_ = ( x * right - p.ahead * ( slopes * abs( right ) ) ) * slant;
 	// the ridge parts the two broad planes, and each is ground once more toward the edge
-	let bevel = p.wide * select( 0.15, 0.24, blade );
+	let bevel = p.wide * select( select( 0.15, 0.24, blade ), 0.12, locks );
 	let soft = max( 0.015 * p.wide, 0.5 * pixel );
 	let ground_ = 1 - smoothstep( bevel - soft, bevel + soft, edge );
-	let falls = FALLS_[ sortOf( p ) ];
-	let steep = mix( falls, GROUND_[ sortOf( p ) ], ground_ );
+	let falls = ofIt( p, FALLS_ );
+	let steep = mix( falls, ofIt( p, GROUND_ ), ground_ );
 	// the marks of the stone, along the blade and across the bevel: finer than a pixel they are gone, and it is only duller
 	let fine = select( 4e-4, 7e-4, blade || locks );
 	let shown = 1 - smoothstep( 0.25, 1.0, pixel / fine );
@@ -125,35 +134,51 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let own = i.which.x * 7 + 3;
 	let marks = grain( across / fine, own ) * shown + 1.2 * grain( across / ( 4 * fine ) + 0.6 * grain( v * p.long / 0.05, own + 4 ), own + 1 ) * coarse;
 	let cuts = grain( ( v * p.long + 0.4 * abs( across ) ) / fine, own + 2 ) * ground_;
+	// (what is locked is held in a hand, that is never still: it turns a little, and its light runs from end to end)
+	let runs = select( vec2f( 0 ), vec2f( 0.11, 0.09 ) * sin( 2 * PI * ( p.bend + v * p.long / BAND ) + vec2f( 0, 1.6 ) ), locks );
 	// (no plane is quite flat: light goes over it and is not on all of it at once)
-	let n = normalize( p.off * side + out_ * steep + x * ( marks * mix( 0.045, 0.015, ground_ ) + 0.1 * across / p.wide ) + p.ahead * ( 0.03 * shown * cuts + select( 0.12 * ( v - 0.45 ), 0.0, locks ) ) );
-	let flat_ = normalize( p.off * side + ( x * sign( across ) - p.ahead * i.slopes ) * ( slant * falls ) );
+	let n = normalize( p.off * side + out_ * steep + x * ( runs.x + marks * mix( 0.045, 0.015, ground_ ) + 0.1 * across / p.wide ) + p.ahead * ( runs.y + 0.03 * shown * cuts + select( 0.12 * ( v - 0.45 ), 0.0, locks ) ) + vec3f( 0, ofIt( p, SKYWARD ), 0 ) );
+	let flat_ = normalize( p.off * side + ( x * sign( across ) - p.ahead * slopes ) * ( slant * falls ) );
 	let eyed = normalize( eye.at.xyz - i.at );
 	// (a face that is drawn is seen: its relief does not turn it away)
 	let faced = normalize( n + eyed * max( 0.04 - dot( n, eyed ), 0 ) );
 	// some come dark out of the oil, and only what the stone has touched since is bright; on a blade that is a band with a misty rim
-	let dark = select( smoothstep( 0.35, 0.6, fract( p.lot * 13.7 ) ), 0.0, locks );
 	let rim = p.wide * ( 0.46 + 0.1 * grain( v * p.long / ( 0.22 * p.wide ) + 40, own + 3 ) );
-	let temper = select( dark, max( 0.5, dark ) * smoothstep( rim - 0.09 * p.wide, rim + 0.09 * p.wide, edge ), blade || locks );
+	let temper = select( p.dark, max( 0.5, p.dark ) * smoothstep( rim - 0.09 * p.wide, rim + 0.09 * p.wide, edge ), blade );
 	let colour = mix( STEEL, mix( BROWNED, BLUED, smoothstep( 0.2, 0.5, fract( p.lot * 29.3 ) ) ), temper * ( 1 - ground_ ) );
 	// where the next one lies over it, or under it, little light comes in
-	let hides = mix( 1.0, select( mix( 0.1, 1.0, smoothstep( 0.1, 0.55, v ) ), mix( 0.3, 1.0, smoothstep( 0.02, 0.24, v ) ), locks ), p.shut );
+	let hides = select( mix( 1.0, mix( 0.1, 1.0, smoothstep( 0.1, 0.55, v ) ), p.shut ), 1.0, locks );
+	// (round the point of a lame there is a gap to the one under it, as fine as a hair and black; where it is finer than a pixel, so much less black)
+	let gap = GAP * p.wide;
+	let seam = select( 1.0, 1 - ( 1 - smoothstep( 0.5 * gap, max( gap, 1.5 * pixel ), ( i.on.z - abs( across ) ) / sqrt( 1 + i.slopes * i.slopes ) ) ) * min( gap / pixel, 1 ), cut && i.slopes < 0 );
 	let sides_ = select( mix( 1.0, 0.35, p.shut ), 1.0, side > 0 || locks );
 	// (and one that is turned into the shape mirrors the others there, that see as little of the sky)
 	let sent = reflect( - eyed, faced );
 	let outward = unpack4x8snorm( p.outward );
 	let inward = select( smoothstep( 0.25, - 0.35, dot( sent, outward.xyz ) ), 0.0, locks );
-	let free = hides * sides_ * mix( 1.0, 0.28, inward ) * mix( 1.0, 0.35, outward.w );
+	// (of the two planes of a sword one looks toward the light and the other away from it: one is bright and the other dark, all the way up; and a light runs over both)
+	let lean = dot( out_, mist.toward ) - 0.5 * dot( out_, normalize( eye.right.xyz ) );
+	let passes = pow( 0.5 + 0.5 * sin( 2 * PI * ( p.bend + ( v * p.long + 0.5 * across ) / BAND ) ), 14 );
+	let sunny = select( 1.0, mix( 0.16, 1.15, smoothstep( - 0.25, 0.25, lean ) ) + 0.9 * passes, locks );
+	let free = seam * sunny * hides * sides_ * mix( 1.0, 0.4, inward ) * mix( 1.0, 0.35, outward.w );
 	// round the moon and the sun the air shines too, wider than they are: the plane that faces that is white all over
 	let glare = mist.light * ( GLARE * pow( max( dot( sent, mist.toward ), 0 ), 70 ) );
 	let between_ = normalize( eyed + normalize( eye.up.xyz ) * OVER.x + normalize( eye.right.xyz ) * OVER.y );
-	let bright = glare + edges[ 0 ].rgb * ( SHOULDER * pow( max( dot( n, between_ ), 0 ), 45 ) );
+	// (and hardly any of it wider, so that a dark plane too is seen to be one)
+	let faces = max( dot( n, between_ ), 0 );
+	let bright = glare + edges[ 0 ].rgb * ( SHOULDER * ( pow( faces, 90 ) + 0.07 * pow( faces, 7 ) ) );
+	// The edge itself is round, however fine: it shines along all of its length where it lies square to what is between the light and the eye, and hardly elsewhere.
+	// (at least two pixels wide, and so much weaker: one pixel wide it breaks into dots)
 	let thin = LINE * p.wide;
-	let line_ = ( 1 - smoothstep( 0.0, 1.3 * max( thin, pixel ), edge ) ) * min( thin / pixel, 1 ) * select( smoothstep( 0.1, 0.45, v ), 1.0, locks );
+	let line_ = ( 1 - smoothstep( 0.0, max( 1.3 * thin, 2.4 * pixel ), edge ) ) * min( thin / ( 1.6 * pixel ), 1 ) * select( smoothstep( 0.1, 0.45, v ), seam, locks );
+	let whet = normalize( p.ahead + x * ( sign( across ) * slopes ) );
+	let askew = vec2f( dot( whet, between_ ), dot( whet, normalize( eyed + mist.toward ) ) );
+	let square = pow( 1 - askew * askew, vec2f( 24.0, 60.0 ) );
+	let keen = edges[ 0 ].rgb * mix( select( 0.2, 0.7, locks ), 1.4, square.x ) + mist.light * ( 4 * square.y );
 	// (of one that is only a few pixels wide a pixel sees many ways at once: the light on all of them is one band, not a dot on each)
 	let rough = mix( select( 0.18, 0.24, blade || locks ) + 0.08 * temper, 0.1, ground_ ) + 0.04 * ( 1 - shown ) + 0.16 * smoothstep( 0.06, 0.5, pixel / p.wide );
 	let wide = clamp( u32( round( 4000 * p.wide ) ), 1, 255 ) << 8;
-	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, edges[ 0 ].rgb * ( line_ * p.shines ) + edges[ 1 ].rgb * ( 8 * line_ * p.heat ) + colour * free * bright ) );
+	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( line_ * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright ) );
 
 }
 

@@ -2,7 +2,7 @@
 // Where every scale and every blade is at a second. Those that lie on the shape open and shut as a wave goes by, one after
 // the other; blades fly beside it, and roll as a shoal does when it turns. A piece comes in on an arc, faster and faster, and stops dead;
 // one that is let go flies on with what speed the shape had, and falls. Behind each blade hangs what light it has just drawn.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32 }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, spare_: f32, more_: vec2f }
 
 @group( 0 ) @binding( 0 ) var<uniform> now: Now;
 @group( 0 ) @binding( 1 ) var<storage, read> keen: array<Keen>;
@@ -16,6 +16,9 @@ struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shin
 const FALLS = 7.0;
 /** How far a scale is tilted that lies over the next one's root, radians. */
 const LAPS = 0.09;
+
+/** On what is locked, how far it is from one light that runs over it to the next, metres (metaldrawn.wgsl). */
+const BAND = 1.3;
 
 /** What a wave does as it goes by: 0 before and after, 1 at its crest. */
 fn crest( phase: f32 ) -> f32 {
@@ -51,7 +54,7 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 	let rolls = sin( 2 * PI * 0.7 * phase );
 	// (where a crest goes by a few scrape on one another, each time others: their edges are hot, and soon cold again)
 	let scrapes = chances( vec3u( p.lot, 83, u32( floor( phase ) + 64 ) ), 0 ).x;
-	let heat = select( 0.0, exp( - 9 * fract( phase ) / max( k.pace, 0.05 ) ), scrapes < 0.1 );
+	let heat = select( 0.0, exp( - 9 * fract( phase ) / max( k.pace, 0.05 ) ), scrapes < mix( 0.08, 0.03, k.darts ) );
 	var ahead = l.y * k.heads;
 	var side = l.x * k.heads;
 	// (toward its end it comes apart, and what is left of it there flies by itself)
@@ -63,13 +66,13 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 	if ( k.locks > 0 ) {
 
 		open = 0;
-		tilt = 0.03;
-		roll = 0.05 * sin( 2 * PI * 0.6 * phase + 1 );
+		tilt = 0;
+		roll = 0;
 
 	} else if ( blade ) {
 
 		// a shoal: all beside one another, and each rolls a little after the one before it
-		roll = 0.6 * rolls + 0.08 * ( b.x - 0.5 );
+		roll = 0.75 * rolls + 0.08 * ( b.x - 0.5 );
 		tilt = 0.09 + 0.05 * ( b.z - 0.5 ) + 0.1 * sin( 2 * PI * 0.9 * phase + 1 );
 		let yaw = 0.14 * ( b.y - 0.5 ) + 0.04 * sin( t * ( 2.1 + b.z ) + 6.3 * b.x );
 		ahead = normalize( ahead + side * yaw );
@@ -155,7 +158,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		let rests = since - due;
 		let ring = 0.22 * exp( - 13 * rests ) * sin( 75 * rests );
 		h.l = Lies( h.l.at, h.l.x, h.l.y * cos( ring ) + h.l.z * sin( ring ), h.l.z * cos( ring ) - h.l.y * sin( ring ) );
-		heat = max( heat, exp( - 9 * rests ) );
+		heat = max( heat, exp( - 9 * rests ) * ( 1 - 0.9 * k.darts ) );
 
 	} else {
 
@@ -176,7 +179,9 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		h.open = 1;
 
 	}
-	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, 0.3 * ( b.z - 0.5 ), k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ) );
+	// (one light runs over all that is locked: here is how far on of it the root of this one is)
+	let bend = select( 0.3 * ( b.z - 0.5 ), ( p.on * k.way - 0.5 * long ) / BAND - since * k.pace, k.locks > 0 );
+	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, bend, k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ), smoothstep( 0.0, 0.2, k.dark - fract( a.z * 13.7 ) ), 0, vec2f( 0 ) );
 
 }
 
