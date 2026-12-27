@@ -1,10 +1,11 @@
 // The page the waters of the island are built on: a pool in the wood, the brook that falls into it and the stream that leaves it, and pictures of them for comparing.
 //
-// The wood and its light are those of app/scenes/wood/, with a place of its own; the water is the sea's (packages/render/sea/). A tool serves the files, waits, and asks
-// `window.__GLADE__.shoot( job )` for pictures, which go back to it as raw light. Nothing of the old water is loaded.
+// The wood and its light are those of app/scenes/wood/, with a place of its own; the water is the sea's (packages/render/sea/). `scenes.html?scene=glade&place=<address>` reads the files from
+// a small file server outside the repository and waits; a tool then asks `window.__GLADE__.shoot( job )` for pictures, which go back to it as raw light. Nothing of the old water is loaded.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Kit, Light, TEXTURE, gpuDevice, roundView, sunward, type Device, type GpuBuffer, type GpuTexture, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
-import { Depths, Kernels, lawn, lightOf, places, Sheet, Surf, Surface, Timing, type Breakers, type Heaven, type Parts, type SurfLook, type Weather, type Work } from '../../../packages/render/sea/index.ts';
+import { BUFFER, Kit, TEXTURE, gpuDevice, type Device, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
+import { Light, middleOf, sunward, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { WaterDepths, Kernels, lawn, lightOf, places, WaterSheet, Surf, Surface, Timing, type Breakers, type Heaven, type WaterParts, type SurfLook, type SeaWeather, type Work } from '../../../packages/render/sea/index.ts';
 import { Day } from '../wood/Day.ts';
 import { Place, type PlaceView } from '../wood/Place.ts';
 import type { Weathered } from '../wood/Weather.ts';
@@ -37,7 +38,7 @@ export interface Job {
 	/** how many times light goes on from thing to thing */
 	bounces?: number;
 	/** how much of each part of the water's light is shown; `surface: false`: the wood alone, dry */
-	parts?: Parts;
+	parts?: WaterParts;
 	/** for how many seconds the brook has run when the picture is taken; 0: the pool stands full and still, and nothing runs. (All that is told in seconds and metres here is meant for the place itself; only a camera stands in its model.) */
 	runs?: number;
 	/** what this place's waters do otherwise than waters.ts says */
@@ -47,7 +48,7 @@ export interface Job {
 	/** nothing comes in: a pool of its own, with what drips from the trees */
 	still?: boolean;
 	/** how the air over a great water moves, otherwise than waters.ts says */
-	breeze?: Partial<Weather>;
+	breeze?: Partial<SeaWeather>;
 	/** what the water is like; by default clear, stained by leaves where it is still, and full of chalk in the great falls' lagoon */
 	water?: WaterName;
 	/** what the waters are in each cell goes along, for looking into: height, depth or less than nothing, velocity ( level.wgsl ); the foam; how wet the ground is; the air round the falls ( breath.wgsl ); and the last frames of what the water mirrors and of what lies in it, and its surface as it is drawn ( skin.wgsl ) */
@@ -81,8 +82,8 @@ const rising = ( x: number, from: number, to: number ) => { const t = Math.min( 
 export async function startGlade( address: string ): Promise<void> {
 
 	const status = document.getElementById( 'loading' )!, errors: string[] = [];
-	const { gpu } = navigator as unknown as { gpu: { requestAdapter( options: object ): Promise<{ limits: Record<string, number> }> } }, { limits } = await gpu.requestAdapter( { powerPreference: 'high-performance' } );
-	const renderer = new WebGPURenderer( { antialias: false, requiredLimits: { maxBufferSize: limits.maxBufferSize, maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize } } );
+	const { gpu } = navigator as unknown as { gpu: { requestAdapter( options: object ): Promise<{ limits: Record<string, number> }> } }, { limits: { maxBufferSize, maxStorageBufferBindingSize, maxStorageBuffersPerShaderStage, maxTextureArrayLayers } } = await gpu.requestAdapter( { powerPreference: 'high-performance' } );
+	const renderer = new WebGPURenderer( { antialias: false, requiredLimits: { maxBufferSize, maxStorageBufferBindingSize, maxStorageBuffersPerShaderStage, maxTextureArrayLayers } } );
 	await renderer.init();
 	const device = gpuDevice<Device>( renderer ), kit = new Kit( device ), kernels = new Kernels( kit, { 'airing.wgsl': airing, 'asking.wgsl': asking, 'bathed.wgsl': bathed, 'canopy.wgsl': canopy, 'lay.wgsl': lay } );
 	device.addEventListener( 'uncapturederror', ( event ) => errors.push( event.error.message ) );
@@ -104,7 +105,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 	const brooks = new Map<string, Promise<{ brook: Breakers; level: number }>>(), keyOf = ( ...of: unknown[] ) => JSON.stringify( of );
 	/** The waters after so many seconds, each run once. */
-	function brookAfter( seconds: number, still: boolean, breeze: Partial<Weather>, as: Partial<BrookKind> ): Promise<{ brook: Breakers; level: number }> {
+	function brookAfter( seconds: number, still: boolean, breeze: Partial<SeaWeather>, as: Partial<BrookKind> ): Promise<{ brook: Breakers; level: number }> {
 
 		const key = keyOf( seconds, still, breeze, as ), { size: model } = basin, open: Partial<BrookKind> = { waves: { ...BREEZE, weather: { ...BREEZE.weather, ...breeze }, model }, breath: SPRAY };
 		if ( ! brooks.has( key ) ) brooks.set( key, begin( kernels, basin, merged( { ...BROOK, ...basin.waters, ...( model > 1 ? open : still ? { waves: CALM } : {} ) }, as ), seconds > 0 && ! still ).then( async ( begun ) => {
@@ -204,7 +205,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 	}
 
-	let held: { key: string; light: Light } | null = null;
+	let held: { key: string; light: Light; middle: Vec } | null = null;
 	/** The wood's light round a view: what stands there never changes, so it serves until the eye goes elsewhere. */
 	function lightFor( { eye, target }: PlaceView, hour: string ): Light {
 
@@ -212,9 +213,9 @@ export async function startGlade( address: string ): Promise<void> {
 		if ( held?.key !== key ) {
 
 			held?.light.destroy();
-			const round = roundView( eye, target );
-			held = { key, light: new Light( kit, place, round ) };
-			held.light.stand( round.middle );
+			held = { key, light: new Light( kit, place ), middle: middleOf( eye, target, ( x, z ) => place.groundAt( x, z ) ) };
+			place.stand( held.middle );
+			held.light.stand( held.middle );
 
 		}
 		return held.light;
@@ -239,7 +240,7 @@ export async function startGlade( address: string ): Promise<void> {
 		step( 'water' );
 		await stand( 0 );
 		const light = lightFor( at, typeof sun === 'string' && skies[ sun ].face ? 'moon' : 'day' );
-		place.weather.set( { wet: 0.12, ...weather, pools: wet }, roundView( at.eye, at.target ).middle );
+		place.weather.set( { wet: 0.12, ...weather, pools: wet }, held!.middle );
 		place.paint( 'real' );
 		place.blow( null );
 		const shines = await shining( sun, mist ), heaven: Heaven = heavenOf( kernels, shines ), moonlit = !! shines.seen?.face, kind = inModel( WATERS[ what ], model ), deep = lightOf( kind, heaven );
@@ -257,8 +258,8 @@ export async function startGlade( address: string ): Promise<void> {
 			// (the light on the water and the net that it throws are told over cells of the small waves)
 			size = Math.max( Math.round( BROOK.small / cell ), 1 ), wide = size * cell, rows = cells.map( ( n ) => Math.floor( n / size ) ) as [ number, number ],
 			// (there is no water farther from the eye than the farthest corner of this ground)
-			far = Math.hypot( ...[ 0, 1 ].map( ( i ) => Math.max( Math.abs( corner[ i ] - view.camera.at[ i ] ), Math.abs( corner[ i ] + cells[ i ] * cell - view.camera.at[ i ] ) ) ) ), sheet = new Sheet( kernels, view.fan( { along: 1.3, across: 0.9, finest: 0.006, far } ) ), over = new Sheet( kernels, lawn( [ corner[ 0 ] + wide / 2, corner[ 1 ] + wide / 2 ], rows[ 0 ], rows[ 1 ], wide, true ) );
-		const canopied = new Canopy( kernels, corner, rows, wide, level ), depths = new Depths( kernels, heaven, kind, deep, { ground: basin, size, blur: 0.02 } ), { falls, breath } = brook, airy = falls && wet ? new Airlight( kernels, heaven, falls.from, falls.to ) : null;
+			far = Math.hypot( ...[ 0, 1 ].map( ( i ) => Math.max( Math.abs( corner[ i ] - view.camera.at[ i ] ), Math.abs( corner[ i ] + cells[ i ] * cell - view.camera.at[ i ] ) ) ) ), sheet = new WaterSheet( kernels, view.fan( { along: 1.3, across: 0.9, finest: 0.006, far } ) ), over = new WaterSheet( kernels, lawn( [ corner[ 0 ] + wide / 2, corner[ 1 ] + wide / 2 ], rows[ 0 ], rows[ 1 ], wide, true ) );
+		const canopied = new Canopy( kernels, corner, rows, wide, level ), depths = new WaterDepths( kernels, heaven, kind, deep, { ground: basin, size, blur: 0.02 } ), { falls, breath } = brook, airy = falls && wet ? new Airlight( kernels, heaven, falls.from, falls.to ) : null;
 		const seen = kit.texture( 'the water seen', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), flying = kit.texture( 'the water that flies', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), all = kit.buffer( 'the picture', width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC );
 		airy?.ask( light, shines, basin );
 		for ( let frame = 0; frame < frames; frame ++ ) {

@@ -1,5 +1,5 @@
 // The water that falls free over the brinks of a shore's or a brook's ground (falls.wgsl).
-import { BUFFER, type GpuBuffer, type RenderPass } from '../light/Gpu.ts';
+import { BUFFER, type GpuBuffer, type RenderPass } from '../detail/Gpu.ts';
 import { wide } from './Heaven.ts';
 import type { Block, Drawer, Given, Kernels, Work } from './Kernels.ts';
 import type { Vec } from './View.ts';

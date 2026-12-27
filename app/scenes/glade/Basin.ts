@@ -1,6 +1,7 @@
 // The bed that the glade's waters run over, and those waters as they are begun: what stands in the pool, where the brook wells up, where the stream leaves.
-import { BUFFER, type GpuBuffer } from '../../../packages/render/light/index.ts';
-import { Breakers, pour, Waves, type BreakersOptions, type Heights, type Kernels, type Vec, type WavesOptions } from '../../../packages/render/sea/index.ts';
+import { BUFFER, type GpuBuffer } from '../../../packages/render/detail/index.ts';
+import type { Vec } from '../../../packages/render/light/index.ts';
+import { Breakers, pour, Waves, type BreakersOptions, type Heights, type Kernels, type WavesOptions } from '../../../packages/render/sea/index.ts';
 import { dusty } from './waters.ts';
 
 /**

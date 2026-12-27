@@ -1,7 +1,8 @@
 // The stand-in ground of the cove, a field of heights with its colours (the lab's beds.py): it only shows what the water does with a
 // ground under it. The ground's own conversation makes the real one.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type RenderPass } from '../../../packages/render/light/Gpu.ts';
-import { level, NEARER, pour, pyramid, wide, type Block, type Drawer, type Given, type Heaven, type Heights, type Kernels, type Seen, type Shade, type Standing, type Vec, type WaterKind, type Work } from '../../../packages/render/sea/index.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type RenderPass } from '../../../packages/render/detail/index.ts';
+import type { Vec } from '../../../packages/render/light/index.ts';
+import { level, NEARER, pour, pyramid, wide, type Block, type Drawer, type Given, type Heaven, type Heights, type Kernels, type SeenAs, type Shade, type StandingBy, type WaterKind, type Work } from '../../../packages/render/sea/index.ts';
 
 /** What a bed's file tells; its numbers follow in another, the heights and then the colours in half floats, four to a cell. */
 interface BedFile { corner: [ number, number ]; cell: number; cells: [ number, number ] }
@@ -55,7 +56,7 @@ export class Relief {
 
 	}
 
-	/** The land's own shadow, on itself and on the water over it, a point for each cell (Sheet.water): what the light in the mist asks for. */
+	/** The land's own shadow, on itself and on the water over it, a point for each cell (WaterSheet.water): what the light in the mist asks for. */
 	cast( work: Work, water: GpuBuffer ): this {
 
 		work.clear( this.got ).clear( this.crown );
@@ -113,15 +114,15 @@ export class Relief {
 /** What shines on the ground at night: how bright, how much of the ground it covers, how large its patches and its single plants are, metres. */
 export type Vines = readonly [ bright: number, covers: number, patch: number, plant: number ];
 
-export class Ground implements Standing {
+export class Ground implements StandingBy {
 
-	readonly seen: readonly Seen[] = [ 'standing', 'twin', 'sunken' ];
+	readonly seen: readonly SeenAs[] = [ 'standing', 'twin', 'sunken' ];
 	readonly low: number;
 
 	/** what the water leaves on the ground (Surf.left) */
 	private readonly left: Given;
 
-	/** `below`: what lights things in the water (Depths.given). */
+	/** `below`: what lights things in the water (WaterDepths.given). */
 	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: Heaven, private readonly below: Given, left?: Given, private readonly lit: Vines = [ 0, 0, 1, 1 ] ) {
 
 		const nothing = ( layers: number ) => kernels.kit.texture( 'nothing', 'rgba16float', [ 1, 1, layers ], TEXTURE.SAMPLED );
@@ -130,7 +131,7 @@ export class Ground implements Standing {
 
 	}
 
-	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, how: Seen, { E, A }: { E: Block; A: Block } ): void {
+	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, how: SeenAs, { E, A }: { E: Block; A: Block } ): void {
 
 		const { bed: { corner, cell, cells, heights, colours }, heaven, below, left } = this, [ vertex, fragment ] = { standing: [ 'standing', 'seen_there' ], twin: [ 'twin', 'mirrored_there' ], sunken: [ 'lying', 'seen_below' ] }[ how ];
 		set( this.kernels.drawer( 'ground.wgsl', { vertex, fragment, targets: [ { format: 'rgba16float' } ], depth: NEARER, primitive: { topology: 'triangle-strip' } } ), { E, ...( how === 'sunken' ? {} : { A } ), H: { corner, cell, cells, lit: this.lit }, heights, colours, sky: heaven.map, bright: heaven.bright, ...below, ...left } );

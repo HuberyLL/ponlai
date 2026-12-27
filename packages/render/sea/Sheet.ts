@@ -1,12 +1,12 @@
 // The water's surface for one picture: a grid's points (View.ts), moved by the waves, ready to be drawn.
-import { BUFFER, type GpuBuffer, type RenderPass } from '../light/Gpu.ts';
+import { BUFFER, type GpuBuffer, type RenderPass } from '../detail/Gpu.ts';
 import type { Heights } from './Depths.ts';
 import type { Cover } from './Foam.ts';
 import { pour, type Drawer, type Given, type Kernels, type Work } from './Kernels.ts';
 import { EARTH, type Grid } from './View.ts';
 import { ALL, type Shares, type Waves } from './Waves.ts';
 
-export class Sheet {
+export class WaterSheet {
 
 	readonly points: number;
 	/** the still sea's points; what surface.wgsl or skin.wgsl leaves, two for each; the ways they look and how shallow the water is (facing.wgsl) */

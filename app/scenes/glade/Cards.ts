@@ -1,6 +1,7 @@
 // White cards in the wood, by which it is asked for its light: they are written down as its own things write themselves, as an eye far overhead would see them, and lit as
 // everything else is. Where they lie and which way they face is a fragment shader's to say.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Light, type Shining } from '../../../packages/render/light/index.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
+import type { Light, Shining } from '../../../packages/render/light/index.ts';
 import type { Given, Kernels } from '../../../packages/render/sea/index.ts';
 
 /** How high that eye stands, metres: so high that all its ways go straight down. */

@@ -29,4 +29,7 @@ fn rested( place: vec3f, faces: vec3f, kind: u32 ) -> Swayed {
 
 }
 
+fn swaying() -> bool { return false; }
+fn stirred( rest: vec3f, kind: u32 ) -> vec3f { return vec3f( 0 ); }
+
 fn waxing( rest: vec3f, kind: u32 ) -> f32 { return 1; }

@@ -1,6 +1,7 @@
 // The light that a wood lets through to the water in it, as the water asks for it (packages/render/sea/Depths.ts `Shade`): the wood is asked with a white card at every
 // cell of the water's surface (Cards.ts).
-import { TEXTURE, type GpuBuffer, type GpuTexture, type Light, type Shining } from '../../../packages/render/light/index.ts';
+import { TEXTURE, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
+import type { Light, Shining } from '../../../packages/render/light/index.ts';
 import type { Heaven, Kernels, Shade } from '../../../packages/render/sea/index.ts';
 import { Cards, HIGH, NEAR } from './Cards.ts';
 import { TO_WIDE } from './colours.ts';

@@ -55,7 +55,7 @@ export const unit = ( a: Vec ): Vec => {
 };
 const spaced = ( from: number, to: number, count: number ) => Array.from( { length: count }, ( _, i ) => from + ( to - from ) * i / ( count - 1 ) );
 
-export class View {
+export class WaterView {
 
 	/** ahead, to the right, up; the focal length in pixels; which way ahead is, radians from the east */
 	readonly ahead: Vec;

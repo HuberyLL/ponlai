@@ -1,6 +1,7 @@
 // The light in the wood's air, for what flies in it (packages/render/sea/aloft.wgsl): the wood is asked with white cards that hang in every cell of a box (Cards.ts).
-import { TEXTURE, type GpuTexture, type Light, type Shining } from '../../../packages/render/light/index.ts';
-import type { Breath, Given, Heaven, Kernels, Vec } from '../../../packages/render/sea/index.ts';
+import { TEXTURE, type GpuTexture } from '../../../packages/render/detail/index.ts';
+import type { Light, Shining, Vec } from '../../../packages/render/light/index.ts';
+import type { Breath, Given, Heaven, Kernels } from '../../../packages/render/sea/index.ts';
 import type { Basin } from './Basin.ts';
 import { Cards, HIGH, NEAR } from './Cards.ts';
 import { TO_WIDE } from './colours.ts';

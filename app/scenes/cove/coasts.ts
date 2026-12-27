@@ -1,10 +1,10 @@
 // The cove's shores as they are run from rest here, not taken as the lab has kept them (Saved.ts): their waves, their water, their foam.
 // Only the ground is a file, heights under the water's cells and under the foam's (the lab's recipes.py).
-import { Breakers, Waves, WEATHERS, type Body, type BreakersOptions, type FoamOptions, type Kernels, type ShoreOptions, type Weather } from '../../../packages/render/sea/index.ts';
+import { Breakers, Waves, WEATHERS, type WaterBody, type BreakersOptions, type FoamOptions, type Kernels, type ShoreOptions, type SeaWeather } from '../../../packages/render/sea/index.ts';
 
 interface Begun extends Omit<BreakersOptions, 'shore' | 'ground' | 'ride'> {
 	/** the waves that come in, all one way: how deep the sea is outside, and the wind and the swell there */
-	waves: { way: number; depth: number; weather: Partial<Weather>; swell: readonly [ height: number, period: number, spread: number ] };
+	waves: { way: number; depth: number; weather: Partial<SeaWeather>; swell: readonly [ height: number, period: number, spread: number ] };
 	shore: Omit<ShoreOptions, 'bed'>;
 	/** how fast a front runs, m/s */
 	pace: number;
@@ -34,7 +34,7 @@ const coveFoam = ( corner: readonly [ number, number ], cells: readonly [ number
 /** Foam on the open sea: broad whirls, streaks and old nets. */
 const OPEN = { yields: 0.05, burst: 0.7, rise: 1.5, smallest: 0.22, largest: 5, lean: 0.1, long: 2, weak: 1.5, grain: 0.25, spread: 0.35, sharp: 1, pace: 0.9, swept: 2, calm: 0.5, subs: 2, rides: 4 } as const;
 /** Something that goes straight on, or round in a ring so many metres wide ( to its left; below nothing to its right ), and at a moment is at a place, heading some way ( degrees from the east ). */
-const going = ( when: number, at: readonly [ number, number ], degrees: number, speed: number, kind: Omit<Body, 'at' | 'way'>, ring = 1e6 ) => ( time: number ): Body => {
+const going = ( when: number, at: readonly [ number, number ], degrees: number, speed: number, kind: Omit<WaterBody, 'at' | 'way'>, ring = 1e6 ) => ( time: number ): WaterBody => {
 
 	const a = degrees * D, b = a + speed * ( time - when ) / ring;
 	return { ...kind, at: [ at[ 0 ] + ring * ( Math.sin( b ) - Math.sin( a ) ), at[ 1 ] - ring * ( Math.cos( b ) - Math.cos( a ) ) ], way: [ Math.cos( b ), Math.sin( b ) ] };

@@ -1,7 +1,8 @@
 // What an eye by a pool in the wood sees, but the water itself: what stands round it, the same mirrored, which is what the water shows of it, and what lies
 // in the water, bent. All three are the wood's own things under its own light.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Light, type Mist, type Sway, type Vapour } from '../../../packages/render/light/index.ts';
-import { Nearest, View, type Block, type Breath, type Given, type Heaven, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
+import type { Light, Mist, Sway, Vapour } from '../../../packages/render/light/index.ts';
+import { Nearest, WaterView, type Block, type Breath, type Given, type Heaven, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
 import weather from '../wood/weather.wgsl?raw';
 import cloudy from '../wood/cloudy.wgsl?raw';
 import type { Place, PlaceView } from '../wood/Place.ts';
@@ -39,7 +40,7 @@ export class Round {
 	private readonly breathed: GpuBuffer | null = null;
 	/** uneven air, a block that goes on without a seam */
 	private readonly cloud: GpuTexture | null = null;
-	private view: View | null = null;
+	private view: WaterView | null = null;
 
 	constructor( private readonly kernels: Kernels, place: Place, private readonly width: number, private readonly height: number, { beside = Math.ceil( width / 6 ), edge = Math.ceil( width / 16 ), breath = null }: { beside?: number; edge?: number; breath?: Breath | null } = {} ) {
 
@@ -71,9 +72,9 @@ export class Round {
 	}
 
 	/** The eye as the water's shaders know it: their up is z, and y goes north. */
-	static eyeOf( { eye, target, fov }: PlaceView, width: number, height: number ): View {
+	static eyeOf( { eye, target, fov }: PlaceView, width: number, height: number ): WaterView {
 
-		return new View( { at: [ eye[ 0 ], - eye[ 2 ], eye[ 1 ] ], to: [ target[ 0 ], - target[ 2 ], target[ 1 ] ], fov: 2 * Math.atan( Math.tan( fov * Math.PI / 360 ) * width / height ) * 180 / Math.PI }, width, height );
+		return new WaterView( { at: [ eye[ 0 ], - eye[ 2 ], eye[ 1 ] ], to: [ target[ 0 ], - target[ 2 ], target[ 1 ] ], fov: 2 * Math.atan( Math.tan( fov * Math.PI / 360 ) * width / height ) * 180 / Math.PI }, width, height );
 
 	}
 
@@ -87,7 +88,7 @@ export class Round {
 	}
 
 	/** `level`: that of the water that mirrors. */
-	look( at: PlaceView, level: number ): View {
+	look( at: PlaceView, level: number ): WaterView {
 
 		const { height, standing, twin, inside } = this, wider = ( { pad }: Part ): number => 2 * Math.atan( Math.tan( at.fov * Math.PI / 360 ) * ( height + 2 * pad ) / height ) * 180 / Math.PI, down = ( [ x, y, z ]: PlaceView[ 'eye' ] ): PlaceView[ 'eye' ] => [ x, 2 * level - y, z ];
 		standing.things.look( at );
@@ -99,7 +100,7 @@ export class Round {
 	}
 
 	/**
-	 * Draws one frame of all three and lights them. `shift`: how far the picture is moved, pixels; `below`: the light in the water (Depths.given); `fly`: draws what flies, for the mirror's picture;
+	 * Draws one frame of all three and lights them. `shift`: how far the picture is moved, pixels; `below`: the light in the water (WaterDepths.given); `fly`: draws what flies, for the mirror's picture;
 	 * `over`: lays the water over what stands there, before the mist in front of both shines.
 	 */
 	draw( light: Light, { turn, shift: [ x, y ], heaven, mist, below, level, fly, over }: { turn: number; shift: readonly [ number, number ]; heaven: Heaven; mist: Mist | null; below: Given; level: number; fly?: ( work: Work, into: GpuTexture, depth: GpuTexture, mirror: boolean ) => void; over?: () => void } ): void {

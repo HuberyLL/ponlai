@@ -1,6 +1,6 @@
 // How long each step of the sea's work keeps the GPU, to find what is dear: every kernel then runs in a pass of its own, so all of it
 // together takes a little longer than without this.
-import { BUFFER, type Device, type Encoder, type GpuBuffer } from '../light/Gpu.ts';
+import { BUFFER, type Device, type Encoder, type GpuBuffer } from '../detail/Gpu.ts';
 
 interface Timed extends Device { createQuerySet( d: { type: 'timestamp'; count: number } ): { destroy(): void } }
 interface Resolving extends Encoder { resolveQuerySet( set: object, first: number, count: number, into: GpuBuffer, offset: number ): void }

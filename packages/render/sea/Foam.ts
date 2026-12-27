@@ -1,9 +1,9 @@
 // The one foam of the whole sea, on a field of cells that lies on the still sea or, near a shore, on the water that moves there
 // (foam.wgsl): what breaks gives it air and stirring, the boils of the stirred water sweep it into a net, and it bursts.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../light/Gpu.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import { level, pour, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import { everywhere, Lively, type Stirring, type Tiles } from './Lively.ts';
-import type { View } from './View.ts';
+import type { WaterView } from './View.ts';
 import type { Shares, Waves } from './Waves.ts';
 
 const BANDS = 4, N = 512;
@@ -301,7 +301,7 @@ export class Whitecaps {
 	private time: number;
 	private steps = 0;
 
-	constructor( private readonly kernels: Kernels, private readonly waves: Waves, view: View, till: number, private readonly breaking: Breaking, { cells = 2048, sizes = [ 0.06, 0.15, 0.375, 0.94 ], seconds = 14, look = {} as Partial<CoverLook> } = {} ) {
+	constructor( private readonly kernels: Kernels, private readonly waves: Waves, view: WaterView, till: number, private readonly breaking: Breaking, { cells = 2048, sizes = [ 0.06, 0.15, 0.375, 0.94 ], seconds = 14, look = {} as Partial<CoverLook> } = {} ) {
 
 		const [ x, y ] = view.ground( view.width / 2, view.height ), { at } = view.camera, near = [ x - at[ 0 ], y - at[ 1 ] ], far = Math.hypot( near[ 0 ], near[ 1 ] );
 		this.fields = sizes.map( ( cell, k ) => {

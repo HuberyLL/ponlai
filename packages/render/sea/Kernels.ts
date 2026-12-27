@@ -5,7 +5,7 @@
 // has for it: a buffer, a texture, a sampler, or for a uniform block its numbers by the names in its struct, packed as the
 // struct declares them. So the shader alone says how its numbers lie, and one that is missing, or that it does not know, is an
 // error with its name in it.
-import { BUFFER, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderState, type RenderStep, type Resource } from '../light/Gpu.ts';
+import { BUFFER, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderState, type RenderStep, type Resource } from '../detail/Gpu.ts';
 import type { Tiles } from './Lively.ts';
 import type { Timing } from './Timing.ts';
 

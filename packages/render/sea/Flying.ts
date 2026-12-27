@@ -1,6 +1,6 @@
 // The water in the air as a picture shows it: the drops one by one (drops.wgsl) and the mist of all that are too fine for that (mist.wgsl, fog.wgsl),
 // with the light that goes about in it (scatter.wgsl).
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type RenderPass } from '../light/Gpu.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type RenderPass } from '../detail/Gpu.ts';
 import { wide, type Heaven } from './Heaven.ts';
 import type { Block, Drawer, Given, Kernels, Work } from './Kernels.ts';
 import type { Vec } from './View.ts';
@@ -69,7 +69,7 @@ export class Flying {
 
 	}
 
-	/** The mist of the drops as they are now, and the sun's light in it. `below`: what sunlit.wgsl binds, for the land's shadow on it (Depths.given). */
+	/** The mist of the drops as they are now, and the sun's light in it. `below`: what sunlit.wgsl binds, for the land's shadow on it (WaterDepths.given). */
 	lay( work: Work, below: Given ): this {
 
 		const { kernels, drops: { list, count }, look: { mist }, cells, wide, fog, crossed, aside, light, sums, haze } = this;
@@ -100,7 +100,7 @@ export class Flying {
 
 	}
 
-	/** The drops, among all that stands there. `below`: what sunlit.wgsl and lands.wgsl bind (Depths.given). */
+	/** The drops, among all that stands there. `below`: what sunlit.wgsl and lands.wgsl bind (WaterDepths.given). */
 	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, { E, A, below, turn }: { E: Block; A: Block; below: Given; turn: number } ): void {
 
 		const { kernels, heaven, drops: { list, count }, look: { least } } = this;

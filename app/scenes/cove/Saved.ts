@@ -1,6 +1,6 @@
 // A shore at a moment that the lab has worked out and kept (its state.py): the very water of the pictures that Blender took, so that
 // what differs in ours can only come from how it is drawn.
-import { BUFFER, type GpuBuffer } from '../../../packages/render/light/Gpu.ts';
+import { BUFFER, type GpuBuffer } from '../../../packages/render/detail/index.ts';
 import { everywhere, pour, Waves, WEATHERS, type Coast, type FoamField, type Kernels, type Tiles } from '../../../packages/render/sea/index.ts';
 
 type Pair = [ number, number ];

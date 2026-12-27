@@ -3,7 +3,7 @@
 //
 // All light is told in the primaries of Rec. 2020. What a few metres of water let through is a purer blue-green than a screen's
 // three colours can mix: told in them its red is below nothing.
-import { TEXTURE, type GpuSampler, type GpuTexture } from '../light/Gpu.ts';
+import { TEXTURE, type GpuSampler, type GpuTexture } from '../detail/Gpu.ts';
 import { level, pyramid, type Block, type Kernels } from './Kernels.ts';
 import type { Vec } from './View.ts';
 

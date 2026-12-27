@@ -1,5 +1,5 @@
 // How near the things in a picture are, and the same for squares of it that grow from one pixel to 256: a ray across the picture passes over what it cannot meet (nearest.wgsl).
-import type { GpuTexture } from '../light/Gpu.ts';
+import type { GpuTexture } from '../detail/Gpu.ts';
 import { level, type Kernels, type Work } from './Kernels.ts';
 
 const LEVELS = 9, LARGEST = 1 << LEVELS - 1;

@@ -6,7 +6,7 @@ export const TILE_TURNS = [ 0.31, 1.17, 2.03, 2.71, 0.77 ] as const;
 export const TILE_CUTS = [ 1e5, 28, 6.5, 1.5, 0.36, 0.05 ] as const;
 
 /** Angles are radians from the east, turning to the north. */
-export interface Weather {
+export interface SeaWeather {
 	/** at 10 m, metres a second */
 	wind: number;
 	/** the inverse wave age: 0.84 a full-grown sea, 1 to 3 a young one */
@@ -46,4 +46,4 @@ export const WEATHERS = {
 	fresh: { wind: 11.5, age: 1.8, way: 128 * D, ripple: 0.08, narrow: 0.8, gain: 2, gust: 0.25, patch: 70, swell: [ 1.8, 7.5, 140 * D, 8 ] },
 	/** next to no wind, a swell from far away */
 	rolling: { wind: 5, age: 2, way: 84 * D, ripple: 0.3, narrow: 1.4, gain: 1.5, gust: 0.5, patch: 30, swell: [ 1, 5, 96 * D, 10 ] },
-} as const satisfies Record<string, Weather>;
+} as const satisfies Record<string, SeaWeather>;

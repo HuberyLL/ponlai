@@ -1,5 +1,6 @@
 // The places and the light in which the new sea is judged: the same waves, sky and camera as in the pictures that Blender takes of it.
-import { ALL, WEATHERS, type AirKind, type Breaking, type Camera, type FanOptions, type FlyingLook, type Shares, type SurfLook, type Vec, type WaterKind, type WavesOptions } from '../../../packages/render/sea/index.ts';
+import type { Vec } from '../../../packages/render/light/index.ts';
+import { ALL, WEATHERS, type AirKind, type Breaking, type Camera, type FanOptions, type FlyingLook, type Shares, type SurfLook, type WaterKind, type WavesOptions } from '../../../packages/render/sea/index.ts';
 import { GOING } from './coasts.ts';
 import type { Vines } from './Ground.ts';
 import type { Copy } from './Stones.ts';

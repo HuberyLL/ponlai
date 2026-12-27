@@ -1,6 +1,6 @@
 // The water near land (shore.wgsl), stepped from rest: the open sea's long waves come in over its edge (rim.wgsl), or, inland, it wells up in some places
 // and drains away in others; and it is made ready for all that reads it (level.wgsl). The same start always gives the same water.
-import type { GpuBuffer } from '../light/Gpu.ts';
+import type { GpuBuffer } from '../detail/Gpu.ts';
 import { brinksOf, Falls, type FallsKind } from './Falls.ts';
 import { felt } from './felt.ts';
 import { pour, type Block, type Given, type Kernels, type Work } from './Kernels.ts';

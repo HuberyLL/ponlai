@@ -1,5 +1,5 @@
 // The light in the water: the net that the waves throw on the ground (net.wgsl), and what of the sky gets down there (depths.wgsl).
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
 import type { Heaven } from './Heaven.ts';
 import { level, pyramid, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import type { Vec } from './View.ts';
@@ -42,7 +42,7 @@ export interface Shade {
 	land?: { around: GpuTexture; upward: GpuTexture };
 }
 
-export class Depths {
+export class WaterDepths {
 
 	/** the net's three colours, and how high the water stands there */
 	readonly net: GpuTexture;

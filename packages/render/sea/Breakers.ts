@@ -1,6 +1,6 @@
 // A piece of shore whose sea breaks: its water (Shore.ts), the foam that this carries and leaves (carry.wgsl, Foam.ts), the crumbs in it
 // (bubbles.wgsl), the drops that it throws (throw.wgsl, spray.wgsl), the sand that it stirs up (silt.wgsl), all moved on in step.
-import { BUFFER, type GpuBuffer } from '../light/Gpu.ts';
+import { BUFFER, type GpuBuffer } from '../detail/Gpu.ts';
 import { Breath, type BreathKind } from './Breath.ts';
 import type { Falls } from './Falls.ts';
 import { Foam, type FoamOptions } from './Foam.ts';
@@ -28,7 +28,7 @@ export interface SprayKind {
 	loose: number; churns: number; alike: number; pace: number; fine: number; lumps: number; gathers: number; draws: number; frays: number; whole: number;
 }
 /** What goes through the water (bodies.wgsl): where it is and where it heads, a unit long; half its length and width at the water; how deep it presses the water down, metres; how fast it drives it back, m/s; how much air its stern beats in, metres, how hard it stirs, m²/s², and how much of that its bow does. */
-export interface Body { at: readonly [ number, number ]; way: readonly [ number, number ]; long: number; wide: number; draft: number; jet: number; air: number; stir: number; bow: number; seed: number }
+export interface WaterBody { at: readonly [ number, number ]; way: readonly [ number, number ]; long: number; wide: number; draft: number; jet: number; air: number; stir: number; bow: number; seed: number }
 export interface SiltKind { lifts: number; scours: number; sinks: number; spreads: number; puff: number; brings: number; above: number }
 
 export interface BreakersOptions {
@@ -49,14 +49,14 @@ export interface BreakersOptions {
 	/** the air round its falls, and the mist in it */
 	breath?: Partial<BreathKind>;
 	/** what goes through it at a moment, eight at most: it needs ripples that heave */
-	bodies?: ( time: number ) => readonly Body[];
+	bodies?: ( time: number ) => readonly WaterBody[];
 }
 
 const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0, spats: 0, holds: 1e9, gouts: 0, spills: 0 };
 const CRUMBS: CrumbKind = { count: 2e6, crowd: 4000, life: 7, small: 0.004, large: 0.025, wander: 0.004, seed: 17 };
 const SPRAY: SprayKind = { count: 1e6, seed: 9, least: 1.2, throws: 900, jet: 2.6, back: 0.5, drag: 2.3e-4, wind: [ 0, 0 ], strand: 0.55, large: 0.012, small: 0.0008, settles: 0.5, loose: 1, churns: 0, alike: 0, pace: 0.935, fine: 0.6, lumps: 1, gathers: 0, draws: 0.3, frays: 0, whole: 0 };
 const SILT: SiltKind = { lifts: 1.6, scours: 9, sinks: 0.02, spreads: 0.05, puff: 2.6, brings: 0, above: 1e9 };
-const NOBODY: Body = { at: [ 0, 0 ], way: [ 1, 0 ], long: 1, wide: 1, draft: 0, jet: 0, air: 0, stir: 0, bow: 0, seed: 0 };
+const NOBODY: WaterBody = { at: [ 0, 0 ], way: [ 1, 0 ], long: 1, wide: 1, draft: 0, jet: 0, air: 0, stir: 0, bow: 0, seed: 0 };
 /** Two cells of water whose surfaces lie so far apart, metres, are not one water where some of it falls. */
 const APART = 0.15;
 /** The foam moves on once for so many steps of the water, the sand in it once for so many, and the air round what falls once for so many of the foam's. */
@@ -75,7 +75,7 @@ export class Breakers implements Coast {
 	breath: Breath | null = null;
 
 	private readonly breathes: Partial<BreathKind> | null;
-	private readonly bodies: ( ( time: number ) => readonly Body[] ) | null;
+	private readonly bodies: ( ( time: number ) => readonly WaterBody[] ) | null;
 	private readonly shore: Shore;
 	private readonly carry: Block;
 	private readonly ground: GpuBuffer;

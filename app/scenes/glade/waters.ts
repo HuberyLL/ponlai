@@ -1,5 +1,6 @@
 // The waters of the glade in numbers: how the brook runs, what fresh water is made of, how its foam and its ripples look.
-import { WEATHERS, type Shares, type SurfLook, type Vec, type WaterKind, type Weather } from '../../../packages/render/sea/index.ts';
+import type { Vec } from '../../../packages/render/light/index.ts';
+import { WEATHERS, type Shares, type SurfLook, type WaterKind, type SeaWeather } from '../../../packages/render/sea/index.ts';
 import type { BrookKind } from './Basin.ts';
 
 /** Clear water that has come through a wood: red dies first, as in the sea; and what the leaves have stained it with takes some of the blue. So it goes from clear to a pale green with depth. Hardly anything hangs in it. */
@@ -59,7 +60,7 @@ export const LOOK: SurfLook = { cover: { white: 0.07, one: 0.9, heaped: 22, whol
 export const merged = <T extends Partial<BrookKind>>( kind: T, { shore, foam, carry, ...other }: Partial<BrookKind> ): T => ( { ...kind, ...other, shore: { ...kind.shore, ...shore }, foam: { ...kind.foam, ...foam }, carry: { ...kind.carry, ...carry } } );
 
 /** What a great water does in its own way: how it runs, foams and breathes, the breeze over it, how its foam lies. */
-export interface Great { kind: Partial<BrookKind>; breeze: Partial<Weather>; look?: SurfLook }
+export interface Great { kind: Partial<BrookKind>; breeze: Partial<SeaWeather>; look?: SurfLook }
 
 /** No drop from a leaf shows on a great water, and its own whirls soon wear out waves so short. */
 const LAPS: BrookKind[ 'ripples' ] = { drips: 0, thick: 3e-5, wears: 5e-4 };

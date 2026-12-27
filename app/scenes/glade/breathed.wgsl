@@ -61,3 +61,9 @@ fn vapourAt( p: vec3f ) -> f32 {
 	return thick * mix( 1, lumps, breathed.torn );
 
 }
+
+/** Water swallows none of the light, turns it as the mist does, and is too thin here to shade itself. */
+fn vapourBefore( p: vec3f ) -> vec2f { return vec2f( 0 ); }
+fn vapourWhite() -> vec3f { return vec3f( 1 ); }
+fn vapourAhead() -> f32 { return -1; }
+fn vapourShines( p: vec3f ) -> vec3f { return vec3f( 0 ); }

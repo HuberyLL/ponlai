@@ -1,7 +1,8 @@
 // The stand-in stones of the cove, which only show what the water does with them: the ground's own conversation makes the real ones,
 // and the light's lights them. Each point's light is worked out once, before the pictures.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../../packages/render/light/Gpu.ts';
-import { into, NEARER, pour, wide, type Block, type Drawer, type Given, type Heaven, type Kernels, type Seen, type Shade, type Standing, type Vec } from '../../../packages/render/sea/index.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../../packages/render/detail/index.ts';
+import type { Vec } from '../../../packages/render/light/index.ts';
+import { into, NEARER, pour, wide, type Block, type Drawer, type Given, type Heaven, type Kernels, type SeenAs, type Shade, type StandingBy } from '../../../packages/render/sea/index.ts';
 
 /** A stone stood somewhere: turned (degrees) and stretched, with its own moss, brightness and the height above which woods grow on it; `lit`: it is a fire, of that light. */
 export interface Copy { at: Vec; scale: Vec; turn: number; moss: number; light: number; wood?: number; lit?: Vec }
@@ -51,9 +52,9 @@ interface Stood { stone: Stone; numbers: Block; glow: GpuBuffer; corners: Vec[] 
 
 const D = Math.PI / 180, SIDE = 2048, ROUND = 256, DISC = 12;
 
-export class Stones implements Standing {
+export class Stones implements StandingBy {
 
-	readonly seen: readonly Seen[] = [ 'standing', 'twin', 'sunken' ];
+	readonly seen: readonly SeenAs[] = [ 'standing', 'twin', 'sunken' ];
 	readonly low: number;
 	private readonly all: Stood[];
 
@@ -87,7 +88,7 @@ export class Stones implements Standing {
 
 	}
 
-	/** Works out what light every point gets and sends back. `deep`: the water's own light; `below`: what lights things in it (Depths.given). */
+	/** Works out what light every point gets and sends back. `deep`: the water's own light; `below`: what lights things in it (WaterDepths.given). */
 	async light( heaven: Heaven, deep: Vec, below: Given ): Promise<this> {
 
 		const { kernels, all } = this, { kit } = kernels, hides = kit.texture( 'stones along a ray', 'depth32float', [ SIDE, SIDE ], TEXTURE.TARGET | TEXTURE.SAMPLED );
@@ -152,7 +153,7 @@ export class Stones implements Standing {
 
 	}
 
-	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, how: Seen, { E, A }: { E: Block; A: Block } ): void {
+	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, how: SeenAs, { E, A }: { E: Block; A: Block } ): void {
 
 		const [ vertex, fragment ] = { standing: [ 'standing', 'seen_there' ], twin: [ 'twin', 'mirrored_there' ], sunken: [ 'sunk', 'seen_below' ] }[ how ], drawer = this.kernels.drawer( 'stones.wgsl', { vertex, fragment, targets: [ { format: 'rgba16float' } ], depth: NEARER } );
 		for ( const { stone, numbers: C, glow } of this.all ) this.paint( pass, set, drawer, stone, { C, E, ...( how === 'sunken' ? {} : { A } ), points: stone.points, glows: glow } );

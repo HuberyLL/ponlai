@@ -1,13 +1,13 @@
 // A piece of shore at a moment, and the pictures that its water and its ground are shaded by: the foam's cover, the crumbs and rings
 // in it, how wet the ground is, the sand that hangs in the water. What moves the shore on is no matter here.
-import { TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
 import type { Heights } from './Depths.ts';
 import { Cover, type CoverLook, type FoamField } from './Foam.ts';
 import { wide, type Heaven } from './Heaven.ts';
 import { level, pyramid, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import type { Square } from './Ripples.ts';
 import type { WaterKind } from './Sea.ts';
-import type { Sheet } from './Sheet.ts';
+import type { WaterSheet } from './Sheet.ts';
 import { ALL, type Shares, type Waves } from './Waves.ts';
 
 export interface Coast {
@@ -116,7 +116,7 @@ export class Surf {
 	}
 
 	/** Its water at a grid's points: the shore's own waves, the sea's short ones on them, the foam's thickness. `ground`: what lies under it, which thin water follows. */
-	raise( work: Work, sheet: Sheet, ground: Heights, shares: Shares = ALL ): this {
+	raise( work: Work, sheet: WaterSheet, ground: Heights, shares: Shares = ALL ): this {
 
 		const { waves, water, cells, cell, corner, sides, time, ride, ripples, apart = 0 } = this.coast, { thick, most = 3, lumps, heads, rim } = this.look;
 		sheet.shore( work, ground, this.cover, { S: waves.sea( shares ), shape: waves.shape, slope: waves.slope, lost: waves.lost, water, P: { cells, cell, count: sheet.points, corner, short: 1, fade: 0.1, sides, rim, thick, lumps, time, ride, heads, small: ripples?.cell ?? 0, small_corner: ripples?.corner ?? [ 0, 0 ], small_cells: ripples?.cells ?? [ 0, 0 ], apart, most }, ripples: ripples?.state ?? this.still } );

@@ -1,5 +1,5 @@
 // A picture as the mean of many passes, each moved by a part of a pixel. A pass counts at a pixel as much as its fourth number says.
-import { TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
 import type { Kernels, Work } from './Kernels.ts';
 
 export class Picture {

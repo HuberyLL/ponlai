@@ -1,6 +1,6 @@
 // The tiles of a foam's field that anything happens in, 8 × 8 cells each: its steps run over those alone (lively.wgsl), and a picture is made anew only of what has been
 // run over since the last one. Most of a coast is water without foam or dry ground.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
 import type { Block, Given, Kernels, Work } from './Kernels.ts';
 
 /** A list of tiles, and how many groups of a kernel they are. */

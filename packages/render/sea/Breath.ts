@@ -1,5 +1,5 @@
 // The air round the falls of a brook, and the mist that it carries off (breath.wgsl).
-import { TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
 import type { Falls } from './Falls.ts';
 import type { Block, Given, Kernels, Work } from './Kernels.ts';
 import type { Vec } from './View.ts';

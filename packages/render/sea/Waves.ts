@@ -1,8 +1,8 @@
 // The open sea: the waves of a weather, drawn once from the seed, and their sums at a moment as textures that any kernel or
 // picture reads (read.wgsl). The same seed and the same moment give the same sea, whatever came before.
-import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture } from '../light/Gpu.ts';
+import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture } from '../detail/Gpu.ts';
 import { level, pyramid, type Block, type Kernels, type Work } from './Kernels.ts';
-import { TILE_CUTS, TILE_SIZES, TILE_TURNS, type Weather } from './weathers.ts';
+import { TILE_CUTS, TILE_SIZES, TILE_TURNS, type SeaWeather } from './weathers.ts';
 
 const N = 512, TILES = TILE_SIZES.length, LEVELS = 10, FIELDS = 5, TAU = 2 * Math.PI;
 /** How much of each tile a reader takes; below nothing: the picture reads that tile's slopes itself. */
@@ -10,7 +10,7 @@ export type Shares = readonly number[];
 export const ALL: Shares = [ 1, 1, 1, 1, 1 ];
 
 export interface WavesOptions {
-	weather: Weather;
+	weather: SeaWeather;
 	seed: number;
 	/** the water's depth, which the long waves feel */
 	depth?: number;

@@ -1,5 +1,5 @@
 // The small waves of a pool or a brook (ripples.wgsl): what falls into it, drips on it and stands in its way.
-import type { GpuBuffer } from '../light/Gpu.ts';
+import type { GpuBuffer } from '../detail/Gpu.ts';
 import type { Block, Kernels, Work } from './Kernels.ts';
 
 /** The numbers of ripples.wgsl that a place may change. */
