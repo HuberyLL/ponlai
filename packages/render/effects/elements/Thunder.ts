@@ -1,11 +1,226 @@
-// Thunder: not made yet. Until it is, beads stand in for it (Beads.ts).
+// Thunder: a tree for a moment. Arcs that run over a shape or leap off it, each a trunk with limbs that grow thinner and
+// fainter until they are hairs; webs that creep on its skin; brushes at its tips. They flash along one way a few times,
+// glow on, and take another. What has arrived somewhere is white with a thin blue coat, what ends in the air is violet.
+//
+// The ways are grown once for a shape (ThunderTrees.ts). Which of them carries what at a second is told by the second
+// alone (ThunderStrikes.ts); the shaders find where they are by then and tear them down to the last kink (thunder.wgsl),
+// and draw them as lines of light (thunderdrawn.wgsl).
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../../detail/Gpu.ts';
+import type { Vec } from '../../light/Directions.ts';
+import type { Lamp } from '../../light/Lamps.ts';
+import type { Drawer, Lent, Moment, Over, Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
+import { nightly } from '../energies.ts';
+import { muchOf, placesOn } from '../Held.ts';
+import type { Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
-import { Beads, type Strung } from './Beads.ts';
+import { BLOCK, OF_AIR, OF_A_SHAPE, airs, knotAt, strokesAt, waysOver, writtenDown, type Air, type Stroke, type Ways } from './ThunderStrikes.ts';
+import { STRETCH } from './ThunderTrees.ts';
+import common from '../../light/common.wgsl?raw';
+import volume from '../../light/volume.wgsl?raw';
+import mist from '../../light/mist.wgsl?raw';
+import overlay from '../../light/overlay.wgsl?raw';
+import shape from '../shape.wgsl?raw';
+import curled from '../curled.wgsl?raw';
+import finds from './thunder.wgsl?raw';
+import drawn from './thunderdrawn.wgsl?raw';
 
-export const thunder = element<Strung>( 'thunder', { many: 420, wide: 0.022, glass: 0.5, runs: 0.35 } );
+/** What an energy says of it beside what every energy says (Energy.ts). */
+export interface Discharged {
+	/** how many places strike by turns: over the shape, off it into the air, in webs on its skin, in brushes at its tips; and how fast one follows another there, over how fast they do by themselves, as a time: 2 is half as often */
+	strikes: number;
+	leaps: number;
+	ferns: number;
+	brushes: number;
+	each: number;
+	/** how far one leaps, and how long a brush is, at most; how high one that runs over the shape may stand off it halfway; metres */
+	far: number;
+	tall: number;
+	lifts: number;
+	/** half how wide the core of a trunk is, metres; and how far apart the knots are that its way over a shape goes by */
+	wide: number;
+	knots: number;
+	/** how bright a trunk is when it strikes; how bright webs and brushes are over that; how much its coat of air shines, and what glows on, over that; how fast it thins out toward the hairs, less is more even; how crooked it is */
+	bright: number;
+	faint: number;
+	coats: number;
+	glows: number;
+	/** and the silk that hangs between the ways a stroke has taken one after another */
+	silks: number;
+	hairs: number;
+	kinks: number;
+	/** how fast what it has made hot is carried off, metres a second */
+	drifts: number;
+	/** the colour of what glows on */
+	after: Vec;
+}
+
+export const thunder = element<Discharged>( 'thunder', {
+	strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, lifts: 0.05, wide: 0.0006, knots: 0.02,
+	bright: 0.35, faint: 0.2, coats: 0.2, glows: 0.08, silks: 0.03, hairs: 0.8, kinks: 0.75, drifts: 0.3,
+	hot: [ 0.86, 0.9, 1 ], cool: [ 0.3, 0.2, 1 ], after: [ 0.75, 0.2, 0.8 ], gives: 0.012, lives: 0.2,
+} );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const thunderOn: Fits<typeof thunder> = {};
 
-export class Thunder extends Beads {}
+/** The most blocks of stretches at a time, and energies; nine points to a stretch; numbers to an energy; and the spots its light comes from. */
+const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, NUMBERS = 16, SPOTS = 16;
+
+export class Thunder implements Drawer {
+
+	private all: readonly Own[] = [];
+	private readonly ways = new Map<Shape, Ways & { from: number }>();
+	private readonly air: Air;
+	/** all stretches and knots there are */
+	private readonly grown: number[] = [];
+	private written = 0;
+	private knots: number[];
+	private held: { stretches?: GpuBuffer; knots?: GpuBuffer } = {};
+	private readonly energies: GpuBuffer;
+	private readonly work: GpuBuffer;
+	private readonly points: GpuBuffer;
+	private readonly cores: GpuBuffer;
+	private strokes: GpuBuffer | null = null;
+	private picture: GpuTexture | null = null;
+	/** blocks to be drawn just now */
+	private count = 0;
+
+	constructor( private readonly lent: Lent ) {
+
+		const { kit } = lent, own = BUFFER.STORAGE | BUFFER.COPY_DST;
+		this.energies = kit.buffer( 'energies that discharge', ENERGIES * NUMBERS * 4, own );
+		this.work = kit.buffer( 'blocks of stretches', BLOCKS * 16, own );
+		this.points = kit.buffer( 'points of arcs', BLOCKS * BLOCK * POINTS * 16, BUFFER.STORAGE );
+		this.cores = kit.buffer( 'cores of arcs', BLOCKS * BLOCK * 16, BUFFER.STORAGE );
+		this.air = airs( this.grown );
+		this.knots = Array.from( this.air.cloud.told );
+
+	}
+
+	/** The ways over a shape, grown when it is first seen. */
+	private over( one: Own[ 'one' ] ): Ways & { from: number } {
+
+		const { shape, held: { what } } = one, known = this.ways.get( shape );
+		if ( known ) return known;
+		const ways = { ...waysOver( shape, ( what as unknown as Discharged ).knots, this.grown ), from: this.knots.length / 4 };
+		this.knots = this.knots.concat( Array.from( ways.cloud.told ) );
+		this.ways.set( shape, ways );
+		return ways;
+
+	}
+
+	hold( all: readonly Own[] ): void {
+
+		const { lent: { kit } } = this, before = this.ways.size, numbers = new Float32Array( ENERGIES * NUMBERS );
+		this.all = all.slice( 0, ENERGIES );
+		this.all.forEach( ( { one }, i ) => {
+
+			const { hot, cool, after, bright, kinks, coats, drifts, glows, hairs, silks } = one.held.what as unknown as Discharged & { hot: Vec; cool: Vec };
+			numbers.set( [ ...hot, bright, ...cool, kinks, ...after, coats, drifts, glows, hairs, silks ], i * NUMBERS );
+			this.over( one );
+
+		} );
+		kit.device.queue.writeBuffer( this.energies, 0, numbers );
+		if ( this.held.knots && this.ways.size === before ) return;
+		this.held.stretches?.destroy();
+		this.held.knots?.destroy();
+		this.held = { stretches: kit.buffer( 'stretches of arcs', ( OF_AIR + this.ways.size * OF_A_SHAPE ) * STRETCH * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), knots: kit.filled( 'knots of arcs', Float32Array.from( this.knots ) ) };
+		this.written = 0;
+
+	}
+
+	/** Hands on what has grown since it last did. */
+	private handOn(): void {
+
+		const { grown, written, held: { stretches } } = this;
+		if ( grown.length === written ) return;
+		// (which knots they join are whole numbers)
+		const numbers = Float32Array.from( grown.slice( written ) ), whole = new Uint32Array( numbers.buffer );
+		for ( let k = 0; k < numbers.length; k += STRETCH ) whole.set( grown.slice( written + k, written + k + 4 ), k );
+		this.lent.kit.device.queue.writeBuffer( stretches!, written * 4, numbers );
+		this.written = grown.length;
+
+	}
+
+	private at( time: number, long: number ): Stroke[] {
+
+		return this.all.flatMap( ( { one, form }, i ) => time < one.from || time > one.over ? [] : strokesAt( one, i, form, this.over( one ), this.air, time, long, this.lent.ground ) );
+
+	}
+
+	find( { time, long, light }: Moment ): void {
+
+		const { lent: { kit, told }, energies, work, points, cores } = this, { queue } = kit.device;
+		const strokes = this.at( time, long ), { numbers, work: blocks } = writtenDown( strokes, this.all.map( ( { one } ) => ( { what: one.held.what as unknown as Discharged, from: this.over( one ).from } ) ), this.air.cloud, BLOCKS );
+		this.count = blocks.length / 4;
+		if ( this.count === 0 ) return;
+		this.handOn();
+		if ( ! this.strokes || this.strokes.size < numbers.byteLength ) {
+
+			this.strokes?.destroy();
+			this.strokes = kit.buffer( 'strokes', numbers.byteLength * 1.5, BUFFER.STORAGE | BUFFER.COPY_DST );
+
+		}
+		queue.writeBuffer( this.strokes, 0, numbers );
+		queue.writeBuffer( work, 0, blocks );
+		kit.computing( 'arcs', ( pass ) => kit.compute( 'arcs', [ common, shape, curled, volume, mist, finds ] ).run( pass, { ...told(), ...light.mist, strokes: this.strokes!, stretches: this.held.stretches!, knots: this.held.knots!, work, energies, points, cores }, this.count ) );
+
+	}
+
+	lay( { light, seen, frame, sees: eye }: Over ): void {
+
+		const { lent: { kit }, points, cores, work } = this, { width, height } = seen, more = { srcFactor: 'one', dstFactor: 'one' };
+		if ( this.count === 0 ) return;
+		if ( this.picture?.width !== width || this.picture.height !== height ) {
+
+			this.picture?.destroy();
+			this.picture = kit.texture( 'arcs', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+
+		}
+		const picture = this.picture, how = { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: more, alpha: more } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } }, all = { eye, points, cores, work, ...light.mist }, code = [ common, volume, mist, drawn ];
+		kit.submit( 'arcs', ( encoder ) => {
+
+			const pass = encoder.beginRenderPass( { label: 'arcs', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
+			kit.render( 'silk behind arcs', code, { ...how, vertex: 'silk', fragment: 'silkLight' } ).set( pass, all );
+			pass.draw( 2 * POINTS, this.count * BLOCK );
+			kit.render( 'coats of arcs', code, { ...how, vertex: 'coat', fragment: 'coatLight' } ).set( pass, all );
+			pass.draw( 4, this.count * BLOCK );
+			kit.render( 'cores of arcs', code, { ...how, vertex: 'core', fragment: 'coreLight' } ).set( pass, all );
+			pass.draw( 4, this.count * BLOCK * PIECES );
+			pass.end();
+
+		} );
+		kit.computing( 'overlay', ( pass ) => kit.compute( 'overlay', overlay ).run( pass, { over: picture, frame }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+	}
+
+	/** What strikes lights what stands round it from the places on the shape that are nearest to it: those stay where they are, and only how bright each is goes up and down. */
+	lamps( time: number ): Lamp[] {
+
+		const { lent: { ground } } = this;
+		return this.all.flatMap( ( { one, form }, i ) => {
+
+			const { held: { what: { gives, hot, cool } }, size, much } = one, there = time < one.from || time > one.over ? 0 : Math.min( muchOf( one, time ) + 0.02, 1 );
+			if ( there <= 0 || gives <= 0 ) return [];
+			const ways = this.over( one ), places = placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground( x, z ) + 0.06 ), z ] as Vec, much: 0.35 * there / SPOTS } ) );
+			for ( const s of strokesAt( one, i, form, ways, this.air, time, 1 / 60, ground ) ) {
+
+				const strong = s.white * s.trunk * s.wide;
+				if ( strong < 0.01 ) continue;
+				const { at } = knotAt( one, ways.cloud, s.knot, s.copy, s.second ), off = places.map( ( p ) => 1 / ( Math.hypot( ...p.at.map( ( v, a ) => v - at[ a ] ) ) ** 2 + 0.02 ) ), all = off.reduce( ( a, b ) => a + b );
+				off.forEach( ( o, k ) => { places[ k ].much += 0.9 * strong * o / all; } );
+
+			}
+			// (however many strike at once, the whole picture may not flash)
+			const whole = places.reduce( ( sum, p ) => sum + p.much, 0 ), held = whole / ( 1 + whole / 2.4 );
+			const light = nightly( hot.map( ( h, c ) => 0.65 * h + 0.35 * cool[ c ] ) as unknown as Vec, 1 ).map( ( c ) => c * Math.PI * gives * much * size * size * held ) as unknown as Vec;
+			return [ { places: places.map( ( p ) => ( { at: p.at, share: p.much / whole } ) ), light, top: 1, eyes: 3, size: 512, follows: true } ];
+
+		} );
+
+	}
+
+	destroy(): void { for ( const one of [ this.energies, this.work, this.points, this.cores, this.strokes, this.picture, ...Object.values( this.held ) ] ) one?.destroy(); }
+
+}
