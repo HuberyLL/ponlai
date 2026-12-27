@@ -59,6 +59,30 @@ fn sea_at( x: vec2f, deep: f32 ) -> vec3f {
 
 }
 
+// How fast a river's water wells up or drains away, m/s, so that it comes back to its level. And where no swell gets to, behind a beach, what the river brings
+// seeps away to the sea: there the land has no way out for it, and it would rise over its banks.
+fn drawn_at( id: vec2u, still: vec4f ) -> f32 {
+
+	let i = id.y * P.cells.x + id.x;
+	let lacks = still.x - bed[ i ].x - water[ i ].x;
+	if ( still.x <= bed[ i ].x ) { return 0.0; }
+	let much = clamp( lacks, - 0.3, 0.3 ) / P.sinks;
+	if ( still.w > 0.5 ) { return much; }
+	let x = P.corner + ( vec2f( id ) + 0.5 ) * P.cell;
+	return much * smoothstep( 0.05, 0.0, comesTo( vec2f( x.x, - x.y ) ).much );
+
+}
+
+// Only that, where a wider window tells the rest.
+@compute @workgroup_size( 8, 8 )
+fn drawn( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+	let i = id.y * P.cells.x + id.x;
+	outer[ P.first + i ].w = drawn_at( id.xy, textureLoad( lies, id.xy, 0 ) );
+
+}
+
 @compute @workgroup_size( 8, 8 )
 fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -69,8 +93,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( still.w > 0.5 ) {
 
-		let lacks = still.x - bed[ i ].x - water[ i ].x;
-		outer[ P.first + i ] = vec4f( still.xyz, select( 0.0, clamp( lacks, - 0.3, 0.3 ) / P.sinks, still.x > bed[ i ].x ) );
+		outer[ P.first + i ] = vec4f( still.xyz, drawn_at( id.xy, still ) );
 		return;
 
 	}
@@ -78,6 +101,6 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let deep = - bed[ i ].x;
 	let x = P.corner + ( vec2f( id.xy ) + 0.5 ) * P.cell;
 	if ( deep < - 3.0 ) { outer[ P.first + i ] = vec4f( - 1e3, 0.0, 0.0, 0.0 ); return; }
-	outer[ P.first + i ] = vec4f( sea_at( x, deep ).x, sea_at( x + vec2f( 0.5 * P.cell, 0.0 ), deep ).y, sea_at( x + vec2f( 0.0, 0.5 * P.cell ), deep ).z, 0.0 );
+	outer[ P.first + i ] = vec4f( sea_at( x, deep ).x, sea_at( x + vec2f( 0.5 * P.cell, 0.0 ), deep ).y, sea_at( x + vec2f( 0.0, 0.5 * P.cell ), deep ).z, drawn_at( id.xy, still ) );
 
 }

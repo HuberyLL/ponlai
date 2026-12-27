@@ -4,6 +4,8 @@ struct Show { cells: vec2u, cell: f32, layer: u32, late: f32 };		// late: by how
 @group( 0 ) @binding( 0 ) var<uniform> P: Show;
 @group( 0 ) @binding( 1 ) var<storage, read> flat_: array<vec4f>;			// level.wgsl's: the surface run on under dry ground, the depth, the velocity
 @group( 0 ) @binding( 2 ) var<storage, read> front: array<vec2f>;		// shore.wgsl's: whether it breaks, how fast the surface rises
+@group( 0 ) @binding( 7 ) var<storage, read> stirs: array<f32>;			// stirs.wgsl's
+@group( 0 ) @binding( 8 ) var stirred_out: texture_storage_2d_array<r32float, write>;
 @group( 0 ) @binding( 6 ) var<storage, read> bed: array<vec2f>;
 @group( 0 ) @binding( 3 ) var lies: texture_2d<f32>;
 @group( 0 ) @binding( 4 ) var flows_out: texture_storage_2d_array<rgba32float, write>;
@@ -33,6 +35,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	// ( the depth less than none under dry ground, so that between two cells it ends where the water does )
 	let up = select( 0.0, clamp( rises, - 4.0, 4.0 ) * P.late, w.y > 0.02 );
 	textureStore( flows_out, id.xy, P.layer, vec4f( w.x + up, w.x + up - bed[ index( q ) ].x, w.z, - w.w ) );
+	textureStore( stirred_out, id.xy, P.layer, vec4f( stirs[ min( index( q ), arrayLength( &stirs ) - 1u ) ] ) );
 	textureStore( leans_out, id.xy, P.layer, vec4f( vec2f( slope.x, - slope.y ) / ( 2.0 * P.cell ), clamp( rises, - 8.0, 8.0 ), broken + select( 0.0, 2.0, textureLoad( lies, id.xy, 0 ).w > 0.5 ) ) );
 
 }

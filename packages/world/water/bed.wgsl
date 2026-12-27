@@ -10,8 +10,9 @@ struct Lie {
 	cell: f32,
 	level: f32,				// the still sea's, in the world
 	corner: vec2f,
-	rough: f32,				// Manning's n of the ground, and of a river's
-	stony: f32,
+	rough: f32,				// Manning's n of the ground
+	stony: f32,				// how much of what holds a river back is its bed's grain: the rest are the stones that these cells know
+	stones: f32,			// how high the stones that only the ground's picture shows lie in a river for its water; 1: as they are
 	deepest: f32,			// no ground is said to lie deeper under the still water than this
 	from_: u32,				// `smooth_out`: which of the beds is made even over how many cells, and which it becomes
 	into: u32,
@@ -84,7 +85,7 @@ fn stone_fs( i: OnStone ) -> Height {
 
 }
 
-// ---- the still water over it: how high it stands, how it runs, whether it is a river's
+// ---- the still water over it: how high it stands, how it runs, and 1 more than how steeply it falls where it is a river's
 
 @fragment
 fn still( i: Whole ) -> @location( 0 ) vec4f {
@@ -93,8 +94,12 @@ fn still( i: Whole ) -> @location( 0 ) vec4f {
 	let r = riverAt( at, frame.world.x );
 	// ( some more than it is wide: the banks bound it )
 	if ( r.past > 1.6 ) { return vec4f( 0.0 ); }
-	let runs = riverRuns( r, max( r.level - groundUnder( at ), 0.05 ) );
-	return vec4f( r.level - P.level, runs.x, - runs.y, 1.0 );
+	// ( no river stands deeper than its bed was cut: where it falls down a cliff its level and the rock's edge do not lie quite alike, and tens of metres of water would come down at once. There it is a sheet )
+	let ground = groundUnder( at );
+	let level = min( r.level, ground + mix( 0.5 + 0.35 * r.half, 0.15, smoothstep( 0.2, 0.6, r.falls ) ) );
+	let runs = riverRuns( r, max( level - ground, 0.05 ) );
+	let slower = min( 1.0, 3.0 / max( length( runs.xy ), 1e-3 ) );
+	return vec4f( level - P.level, slower * runs.x, - slower * runs.y, 1.0 + clamp( r.falls, 4e-4, 0.12 ) );
 
 }
 
@@ -113,7 +118,20 @@ fn still( i: Whole ) -> @location( 0 ) vec4f {
 fn lay_out( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( any( id.xy >= P.cells ) ) { return; }
-	beds[ id.y * P.cells.x + id.x ] = textureLoad( heights, id.xy, 0 ).x;
+	let i = id.y * P.cells.x + id.x;
+	let high = textureLoad( heights, id.xy, 0 ).x;
+	let still = textureLoad( lies, id.xy, 0 );
+	beds[ i ] = high;
+	if ( still.w < 0.5 || still.x <= high ) { return; }
+
+	// The bed of a river is all stones, which are only painted on this ground: so its water would run as over a floor. They lie in it for the water's sake, some
+	// large ones among many small, none higher than half the depth; the larger the quicker it runs there, for the small ones are gone.
+	let x = P.corner + ( vec2f( id.xy ) + 0.5 ) * P.cell;
+	let deep = still.x - high;
+	let quick = smoothstep( 0.2, 1.6, length( still.yz ) );
+	let large = pow( uneven( x / 0.8, 61 ), 3.0 ) + pow( uneven( x / 1.7 + 5.3, 62 ), 4.0 );
+	let small = uneven( x / 0.31, 63 ) - 0.5;
+	beds[ i ] = high + min( P.stones * ( 0.32 * quick * large + 0.05 * small ), 0.5 * deep ) * smoothstep( 0.02, 0.15, deep );
 
 }
 
@@ -169,6 +187,14 @@ fn settle( @builtin( global_invocation_id ) id: vec3u ) {
 	// Where the ground has only become finer the water keeps its level.
 	let before = bed[ i ].x;
 	if ( water[ i ].x > 0.0 && before < 1e8 ) { water[ i ].x = max( water[ i ].x + before - high, 0.0 ); }
-	bed[ i ] = vec2f( high, select( P.rough, P.stony, still.w > 0.5 ) );
+	var rough = P.rough;
+	if ( still.w > 0.5 ) {
+
+		// ( Manning's law turned round: so rough that it runs here as rivers.wgsl says. It counts on the bed's stones as a mountain stream has them, twice what gravel alone does )
+		let h = max( still.x - own, 0.05 );
+		rough = P.stony * clamp( sqrt( still.w - 1.0 ) * pow( h, 0.6667 ) / max( length( still.yz ), 0.05 ), 0.03, 0.12 );
+
+	}
+	bed[ i ] = vec2f( high, rough );
 
 }
