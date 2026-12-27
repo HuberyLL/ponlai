@@ -9,7 +9,7 @@
 //
 // Options:
 //   --only PART   only the part named (a name below)
-//   --faults      its planted faults too: they prove the check, slowly (planted-faults.mjs)
+//   --faults      its planted faults too: they prove the check, slowly (tools/kit/planted-faults.mjs)
 //
 // The parts, each a set of promises:
 // - reading: over perceptions kept from played days (perceptions.json), in each language: everything
@@ -37,10 +37,10 @@ import '../../../tools/kit/qos.mjs';
 import { readFileSync } from 'node:fs';
 import { assert } from '../../../tools/kit/assert-count.mjs';
 import { littleWorld } from './little-world.mjs';
-import { checkParts } from './planted-faults.mjs';
+import { checkParts } from '../../../tools/kit/planted-faults.mjs';
 import { decide, write } from './scripted-brain.mjs';
 
-/** [ part, file, text, what stands in its place, message ] (planted-faults.mjs) */
+/** [ part, file, text, what stands in its place, message ] (tools/kit/planted-faults.mjs) */
 const FAULTS = [
 	[ 'reading', 'page/Reading.ts', 'MARK.join( id ) : this.say( \'someone\' )', 'id : id', /names an id/ ],
 	[ 'reading', 'page/Reading.ts', '[ ...OWN, \'actions\', \'now\' ]', '[ ...OWN, \'now\', \'actions\' ]', /in their order/ ],
@@ -818,7 +818,7 @@ const parts = {
 };
 
 await checkParts( {
-	tool: 'verify-npc', faults: FAULTS, parts, own: [ 'asking' ],
+	tool: 'game/tools/npc/verify-npc.mjs', source: new URL( '../../npc/', import.meta.url ), faults: FAULTS, parts, own: [ 'asking' ],
 	files: [ 'mind/clock.ts', 'mind/Speech.ts', 'mind/Minds.ts', 'kinds.ts', 'sample.ts', 'Perception.ts', 'words/catalogue.ts', 'page/Reading.ts', 'brain/Jev.ts', 'brain/ModelError.ts', 'brain/Models.ts', 'brain/Brain.ts', 'brain/Waking.ts', 'brain/Remote.ts', 'brain/Server.ts', 'brain/LiveMinds.ts' ],
 	ready: ( r ) => r.registerSample(),
 } );

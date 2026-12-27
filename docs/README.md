@@ -74,5 +74,7 @@ Facts to look up.
   comparison is byte-exact, how a tolerance is set and how the stored references are used.
 - [Ponlai's tools](../tools/kit/README.md): adding the screenshot and measuring tools to a project.
 - [Blank project](../templates/blank/README.md): the template to copy for a project of your own.
+- [The state of a world](../packages/state/README.md): how a game keeps what is so in its world,
+  changes its rules under old saves and sends people to another world.
 - [three.js internals](../packages/render/three/README.md): the render pipeline's dependencies on
   three.js internals, and how to upgrade three.js.

@@ -31,8 +31,8 @@ under `packages/`; the third is the game, in `game/`; the fourth, the app layer,
 folder is its layer. A layer imports only from itself
 and the layers below it (rule 10), and imports a package only through that package's entry points
 (rule 11). The packages of one layer do not import each other: the lowest holds the render pipeline,
-the motion library, the camera system, the interface system and the terrain generator; above
-them stand the figures and the open world; above those the game's content and its NPCs' minds. The
+the motion library, the camera system, the interface system, the terrain generator and the state of a
+world; above them stand the figures and the open world; above those the game's content and its NPCs' minds. The
 packages are under the MIT licence and the game is not ([LICENSE](LICENSE)), so no package imports
 from `game/`.
 
@@ -59,6 +59,12 @@ from `game/`.
   how high the sea stands) and what happened there, from the large and slow to the small and quick.
   It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
   Its tools (`tools/terrain/`) and the open world's (`tools/world/`) use it.
+- **The state of a world** (`packages/state/`) holds all that is so in a world and cannot be worked out
+  again, as facts in one table, changed in one way and written down as saves and a log
+  ([README.md](packages/state/README.md)). It knows no game: a game declares its words. It takes old
+  saves through changed rules, and people from one world to another. It is plain TypeScript without
+  three.js. Its check (`tools/state/`) plays two sample worlds on it, and nothing else in the repository
+  uses it yet.
 - **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
   (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
   and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
@@ -179,6 +185,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
 | `packages/terrain/` | The terrain generator's processes, rocks and recipes, and the list of them by name. |
 | `packages/terrain/kernel/` | What works out a recipe in an area. It names no landform, no process and no rock. |
+| `packages/state/` | The state of a world: the table of facts, its changes, its saves and log, the conversions of old saves, and the way from one world to another ([README.md](packages/state/README.md)). |
+| `packages/state/sample/` | Two small worlds of different rules, for the check and as examples. |
 | `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
@@ -196,7 +204,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
+| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
@@ -250,3 +258,5 @@ from: [Architecture rules](docs/reference/architecture-rules.md), under the same
   are.
 - **23. three.js internals are used in one place:** every use of three.js beyond its public
   interface is in `packages/render/three/`, on a checked list.
+- **24. What lasts is a fact:** what a game cannot work out again is a fact in the state of its world,
+  changed by a change with a reason, and a fact that comes to mean something else gets a new name.
