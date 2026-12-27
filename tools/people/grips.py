@@ -101,19 +101,20 @@ def beside( X, tri, skin, at, W, r=.018, every=3 ):
 		seen[ own, ang ] = True
 		on[ near & ( seen.sum( 1 ) > 9 ) ] = arm + 1
 	for arm in ( 1, 2 ):
-		# what touches a thing on this arm, and so what touches that
-		while ( on == arm ).any():
+		# what touches a thing on this arm, and so what touches that: smaller than what goes round the arm,
+		# and near it ( a ring that touched the skirt beside it took the sash along and then the skirt )
+		rings = X[ on[ own ] == arm ]
+		while len( rings ):
 			Y = X[ on[ own ] == arm ][ ::2 ]
 			c = np.nonzero(
-				( on[ own ] == 0 )
-				& ( np.abs( X - Y.mean( 0 ) ) < np.abs( Y - Y.mean( 0 ) ).max( 0 ) + .03 ).all( 1 )
+				( on[ own ] == 0 ) & ( X > rings.min( 0 ) - .05 ).all( 1 ) & ( X < rings.max( 0 ) + .05 ).all( 1 )
 			)[ 0 ]
 			hit = [
 				own[ q ] for q in np.array_split( c, len( c ) // 800 + 1 ) if len( q )
 				for q in [ q[ far( X[ q ], Y, s2( Y ) ).min( 1 ) < .0025 ** 2 ] ]
 			]
 			new = np.unique( np.concatenate( hit ) ) if hit else []
-			new = [ q for q in new if ( own == q ).sum() < ( on[ own ] == arm ).sum() ]
+			new = [ q for q in new if ( own == q ).sum() < len( rings ) ]
 			if not len( new ):
 				break
 			on[ new ] = arm

@@ -155,6 +155,28 @@ def face_at_rest( expression, mood ):
 		e[ k ] = round( e.get( k, 0. ) + v, 4 )
 	return e
 
+def slid( p, s ):
+	"""A card may say how far single things of a face are moved ( creator.py asks it of the mean one ).
+	moves: the handles of head.py, cm. eyes: how much farther apart, higher and farther ahead ( cm ), larger
+	( share ), how much more they slant ( degrees at the corners ) and stand open ( share ). ear: what is
+	added to head.ears. build, level: what is added to the body's proportions, and to how the head is held
+	"""
+	p[ 'moves' ] = p[ 'moves' ] | s.get( 'moves', {} )
+	e = s.get( 'eyes', {} )
+	p[ 'eye' ] *= 1 + e.get( 'large', 0. )
+	V = faces.data()[ 'V' ].astype( float )
+	q = ( np.stack( [ abs( V[ :, 0 ] ), V[ :, 1 ], V[ :, 2 ] ], 1 ) - ( 3.15, 3.7, 8.6 ) ) / ( 2.7, 2.3, 3.6 )
+	near = np.exp( -( ( q ** 2 ).sum( 1 ) ** 1.5 ) )
+	way = np.stack( [ np.sign( V[ :, 0 ] ) * e.get( 'apart', 0. ), 0 * near + e.get( 'high', 0. ), 0 * near + e.get( 'ahead', 0. ) ], 1 )
+	p[ 'shape' ] = p[ 'shape' ] + near[ :, None ] * way
+	a, y = np.array( p[ 'traits' ][ 'lid' ], float ).T
+	line = np.interp( a, ( a[ 0 ], a[ 4 ] ), ( y[ 0 ], y[ 4 ] ) )
+	y = line + ( y - line ) * ( 1 + e.get( 'open', 0. ) ) + e.get( 'slant', 0. ) * ( a - a[ [ 0, 4 ] ].mean() ) / 50
+	p[ 'traits' ][ 'lid' ] = tuple( zip( a.tolist(), y.round( 2 ).tolist() ) )
+	p[ 'ear' ] = { k: v + s.get( 'ear', {} ).get( k, 0. ) for k, v in p[ 'ear' ].items() }
+	p[ 'build' ] = { k: v + s.get( 'build', {} ).get( k, 0. ) for k, v in p[ 'build' ].items() }
+	p[ 'girth' ] += s.get( 'girth', 0. )
+
 @cache
 def of( name ):
 	c = paths.card( name )
@@ -196,4 +218,6 @@ def of( name ):
 	if age > 40:
 		aged( p, s, r, age )
 	p[ 'expression' ] = face_at_rest( p[ 'expression' ], c[ 'mood' ] )
+	if 'slides' in c:
+		slid( p, c[ 'slides' ] )
 	return p
