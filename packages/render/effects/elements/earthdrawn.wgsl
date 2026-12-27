@@ -220,8 +220,10 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	colour = mix( colour * stained, e.fresh * 1.2, edge );
 	colour = mix( colour, mix( e.fresh, vec3f( dot( e.fresh, vec3f( 0.33 ) ) ), 0.5 ) * ( 1.3 + 0.4 * grain.z ), powder ) * mix( 1.0, told.open, 0.97 );
 	// (there is a faint light at the bottom of the joints, that falls on the breaks from below: the deeper in and the closer the other stone, the more, and more where they stand open. It does not leave the joints: a stone off its place has none, nor one where the shape crumbles, nor a lump)
-	let within = smoothstep( 0.0, 1.0, told.deep / ( 0.7 * s.wide + 0.012 ) );
-	let heat = e.heat * mix( fresh, vec3f( 0.5 ), 0.3 ) * ( ( 1 - told.old ) * ( 1 - told.open ) * within * within * within * s.glows * exp( - 1.5 * length( s.moved ) / s.wide ) );
+	let within = smoothstep( 0.0, 1.0, told.deep / ( 0.7 * min( s.wide, e.deep ) + min( 0.012, 0.3 * e.deep ) ) );
+	// (it is under ash: brighter in some places than in others. And those that lie within, that are seen all of a side where a joint stands open, have less of it)
+	let ash = smoothstep( - 0.35, 0.45, u.more + 0.7 * fine.w ) * select( 1.0, 0.4, s.tone < 0 );
+	let heat = e.heat * mix( fresh, vec3f( 0.5 ), 0.3 ) * ( ash * ( 1 - told.old ) * ( 1 - told.open ) * ( 1 - told.open ) * within * within * within * s.glows * exp( - 1.5 * length( s.moved ) / s.wide ) );
 	// (what comes out of the ground is damp outside, more in some places than in others, and dry where it breaks)
 	let damp = e.damp * told.old * ( 1 - moss ) * ( 1 - powder ) * ( 1 - 0.7 * crust ) * smoothstep( - 0.25, 0.3, u.more + 0.6 * u.bed + 0.4 * fine.w * seen );
 	let glint = glintAt( q, pixel );

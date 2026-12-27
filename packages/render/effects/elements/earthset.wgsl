@@ -61,11 +61,13 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			let long = 1.9;
 			var from_ = stoneOf( e, which.y );
 			var born = 0.0;
-			if ( n % 2 == 0 ) {
+			if ( n % 2 == 0 || e.heaves > 0 ) {
 
 				let s = stones[ from_ ];
-				born = comingOf( from_, s, e, p, f, u32( s.owner ) >> 8 ).shuts;
-				if ( since > born + long ) { born = dueAt( f, true, s.goes ).x; }
+				let comes = comingOf( from_, s, e, p, f, u32( s.owner ) >> 8 );
+				// (or it is thrown up with what breaks out of the ground)
+				born = select( comes.shuts, comes.leaves, e.heaves > 0 );
+				if ( since > born + long && e.heaves == 0 ) { born = dueAt( f, true, s.goes ).x; }
 
 			} else {
 
@@ -91,11 +93,19 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			let a = chances( vec3u( n, 55, p.seed ), 0 );
 			let b = chances( vec3u( n, 56, p.seed ), 0 );
 			let copy = u32( s.owner ) >> 8;
-			let home = homeOf( f, e, s, copy, f.begins + born );
+			var home = homeOf( f, e, s, copy, f.begins + born );
 			let before = homeOf( f, e, s, copy, f.begins + born - 0.02 );
-			let goes = ( home.at - before.at ) / 0.02;
+			var goes = ( home.at - before.at ) / 0.02;
+			if ( e.heaves > 0 ) {
+
+				let stands = standing( f, copy, now.x );
+				let out = normalize( vec3f( home.at.x - stands[ 0 ].w, 0, home.at.z - stands[ 2 ].w ) + vec3f( 1e-4, 0, 0 ) );
+				home.at.y = floorAt( home.at );
+				goes = ( vec3f( 0, 1, 0 ) * mix( 0.5, 1.3, a.x ) + out * mix( 0.1, 0.9, b.x ) ) * sqrt( 2 * GRAVITY * e.heaves );
+
+			}
 			let ring = 2 * PI * a.y;
-			let fell = fallen( home.at + ( home.along * cos( ring ) + cross( home.along, home.off ) * sin( ring ) ) * s.wide, goes * ( 0.6 * min( 1, 3 / max( length( goes ), 1e-3 ) ) ) + home.off * 0.3 * a.x + anyWay( b ) * 0.25, age, 0.5 * wide, 0.28 );
+			let fell = fallen( home.at + ( home.along * cos( ring ) + cross( home.along, home.off ) * sin( ring ) ) * s.wide, goes * ( select( 0.6, 1.0, e.heaves > 0 ) * min( 1, select( 3.0, 8.0, e.heaves > 0 ) / max( length( goes ), 1e-3 ) ) ) + home.off * 0.3 * a.x + anyWay( b ) * 0.25, age, 0.5 * wide, 0.28 );
 			at = fell.at;
 			at.y -= 2 * wide * smoothstep( 0.75, 1.0, age / long );
 			axes = spun( anyWay( b ), 6 * a.x + ( 3 + 9 * a.z ) * fell.flew );

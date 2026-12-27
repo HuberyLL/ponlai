@@ -27,7 +27,7 @@ fn sandAt( id: u32 ) -> Speck {
 	let f = formOf( e.form );
 	let lot = chances( vec3u( id, 61, p.seed ), 0 );
 	let one = againAt( f, vec2f( lot.x, 0 ), LONG, now.x );
-	if ( ! one.there || e.of_ == 0 ) { return NONE; }
+	if ( ! one.there || e.of_ == 0 || e.pours == 0 ) { return NONE; }
 	let who = vec3u( id, 62 + one.turn, p.seed );
 	let a = chances( who, 0 );
 	let b = chances( who, 1 );
@@ -54,7 +54,7 @@ fn sandAt( id: u32 ) -> Speck {
 		if ( there.size <= 0 ) { return NONE; }
 		from_ = vec3f( there.x.w, there.y.w, there.z.w ) + stray * s.wide;
 		goes = anyWay( c ) * 0.2;
-		cover *= 0.7;
+		cover *= 0.7 * min( 1, f32( e.of_ ) / 60 );
 
 	} else {
 
@@ -159,6 +159,8 @@ fn dustAt( id: u32 ) -> Speck {
 
 	}
 	if ( age > LASTS ) { return NONE; }
+	// (as much for a few stones as there would be were they among many)
+	let few = min( 1, now.z / 120 ) * min( 1.5, earths[ u32( stone.owner ) & 255 ].dusty );
 	let a = chances( vec3u( id, 72, 5 ), 0 );
 	let b = chances( vec3u( id, 73, 5 ), 0 );
 	let axes = transpose( mat3x3f( s.x.xyz, s.y.xyz, s.z.xyz ) );
@@ -174,7 +176,7 @@ fn dustAt( id: u32 ) -> Speck {
 	at += curled( at * 5 + vec3f( 0, - 0.3 * age, 0 ) ) * ( 0.05 * sqrt( age ) ) + curled( at * 15 ) * ( 0.012 * sqrt( age ) );
 	let wide = 0.0015 + 0.013 * b.z * sqrt( age );
 	let there = smoothstep( 0.0, 0.05, age ) * pow( 1 - age / LASTS, 2 );
-	return Speck( at, wide, at, 0.12 * there * 0.006 / ( wide + 0.003 ), vec3f( 0 ), 1, 0.5, 0.85, id, dustOf( s.owner ) );
+	return Speck( at, wide, at, 0.12 * few * there * 0.006 / ( wide + 0.003 ), vec3f( 0 ), 1, 0.5, 0.85, id, dustOf( s.owner ) );
 
 }
 

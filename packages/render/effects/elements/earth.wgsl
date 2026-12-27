@@ -43,9 +43,10 @@ struct Earthen {
 	of_: u32,
 	covers: f32,      // what part of each line, from its foot, it lies on
 	dusty: f32,       // how much dust there is about it
+	heaves: f32,      // how high its stones are pushed up out of the ground, metres; 0: they gather
 }
-/** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines deep in its joints; how damp its outside is, and how much powder lies on what faces up. */
-struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32 }
+/** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines deep in its joints; how damp its outside is, how much powder lies on what faces up, and how far its stones reach under the shape, metres. */
+struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32, deep: f32 }
 /** Where a stone or a lump is: three rows, a place in it to one in the world. */
 struct Set {
 	x: vec4f,
@@ -198,6 +199,12 @@ fn fallen( from_: vec3f, goes: vec3f, long: f32, wide: f32, again: f32 ) -> Fall
 
 fn nowhere() -> Set { return Set( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), vec3f( 0 ), 0, vec3f( 0 ), 0, 0, 0, 0, 0, vec3f( 0, 1, 0 ), 0, vec3f( 0 ), 0 ); }
 
+/** How long the ground takes to be pushed up, seconds. */
+const PUSHED = 0.15;
+
+/** How high one is pushed up, metres: the higher the farther out. */
+fn heavedBy( e: Earthen, s: Stone, own: vec3f ) -> f32 { return e.heaves * mix( 0.25, 1.1, s.comes ) * mix( 0.55, 1.1, own.y ) * pow( s.wide / e.wide, 0.35 ); }
+
 /** How a stone comes: out of which place in the ground and when, when it is where it waits, close before its place, and when all of them strike shut; seconds since the event began. */
 struct Coming { from_: vec3f, leaves: f32, waits: f32, shuts: f32 }
 fn comingOf( id: u32, s: Stone, e: Earthen, p: Power, f: Form, copy: u32 ) -> Coming {
@@ -211,6 +218,13 @@ fn comingOf( id: u32, s: Stone, e: Earthen, p: Power, f: Form, copy: u32 ) -> Co
 	let due = max( mix( takes, full, dueAt( f, false, s.comes ).x / max( full, 1e-3 ) ), takes );
 	// (they gather, and wait for the last of them, but not for long: then they close from below upward, all within a moment)
 	let shuts = max( min( due + 0.6, max( full, 1.1 * p.arrives ) + 0.12 + 0.13 * s.comes ), due + 0.13 );
+	if ( e.heaves > 0 ) {
+
+		let out = dueAt( f, false, s.comes ).x + 0.05 * own.x;
+		let lies = homeOf( f, e, s, copy, f.begins + out ).at;
+		return Coming( vec3f( lies.x, floorAt( lies ) - 1.2 * s.wide, lies.z ), out, out, out + PUSHED + sqrt( 2 * heavedBy( e, s, own ) / GRAVITY ) );
+
+	}
 	let ring = 2 * PI * own.y;
 	var from_ = homeOf( f, e, s, copy, f.begins + due ).at + vec3f( cos( ring ), 0, sin( ring ) ) * ( p.reach * mix( 0.15, 0.6, own.z ) );
 	from_.y = floorAt( from_ ) - 1.2 * s.wide;
@@ -236,6 +250,25 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 	let home = homeOf( f, e, s, copy, min( second, f.begins + left ) );
 	let room = axesOf( s.along, normalize( s.off ) );
 	var axes = axesOf( home.along, home.off ) * transpose( room );
+	if ( e.heaves > 0 ) {
+
+		// the ground is thrown up under it, the farther side first; it falls back, and lies there broken until it sinks
+		let high = heavedBy( e, s, own );
+		let t = since - comes.leaves;
+		let falls = t - PUSHED;
+		let sinks = smoothstep( 0.0, 1.0, since - left );
+		if ( sinks >= 1 ) { return nowhere(); }
+		let up = select( high * ( 1 - pow( 1 - t / PUSHED, 2 ) ), max( high - 0.5 * GRAVITY * falls * falls, 0 ), falls > 0 );
+		let lies = smoothstep( 0.0, 0.1, t );
+		let stands = standing( f, copy, second );
+		let out = normalize( vec3f( home.at.x - stands[ 0 ].w, 0, home.at.z - stands[ 2 ].w ) + vec3f( 1e-4, 0, 0 ) );
+		let tilts = ( mix( 0.5, 1.05, own.z ) * mix( 0.7, 1.0, s.comes ) * sqrt( up / high ) + 0.16 * ( more.x - 0.35 ) * lies );
+		var at = home.at;
+		at.y = floorAt( at ) + up + s.wide * ( 0.28 * ( more.y - 0.3 ) * lies - 0.25 * ( 1 - lies ) - 2 * sinks );
+		axes = spun( cross( out, vec3f( 0, 1, 0 ) ), tilts ) * axes * spun( anyWay( more ), 0.12 * lies * more.z );
+		return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, 0.97, s.off * ( at.y - home.at.y ), select( 1e3, since - comes.shuts, since > comes.shuts ), u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, 1 - sinks );
+
+	}
 	let axis = anyWay( more );
 	// (the looser the nearer to where all of it crumbles)
 	let apart = e.apart * ( 1 + 8 * s.ends * s.ends );
