@@ -40,6 +40,25 @@ fn shownAt( p: vec3f ) -> vec4f {
 
 }
 
+fn drawn( clip: vec4f, place: vec3f, normal: vec3f, material: u32 ) -> vec4f {
+
+	let c = shownAt( place );
+	return c + vec4f( eye.jitter.xy * c.w, 0, 0 );
+
+}
+
+struct Line { start: vec3f, way: vec3f }
+fn overThem( places: array<vec3f, 3> ) -> f32 { return max( waterAt( places[ 0 ] ), max( waterAt( places[ 1 ] ), waterAt( places[ 2 ] ) ) ); }
+
+/** From where the line of sight meets the water, on into it. */
+fn lineOf( way: vec3f, level: f32 ) -> Line {
+
+	if ( level < NO_WATER + 1 || way.y > - 1e-4 ) { return Line( eye.at.xyz, way ); }
+	let flat_ = normalize( way ).xz / INDEX;
+	return Line( eye.at.xyz + way * ( ( level - eye.at.y ) / way.y ), vec3f( flat_.x, - sqrt( 1 - dot( flat_, flat_ ) ), flat_.y ) );
+
+}
+
 /** What stands out of the water is not seen through it. */
 fn leftOut( p: vec3f ) -> bool { return p.y > waterAt( p ) + 0.01; }
 

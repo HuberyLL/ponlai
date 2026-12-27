@@ -44,7 +44,7 @@ export class Round {
 	/** which of its pictures is being made, for whoever times the steps */
 	drawing: '' | 'mirrored: ' | 'sunken: ' = '';
 
-	constructor( private readonly kernels: Kernels, place: Place, private readonly width: number, private readonly height: number, { beside = Math.ceil( width / 6 ), edge = Math.ceil( width / 16 ), breath = null }: { beside?: number; edge?: number; breath?: Breath | null } = {} ) {
+	constructor( private readonly kernels: Kernels, private readonly place: Place, private readonly width: number, private readonly height: number, { beside = Math.ceil( width / 6 ), edge = Math.ceil( width / 16 ), breath = null }: { beside?: number; edge?: number; breath?: Breath | null } = {} ) {
 
 		this.breath = breath;
 
@@ -95,8 +95,8 @@ export class Round {
 		const { height, standing, twin, inside } = this, wider = ( { pad }: Part ): number => 2 * Math.atan( Math.tan( at.fov * Math.PI / 360 ) * ( height + 2 * pad ) / height ) * 180 / Math.PI, down = ( [ x, y, z ]: PlaceView[ 'eye' ] ): PlaceView[ 'eye' ] => [ x, 2 * level - y, z ];
 		standing.things.look( at );
 		// (the same from under the water, on its head: that is the twin of all that stands over it, as the eye itself would see it there)
-		twin.things.look( { eye: down( at.eye ), target: down( at.target ), fov: wider( twin ) }, level, - 1 );
-		inside.things.look( { ...at, fov: wider( inside ) } );
+		twin.things.look( { eye: down( at.eye ), target: down( at.target ), fov: wider( twin ) }, { above: level, head: - 1 } );
+		inside.things.look( { ...at, fov: wider( inside ) }, { beneath: this.place.weather.highest } );
 		return this.view = Round.eyeOf( at, this.width, height );
 
 	}

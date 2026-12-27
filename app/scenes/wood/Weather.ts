@@ -1,6 +1,6 @@
 // The weather the wood stands in, as its shaders read it (weather.wgsl, rain.wgsl): how hard it rains and
 // which way the rain falls, how wet that has left things, and where water stands.
-import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
+import { TEXTURE, type Beneath, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
 import { Rain, unit, type Casters, type Vec } from '../../../packages/render/light/index.ts';
 
 /** `hard`: how hard it rains, 0 not at all, 1 a downpour; `ends`: from which second to which that dies out; `wet`: how wet it has left what lies open: up to 0.6 water soaks
@@ -13,6 +13,8 @@ export interface Pools { corner: [ number, number ]; gap: number; across: number
 const FALLS: Vec = [ - 0.5, - 7.5, 0.9 ];
 const NEVER: [ number, number ] = [ 1e8, 1e9 ];
 const NONE = - 1000;
+/** So many of the heights a side has a square of which only the highest is told. */
+const SQUARE = 8;
 
 export class Weather {
 
@@ -26,6 +28,8 @@ export class Weather {
 	/** how high water would stand at each point of the square, metres */
 	private readonly levels: Float32Array;
 	private readonly across: number;
+	/** how high it stands at the most over each square of the ground, for what is seen in it */
+	readonly highest: Beneath;
 
 	constructor( private readonly kit: Kit, casters: Casters, readonly pools: Pools | undefined, heights: ArrayBuffer | null ) {
 
@@ -34,6 +38,8 @@ export class Weather {
 		this.rain = new Rain( kit, casters, { size: 2048, reaches: [ 9, 40 ], tall: 6 } );
 		this.numbers = kit.uniform( 'weather', new Float32Array( 16 ) );
 		this.heights = kit.texture( 'pools', 'rgba32float', [ this.across, this.across ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+		const most = Math.max( 1, Math.ceil( this.across / SQUARE ) );
+		this.highest = { map: kit.texture( 'pools, their highest', 'r32float', [ most, most ], TEXTURE.SAMPLED | TEXTURE.COPY_DST, '2d', Math.floor( Math.log2( most ) ) + 1 ), corner: pools ? [ pools.corner[ 0 ] - pools.gap / 2, pools.corner[ 1 ] - pools.gap / 2 ] : [ 0, 0 ], cell: SQUARE * ( pools?.gap ?? 1 ) };
 		if ( heights ) this.stand( this.levels );
 		this.bindings = { weather: this.numbers, pools: this.heights, ...this.rain.bindings };
 
@@ -48,6 +54,18 @@ export class Weather {
 
 		const { across } = this, all = new Float32Array( across * across * 4 );
 		for ( let i = 0; i < across * across; i ++ ) all.set( [ levels[ i ], damp?.[ 3 * i ] ?? 0, damp?.[ 3 * i + 1 ] ?? NONE, damp?.[ 3 * i + 2 ] ?? NONE ], i * 4 );
+		const { map } = this.highest;
+		let from = levels, wide = across, step = SQUARE;
+		for ( let level = 0, side = map.width; level < map.mipLevelCount; level ++, side = Math.max( side >> 1, 1 ), step = 2 ) {
+
+			// (the last square of a level takes what is left over at its edge too)
+			const most = new Float32Array( side * side ).fill( NONE ), at = ( k: number ): number => Math.min( Math.floor( k / step ), side - 1 );
+			for ( let y = 0; y < wide; y ++ ) for ( let x = 0, row = at( y ) * side; x < wide; x ++ ) most[ row + at( x ) ] = Math.max( most[ row + at( x ) ], from[ y * wide + x ] );
+			this.kit.device.queue.writeTexture( { texture: map, mipLevel: level }, most, { bytesPerRow: side * 4 }, [ side, side ] );
+			from = most;
+			wide = side;
+
+		}
 		this.kit.device.queue.writeTexture( { texture: this.heights }, all, { bytesPerRow: across * 16 }, [ across, across ] );
 
 	}

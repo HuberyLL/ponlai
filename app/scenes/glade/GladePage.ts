@@ -253,6 +253,8 @@ export async function startGlade( address: string ): Promise<void> {
 			await device.queue.onSubmittedWorkDone();
 
 		}
+		// (an error where the maps had no room for all that they needed: they would let light through)
+		await place.fine?.check();
 		step( 'light' );
 
 		const round = new Round( kernels, place, width, height, { breath: wet ? brook.breath : null } ), view = round.look( at, level ), surf = new Surf( kernels, brook, { ...( own?.look ?? LOOK ), ...look } ), { corner, cell, cells } = basin,

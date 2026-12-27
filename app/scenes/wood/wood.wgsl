@@ -296,7 +296,10 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 
 @fragment fn fs( i: Corner, @builtin( front_facing ) front: bool ) -> Thing {
 
-	return painting( i, front, cross( dpdy( i.place ), dpdx( i.place ) ), Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ) * eye.jitter.z, mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) * eye.jitter.z ) );
+	if ( leftOut( i.place ) ) { discard; }
+	// (a camera on its head sees every triangle turned the other way round)
+	let upright = dot( cross( eye.right.xyz, eye.up.xyz ), eye.ahead.xyz ) < 0;
+	return painting( i, front == upright, cross( dpdy( i.place ), dpdx( i.place ) ), Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ) * eye.jitter.z, mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) * eye.jitter.z ) );
 
 }
 
@@ -308,7 +311,6 @@ fn painting( i: Corner, front: bool, plane: vec3f, step: Steps ) -> Thing {
 	let side = select( - 1.0, 1.0, front );
 	var flat_ = normalize( plane );
 	flat_ *= select( - 1.0, 1.0, dot( flat_, eye.at.xyz - i.place ) > 0 );
-	if ( leftOut( i.place ) ) { discard; }
 	// (what wears away is thin and dark, or glows, along the edge of what is left)
 	let wears = worn[ ( m.kind >> 16 ) & 7 ];
 	var edge = 0.0;

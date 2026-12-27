@@ -1,5 +1,5 @@
 // The wood seen by a camera: one drawing of everything into what each pixel shows, without light.
-import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from '../../../packages/render/detail/index.ts';
+import { TEXTURE, type Beneath, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from '../../../packages/render/detail/index.ts';
 import { EVERYTHING, along, cross, unit, type Plane, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
 import { Sight, type Look } from './Sight.ts';
@@ -20,6 +20,8 @@ import addflames from './addflames.wgsl?raw';
 const NEAR = 0.05;
 /** Lower than anything. */
 const BOTTOM = - 1e9;
+/** So far beside a straight line to the eye may lie what is seen bent in a pool, metres. */
+const BENDS = 0.5;
 
 export class Things {
 
@@ -66,27 +68,27 @@ export class Things {
 
 	}
 
-	/** Stands the camera; what lies outside its picture is left out from here on. `above`: a height under which nothing is shown; `head`: -1 stands it on its head. */
-	look( view: PlaceView, above = BOTTOM, head: 1 | - 1 = 1 ): void {
+	/** Stands the camera; what lies outside its picture is left out from here on. `above`: a height under which nothing is shown, and `beneath`: how high what is shown lies at the most; `head`: -1 stands it on its head. */
+	look( view: PlaceView, { above = BOTTOM, beneath, head = 1 }: { above?: number; beneath?: Beneath; head?: 1 | - 1 } = {} ): void {
 
 		const { width, height, numbers } = this, ahead = unit( along( view.target, view.eye, - 1 ) ), side = unit( cross( ahead, [ 0, 1, 0 ] ) ), up = cross( side, ahead ).map( ( c ) => c * head ) as unknown as Vec;
 		const t = Math.tan( view.fov * Math.PI / 360 ), a = t * width / height, e = view.eye, at = ( d: Vec ) => - ( d[ 0 ] * e[ 0 ] + d[ 1 ] * e[ 1 ] + d[ 2 ] * e[ 2 ] );
 		// (depth runs from 1 at the near plane to 0 without end: the floats lie densest far away)
 		numbers.set( [ side[ 0 ] / a, up[ 0 ] / t, 0, ahead[ 0 ], side[ 1 ] / a, up[ 1 ] / t, 0, ahead[ 1 ], side[ 2 ] / a, up[ 2 ] / t, 0, ahead[ 2 ], at( side ) / a, at( up ) / t, NEAR, at( ahead ) ], 0 );
 		numbers.set( [ ...e, NEAR, ...side.map( ( s ) => s * a ), width, ...up.map( ( s ) => s * t ), height, ...ahead, above ], 16 );
+		const { place: { fine } } = this, bends = this.how !== straight, beside = bends ? BENDS : 0;
 		const planes: Plane[] = [ [ ...ahead, at( ahead ) ] ];
 		for ( const [ axis, half ] of [ [ side, a ], [ up, t ] ] as const ) for ( const s of [ - 1, 1 ] ) {
 
 			// (a hair wider than the picture, for the shifts of its frames)
 			const n = unit( along( [ axis[ 0 ] * s, axis[ 1 ] * s, axis[ 2 ] * s ], ahead, half * 1.01 ) );
-			planes.push( [ ...n, at( n ) ] );
+			planes.push( [ ...n, at( n ) + beside ] );
 
 		}
 		this.kit.device.queue.writeBuffer( this.eye, 0, numbers );
-		// (what is mirrored in water ends at its height, and what lies in it is seen bent: the detail system knows neither)
-		const { place: { fine } } = this;
-		this.fine = fine && above === BOTTOM && this.how === straight ? { eye: e, planes, near: NEAR, high: t, wide: a } : null;
-		if ( fine && this.fine ) this.sight ??= new Sight( fine, this.place, width, height );
+		if ( above > BOTTOM ) planes.push( [ 0, 1, 0, - above ] );
+		this.fine = fine ? { eye: e, planes, near: NEAR, high: t, wide: a, beneath } : null;
+		if ( fine ) this.sight ??= new Sight( fine, this.place, width, height, { how: this.how, eye: this.eye, leaves: bends || above > BOTTOM, bends } );
 		this.seen = this.place.list( planes, EVERYTHING, this.fine ? 'left' : undefined, 'eye' );
 
 	}
