@@ -33,7 +33,8 @@
 //   --days, under the folders of artifacts/ that the configuration (tools/project.mjs
 //   `storage.folders`) and the settings list. Reports, JSON and small images stay, and so does
 //   every image a report or page links to (a path in a .md or .html file under those folders, read
-//   relative to that file, the checkout or artifacts/). Other artifacts folders are never read.
+//   relative to that file, the checkout or artifacts/). A folder there may be a link to where it
+//   really is: a file is one file under either path. Other artifacts folders are never read.
 //   artifacts/captures, where one-off screenshots land, keeps its images 7 days and stays outside
 //   the cap.
 // - references: a commit's folder in a reference store (a folder named by a full sha under those
@@ -68,7 +69,7 @@
 // Exit codes: 0 done; 1 a clean that failed to remove some files; 2 an unknown command or option, or
 // settings that cannot be read (nothing is removed then, by the automatic clean either).
 import './help.mjs';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -84,7 +85,9 @@ const DEFAULTS = { days: 2, cap: 50, floor: 12 };
 const TEMP_RUNS = PROJECT.storage.temp.runs, TEMP_PROFILES = PROJECT.storage.temp.profiles;
 const BULK = new Set( [ '.png', '.jpg', '.jpeg', '.webm', '.mp4', '.mov', '.exr', '.raw', '.rgba', '.bin' ] );
 const BULK_MIN = 256 * 1024;
-const LINK = /[\w./~@+%-]+\.(?:png|jpe?g|webm|mp4|mov|exr|raw|rgba|bin)\b/gi;
+// ( a match starts only where a run of path characters does: a page may hold megabytes of one run,
+// a picture written into it, and a try from each of its characters took minutes )
+const LINK = /(?<![\w./~@+%-])[\w./~@+%-]+\.(?:png|jpe?g|webm|mp4|mov|exr|raw|rgba|bin)\b/gi;
 const CAPTURES_DAYS = 7;
 const SHA = /^[0-9a-f]{40}$/;
 const STORE_SCRATCH = new Set( [ '.replaced', '.verify' ] );
@@ -128,6 +131,13 @@ function readSettings( main ) {
 const list = ( dir ) => {
 
 	try { return readdirSync( dir, { withFileTypes: true } ); } catch { return []; }
+
+};
+
+/** The one path of a file that links may lead to by several; a missing one stays as written. */
+const real = ( p ) => {
+
+	try { return realpathSync( p ); } catch { return p; }
 
 };
 
@@ -237,7 +247,7 @@ function linksOf( file, main, linked ) {
 
 		let name = token;
 		try { name = decodeURIComponent( token ); } catch { /* as written */ }
-		for ( const base of [ path.dirname( file ), main, outputDir( main ) ] ) linked.add( path.resolve( base, name ) );
+		for ( const base of [ path.dirname( file ), main, outputDir( main ) ] ) linked.add( real( path.resolve( base, name ) ) );
 
 	}
 
@@ -251,7 +261,7 @@ function scanArtifacts( main, folders, live, now, o, items ) {
 	for ( const root of folders ) {
 
 		const captures = root === 'captures';
-		const stack = [ path.join( artifacts, root ) ];
+		const stack = [ real( path.join( artifacts, root ) ) ];
 		while ( stack.length ) {
 
 			const dir = stack.pop();
