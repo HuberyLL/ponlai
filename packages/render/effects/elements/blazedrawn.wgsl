@@ -14,6 +14,7 @@
 @group( 0 ) @binding( 10 ) var<storage, read> airs: array<Speck>;       // the light on each tongue of smoke
 @group( 0 ) @binding( 11 ) var<uniform> smokes: vec4f;                  // x: the first that is smoke
 @group( 0 ) @binding( 9 ) var scene: texture_depth_2d;
+@group( 0 ) @binding( 12 ) var<storage, read> around: array<f32>;       // how much brighter than by night it is drawn (blazearound.wgsl)
 
 struct Corner {
 	@builtin( position ) clip: vec4f,
@@ -84,7 +85,7 @@ fn burntAt( i: Corner, front: bool ) -> Burnt {
 	let left = smoothstep( - 0.16, 0.16, 0.6 - 1.75 * gone * gone + 0.9 * uneven.y + 0.4 * fine.x );
 	let stands = textureLoad( scene, vec2u( i.clip.xy ), 0 );
 	let room = eye.at.w / max( stands, 1e-6 ) - 1 / i.clip.w;
-	let there = left * i.burns.y * s.much * smoothstep( 0.0, 0.03, room );
+	let there = left * i.burns.y * s.much * smoothstep( 0.0, own.clears, room );
 	var out: Burnt;
 	if ( s.flow == SMOKES ) {
 
@@ -99,8 +100,8 @@ fn burntAt( i: Corner, front: bool ) -> Burnt {
 	// (only where it goes out is there soot that does not shine)
 	out.hides = own.soot * there * min( aslant, 2 ) * ( 0.15 + 1.6 * gone * gone ) + 0.5 * out.burns;
 	// (a few are very hot, and most of them less)
-	let heat = clamp( i.burns.x * mix( 0.74, 1.08, lot.x * lot.x ) + 0.2 * uneven.z, 0, 1 );
-	out.sends = mix( e.cool, e.hot, heat ) * ( own.bright * shinesAt( heat ) );
+	let heat = clamp( i.burns.x * mix( 0.66, 1.08, lot.x * lot.x ) + 0.2 * uneven.z, 0, 1 );
+	out.sends = mix( e.cool, e.hot, heat * heat ) * ( own.bright * around[ 0 ] * shinesAt( heat ) );
 	// (at its foot no soot shines yet)
 	out.sends = mix( own.root * ( 0.08 * own.bright ), out.sends, smoothstep( 0.0, 0.09, gone ) );
 	return out;

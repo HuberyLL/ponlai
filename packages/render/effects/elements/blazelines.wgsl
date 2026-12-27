@@ -2,10 +2,11 @@
 // What of a blaze is as thin as a hair, drawn as ribbons that face the eye: the threads that its tongues are drawn out into (blaze.wgsl
 // `strands`) and its flecks (blazeflecks.wgsl). What is thinner than a pixel is drawn as wide as one and so much the fainter.
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
-@group( 0 ) @binding( 1 ) var<storage, read> lines: array<vec4f>;       // the places on them, one line after the other, w: how hot; less than 0: there is nothing of it
+@group( 0 ) @binding( 1 ) var<storage, read> lines: array<vec4f>;       // the places on them, one line after the other, w: how hot, and 2 more for an ember; less than 0: there is nothing of it
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 4 ) var<storage, read> owners: array<Tongue>;     // whose they are
 @group( 0 ) @binding( 5 ) var<storage, read> burnings: array<Burning>;
+@group( 0 ) @binding( 12 ) var<storage, read> around: array<f32>;       // how much brighter than by night it is drawn (blazearound.wgsl)
 
 /** Places to a line, and lines to an owner; whether they are flecks. */
 override PLACES = 24u;
@@ -46,7 +47,9 @@ struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f, @
 	let lot = chances( vec3u( s.own * EACH + line_ % EACH, 95 + s.flow, e.seed ), 0 );
 	let few = lot.x * lot.x * lot.x;
 	let pixels = half.y / length( eye.up.xyz ) / here.w;       // to a metre there
-	let wide = select( e.fine * mix( 0.35, 1.0, lot.y ), mix( 0.2e-3, 0.9e-3, few ) * its.size, FLIES ) * pixels;
+	let ember = own.w >= 2;
+	let heat = own.w - select( 0.0, 2.0, ember );
+	let wide = select( e.fine * mix( 0.35, 1.0, lot.y ), select( mix( 0.2e-3, 0.9e-3, few ), mix( 1e-3, 4e-3, few ), ember ) * its.size, FLIES ) * pixels;
 	let drawn = max( wide, LEAST );
 	let side = f32( v & 1 ) * 2 - 1;
 	let place = here.xy / here.w * half + vec2f( - u.y, u.x ) * ( side * EDGE * drawn );
@@ -56,7 +59,8 @@ struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f, @
 	let span = spanSeen( eye, way / far, far );
 	// (a few are bright and many faint)
 	let much = select( its.strands * ( 0.1 + 3 * few * few ), its.glow * ( 0.4 + 0.6 * lot.y ), FLIES );
-	out.sends = mix( e.cool, e.hot, own.w ) * ( its.bright * much * shinesAt( own.w ) * wide / drawn * exp( - mist.thick * ( span.y - span.x ) ) );
+	// (a fleck is no part of the flame: it glows less, and more red)
+	out.sends = mix( e.cool, e.hot, select( heat, heat * heat, FLIES ) ) * ( its.bright * around[ 0 ] * much * shinesAt( heat ) * wide / drawn * exp( - mist.thick * ( span.y - span.x ) ) );
 	out.across = side * EDGE;
 	return out;
 

@@ -1,4 +1,4 @@
-// needs: common.wgsl, shape.wgsl, curled.wgsl, power.wgsl, speck.wgsl, blazetold.wgsl
+// needs: common.wgsl, floor.wgsl, shape.wgsl, curled.wgsl, power.wgsl, speck.wgsl, blazetold.wgsl
 // Where every tongue of a blaze is at a second. Its middle line is what one place of a shape has let go in a short while, as a thread
 // is (../threads.wgsl): its tip left first and has gone farthest. Round that lies its skin, and the eddies draw both out of their way,
 // so that the skin folds.
@@ -53,6 +53,16 @@ fn risen( e: Power, age: f32 ) -> f32 {
 const CLAN = 5u;
 /** The fastest that hot air goes up, metres a second. */
 const FASTEST = 1.6;
+
+/** How high a place is, past the ground: what would go into that spreads over it and rolls up a little. */
+fn overGround( s: Tongue, p: vec3f ) -> f32 {
+
+	var ground = s.ground;
+	if ( burnings[ s.which ].hugs > 0 ) { ground = floorAt( p ); }
+	let high = p.y - s.ground;
+	return ground + 0.375 * high + 0.625 * sqrt( high * high + 0.002 );
+
+}
 
 /** The middle of a ring: where it would be without eddies, where that is in the air that goes along with it; the two ways its ring lies, as long as the ring is wide; how old it is, and what part of its life that is, more than 1 once it has burnt away; how much of it is there, how hot it is, and how many lives its tongue has had. */
 struct Middle { at: vec3f, q: vec3f, side: vec3f, up: vec3f, age: f32, part: f32, there: f32, heat: f32, turn: f32 }
@@ -136,7 +146,7 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 		q = at;
 		heat = 1.0 - 0.8 * part;
 		there = smoothstep( 1.0, 0.5, part ) * smoothstep( 0.0, 0.03, age );
-		grown = 0.8;
+		grown = 0.5;
 
 	} else if ( s.flow == GOES ) {
 
@@ -175,14 +185,24 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 		let much = muchAt( f, leaves ).x;
 		there *= sqrt( much );
 		grown *= mix( 0.5, 1, much );
+		if ( burnings[ s.which ].hugs > 0 ) {
+
+			// (what burns on the ground is not thrown: it goes out in one place after the other, and is low where it is last)
+			let patch_ = chances( vec3u( line_ / 4, 61, e.seed ), 0 ).x;
+			there *= smoothstep( 0.0, 0.15, much - 0.8 * patch_ );
+
+		}
 		let ages = burnings[ s.which ].ages;
-		if ( ages > 0 && f.round == 0 ) {
+		if ( ages != 0 && f.round == 0 ) {
 
 			// (what an open line has let go long ago is cooler, burns away sooner and has gaps)
-			let older = ages * ( 1 - clamp( a.y + ahead / longOf( f, line_, copy, with_ ), 0, 1 ) );
+			let on = clamp( a.y + ahead / longOf( f, line_, copy, with_ ), 0, 1 );
+			let older = max( ages * ( 1 - on ), - ages * on );
+			// (where it ends in a tip its tongues get smaller toward that, down to threads)
+			grown *= select( 1, mix( 1.8, 0.5, on ), ages < 0 );
 			heat *= 1 - 0.32 * older;
 			part *= 1 + 0.3 * older;
-			there *= step( 0.35 * older * older, g.y );
+			there *= step( 0.35 * min( older * older, 1 ), g.y );
 
 		}
 		if ( smoke ) {
@@ -212,6 +232,7 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 	let ring = m.side * cos( turned ) + m.up * sin( turned );
 	var at = m.at + ring;
 	if ( m.part < 1 ) { at += eddied( s.eddy, m.q + ring, m.age, e.frays ) * e.curls; }
+	at.y = overGround( s, at );
 	places[ id.x ] = Place( at, min( m.heat, 1 ) + 2 * ( max( m.turn, 0 ) % LIVES ) );
 	skins[ id.x ].there = pack2x16float( vec2f( m.there, m.part ) );
 
@@ -239,6 +260,7 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 		let turned = 2 * PI * lot.x + 2.5 * ( lot.z - 0.5 ) * along;
 		let ring = ( m.side * cos( turned ) + m.up * sin( turned ) ) * ( 1 + m.part * m.part * lot.z );
 		out = vec4f( m.at + ring + eddied( s.eddy, m.q + ring, m.age, 0.75 * e.frays ) * e.curls, m.heat * holds );
+		out.y = overGround( s, out.xyz );
 
 	}
 	drawnOut[ id.x ] = out;

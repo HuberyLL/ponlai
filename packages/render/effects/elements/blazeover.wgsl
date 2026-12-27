@@ -11,8 +11,8 @@
 @group( 0 ) @binding( 7 ) var scene: texture_depth_2d;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
 
-/** Soot keeps back more of the blue than of the red. */
-const SOOT = vec3f( 0.75, 1, 1.7 );
+/** Soot keeps back much more of the blue than of the red: so a flame that goes out before the sky is red, not pink. */
+const SOOT = vec3f( 0.75, 1.15, 2.6 );
 /** How far hot air bends a ray at the most, radians. */
 const BENDS_BY = 0.006;
 

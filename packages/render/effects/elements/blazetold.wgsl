@@ -12,8 +12,8 @@ const STRANDS = 4u;
 const DRAWN = 24u;
 const OUTLASTS = 1.25;
 
-/** `power`, `flow`, `own` of `many`: as a skein has them (power.wgsl). `eddy`: how wide the largest eddies are that take hold of it, metres. `much`: how much of it is there. `which`: whose numbers of its own (`Burning`). */
-struct Tongue { power: u32, flow: u32, own: u32, many: u32, eddy: f32, much: f32, which: u32, spare: f32 }
+/** `power`, `flow`, `own` of `many`: as a skein has them (power.wgsl). `eddy`: how wide the largest eddies are that take hold of it, metres. `much`: how much of it is there. `which`: whose numbers of its own (`Burning`). `ground`: how high the ground lies there. */
+struct Tongue { power: u32, flow: u32, own: u32, many: u32, eddy: f32, much: f32, which: u32, ground: f32 }
 
 /** What a blaze says beside what every energy says (Blaze.ts). */
 struct Burning {
@@ -28,8 +28,9 @@ struct Burning {
 	soot: f32,        // how much the cooler soot within a tongue hides, for each skin
 	smoke: f32,       // and how much its smoke hides, for each skin of that
 	strands: f32,     // how brightly shine the threads that are drawn out of its tongues, over what is hottest in it
-	ages: f32,        // how much older it is where an open line begins than where it ends, 0 to 1
-	spare: vec2f,
+	ages: f32,        // how much older it is where an open line begins than where it ends; less than 0: where it ends
+	hugs: f32,        // more than 0: it burns on the ground and goes up and down with that
+	clears: f32,      // so far before a thing it is thin, metres: the hand that holds it is seen through it
 }
 
 /** A place on a skin: where it is, and how hot, 0 to 1, and two more for each life its tongue has had before, up to `LIVES`. */
