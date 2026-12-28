@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl ( of the light )
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl ( of the light ), fresnel.wgsl ( render/sea )
 // What the light of fires and lamps does on the water's face: small waves send it to the eye in a trail, and foam is white in it. It is
 // added to the finished water ( water/water.wgsl knows the sun and the sky alone ); what lies under the water was lit by them already.
 @group( 0 ) @binding( 24 ) var<uniform> eye: Eye;
@@ -35,13 +35,13 @@ fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
 		let ns = dot( n, shed.toward );
 		if ( ns <= 0 ) { continue; }
 		let h = normalize( v + shed.toward );
-		let c = max( dot( n, h ), 1e-3 );
 		let o = max( dot( v, h ), 0.05 );
 		// ( twice the variance of the slopes that a pixel does not show, and the lamp's own width counts as roughness )
 		let wide = lampWide( i ) / shed.far;
 		let r = max( face.z, 2e-5 ) + wide * wide / ( 2 * o );
-		let mirrored = ( 0.02 + 0.98 * pow( 1 - o, 5 ) ) * exp( - ( 1 / ( c * c ) - 1 ) / r ) / ( 4 * r * c * c * c * c * nv );
-		let sent = shed.light * ( mirrored * ( 1 - foam ) + foam * FOAM_WHITE * ns );
+		// ( as the sun does: water/water.wgsl. A lamp's light is counted by what a white face sends of it, hence the pi )
+		let mirrored = PI * fresnel( o, WATER ) * facets( dot( n, h ), r ) / ( 4 * nv * ( 1 + hidden( nv, r ) + hidden( ns, r ) ) );
+		let sent = shed.light * leftAfter( shed.far ) * ( mirrored * ( 1 - foam ) + foam * FOAM_WHITE * ns );
 		if ( brightness( sent ) < FAINT ) { continue; }
 		light += sent * lampOpen( i, p + vec3f( 0, 0.03, 0 ), vec3f( 0 ), vec4f( 0 ), false, begins.xy, begins );
 

@@ -7,6 +7,7 @@
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
+import fresnel from '../../render/sea/fresnel.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
@@ -258,7 +259,7 @@ export class Around implements Stuff<Found>, Stands {
 	/** Adds what fires and lamps do on the water's face to a picture that is finished but for them, four numbers a pixel. */
 	overWater( { width, height, depth, front, faces: skin }: Pick<Pictured, 'width' | 'height' | 'depth' | 'front' | 'faces'>, sum: GpuBuffer ): void {
 
-		this.light.lampwise( 'lamps on water', lampwater, 'main', { eye: this.eye, fronts: front, depths: depth, skin, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+		this.light.lampwise( 'lamps on water', fresnel + lampwater, 'main', { eye: this.eye, fronts: front, depths: depth, skin, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 
 	}
 
