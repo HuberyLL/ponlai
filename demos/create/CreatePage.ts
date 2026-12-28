@@ -87,10 +87,11 @@ export async function startCreatePage(): Promise<void> {
 	Object.assign( portrait.wanted, { turn: Number( settings.get( 'round' ) ?? turn * 180 / Math.PI ) * Math.PI / 180, far: Number( settings.get( 'afar' ) ?? far ) } );
 	portrait.settle();
 
-	const step = ( dt: number ): void => {
+	// ( one goes on looking at them while the page's time stands )
+	const step = ( _dt: number, went: number ): void => {
 
 		const { eye: { centre: [ a, b ] }, ahead, height } = maker.numbers;
-		portrait.step( dt, [ ( a[ 1 ] + b[ 1 ] ) / 2 - 0.02, ( a[ 2 ] + b[ 2 ] ) / 2 - 0.05 ], height, canvas.clientWidth / Math.max( canvas.clientHeight, 1 ) );
+		portrait.step( went, [ ( a[ 1 ] + b[ 1 ] ) / 2 - 0.02, ( a[ 2 ] + b[ 2 ] ) / 2 - 0.05 ], height, canvas.clientWidth / Math.max( canvas.clientHeight, 1 ) );
 		stand.updateMatrixWorld( true );
 		maker.look( portrait.gaze( new THREE.Vector3( ...a ).add( new THREE.Vector3( ...b ) ).multiplyScalar( 0.5 ), ahead ) );
 
@@ -100,6 +101,6 @@ export async function startCreatePage(): Promise<void> {
 	cover.pen.clear( 1600, 900 );
 	await pages.rehearse( cover.pen );
 	cover.listen( { key: ( code, down ) => pages.key( code, down ), drag: ( x, y ) => portrait.drag( x, y ), wheel: ( by ) => portrait.zoom( by * 1.6 ) }, PAGE );
-	shows( { step, over: ( to, dt ) => cover.draw( world.shown, to, dt ), handles: { making: { bench, maker, portrait, cover } } } );
+	shows( { step, over: ( to, went ) => cover.draw( world.shown, to, went ), handles: { making: { bench, maker, portrait, cover } } } );
 
 }

@@ -31,7 +31,7 @@ export async function openPage( { hour, weather }: { hour: number; weather: SkyN
 		const world = await make( stage.kit, await stage.sky( { clouds: false } ), await stage.upscaler );
 		let own: Parameters<Page[ 'shows' ]>[ 0 ] = { step() {} };
 		const out = number( settings.get( 'dpr' ) ), run = new Loop( stage, world, look, {
-			step: ( dt ) => own.step( dt ), tells: () => own.tells?.() ?? {}, time: number( settings.get( 't' ) ) ?? 0, paused: settings.has( 'paused' ), ...( out ? { out } : {} ),
+			step: ( dt, went ) => own.step( dt, went ), tells: () => own.tells?.() ?? {}, time: number( settings.get( 't' ) ) ?? 0, paused: settings.has( 'paused' ), ...( out ? { out } : {} ),
 			loading( there ) { if ( cover?.classList.contains( 'failed' ) ) return; if ( there === null ) cover?.classList.add( 'done' ); else if ( cover?.firstElementChild ) cover.firstElementChild.textContent = `Loading ${ Math.round( there * 100 ) } %`; },
 		} );
 		// ( the sky, the tiles and the shaders come while the page still reads who is in it )

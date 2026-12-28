@@ -15,10 +15,10 @@ const LONGEST = 0.1;
 const GATHERED = 60;
 
 export interface Running {
-	/** Moves the page on by `dt` seconds, and says in the loop's `look` what is seen. */
-	step( dt: number ): void;
-	/** Lays more over the finished picture than nothing. */
-	over?( to: GpuTexture, dt: number ): void;
+	/** Moves the page on by `dt` seconds, and says in the loop's `look` what is seen. `went`: how many went by for who sits before it, though the page may stand still. */
+	step( dt: number, went: number ): void;
+	/** Lays more over the finished picture than nothing, which moves on though the page stands still. */
+	over?( to: GpuTexture, went: number ): void;
 	/** Says how much of the world is there, 0 to 1, and null once it is shown. */
 	loading( there: number | null ): void;
 	/** pictures a second */
@@ -119,7 +119,7 @@ export class Loop {
 			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;
 			this.last = this.now = ms;
 			this.begun ||= ms;
-			if ( this.picture( this.paused || this.waits ? 0 : dt ) && ! this.shown && ! this.waits ) this.comes( ms );
+			if ( this.picture( this.paused || this.waits ? 0 : dt, dt ) && ! this.shown && ! this.waits ) this.comes( ms );
 
 		};
 		this.asked = requestAnimationFrame( turn );
@@ -135,19 +135,19 @@ export class Loop {
 
 	}
 
-	/** One picture, `dt` seconds after the last. False: its sky is not there yet. */
-	private picture( dt: number ): boolean {
+	/** One picture, `dt` seconds after the last, and `went` by the clock of who looks. False: its sky is not there yet. */
+	private picture( dt: number, went: number ): boolean {
 
 		const { stage, world, look, page } = this, { canvas } = stage;
 		this.time += dt;
 		look.time = this.time;
-		page.step( dt );
+		page.step( dt, went );
 		// ( another hour or weather is another sky, which takes a moment: the last picture stands until then )
 		const [ width, height, scale ] = this.size();
 		if ( ! world.ready( look, width, height, scale ) ) return false;
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; this.still = 0; }
 		world.draw( look, width, height, scale );
-		if ( page.over ) page.over( stage.context.getCurrentTexture(), dt ); else stage.present( world.shown );
+		if ( page.over ) page.over( stage.context.getCurrentTexture(), went ); else stage.present( world.shown );
 		this.ahead ++;
 		void stage.device.queue.onSubmittedWorkDone().then( () => this.ahead -- );
 		this.frame ++;
@@ -186,7 +186,7 @@ export class Loop {
 			camera?.( k );
 			await pace?.();
 			this.now += dt * 1000;
-			for ( let gone = this.paused ? 0 : dt; ! this.picture( gone ); gone = 0 ) await tick();
+			for ( let gone = this.paused ? 0 : dt; ! this.picture( gone, dt ); gone = 0 ) await tick();
 			await this.stage.device.queue.onSubmittedWorkDone();
 			await onFrame?.( k );
 
