@@ -14,6 +14,8 @@ export class Beat {
 
 	/** how many pictures a second are wanted */
 	rate: number;
+	/** the player's own choice in its place: a picture on every so many refreshes, and no slower where the card cannot; 0: none */
+	every = 0;
 	private last = 0;
 	private drawn = - 1e9;
 	/** the times between the last refreshes, and what the screen's own is by them, milliseconds */
@@ -47,8 +49,8 @@ export class Beat {
 
 		}
 		// ( so many whole refreshes as come nearest to the rate; a half of one is left for times that are not told evenly )
-		this.wanted = Math.max( 1, Math.round( 1000 / this.rate / this.period ) ) * this.period;
-		this.each = this.wanted + this.more * this.period;
+		this.wanted = ( this.every || Math.max( 1, Math.round( 1000 / this.rate / this.period ) ) ) * this.period;
+		this.each = this.wanted + ( this.every ? 0 : this.more ) * this.period;
 		if ( ms - this.drawn < this.each - this.period / 2 ) return false;
 		this.drawn = ms;
 		return true;

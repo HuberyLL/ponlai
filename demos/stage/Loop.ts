@@ -2,6 +2,7 @@
 // and how a tool stops it, waits for it and goes through it step by step.
 import type { OpenWorld, Sight } from '../../packages/world/index.ts';
 import type { GpuTexture } from '../../packages/render/detail/index.ts';
+import type { PictureProfile } from '../../packages/render/setup.ts';
 import { Beat } from './Beat.ts';
 import { type Stage, tick } from './Stage.ts';
 
@@ -27,6 +28,8 @@ export interface Running {
 	out?: number;
 	/** how many of those are drawn, to each of the page's */
 	drawn?: number;
+	/** what the player has chosen of the picture ( render/Picture.ts ), asked before each; it stands behind `rate`, `out` and `drawn` */
+	picture?(): PictureProfile;
 	/** the second it begins with, and whether it stands there */
 	time?: number;
 	paused?: boolean;
@@ -98,8 +101,8 @@ export class Loop {
 	/** The finished picture's width and height, and how large a part of it is drawn. */
 	size(): [ number, number, number ] {
 
-		const { canvas } = this.stage, out = this.page.out ?? devicePixelRatio;
-		return [ Math.max( 1, Math.round( canvas.clientWidth * out ) ), Math.max( 1, Math.round( canvas.clientHeight * out ) ), Math.min( 1, ( this.page.drawn ?? 1.25 ) / out ) ];
+		const { page, stage: { canvas } } = this, chosen = page.picture?.(), own = canvas.clientHeight * devicePixelRatio, out = page.out ?? devicePixelRatio * ( chosen?.rows ? Math.min( 1, chosen.rows / Math.max( 1, own ) ) : 1 );
+		return [ Math.max( 1, Math.round( canvas.clientWidth * out ) ), Math.max( 1, Math.round( canvas.clientHeight * out ) ), Math.min( 1, page.drawn === undefined && chosen ? 1 / chosen.upscale : ( page.drawn ?? 1.25 ) / out ) ];
 
 	}
 
@@ -114,6 +117,7 @@ export class Loop {
 			this.asked = requestAnimationFrame( turn );
 			// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 			// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
+			this.beat.every = this.page.rate ? 0 : this.page.picture?.().frameDivisor ?? 0;
 			if ( ! this.beat.due( ms ) || this.ahead >= BEHIND ) return;
 			this.beat.hear( this.world.told.time );
 			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;

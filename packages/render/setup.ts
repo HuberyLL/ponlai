@@ -6,7 +6,7 @@
 // entry point only.
 export { DEFAULT_QUALITY, QUALITY_TIERS } from './QualityTiers.ts';
 export type { QualityTier } from './QualityTiers.ts';
-export { PICTURE_GRAPHICS } from './Picture.ts';
+export { PICTURE_GRAPHICS, type PictureProfile } from './Picture.ts';
 export { createGraphics } from './GraphicsOptions.ts';
 export type { GraphicsModel, GraphicsRecord } from './GraphicsOptions.ts';
 export { installSettings, parseSettings, settingProblems, settingsFor } from './Settings.ts';
