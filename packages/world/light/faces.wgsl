@@ -10,6 +10,8 @@
 @group( 0 ) @binding( 4 ) var colours: texture_2d<f32>;
 
 const REACHES_TO = 400.0;
+/** From here on that number says that the pixel tells of itself what it is, for no other is made of the same ( guests/writes.wgsl ): then `moves` holds how it glows, and `rests` its kind and how it shines. */
+const SAYS_ITSELF = 500.0;
 /** Whether it is a thing or a guest, that has told the way its triangle faces and how far the wind has brought it. */
 fn standsAlone( what: f32 ) -> bool { return what > 2.5 && what < 162.5; }
 /** How much of a pixel wears a film of rain: where it has rained, which the fourth number of `eye.jitter` says, nothing else is as smooth ( rain/rained.wgsl ). */
@@ -19,7 +21,9 @@ fn kindAt( pixel: vec2u ) -> vec4u {
 
 	let far = textureLoad( depth, pixel, 0 );
 	if ( far * REACHES_TO < eye.at.w ) { return vec4u( 0 ); }
-	let what = whats[ u32( textureLoad( moves, pixel, 0 ).w + 0.5 ) ];
+	let which = textureLoad( moves, pixel, 0 ).w;
+	if ( which > SAYS_ITSELF ) { let own = textureLoad( rests, pixel, 0 ); return vec4u( ( own.y & 255 ) + 1, own.y >> 8, own.z & 255, 0 ); }
+	let what = whats[ u32( which + 0.5 ) ];
 	let kind = u32( what.x );
 	// ( a living body tells its own gloss, and an eye is as smooth as water when it is dry )
 	let film = select( filmed( textureLoad( colours, pixel, 0 ).a ), 0.0, ( kind & BODY ) > 0 );

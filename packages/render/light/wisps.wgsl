@@ -10,6 +10,8 @@ struct March { frame: u32 }
 @group( 0 ) @binding( 3 ) var<storage, read_write> sum: array<vec4f>;
 
 const STEPS = 32u;
+/** Whether each pixel of each frame asks at places of its own, for one that takes the mean of many frames. One that follows what it sees from frame to frame would take the grain for something that moves. */
+override SHAKES = true;
 /** At how many places along the way the light from everywhere is asked: it changes slowly. */
 const ASKED = 4u;
 
@@ -22,8 +24,9 @@ const ASKED = 4u;
 	let metres = length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 );
 	let span = vapourSpan( eye.at.xyz, d, metres );
 	if ( span.x >= span.y ) { return; }
-	let shift = fract( 52.9829189 * fract( dot( vec2f( id.xy ), vec2f( 0.06711056, 0.00583715 ) ) ) + f32( how.frame ) * 0.618034 );
-	let turn = u32( shift * 64 );
+	let lot = fract( 52.9829189 * fract( dot( vec2f( id.xy ), vec2f( 0.06711056, 0.00583715 ) ) ) + f32( how.frame ) * 0.618034 );
+	let shift = select( 0.5, lot, SHAKES );
+	let turn = u32( lot * 64 );
 	let terms = termsOf( d );
 	let begins = spanSeen( eye, d, metres ).x;
 	let long = span.y - span.x;

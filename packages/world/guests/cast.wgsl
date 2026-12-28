@@ -1,6 +1,5 @@
 // needs: common.wgsl ( of the light )
-// What of the sun's or the moon's light the guests of the world leave a place, as the light asks it ( render/light/open.wgsl, which this stands in
-// for ): from two maps of them along its way, a fine one round the nearest and a wide one ( Casts.ts ).
+// What of the sun's or the moon's light the guests of the world leave a place: from two maps of them along its way, a fine one round the nearest and a wide one ( Casts.ts ).
 struct Cast {
 	u: vec4f,         // a place's coordinates in the map: across and up, -1 to 1; and its depth, 0 nearest the sun
 	v: vec4f,
@@ -29,7 +28,7 @@ fn castSpot( i: u32, n: u32, turn: f32 ) -> vec2f {
 
 }
 
-fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
+fn leftBy( p: vec3f, toward: vec3f ) -> f32 {
 
 	for ( var k = 0u; k < 2; k ++ ) {
 
@@ -44,6 +43,8 @@ fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
 		let st = vec2f( at.x + 1, 1 - at.y ) * 0.5 * texels;
 		// ( the fine one is asked as far as its edge, and there the wide one takes over )
 		if ( any( st < vec2f( 24 ) ) || any( st > vec2f( texels - 24 ) ) || at.z <= 0 ) { continue; }
+		// ( what lies deeper than all of them is before nothing that the map is empty of )
+		let deep = min( at.z, 1 );
 		let turn = castChance( p, k );
 		// how far off is what stands before it, on the whole: the farther, the softer its shade
 		var sum = 0.0;

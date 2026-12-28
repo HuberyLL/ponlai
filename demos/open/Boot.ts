@@ -3,11 +3,12 @@
 // A tool asks `window.__WORLD__` for pictures.
 import { TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
+import { type Asked, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
 import { Loop } from '../stage/Loop.ts';
 import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
 import { Ruler } from './Ruler.ts';
+import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
@@ -62,6 +63,15 @@ async function start(): Promise<void> {
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );
+	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Asked` has it, one or a list of them )
+	const asked = query.get( 'happens' );
+	if ( asked !== null && world.around ) {
+
+		const happens = new Happens( kit, world, await flameFile() );
+		happens.happen( /^[[{]/.test( asked ) ? [ JSON.parse( asked ) as Asked | Asked[] ].flat() : [ { kind: asked } ] );
+		world.guests.push( happens );
+
+	}
 	const printed = stage.printed.bind( stage ), anew = stage.anew.bind( stage, world );
 	/** One layer of a texture that the world has made, by its name: of four bytes a texel as a picture, of one number a texel shown from its least to its most. */
 	async function peek( name: string, layer = 0, level = 0 ): Promise<{ png: string; low?: number; high?: number }> {
@@ -287,13 +297,15 @@ async function start(): Promise<void> {
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
+	const tries = new Tries( kit, world );
+	addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyF' && ! e.repeat ) void tries.on( look.time ); } );
 	// ( the game's interface over it )
 	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name, look, held: walker.held } ) : null;
 	// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
 	const number = ( key: string ): number | undefined => query.has( key ) ? Number( query.get( key ) ) : undefined;
 	const loop: Loop = new Loop( stage, world, look, {
 		rate: number( 'fps' ), out: number( 'out' ), drawn: number( 'scale' ), paused: query.has( 'paused' ), ...( over ? { over } : {} ),
-		step() { walker.step( loop.time, look ); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing ); },
+		step() { walker.step( loop.time, look ); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, tries.name ); },
 		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
 	} );
 	loop.start();

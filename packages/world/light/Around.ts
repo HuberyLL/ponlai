@@ -5,7 +5,7 @@
 // This says to that light what stands there: things as they rest, the ground as it is drawn, what the clouds hold back, and how
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
-import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type Panorama, type Piece, type Plane, type Reader, type Seen, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type Seen, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -21,6 +21,9 @@ import above from './above.wgsl?raw';
 import beams from './beams.wgsl?raw';
 import breeze from './breeze.wgsl?raw';
 import faces from './faces.wgsl?raw';
+import glows from './glows.wgsl?raw';
+import lampwater from './lampwater.wgsl?raw';
+import landlamp from './landlamp.wgsl?raw';
 import landmap from './landmap.wgsl?raw';
 import past from './past.wgsl?raw';
 import shown from './shown.wgsl?raw';
@@ -43,6 +46,8 @@ export interface Pictured { readonly width: number; readonly height: number; dep
 const ROWS = 12;
 /** no thing stands higher over the ground than this, metres */
 const TALL = 45;
+/** and what stands farther than this from a lamp throws no shade in its light, metres */
+const LAMPLIT = 30;
 /** the picture of the sky that is read back, texels, and after how many pictures it is asked anew */
 const WIDE = 256, HIGH = 128, EVERY = 12;
 /** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
@@ -55,8 +60,13 @@ const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
 const MATERIALS = 128, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
 /** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
 const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
+/** so much must a mist scatter, a metre, that the light of a fire in it is seen: clear air does a tenth of that */
+const SHOWS = 5e-4;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
 const GIVES = [ 280, 390 ] as const;
+
+/** the level of the ground's colours that is kept for who asks for one; and what is under plants */
+const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
 
 const READER: Reader = { faces, shown: waters + SOAKED + shown };
 
@@ -68,6 +78,8 @@ export class Around implements Stuff<Found>, Stands {
 	readonly kinds: GpuBuffer;
 	readonly points: GpuBuffer;
 	readonly soil: SoilMap;
+	/** the same colours, some metres to each, for who asks for one ( `earthAt` ) */
+	private readonly earth: { side: number; colours: Uint8Array };
 	readonly floor: readonly [ number, number ];
 	readonly bounds: { lo: Vec; hi: Vec };
 	readonly sway: Sway;
@@ -76,8 +88,13 @@ export class Around implements Stuff<Found>, Stands {
 	readonly fine: ByDetail;
 	/** how much of the lamp's light gets to the fog's near cells ( beams.wgsl ) */
 	readonly airs: GpuTexture;
+	/** and what fires and lamps send toward the eye from each of them ( glows.wgsl ): there once any has burned in a mist that shows it; and whether that is so in this picture */
+	private glows: GpuTexture | null = null;
+	private glow = false;
 	/** the fires and lamps that burn near by; another list only when another one burns ( render/light/Lamps.ts ) */
 	lamps: readonly Lamp[] = [];
+	/** what smoke, sparks and the like ask what hangs in the air ( render/light/Light.ts `wisps` ); null: they are not asked for. The world has a haze of its own ( air/fog.wgsl ), so this is next to none */
+	mist: Mist | null = null;
 	private readonly light: Light;
 	private readonly asks: GpuBuffer;
 	private readonly gives: GpuBuffer;
@@ -143,6 +160,8 @@ export class Around implements Stuff<Found>, Stands {
 
 		}
 		this.soil = { map, half: told.soil.half };
+		const wide = side >> EARTH, from = 4 * Array.from( { length: EARTH }, ( _, k ) => ( side >> k ) ** 2 ).reduce( ( a, b ) => a + b, 0 );
+		this.earth = { side: wide, colours: new Uint8Array( colours, from, wide * wide * 4 ) };
 		this.airs = kit.texture( 'light, airs', 'rgba16float', [ ...FOG, FOGS ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
 		this.asks = kit.uniform( 'light, asks', new Float32Array( 4 ) );
 		this.comes_ = kit.uniform( 'light, comes', new Float32Array( 4 ) );
@@ -156,7 +175,7 @@ export class Around implements Stuff<Found>, Stands {
 		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
 		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
 		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
-		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, lies: kit.uniform( 'light, lies', Float32Array.of( half, 0, 0, 0 ) ), land } };
+		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, breadth: kit.uniform( 'light, breadth', Float32Array.of( half, 0, 0, 0 ) ), terrain: land } };
 		this.veil = { code: veil, bindings: { veiling: this.veiling, veils: this.veils, softly_: kit.sampler( 'veils', true ) } };
 		this.fine = new ByDetail( kit, this );
 		this.light = new Light( kit, this );
@@ -182,6 +201,14 @@ export class Around implements Stuff<Found>, Stands {
 
 		const { heights, size } = this, side = Math.sqrt( heights.length ), at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / size + 0.5 ) * side - 0.5, 0 ), side - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ], k = j * side + i;
 		return ( heights[ k ] * ( 1 - u ) + heights[ k + 1 ] * u ) * ( 1 - v ) + ( heights[ k + side ] * ( 1 - u ) + heights[ k + side + 1 ] * u ) * v;
+
+	}
+
+	/** What the ground is like at a place where it is dug up: its own colour, dry; and where plants hide it, that of the earth they stand in. */
+	earthAt( x: number, z: number ): Vec {
+
+		const { earth: { side, colours }, soil: { half } } = this, [ i, j ] = [ x, z ].map( ( v ) => Math.min( Math.max( Math.floor( ( v / half + 1 ) / 2 * side ), 0 ), side - 1 ) ), k = 4 * ( j * side + i ), of = [ 0, 1, 2 ].map( ( c ) => { const v = colours[ k + c ] / 255; return v < 0.04045 ? v / 12.92 : ( ( v + 0.055 ) / 1.055 ) ** 2.4; } ) as unknown as Vec;
+		return of[ 0 ] > of[ 1 ] ? of : EARTHY;
 
 	}
 
@@ -228,6 +255,16 @@ export class Around implements Stuff<Found>, Stands {
 
 	}
 
+	/** Adds what fires and lamps do on the water's face to a picture that is finished but for them, four numbers a pixel. */
+	overWater( { width, height, depth, front, faces: skin }: Pick<Pictured, 'width' | 'height' | 'depth' | 'front' | 'faces'>, sum: GpuBuffer ): void {
+
+		this.light.lampwise( 'lamps on water', lampwater, 'main', { eye: this.eye, fronts: front, depths: depth, skin, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+
+	}
+
+	/** What the fires of this picture send toward the eye from the fog's near cells; null where that is nothing. */
+	get glowing(): GpuTexture | null { return this.glow ? this.glows : null; }
+
 	/** Whether it is all there and shown: until then a tool goes on. */
 	get ready(): boolean { return this.comes === 1; }
 
@@ -267,7 +304,7 @@ export class Around implements Stuff<Found>, Stands {
 		if ( this.starts && ! ( this.things.whole && this.tiles.whole ) ) return;
 		if ( this.left.length === 0 ) {
 
-			light.shine( { sun: Math.max( ...lamp ) > 0 ? { toward, light: lamp.map( ( c ) => c / Math.PI ) as unknown as Vec, half } : null, sky: panorama_, lamps: this.lamps } );
+			light.shine( { sun: Math.max( ...lamp ) > 0 ? { toward, light: lamp.map( ( c ) => c / Math.PI ) as unknown as Vec, half } : null, sky: panorama_, lamps: this.lamps, mist: this.mist } );
 			if ( this.starts ) {
 
 				light.stand( middle );
@@ -287,10 +324,11 @@ export class Around implements Stuff<Found>, Stands {
 
 	}
 
-	/** Lights what a picture shows near by, into its `near`; `wet`: it has rained there. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
-	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, wet: boolean ): number {
+	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
+	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, mist: number, wet: boolean ): number {
 
 		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, bodies, hidden, near, watered, faces: skin, met } = seen;
+		this.glow = false;
 		if ( comes === 0 ) return 0;
 		eyes.set( view.clip, 0 );
 		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, wet ? 1 : 0 ], 16 );
@@ -299,11 +337,18 @@ export class Around implements Stuff<Found>, Stands {
 		kit.device.queue.writeBuffer( this.asks, 0, Float32Array.of( turn, FOG_FINE, FOG_FAR, 0.05 ) );
 		kit.device.queue.writeBuffer( this.gives, 0, Float32Array.of( ...GIVES, comes, this.heard ? this.heard.lamp.reduce( ( a, b ) => a + b ) / Math.PI : 0 ) );
 		light.asking( 'beams in the air', beams, 'air', { ...asked, airs: this.airs }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
+		if ( mist > SHOWS && this.lamps.length ) {
+
+			this.glows ??= kit.texture( 'light, glows', 'rgba16float', [ ...FOG, FOGS ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
+			this.glow = light.lampwise( 'lamps in the air', glows, 'main', { eye, asks: this.asks, glows: this.glows }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
+
+		}
 		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
 		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
 		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, bodies, hidden, fronts: front, depths: depth }, reader: READER };
-		light.shade( this.seen, near, { first: true, turn } );
+		// ( the haze before it is the world's own )
+		light.shade( this.seen, near, { first: true, turn, alone: true } );
 		return comes;
 
 	}
@@ -376,6 +421,38 @@ export class Around implements Stuff<Found>, Stands {
 		if ( ! which.includes( 'ground' ) ) return;
 		const { kit, tiles, uniform } = this, { vertices, slots } = tiles;
 		kit.render( 'ground, light', [ common, frame, corner, landmap ], { fragment: null, primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } ).set( pass, { frame: uniform, vertices, slots, ...bindings } );
+		tiles.draw( pass, Float32Array.from( planes.flat() ) );
+
+	}
+
+	/** What stands on some sides of a lamp. */
+	aside( sides: readonly LampSide[] ): Crowd {
+
+		const { things, crowd } = this, [ { at: [ x0, y0, z0 ] } ] = sides, planes = sides.map( ( s ) => s.planes.flat() );
+		crowd.count = 0;
+		for ( const { lot, x, z } of things.lots( x0 - LAMPLIT, z0 - LAMPLIT, x0 + LAMPLIT, z0 + LAMPLIT ) ) {
+
+			const w = lot.widest;
+			if ( ! planes.some( ( p ) => shows( p, x - w, lot.low - w, z - w, x + CELL + w, lot.high + w, z + CELL + w ) ) ) continue;
+			for ( let k = 0; k < lot.count; k ++ ) {
+
+				const o = k * PLACE, r = lot.wides[ k ], { places } = lot, a = places[ o + 3 ], b = places[ o + 7 ], c = places[ o + 11 ];
+				// ( so small and so far off its shade is not seen )
+				if ( r < 0.004 * Math.hypot( a - x0, b - y0, c - z0 ) ) continue;
+				if ( planes.some( ( p ) => shows( p, a - r, b - r, c - r, a + r, b + r, c + r ) ) ) this.put( lot.places, lot.words, o );
+
+			}
+
+		}
+		return crowd;
+
+	}
+
+	/** The ground, on one of them. */
+	besideLamp( pass: RenderPass, { planes }: LampSide, bindings: Bindings ): void {
+
+		const { kit, tiles, uniform } = this, { vertices, slots } = tiles;
+		kit.render( 'ground, lamp', [ common, frame, corner, landlamp ], { fragment: null, primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, vertices, slots, ...bindings } );
 		tiles.draw( pass, Float32Array.from( planes.flat() ) );
 
 	}

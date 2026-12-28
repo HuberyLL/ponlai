@@ -1,6 +1,6 @@
 // The shade of the world's guests ( Guest.ts ): what moves is in none of the light's own maps, which hold what stands still. So all of
 // them are drawn into two maps along the sun's way, and what they hide is taken from the light that was laid on ( render/light/casts.wgsl ).
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type GpuView, type Kit } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type GpuView, type Kit } from '../../render/detail/index.ts';
 import { cross, unit, type Vec } from '../../render/light/index.ts';
 import code from './cast.wgsl?raw';
 import type { Guest, Lit, Moment } from './Guest.ts';
@@ -16,7 +16,10 @@ export class Casts {
 	private readonly views: GpuView[];
 	private readonly numbers: GpuBuffer;
 	private readonly toClips: GpuBuffer[];
+	private readonly rows: GpuBuffer[];
 	private any = false;
+	/** what they leave of the light, for a guest that takes more of it ( Guest.ts `Lit` ) */
+	readonly maps: { code: string; bindings: Bindings };
 
 	constructor( private readonly kit: Kit ) {
 
@@ -24,14 +27,17 @@ export class Casts {
 		this.views = [ 0, 1 ].map( ( k ) => this.depth.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
 		this.numbers = kit.uniform( 'guests, casts', new Float32Array( 32 ) );
 		this.toClips = [ 0, 1 ].map( ( k ) => kit.buffer( `guests, cast ${ k }`, 64, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
+		this.rows = [ 0, 1 ].map( ( k ) => kit.buffer( `guests, cast ${ k }, by rows`, 64, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
+		this.maps = { code, bindings: { casts_: this.numbers, castMaps: this.depth } };
 
 	}
 
 	/** Draws those of them that are near. `half`: half the sun's width, as a slope. */
 	draw( guests: readonly Guest[], { still: { eye }, toward }: Moment, half: number ): void {
 
-		const { kit, views, numbers, toClips } = this, off = ( { at, far }: Ball ): number => Math.max( 0, Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] ) - far );
+		const { kit, views, numbers, toClips, rows: byRows } = this, off = ( { at, far }: Ball ): number => Math.max( 0, Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] ) - far );
 		const casting = guests.map( ( guest ) => ( { guest, balls: guest.cast ? guest.round?.() ?? [] : [] } ) ).filter( ( { balls } ) => balls.length > 0 ), near = casting.flatMap( ( { balls } ) => balls ).filter( ( b ) => off( b ) < WIDE ).sort( ( a, b ) => off( a ) - off( b ) );
+		if ( this.any && near.length === 0 ) kit.device.queue.writeBuffer( numbers, 0, new Float32Array( 32 ) );
 		this.any = near.length > 0;
 		if ( ! this.any ) return;
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), dot = ( a: Vec, b: Vec ): number => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
@@ -57,8 +63,9 @@ export class Casts {
 			const [ x, y ] = [ ( a0 + a1 ) / 2, ( b0 + b1 ) / 2 ].map( ( m ) => Math.round( m / flat ) * flat ), rows = [ [ ...u.map( ( n ) => n / wide ), - x / wide ], [ ...v.map( ( n ) => n / wide ), - y / wide ], [ ...toward.map( ( n ) => - n / deep ), ( c1 + 0.1 ) / deep ] ];
 			told.set( [ ...rows.flat(), 1, flat, deep, half ], k * 16 );
 			kit.device.queue.writeBuffer( toClips[ k ], 0, Float32Array.from( [ 0, 1, 2, 3 ].flatMap( ( c ) => [ rows[ 0 ][ c ], rows[ 1 ][ c ], rows[ 2 ][ c ], c === 3 ? 1 : 0 ] ) ) );
+			kit.device.queue.writeBuffer( byRows[ k ], 0, Float32Array.of( ...rows.flat(), 1, 0, 0, 0 ) );
 			const pass = encoder.beginRenderPass( { label: 'guests as the sun sees them', colorAttachments: [], depthStencilAttachment: { view: views[ k ], depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-			for ( const { guest } of casting ) guest.cast!( pass, { toClip: toClips[ k ], flat, k } );
+			for ( const { guest } of casting ) guest.cast!( pass, { toClip: toClips[ k ], rows: byRows[ k ], flat, k } );
 			pass.end();
 
 		} ) );
@@ -69,7 +76,7 @@ export class Casts {
 	/** Takes what they hide from the picture that has just been lit. */
 	shade( { light, seen, sum }: Lit ): void {
 
-		if ( this.any ) light.casts( { code, bindings: { casts_: this.numbers, castMaps: this.depth } }, seen, sum );
+		if ( this.any ) light.casts( { code: code + 'fn leftOf( p: vec3f, toward: vec3f ) -> f32 { return leftBy( p, toward ); }\n', bindings: this.maps.bindings }, seen, sum );
 
 	}
 

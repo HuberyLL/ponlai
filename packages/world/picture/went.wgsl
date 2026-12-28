@@ -8,6 +8,7 @@
 @group( 0 ) @binding( 4 ) var colour: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 5 ) var ahead: texture_storage_2d<r32float, write>;         // along the way the eye looks, metres, below 0
 @group( 0 ) @binding( 6 ) var went: texture_storage_2d<rgba16float, write>;       // in halves of the picture, x right and y up; the fourth: how little the last pictures tell of it
+@group( 0 ) @binding( 7 ) var laid: texture_2d<f32>;                              // how much of a pixel is of what was laid over the picture last: smoke, sparks ( guests/held.wgsl ); a single texel where nothing was
 /** what lies as far off as the sky ( farther than the upscaler takes for a surface ), and how far the way to it is followed */
 const SKY = 1e5;
 
@@ -19,9 +20,14 @@ const SKY = 1e5;
 	var p = vec4f( frame.eye.xyz + wayOf( &frame, uv ) * SKY, 1 );
 	if ( depth > 0 ) { p = vec4f( placeOf( &frame, uv, depth ), 1 ); }
 	let now = frame.still * p;
-	let was = frame.before * vec4f( p.xyz - textureLoad( moves, id.xy, 0 ).xyz, 1 );
+	// ( what tells of itself what it is has no room for how far it went, and says instead how little it stays where it is: guests/writes.wgsl )
+	let told = textureLoad( moves, id.xy, 0 );
+	let itself = told.w > 500;
+	let was = frame.before * vec4f( p.xyz - select( told.xyz, vec3f( 0 ), itself ), 1 );
+	var fresh = select( 0.0, ( told.w - 1000 ) / 100, itself );
+	if ( all( id.xy < textureDimensions( laid ) ) ) { fresh = max( fresh, textureLoad( laid, id.xy, 0 ).r ); }
 	textureStore( colour, id.xy, vec4f( soft( max( textureLoad( lit, id.xy, 0 ).rgb, vec3f( 0 ) ) ) * frame.sunlight.w, 1 ) );
 	textureStore( ahead, id.xy, vec4f( select( - SKY, - now.w, depth > 0 ), 0, 0, 0 ) );
-	textureStore( went, id.xy, vec4f( now.xy / now.w - was.xy / was.w, 0, 0 ) );
+	textureStore( went, id.xy, vec4f( now.xy / now.w - was.xy / was.w, 0, fresh ) );
 
 }

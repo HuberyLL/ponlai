@@ -44,6 +44,7 @@ import halolent from './halolent.wgsl?raw';
 import slices from './slices.wgsl?raw';
 import shafts from './shafts.wgsl?raw';
 import hazed from './hazed.wgsl?raw';
+import veil from './veil.wgsl?raw';
 import unlit from './unlit.wgsl?raw';
 import haloes from './haloes.wgsl?raw';
 import evenly from './evenly.wgsl?raw';
@@ -55,6 +56,7 @@ import airlamps from './airlamps.wgsl?raw';
 import casts from './casts.wgsl?raw';
 import celllamps from './celllamps.wgsl?raw';
 import fitted from './fitted.wgsl?raw';
+import glimpse from './glimpse.wgsl?raw';
 import type { Specks } from './Specks.ts';
 
 /** The face of a moon as the eye sees it: a square picture round its middle, up is up, four half floats a texel. The light it sends is its beam's. */
@@ -81,7 +83,7 @@ export interface Reader { readonly faces: string; readonly shown: string; /** wh
 const READER: Reader = { faces: facesCode, shown: shownCode, unlit: true };
 
 /** Vapour that drifts, low mist or smoke: how thick it is where (vapour.wgsl says what is asked), and what that code is asked with. It may ask how high the ground is (floor.wgsl). */
-export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean }
+export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean; /** its frames are shown one by one, not the mean of many: no grain (wisps.wgsl `SHAKES`) */ smooth?: boolean }
 
 /** What is worked out on the way to a picture: what its pixels lend one another (lent.wgsl), and the cells of the mist before the eye (slices.wgsl). */
 interface Between { lent: GpuTexture; told: GpuTexture; shares: GpuTexture; columns: GpuTexture; /** a quarter as many as there are pixels */ halo: GpuTexture }
@@ -238,10 +240,10 @@ export class Light {
 		if ( which === 'glances' ) return make( 'glances', volumeCode, mistCode, skyCode, glossCode, ...thing, lentCode, glances );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, ...thing, unlit );
 		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, skyCode, probesCode, slices, shafts );
-		if ( which === 'hazed' ) return make( 'hazed', volumeCode, mistCode, slices, hazed );
+		if ( which === 'hazed' ) return make( 'hazed', volumeCode, mistCode, slices, veil, hazed );
 		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, probesCode, speckCode, airlit );
 		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, glossCode, ...thing, beams.code, which.before.code, casts );
-		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, lentCode, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps );
+		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, lentCode, haloes ) : kit.compute( 'wisps', [ common, volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps ], 'main', which.vapour.smooth ? { SHAKES: 0 } : {} );
 		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, ...thing, lentCode, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : which.which === 'celllamps' ? [ fitted, celllamps ] : [ lentCode, evenly, haloes ] ) );
 
 	}
@@ -343,7 +345,7 @@ export class Light {
 	 * a picture that follows the last one costs the same whatever has changed, and nothing where nothing has. */
 	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
 
-		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this;
+		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this;
 		let came: { level: number; box: Box } | null = null;
 		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past, lamps ] ) maps?.forget();
 		if ( ! sun || great( sun ) ) sunlight?.forget();
@@ -425,7 +427,7 @@ export class Light {
 
 			const { asked, rays } = this.skies( sky );
 			volume.lay( mist, sun );
-			volume.shine( { beams: this.beams, skies: skylight.bindings, near, asked, rays, brightest: Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => asked.reduce( ( s, one ) => s + one.sky[ c ], 0 ) ), lamps.brightest, glows.brightest ) } );
+			volume.shine( { beams: this.beams, skies: skylight.bindings, near: [ lamps.steady, glows ], asked, rays, brightest: Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => asked.reduce( ( s, one ) => s + one.sky[ c ], 0 ) ), lamps.brightest, glows.brightest ) } );
 			if ( afresh ) volume.darken();
 
 		} );
@@ -452,9 +454,9 @@ export class Light {
 	}
 
 	/** Adds the light of one picture to a sum of four numbers a pixel: red, green, blue, and whether something is there. `first`: starts the sum anew; `turn`: which frame of it this is;
-	 * `over`: lays what else is seen over the lit things, before the mist in front of it is. `beam`: whether the sun or the moon itself shines on them; `sway`: where things rest that are not where
+	 * `over`: lays what else is seen over the lit things, before the mist in front of it is; `upon`: over all of it, the mist too, for what hides or bends what lies behind it (`looking`); `alone`: the things and nothing else, neither what glows of itself nor the sky behind them nor mist. `beam`: whether the sun or the moon itself shines on them; `sway`: where things rest that are not where
 	 * the picture shows them, for one that is seen bent, as through water. */
-	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true, over, beam = true, sway = this.sway }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean; over?: () => void; beam?: boolean; sway?: Sway } = {} ): void {
+	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true, over, upon, alone = false, beam = true, sway = this.sway }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean; over?: () => void; upon?: () => void; alone?: boolean; beam?: boolean; sway?: Sway } = {} ): void {
 
 		const { kit, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, beams = beam ? this.beams : this.dark, { eye, depth, told: shown, reader: how = READER } = seen, { skyPicture, skyBlend } = skylight.bindings;
 		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { ...shown, eye, depth, choice: this.choice, glossTable: this.gloss, sum, ...sway.bindings };
@@ -471,16 +473,24 @@ export class Light {
 			kit.computing( 'lamplent', ( pass ) => kit.compute( 'lamplent', [ common, how.faces, lentCode, lamplent ] ).run( pass, { ...shown, eye, depth, sum, told }, ...groups ) );
 
 		}
-		if ( glossOnly ) return;
+		if ( glossOnly || alone ) return;
 		const toward = sun?.toward ?? [ 0, 1, 0 ], right = unit( cross( toward, [ 0, 1, 1e-9 ] ) ), up = cross( right, toward ), across = behind?.face && sun?.half ? 1 / Math.tan( sun.half ) : 0;
 		queue.writeBuffer( this.behind, 0, Float32Array.from( [ ...toward, across, ...right, backdrop ? behind?.sky ?? 1 : 0, ...up, 0 ] ) );
 		if ( how.unlit ) run( 'unlit', { ...volume.bindings, ...things, behind: this.behind, face: this.face, skyPicture, skyBlend, smooth_: this.smooth } );
 		over?.();
-		if ( ! mist ) return;
+		if ( mist ) this.haze( mist, seen, sum, turn, shines );
+		upon?.();
+
+	}
+
+	/** The mist's own light before what a picture shows, that of the sun, the sky and of lamps. */
+	private haze( mist: Mist, seen: Seen, sum: GpuBuffer, turn: number, shines: readonly Near[] ): void {
+
+		const { kit, skylight, volume } = this, { eye, depth } = seen;
 		this.turn( mist, turn );
 		const { columns, halo: haloed } = this.kept( seen );
 		kit.computing( 'shafts', ( pass ) => this.step( 'shafts' ).run( pass, { ...this.beams.bindings, ...skylight.bindings, ...volume.bindings, ...this.sway.bindings, eye, how: this.march, columns }, Math.ceil( columns.width / 8 ), Math.ceil( columns.height / 8 ) ) );
-		run( 'hazed', { ...volume.bindings, eye, columns, depth, sum, smooth_: this.smooth } );
+		kit.computing( 'hazed', ( pass ) => this.step( 'hazed' ).run( pass, { ...volume.bindings, eye, columns, depth, sum, smooth_: this.smooth }, Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ) );
 		for ( const of of shines ) {
 
 			kit.computing( 'haloes', ( pass ) => this.step( { of, which: 'haloes' } ).run( pass, { ...volume.bindings, ...volume.cells, ...of.bindings, eye, depth, told: haloed, halo: this.halo }, ...quarter( seen ) ) );
@@ -559,6 +569,15 @@ export class Light {
 
 	}
 
+	/** Runs a step of the scene's own that asks what light fires and lamps send to a place (lamps.wgsl; the step says how far the wind has moved what rests somewhere, `blownAt`). It binds in group 0, from 24 on. Hands back whether any burn: where none does, nothing is run. */
+	lampwise( label: string, code: string, entry: string, bindings: Bindings, ...groups: [ number, number, number? ] ): boolean {
+
+		const { kit, volume, lamps } = this;
+		if ( lamps.any ) kit.computing( label, ( pass ) => kit.compute( label, [ common, volumeCode, levelsCode, floorCode, mistCode, lamps.code, code ], entry ).run( pass, { ...volume.bindings, ...volume.cells, ...lamps.bindings, ...bindings }, ...groups ) );
+		return lamps.any;
+
+	}
+
 	/** Runs a step of the scene's own that asks what light comes to a place along a way (walk.wgsl). It binds in group 0, from 24 on. */
 	walking( label: string, code: readonly string[], entry: string, bindings: Bindings, ...groups: [ number, number, number? ] ): void {
 
@@ -567,8 +586,16 @@ export class Light {
 
 	}
 
+	/** The same for a step that also asks what a place sees round about (glimpse.wgsl), the things there, the ground and the sky, and what the mist does before it in the picture it is seen in (veil.wgsl), once that one is shaded (`upon`). */
+	looking( label: string, code: readonly string[], entry: string, seen: Seen, bindings: Bindings, ...groups: [ number, number, number? ] ): void {
+
+		const { kit, beams, volume, sway, floor, skylight } = this;
+		kit.computing( label, ( pass ) => kit.compute( label, [ common, volumeCode, levelsCode, floorCode, mistCode, walkCode, sway.code, beams.code, skyCode, glossCode, probesCode, glimpse, slices, veil, ...code ], entry ).run( pass, { ...skylight.bindings, ...beams.bindings, ...volume.bindings, ...volume.cells, ...floor.bindings, ...sway.bindings, glossTable: this.gloss, columns: this.kept( seen ).columns, smooth_: this.smooth, ...bindings }, ...groups ) );
+
+	}
+
 	/** Lights small things in the air, as `seen` sees them in one frame, by all that lights the mist. */
-	air( specks: Specks, seen: Pick<Seen, 'eye'>, turn: number ): void {
+	air( specks: Pick<Specks, 'all' | 'count'>, seen: Pick<Seen, 'eye'>, turn: number ): void {
 
 		const { kit, beams, volume, near } = this, bindings = { eye: seen.eye, specks: specks.all, airy: this.airy, ...volume.bindings }, groups = Math.ceil( specks.count / 64 );
 		kit.device.queue.writeBuffer( this.airy, 0, Uint32Array.of( turn, 0, 0, 0 ) );
@@ -593,10 +620,13 @@ const quarter = ( { width, height }: Seen ) => [ Math.ceil( width / 16 ), Math.c
 const great = ( { half = DISC }: Beam ) => half > GREAT;
 const NONE: readonly never[] = [];
 
+/** A lamp but for how it flickers: what it gives just now does not change what things pass on to one another (Lamps.ts `Lamp`). */
+const steadily = ( { now, ...lamp }: Lamp ): Lamp => lamp;
+
 /** Whether two say the same of what shines, but for what glows by itself. */
 function alike( a: Shining, b: Shining ): boolean {
 
-	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun, mist, lamps ] ), above = b.sky.data;
+	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun, mist, lamps.map( steadily ) ] ), above = b.sky.data;
 	return ( a.sky.data === above || a.sky.data.length === above.length && a.sky.data.every( ( v, i ) => v === above[ i ] ) ) && ( a.glows ?? NONE ) === ( b.glows ?? NONE ) && said( a ) === said( b );
 
 }
@@ -604,7 +634,7 @@ function alike( a: Shining, b: Shining ): boolean {
 /** Whether what shines has only gone on a little, as the sky does by itself from one asking to the next: nothing was lit or put out. */
 function gently( a: Shining, b: Shining ): boolean {
 
-	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun?.half ?? null, mist, lamps ] ), near = ( x: ArrayLike<number>, y: ArrayLike<number> ) => {
+	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun?.half ?? null, mist, lamps.map( steadily ) ] ), near = ( x: ArrayLike<number>, y: ArrayLike<number> ) => {
 
 		let off = 0, all = 0;
 		for ( let i = 0; i < x.length; i ++ ) { off += Math.abs( x[ i ] - y[ i ] ); all += Math.abs( y[ i ] ); }

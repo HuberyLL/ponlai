@@ -12,7 +12,7 @@
 //   late     what is so fine and so fast that no picture tells anything of the next: rain, over what is gathered from many
 //
 // A guest keeps nothing of the wall clock: what it shows follows from the second of the picture and from what it was told.
-import type { ComputePass, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
+import type { Bindings, ComputePass, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
 import type { Lamp, Light, Seen } from '../../render/light/index.ts';
 import type { Vec, View } from '../maths.ts';
 import code from './guest.wgsl?raw';
@@ -32,11 +32,13 @@ export interface Moment {
 	light: Light | null;
 	/** the way to the sun or the great moon */
 	toward: Vec;
+	/** how much of its full light the great moon gives, 0 to 1: it is night then */
+	moonlit: number;
 	/** the height of the sea, metres */
 	sea: number;
 }
-/** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. */
-export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer }
+/** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. `maps`: what the guests' own shade has left of the sun's light there ( cast.wgsl `leftBy` ). */
+export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer; maps: { code: string; bindings: Bindings } }
 
 /** What the solids of a picture have told of themselves, and `bodies`: four words a pixel more, for what has more to tell ( render/light/bodies.wgsl ). */
 export interface Combed { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer }
@@ -46,10 +48,12 @@ export interface Rod { a: Vec; b: Vec; thick: number }
 
 export interface Guest {
 	find?( now: Moment ): void;
-	/** `toClip`: from the world into the map, a uniform of one matrix; `flat`: how wide one of its texels is, metres; `k`: which of the two maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
-	cast?( pass: RenderPass, map: { toClip: GpuBuffer; flat: number; k: number } ): void;
+	/** After `find`: nothing of it is there in this picture, and it is asked for nothing but `lamps`. */
+	readonly idle?: boolean;
+	/** `toClip`: from the world into the map, a uniform of one matrix; `rows`: the same as render/effects/castmap.wgsl `Cast` has it; `flat`: how wide one of its texels is, metres; `k`: which of the two maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
+	cast?( pass: RenderPass, map: { toClip: GpuBuffer; rows: GpuBuffer; flat: number; k: number } ): void;
 	/** Balls that hold what it casts; none: it casts nothing now. */
-	round?(): readonly { at: Vec; far: number }[];
+	round?(): readonly { at: Readonly<Vec>; far: number }[];
 	lamps?( now: Moment ): readonly Lamp[];
 	stand?( pass: RenderPass, now: Moment ): void;
 	comb?( pass: ComputePass, seen: Combed ): void;
@@ -65,7 +69,7 @@ export interface Guest {
 /** What a guest's shader begins with, behind picture/frame.wgsl: what it tells of a pixel. */
 export const GUEST = code;
 /** What it is drawn into, and how it hides what is behind it. */
-export const GUESTS: { targets: object[]; depth: object } = {
+export const GUESTS: { targets: { format: GpuTexture[ 'format' ] }[]; depth: object } = {
 	targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'rgba16uint' } ],
 	depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
 };

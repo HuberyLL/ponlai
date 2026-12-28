@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, volume.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, straight.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, writes.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, straight.wgsl
 // The wood's things say what they are and nothing of the light on them: where, which way they face, the
 // colour they turn back, the colour they let through, how rough they are, and what they give of themselves.
 
@@ -66,21 +66,6 @@ struct Corner {
 	o.own = p;
 	return o;
 
-}
-
-fn folded( n: vec3f ) -> vec2f {
-
-	let p = n.xy / ( abs( n.x ) + abs( n.y ) + abs( n.z ) );
-	return select( ( 1 - abs( p.yx ) ) * select( vec2f( - 1 ), vec2f( 1 ), p >= vec2f( 0 ) ), p, n.z >= 0 );
-
-}
-
-struct Thing {
-	@location( 0 ) front: vec4f,      // w: how rough
-	@location( 1 ) through: vec4f,    // w: its shine
-	@location( 2 ) facing: vec4f,     // the smooth normal and the triangle's own, folded
-	@location( 3 ) kind: vec4u,       // what it is, how much of it is glossy, how wide it is, which one of the things that glow (thing.wgsl)
-	@location( 4 ) glow: u32,         // the light it gives of itself (volume.wgsl `squeezed`)
 }
 
 /** What the paint of one pixel is, before any light. */

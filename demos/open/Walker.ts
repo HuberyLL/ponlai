@@ -149,10 +149,11 @@ export class Walker {
 
 	}
 
-	says( look: Sight, missing: number ): string {
+	/** `happens`: what the page lets happen just now ( Tries.ts ). */
+	says( look: Sight, missing: number, happens = '' ): string {
 
 		const { hour } = this.world.sky;
-		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   wheel distance\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ look.weather }${ missing ? `   loading ${ missing }` : '' }`;
+		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   F something happens   wheel distance\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ look.weather }${ happens && `   ${ happens }` }${ missing ? `   loading ${ missing }` : '' }`;
 
 	}
 

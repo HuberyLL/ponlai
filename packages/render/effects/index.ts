@@ -4,8 +4,10 @@
 export { Effects } from './Effects.ts';
 export type { Beside, Copies, Wear } from './Effects.ts';
 export type { Happening, Kind } from './Happening.ts';
+export { brighter } from './brighter.ts';
 export { flickers } from './Played.ts';
 export { parseFire } from '../fire/FireFormat.ts';
 export { body } from './Shape.ts';
 export type { View } from './Threads.ts';
 export { KINDS, campfire, spores } from './kinds.ts';
+export { tried } from './trials.ts';
