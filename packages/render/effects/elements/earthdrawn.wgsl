@@ -30,6 +30,9 @@ fn placed( s: Set, p: vec3f ) -> vec3f { let q = vec4f( p, 1 ); return vec3f( do
 	let c = cornerOf( v, n );
 	let s = sets[ c.which ];
 	if ( ! c.there || s.size <= 0 ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0 ); }
+	// (the far side of something closed is behind its near side: each hull there would be walked through for nothing)
+	let away = dot( vec3f( dot( s.x.xyz, s.off ), dot( s.y.xyz, s.off ), dot( s.z.xyz, s.off ) ), normalize( eye.at.xyz - vec3f( s.x.w, s.y.w, s.z.w ) ) );
+	if ( s.hides * away < - 0.6 ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0 ); }
 	let in_ = c.in_ * s.size;
 	let clip = eye.toClip * vec4f( placed( s, in_ ), 1 );
 	return Corner( clip + vec4f( eye.jitter.xy * clip.w, 0, 0 ), in_, c.which );
@@ -41,27 +44,37 @@ fn placed( s: Set, p: vec3f ) -> vec3f { let q = vec4f( p, 1 ); return vec3f( do
 	let c = cornerOf( v, n );
 	let s = sets[ c.which ];
 	if ( ! c.there || s.size <= 0 ) { return vec4f( 0, 0, 2, 1 ); }
-	// (a hull is a little larger than what is in it)
-	return castAt( placed( s, c.in_ * ( s.size * 0.93 ) ) );
+	// (a hull is a little larger than what is in it; and one of flint is far thicker, for the scars are taken out of it)
+	let flat_ = select( 0.0, 0.5, rocks[ s.owner ].beds == 0 );
+	return castAt( placed( s, ( c.in_ - s.off * ( flat_ * dot( c.in_, s.off ) ) ) * ( s.size * 0.93 ) ) );
 
 }
 
 /** Of a stone's sides those that a ray can meet, or that round off what it meets: a few of many. */
-const FEW = 12;
+const FEW = 24;
 var<private> few: array<u32, FEW>;
 var<private> fewer: u32;
 
 /** Finds them for a ray that meets the hull at a place, and says how far it is followed from there. */
-fn meets( p: vec3f, d: vec3f, s: Set ) -> f32 {
+fn meets( p: vec3f, d: vec3f, s: Set, flint: bool ) -> f32 {
 
 	let most = min( RELIEF * s.wide, RELIEVED );
-	let long = 12 * most;
-	let near = - 2 * most - min( 0.3 * s.wide, 0.016 ) - 0.08 * s.wide;
+	let long = select( 12 * most, 3 * s.wide, flint );
+	let near = select( - 2 * most - min( 0.3 * s.wide, 0.016 ) - 0.08 * s.wide, - 0.0015, flint );
+	let room = select( 12u, FEW, flint );
 	fewer = 0;
-	for ( var k = s.first; k < s.first + s.many && fewer < FEW; k ++ ) {
+	for ( var k = s.first; k < s.first + s.many && fewer < room; k ++ ) {
 
-		let off = dot( sides[ k ].faces, p ) - sides[ k ].off * s.size;
-		if ( off + max( dot( sides[ k ].faces, d ) * long, 0 ) > near ) { few[ fewer ] = k; fewer ++; }
+		let side = sides[ k ];
+		var off = offSide( side, p, s.size ) + max( dot( side.faces, d ) * long, 0 );
+		if ( side.kind == FLAKE ) {
+
+			// (a scar is deepest where the ray goes by nearest to the middle of it)
+			let by = p + d * clamp( dot( side.faces * s.size - p, d ), 0, long );
+			off = offSide( side, p + d * clamp( dot( inRod( side, by, s.size ) - p, d ), 0, long ), s.size );
+
+		}
+		if ( off > near ) { few[ fewer ] = k; fewer ++; }
 
 	}
 	return long;
@@ -73,12 +86,12 @@ fn rockAt( p: vec3f, s: Set, beds: f32 ) -> f32 {
 
 	let u = unevenAt( s.at + p, s.wide, beds, s.across );
 	// (edges are sharp; and in places a piece has come off them)
-	let chips = min( 0.03 * s.wide, 0.0016 ) + min( 0.3 * s.wide, 0.016 ) * smoothstep( 0.1, 0.4, u.more );
+	let chips = select( min( 0.03 * s.wide, 0.0016 ) + min( 0.3 * s.wide, 0.016 ) * smoothstep( 0.1, 0.4, u.more ), 0.0005, beds == 0 );
 	var out = - 1e3;
 	for ( var k = 0u; k < fewer; k ++ ) {
 
 		let side = sides[ few[ k ] ];
-		let off = dot( side.faces, p ) - side.off * s.size;
+		let off = offSide( side, p, s.size );
 		if ( side.kind == SKIN ) { out = rounded( out, off + u.worn, chips + 0.05 * s.wide ); } else { out = rounded( out, off + side.sign * u.breaks + JOINT, chips ); }
 
 	}
@@ -86,28 +99,29 @@ fn rockAt( p: vec3f, s: Set, beds: f32 ) -> f32 {
 
 }
 
-/** What a place on the rock is: how much of it is its old outside, the rest is fresh; how deep it lies between the stone and the one before it, metres; how open it is to what is round it; how far it is to the edge of the outside, metres; and which way the whole side faces that it is on. */
-struct Told { old: f32, deep: f32, open: f32, edge: f32, faces: vec3f }
+/** What a place on the rock is: how much of it is its old outside, the rest is fresh; how deep it lies between the stone and the one before it, metres; how open it is to what is round it; how far it is to the edge of the outside, metres, or of the scar that it is in; which way the whole side faces that it is on; and which of its breaks that is. */
+struct Told { old: f32, deep: f32, open: f32, edge: f32, faces: vec3f, by: u32 }
 fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 
 	let u = unevenAt( s.at + p, s.wide, beds, s.across );
 	var skin = - 1e3;
 	var broke = - 1e3;
+	var next_ = - 1e3;
 	var on = s.first;
 	var with_ = s.first;
 	for ( var k = s.first; k < s.first + s.many; k ++ ) {
 
 		let side = sides[ k ];
-		let off = dot( side.faces, p ) - side.off * s.size;
+		let off = offSide( side, p, s.size );
 		if ( side.kind == SKIN ) { if ( off + u.worn > skin ) { skin = off + u.worn; on = k; } continue; }
 		// (of its breaks the one it lies on, by the way it faces too)
-		let at = off + side.sign * u.breaks - 0.02 * s.wide * ( 1 - dot( n, side.faces ) );
-		if ( at > broke ) { broke = at; with_ = k; }
+		let at = off + side.sign * u.breaks - 0.02 * s.wide * ( 1 - select( dot( n, side.faces ), 1.0, side.kind == FLAKE ) );
+		if ( at > broke ) { next_ = broke; broke = at; with_ = k; } else { next_ = max( next_, at ); }
 
 	}
 	let side = sides[ with_ ];
 	// (one that has no outside lies within the others)
-	if ( skin < - 1e2 ) { return Told( 0, s.wide, 0.12, 1, side.faces ); }
+	if ( skin < - 1e2 ) { return Told( 0, s.wide, 0.12, 1, side.faces, with_ ); }
 	var open = 1.0;
 	var deep = 0.0;
 	if ( side.kind == BREAK && side.other >= 0 ) {
@@ -118,14 +132,14 @@ fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 
 			let to = s.at + s.moved + p - next.at - next.moved;
 			var gap = 2 * JOINT;
-			for ( var k = next.first; k < next.first + next.many; k ++ ) { gap = max( gap, dot( sides[ k ].faces, to ) - sides[ k ].off * next.size ); }
+			for ( var k = next.first; k < next.first + next.many; k ++ ) { gap = max( gap, offSide( sides[ k ], to, next.size ) ); }
 			deep = clamp( 0.15 * next.wide - dot( to, next.off ), 0, max( - skin, 0 ) + 0.0015 );
 			open = gap / ( gap + 2.5 * deep * smoothstep( - 0.02 * s.wide - 0.004, 0.0, broke ) );
 
 		}
 
 	}
-	return Told( smoothstep( - 0.35, 0.35, ( skin - broke ) / ( 0.05 * s.wide + 0.002 ) + 0.9 * u.more ), deep, open, max( - min( skin, broke ), 0 ), select( side.faces, sides[ on ].faces, skin > broke ) );
+	return Told( smoothstep( - 0.35, 0.35, ( skin - broke ) / ( 0.05 * s.wide + 0.002 ) + 0.9 * u.more ), deep, open, select( max( - min( skin, broke ), 0 ), broke - next_, side.kind == FLAKE ), select( select( side.faces, n, side.kind == FLAKE ), sides[ on ].faces, skin > broke ), with_ );
 
 }
 
@@ -153,6 +167,7 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 
 	let s = sets[ i.which ];
 	let e = rocks[ s.owner ];
+	let flint = e.beds == 0;
 	let axes = transpose( mat3x3f( s.x.xyz, s.y.xyz, s.z.xyz ) );
 	let place = vec3f( s.x.w, s.y.w, s.z.w );
 	let from_ = ( eye.at.xyz - place ) * axes;
@@ -167,7 +182,7 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	// (one that is hardly seen is its hull: small ones, and those within the others)
 	let within_ = s.tone < 0;
 	let steps = select( 26u, 0u, s.wide < 2.5 * pixel || within_ );
-	let long = meets( i.in_, d, s );
+	let long = meets( i.in_, d, s, flint );
 	for ( var k = 0u; k < steps; k ++ ) {
 
 		off = rockAt( p, s, e.beds );
@@ -186,20 +201,41 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let told = toldAt( p, n, s, e.beds );
 	let q = s.at + p;
 	let u = unevenAt( q, s.wide, e.beds, s.across );
+	// (flint: what thin edge it has lets light through; and in a scar there are rings, round where it was struck, as in a shell)
+	var thin = 0.0;
+	var lighter = 1.0;
+	if ( flint ) {
+
+		thin = smoothstep( - 0.0022, 0.0015, rockAt( p - n * 0.003, s, e.beds ) ) * smoothstep( - 0.35, 0.3, u.more + 0.12 );
+		let scar = sides[ told.by ];
+		if ( scar.kind == FLAKE ) {
+
+			// (each went through another part of the stone)
+			lighter = mix( 0.72, 1.35, chances( vec3u( told.by - s.first, 7, 0 ), 0 ).x );
+			let to = p - ( scar.faces - inward( scar ) ) * s.size;
+			let over = to - n * dot( to, n );
+			let far = length( over );
+			n = normalize( n + over / max( far, 1e-3 ) * ( 0.16 * sin( far * 900 + 5 * u.more ) * exp( - far / 0.03 ) * ( 1 - told.old ) * ( 1 - smoothstep( 0.0008, 0.0025, pixel ) ) ) );
+
+		}
+
+	}
 
 	// its grain, as fine as it can be seen: sand that was pressed together, with darker and with brighter grains
 	let seen = 1 - smoothstep( 0.0015, 0.006, pixel );
 	let fine = lumpsAt( q * 19 + 0.7 );
 	let grain = lumpsAt( q * 71 + 0.2 );
 	let rough = ( fine.xyz * 0.55 + grain.xyz * 0.45 * ( 1 - smoothstep( 0.0005, 0.002, pixel ) ) ) * seen;
-	var bump = normalize( n + ( rough - n * dot( rough, n ) ) * mix( 0.55, 0.9, told.old ) );
+	var bump = normalize( n + ( rough - n * dot( rough, n ) ) * mix( select( 0.55, 0.12, flint ), 0.9, told.old ) );
 	let bed = clamp( 0.5 + 1.1 * u.bed, 0, 1 );
 	let rust = smoothstep( 0.12, 0.5, u.bed + 0.35 * fine.w * seen );
 	let tint = tintOf( s.tone );
 	var fresh = e.fresh * tint * mix( 1 - 0.5 * e.bands, 1 + 0.35 * e.bands, bed );
-	fresh = mix( fresh, fresh * vec3f( 0.78, 0.5, 0.33 ), rust * e.bands );
-	fresh *= 1 + 0.5 * ( grain.w * ( 1 - smoothstep( 0.0005, 0.002, pixel ) ) + 0.5 * fine.w * seen );
-	var old = e.old * tint * mix( 0.8, 1.2, bed ) * ( 1 + 0.6 * u.more + 0.5 * fine.x * seen );
+	fresh = mix( fresh, fresh * vec3f( 0.78, 0.5, 0.33 ), min( rust * e.bands, 1 ) );
+	// (flint is one mass, clouded, and pale where it is thin)
+	if ( flint ) { fresh = mix( fresh * ( lighter * ( 1 + 0.9 * u.more + 0.5 * fine.w ) ), vec3f( 0.3, 0.24, 0.17 ), 0.7 * thin ); }
+	fresh *= 1 + select( 0.5, 0.12, flint ) * ( grain.w * ( 1 - smoothstep( 0.0005, 0.002, pixel ) ) + 0.5 * fine.w * seen );
+	var old = e.old * tint * mix( 1 - 0.33 * e.bands, 1 + 0.33 * e.bands, bed ) * ( 1 + 0.6 * u.more + 0.5 * fine.x * seen );
 	// (what the rain brought down, and what grows on it: flat grey-green crusts, and moss where the wet stays)
 	let crust = smoothstep( 0.16, 0.24, lumpsAt( q * 5.3 + 0.5 ).y + 0.16 * fine.y );
 	old = mix( old, vec3f( 0.36, 0.34, 0.25 ) * ( 0.8 + 0.5 * fine.z ), 0.45 * crust );
@@ -216,23 +252,32 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let up = dot( mix( told.faces, n, mix( 0.1, 0.5, striped ) ) * turn, vec3f( 0, 1, 0 ) );
 	let powder = e.dusted * smoothstep( 0.35, 0.85, up + 0.35 * u.more + 0.4 * fine.z * seen );
 	// (what does not face up is stained with the soil it came out of: it is darker, and has little of the sky)
-	let stained = mix( 0.42, 1.0, smoothstep( - 0.3, 0.6, up + 0.3 * u.more ) );
+	let stained = mix( 1 - 0.725 * e.damp, 1.0, smoothstep( - 0.3, 0.6, up + 0.3 * u.more ) );
 	colour = mix( colour * stained, e.fresh * 1.2, edge );
 	colour = mix( colour, mix( e.fresh, vec3f( dot( e.fresh, vec3f( 0.33 ) ) ), 0.5 ) * ( 1.3 + 0.4 * grain.z ), powder ) * mix( 1.0, told.open, 0.97 );
 	// (there is a faint light at the bottom of the joints, that falls on the breaks from below: the deeper in and the closer the other stone, the more, and more where they stand open. It does not leave the joints: a stone off its place has none, nor one where the shape crumbles, nor a lump)
 	let within = smoothstep( 0.0, 1.0, told.deep / ( 0.7 * min( s.wide, e.deep ) + min( 0.012, 0.3 * e.deep ) ) );
 	// (it is under ash: brighter in some places than in others. And those that lie within, that are seen all of a side where a joint stands open, have less of it)
 	let ash = smoothstep( - 0.35, 0.45, u.more + 0.7 * fine.w ) * select( 1.0, 0.4, s.tone < 0 );
-	let heat = e.heat * mix( fresh, vec3f( 0.5 ), 0.3 ) * ( ash * ( 1 - told.old ) * ( 1 - told.open ) * ( 1 - told.open ) * within * within * within * s.glows * exp( - 1.5 * length( s.moved ) / s.wide ) );
+	let in_joint = ( 1 - told.old ) * ( 1 - told.open ) * ( 1 - told.open ) * within * within * within * s.glows * exp( - 1.5 * length( s.moved ) / s.wide );
+	// (where the ground is thrown up the light is under it, and falls on what faces down there)
+	let high = max( dot( p * turn, vec3f( 0, 1, 0 ) ) + s.moved.y, 0 );
+	let from_below = s.below * ( 1 - told.old ) * max( 0.4 - 0.6 * dot( n * turn, vec3f( 0, 1, 0 ) ), 0 ) * exp( - high / 0.18 );
+	// (an ember at the bottom of an open joint: it shines up out of that alone, dull and bright by turns; and the two stones beside it have some of that on their flanks)
+	let beside = sides[ told.by ];
+	let still = exp( - 1.5 * length( s.moved ) / s.wide );
+	let ember = s.vent * still * pow( max( dot( n, s.off ), 0 ), 4.0 ) * smoothstep( - 0.25, 0.3, fine.w + 0.6 * u.more );
+	let flank = select( 0.0, beside.spare * ( 1 - told.old ) * still * smoothstep( 0.0, 0.02, told.deep ), beside.kind == BREAK );
+	let heat = e.heat * ( mix( fresh, vec3f( 0.5 ), 0.3 ) * select( ash * ( in_joint + from_below ) + 0.6 * flank, 3.0 * ember, s.vent > 0 ) );
 	// (what comes out of the ground is damp outside, more in some places than in others, and dry where it breaks)
 	let damp = e.damp * told.old * ( 1 - moss ) * ( 1 - powder ) * ( 1 - 0.7 * crust ) * smoothstep( - 0.25, 0.3, u.more + 0.6 * u.bed + 0.4 * fine.w * seen );
 	let glint = glintAt( q, pixel );
-	let mica = glint.w * ( 1 - moss ) * told.open;
-	let rubbed = max( damp, 0.7 * edge );
+	let mica = select( glint.w * ( 1 - moss ) * told.open, 0.0, flint );
+	let rubbed = max( max( damp, 0.7 * edge ), select( 0.0, 1 - told.old, flint ) );
 	bump = normalize( bump + 0.55 * mica * glint.xyz );
 	let wide = clamp( u32( round( 4000 * s.wide ) ), 1, 255 ) << 8;
 	let at = placed( s, p );
 	let clip = eye.toClip * vec4f( at, 1 );
-	return carved( stands( Solid( colour * mix( 1.0, 0.8, damp ), mix( mix( mix( 0.75, 0.9, told.old ), 0.34, rubbed ), 0.22, mica ), vec3f( 0 ), max( mix( 0.3 * ( 1 - moss ), 0.9, rubbed ) * mix( stained, 1.0, edge ), mica ) * told.open, normalize( bump * turn ), normalize( n * turn ), FIRM | THICK | wide, 1, heat ) ), clip.z / clip.w );
+	return carved( stands( Solid( colour * mix( 1.0, 0.8, damp ), mix( mix( mix( 0.75, 0.9, told.old ), 0.34, rubbed ), 0.22, mica ), vec3f( 0.22, 0.13, 0.06 ) * ( thin * ( 1 - told.old ) ), max( mix( 0.3 * ( 1 - moss ), 0.9, rubbed ) * mix( stained, 1.0, edge ), mica ) * told.open, normalize( bump * turn ), normalize( n * turn ), FIRM | THICK | wide, 1, heat ) ), clip.z / clip.w );
 
 }

@@ -3,7 +3,7 @@
 // nearest each is its stone: the cells of a power diagram (Aurenhammer, Power Diagrams: Properties, Algorithms and
 // Applications, 1987), each cut out of a rough lump by the planes between it and its neighbours. Two neighbours are cut by
 // one plane, so that they close without a gap, and whatever is drawn on them by the place in the whole goes on from one to
-// the next (earthhewn.wgsl).
+// the next (earthhewn.wgsl). Or it is one blade of flint, that flakes were struck off all over (`knapped`).
 import type { Vec } from '../../light/Directions.ts';
 import { lots, type Shape } from '../Shape.ts';
 
@@ -28,15 +28,13 @@ export interface Broken {
 	deep: number;
 	proud: number;
 	slants: number;
+	/** in how many places light comes out of it: there a joint between two of its large stones stands open as wide as a finger, and an ember lies at the bottom of it. The farther from where the shape is held, the fewer and the fainter */
+	vents: number;
 	/** how thick a layer of pressed earth lies on the shape that they are set in, metres; 0: none, and what is under it is seen between them */
 	packed: number;
-	/** how thick each is at its back, over how far it is from there to where the shape faces the other way: it runs out into an edge there. 0: it does not. Only what faces as the first line does is a back */
-	edged: number;
 	/** what part of each line, from its foot, and what part of the shape's height, from below, has stones on it: 1 all */
 	covers: number;
 	up: number;
-	/** what part of its stones is missing, 0 to 1: here and there a few that lie together, about the middle of the shape more than at its ends */
-	bare: number;
 	/** how far the beds of one part lie another way than those of the next: 0 it is one rock, 1 it was gathered from many */
 	mixed: number;
 	/** what part of them is of another colour than the rest, 0 to 1 */
@@ -45,8 +43,8 @@ export interface Broken {
 	nests: number;
 }
 
-/** What a side of a stone is: its old outside; where it broke from a neighbour; where it ends by itself. */
-export const SKIN = 0, BREAK = 1, END = 2;
+/** What a side of a stone is: its old outside; where it broke from a neighbour; where it ends by itself; the scar of a flake that was struck off it, hollow as a shell is: a rod with round ends that is taken out of it. In the place of a plane that has its middle and how wide it is, and in that of a neighbour the way from its middle to its inner end. */
+export const SKIN = 0, BREAK = 1, END = 2, FLAKE = 3;
 /** Numbers to a stone, to a side and to a corner of a triangle (earthset.wgsl). */
 export const STONE = 28, SIDE = 8, CORNER = 4;
 /** How far a break may stand out before its plane, over how wide the stone is, and at the most, metres: the hulls that are drawn are so much larger (earthhewn.wgsl `STEPS_`). */
@@ -67,7 +65,7 @@ export interface Cut {
 }
 
 interface Face { side: number; at: number[] }
-interface Plane { n: Vec; d: number; kind: number; other: number; sign: number; far: number }
+interface Plane { n: Vec; d: number; kind: number; other: number; sign: number; far: number; vent?: number }
 
 const dot = ( a: readonly number[], b: readonly number[] ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 const cross = ( a: readonly number[], b: readonly number[] ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
@@ -140,13 +138,13 @@ function triangles( faces: readonly Face[], planes: readonly { n: Vec }[] ): num
 const anyWay = ( lot: () => number ): Vec => { const y = 2 * lot() - 1, a = 2 * Math.PI * lot(), out = Math.sqrt( 1 - y * y ); return [ out * Math.cos( a ), y, out * Math.sin( a ) ]; };
 
 /** One stone cut out by its planes, drawn a little larger than it is; null where nothing is left of it. Of the planes only those that have a side of it are kept. */
-function hewn( planes: readonly Plane[], wide: number, fixed = 14 ): { planes: Plane[]; corners: number[] } | null {
+function hewn( planes: readonly Plane[], wide: number ): { planes: Plane[]; corners: number[] } | null {
 
 	const more = Math.min( RELIEF * wide, RELIEVED );
 	let faces: Face[] | null = box( 60 * wide );
 	planes.forEach( ( { n, d }, k ) => {
 
-		if ( faces && ( k < fixed || faces.some( ( { at } ) => { for ( let i = 0; i < at.length; i += 3 ) if ( at[ i ] * n[ 0 ] + at[ i + 1 ] * n[ 1 ] + at[ i + 2 ] * n[ 2 ] > d + more ) return true; return false; } ) ) ) faces = clipped( faces, n, d + more, k );
+		if ( faces && ( k < 14 || faces.some( ( { at } ) => { for ( let i = 0; i < at.length; i += 3 ) if ( at[ i ] * n[ 0 ] + at[ i + 1 ] * n[ 1 ] + at[ i + 2 ] * n[ 2 ] > d + more ) return true; return false; } ) ) ) faces = clipped( faces, n, d + more, k );
 
 	} );
 	if ( ! faces ) return null;
@@ -164,7 +162,7 @@ function hewn( planes: readonly Plane[], wide: number, fixed = 14 ): { planes: P
 
 }
 
-const told = ( { n, d, kind, other, sign }: Plane, first: number ): number[] => [ ...n, d, kind, other < 0 ? - 1 : first + other, sign, 0 ];
+const told = ( { n, d, kind, other, sign, vent = 0 }: Plane, first: number ): number[] => [ ...n, d, kind, other < 0 ? - 1 : first + other, sign, vent ];
 
 /** Loose lumps, each about 1 wide each way from its middle: broken all round, or with an old side. All have as many corners, the last of them nowhere. */
 export function lumps( count: number, corners: number ): { sides: Float32Array; first: number[]; many: number[]; corners: Float32Array } {
@@ -186,10 +184,10 @@ export function lumps( count: number, corners: number ): { sides: Float32Array; 
 
 }
 
-interface Seat { at: Vec; off: Vec; along: Vec; way: Vec; line: number; far: number; wide: number; under: number; ends: number; edge: number; leans: number; told: number; ends_: readonly [ number, number ]; lower: boolean; fits: boolean }
+interface Seat { at: Vec; off: Vec; along: Vec; way: Vec; line: number; far: number; wide: number; under: number; ends: number; lower: boolean; vent: number; fits: boolean }
 
 /** Breaks a shape. `large`: how much larger than told it stands; `second`: as it lies so long after it begins. */
-export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers, scaled, laps, filled, deep, proud, slants, packed, edged, covers, up: high_, bare, mixed, motley, nests: many }: Broken, large: number, second: number, seed: number ): Cut {
+export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers, scaled, laps, filled, deep, proud, slants, packed, vents, covers, up: high_, mixed, motley, nests: many }: Broken, large: number, second: number, seed: number ): Cut {
 
 	const { at, off, long, moments = 1, each = 1 } = shape, lines = at.length / 3 / long / moments, lot = lots( seed * 7 + 3 ), moment = Math.min( Math.max( Math.round( second / each ), 0 ), moments - 1 ) * lines * long;
 	// How thick the shape is under a point of it: how far the nearest other one lies that faces the other way. ( asked of a few points of many, and kept )
@@ -231,10 +229,10 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers
 	const seatAt = ( line: number, along: number, own: number ): Seat => {
 
 		const k = Math.min( along * ( long - 1 ), long - 1.001 ), i = Math.floor( k ), t = k - i, a = ( moment + line * long + i ) * 3, b = a + 3, mixed = ( from: Float32Array, by: number ) => [ 0, 1, 2 ].map( ( c ) => ( from[ a + c ] + ( from[ b + c ] - from[ a + c ] ) * t ) * by );
-		const way = unit( [ 0, 1, 2 ].map( ( c ) => at[ b + c ] - at[ a + c ] ) ), up = unit( mixed( off, 1 ) ), goes = covers < 1 ? runsAt( a ) : way, lean = dot( up, goes ), ends = endsAt( a, along );
-		// (how far under it the edge is, how much nearer that comes a metre on, and how wide it is told to be: what is uneven on it goes by that, and must not break the edge)
-		const step = 3 * Math.min( 3, i, long - 1 - i ), grain = large * Math.hypot( ...[ 0, 1, 2 ].map( ( c ) => at[ b + c ] - at[ a + c ] ) ), edge = edged > 0 ? Math.min( deep, thickAt( a ) ) : 0, leans = edge > 0 && step > 0 ? ( Math.min( deep, thickAt( a + step ) ) - Math.min( deep, thickAt( a - step ) ) ) / ( large * Math.hypot( ...[ 0, 1, 2 ].map( ( c ) => at[ a + step + c ] - at[ a - step + c ] ) ) ) : 0;
-		return { at: mixed( at, large ) as unknown as Vec, off: up, along: unit( goes.map( ( v, c ) => v - up[ c ] * lean ) ), way, line, far: along, wide: own, under: 0, ends, edge, leans, told: edge > 0 ? Math.max( Math.min( own, 0.9 * edged * edge ), 0.004 ) : own, ends_: [ k * grain, ( long - 1 - k ) * grain ], lower: false, fits: ( edged === 0 || dot( up, [ off[ 0 ], off[ 1 ], off[ 2 ] ] ) > 0 ) && over * thickAt( a ) >= 2 * own && Math.max( 1.13 * wide * ( 1 - ends ) ** 1.6, 1.2 * least ) >= own && ( high_ >= 1 || at[ a + 1 ] <= top ) };
+		const way = unit( [ 0, 1, 2 ].map( ( c ) => at[ b + c ] - at[ a + c ] ) ), out = mixed( off, 1 ), slips = dot( out, way ),
+			// (what is filled has others straight under its lines: the way out of it is square to them)
+			up = unit( filled > 0 ? out.map( ( v, c ) => v - way[ c ] * slips ) : out ), goes = covers < 1 ? runsAt( a ) : way, lean = filled > 0 ? 0 : dot( up, goes ), ends = endsAt( a, along );
+		return { at: mixed( at, large ) as unknown as Vec, off: up, along: filled > 0 ? way : unit( goes.map( ( v, c ) => v - up[ c ] * lean ) ), way, line, far: along, wide: own, under: 0, ends, lower: false, vent: 0, fits: over * thickAt( a ) >= 2 * own && Math.max( 1.13 * wide * ( 1 - ends ) ** 1.6, 1.2 * least ) >= own && ( high_ >= 1 || at[ a + 1 ] <= top ) };
 
 	};
 	// how far two places lie apart where all is as much shorter along the lines as the stones are longer there
@@ -285,31 +283,47 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers
 		if ( one.fits ) { seats.push( one ); missed = 0; } else missed ++;
 
 	}
+	// (the embers: each under the line between two large ones that lie side by side, about as near to one as to the other)
+	const sparks = lots( seed * 11 + 5 ), GAP = 0.005 * large, opened = new Map<number, { with_: number; ember: number }>(), outer = Math.max( ...some.map( ( p ) => Math.hypot( at[ p ], at[ p + 1 ], at[ p + 2 ] ) ) ) * large;
+	for ( let n = 0, tried = 0; n < vents && tried < 4000; tried ++ ) {
+
+		const one = seatAt( Math.floor( sparks() * lines ), covers * sparks() ** 1.6, 0.22 * wide ), near = Math.hypot( ...one.at ) / outer;
+		if ( sparks() < near ) continue;
+		let a = - 1, b = - 1, far = Infinity, next = Infinity;
+		for ( let k = 0; k < stoned; k ++ ) {
+
+			if ( seats[ k ].under > 0 || dot( seats[ k ].off, one.off ) < 0.3 ) continue;
+			const d = apart( one, seats[ k ] ).far ** 2 - seats[ k ].wide ** 2;
+			if ( d < far ) [ b, next, a, far ] = [ a, far, k, d ]; else if ( d < next ) [ b, next ] = [ k, d ];
+
+		}
+		if ( b < 0 || next - far > 0.3 * seats[ a ].wide ** 2 || Math.min( seats[ a ].wide, seats[ b ].wide ) < 0.5 * wide * ( 1 - one.ends ) || opened.has( a ) || opened.has( b ) ) continue;
+		if ( Math.abs( dot( unit( apart( seats[ a ], seats[ b ] ).way ), one.along ) ) > 0.6 ) continue;
+		one.lower = true;
+		one.vent = ( 1 - 0.75 * near ) * ( 0.6 + 0.4 * sparks() );
+		opened.set( a, { with_: b, ember: seats.length } );
+		opened.set( b, { with_: a, ember: seats.length } );
+		seats.push( one );
+		n ++;
+
+	}
 	// The planes between neighbours: each is told to both, from either side.
-	const planes: Plane[][] = seats.map( ( { off: up, along, wide: own, under, edge, leans, ends_: [ foot, tip ], lower } ) => {
+	const planes: Plane[][] = seats.map( ( { off: up, along, wide: own, under, lower, vent } ) => {
 
 		const all: Plane[] = [], reach = ( n: Vec ) => own * Math.sqrt( 1 + ( drawn * drawn - 1 ) * dot( n, along ) ** 2 ), add = ( n: Vec, d: number, kind: number ) => all.push( { n, d, kind, other: - 1, sign: lot() < 0.5 ? 1 : - 1, far: - 1 } );
 		if ( lower ) {
 
+			if ( vent > 0 ) return all;
 			add( up, packed, END );
 			add( up.map( ( v ) => - v ) as unknown as Vec, deep, END );
-			for ( let k = 0; k < 12; k ++ ) { const a = 0.5236 * k, across = cross( along, up ), n = along.map( ( v, c ) => v * Math.cos( a ) + across[ c ] * Math.sin( a ) ) as unknown as Vec; add( n, 1.25 * own, END ); }
+			for ( let k = 0; k < 12; k ++ ) { const a = 0.5236 * k, across = cross( along, up ), n = along.map( ( v, c ) => v * Math.cos( a ) + across[ c ] * Math.sin( a ) ) as unknown as Vec; add( n, 1.5 * own, END ); }
 			return all;
 
 		}
 		// (its old outside: one broad face that leans a little, so that no two stones lie in one plane, and two that slope away from it, no steeper than it is thick. Some stand out far, most hardly)
 		const turn = 2 * Math.PI * lot(), side = cross( along, up ), stands = proud * ( 0.35 + 2.4 * lot() ** 4 ) + 0.06 * own * ( 1 + lot() ), reaches = Math.min( deep, 3 * own ), slopes = Math.min( ( reaches + stands ) / own, 1 );
-		for ( let k = 0; k < 3; k ++ ) { const a = turn + k * 2.09 + 0.7 * lot(), lean = slopes * ( k === 0 ? 0.25 * lot() : 0.35 + 0.6 * lot() ), n = unit( up.map( ( v, c ) => v + ( ( edge > 0 ? 0 : lean * Math.cos( a ) ) + scaled ) * along[ c ] + lean * Math.sin( a ) * side[ c ] ) ); add( n, under > 0 ? 1.3 * reach( n ) : ( stands + ( k === 0 ? 0 : lean * own * ( 0.3 + 0.6 * lot() ) ) ) * dot( n, up ), under > 0 ? END : SKIN ); }
+		for ( let k = 0; k < 3; k ++ ) { const a = turn + k * 2.09 + 0.7 * lot(), lean = slopes * ( k === 0 ? 0.25 * lot() : 0.35 + 0.6 * lot() ), n = unit( up.map( ( v, c ) => v + ( lean * Math.cos( a ) + scaled ) * along[ c ] + lean * Math.sin( a ) * side[ c ] ) ); add( n, under > 0 ? 1.3 * reach( n ) : ( stands + ( k === 0 ? 0 : lean * own * ( 0.3 + 0.6 * lot() ) ) ) * dot( n, up ), under > 0 ? END : SKIN ); }
 		add( unit( up.map( ( v, c ) => - v + ( 0.2 * ( lot() - 0.5 ) - scaled ) * along[ c ] + 0.2 * ( lot() - 0.5 ) * side[ c ] ) ), reaches * ( 0.8 + 0.4 * lot() ), END );
-		// (one with an edge was split off: one side of it is old, the other fresh, and both are struck to the edge, a few flakes each. It is as long as the line is, and cut off aslant at the point)
-		for ( let k = 0; k < 8 && edge > 0; k ++ ) { const struck = k > 1, h = 0.5 * edged * ( struck ? 1.4 + 0.5 * lot() : 1 ), n = unit( up.map( ( v, c ) => ( k % 2 ? 1 : - 1 ) * side[ c ] - h * v - h * leans * along[ c ] ) ); add( n, - edge * ( struck ? 0.88 + 0.08 * lot() : 1.05 ) * dot( n, up ), struck || k > 0 ? END : SKIN ); }
-		if ( edge > 0 ) {
-
-			const aslant = unit( along.map( ( v, c ) => 0.45 * v + 0.9 * up[ c ] ) );
-			add( unit( along.map( ( v, c ) => - v + 0.3 * up[ c ] ) ), foot * 0.95, END );
-			add( aslant, tip * dot( aslant, along ) - edge * dot( aslant, up ), END );
-
-		}
 		// (and where it has no neighbour it ends as a lump does)
 		for ( let k = 0; k < 10; k ++ ) { const n = unit( [ 0, 1, 2 ].map( ( c ) => { const a = turn + ( k + 0.7 * lot() ) * 0.6283; return Math.cos( a ) * along[ c ] + Math.sin( a ) * side[ c ] + ( 0.35 + 2 * slants ) * ( lot() - 0.5 ) * up[ c ]; } ) ); add( n, reach( n ) * ( 1.6 + 0.4 * lot() ), END ); }
 		return all;
@@ -318,26 +332,26 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers
 	for ( let i = 0; i < seats.length; i ++ ) for ( let j = i + 1; j < seats.length; j ++ ) {
 
 		const a = seats[ i ], b = seats[ j ], near = 2.4 * ( a.wide + b.wide ), to = [ 0, 1, 2 ].map( ( c ) => b.at[ c ] - a.at[ c ] );
-		if ( a.lower !== b.lower ) continue;
+		if ( a.lower !== b.lower || a.vent > 0 || b.vent > 0 ) continue;
 		if ( Math.abs( to[ 0 ] ) + Math.abs( to[ 1 ] ) + Math.abs( to[ 2 ] ) > 1.8 * near * drawn ) continue;
 		const { way, far } = apart( a, b );
 		if ( far > near || far < 1e-6 ) continue;
 		// (it leans a little by chance, about where it lies between the two: no break is as true as a drawing)
-		const steep = Math.hypot( ...way ), share = ( far * far + a.wide * a.wide - b.wide * b.wide ) / ( 2 * far * far ), leant = 2 * slants * ( lot() - 0.5 ), n = unit( way.map( ( v, c ) => v / steep + 0.26 * ( lot() - 0.5 ) + leant * a.off[ c ] ) ), at_ = dot( to, n ) * Math.min( Math.max( share, 0.12 ), 0.88 );
-		// (the end that is lifted goes on over the other's foot)
-		const over_ = ( one: Seat, by: number ) => laps * drawn * one.wide * Math.max( - by * Math.sign( scaled ) * dot( n, one.along ), 0 );
-		planes[ i ].push( { n, d: at_ + over_( a, 1 ), kind: BREAK, other: j, sign: 1, far } );
-		planes[ j ].push( { n: n.map( ( v ) => - v ) as unknown as Vec, d: dot( to, n ) - at_ + over_( b, - 1 ), kind: BREAK, other: i, sign: - 1, far } );
+		const steep = Math.hypot( ...way ), share = ( far * far + a.wide * a.wide - b.wide * b.wide ) / ( 2 * far * far ), leant = slants > 0 ? 2 * slants * ( lot() - 0.5 ) : 0, n = unit( way.map( ( v, c ) => v / steep + 0.26 * ( lot() - 0.5 ) + leant * a.off[ c ] ) ), at_ = dot( to, n ) * Math.min( Math.max( share, 0.12 ), 0.88 );
+		// (the end that is lifted goes on over the other's foot; but where the two stand open)
+		const open = opened.get( i ), ember = open?.with_ === j ? open.ember : - 1, vent = ember < 0 ? 0 : seats[ ember ].vent, over_ = ( one: Seat, by: number ) => ember < 0 ? laps * drawn * one.wide * Math.max( - by * Math.sign( scaled ) * dot( n, one.along ), 0 ) : - GAP;
+		planes[ i ].push( { n, d: at_ + over_( a, 1 ), kind: BREAK, other: j, sign: 1, far, vent } );
+		planes[ j ].push( { n: n.map( ( v ) => - v ) as unknown as Vec, d: dot( to, n ) - at_ + over_( b, - 1 ), kind: BREAK, other: i, sign: - 1, far, vent } );
+		if ( ember >= 0 ) {
+
+			// (it lies along the line between the two, no wider than that, and as deep as they reach however they lean)
+			const { at: here, off: up } = seats[ ember ], aside = unit( n.map( ( v, c ) => v - up[ c ] * dot( n, up ) ) ), goes = cross( aside, up ), from = at_ - dot( n, here.map( ( v, c ) => v - a.at[ c ] ) ), half = 0.35 * drawn * Math.min( a.wide, b.wide ), sunk = 0.3 * deep + 0.7 * Math.abs( scaled ) * drawn * Math.max( a.wide, b.wide );
+			for ( const [ way_, d ] of [ [ up, - sunk ], [ up.map( ( v ) => - v ), sunk + deep ], [ aside, from + 1.5 * GAP ], [ aside.map( ( v ) => - v ), 1.5 * GAP - from ], [ goes, half ], [ goes.map( ( v ) => - v ), half ] ] as [ Vec, number ][] ) planes[ ember ].push( { n: way_, d, kind: END, other: - 1, sign: 1, far: 0 } );
+
+		}
 
 	}
-	const fixed = edged > 0 ? 24 : 14, bodies = planes.map( ( all, i ) => hewn( [ ...all.slice( 0, fixed ), ...all.slice( fixed ).sort( ( a, b ) => a.far - b.far ).slice( 0, 40 ) ], seats[ i ].told, fixed ) );
-	for ( let gone = 0, n = 0; gone < bare * stoned && n < 4000; n ++ ) {
-
-		const about = seats[ Math.floor( lot() * stoned ) ].at, wide_ = wide * ( 0.7 + 1.3 * lot() );
-		if ( Math.hypot( ...about.map( ( v, c ) => v / large - middle[ c ] ) ) / farthest > 0.55 * Math.sqrt( lot() ) ) continue;
-		seats.forEach( ( s, i ) => { if ( bodies[ i ] && Math.hypot( ...s.at.map( ( v, c ) => v - about[ c ] ) ) < wide_ ) { bodies[ i ] = null; gone ++; } } );
-
-	}
+	const bodies = planes.map( ( all, i ) => hewn( [ ...all.slice( 0, 14 ), ...all.slice( 14 ).sort( ( a, b ) => a.far - b.far ).slice( 0, 40 ) ], seats[ i ].wide ) );
 	const there = seats.map( ( _, i ) => i ).filter( ( i ) => bodies[ i ] ), place = new Map( there.map( ( i, k ) => [ i, k ] ) );
 
 	// Which come loose together: those round one of a few. How far each is from that one, and on which side of it along the lines.
@@ -353,27 +367,80 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers
 	const wideOf = Math.max( ...alone, 1e-6 );
 	// (and the beds of each such part lie their own way)
 	const beds = nests.map( ( _, n ) => { const its = lots( seed * 13 + n ); return unit( anyWay( its ).map( ( v, c ) => ACROSS[ c ] + 1.6 * mixed * v ) ); } );
+	// (an ember takes chances of its own, so that the stones are the same without it)
 	// In which order they come, and go: along the way of a body that moves, from the middle outward where all lies flat, else from the foot up; the large ones before the small.
 	const flat = Math.max( ...heights ) - ground < 1e-3, height = there.map( ( i ) => flat ? Math.hypot( ...seats[ i ].at ) : seats[ i ].at[ 1 ] ), low = Math.min( ...height ), high = Math.max( ...height, low + 1e-6 );
 	const ranked = ( of: ( k: number ) => number ): number[] => { const by = there.map( ( _, k ) => ( { k, v: of( k ) } ) ).sort( ( a, b ) => a.v - b.v ), out: number[] = []; by.forEach( ( { k }, r ) => { out[ k ] = ( r + 0.5 ) / by.length; } ); return out; };
-	const comes = ranked( ( k ) => { const s = seats[ there[ k ] ]; return ( moments > 1 ? 1 - s.far : ( height[ k ] - low ) / ( high - low ) ) + 0.35 * ( 1 - s.wide / wide ) + 0.3 * lot() - ( s.lower ? 0.6 : 0 ); } ), goes = ranked( ( k ) => ( height[ k ] - low ) / ( high - low ) + 0.9 * lot() );
+	const chance = ( k: number ) => seats[ there[ k ] ].vent > 0 ? sparks() : lot(), comes = ranked( ( k ) => { const s = seats[ there[ k ] ]; return ( moments > 1 ? 1 - s.far : ( height[ k ] - low ) / ( high - low ) ) + 0.35 * ( 1 - s.wide / wide ) + 0.3 * chance( k ) - ( s.lower ? 0.6 : 0 ); } ), goes = ranked( ( k ) => ( height[ k ] - low ) / ( high - low ) + 0.9 * chance( k ) );
 
 	// (of which colour it is: 0 that of most of them, or one of three others; and how light, as what is behind the point)
-	const tones = there.map( () => { const its = lot(), which = its < motley ? 1 + Math.floor( 3 * its / motley ) : 0; return which + 0.98 * lot(); } );
+	const tones = there.map( ( _, k ) => { const its = chance( k ), which = its < motley ? 1 + Math.floor( 3 * its / motley ) : 0; return which + 0.98 * chance( k ); } );
 	const stones: number[] = [], sides: number[] = [], corners: number[] = [];
 	there.forEach( ( i, k ) => {
 
-		const { at: p, off: up, way: along, line, far, told: own } = seats[ i ], { planes: all, corners: own_ } = bodies[ i ]!;
+		const { at: p, off: up, way: along, line, far, wide: own } = seats[ i ], { planes: all, corners: own_ } = bodies[ i ]!;
 		let nest = 0, nearest = Infinity;
 		nests.forEach( ( j, n ) => { const d = far_( j, i ); if ( d < nearest ) [ nest, nearest ] = [ n, d ]; } );
 		// (a line that moves is walked along from its end, so that no stone is drawn out where the shape is: how far that is, in its own room)
 		let walked = far;
 		if ( moments > 1 ) { walked = 0; for ( let q = long - 2; q >= 0; q -- ) { const a = ( moment + line * long + q ) * 3, step = Math.hypot( at[ a + 3 ] - at[ a ], at[ a + 4 ] - at[ a + 1 ], at[ a + 5 ] - at[ a + 2 ] ), from = far * ( long - 1 ) - q; if ( from >= 1 ) break; walked += step * ( from > 0 ? 1 - from : 1 ); } }
-		stones.push( ...p, own, ...along, walked, ...up, comes[ k ], line, sides.length / SIDE, all.length, nest, seats[ i ].under > 0 || seats[ i ].lower ? 0 : 1 - ( nearest / wideOf ) ** 4, dot( seats[ nests[ nest ] ].at.map( ( v, c ) => p[ c ] - v ), along ) / wideOf, goes[ k ], 0, ...beds[ nest ], seats[ i ].under, seats[ i ].ends, seats[ i ].under > 0 || seats[ i ].lower ? - 1 - tones[ k ] : tones[ k ], 0, 0 );
+		stones.push( ...p, own, ...along, walked, ...up, comes[ k ], line, sides.length / SIDE, all.length, nest, seats[ i ].under > 0 || seats[ i ].lower ? 0 : 1 - ( nearest / wideOf ) ** 4, dot( seats[ nests[ nest ] ].at.map( ( v, c ) => p[ c ] - v ), along ) / wideOf, goes[ k ], 0, ...beds[ nest ], seats[ i ].under, seats[ i ].ends, seats[ i ].under > 0 || seats[ i ].lower ? - 1 - tones[ k ] : tones[ k ], seats[ i ].vent, 0 );
 		all.forEach( ( one ) => { const other = one.kind === BREAK ? place.get( one.other ) ?? - 1 : - 1; sides.push( ...told( { ...one, other }, 0 ) ); } );
 		for ( let c = 0; c < own_.length; c += 3 ) corners.push( own_[ c ], own_[ c + 1 ], own_[ c + 2 ], k );
 
 	} );
 	return { count: there.length, stones: Float32Array.from( stones ), sides: Float32Array.from( sides ), corners: Float32Array.from( corners ) };
+
+}
+
+/** A shape that is one blade, struck out of one piece of flint on both its faces: a body as wide as the shape is all along it, `deep` to either side at its widest and thin at its edges, and out of that the scars of the flakes, about `struck` wide, metres. They were struck off from both edges and run as far as the middle, where they meet in a ridge; along the edges is a second row of small ones. By its foot some of the old outside is left. */
+export function knapped( shape: Shape, { deep, struck }: { deep: number; struck: number }, large: number, seed: number ): Cut {
+
+	const { at, off, long } = shape, lines = at.length / 3 / long / ( shape.moments ?? 1 ), lot = lots( seed * 7 + 5 ), point = ( line: number, k: number ): Vec => [ 0, 1, 2 ].map( ( c ) => at[ ( line * long + k ) * 3 + c ] * large ) as unknown as Vec;
+	const less = ( a: Vec, b: Vec ) => a.map( ( v, c ) => v - b[ c ] ) as unknown as Vec, mean = ( k: number ): Vec => { const sum = [ 0, 0, 0 ]; for ( let line = 0; line < lines; line ++ ) point( line, k ).forEach( ( v, c ) => { sum[ c ] += v / lines; } ); return sum as unknown as Vec; };
+	// which way it runs, which way its edges lie, and how wide it is all along
+	const half = ( long - 1 ) >> 1, foot = mean( 0 ), length = Math.hypot( ...less( mean( long - 1 ), foot ) ), along = unit( less( mean( long - 1 ), foot ) );
+	const across = Array.from( { length: lines }, ( _, line ) => less( point( line, half ), mean( half ) ) ).reduce( ( a, b ) => Math.hypot( ...a ) >= Math.hypot( ...b ) ? a : b ), side = unit( across.map( ( v, c ) => v - along[ c ] * dot( across, along ) ) ), up = cross( side, along );
+	const wides = Array.from( { length: long }, ( _, k ) => Math.max( ...Array.from( { length: lines }, ( _, line ) => Math.abs( dot( less( point( line, k ), mean( k ) ), side ) ) ) ) ), widest = Math.max( ...wides );
+	const wideAt = ( far: number ) => { const k = Math.min( Math.max( far / length, 0 ), 0.9999 ) * ( long - 1 ), i = Math.floor( k ); return wides[ i ] + ( wides[ i + 1 ] - wides[ i ] ) * ( k - i ); };
+	// (told from where the middle of its first line is: that carries it)
+	const own = point( 0, half ), from = less( foot, own ), place = ( far: number, out: number, high: number ): Vec => [ 0, 1, 2 ].map( ( c ) => from[ c ] + far * along[ c ] + out * side[ c ] + high * up[ c ] ) as unknown as Vec;
+	const PARTS = 5, thick = deep / widest, planes: Plane[] = [ { n: along.map( ( v ) => - v ) as unknown as Vec, d: - dot( from, along ), kind: SKIN, other: - 1, sign: 1, far: 0 } ];
+	for ( let k = 0; k < PARTS; k ++ ) for ( const face of [ 1, - 1 ] ) for ( const edge of [ 1, - 1 ] ) {
+
+		const a = length * k / PARTS, wide = wideAt( a ), n = unit( [ 0, 1, 2 ].map( ( c ) => edge * side[ c ] + face * up[ c ] / thick - along[ c ] * ( wideAt( a + length / PARTS ) - wide ) * PARTS / length ) );
+		planes.push( { n, d: dot( n, place( a, edge * wide, 0 ) ), kind: k === 0 ? SKIN : END, other: - 1, sign: 1, far: 0 } );
+
+	}
+	const body = hewn( planes, deep )!, sides = body.planes.flatMap( ( p ) => told( p, 0 ) );
+	// a scar: from an edge inward over one face, deepest near the edge, where it was struck. The less it rises, the more it takes off the middle
+	const scar = ( far: number, edge: number, face: number, wide: number, reach: number, low: number, turns: number, rises: number ) => {
+
+		const here = wideAt( far ), out = unit( [ 0, 1, 2 ].map( ( c ) => face * up[ c ] + edge * thick * side[ c ] ) ), in_ = unit( [ 0, 1, 2 ].map( ( c ) => face * rises * thick * up[ c ] - edge * side[ c ] + turns * along[ c ] ) );
+		const round = ( wide * wide / 4 + low * low ) / ( 2 * low ), begins = place( far, edge * here, 0 ).map( ( v, c ) => v + out[ c ] * ( round - low ) ), ends = begins.map( ( v, c ) => v + in_[ c ] * reach + out[ c ] * low * 0.6 );
+		sides.push( ...begins.map( ( v, c ) => ( v + ends[ c ] ) / 2 ), round, FLAKE, ...ends.map( ( v, c ) => ( v - begins[ c ] ) / 2 ) );
+
+	};
+	for ( const face of [ 1, - 1 ] ) for ( const edge of [ 1, - 1 ] ) {
+
+		for ( let far = struck * lot(); far < length; ) {
+
+			const here = wideAt( far ) / widest, wide = struck * ( 0.7 + 0.9 * lot() ** 2 ) * ( 0.35 + 0.65 * here );
+			if ( far > 0.16 * length || lot() < 0.45 ) scar( far, edge, face, wide, wideAt( far ) * ( 0.7 + 0.8 * lot() ), deep * ( 0.14 + 0.24 * lot() ) * ( 0.4 + 0.6 * here ), 0.7 * ( lot() - 0.4 ), 0.62 + 0.33 * lot() );
+			far += wide * ( 0.55 + 0.25 * lot() );
+
+		}
+		for ( let far = 0.3 * struck * lot(); far < length; ) {
+
+			const wide = struck * ( 0.25 + 0.45 * lot() ** 2 );
+			if ( lot() < 0.75 ) scar( far, edge, face, wide, wide * ( 0.2 + 1.2 * lot() ), wide * ( 0.07 + 0.1 * lot() ), 0.6 * ( lot() - 0.5 ), 1 );
+			far += wide * ( 0.6 + 0.7 * lot() );
+
+		}
+
+	}
+	const way = unit( less( point( 0, half + 1 ), own ) ), corners: number[] = [];
+	for ( let c = 0; c < body.corners.length; c += 3 ) corners.push( body.corners[ c ], body.corners[ c + 1 ], body.corners[ c + 2 ], 0 );
+	return { count: 1, stones: Float32Array.from( [ ...own, deep, ...way, half / ( long - 1 ), ...unit( [ 0, 1, 2 ].map( ( c ) => off[ half * 3 + c ] ) ), 0.5, 0, 0, sides.length / SIDE, 0, 1, 0, 0.5, 0, ...ACROSS, 0, 0, 0.7, 0, 0 ] ), sides: Float32Array.from( sides ), corners: Float32Array.from( corners ) };
 
 }

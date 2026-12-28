@@ -1,6 +1,7 @@
 // needs: common.wgsl, floor.wgsl, curled.wgsl, shape.wgsl, power.wgsl, earth.wgsl, speck.wgsl
-// Sand that runs out of the joints in threads, closed where they leave and ever looser as they fall, and the dust that is driven out where stones strike each other or
-// the ground, and that hangs about all of it.
+// Sand that pours off the stones as they come and fall, and runs out of the joints that stand open in threads, closed where they
+// leave and ever looser as they fall; and the dust that is driven out where stones strike each other or the ground or break out
+// of it, and that hangs about all of it.
 @group( 0 ) @binding( 4 ) var<storage, read> sets: array<Set>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> specks: array<Speck>;
 @group( 0 ) @binding( 6 ) var<storage, read> rocks: array<Rock>;
@@ -160,7 +161,8 @@ fn dustAt( id: u32 ) -> Speck {
 	}
 	if ( age > LASTS ) { return NONE; }
 	// (as much for a few stones as there would be were they among many)
-	let few = min( 1, now.z / 120 ) * min( 1.5, earths[ u32( stone.owner ) & 255 ].dusty );
+	let dusty = earths[ u32( stone.owner ) & 255 ].dusty;
+	let few = min( 1, now.z / 120 ) * select( max( dusty, 1 ), 0.0, dusty == 0 );
 	let a = chances( vec3u( id, 72, 5 ), 0 );
 	let b = chances( vec3u( id, 73, 5 ), 0 );
 	let axes = transpose( mat3x3f( s.x.xyz, s.y.xyz, s.z.xyz ) );

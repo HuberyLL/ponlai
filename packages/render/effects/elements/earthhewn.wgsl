@@ -2,11 +2,29 @@
 // What a stone is like close by. Its hull has flat sides; within that it is found pixel by pixel, by walking the ray to where
 // the rock begins (Hart, Sphere Tracing, 1996): breaks that are uneven, and uneven in the same way on both sides, an outside
 // that weather has worn along its beds, edges that are chipped. All of it is told by the place in the whole that
-// the stone broke from, so that what runs through one goes on in the next.
+// the stone broke from, so that what runs through one goes on in the next. Flint has none of that: it is smooth, and hollow where
+// flakes were struck off it.
 struct Side { faces: vec3f, off: f32, kind: f32, other: f32, sign: f32, spare: f32 }
 
 const SKIN = 0.0;
 const BREAK = 1.0;
+/** The scar of a flake that was struck off: a rod with round ends is taken out of the stone. `faces` is its middle, `off` how wide it is, and its last three numbers are the way from there to its inner end. */
+const FLAKE = 3.0;
+fn inward( side: Side ) -> vec3f { return vec3f( side.other, side.sign, side.spare ); }
+/** The place in the middle of a scar's rod that is nearest to one. */
+fn inRod( side: Side, p: vec3f, size: f32 ) -> vec3f {
+
+	let goes = inward( side );
+	return size * ( side.faces + goes * clamp( dot( p - side.faces * size, goes ) / ( size * dot( goes, goes ) ), - 1, 1 ) );
+
+}
+/** How far a place is out of the rock for one side of it. */
+fn offSide( side: Side, p: vec3f, size: f32 ) -> f32 {
+
+	if ( side.kind == FLAKE ) { return side.off * size - distance( inRod( side, p, size ), p ); }
+	return dot( side.faces, p ) - side.off * size;
+
+}
 /** How far a break goes to either side of its plane, over how wide the stone is, and at the most, metres (EarthCut.ts `RELIEF`). */
 const RELIEF = 0.1;
 const RELIEVED = 0.012;
@@ -19,6 +37,8 @@ fn unevenAt( q: vec3f, wide: f32, beds: f32, across: vec3f ) -> Uneven {
 
 	let most = min( RELIEF * wide, RELIEVED );
 	let a = lumpsAt( q * 2.1 + 0.37 );
+	// (flint has no beds, and breaks as glass does)
+	if ( beds == 0 ) { return Uneven( 0, most * ( 0.5 + a.z ), 0, a.w, 0 ); }
 	let up = dot( q, across );
 	let level = q - across * up;
 	// (beds: thin across and wide along, a little bent)
