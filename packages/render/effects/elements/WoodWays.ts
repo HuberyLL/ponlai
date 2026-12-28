@@ -26,6 +26,8 @@ function least( [ xx, xy, xz, yy, yz, zz ]: readonly number[], near: Vec ): Vec 
 
 }
 
+const NONE: readonly number[] = [];
+
 /** The points of a shape's lines, which way is off it at each and which way its line goes on; those that have left it for the air are not among those `on` it. */
 class Skin {
 
@@ -65,12 +67,22 @@ class Skin {
 	/** All that lie no farther from a place than a cell is wide. */
 	round( p: Vec, each: ( k: number, far: number ) => void ): void {
 
-		for ( let c = 0; c < 27; c ++ ) for ( const k of this.cells.get( this.key( p, c % 3 - 1, Math.floor( c / 3 ) % 3 - 1, Math.floor( c / 9 ) - 1 ) ) ?? [] ) {
+		const { shape: { at }, cell } = this, [ px, py, pz ] = p;
+		for ( let c = 0; c < 27; c ++ ) for ( const k of this.cells.get( this.key( p, c % 3 - 1, Math.floor( c / 3 ) % 3 - 1, Math.floor( c / 9 ) - 1 ) ) ?? NONE ) {
 
-			const far = Math.hypot( ...plus( this.at( k ), p, - 1 ) );
-			if ( far <= this.cell ) each( k, far );
+			const x = at[ k * 3 ] - px, y = at[ k * 3 + 1 ] - py, z = at[ k * 3 + 2 ] - pz, far = x * x + y * y + z * z;
+			if ( far <= cell * cell ) each( k, Math.sqrt( far ) );
 
 		}
+
+	}
+
+	/** The one that lies nearest to a place, if any lies no farther from it than a cell is wide; else - 1. */
+	nearest( p: Vec ): number {
+
+		let near = - 1, least = Infinity;
+		this.round( p, ( k, far ) => { if ( far < least ) { least = far; near = k; } } );
+		return near;
 
 	}
 
@@ -84,10 +96,20 @@ class Skin {
 
 }
 
+/** The skin of a shape is always the same: it is told once. */
+const skins = new WeakMap<Float32Array, Map<string, Skin>>();
+function skinOf( shape: Shape, cell: number, clear = 0 ): Skin {
+
+	const own = skins.get( shape.at ) ?? new Map<string, Skin>(), key = `${ cell } ${ clear }`, there = own.get( key ) ?? new Skin( shape, cell, clear );
+	skins.set( shape.at, own.set( key, there ) );
+	return there;
+
+}
+
 /** Ways round the limbs of a shape, all the same way about, as one kind of vine winds, and each as far from the others as it finds room. `climbs`: how far it goes on along the limb, over how far it goes in all; `long`: how far that is; `clear`: what part of its height is left free at the top. */
 export function windings( shape: Shape, { many, long, climbs, clear, seed }: { many: number; long: number; climbs: number; clear: number; seed: number } ): Ways {
 
-	const step = 0.035 * Math.min( shape.size, 1 ), skin = new Skin( shape, 3.6 * step, clear ), own = lots( seed * 7349 + 11 ), ways: Ways = { points: [], first: [], many: [], step }, trodden: Vec[] = [];
+	const step = 0.035 * Math.min( shape.size, 1 ), skin = skinOf( shape, 3.6 * step, clear ), own = lots( seed * 7349 + 11 ), ways: Ways = { points: [], first: [], many: [], step }, trodden: Vec[] = [];
 	for ( let n = 0; n < many; n ++ ) {
 
 		const free = ( p: Vec ) => trodden.reduce( ( near, q ) => Math.min( near, ( p[ 0 ] - q[ 0 ] ) ** 2 + ( p[ 1 ] - q[ 1 ] ) ** 2 + ( p[ 2 ] - q[ 2 ] ) ** 2 ), 1e6 );
@@ -131,7 +153,7 @@ export function windings( shape: Shape, { many, long, climbs, clear, seed }: { m
 /** The way through the middle of a shape whose lines run side by side; what is off it there is the way in which the shape is flattest. */
 export function heart( shape: Shape ): Ways {
 
-	const { at, long, moments = 1 } = shape, lines = at.length / 3 / long / moments, skin = new Skin( shape, 1 );
+	const { at, long, moments = 1 } = shape, lines = at.length / 3 / long / moments, skin = skinOf( shape, 1 );
 	const middles = Array.from( { length: long }, ( _, k ) => { let sum: Vec = [ 0, 0, 0 ]; for ( let l = 0; l < lines; l ++ ) sum = plus( sum, skin.at( l * long + k ), 1 / lines ); return sum; } );
 	const goes = unit( plus( middles[ long - 1 ], middles[ 0 ], - 1 ) ), half = long >> 1, sum = [ 0, 0, 0, 0, 0, 0 ];
 	for ( let l = 0; l < lines; l ++ ) {
@@ -149,7 +171,7 @@ export function heart( shape: Shape ): Ways {
 /** Ways of roots that run out from the middle of a flat shape, arch out of the ground and dive back into it, each arch higher than the one before; both their ends are in the soil. The first `great` of them reach out to the rim, each with one wide high arch there; the others get smaller one after another, down to a third. None runs straight, so that some go over others. `high`: how high the last arch of the largest is; `bounds`: how far it is from one to the next; `ground`: how high the ground is over a place of the shape. */
 export function arches( shape: Shape, { many, great, high, bounds, seed, ground }: { many: number; great: number; high: number; bounds: number; seed: number; ground: ( x: number, z: number ) => number } ): Ways {
 
-	const DEEP = 0.2, FINE = 400, step = 0.03, skin = new Skin( shape, 0.3 ), own = lots( seed * 6151 + 17 ), ways: Ways = { points: [], first: [], many: [], step };
+	const DEEP = 0.2, FINE = 400, step = 0.03, skin = skinOf( shape, 0.3 ), fine = skinOf( shape, 0.09 ), own = lots( seed * 6151 + 17 ), ways: Ways = { points: [], first: [], many: [], step };
 	const wide = skin.on.map( ( k ) => { const p = skin.at( k ); return Math.hypot( p[ 0 ], p[ 2 ] ); } ), from = wide.reduce( ( a, b ) => Math.min( a, b ), 1e6 ), to = wide.reduce( ( a, b ) => Math.max( a, b ), 0 );
 	for ( let n = 0; n < many; n ++ ) {
 
@@ -175,8 +197,8 @@ export function arches( shape: Shape, { many, great, high, bounds, seed, ground 
 			gone -= step;
 			// (what is off it is square to it and never looks down)
 			const goes = unit( plus( place( k + 1 ), place( k - 1 ), - 1 ) );
-			let near = 0, nearest = 1e6;
-			skin.round( [ p[ 0 ], 0, p[ 2 ] ], ( j, d ) => { if ( d < nearest ) { nearest = d; near = j; } } );
+			// (it is looked for close by first)
+			const foot: Vec = [ p[ 0 ], 0, p[ 2 ] ], close = fine.nearest( foot ), near = close < 0 ? Math.max( skin.nearest( foot ), 0 ) : close;
 			ways.points.push( ...skin.beside( near, p, unit( flat( [ 0, 1, 0 ], goes ) ), p[ 1 ] - ground( p[ 0 ], p[ 2 ] ) ) );
 
 		}

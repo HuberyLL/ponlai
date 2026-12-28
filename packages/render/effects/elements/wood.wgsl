@@ -42,7 +42,7 @@ struct Stem {
 	opens: f32,       // how long a leaf takes to open, seconds; a bit of stem grows thick in as long, and then its bark comes
 	tapers: f32,      // how much thinner it is toward its end
 	great: f32,       // 1: it is a great root, with tall shoots on its back
-	spare: u32,
+	part: u32,        // which of its event's shapes holds it: all that is chance hangs on that and on `own`, and not on what else there is
 }
 /** A place on a stem: where, half how thick; which way is off the shape there; how old it is, seconds; which way it goes on; how far it has withered, 0 to 1; how far it is from the stem's foot, metres, and into the rolled tip, 0 to 1; how much sap shines in it, or below 0 how much soil lies round it. */
 struct Node { at: vec3f, wide: f32, off: vec3f, age: f32, goes: vec3f, gone: f32, far: f32, tip: f32, stem: u32, sap: f32 }
@@ -87,7 +87,7 @@ fn goneAt( s: Stem, x: f32, time: f32 ) -> f32 {
 /** How much of the sap's light is at a place just now: it runs toward the tip, one stretch after another, bright where it begins. */
 fn sapAt( s: Stem, x: f32, time: f32 ) -> f32 {
 
-	let lot = chances( vec3u( s.own, 5, s.form ), 0 );
+	let lot = chances( vec3u( s.own, 5, s.part ), 0 );
 	let runs = fract( x * mix( 1.1, 1.9, lot.x ) - time * mix( 0.8, 1.3, lot.y ) + lot.z );
 	return 0.015 + pow( runs, 7.0 ) * smoothstep( 1.0, 0.96, runs );
 

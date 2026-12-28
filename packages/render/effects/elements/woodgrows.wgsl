@@ -134,7 +134,7 @@ fn placeAt( s: Stem, f: Form, x: f32, tip: f32, time: f32 ) -> Way_ {
 	if ( i > last ) {
 
 		// the tip is rolled up as a fern's is, the tighter the nearer its end, and unrolls as it goes on
-		let lot = chances( vec3u( s.own, 11, s.form ), 0 );
+		let lot = chances( vec3u( s.own, 11, s.part ), 0 );
 		let part = f32( i - last ) / f32( TIP );
 		let rests = max( time - s.begins - s.takes, 0 );
 		let rolls = s.rolls * mix( 0.9 + 6 * lot.x * lot.x, 8.5 + 3 * lot.y, exp( - rests / 0.8 ) );

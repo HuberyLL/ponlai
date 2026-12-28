@@ -15,7 +15,7 @@ import { lampFor, placesOn, standsAt, type Holding } from '../Held.ts';
 import { disc, going, shell, swells } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { WRITES, type Writes } from '../Writes.ts';
-import { LEAVES, NODES, STEM, STEMS, TENDRILS, growing, isLeft, type Rooted } from './WoodStems.ts';
+import { Growing, STEM, isLeft, type Rooted, type Standing } from './WoodStems.ts';
 import { POINT, arches, heart, windings } from './WoodWays.ts';
 import common from '../../light/common.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
@@ -120,9 +120,9 @@ const NODE = 16, LEAF = 16, CURL = 40, THIN = 5, BLOOM = 8 * 2 * 6 * 5;
 /** How finely a stem and a leaf are drawn, near by and from where a leaf is seen no larger than `SMALL`, its length over how far off it is. */
 const FINE = { SIDES: 10, sheet: { ROWS: 13, STALKS: 2, ACROSS: 4 } }, COARSE = { SIDES: 6, sheet: { ROWS: 7, STALKS: 1, ACROSS: 2 } }, SMALL = 0.045;
 /** The most grains of pollen there are at a time, and how many energies have some. */
-const POLLEN = 512, ENERGIES = 32;
-/** So many places on a shape tell how far all of it reaches; and the most points of ways found beforehand. */
-const PLACES = 16, WAYS = 16384;
+const POLLEN = 2048, ENERGIES = 128;
+/** So many places on a shape tell how far all of it reaches. */
+const PLACES = 16;
 
 /** Where a place of a shape is so long after it began: on one of its lines, so far along that, 0 to 1, and so deep under its skin. */
 function placeOn( one: Holding, line: number, along: number, second: number, deep = 0 ): Vec {
@@ -147,19 +147,21 @@ const smooth = ( t: number ): number => { const x = Math.min( Math.max( t, 0 ), 
 
 export class Wood implements Drawer {
 
-	private all: Rooted[] = [];
+	private all: Standing[] = [];
+	private readonly roots = new WeakMap<Holding, Rooted>();
+	private readonly growing = new Growing();
 	private time = 0;
 	private near = true;
 	private counts = { nodes: 0, tendrils: 0, leaves: 0, flowers: 0 };
 	private readonly now: GpuBuffer;
 	private readonly flowersNow: GpuBuffer;
-	private readonly stems: GpuBuffer;
+	private stems: GpuBuffer;
 	private readonly whose: Record<'nodes' | 'tendrils' | 'leaves' | 'flowers', GpuBuffer>;
-	private readonly nodes: GpuBuffer;
-	private readonly tendrils: GpuBuffer;
-	private readonly leaves: GpuBuffer;
-	private readonly flowers: GpuBuffer;
-	private readonly trodden: GpuBuffer;
+	private nodes: GpuBuffer;
+	private tendrils: GpuBuffer;
+	private leaves: GpuBuffer;
+	private flowers: GpuBuffer;
+	private trodden: GpuBuffer;
 	private readonly dusty: GpuBuffer;
 	private readonly dustNow: GpuBuffer;
 	private readonly pollen: Specks;
@@ -169,41 +171,50 @@ export class Wood implements Drawer {
 		const { kit } = lent, told = ( label: string, words: number ) => kit.buffer( label, words * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), found = ( label: string, words: number ) => kit.buffer( label, words * 4, BUFFER.STORAGE );
 		this.now = kit.uniform( 'now, for wood', new Float32Array( 4 ) );
 		this.flowersNow = kit.uniform( 'now, for flowers', new Float32Array( 4 ) );
-		this.stems = told( 'stems', STEMS * STEM );
-		this.whose = { nodes: told( 'whose nodes', NODES ), tendrils: told( 'whose tendrils', TENDRILS * 2 ), leaves: told( 'whose leaves', LEAVES * 2 ), flowers: told( 'whose flowers', TENDRILS * 2 ) };
-		this.nodes = found( 'nodes of stems', NODES * NODE );
-		this.tendrils = found( 'nodes of tendrils', TENDRILS * CURL * NODE );
-		this.leaves = found( 'leaves', LEAVES * LEAF );
-		this.flowers = found( 'flowers', TENDRILS * LEAF );
-		this.trodden = told( 'ways found beforehand', WAYS * POINT );
+		this.stems = told( 'stems', STEM );
+		this.whose = { nodes: told( 'whose nodes', 1 ), tendrils: told( 'whose tendrils', 2 ), leaves: told( 'whose leaves', 2 ), flowers: told( 'whose flowers', 2 ) };
+		this.nodes = found( 'nodes of stems', NODE );
+		this.tendrils = found( 'nodes of tendrils', CURL * NODE );
+		this.leaves = found( 'leaves', LEAF );
+		this.flowers = found( 'flowers', LEAF );
+		this.trodden = told( 'ways found beforehand', POINT );
 		this.dusty = told( 'whose pollen', ENERGIES * 4 );
 		this.dustNow = kit.uniform( 'now, for pollen', new Float32Array( 4 ) );
-		this.pollen = new Specks( kit, POLLEN );
+		this.pollen = new Specks( kit );
+
+	}
+
+	/** What of an energy never changes: it is worked out once. */
+	private rooted( one: Holding ): Rooted {
+
+		const there = this.roots.get( one );
+		if ( there ) return there;
+		const what = one.held.what as typeof wood, { shape, size } = one, { at, long, moments = 1 } = shape, middle = placesOn( one, one.begins + 0.5, PLACES );
+		// (twice as many as there are at a time: where one has died another grows elsewhere)
+		const ways = what.heart ? heart( shape ) : what.leaps ? arches( shape, { many: what.ropes, great: what.great ?? 0, high: what.leaps, bounds: what.bounds ?? 0.5, seed: one.of.seed, ground: this.over( one ) } ) : what.climbs ? windings( shape, { many: 2 * what.ropes, long: 1.15 * what.reaches, climbs: what.climbs, clear: what.clear ?? 0, seed: one.of.seed } ) : null;
+		// (places are asked for so far off the shape as `size` says: inside it, for one less than nothing)
+		const goes = carried( one, what.sets ?? 0 ), inside = { ...one, shape: what.within ? { ...shape, size: - 20 * what.within } : shape }, lights = placesOn( inside, one.begins + 1, PLACES );
+		const apart = isLeft( { what, carried: goes } ) ? goes * beatOf( what, size ) : lights.reduce( ( sum, p, i ) => sum + Math.min( ...lights.map( ( q, j ) => i === j ? 1e6 : Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) ) ), 0 ) / PLACES;
+		const root: Rooted = {
+			one, what, part: one.of.kind.holds!.indexOf( one.held ), trails: ways && { ways, points: Float32Array.from( ways.points ) }, lines: at.length / 3 / long / moments, carried: goes, ground: Math.min( ...middle.map( ( [ x, , z ] ) => this.lent.ground( x, z ) ) ),
+			far: ( line ) => Math.hypot( ...[ 0, 1, 2 ].map( ( a ) => at[ ( line * long + 1 ) * 3 + a ] - at[ line * long * 3 + a ] ) ) * ( long - 1 ) * size,
+			// (each of its lights falls on what grows between it and the next, so a small shape needs so much less than a large one)
+			lit: { ...inside, held: { ...one.held, what: { ...what, hot: LIGHT, cool: LIGHT, gives: what.lights * PLACES * apart ** 1.4 / size ** 2 } } },
+		};
+		this.roots.set( one, root );
+		return root;
 
 	}
 
 	hold( all: readonly Own[] ): void {
 
-		const points: number[] = [];
-		this.all = all.map( ( { form, one } ) => {
-
-			const what = one.held.what as typeof wood, { shape, size } = one, { at, long, moments = 1 } = shape, middle = placesOn( one, one.begins + 0.5, PLACES );
-			// (twice as many as there are at a time: where one has died another grows elsewhere)
-			const found = what.heart ? heart( shape ) : what.leaps ? arches( shape, { many: what.ropes, great: what.great ?? 0, high: what.leaps, bounds: what.bounds ?? 0.5, seed: one.of.seed, ground: this.over( one ) } ) : what.climbs ? windings( shape, { many: 2 * what.ropes, long: 1.15 * what.reaches, climbs: what.climbs, clear: what.clear ?? 0, seed: one.of.seed } ) : null, before = points.length / POINT;
-			const trails = found && found.points.length + points.length <= WAYS * POINT ? { ...found, first: found.first.map( ( n ) => n + before ) } : null;
-			if ( trails ) for ( const n of trails.points ) points.push( n );
-			// (places are asked for so far off the shape as `size` says: inside it, for one less than nothing)
-			const goes = carried( one, what.sets ?? 0 ), inside = { ...one, shape: what.within ? { ...shape, size: - 20 * what.within } : shape }, lights = placesOn( inside, one.begins + 1, PLACES );
-			const apart = isLeft( { what, carried: goes } ) ? goes * beatOf( what, size ) : lights.reduce( ( sum, p, i ) => sum + Math.min( ...lights.map( ( q, j ) => i === j ? 1e6 : Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) ) ), 0 ) / PLACES;
-			return {
-				form, one, what, trails, lines: at.length / 3 / long / moments, carried: goes, ground: Math.min( ...middle.map( ( [ x, , z ] ) => this.lent.ground( x, z ) ) ),
-				far: ( line ) => Math.hypot( ...[ 0, 1, 2 ].map( ( a ) => at[ ( line * long + 1 ) * 3 + a ] - at[ line * long * 3 + a ] ) ) * ( long - 1 ) * size,
-				// (each of its lights falls on what grows between it and the next, so a small shape needs so much less than a large one)
-				lit: { ...inside, held: { ...one.held, what: { ...what, hot: LIGHT, cool: LIGHT, gives: what.lights * PLACES * apart ** 1.4 / size ** 2 } } },
-			};
-
-		} );
-		if ( points.length > 0 ) this.lent.kit.device.queue.writeBuffer( this.trodden, 0, Float32Array.from( points ) );
+		const { kit, kit: { device: { queue } } } = this.lent, dusty = all.slice( 0, ENERGIES ).map( ( { form, one: { held: { what } } } ) => { const { pollen, sap, clings = 1e6 } = what as typeof wood; return [ form, pollen, 4 * sap, clings ]; } );
+		let trod = 0;
+		this.all = all.map( ( { form, one } ) => { const root = this.rooted( one ), stands = { ...root, form, trod }; trod += ( root.trails?.points.length ?? 0 ) / POINT; return stands; } );
+		this.trodden = kit.roomy( this.trodden, trod * POINT * 4 );
+		for ( const { trails, trod } of this.all ) if ( trails ) queue.writeBuffer( this.trodden, trod * POINT * 4, trails.points );
+		queue.writeBuffer( this.dusty, 0, Float32Array.from( dusty.flat() ) );
+		this.pollen.hold( Math.min( dusty.length * Math.max( 0, ...dusty.map( ( [ , grains ] ) => Math.ceil( grains ) ) ), POLLEN ) );
 
 	}
 
@@ -221,32 +232,42 @@ export class Wood implements Drawer {
 	/** Works out which stems there are at a second, and tells the shaders. */
 	private grown( time: number ): void {
 
-		const { queue } = this.lent.kit.device, { stems, count, ...lists } = growing( this.all, time ), { nodes, tendrils, leaves, flowers } = lists, dusty = this.all.slice( 0, ENERGIES );
-		this.counts = { nodes: nodes.length, tendrils: tendrils.length / 2, leaves: leaves.length / 2, flowers: flowers.length / 2 };
-		if ( count === 0 ) return;
-		queue.writeBuffer( this.stems, 0, stems, 0, count * STEM );
-		for ( const [ name, list ] of Object.entries( lists ) ) if ( list.length > 0 ) queue.writeBuffer( this.whose[ name as keyof Wood[ 'whose' ] ], 0, Uint32Array.from( list ) );
-		queue.writeBuffer( this.now, 0, Float32Array.of( time, nodes.length, tendrils.length / 2, leaves.length / 2 ) );
-		queue.writeBuffer( this.flowersNow, 0, Float32Array.of( time, 0, 0, flowers.length / 2 ) );
-		queue.writeBuffer( this.dustNow, 0, Float32Array.of( time, dusty.length, 0, 0 ) );
-		queue.writeBuffer( this.dusty, 0, Float32Array.from( dusty.flatMap( ( { form, what: { pollen, sap, clings = 1e6 } } ) => [ form, pollen, 4 * sap, clings ] ) ) );
+		const { lent: { kit }, growing, growing: { nodes, tendrils, leaves, flowers } } = this, { queue } = kit.device;
+		growing.at( this.all, time );
+		this.counts = { nodes: nodes.count, tendrils: tendrils.count / 2, leaves: leaves.count / 2, flowers: flowers.count / 2 };
+		if ( growing.count === 0 ) return;
+		this.stems = kit.roomy( this.stems, growing.count * STEM * 4 );
+		queue.writeBuffer( this.stems, 0, growing.told );
+		for ( const name of [ 'nodes', 'tendrils', 'leaves', 'flowers' ] as const ) {
+
+			const { count, told } = growing[ name ];
+			this.whose[ name ] = kit.roomy( this.whose[ name ], count * 4 );
+			if ( count > 0 ) queue.writeBuffer( this.whose[ name ], 0, told );
+
+		}
+		this.nodes = kit.roomy( this.nodes, this.counts.nodes * NODE * 4 );
+		this.tendrils = kit.roomy( this.tendrils, this.counts.tendrils * CURL * NODE * 4 );
+		this.leaves = kit.roomy( this.leaves, this.counts.leaves * LEAF * 4 );
+		this.flowers = kit.roomy( this.flowers, this.counts.flowers * LEAF * 4 );
+		queue.writeBuffer( this.now, 0, Float32Array.of( time, this.counts.nodes, this.counts.tendrils, this.counts.leaves ) );
+		queue.writeBuffer( this.flowersNow, 0, Float32Array.of( time, 0, 0, this.counts.flowers ) );
+		queue.writeBuffer( this.dustNow, 0, Float32Array.of( time, Math.min( this.all.length, ENERGIES ), 0, 0 ) );
 
 	}
 
 	find( { time, eye }: Moment ): void {
 
-		const { lent: { kit, told, breeze }, now, stems, whose } = this;
 		this.time = time;
 		this.grown( time );
 		this.near = this.all.some( ( { one, what } ) => placesOn( one, time, PLACES ).some( ( p ) => what.leaf * one.size > SMALL * Math.hypot( p[ 0 ] - eye[ 0 ], p[ 1 ] - eye[ 1 ], p[ 2 ] - eye[ 2 ] ) ) );
-		const { counts } = this, finds = [ common, shape, breeze.code, code, grows ], bindings = { ...told(), ...breeze.bindings, now, stems, trodden: this.trodden };
+		const { lent: { kit, told, breeze }, now, stems, whose, counts } = this, finds = [ common, shape, breeze.code, code, grows ], bindings = { ...told(), ...breeze.bindings, now, stems, trodden: this.trodden };
 		if ( counts.leaves + counts.nodes === 0 ) return;
 		kit.computing( 'wood', ( pass ) => {
 
 			if ( counts.nodes > 0 ) kit.compute( 'stems', finds, 'stand' ).run( pass, { ...bindings, whose: whose.nodes, nodes: this.nodes }, Math.ceil( counts.nodes / 64 ) );
 			if ( counts.tendrils > 0 ) kit.compute( 'tendrils', finds, 'curl' ).run( pass, { ...bindings, whose: whose.tendrils, nodes: this.tendrils }, Math.ceil( counts.tendrils / 16 ) );
 			if ( counts.leaves > 0 ) kit.compute( 'leaves', finds, 'unfold' ).run( pass, { ...bindings, whose: whose.leaves, leaves_: this.leaves }, Math.ceil( counts.leaves / 64 ) );
-			if ( this.there ) kit.compute( 'pollen', [ common, shape, power, speck, breeze.code, dust ] ).run( pass, { ...bindings, now: this.dustNow, dusty: this.dusty, motes: this.pollen.all }, POLLEN / 64 );
+			if ( this.there ) kit.compute( 'pollen', [ common, shape, power, speck, breeze.code, dust ] ).run( pass, { ...bindings, now: this.dustNow, dusty: this.dusty, motes: this.pollen.all }, Math.ceil( this.pollen.count / 64 ) );
 			if ( counts.flowers > 0 ) kit.compute( 'flowers', finds, 'unfold' ).run( pass, { ...bindings, now: this.flowersNow, whose: whose.flowers, leaves_: this.flowers }, Math.ceil( counts.flowers / 64 ) );
 
 		} );
