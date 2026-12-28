@@ -4,6 +4,7 @@
 export { Effects } from './Effects.ts';
 export type { Beside, Copies, Wear } from './Effects.ts';
 export type { Happening, Kind } from './Happening.ts';
+export { brighter } from './brighter.ts';
 export { flickers } from './Played.ts';
 export { parseFire } from '../fire/FireFormat.ts';
 export { body } from './Shape.ts';

@@ -7,7 +7,7 @@
 @group( 0 ) @binding( 2 ) var<storage, read> heads: array<u32>;
 @group( 0 ) @binding( 10 ) var<storage, read> links: array<vec2u>;
 @group( 0 ) @binding( 11 ) var<storage, read_write> met: array<Met>;                   // two for each pixel
-@group( 0 ) @binding( 12 ) var scene: texture_depth_2d;
+@group( 0 ) @binding( 12 ) var depth: texture_depth_2d;                  // of the scene; a scene's own faces.wgsl asks it by this name
 @group( 0 ) @binding( 13 ) var<uniform> now: Now;
 
 const TILE = 8u;
@@ -242,7 +242,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 
 	let ray = rayOf( eye, id.xy );
 	let d = normalize( ray );
-	let behind = length( ray ) * eye.at.w / max( textureLoad( scene, id.xy, 0 ), 1e-5 );
+	let behind = length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-5 );
 	let pixel = 2 * length( eye.up.xyz ) / eye.up.w;
 	var from_ = 1e6;
 	var to = 0.0;

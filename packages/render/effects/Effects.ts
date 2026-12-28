@@ -48,7 +48,7 @@ import uneven from './uneven.wgsl?raw';
 const clouds = fitted + clouds_;
 
 /** What the scene lends: how its wind blows (breeze.wgsl says what is asked), and how it goes on the whole, metres a second; the bodies that may hold an energy, by name; the other places that a ring may open onto; the meshes of the things that go where a shape goes; how high its ground is at a place along x and z, which of its meshes have the shapes that pieces are asked for by name, each a metre across, and how far they go from their middle along their own axes, how those are drawn, and the files of the fires that are played back (Played.ts); how it writes down what is solid, where not as render/light/writes.wgsl does. */
-export interface Around { breeze?: { code: string; bindings: Bindings }; drift?: () => Vec; bodies?: Readonly<Record<string, Shape>>; views?: Readonly<Record<string, View>>; things?: Readonly<Record<string, readonly number[]>>; ground?: ( x: number, z: number ) => number; fires?: Readonly<Record<string, ArrayBuffer>>; shapes?: Readonly<Record<string, { meshes: readonly number[]; half: Vec }>>; draws?: { layout: readonly object[]; draw( pass: RenderPass, copies: Copies ): void }; writes?: Writes }
+export interface Around { breeze?: { code: string; bindings: Bindings }; drift?: () => Vec; bodies?: Readonly<Record<string, Shape>>; views?: Readonly<Record<string, View>>; things?: Readonly<Record<string, readonly number[]>>; ground?: ( x: number, z: number ) => number; fires?: Readonly<Record<string, ArrayBuffer>>; shapes?: Readonly<Record<string, { meshes: readonly number[]; half: Vec }>>; draws?: { layout: readonly object[]; draw( pass: RenderPass, copies: Copies ): void }; writes?: Writes; /** the scene draws what the sun sees into maps of its own (`round`, `cast`), and takes the shade of it from the picture itself: here only clouds do */ casts?: boolean; /** what it shows is not the mean of many frames of one moment: flames and smoke without grain (Light.ts `Vapour`) */ smooth?: boolean }
 
 /** Copies of the scene's meshes, three rows of four numbers each. */
 export interface Copies { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[] }
@@ -79,7 +79,7 @@ export class Effects {
 	private readonly sun: GpuBuffer;
 	private readonly uneven: GpuTexture;
 	private readonly cells: Cells[] = [];
-	private readonly cast: GpuBuffer;
+	private readonly castBy: GpuBuffer;
 	private readonly castmap: GpuTexture;
 	private readonly nothing: GpuTexture;
 	private readonly clamps: GpuSampler;
@@ -93,6 +93,8 @@ export class Effects {
 	private long = 0;
 	/** whether the sun sees anything that is not among the scene's own things */
 	private casting = false;
+	/** balls that hold all of that */
+	private rounds: readonly { at: Vec; far: number }[] = [];
 	private held: Holding[] = [];
 	/** those of them of whose events something is left, and for which seconds that is so: only these are told on */
 	private told: readonly Holding[] = [];
@@ -122,7 +124,7 @@ export class Effects {
 		this.parcels = holds( 'parcels', BLOCKS.cloud * BLOCK * 64 );
 		this.clouds = holds( 'clouds', ( CLOUDS + 1 ) * STRIDE, BUFFER.UNIFORM );
 		this.sun = kit.uniform( 'toward the sun', new Float32Array( 4 ) );
-		this.cast = kit.uniform( 'how the sun sees pieces', new Float32Array( 16 ) );
+		this.castBy = kit.uniform( 'how the sun sees pieces', new Float32Array( 16 ) );
 		this.castmap = kit.texture( 'pieces as the sun sees them', 'depth32float', [ CAST, CAST ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.nothing = kit.texture( 'no cloud', 'rgba16float', [ 1, 1, 1 ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
 		// (after the last of them one that is nowhere)
@@ -257,6 +259,12 @@ export class Effects {
 	/** Draws what is solid of the elements among the scene's own things, in the pass that draws those (Drawer.ts `stand`). */
 	stand( pass: RenderPass, eye: GpuBuffer ): void { for ( const drawer of this.drawers.values() ) drawer.stand?.( pass, eye ); }
 
+	/** For a scene with maps of its own of what the sun sees (`Around.casts`): balls that hold all that keeps the sun off just now, the pieces with it. */
+	round(): readonly { at: Vec; far: number }[] { return this.rounds; }
+
+	/** And what is solid of the elements, drawn into one of those; `sun`: how it sees them (castmap.wgsl `Cast`). The pieces the scene draws itself (`copies`). */
+	cast( pass: RenderPass, sun: GpuBuffer ): void { for ( const drawer of this.drawers.values() ) if ( drawer.round?.().length ) drawer.cast?.( pass, { cast_: sun } ); }
+
 	/** Draws the pieces, and what else moves there, as the sun sees them. */
 	private castPieces( there: readonly Happening[], toward: Vec ): void {
 
@@ -268,7 +276,10 @@ export class Effects {
 			...this.told.filter( ( { of, begins, held: { what: { sparks = [] }, lets = [] } } ) => this.moment >= begins && there.includes( of ) && [ ...sparks, ...lets ].some( pieces ) ).flatMap( ( one ) => [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( k ) => placesOn( one, one.begins + k * ( this.moment - one.begins ), 4 ).map( ( at ) => round( at, one.size ) ) ) ),
 			...this.whereabouts, ...( beside?.round ?? [] ), ...rounds,
 		];
-		this.casting = from.length > 0 && ( ( draws !== undefined && all.length > 0 ) || rounds.length > 0 );
+		const casting = from.length > 0 && ( ( draws !== undefined && all.length > 0 ) || rounds.length > 0 );
+		this.rounds = casting ? from : [];
+		// (a scene that has maps of its own asks for it all when it draws those)
+		this.casting = casting && ! this.around.casts;
 		if ( this.casting ) {
 
 			const middle = [ 0, 1, 2 ].map( ( a ) => ( Math.min( ...from.map( ( f ) => f.at[ a ] ) ) + Math.max( ...from.map( ( f ) => f.at[ a ] ) ) ) / 2 ) as unknown as Vec, far = Math.max( ...from.map( ( f ) => Math.hypot( ...f.at.map( ( v, a ) => v - middle[ a ] ) ) + f.far ) );
@@ -276,15 +287,15 @@ export class Effects {
 			numbers.set( [ ...row( u, 1 / far ), ...row( v, 1 / far ), ...row( toward, - 0.5 / far, 0.5 ), 1 ] );
 
 		}
-		kit.device.queue.writeBuffer( this.cast, 0, numbers );
+		kit.device.queue.writeBuffer( this.castBy, 0, numbers );
 		if ( ! this.casting ) return;
 		const step = draws && all.length > 0 ? kit.render( 'pieces as the sun sees them', castmap + castpieces, { fragment: null, buffers: draws.layout.map( ( slot ) => ( { ...slot } ) ), primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' } } ) : null;
 		kit.submit( 'pieces as the sun sees them', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'pieces as the sun sees them', colorAttachments: [], depthStencilAttachment: { view: this.castmap.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } } );
-			step?.set( pass, { cast_: this.cast } );
+			step?.set( pass, { cast_: this.castBy } );
 			if ( step ) for ( const list of all ) draws!.draw( pass, list );
-			if ( rounds.length > 0 ) for ( const drawer of own ) drawer.cast!( pass, { cast_: this.cast } );
+			if ( rounds.length > 0 ) for ( const drawer of own ) drawer.cast!( pass, { cast_: this.castBy } );
 			pass.end();
 
 		} );
@@ -329,28 +340,39 @@ export class Effects {
 
 	}
 
+	/** The clouds by how far off they are, the nearest first. */
+	private nearest( eye: Vec ): { i: number; off: number }[] { return this.shown.map( ( { at }, i ) => ( { i, off: Math.hypot( ...at.map( ( v, a ) => v - eye[ a ] ) ) } ) ).sort( ( a, b ) => a.off - b.off ); }
+
+	/** Takes from a frame's lit things what clouds and pieces keep of the sun's light. A part of `lay`, but where the scene has maps of its own (`Around.casts`): that one asks for it as soon as its things are lit. */
+	shade( light: Light, seen: Seen, frame: GpuBuffer, eye: Vec ): void {
+
+		const nearest = this.nearest( eye );
+		if ( nearest.length > 0 || ! this.around.casts && ( this.copies.draws.length > 0 || this.beside ) || this.casting ) {
+
+			const [ a = CLOUDS, b = CLOUDS ] = nearest.map( ( { i } ) => i ), box = ( i: number ) => ( { buffer: this.clouds, offset: i * STRIDE, size: STRIDE } ), cells = ( i: number ) => this.cells[ i ]?.lit ?? this.nothing;
+			light.casts( { code: clouds + castmap + shades, bindings: { cast_: this.castBy, pieces: this.castmap, clamps: this.clamps, cloudA: box( a ), cellsA: a === CLOUDS ? this.nothing : cells( a ), cloudB: box( b ), cellsB: b === CLOUDS ? this.nothing : cells( b ) } }, seen, frame );
+
+		}
+
+	}
+
 	/** Lays it all over a frame's lit things, the farthest cloud first. */
 	lay( light: Light, seen: Seen, frame: GpuBuffer, turn: number, eye: Vec ): void {
 
-		const far = ( at: Vec ) => Math.hypot( ...at.map( ( v, a ) => v - eye[ a ] ) ), nearest = this.shown.map( ( { at }, i ) => ( { i, off: far( at ) } ) ).sort( ( a, b ) => a.off - b.off );
-		if ( nearest.length > 0 || this.copies.draws.length > 0 || this.beside || this.casting ) {
-
-			const [ a = CLOUDS, b = CLOUDS ] = nearest.map( ( { i } ) => i ), box = ( i: number ) => ( { buffer: this.clouds, offset: i * STRIDE, size: STRIDE } ), cells = ( i: number ) => this.cells[ i ]?.lit ?? this.nothing;
-			light.casts( { code: clouds + castmap + shades, bindings: { cast_: this.cast, pieces: this.castmap, clamps: this.clamps, cloudA: box( a ), cellsA: a === CLOUDS ? this.nothing : cells( a ), cloudB: box( b ), cellsB: b === CLOUDS ? this.nothing : cells( b ) } }, seen, frame );
-
-		}
+		const nearest = this.nearest( eye );
+		if ( ! this.around.casts ) this.shade( light, seen, frame, eye );
 		light.air( this.specks, seen, turn );
 		this.burning.forEach( ( { kind: { plays }, at, seed, size = 1 }, n ) => {
 
 			const { fire, wide, high, bright } = plays!;
-			light.wisps( this.fires.get( fire )!.at( n, { at, wide: wide * size, high: high * size, bright, seed }, this.moment ), seen, frame, turn );
+			light.wisps( { ...this.fires.get( fire )!.at( n, { at, wide: wide * size, high: high * size, bright, seed }, this.moment ), smooth: this.around.smooth }, seen, frame, turn );
 
 		} );
 		for ( const { i } of nearest.reverse() ) {
 
 			const { lit, lamps, glows } = this.cells[ i ], box = { buffer: this.clouds, offset: i * STRIDE, size: STRIDE };
 			const [ byLamps, byGlows ] = light.cells( box, lit, [ lamps, glows ], seen, turn );
-			const vapour: Vapour = { code: clouds + clouded, lamplit: true, bindings: { cloud: box, cells: lit, lampcells: byLamps ? lamps : this.nothing, glowcells: byGlows ? glows : this.nothing, clamps: this.clamps } };
+			const vapour: Vapour = { code: clouds + clouded, lamplit: true, smooth: this.around.smooth, bindings: { cloud: box, cells: lit, lampcells: byLamps ? lamps : this.nothing, glowcells: byGlows ? glows : this.nothing, clamps: this.clamps } };
 			light.wisps( vapour, seen, frame, turn );
 
 		}
@@ -370,7 +392,7 @@ export class Effects {
 
 	destroy(): void {
 
-		for ( const one of [ ...this.fires.values(), ...this.drawers.values(), this.threads, this.behind, this.cast, this.castmap, this.nothing, this.specks, this.copies.instances, this.now, this.releases, this.stirs, this.places, ...Object.values( this.blocks ), this.parcels, this.clouds, this.sun, this.uneven, ...this.cells.flatMap( textures ) ] ) one.destroy();
+		for ( const one of [ ...this.fires.values(), ...this.drawers.values(), this.threads, this.behind, this.castBy, this.castmap, this.nothing, this.specks, this.copies.instances, this.now, this.releases, this.stirs, this.places, ...Object.values( this.blocks ), this.parcels, this.clouds, this.sun, this.uneven, ...this.cells.flatMap( textures ) ] ) one.destroy();
 
 	}
 

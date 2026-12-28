@@ -343,7 +343,7 @@ export class Water implements Drawer {
 		kit.device.queue.writeBuffer( tint, 0, Float32Array.of( ...TAKES, turn, this.time, 0, 0, 0, ...this.sorts ) );
 		kit.submit( 'no water', ( encoder ) => encoder.clearBuffer( heads ) );
 		kit.computing( 'water in tiles', ( pass ) => kit.compute( 'water in tiles', BINS ).run( pass, { eye, knots, pieces, heads, links, now }, Math.ceil( ( this.strands * ( KNOTS - 2 ) + this.drops ) / 64 ) ) );
-		kit.computing( 'where water is met', ( pass ) => kit.compute( 'where water is met', [ ...TRACES, still, seen.reader?.faces ?? faces, seen.reader?.shown ?? shown ] ).run( pass, { ...seen.told, eye, pieces, heads, links, met, now, scene: seen.depth }, across, down ) );
+		kit.computing( 'where water is met', ( pass ) => kit.compute( 'where water is met', [ ...TRACES, still, seen.reader?.faces ?? faces, seen.reader?.shown ?? shown ] ).run( pass, { ...seen.told, eye, pieces, heads, links, met, now, depth: seen.depth }, across, down ) );
 		light.air( this.mist, seen, turn );
 		for ( const layer of [ 1, 0 ] ) light.looking( 'water over the frame', [ ...OVER, `const LAYER = ${ layer }u;` ], 'main', seen, { eye, met, scene: seen.depth, frame, tint, behindIt: over.behind(), softly: this.softly }, across, down );
 		this.mist.lay( seen, frame, light.mist );
