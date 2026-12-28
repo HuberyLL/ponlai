@@ -59,6 +59,13 @@ grown clouds where these were cooked (`artifacts/world/sky/`), and is clear in e
 handle; `window.__THREE_GAME_DIAGNOSTICS__` tells `frame` and `settled`. `tools/world/verify-pages.mjs` checks that
 they come up.
 
+## What happens in the open world
+
+`world.html?happens=campfire` lets an effect happen a few steps before the eye: a kind by its name
+(`packages/render/effects/kinds.ts`), or an element on a shape as `ice@ball` (`trials.ts` there). As JSON, one or
+a list, it may also say where, when, how large and more (`packages/world/guests/Happens.ts` `Asked`):
+`happens={"kind":"campfire","at":[-63,556]}`. The key F lets the next of a short list happen before one who walks.
+
 ## The motion preview
 
 `motions.html` is the motion preview: a figure on level ground, moving in one of the motion library's
