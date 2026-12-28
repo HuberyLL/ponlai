@@ -88,7 +88,7 @@ export const water = element<Poured>( 'water', {
 
 /** A wave that runs out over the ground all round: thin water runs ahead of it, then it stands up as a wall, and its crest leans over and curls down in front. Its lines run as the water does, from the ground before it up the wall and over the crest.
  * `high`: how high it stands, `far`: how far it comes, and `under`: how far below the event the ground lies, metres; `lasts`: how long it is told, seconds. */
-export function surge( high = 0.5, far = 2.2, under = 0.9, lasts = 2.4 ): Shape {
+export function surge( high = 0.5, far = 2.2, under = 1.2, lasts = 2.4 ): Shape {
 
 	/** its side at its highest: how far before the foot of its wall, and how high, both over how high it stands */
 	const SIDE = [ [ 1.0, 0 ], [ 0.62, 0.015 ], [ 0.27, 0.05 ], [ 0.02, 0.16 ], [ - 0.09, 0.4 ], [ - 0.07, 0.67 ], [ 0.05, 0.88 ], [ 0.22, 0.99 ], [ 0.4, 0.95 ], [ 0.52, 0.8 ], [ 0.54, 0.62 ] ] as const;
@@ -130,7 +130,7 @@ export function surge( high = 0.5, far = 2.2, under = 0.9, lasts = 2.4 ): Shape 
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const waterOn: Fits<typeof water> = {
-	ball: [ { what: { bodies: 1, parts: 1, ropes: 5, veils: 0, threads: 10, drops: 30, mists: 100, thick: 0.15, wide: 0.024, fine: 0.004, span: 0.75, core: 0, deep: 0.011, level: 0.75, sways: 0.014, eddy: 0.3, twists: 0, winds: 0.35, ripples: 0.3, swells: 0.25, dyes: 0.35, weighs: 0.6, froths: 0, runs: 0.45, lifts: 0.3, lives: 3 } } ],
+	ball: [ { what: { bodies: 1, parts: 1, ropes: 5, veils: 0, threads: 10, drops: 30, mists: 100, thick: 0.165, wide: 0.024, fine: 0.004, span: 0.75, core: 0, deep: 0.016, level: 0.75, sways: 0.014, eddy: 0.3, twists: 0, winds: 0.35, ripples: 0.3, swells: 0.12, dyes: 0.35, weighs: 0.6, froths: 0, runs: 0.45, lifts: 0.3, lives: 3 } } ],
 	person: [ { what: { bodies: 0, ropes: 320, veils: 0, threads: 90, drops: 160, mists: 300, wide: 0.015, fine: 0.004, span: 0.5, deep: 0, level: 1, sways: 0.012, eddy: 0.25, froths: 0, runs: - 0.5, lifts: 0.1, lives: 0.8 } } ],
 	ring: [ { what: { ropes: 24, veils: 14, thick: 0.055, wide: 0.024, deep: 0.02, sways: 0.02 } } ],
 	blade: [ { what: { bodies: 1, parts: 1, ropes: 36, veils: 4, threads: 40, drops: 100, mists: 300, thick: 0.03, wide: 0.009, broad: 0.025, fine: 0.003, span: 0.8, core: 0, deep: 0.003, level: 0.5, sways: 0.003, eddy: 0.25, swells: 0.2, lifts: 0.3 } } ],

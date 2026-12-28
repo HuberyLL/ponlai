@@ -46,6 +46,23 @@ fn metAlong( p: vec3f, d: vec3f ) -> f32 {
 
 }
 
+/** What is seen in the water where something stands in it or lies under it, `deep` metres on along the eye's ray: that thing itself, moved aside as the bent ray `inside` is, as far as it still shows there; beside it stands something else. */
+fn seenIn( p: vec3f, d: vec3f, inside: vec3f, deep: f32 ) -> vec3f {
+
+	let size = vec2f( eye.right.w, eye.up.w );
+	for ( var k = 1.0; k > 0.2; k -= 0.25 ) {
+
+		let q = p + mix( d, inside, k ) * deep;
+		let st = spotIn( eye, q );
+		if ( any( st <= vec2f( 0 ) ) || any( st >= vec2f( 1 ) ) ) { continue; }
+		let there = eye.at.w / max( textureLoad( scene, vec2i( st * size ), 0 ), 1e-5 );
+		if ( abs( there - dot( q - eye.at.xyz, eye.ahead.xyz ) ) < 0.01 + 0.5 * deep ) { return lightBehind( st, 0 ); }
+
+	}
+	return lightBehind( spotIn( eye, p + d * deep ), 0 );
+
+}
+
 /** What is seen past the water along a way: what the picture shows there. A way that leads out of the picture comes back into it as if that stood between mirrors, for nobody knows what stands beside it; only one that goes far out sees what the cells round about know. */
 fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 
@@ -110,7 +127,7 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * deep );
 	let blur = clamp( 0.5 * spread, 0.01, 0.3 );
 	var light = vec3f( 0 );
-	if ( lies ) { light = seenPast( eye, q, goes, 0.004, blur ) * through; } else { light = seenThrough( q, goes, blur ) * through; }
+	if ( lies ) { light = seenIn( p, d, inside, deep ) * through; } else { light = seenThrough( q, goes, blur ) * through; }
 
 	// the sun or the moon, seen through it as through a lens: where it throws them toward the eye
 	let sharp = max( blur, 0.14 );

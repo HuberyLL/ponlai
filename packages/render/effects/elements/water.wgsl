@@ -214,7 +214,11 @@ fn bodyAt( w: Poured, e: Power, f: Form, own: u32, n: u32 ) -> Knot {
 	let turned = ( 2 * PI * w.twists * along * whole + 0.8 * first.y ) * ( 1 - level );
 	// (where a line closes on itself, what is counted along it goes there and back)
 	let on = select( along * whole - e.runs * held, whole * abs( fract( along - e.runs * held / max( whole, 1e-4 ) ) - 0.5 ), f.round > 0 );
-	return Knot( at, wide * mix( 1, 0.4, level ), side * cos( turned ) + p.off * sin( turned ), 2 * level * wide, along * whole / ( APART * w.thick ), smoothstep( 0.12, 0.7, loose ), w.froths * broken( pullAt( w, e, f, line_, along, 0, copy, second ), p.off, first.z + 0.5 * second_.z ), 0.1 * w.airs * smoothstep( - 0.2, 0.9, second_.y ), on, w.ripples, 0, 0 );
+	// (so much water has no time to draw itself together as a jet does: it tears into more and smaller drops. All the way round there is a whole number of them)
+	let beads = max( round( 2 * whole / ( APART * w.thick ) ), 7 );
+	// (what is let go is round before it parts)
+	let flat_ = level * smoothstep( 0.12, 0.0, loose );
+	return Knot( at, wide * mix( 1, 0.4, flat_ ), side * cos( turned ) + p.off * sin( turned ), 2 * flat_ * wide, along * beads, smoothstep( 0.12, 0.7, loose ), w.froths * broken( pullAt( w, e, f, line_, along, 0, copy, second ), p.off, first.z + 0.5 * second_.z ), 0.1 * w.airs * smoothstep( - 0.2, 0.9, second_.y ), on, w.ripples, 0, 0 );
 
 }
 
@@ -267,7 +271,7 @@ fn sheetAt( w: Poured, e: Power, f: Form, own: u32, n: u32 ) -> Knot {
 
 }
 
-/** What a sheet leaves behind on what it has run over: a strip that it wetted, from where it began to where its foot is now, and that dries. */
+/** What a sheet leaves behind on what it has run over: a strip that it wetted, from where it began to where its foot is now, and that dries. (It is broad enough to find the ground where that is not even.) */
 fn wettedAt( w: Poured, f: Form, own: u32, n: u32 ) -> Knot {
 
 	let since = now.x - f.begins;
@@ -279,7 +283,7 @@ fn wettedAt( w: Poured, f: Form, own: u32, n: u32 ) -> Knot {
 	let next = spotOf( f, ( line_ + max( f.lines / w.ropes, 1 ) ) % f.lines, 0.35, 0, 0, f.begins + long );
 	// (all of it dries at once, and is dry when the last of the water has gone)
 	let wet = smoothstep( f.lasts + 1.1, 0.6 * f.lasts, since ) * smoothstep( 0.0, 0.1, since );
-	return Knot( vec3f( p.at.x, min( p.at.y, next.at.y ), p.at.z ), 0.0025 * wet, normalize( next.at - p.at ), max( distance( p.at, next.at ), 0.02 ) * sqrt( wet ), 0, 0, 0, 0, distance( p.at, spotOf( f, line_, 0.35, 0, 0, f.begins ).at ), 0.5, 0, 2 );
+	return Knot( vec3f( p.at.x, min( p.at.y, next.at.y ), p.at.z ), 0.0025 * wet, normalize( next.at - p.at ), max( distance( p.at, next.at ), 0.15 ) * sqrt( wet ), 0, 0, 0, 0, distance( p.at, spotOf( f, line_, 0.35, 0, 0, f.begins ).at ), 0.5, 0, 2 );
 
 }
 
@@ -392,8 +396,10 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 
 		let ends = smoothstep( 0.0, 0.4, u ) * smoothstep( 1.0, 0.6, u );
 		let round_ = w.wide * mix( 0.4, 1.1, fixed_.z ) * sqrt( ends * there ) * ( 0.75 + 0.45 * clamp( second.x, - 1, 1 ) );
-		out.wide = max( round_, 0 ) * mix( 1, 0.3, level );
-		out.broad = 2.4 * level * max( round_, 0 );
+		// (what is let go is round before it parts)
+		let flat_ = level * smoothstep( 0.1, 0.0, loose );
+		out.wide = max( round_, 0 ) * mix( 1, 0.3, flat_ );
+		out.broad = 2.4 * flat_ * max( round_, 0 );
 		if ( films ) {
 
 			out.wide = 0.25 * max( round_, 0 );
@@ -403,6 +409,8 @@ fn strandAt( w: Poured, e: Power, f: Form, what: u32, own: u32, many: u32, n: u3
 		}
 		out.across = side * cos( turned * ( 1 - level ) ) + p.off * sin( turned * ( 1 - level ) );
 		out.froth = w.froths * broken( pullAt( w, e, f, line_, along, ahead, copy, f.begins + held ), p.off, first.z + 0.5 * second.y );
+		// (it parts into drops as it falls)
+		if ( w.level < 1 ) { out.parted = smoothstep( 0.1, 0.55, loose - 0.15 * fixed_.y ); out.beads = u * span / ( APART * 0.6 * w.wide ); }
 		// (some of them carry much of it and most none: so it is seen to go along in streaks)
 		out.airy = w.airs * smoothstep( 0.6, 1.0, c.z ) * smoothstep( - 0.6, 0.6, second.z );
 

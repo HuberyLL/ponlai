@@ -38,7 +38,7 @@ const JOINS = 1.1;
 /** How far off its curve a piece may reach, with what it runs together with: beads are thicker than their thread. */
 fn reachOf( a: Knot, b: Knot, c: Knot, wide: f32 ) -> f32 {
 
-	return max( max( a.broad, b.broad ), c.broad ) + wide * ( select( 1.25, 1.9, a.parted + b.parted + c.parted > 0 ) + 0.5 * JOINS );
+	return max( max( a.broad, b.broad ), c.broad ) + wide * ( select( 1.25, 2.2, a.parted + b.parted + c.parted > 0 ) + 0.5 * JOINS );
 
 }
 

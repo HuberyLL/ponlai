@@ -79,11 +79,12 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 		let along = ( bead - round( bead ) + 0.3 * ( lot - 0.5 ) * parted ) * apart + z;
 		let round_ = length( off - goes * z );
 		let ball = wide * mix( 1.0, 1.2 + 1.0 * fract( 7.7 * lot ), parted );
-		let longer = mix( 0.6 * apart, ball, smoothstep( 0.0, 0.8, parted ) );
+		let longer = mix( max( 0.6 * apart, ball ), ball, smoothstep( 0.0, 0.8, parted ) );
 		let shrunk = vec2f( round_, along * ball / longer );
 		let drop = Near( ( length( shrunk ) - ball ) * mix( 0.7, 1.0, parted ), ball );
 		let thread = wide * ( 1 - 1.15 * smoothstep( 0.0, 0.9, parted ) );
-		return joined( Near( round_ - thread + select( 0.0, 0.02, thread <= 0 ), max( thread, 0 ) ), drop );
+		// (it is round at its ends too: a short piece of a thick one would else be a slab of it)
+		return joined( Near( length( off ) - thread + select( 0.0, 0.02, thread <= 0 ), max( thread, 0 ) ), drop );
 
 	}
 	// a rope is not round but rounded: two ribs run along it, and three, and turn as it does, the higher the more it ripples. The farther it goes to its sides, the thinner
