@@ -133,13 +133,13 @@ const drawnWith = ( writes: Writes ): string[] => {
 
 };
 
-/** What was broken once is kept with its shape. */
+/** What was broken once is kept with its shape. A shape breaks one way, whichever event it is: a cut takes far longer than a frame, and an event's seed says only what costs nothing (which stones come first, how each is turned, where the sand goes). */
 const cuts = new WeakMap<Shape, Map<string, Cut>>();
-function cutOf( shape: Shape, how: Broken & Pick<Hewn, 'struck'>, large: number, second: number, seed: number ): Cut {
+function cutOf( shape: Shape, how: Broken & Pick<Hewn, 'struck'>, large: number, second: number ): Cut {
 
-	const key = JSON.stringify( [ how, large, second, seed ] ), own = cuts.get( shape ) ?? new Map<string, Cut>();
+	const key = JSON.stringify( [ how, large, second ] ), own = cuts.get( shape ) ?? new Map<string, Cut>();
 	cuts.set( shape, own );
-	if ( ! own.has( key ) ) own.set( key, how.struck > 0 ? knapped( shape, how, large, seed ) : broken( shape, how, large, second, seed ) );
+	if ( ! own.has( key ) ) own.set( key, how.struck > 0 ? knapped( shape, how, large ) : broken( shape, how, large, second ) );
 	return own.get( key )!;
 
 }
@@ -186,30 +186,26 @@ export class Earth implements Drawer {
 	hold( all: readonly Own[] ): void {
 
 		const { lent: { kit }, lumpSides } = this, { queue } = kit.device;
-		const earths = new Float32Array( EARTHS * EARTHEN ), whole = new Uint32Array( earths.buffer ), rocks = new Float32Array( 256 * ROCK ), stones: Float32Array[] = [], sides: Float32Array[] = [ lumpSides ], corners: Float32Array[] = [];
+		const earths = new Float32Array( EARTHS * EARTHEN ), whole = new Uint32Array( earths.buffer ), rocks = new Float32Array( 256 * ROCK ), laid: { cut: Cut; stone: number; side: number; corner: number; whose: number }[] = [];
 		this.all = all.slice( 0, EARTHS );
 		this.stoneCount = 0;
 		this.lumpCount = 0;
+		this.cornerCount = 0;
 		let side = lumpSides.length / SIDE;
 		this.all.forEach( ( { form, one }, i ) => {
 
 			const { wide, least, drawn, coarse, over, tapers, scaled, laps, filled, deep, proud, slants, packed, vents, struck, whole: second, covers, up, mixed, motley, nests, loose, often, heaves, apart, turns, many, lump, hangs, about, pours, dusty, fresh, old, bands, beds, moss, damp, dusted, hot, shines } = one.held.what as typeof earth, { size, much, shape } = one, copies = shape.ways?.length ?? 1;
 			// (large ones keep their stones: they have more of them, and wider ones)
 			const m = standsAt( one, 0, second ), large = Math.hypot( m[ 0 ], m[ 4 ], m[ 8 ] ), by = Math.sqrt( size );
-			const cut = cutOf( shape, { wide: wide * by, least: least * by, drawn, coarse, over, tapers, scaled, laps, filled, deep: deep * size, proud: proud * by, slants, packed: packed * by, vents, struck: struck * by, covers, up, mixed, motley, nests }, large, second, one.of.seed & 1023 );
+			const cut = cutOf( shape, { wide: wide * by, least: least * by, drawn, coarse, over, tapers, scaled, laps, filled, deep: deep * size, proud: proud * by, slants, packed: packed * by, vents, struck: struck * by, covers, up, mixed, motley, nests }, large, second );
 			const count = Math.min( Math.round( many * Math.min( much, 3 ) ), LUMPS - this.lumpCount );
 			const from = this.stoneCount;
 			for ( let copy = 0; copy < copies && this.stoneCount + cut.count <= STONES; copy ++ ) {
 
-				const own = cut.stones.slice(), own_ = cut.sides.slice(), corners_ = cut.corners.slice();
-				for ( let k = 0; k < cut.count; k ++ ) { own[ k * STONE + 13 ] += side; own[ k * STONE + 19 ] = i + 256 * copy; }
-				for ( let k = 5; k < own_.length; k += SIDE ) if ( own_[ k - 1 ] === BREAK && own_[ k ] >= 0 ) own_[ k ] += this.stoneCount;
-				for ( let k = 3; k < corners_.length; k += CORNER ) corners_[ k ] += this.stoneCount;
-				stones.push( own );
-				sides.push( own_ );
-				corners.push( corners_ );
-				side += own_.length / SIDE;
+				laid.push( { cut, stone: this.stoneCount, side, corner: this.cornerCount, whose: i + 256 * copy } );
+				side += cut.sides.length / SIDE;
 				this.stoneCount += cut.count;
+				this.cornerCount += cut.corners.length / CORNER;
 
 			}
 			whole.set( [ form, this.lumpCount, count ], i * EARTHEN );
@@ -220,16 +216,27 @@ export class Earth implements Drawer {
 			this.lumpCount += count;
 
 		} );
-		const together = ( parts: Float32Array[] ): Float32Array => { const out = new Float32Array( Math.max( parts.reduce( ( n, p ) => n + p.length, 0 ), 8 ) ); let at = 0; for ( const p of parts ) { out.set( p, at ); at += p.length; } return out; };
-		const triangles = together( corners );
-		this.cornerCount = this.stoneCount > 0 ? corners.reduce( ( n, p ) => n + p.length, 0 ) / CORNER : 0;
+		// All cuts one behind the other: what each tells of its own stones and sides goes on from those before it.
+		const stones = new Float32Array( this.stoneCount * STONE ), sides = new Float32Array( side * SIDE ), corners = new Float32Array( Math.max( this.cornerCount, 1 ) * CORNER );
+		sides.set( lumpSides );
+		for ( const { cut, stone, side: first, corner, whose } of laid ) {
+
+			stones.set( cut.stones, stone * STONE );
+			sides.set( cut.sides, first * SIDE );
+			corners.set( cut.corners, corner * CORNER );
+			for ( let k = stone * STONE, end = k + cut.stones.length; k < end; k += STONE ) { stones[ k + 13 ] += first; stones[ k + 19 ] = whose; }
+			if ( stone === 0 ) continue;
+			for ( let k = first * SIDE, end = k + cut.sides.length; k < end; k += SIDE ) if ( sides[ k + 4 ] === BREAK && sides[ k + 5 ] >= 0 ) sides[ k + 5 ] += stone;
+			for ( let k = corner * CORNER, end = k + cut.corners.length; k < end; k += CORNER ) corners[ k + 3 ] += stone;
+
+		}
 		this.sides?.destroy();
 		this.corners?.destroy();
-		this.sides = kit.filled( 'sides of stones', together( sides ) );
-		this.corners = kit.filled( 'corners of stones', triangles );
+		this.sides = kit.filled( 'sides of stones', sides );
+		this.corners = kit.filled( 'corners of stones', corners );
 		queue.writeBuffer( this.earths, 0, earths );
 		queue.writeBuffer( this.rocks, 0, rocks );
-		if ( stones.length > 0 ) queue.writeBuffer( this.stones, 0, together( stones ) );
+		if ( this.stoneCount > 0 ) queue.writeBuffer( this.stones, 0, stones );
 
 	}
 
