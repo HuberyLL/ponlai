@@ -12,13 +12,13 @@ struct Stone {
 	off: vec3f,       // which way is off it, and when its turn is to come
 	comes: f32,
 	line_: f32,
-	first: f32,       // the first of its sides, and how many it has
+	first: f32,       // the first of its sides, among those of all that broke with it, and how many it has
 	many: f32,
 	nest: f32,        // with which others it comes loose, how much of that it feels, and how far along the lines it lies from their middle, over how far they reach
 	feels: f32,
 	aside: f32,
 	goes: f32,        // when its turn is to go
-	owner: f32,       // whose it is, and which copy of the shape
+	spare: f32,
 	across: vec3f,    // the way across its beds, and how far under the lines its middle lies, metres
 	under: f32,
 	ends: f32,        // how near it is to where the shape crumbles, 0 to 1; and of which colour it is: a whole number, and how light behind the point; less than - 1 for one within the others
@@ -41,12 +41,18 @@ struct Earthen {
 	lump: f32,        // half how wide the widest lump is, metres
 	wide: f32,        // and the widest stone
 	pours: f32,       // how many joints sand runs out of
-	from_: u32,       // the first of its stones, and how many it has
+	from_: u32,       // the first of its stones as they lie (`Set`), and how many it has, in all copies of the shape
 	of_: u32,
 	covers: f32,      // what part of each line, from its foot, it lies on
 	dusty: f32,       // how much dust there is about it
 	heaves: f32,      // how high its stones are pushed up out of the ground, metres; 0: they gather
 	closed: f32,      // 1: what is behind its near side is not seen while all of it holds
+	told: u32,        // the first of its stones as they are told (`Stone`), and how many a copy has: the copies are alike
+	each: u32,
+	grains: u32,      // the first of its grains; how many are sand, how many dust that is driven out, and how many dust that hangs in the air, in that order
+	sands: u32,
+	drives: u32,
+	hazes: u32,
 }
 /** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines deep in its joints; how damp its outside is, how much powder lies on what faces up, and how far its stones reach under the shape, metres. */
 struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32, deep: f32 }
@@ -62,7 +68,7 @@ struct Set {
 	first: u32,       // its sides
 	many: u32,
 	wide: f32,
-	owner: u32,
+	owner: u32,       // which earth it is of
 	across: vec3f,    // the way across its beds, and of which colour it is; less than - 1: it lies within the others
 	tone: f32,
 	off: vec3f,       // which way is out of the whole there, and how much light there is under it: 1 where all is shut, more where the joints stand open
@@ -73,7 +79,7 @@ struct Set {
 	bears: u32,       // how many stones it knows of that lie on it (`Stone`)
 }
 
-@group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                    // x: the second; y: how many earths there are; z: how many stones; w: how long the frame is open
+@group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                    // x: the second; y: how many earths there are; z: how many stones, all copies; w: how long the frame is open
 @group( 0 ) @binding( 1 ) var<storage, read> earths: array<Earthen>;
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 3 ) var<storage, read> stones: array<Stone>;
@@ -142,8 +148,10 @@ fn homeOf( f: Form, e: Earthen, s: Stone, copy: u32, second: f32 ) -> Spot {
 
 }
 
-/** One of its stones, by chance. */
-fn stoneOf( e: Earthen, lot: f32 ) -> u32 { return e.from_ + min( u32( lot * f32( e.of_ ) ), max( e.of_, 1 ) - 1 ); }
+/** One of its stones, by chance, counted from its first: what is told of it, and which copy of the shape it is in. */
+fn stoneOf( e: Earthen, lot: f32 ) -> u32 { return min( u32( lot * f32( e.of_ ) ), max( e.of_, 1 ) - 1 ); }
+fn toldOf( e: Earthen, k: u32 ) -> Stone { return stones[ e.told + k % e.each ]; }
+fn copyOf( e: Earthen, k: u32 ) -> u32 { return k / e.each; }
 
 /** One of the times that a part of it comes loose: which part, and when, seconds since the event began. Every so often it is another's turn. */
 struct Turn { nest: u32, begins: f32 }
@@ -239,13 +247,12 @@ fn comingOf( id: u32, s: Stone, e: Earthen, p: Power, f: Form, copy: u32 ) -> Co
 
 }
 
-/** Where a stone is. */
-fn stoneAt( id: u32, second: f32 ) -> Set {
+/** Where stone `id` of an earth is. */
+fn stoneAt( which: u32, id: u32, second: f32 ) -> Set {
 
-	let s = stones[ id ];
-	let whose = u32( s.owner );
-	let e = earths[ whose & 255 ];
-	let copy = whose >> 8;
+	let e = earths[ which ];
+	let s = toldOf( e, id );
+	let copy = copyOf( e, id );
 	let p = powers[ e.form ];
 	let f = formOf( e.form );
 	let own = chances( vec3u( id, 41, p.seed ), 0 );
@@ -275,7 +282,7 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 		axes = spun( cross( out, vec3f( 0, 1, 0 ) ), tilts ) * axes * spun( anyWay( more ), 0.12 * lies * more.z );
 		// (the light in the ground is brightest where it breaks open, and dies down once it has closed again)
 		let glows = ( 1 - sinks ) * lies * mix( 0.4 * exp( - max( since - comes.shuts, 0 ) / 1.2 ), 1.0, sqrt( up / high ) ) * mix( 0.6, 1.3, s.comes );
-		return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, 0.97, s.off * up, select( 1e3, since - comes.shuts, since > comes.shuts ), u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, glows, 0, glows, 0, 0 );
+		return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, 0.97, s.off * up, select( 1e3, since - comes.shuts, since > comes.shuts ), u32( s.first ), u32( s.many ), s.wide, which, s.across, s.tone, s.off, glows, 0, glows, 0, 0 );
 
 	}
 	let axis = anyWay( more );
@@ -321,7 +328,7 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 		shut = select( 1e3, fell.lies, fell.lies > 0 );
 
 	}
-	return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, size, moved, shut, u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, ( 1 - smoothstep( 0.1, 0.45, s.ends ) ) * ( 1 + 3.5 * open.much * s.feels * there ), e.closed * f32( held > 0.05 && open.much < 0.1 && since > dueAt( f, false, 0.999 ).x + 0.4 && since < dueAt( f, true, 0.0 ).x - 0.3 ), 0, s.vent, u32( s.bears ) );
+	return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, size, moved, shut, u32( s.first ), u32( s.many ), s.wide, which, s.across, s.tone, s.off, ( 1 - smoothstep( 0.1, 0.45, s.ends ) ) * ( 1 + 3.5 * open.much * s.feels * there ), e.closed * f32( held > 0.05 && open.much < 0.1 && since > dueAt( f, false, 0.999 ).x + 0.4 && since < dueAt( f, true, 0.0 ).x - 0.3 ), 0, s.vent, u32( s.bears ) );
 
 }
 

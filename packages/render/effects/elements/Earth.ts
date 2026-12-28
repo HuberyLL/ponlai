@@ -7,14 +7,14 @@ import { BUFFER, type Bindings, type GpuBuffer, type RenderPass } from '../../de
 import type { Vec } from '../../light/Directions.ts';
 import { Specks } from '../../light/Specks.ts';
 import type { Course } from '../Course.ts';
-import { GREATER, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
+import { GREATER, SUNWARD, shareOf, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
 import { nightly } from '../energies.ts';
-import { muchOf, placesOn, standsAt } from '../Held.ts';
+import { muchOf, placesOn, standsAt, type Holding } from '../Held.ts';
 import { going, lined, swells, type Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { WRITES, type Writes } from '../Writes.ts';
-import { BREAK, LIES, CORNER, SIDE, STONE, broken, knapped, lumps, type Broken, type Cut } from './EarthCut.ts';
+import { CORNER, STONE, broken, knapped, lumps, type Broken, type Cut } from './EarthCut.ts';
 import common from '../../light/common.wgsl?raw';
 import levels from '../../light/levels.wgsl?raw';
 import mist from '../../light/mist.wgsl?raw';
@@ -58,6 +58,10 @@ export interface Hewn extends Broken {
 	/** how many of its joints sand runs out of, and how much dust there is about it */
 	pours: number;
 	dusty: number;
+	/** how many grains there are of that sand, of the dust that is driven out where stones strike, and of the dust that hangs about it */
+	sands: number;
+	drives: number;
+	hazes: number;
 	/** the colour of a fresh break, and of its old outside; how strongly it is banded, 0 to 1, and how thick its beds are, metres, 0: it has none and is smooth, as flint is; how much moss there is on it, 0 to 1 */
 	fresh: Vec;
 	old: Vec;
@@ -73,7 +77,7 @@ export interface Hewn extends Broken {
 
 export const earth = element<Hewn>( 'earth', {
 	wide: 0.12, least: 0.011, drawn: 1.15, coarse: 0, over: 9, tapers: 0, scaled: 0, laps: 0, filled: 0, deep: 0.3, proud: 0.02, slants: 0, packed: 0, vents: 0, struck: 0, covers: 1, up: 1, mixed: 0.15, motley: 0.2, nests: 10, whole: 0, loose: 1, often: 1, heaves: 0, apart: 0, turns: 0,
-	many: 700, lump: 0.02, hangs: 0.35, about: 0.05, pours: 30, dusty: 1,
+	many: 700, lump: 0.02, hangs: 0.35, about: 0.05, pours: 30, dusty: 1, sands: 24576, drives: 12288, hazes: 6144,
 	fresh: [ 0.66, 0.53, 0.37 ], old: [ 0.26, 0.18, 0.11 ], bands: 0.6, beds: 0.011, moss: 0.3, damp: 0.8, dusted: 0.9, hot: nightly( [ 1, 0.56, 0 ] ), shines: 0.005,
 	arrives: 0.9, reach: 1.1, lives: 1.3, throws: 0.35,
 } );
@@ -109,14 +113,16 @@ export const earthOn: Fits<typeof earth> = {
 	// (it does not go: the ground it runs under is broken up into slabs that rear up outward, one row behind the other, and fall back)
 	wave: [ { where: going( ground( 2.5 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.12, 0.08 ], [ 0.27, 0.27 ], [ 0.45, 0.5 ], [ 0.7, 0.76 ], [ 1.1, 1 ], [ 2, 1 ], [ 3, 0 ] ] }, what: { wide: 0.17, least: 0.03, drawn: 2.1, coarse: 0.3, deep: 0.1, proud: 0.02, slants: 0.55, mixed: 0.3, motley: 0.1, heaves: 0.5, fresh: [ 0.44, 0.33, 0.22 ], old: [ 0.17, 0.12, 0.075 ], moss: 0.8, dusted: 0.5, shines: 0.02, many: 3000, lump: 0.035, hangs: 0, pours: 40, dusty: 5 } } ],
 	phoenix: [
-		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035 } },
-		{ how: heavy, what: { whole: 2, wide: 0.032, least: 0.01, drawn: 1.8, coarse: 0.6, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, vents: 5, shines: 0.06 } },
-		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035 } },
+		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, sands: 8192, drives: 5400, hazes: 2048, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035 } },
+		{ how: heavy, what: { whole: 2, wide: 0.032, least: 0.01, drawn: 1.8, coarse: 0.6, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, sands: 8192, drives: 1500, hazes: 2048, vents: 5, shines: 0.06 } },
+		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, sands: 8192, drives: 5400, hazes: 2048, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035 } },
 	],
 };
 
-/** The most stones, lumps and earths at a time; grains of sand, of dust that is driven out and of dust that hangs in the air; numbers to a stone or lump as it lies at a second, to an earth and to a rock; kinds of lumps, and the corners of one. */
-const STONES = 6144, LUMPS = 6144, EARTHS = 16, SAND = 24576, DUST = 12288, VEIL = 6144, SET = 36, EARTHEN = 19, ROCK = 16, KINDS = 16, EACH = 108;
+/** The most lumps, grains and earths at a time; numbers to a stone or lump as it lies at a second, to an earth and to a rock; kinds of lumps, and the corners of one. */
+const LUMPS = 24576, GRAINS = 172032, EARTHS = 128, SET = 36, EARTHEN = 25, ROCK = 16, KINDS = 16, EACH = 108;
+/** So many ways a shape was broken are kept with it, and so many are on the graphics card though none is held by them just now. */
+const WAYS = 12, SPARE = 32;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 14;
 const FINDS = [ common, floor, shape, power, earthCode, setCode ], LOOSE = [ common, floor, curled, shape, power, earthCode, speck, looseCode ], AROUND = [ common, volume, levels, mist, probes, aroundCode ];
@@ -143,10 +149,17 @@ function cutOf( shape: Shape, how: Broken & Pick<Hewn, 'struck'>, large: number,
 
 	const key = JSON.stringify( [ how, large, second ] ), own = cuts.get( shape ) ?? new Map<string, Cut>();
 	cuts.set( shape, own );
-	if ( ! own.has( key ) ) own.set( key, how.struck > 0 ? knapped( shape, how, large ) : broken( shape, how, large, second ) );
-	return own.get( key )!;
+	const cut = own.get( key ) ?? ( how.struck > 0 ? knapped( shape, how, large ) : broken( shape, how, large, second ) );
+	// (the one that was asked for longest ago goes)
+	own.delete( key );
+	own.set( key, cut );
+	if ( own.size > WAYS ) own.delete( [ ...own.keys() ][ 0 ] );
+	return cut;
 
 }
+
+/** The sides of what broke together, and the corners of its hulls. */
+interface Hulls { sides: GpuBuffer; corners: GpuBuffer; many: number }
 
 export class Earth implements Drawer {
 
@@ -154,23 +167,23 @@ export class Earth implements Drawer {
 	private time = 0;
 	private stoneCount = 0;
 	private lumpCount = 0;
-	private cornerCount = 0;
+	/** each copy of a shape that is drawn: how it was broken, the first of its stones as they lie, and whose it is */
+	private laid: { cut: Cut; first: number; one: Holding }[] = [];
+	/** where the stones of each cut lie among all that are told */
+	private readonly told = new Map<Cut, number>();
+	private readonly hulls = new Map<Cut, Hulls>();
 	private readonly now: GpuBuffer;
 	private readonly blows: GpuBuffer;
-	private readonly shares: GpuBuffer;
 	private readonly earths: GpuBuffer;
 	private readonly rocks: GpuBuffer;
-	private readonly sets: GpuBuffer;
-	private readonly stones: GpuBuffer;
+	private sets: GpuBuffer;
+	private stones: GpuBuffer;
 	private readonly kinds: GpuBuffer;
 	/** where each earth stands, and how much of its own light is seen there (eartharound.wgsl) */
 	private readonly places: GpuBuffer;
 	private readonly around: GpuBuffer;
 	private readonly lumpCorners: GpuBuffer;
-	private readonly lumpSides: Float32Array;
-	/** of the shapes that are held just now */
-	private sides: GpuBuffer | null = null;
-	private corners: GpuBuffer | null = null;
+	private readonly lumpSides: GpuBuffer;
 	private readonly specks: Specks;
 
 	constructor( private readonly lent: Lent ) {
@@ -178,75 +191,79 @@ export class Earth implements Drawer {
 		const { kit } = lent, own = lumps( KINDS, EACH ), holds = ( label: string, bytes: number ) => kit.buffer( label, bytes, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.now = kit.uniform( 'now, for earth', new Float32Array( 4 ) );
 		this.blows = kit.uniform( 'the wind, for earth', new Float32Array( 4 ) );
-		this.shares = kit.uniform( 'sand and dust', Uint32Array.of( SAND, DUST, VEIL, 0 ) );
 		this.earths = holds( 'earths', EARTHS * EARTHEN * 4 );
-		this.rocks = holds( 'rocks', 256 * ROCK * 4 );
-		this.stones = holds( 'stones', STONES * STONE * 4 );
-		this.sets = holds( 'stones and lumps as they lie', ( STONES + LUMPS ) * SET * 4 );
+		this.rocks = holds( 'rocks', EARTHS * ROCK * 4 );
+		this.stones = holds( 'stones', STONE * 4 );
+		this.sets = holds( 'stones and lumps as they lie', SET * 4 );
 		this.places = holds( 'where earths stand', EARTHS * 16 );
-		this.around = holds( 'how dark it is about earths', 256 * 4 );
+		this.around = holds( 'how dark it is about earths', EARTHS * 4 );
 		this.kinds = kit.filled( 'kinds of lumps', Uint32Array.from( own.first.flatMap( ( first, k ) => [ first, own.many[ k ], 0, 0 ] ) ) );
 		this.lumpCorners = kit.filled( 'corners of lumps', own.corners );
-		this.lumpSides = own.sides;
-		this.specks = new Specks( kit, SAND + DUST + VEIL );
+		this.lumpSides = kit.filled( 'sides of lumps', own.sides );
+		this.specks = new Specks( kit );
 
 	}
 
 	hold( all: readonly Own[] ): void {
 
-		const { lent: { kit }, lumpSides } = this, { queue } = kit.device;
-		const earths = new Float32Array( EARTHS * EARTHEN ), whole = new Uint32Array( earths.buffer ), rocks = new Float32Array( 256 * ROCK ), laid: { cut: Cut; stone: number; side: number; corner: number; whose: number }[] = [];
+		const { lent: { kit } } = this, { queue } = kit.device, earths = new Float32Array( EARTHS * EARTHEN ), whole = new Uint32Array( earths.buffer ), rocks = new Float32Array( EARTHS * ROCK );
 		this.all = all.slice( 0, EARTHS );
-		this.stoneCount = 0;
-		this.lumpCount = 0;
-		this.cornerCount = 0;
-		let side = lumpSides.length / SIDE;
-		this.all.forEach( ( { form, one }, i ) => {
+		const cut = this.all.map( ( { one } ) => {
 
-			const { wide, least, drawn, coarse, over, tapers, scaled, laps, filled, deep, proud, slants, packed, vents, struck, whole: second, covers, up, mixed, motley, nests, loose, often, heaves, apart, turns, many, lump, hangs, about, pours, dusty, fresh, old, bands, beds, moss, damp, dusted, hot, shines } = one.held.what as typeof earth, { size, much, shape } = one, copies = shape.ways?.length ?? 1;
 			// (large ones keep their stones: they have more of them, and wider ones)
-			const m = standsAt( one, 0, second ), large = Math.hypot( m[ 0 ], m[ 4 ], m[ 8 ] ), by = Math.sqrt( size );
-			const cut = cutOf( shape, { wide: wide * by, least: least * by, drawn, coarse, over, tapers, scaled, laps, filled, deep: deep * size, proud: proud * by, slants, packed: packed * by, vents, struck: struck * by, covers, up, mixed, motley, nests }, large, second );
-			const count = Math.min( Math.round( many * Math.min( much, 3 ) ), LUMPS - this.lumpCount );
-			const from = this.stoneCount;
-			for ( let copy = 0; copy < copies && this.stoneCount + cut.count <= STONES; copy ++ ) {
-
-				laid.push( { cut, stone: this.stoneCount, side, corner: this.cornerCount, whose: i + 256 * copy } );
-				side += cut.sides.length / SIDE;
-				this.stoneCount += cut.count;
-				this.cornerCount += cut.corners.length / CORNER;
-
-			}
-			whole.set( [ form, this.lumpCount, count ], i * EARTHEN );
-			earths.set( [ loose, nests, often, turns, apart, hangs, about * by, lump * by, wide * by, pours ], i * EARTHEN + 3 );
-			whole.set( [ from, this.stoneCount - from ], i * EARTHEN + 13 );
-			// (closed: on what is under it, or in itself; but one that moves may open on its way, as a serpent's mouth does, and then its far side is seen)
-			earths.set( [ covers, dusty, heaves * by, packed > 0 || filled > 0 && ( shape.moments ?? 1 ) === 1 ? 1 : 0 ], i * EARTHEN + 15 );
-			rocks.set( [ ...fresh, moss, ...old, bands, ...hot.map( ( c ) => c * shines ), beds, damp, dusted, deep * size ], form * ROCK );
-			this.lumpCount += count;
+			const { wide, least, drawn, coarse, over, tapers, scaled, laps, filled, deep, proud, slants, packed, vents, struck, whole: second, covers, up, mixed, motley, nests } = one.held.what as typeof earth, { size, shape } = one, m = standsAt( one, 0, second ), large = Math.hypot( m[ 0 ], m[ 4 ], m[ 8 ] ), by = Math.sqrt( size );
+			return cutOf( shape, { wide: wide * by, least: least * by, drawn, coarse, over, tapers, scaled, laps, filled, deep: deep * size, proud: proud * by, slants, packed: packed * by, vents, struck: struck * by, covers, up, mixed, motley, nests }, large, second );
 
 		} );
-		// All cuts one behind the other: what each tells of its own stones and sides goes on from those before it.
-		const stones = new Float32Array( this.stoneCount * STONE ), sides = new Float32Array( side * SIDE ), corners = new Float32Array( Math.max( this.cornerCount, 1 ) * CORNER );
-		sides.set( lumpSides );
-		for ( const { cut, stone, side: first, corner, whose } of laid ) {
+		this.tell( [ ...new Set( cut ) ] );
+		const asked = this.all.map( ( { one: { held: { what }, much } } ) => { const { many, pours, dusty, sands, drives, hazes } = what as typeof earth; return [ many * Math.min( much, 3 ), pours > 0 ? sands : 0, dusty > 0 ? drives : 0, dusty > 0 ? hazes : 0 ]; } );
+		const some = shareOf( asked.map( ( [ many ] ) => many ), LUMPS ), fine = shareOf( asked.map( ( [ , a, b, c ] ) => a + b + c ), GRAINS );
+		let stone = 0, lump = 0, grain = 0;
+		this.laid = [];
+		this.all.forEach( ( { form, one }, i ) => {
 
-			stones.set( cut.stones, stone * STONE );
-			sides.set( cut.sides, first * SIDE );
-			corners.set( cut.corners, corner * CORNER );
-			for ( let k = stone * STONE, end = k + cut.stones.length; k < end; k += STONE ) { stones[ k + 13 ] += first; stones[ k + 19 ] = whose; }
-			if ( stone === 0 ) continue;
-			for ( let k = first * SIDE, end = k + cut.sides.length; k < end; k += SIDE ) if ( ( sides[ k + 4 ] === BREAK || sides[ k + 4 ] === LIES ) && sides[ k + 5 ] >= 0 ) sides[ k + 5 ] += stone;
-			for ( let k = corner * CORNER, end = k + cut.corners.length; k < end; k += CORNER ) corners[ k + 3 ] += stone;
+			const { wide, packed, filled, covers, nests, loose, often, heaves, apart, turns, lump: widest, hangs, about, pours, deep, dusty, fresh, old, bands, beds, moss, damp, dusted, hot, shines } = one.held.what as typeof earth, { size, shape } = one, by = Math.sqrt( size ), copies = shape.ways?.length ?? 1, each = cut[ i ].count;
+			const [ sands, drives, hazes ] = asked[ i ].slice( 1 ).map( ( n ) => Math.floor( n * fine ) ), count = Math.floor( asked[ i ][ 0 ] * some );
+			for ( let copy = 0; copy < copies; copy ++ ) this.laid.push( { cut: cut[ i ], first: stone + copy * each, one } );
+			whole.set( [ form, lump, count ], i * EARTHEN );
+			earths.set( [ loose, nests, often, turns, apart, hangs, about * by, widest * by, wide * by, pours ], i * EARTHEN + 3 );
+			whole.set( [ stone, copies * each ], i * EARTHEN + 13 );
+			// (closed: on what is under it, or in itself; but one that moves may open on its way, as a serpent's mouth does, and then its far side is seen)
+			earths.set( [ covers, dusty, heaves * by, packed > 0 || filled > 0 && ( shape.moments ?? 1 ) === 1 ? 1 : 0 ], i * EARTHEN + 15 );
+			whole.set( [ this.told.get( cut[ i ] )!, Math.max( each, 1 ), grain, sands, drives, hazes ], i * EARTHEN + 19 );
+			rocks.set( [ ...fresh, moss, ...old, bands, ...hot.map( ( c ) => c * shines ), beds, damp, dusted, deep * size ], i * ROCK );
+			stone += copies * each;
+			// (of which kind a lump is goes by its number: each earth begins with the first kind)
+			lump += KINDS * Math.ceil( count / KINDS );
+			grain += sands + drives + hazes;
 
-		}
-		this.sides?.destroy();
-		this.corners?.destroy();
-		this.sides = kit.filled( 'sides of stones', sides );
-		this.corners = kit.filled( 'corners of stones', corners );
+		} );
+		this.stoneCount = stone;
+		this.lumpCount = lump;
+		this.sets = kit.roomy( this.sets, ( stone + lump ) * SET * 4 );
+		this.specks.hold( grain );
 		queue.writeBuffer( this.earths, 0, earths );
 		queue.writeBuffer( this.rocks, 0, rocks );
-		if ( this.stoneCount > 0 ) queue.writeBuffer( this.stones, 0, stones );
+
+	}
+
+	/** What broke is told once, however many hold it, and stays told: its stones, and the hulls they are drawn as. */
+	private tell( cuts: readonly Cut[] ): void {
+
+		const { lent: { kit }, told, hulls } = this;
+		if ( cuts.some( ( cut ) => ! told.has( cut ) ) ) {
+
+			const all = new Float32Array( cuts.reduce( ( n, { stones } ) => n + stones.length, 0 ) );
+			told.clear();
+			let first = 0;
+			for ( const cut of cuts ) { told.set( cut, first ); all.set( cut.stones, first * STONE ); first += cut.count; }
+			this.stones = kit.roomy( this.stones, all.byteLength );
+			kit.device.queue.writeBuffer( this.stones, 0, all );
+
+		}
+		for ( const cut of cuts ) if ( ! hulls.has( cut ) && cut.corners.length > 0 ) hulls.set( cut, { sides: kit.filled( 'sides of stones', cut.sides ), corners: kit.filled( 'corners of stones', cut.corners ), many: cut.corners.length / CORNER } );
+		const spare = [ ...hulls.keys() ].filter( ( cut ) => ! cuts.includes( cut ) );
+		for ( const cut of spare.slice( 0, Math.max( spare.length - SPARE, 0 ) ) ) { hulls.get( cut )!.sides.destroy(); hulls.get( cut )!.corners.destroy(); hulls.delete( cut ); }
 
 	}
 
@@ -262,13 +279,13 @@ export class Earth implements Drawer {
 		if ( ! this.there ) return;
 		queue.writeBuffer( this.now, 0, Float32Array.of( time, this.all.length, this.stoneCount, long ) );
 		queue.writeBuffer( this.blows, 0, Float32Array.of( ...drift, 0 ) );
-		queue.writeBuffer( this.places, 0, Float32Array.from( this.all.flatMap( ( { form, one } ) => { const m = standsAt( one, 0, time - one.begins ); return [ m[ 3 ], m[ 7 ], m[ 11 ], form ]; } ) ) );
+		queue.writeBuffer( this.places, 0, Float32Array.from( this.all.flatMap( ( { one } ) => { const m = standsAt( one, 0, time - one.begins ); return [ m[ 3 ], m[ 7 ], m[ 11 ], 0 ]; } ) ) );
 		kit.computing( 'earth', ( pass ) => {
 
 			kit.compute( 'how dark it is about earths', AROUND ).run( pass, { ...light.mist, places: this.places, around: this.around }, this.all.length );
 			kit.compute( 'stones', FINDS ).run( pass, bindings, Math.ceil( this.stoneCount / 64 ) );
 			if ( this.lumpCount > 0 ) kit.compute( 'lumps', FINDS, 'lumps' ).run( pass, { ...bindings, kinds: this.kinds }, Math.ceil( this.lumpCount / 64 ) );
-			kit.compute( 'sand', LOOSE ).run( pass, { ...bindings, specks: specks.all, blows: this.blows, shares: this.shares }, Math.ceil( specks.count / 64 ) );
+			kit.compute( 'sand', LOOSE ).run( pass, { ...bindings, specks: specks.all, blows: this.blows }, Math.ceil( specks.count / 64 ) );
 
 		} );
 
@@ -277,13 +294,18 @@ export class Earth implements Drawer {
 	/** Draws the stones, and then the lumps, with one step for both. */
 	private draws( pass: RenderPass, label: string, writes: Writes, state: object, bindings: Bindings ): void {
 
-		const { lent: { kit, uneven } } = this, own = { ...this.bound, ...uneven, ...bindings, sides: this.sides!, around: this.around };
-		for ( const [ corners, constants, count, copies ] of [ [ this.corners!, { EACH: 0, KINDS: 1 }, this.cornerCount, 1 ], [ this.lumpCorners, { EACH, KINDS }, EACH, this.lumpCount ] ] as const ) if ( count * copies > 0 ) {
+		const { lent: { kit, uneven }, time, hulls, lumpSides, lumpCorners, lumpCount } = this, own = { ...this.bound, ...uneven, ...bindings, around: this.around }, code = drawnWith( writes );
+		const stones = kit.render( label, code, { ...state, constants: { EACH: 0, KINDS: 1 } } ), there = this.laid.filter( ( { cut, one } ) => time >= one.from && time <= one.over && hulls.has( cut ) );
+		for ( const cut of new Set( there.map( ( { cut } ) => cut ) ) ) {
 
-			kit.render( label, drawnWith( writes ), { ...state, constants } ).set( pass, { ...own, corners } );
-			pass.draw( count, copies );
+			const { sides, corners, many } = hulls.get( cut )!;
+			stones.set( pass, { ...own, sides, corners } );
+			for ( const { cut: its, first } of there ) if ( its === cut ) pass.draw( many, 1, 0, first );
 
 		}
+		if ( lumpCount === 0 ) return;
+		kit.render( label, code, { ...state, constants: { EACH, KINDS } } ).set( pass, { ...own, sides: lumpSides, corners: lumpCorners } );
+		pass.draw( EACH, lumpCount );
 
 	}
 
@@ -316,6 +338,6 @@ export class Earth implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.blows, this.shares, this.earths, this.rocks, this.stones, this.sets, this.kinds, this.places, this.around, this.lumpCorners, this.sides, this.corners, this.specks ] ) one?.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.blows, this.earths, this.rocks, this.stones, this.sets, this.kinds, this.places, this.around, this.lumpCorners, this.lumpSides, this.specks, ...[ ...this.hulls.values() ].flatMap( ( { sides, corners } ) => [ sides, corners ] ) ] ) one.destroy(); }
 
 }

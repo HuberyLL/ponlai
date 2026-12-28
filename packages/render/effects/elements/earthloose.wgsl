@@ -6,7 +6,10 @@
 @group( 0 ) @binding( 5 ) var<storage, read_write> specks: array<Speck>;
 @group( 0 ) @binding( 6 ) var<storage, read> rocks: array<Rock>;
 @group( 0 ) @binding( 7 ) var<uniform> blows: vec4f;            // the way the wind goes, metres a second
-@group( 0 ) @binding( 8 ) var<uniform> shares: vec4u;           // x: how many of the specks are sand; y: how many dust that a blow drives out; the rest hangs about the shape
+
+/** Each kind of grain counts on from here, so that no two of an earth have the same chances. */
+const DRIVEN = 24576u;
+const HANGING = 36864u;
 
 /** How long a grain is followed, seconds. */
 const LONG = 0.95;
@@ -21,9 +24,9 @@ fn sunk( from_: vec3f, goes: vec3f, ends: f32, long: f32 ) -> vec3f {
 
 }
 
-fn sandAt( id: u32 ) -> Speck {
+fn sandAt( i: u32, id: u32 ) -> Speck {
 
-	let e = earths[ id % u32( now.y ) ];
+	let e = earths[ i ];
 	let p = powers[ e.form ];
 	let f = formOf( e.form );
 	let lot = chances( vec3u( id, 61, p.seed ), 0 );
@@ -46,12 +49,12 @@ fn sandAt( id: u32 ) -> Speck {
 
 		// What pours off all stones as they come up, and as they fall.
 		let which = stoneOf( e, a.x );
-		let s = stones[ which ];
-		let comes = comingOf( which, s, e, p, f, u32( s.owner ) >> 8 );
+		let s = toldOf( e, which );
+		let comes = comingOf( which, s, e, p, f, copyOf( e, which ) );
 		let left = dueAt( f, true, s.goes ).x;
 		let sheds = ( since > comes.leaves && since < comes.shuts + 0.1 ) || ( since > left - 0.05 && since < left + 0.5 );
 		if ( ! sheds ) { return NONE; }
-		let there = stoneAt( which, one.born );
+		let there = stoneAt( i, which, one.born );
 		if ( there.size <= 0 ) { return NONE; }
 		from_ = vec3f( there.x.w, there.y.w, there.z.w ) + stray * s.wide;
 		goes = anyWay( c ) * 0.2;
@@ -66,7 +69,8 @@ fn sandAt( id: u32 ) -> Speck {
 		let two = chances( vec3u( joint, 64 + u32( term ), p.seed ), 0 );
 		let first = stoneOf( e, two.x );
 		let second = stoneOf( e, two.y );
-		let s = stones[ select( first, second, stones[ second ].off.y < stones[ first ].off.y ) ];
+		let which = select( first, second, toldOf( e, second ).off.y < toldOf( e, first ).off.y );
+		let s = toldOf( e, which );
 		// it runs while its joint stands open and a little longer, and now and then of itself
 		let open = openAt( e, u32( s.nest ), p.seed, 0.12 * s.aside, since );
 		let runs = max( smoothstep( 0.05, 0.4, open.much * s.feels ), max( exp( - open.ago / 0.4 ), 0.8 * step( 0.6, two.z ) * smoothstep( 0.0, 0.1, fract( term ) ) * smoothstep( 0.5, 0.35, fract( term ) ) ) );
@@ -76,7 +80,7 @@ fn sandAt( id: u32 ) -> Speck {
 		let clot = since * 7 + 9 * own.x;
 		let clots = mix( chances( vec3u( u32( clot ), joint * 8 + thread, 66 ), 0 ).x, chances( vec3u( u32( clot ) + 1, joint * 8 + thread, 66 ), 0 ).x, smoothstep( 0.0, 1.0, fract( clot ) ) );
 		if ( a.y > runs * smoothstep( 0.42, 0.75, clots ) ) { return NONE; }
-		let copy = u32( s.owner ) >> 8;
+		let copy = copyOf( e, which );
 		let home = homeOf( f, e, s, copy, one.born );
 		let before = homeOf( f, e, s, copy, one.born - 0.02 );
 		let moves = ( home.at - before.at ) / 0.02;
@@ -98,19 +102,19 @@ fn sandAt( id: u32 ) -> Speck {
 	// (what held together as it left is a mist farther down)
 	var there = smoothstep( LONG, 0.3 * LONG, one.age ) * mix( 1.0, 0.25, smoothstep( 0.05, 0.35, one.age ) );
 	if ( at.y < floorAt( at ) + 0.001 ) { there = 0; }
-	let r = rocks[ e.form ];
+	let r = rocks[ i ];
 	let tint = mix( r.fresh, r.old, 0.7 * c.x * c.x ) * mix( 0.65, 1.35, fract( c.z * 91 ) );
 	return Speck( at, size, to, cover * there, vec3f( 0 ), 0.3, 0.35, 0.85, id, pack4x8unorm( vec4f( min( tint, vec3f( 1 ) ), 1 ) ) );
 
 }
 
 /** What it is ground to is paler than it is, and greyer. */
-fn dustOf( form: u32 ) -> u32 { let fresh = rocks[ form ].fresh; return pack4x8unorm( vec4f( mix( fresh, vec3f( dot( fresh, vec3f( 0.33 ) ) ), 0.45 ) * 1.2, 1 ) ); }
+fn dustOf( i: u32 ) -> u32 { let fresh = rocks[ i ].fresh; return pack4x8unorm( vec4f( mix( fresh, vec3f( dot( fresh, vec3f( 0.33 ) ) ), 0.45 ) * 1.2, 1 ) ); }
 
 /** The fine dust that comes off all of it as long as it is there, hangs in the air and stays behind where it goes: what light falls through it shows. */
-fn veilAt( id: u32 ) -> Speck {
+fn veilAt( i: u32, id: u32 ) -> Speck {
 
-	let e = earths[ id % u32( now.y ) ];
+	let e = earths[ i ];
 	let p = powers[ e.form ];
 	let f = formOf( e.form );
 	let long = 2.2;
@@ -123,8 +127,9 @@ fn veilAt( id: u32 ) -> Speck {
 	// (the more the nearer to where the shape crumbles)
 	let first = stoneOf( e, a.x );
 	let second = stoneOf( e, a.y );
-	let s = stones[ select( first, second, stones[ second ].ends > stones[ first ].ends ) ];
-	let copy = u32( s.owner ) >> 8;
+	let which = select( first, second, toldOf( e, second ).ends > toldOf( e, first ).ends );
+	let s = toldOf( e, which );
+	let copy = copyOf( e, which );
 	let home = homeOf( f, e, s, copy, one.born );
 	let moves = ( home.at - homeOf( f, e, s, copy, one.born - 0.02 ).at ) / 0.02;
 	let slows = 0.35;
@@ -133,27 +138,28 @@ fn veilAt( id: u32 ) -> Speck {
 	at += curled( at * 3.1 + vec3f( 0, - 0.12 * one.age, 0 ) ) * ( 0.09 * one.age ) + curled( at * 11 ) * ( 0.02 * one.age );
 	let wide = 0.006 + ( 0.008 + 0.03 * b.z ) * sqrt( one.age / long );
 	let there = smoothstep( 0.0, 0.15, one.age ) * ( 1 - one.age / long );
-	return Speck( at, wide, at, 0.035 * e.dusty * there, vec3f( 0 ), 1, 0.6, 0.9, id, dustOf( e.form ) );
+	return Speck( at, wide, at, 0.035 * e.dusty * there, vec3f( 0 ), 1, 0.6, 0.9, id, dustOf( i ) );
 
 }
 
-fn dustAt( id: u32 ) -> Speck {
+fn dustAt( i: u32, id: u32 ) -> Speck {
 
-	let lot = chances( vec3u( id, 71, 5 ), 0 );
-	let which = min( u32( lot.x * now.z ), u32( now.z ) - 1 );
-	let s = sets[ which ];
+	let e = earths[ i ];
+	let seed = powers[ e.form ].seed;
+	let lot = chances( vec3u( id, 71, seed ), 0 );
+	let which = stoneOf( e, lot.x );
+	let s = sets[ e.from_ + which ];
 	let LASTS = 1.5;
 	if ( s.size <= 0 ) { return NONE; }
-	let stone = stones[ which ];
+	let stone = toldOf( e, which );
 	var age = s.shut;
 	var place = vec3f( s.x.w, s.y.w, s.z.w );
 	// it comes out of the joint round a stone, thrown up and to the side; or from over the ground, out from under one that has fallen, or up behind one that has just broken out
 	var ground = dot( s.moved, s.moved ) > 25;
 	if ( age > LASTS && ! ground ) {
 
-		let e = earths[ u32( stone.owner ) & 255 ];
 		let f = formOf( e.form );
-		let comes = comingOf( which, stone, e, powers[ e.form ], f, u32( stone.owner ) >> 8 );
+		let comes = comingOf( which, stone, e, powers[ e.form ], f, copyOf( e, which ) );
 		age = now.x - f.begins - comes.leaves;
 		place = comes.from_ + vec3f( 0, 1.5 * s.wide, 0 );
 		ground = true;
@@ -161,10 +167,9 @@ fn dustAt( id: u32 ) -> Speck {
 	}
 	if ( age > LASTS ) { return NONE; }
 	// (as much for a few stones as there would be were they among many)
-	let dusty = earths[ u32( stone.owner ) & 255 ].dusty;
-	let few = min( 1, now.z / 120 ) * select( max( dusty, 1 ), 0.0, dusty == 0 );
-	let a = chances( vec3u( id, 72, 5 ), 0 );
-	let b = chances( vec3u( id, 73, 5 ), 0 );
+	let few = min( 1, f32( e.of_ ) / 120 ) * max( e.dusty, 1 );
+	let a = chances( vec3u( id, 72, seed ), 0 );
+	let b = chances( vec3u( id, 73, seed ), 0 );
 	let axes = transpose( mat3x3f( s.x.xyz, s.y.xyz, s.z.xyz ) );
 	let ring = 2 * PI * a.x;
 	let along = select( axes * stone.along, vec3f( 1, 0, 0 ), ground );
@@ -178,13 +183,20 @@ fn dustAt( id: u32 ) -> Speck {
 	at += curled( at * 5 + vec3f( 0, - 0.3 * age, 0 ) ) * ( 0.05 * sqrt( age ) ) + curled( at * 15 ) * ( 0.012 * sqrt( age ) );
 	let wide = 0.0015 + 0.013 * b.z * sqrt( age );
 	let there = smoothstep( 0.0, 0.05, age ) * pow( 1 - age / LASTS, 2 );
-	return Speck( at, wide, at, 0.12 * few * there * 0.006 / ( wide + 0.003 ), vec3f( 0 ), 1, 0.5, 0.85, id, dustOf( s.owner ) );
+	return Speck( at, wide, at, 0.12 * few * there * 0.006 / ( wide + 0.003 ), vec3f( 0 ), 1, 0.5, 0.85, id, dustOf( i ) );
 
 }
 
 @compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	if ( id.x >= arrayLength( &specks ) ) { return; }
-	if ( id.x < shares.x ) { specks[ id.x ] = sandAt( id.x ); } else if ( id.x < shares.x + shares.y ) { specks[ id.x ] = dustAt( id.x ); } else { specks[ id.x ] = veilAt( id.x ); }
+	for ( var i = 0u; i < u32( now.y ); i ++ ) {
+
+		let e = earths[ i ];
+		let k = id.x - e.grains;
+		if ( id.x < e.grains || k >= e.sands + e.drives + e.hazes ) { continue; }
+		if ( k < e.sands ) { specks[ id.x ] = sandAt( i, k ); } else if ( k < e.sands + e.drives ) { specks[ id.x ] = dustAt( i, DRIVEN + k - e.sands ); } else { specks[ id.x ] = veilAt( i, HANGING + k - e.sands - e.drives ); }
+		return;
+
+	}
 
 }

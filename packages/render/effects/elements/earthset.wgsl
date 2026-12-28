@@ -5,7 +5,8 @@
 
 @compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	if ( id.x < u32( now.z ) ) { sets[ id.x ] = stoneAt( id.x, now.x ); }
+	if ( id.x >= u32( now.z ) ) { return; }
+	for ( var i = 0u; i < u32( now.y ); i ++ ) { let k = id.x - earths[ i ].from_; if ( id.x >= earths[ i ].from_ && k < earths[ i ].of_ ) { sets[ id.x ] = stoneAt( i, k, now.x ); return; } }
 
 }
 
@@ -43,8 +44,9 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			let b = chances( who, 1 );
 			let first = stoneOf( e, a.x );
 			let second = stoneOf( e, a.y );
-			let s = stones[ select( first, second, stones[ second ].ends > stones[ first ].ends ) ];
-			let home = homeOf( f, e, s, u32( s.owner ) >> 8, now.x );
+			let one_ = select( first, second, toldOf( e, second ).ends > toldOf( e, first ).ends );
+			let s = toldOf( e, one_ );
+			let home = homeOf( f, e, s, copyOf( e, one_ ), now.x );
 			let part = one.age / long;
 			let out_ = smoothstep( 0.0, 0.3, part ) * smoothstep( 1.0, 0.75, part );
 			let far = - log( 1 - 0.96 * b.x ) * e.about * mix( 0.5, 1.0, sqrt( e.lump / wide ) * 0.4 ) * ( 1 + 2 * s.ends );
@@ -63,8 +65,8 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			var born = 0.0;
 			if ( n % 2 == 0 || e.heaves > 0 ) {
 
-				let s = stones[ from_ ];
-				let comes = comingOf( from_, s, e, p, f, u32( s.owner ) >> 8 );
+				let s = toldOf( e, from_ );
+				let comes = comingOf( from_, s, e, p, f, copyOf( e, from_ ) );
 				// (or it is thrown up with what breaks out of the ground)
 				born = select( comes.shuts, comes.leaves, e.heaves > 0 );
 				if ( since > born + long && e.heaves == 0 ) { born = dueAt( f, true, s.goes ).x; }
@@ -79,7 +81,7 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 				loop {
 
 					from_ = stoneOf( e, chances( who, tries ).x );
-					if ( u32( stones[ from_ ].nest ) == turn.nest && stones[ from_ ].feels > 0.3 ) { break; }
+					if ( u32( toldOf( e, from_ ).nest ) == turn.nest && toldOf( e, from_ ).feels > 0.3 ) { break; }
 					tries ++;
 					if ( tries > 6 ) { break; }
 
@@ -89,10 +91,10 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			}
 			let age = since - born;
 			if ( age < 0 || age > long || born < 0 ) { break; }
-			let s = stones[ from_ ];
+			let s = toldOf( e, from_ );
 			let a = chances( vec3u( n, 55, p.seed ), 0 );
 			let b = chances( vec3u( n, 56, p.seed ), 0 );
-			let copy = u32( s.owner ) >> 8;
+			let copy = copyOf( e, from_ );
 			var home = homeOf( f, e, s, copy, f.begins + born );
 			let before = homeOf( f, e, s, copy, f.begins + born - 0.02 );
 			var goes = ( home.at - before.at ) / 0.02;
@@ -111,7 +113,7 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			axes = spun( anyWay( b ), 6 * a.x + ( 3 + 9 * a.z ) * fell.flew );
 
 		}
-		out = Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), 7 * which + vec3f( 0, 0, f32( n % 64 ) ), wide, vec3f( 0 ), 1e3, kind.x, kind.y, wide, e.form, anyWay( which.yzx ), 0.98 * which.y, vec3f( 0 ), 0, 0, 0, 0, 0 );
+		out = Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), 7 * which + vec3f( 0, 0, f32( n % 64 ) ), wide, vec3f( 0 ), 1e3, kind.x, kind.y, wide, i, anyWay( which.yzx ), 0.98 * which.y, vec3f( 0 ), 0, 0, 0, 0, 0 );
 		break;
 
 	}

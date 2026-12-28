@@ -4,22 +4,22 @@
 @group( 0 ) @binding( 4 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 5 ) var<storage, read> sets: array<Set>;
 @group( 0 ) @binding( 6 ) var<storage, read> sides: array<Side>;
-@group( 0 ) @binding( 7 ) var<storage, read> corners: array<vec4f>;
+@group( 0 ) @binding( 7 ) var<storage, read> corners: array<vec4f>;      // w: which stone, of those that broke with it; less than 0: none
 @group( 0 ) @binding( 8 ) var<storage, read> rocks: array<Rock>;
 @group( 0 ) @binding( 9 ) var<storage, read> around: array<f32>;      // how much of an earth's own light is seen where it stands (eartharound.wgsl)
 /** Corners to a lump, 0 for the stones; the first of the lumps' corners; and how many kinds of lumps there are. */
 override EACH: u32 = 0;
 override KINDS: u32 = 1;
 
-struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) in_: vec3f, @location( 1 ) @interpolate( flat ) which: u32 }
+struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) in_: vec3f, @location( 1 ) @interpolate( flat ) which: u32, @location( 2 ) @interpolate( flat ) base: u32 }
 
-/** The place in a stone of a corner, metres, and which stone it is. */
+/** The place in a stone of a corner, metres, and which stone it is. Those that broke together are drawn as one, and that one's number is the first of them. */
 struct Of { in_: vec3f, which: u32, there: bool }
 fn cornerOf( v: u32, n: u32 ) -> Of {
 
 	var c: vec4f;
 	var which: u32;
-	if ( EACH > 0 ) { c = corners[ ( n % KINDS ) * EACH + v ]; which = u32( now.z ) + n; } else { c = corners[ v ]; which = u32( c.w ); }
+	if ( EACH > 0 ) { c = corners[ ( n % KINDS ) * EACH + v ]; which = u32( now.z ) + n; } else { c = corners[ v ]; which = n + u32( c.w ); }
 	return Of( c.xyz, which, c.w >= 0 );
 
 }
@@ -30,13 +30,13 @@ fn placed( s: Set, p: vec3f ) -> vec3f { let q = vec4f( p, 1 ); return vec3f( do
 
 	let c = cornerOf( v, n );
 	let s = sets[ c.which ];
-	if ( ! c.there || s.size <= 0 ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0 ); }
+	if ( ! c.there || s.size <= 0 ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0, 0 ); }
 	// (the far side of something closed is behind its near side: each hull there would be walked through for nothing)
 	let away = dot( vec3f( dot( s.x.xyz, s.off ), dot( s.y.xyz, s.off ), dot( s.z.xyz, s.off ) ), normalize( eye.at.xyz - vec3f( s.x.w, s.y.w, s.z.w ) ) );
-	if ( s.hides * away < - 0.6 ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0 ); }
+	if ( s.hides * away < - 0.6 ) { return Corner( vec4f( 0, 0, 2, 1 ), vec3f( 0 ), 0, 0 ); }
 	let in_ = c.in_ * s.size;
 	let clip = eye.toClip * vec4f( placed( s, in_ ), 1 );
-	return Corner( clip + vec4f( eye.jitter.xy * clip.w, 0, 0 ), in_, c.which );
+	return Corner( clip + vec4f( eye.jitter.xy * clip.w, 0, 0 ), in_, c.which, n );
 
 }
 
@@ -50,6 +50,9 @@ fn placed( s: Set, p: vec3f ) -> vec3f { let q = vec4f( p, 1 ); return vec3f( do
 	return castAt( placed( s, ( c.in_ - s.off * ( flat_ * dot( c.in_, s.off ) ) ) * ( s.size * 0.93 ) ) );
 
 }
+
+/** The first of the stones that broke with the one that is seen: its sides know the others by their numbers from there on. */
+var<private> base: u32;
 
 /** Of a stone's sides those that a ray can meet, or that round off what it meets: a few of many. */
 const FEW = 24;
@@ -129,7 +132,7 @@ fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 	if ( side.kind == BREAK && side.other >= 0 ) {
 
 		// (a slot: the farther in, the less of the sky is seen out of it, and the more the wider it stands there. Where the other stone does not reach, or stands no higher, there is none)
-		let next = sets[ u32( side.other ) ];
+		let next = sets[ base + u32( side.other ) ];
 		if ( next.size > 0 ) {
 
 			let to = s.at + s.moved + p - next.at - next.moved;
@@ -175,7 +178,7 @@ fn betweenAt( p: vec3f, s: Set, pixel: f32 ) -> f32 {
 	var deep = 0.0;
 	for ( var k = s.first + s.many; k < s.first + s.many + s.bears; k ++ ) {
 
-		let next = sets[ u32( sides[ k ].other ) ];
+		let next = sets[ base + u32( sides[ k ].other ) ];
 		if ( next.size <= 0 ) { continue; }
 		let to = s.at + s.moved + p - next.at - next.moved;
 		var gap = 0.0;
@@ -211,6 +214,7 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 
 @fragment fn fs( i: Corner ) -> Carved {
 
+	base = i.base;
 	let s = sets[ i.which ];
 	let e = rocks[ s.owner ];
 	let flint = e.beds == 0;
