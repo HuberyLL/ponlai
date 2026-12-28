@@ -65,8 +65,8 @@ const DRY = 30;
 /** the lamps of a world without guests: always the same list, for another one is looked through ( render/light/Lamps.ts ) */
 const NO_LAMPS: readonly Lamp[] = [];
 
-/** Where the eye is and what it sees by. Angles in radians, `angle` in degrees; `hour` is the one that the sky begins with, 0 to 24, `time` the second it is; `mist`: how much the mist that lies low scatters, a metre; `still`: the clouds stand, and the hour. */
-export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean }
+/** Where the eye is and what it sees by. Angles in radians, `angle` in degrees; `hour` is the one that the sky begins with, 0 to 24, `time` the second it is; `mist`: how much the mist that lies low scatters, a metre; `still`: the clouds stand, and the hour; `lean`: how far the eye is laid over to its left. */
+export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number }
 
 /** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and level it is. */
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
@@ -213,7 +213,7 @@ export class OpenWorld {
 	ready( look: Sight, wide: number, high: number, scale = 1 ): boolean {
 
 		const width = Math.round( wide * scale ), height = Math.round( high * scale );
-		return this.sky.ready( look, viewFrom( look.eye, look.turn, look.lift, look.angle, width, height ), this.cooked.sea ?? 0, [ width, height ] );
+		return this.sky.ready( look, viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), this.cooked.sea ?? 0, [ width, height ] );
 
 	}
 
@@ -229,8 +229,8 @@ export class OpenWorld {
 	/** One picture of this size, drawn at `scale` of it and gathered to the whole from one to the next. It is left in what `shown` gives. */
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
-		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
-		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { ...still, angle: look.angle }, look.time, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift );
+		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
+		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { ...still, angle: look.angle }, look.time, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
 		// ( the clock begins before all that the card does for a picture )
 		kit.submit( 'begins', ( encoder ) => { encoder.beginComputePass( { label: 'begins', ...this.told.first } ).end(); } );
 		sky.adapt( this.crownsAt( look.eye ), gone );

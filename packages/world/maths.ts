@@ -82,10 +82,10 @@ export function shows( planes: ArrayLike<number>, x0: number, y0: number, z0: nu
 /** What is seen from a place: the ways of the picture, the matrices, and how many pixels a metre is at a metre's distance. */
 export interface View { eye: Vec; toward: Vec; right: Vec; up: Vec; half: number; wide: number; near: number; focal: number; clip: Matrix; back: Matrix }
 
-/** `turn` and `lift` are in radians, `angle` is the picture's height as an angle in degrees; `shift` moves the picture by parts of its width and height. The nearer has the larger depth, and there is no farthest. */
-export function viewFrom( eye: Vec, turn: number, lift: number, angle: number, width: number, height: number, shift: readonly [ number, number ] = [ 0, 0 ], near = 0.08 ): View {
+/** `turn` and `lift` are in radians, `angle` is the picture's height as an angle in degrees; `shift` moves the picture by parts of its width and height. The nearer has the larger depth, and there is no farthest. `lean`: how far the eye is laid over to its left, in radians. */
+export function viewFrom( eye: Vec, turn: number, lift: number, angle: number, width: number, height: number, shift: readonly [ number, number ] = [ 0, 0 ], near = 0.08, lean = 0 ): View {
 
-	const toward: Vec = [ Math.sin( turn ) * Math.cos( lift ), Math.sin( lift ), - Math.cos( turn ) * Math.cos( lift ) ], right: Vec = [ Math.cos( turn ), 0, Math.sin( turn ) ], up = cross( right, toward );
+	const toward: Vec = [ Math.sin( turn ) * Math.cos( lift ), Math.sin( lift ), - Math.cos( turn ) * Math.cos( lift ) ], level: Vec = [ Math.cos( turn ), 0, Math.sin( turn ) ], over = cross( level, toward ), right = lean ? add( level.map( ( v ) => v * Math.cos( lean ) ) as Vec, over, Math.sin( lean ) ) : level, up = lean ? cross( right, toward ) : over;
 	const half = Math.tan( angle * Math.PI / 360 ), wide = half * width / height, [ jx, jy ] = shift.map( ( v ) => v * 2 );
 	const row = ( v: Vec, size: number, j: number ): number[] => [ 0, 1, 2 ].map( ( k ) => v[ k ] / size + toward[ k ] * j ).concat( - dot( v, eye ) / size - dot( toward, eye ) * j );
 	const clip = fromRows( [ row( right, wide, jx ), row( up, half, jy ), [ 0, 0, 0, near ], [ ...toward, - dot( toward, eye ) ] ] );
