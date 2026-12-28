@@ -8,7 +8,7 @@ struct Piece {
 	middle: vec3f, far: f32,      // a ball that holds all of it, with what it may run together with
 	broadA: f32, broadB: f32, beadsA: f32, beadsB: f32,
 	onA: f32, onB: f32,           // how far along it is, as the water counts
-	long: f32, parted: u32,       // how long it is; how far it has parted at both ends, half of how steep its small waves are, and whether it is part of a sheet
+	long: f32, parted: u32,       // how long it is; how far it has parted at both ends, half of how steep its small waves are, and whether it is a `mass`
 	acrossA: u32, acrossB: u32,   // the way in which it lies flat at both (`foldedAs`)
 	skin: u32, strand: u32,       // how much of its skin is foam, how much of a pixel it fills, how much air is in it, and what it is where it is flat (`rimOf`); which strand it is of
 }
@@ -59,6 +59,16 @@ fn nearestOn( q: ptr<workgroup, Piece>, p: vec3f ) -> f32 {
 fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 
 	let from_ = p - ( *q ).a;
+	let ends = unpack4x8unorm( ( *q ).parted );
+	if ( ends.w > 0.5 ) {
+
+		let far = max( length( from_ ), 1e-6 );
+		let one = facesAs( ( *q ).acrossA );
+		let two = facesAs( ( *q ).acrossB );
+		let stands = bulged( from_ / far, one, normalize( two - one * dot( one, two ) ) );
+		return Near( ( far - ( *q ).wideB - ( *q ).broadA * stands.x + ( *q ).broadB * stands.y ) * 0.93, ( *q ).wideB );
+
+	}
 	let b = ( *q ).b;
 	let c = ( *q ).c;
 	let t = nearestOn( q, p );
@@ -67,7 +77,6 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 	let wide = max( mix( ( *q ).wideA, ( *q ).wideC, t ) + 2 * t * ( 1 - t ) * ( ( *q ).wideB - 0.5 * ( ( *q ).wideA + ( *q ).wideC ) ), 0 );
 	let broad = mix( ( *q ).broadA, ( *q ).broadB, t );
 	let z = dot( off, goes );
-	let ends = unpack4x8unorm( ( *q ).parted );
 	let parted = mix( ends.x, ends.y, t );
 	if ( parted > 0 ) {
 
@@ -79,7 +88,7 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 		let along = ( bead - round( bead ) + 0.3 * ( lot - 0.5 ) * parted ) * apart + z;
 		let round_ = length( off - goes * z );
 		let ball = wide * mix( 1.0, 1.2 + 1.0 * fract( 7.7 * lot ), parted );
-		let longer = mix( max( 0.6 * apart, ball ), ball, smoothstep( 0.0, 0.8, parted ) );
+		let longer = mix( clamp( 0.6 * apart, ball, 1.5 * ball ), ball, smoothstep( 0.0, 0.8, parted ) );
 		let shrunk = vec2f( round_, along * ball / longer );
 		let drop = Near( ( length( shrunk ) - ball ) * mix( 0.7, 1.0, parted ), ball );
 		let thread = wide * ( 1 - 1.15 * smoothstep( 0.0, 0.9, parted ) );

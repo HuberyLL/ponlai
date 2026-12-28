@@ -12,7 +12,7 @@ struct Knot {
 	airy: f32,        // how much air is in it, as fine bubbles
 	on: f32,          // how far along it this is, metres, as the water itself counts, which moves
 	ripples: f32,     // how steep the small waves on it are, over what they are on running water
-	sheet: f32,       // 1: it is one of many side by side that make a sheet, across the way that the water goes; `beads` is then how far on that way this is, as the water counts, metres
+	mass: f32,        // 1: a mass that is all but round (`bulged`): `across` of the first two and of the last of its three knots are two ways that turn with it, `broad` how far its bulges stand out, and of the last that, taken off twice how deep its hollow is
 	rim: f32,         // where it is flat: 1: thin between two rims, as a veil in the air is, 0: domed; 2: it is no body but a film on what is there, `wide` thick in its middle and gone `broad` off that
 }
 /** Knots to a strand and to a drop. The curve goes smoothly past them, from the middle between two to the next middle (a quadratic spline). */
@@ -44,3 +44,12 @@ fn reachOf( a: Knot, b: Knot, c: Knot, wide: f32 ) -> f32 {
 
 /** Beads lie apart by so many times half how thick a thread is before it parts (Rayleigh, On the Instability of Jets, 1878). */
 const APART = 9.0;
+
+/** Where the skin of a mass of water bulges out and where it is hollow, 1 at most, as it is seen from its middle; `one` and `two`: two ways square to one another that turn with it. */
+fn bulged( toward: vec3f, one: vec3f, two: vec3f ) -> vec2f {
+
+	const WHERE = mat4x3f( normalize( vec3f( 1, 0, 0.15 ) ), normalize( vec3f( - 0.62, 0.7, - 0.2 ) ), normalize( vec3f( - 0.35, - 0.8, 0.5 ) ), normalize( vec3f( 0.45, - 0.75, - 0.3 ) ) );
+	let near = exp( 4.5 * ( vec3f( dot( toward, one ), dot( toward, two ), dot( toward, cross( one, two ) ) ) * WHERE - 1 ) );
+	return vec2f( near.x + 0.83 * near.y + 0.62 * near.z, near.w );
+
+}

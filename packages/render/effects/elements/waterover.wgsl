@@ -1,4 +1,4 @@
-// needs: what Light.ts `looking` has, behind.wgsl, seenpast.wgsl, watermet.wgsl
+// needs: what Light.ts `looking` has, curled.wgsl, behind.wgsl, seenpast.wgsl, watermet.wgsl
 // Water over the frame: what is seen through it, bent as it goes in and again as it comes out, a little of its red lost on
 // the way; what its skin mirrors, which near its edge is what stands right behind it; the sun or the moon in it, both
 // mirrored and seen through it; and what the air in it and the foam on it scatter, and a little light of its own if it has any.
@@ -6,15 +6,27 @@
 @group( 0 ) @binding( 1 ) var<storage, read> met: array<Met>;
 @group( 0 ) @binding( 2 ) var scene: texture_depth_2d;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
-@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 2>;          // what a metre of it takes of the light; w: any number, another for each frame; and the light that it gives where it is thick; w: how much colour it has
+@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 3>;          // what a metre of it takes of the light; w: any number, another for each frame; the light that it gives where it is thick; w: how much colour it has; and the second
 // LAYER: 0: the first water that a ray meets, 1: what lies behind that
 
 /** How much slower light is in water. */
 const SLOWS = 1.333;
 /** What lies under water is darker, for some of the light that it turns back never leaves the water (Lekner and Dorf, Why Some Things Are Darker When Wet, 1988). */
 const WETS = 0.72;
+/** But not what stands in it with light all round. */
+const STANDS = 1.0;
 /** What of the light that comes to it thick water sends back out of itself: it is why the inside of a wave is green. */
 const SENDS = vec3f( 0.009, 0.033, 0.035 );
+
+/** How the light lies in thick water, over what it is on the whole: its skin gathers the sun into sheets and lines that go down through it and wander, some so wide, metres. */
+const GATHERS = 0.075;
+fn gathered( p: vec3f ) -> f32 {
+
+	let across = ( p - mist.toward * ( 0.85 * dot( p, mist.toward ) ) ) / GATHERS;
+	let n = curled( across + vec3f( 0.23, 0.31, - 0.17 ) * tint[ 2 ].x );
+	return 0.55 + 2.4 * pow( max( 1 - abs( n.x ), 0 ), 6 ) + 0.5 * pow( max( 1 - abs( n.y ), 0 ), 6 );
+
+}
 
 fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.right.w, eye.up.w ) ); }
 
@@ -50,7 +62,7 @@ fn metAlong( p: vec3f, d: vec3f ) -> f32 {
 fn seenIn( p: vec3f, d: vec3f, inside: vec3f, deep: f32 ) -> vec3f {
 
 	let size = vec2f( eye.right.w, eye.up.w );
-	for ( var k = 1.0; k > 0.2; k -= 0.25 ) {
+	for ( var k = 0.6; k > 0.1; k -= 0.2 ) {
 
 		let q = p + mix( d, inside, k ) * deep;
 		let st = spotIn( eye, q );
@@ -108,7 +120,7 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let shine = glossOf( n, - d, sqrt( spread ), 0.3 );
 	var goes = inside;
 	var left = 1.0;
-	if ( lies ) { left = WETS; } else {
+	if ( lies ) { left = mix( WETS, STANDS, smoothstep( 0.006, 0.03, deep ) ); } else {
 
 		let at = pixelOf( q );
 		var far = facesAs( m.back );
@@ -140,7 +152,9 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let about = fallsOn( near, n ) * 0.6 + fallsOn( near, - n ) * 0.4 + falls * ( 0.3 + 0.7 * pow( max( 0.5 + 0.5 * ahead, 0 ), 6 ) );
 	// (a film or a thread has no colour at all)
 	let thick = select( ( 1 - exp( - 14 * deep ) ) * smoothstep( 0.01, 0.06, deep ), 0.0, lies );
-	light += about * SENDS * ( tint[ 1 ].w * thick * ( 1 - shine.taken ) * veil.left );
+	// (only what is a mass has room for lines of light)
+	let lines = mix( 1, gathered( p + inside * ( 0.4 * deep ) ), smoothstep( 0.12, 0.22, deep ) );
+	light += about * SENDS * ( lines * tint[ 1 ].w * thick * ( 1 - shine.taken ) * veil.left );
 	let airy = 1 - exp( - 60 * skin.z * deep );
 	light = mix( light, ( about * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
 

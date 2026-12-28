@@ -74,7 +74,7 @@ fn opened_( piece: u32 ) -> Piece {
 	out.far = 0.5 * distance( begins, ends ) + 0.5 * distance( knot, middle ) + reachOf( a, b, c, max( max( shown.x, shown.y ), shown.z ) );
 	out.beadsA = 0.5 * ( a.beads + b.beads );
 	out.beadsB = 0.5 * ( b.beads + c.beads );
-	out.parted = pack4x8unorm( vec4f( 0.5 * ( a.parted + b.parted ), 0.5 * ( b.parted + c.parted ), 0.5 * b.ripples, b.sheet ) );
+	out.parted = pack4x8unorm( vec4f( 0.5 * ( a.parted + b.parted ), 0.5 * ( b.parted + c.parted ), 0.5 * b.ripples, b.mass ) );
 	out.long = distance( begins, ends ) + 0.3 * distance( knot, middle );
 	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0.5 * b.rim ) );
 	out.strand = k.y;
@@ -121,17 +121,18 @@ fn off( p: vec3f ) -> Near {
 /** Small waves are so much longer along a strand than across it: what flows is drawn out. */
 const LONGER = 0.15;
 
-/** A place on a piece as the water counts, which moves along it: how far on, how far aside and how far out, metres; and those three ways. All that make up a sheet count as one. */
+/** A place on a piece as the water counts, which moves along it: how far on, how far aside and how far out, metres; and those three ways. */
 struct Counted { at: vec3f, goes: vec3f, across: vec3f, third: vec3f }
 fn countedOn( q: ptr<workgroup, Piece>, p: vec3f ) -> Counted {
 
+	// (waves go over a mass every way alike, and do not turn with it)
+	if ( unpack4x8unorm( ( *q ).parted ).w > 0.5 ) { return Counted( ( p - ( *q ).a ) / vec3f( LONGER, 1, 1 ), vec3f( 1 / LONGER, 0, 0 ), vec3f( 0, 1, 0 ), vec3f( 0, 0, 1 ) ); }
 	let t = nearestOn( q, p );
 	let goes = normalize( ( *q ).b + 2 * t * ( *q ).c + vec3f( 0, 1e-9, 0 ) );
 	let across = acrossAt( q, t, goes );
 	let third = cross( goes, across );
 	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
 	let on = mix( ( *q ).onA, ( *q ).onB, t );
-	if ( unpack4x8unorm( ( *q ).parted ).w > 0.5 ) { return Counted( vec3f( dot( off, across ) + mix( ( *q ).beadsA, ( *q ).beadsB, t ), on, 0 ), across, goes, third ); }
 	return Counted( vec3f( on, dot( off, across ), dot( off, third ) + 1.7 * f32( ( *q ).strand ) ), goes, across, third );
 
 }
