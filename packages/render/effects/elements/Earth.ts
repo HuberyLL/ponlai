@@ -211,7 +211,8 @@ export class Earth implements Drawer {
 			whole.set( [ form, this.lumpCount, count ], i * EARTHEN );
 			earths.set( [ loose, nests, often, turns, apart, hangs, about * by, lump * by, wide * by, pours ], i * EARTHEN + 3 );
 			whole.set( [ from, this.stoneCount - from ], i * EARTHEN + 13 );
-			earths.set( [ covers, dusty, heaves * by, filled > 0 || packed > 0 ? 1 : 0 ], i * EARTHEN + 15 );
+			// (closed: on what is under it, or in itself; but one that moves may open on its way, as a serpent's mouth does, and then its far side is seen)
+			earths.set( [ covers, dusty, heaves * by, packed > 0 || filled > 0 && ( shape.moments ?? 1 ) === 1 ? 1 : 0 ], i * EARTHEN + 15 );
 			rocks.set( [ ...fresh, moss, ...old, bands, ...hot.map( ( c ) => c * shines ), beds, damp, dusted, deep * size ], form * ROCK );
 			this.lumpCount += count;
 
