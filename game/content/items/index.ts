@@ -5,25 +5,20 @@ import { type HeldItem as Item, type PartMaterial, type Stuffs, growItem } from 
 import { DENSITIES } from '../materials/Densities.ts';
 import { MATERIALS, type MaterialName } from '../materials/index.ts';
 import { kept } from '../materials/Weather.ts';
-import { arrayPlate } from './ArrayPlate.ts';
 import { axe } from './Axe.ts';
 import { backpack } from './Backpack.ts';
 import { ball } from './Ball.ts';
 import { basket } from './Basket.ts';
 import { bow } from './Bow.ts';
 import { box } from './Box.ts';
-import { jadeSlip } from './JadeSlip.ts';
+import { CULTIVATION } from './cultivation/index.ts';
 import { jar } from './Jar.ts';
 import { kettle } from './Kettle.ts';
 import { knife } from './Knife.ts';
 import { lantern } from './Lantern.ts';
-import { spiritStone } from './SpiritStone.ts';
 import { waterSkin } from './WaterSkin.ts';
 
-export const ITEMS = { axe, jar, basket, bow, waterSkin, knife, box, lantern, ball, backpack, kettle,
-	// what those who cultivate the breath of heaven and earth hold
-	stoneOfWood: spiritStone( 'wood', 11 ), stoneOfFire: spiritStone( 'fire', 12 ), stoneOfEarth: spiritStone( 'earth', 13 ), stoneOfMetal: spiritStone( 'metal', 14 ), stoneOfWater: spiritStone( 'water', 15 ),
-	jadeSlip, arrayPlate } as const satisfies Readonly<Record<string, Item>>;
+export const ITEMS = { axe, jar, basket, bow, waterSkin, knife, box, lantern, ball, backpack, kettle, ...CULTIVATION } as const satisfies Readonly<Record<string, Item>>;
 export type ItemName = keyof typeof ITEMS;
 
 const known = ( surface: string ): MaterialName => {

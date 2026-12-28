@@ -60,7 +60,7 @@ export interface Drawn {
 const FAR = 0.05;
 
 /** The curve through a stroke's points as short straight pieces, with its half width at each: `[ x, y, half width ]`. */
-function lineOf( { line, straight, filled, wide = 0 }: Stroke, step: number ): Array<[ number, number, number ]> {
+export function lineOf( { line, straight, filled, wide = 0 }: Stroke, step: number ): Array<[ number, number, number ]> {
 
 	const w = ( i: number ) => typeof wide === 'number' ? wide : wide[ Math.min( wide.length - 1, i ) ], out: Array<[ number, number, number ]> = [], n = line.length;
 	const same = ( a: Point, b: Point ) => a[ 0 ] === b[ 0 ] && a[ 1 ] === b[ 1 ];
@@ -231,3 +231,18 @@ export const doubled = ( strokes: readonly Stroke[] ): Stroke[] => [ ...strokes,
 
 /** Strokes `count` times round the middle. */
 export const ringed = ( strokes: readonly Stroke[], count: number, start = 0 ): Stroke[] => Array.from( { length: count }, ( _, k ) => laid( strokes, { turn: start + k / count * 2 * Math.PI } ) ).flat();
+
+/** Strokes drawn along x laid round a circle instead: what lay on x = 0 comes to the top, what lay on y = 0 to this radius. */
+export const bentRound = ( strokes: readonly Stroke[], r: number ): Stroke[] => strokes.map( ( s ) => {
+
+	// (a long straight piece needs places between its ends, or it would cut the corner)
+	const line: Point[] = [];
+	s.line.forEach( ( [ x, y ], k ) => {
+
+		if ( k && s.straight ) { const [ a, b ] = s.line[ k - 1 ], n = Math.ceil( Math.abs( x - a ) / ( 0.12 * r ) ); for ( let i = 1; i < n; i ++ ) line.push( [ a + ( x - a ) * i / n, b + ( y - b ) * i / n ] ); }
+		line.push( [ x, y ] );
+
+	} );
+	return { ...s, wide: s.straight && Array.isArray( s.wide ) && line.length !== s.line.length ? Math.max( ...s.wide as number[] ) : s.wide, line: line.map( ( [ x, y ] ): Point => [ ( r + y ) * Math.sin( x / r ), ( r + y ) * Math.cos( x / r ) ] ) };
+
+} );

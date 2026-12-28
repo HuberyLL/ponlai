@@ -1,9 +1,9 @@
 // The plate from which a formation is governed: old bronze as broad as two hands, turned, with the eight signs of the
 // changes and two rings of writing let into it in gold; five of the stones it lives on are set round it, one of each
 // phase, and a boss of white jade in the middle turns.
-import { type HeldItem as Item, type Placed, type Round, crystalOf, roundOf, socketsOf } from '../../../packages/render/making.ts';
-import { sharp } from '../buildings/Making.ts';
-import { OLD_BRONZE, PHASES, crystal, jade, wire } from '../buildings/cultivation/Looks.ts';
+import { type HeldItem as Item, type Placed, type Round, crystalOf, roundOf, socketsOf } from '../../../../packages/render/making.ts';
+import { sharp } from '../../buildings/Making.ts';
+import { OLD_BRONZE, PHASES, crystal, jade, wire } from '../../buildings/cultivation/Looks.ts';
 
 const FACE = { high: 0.0004 }, BANDS: Round[] = [
 	{ from: 0.0225, to: 0.0255, count: 1, as: 'lines', rings: 2, wide: 0.0004 }, { from: 0.028, to: 0.041, count: 8, as: 'changes', wide: 0.00115 }, { from: 0.0435, to: 0.0445, count: 1, as: 'lines', rings: 2, wide: 0.0003 },

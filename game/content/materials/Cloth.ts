@@ -26,6 +26,9 @@ export const CLOTHS = {
 	wovenCloth: { ...dry( lime, 0.12 ), shine: 0.08, through: { colour: [ 1.04, 0.9, 0.7 ], share: 0.2 } },
 	haircloth: { ...dry( earth, 0.1 ), shine: 0.12, through: { colour: [ 1, 0.8, 0.55 ], share: 0.03 } },
 	silk: { ...thin, shine: 0.35, through: { colour: [ 0.9, 0.05, 0.018 ], share: 0.5 }, weathering: { grime: { colour: [ 0.14, 0.05, 0.03 ], open: 0.25, low: 0.6 }, lichen: NONE, soaked: [ 0.5, 0.4, 0.4 ], slick: 0.2, moss: 0 } },
+	/** silk in any colour, which stands in the numbers of what is made of it: a close weave with a soft shine; and the floss it is embroidered with, hardly twisted, which shines more */
+	dyedSilk: { ...thin, shine: 0.42, through: { colour: [ 1.02, 0.97, 0.9 ], share: 0.16 }, grain: { ...thin.grain, side: 0.05, texels: 1024, grains: [ { size: 0.0005, high: 0.00003, differ: 0.1, share: 0.9 } ], shade: 0.14, stain: 0.02 } },
+	floss: { ...thin, shine: 0.6, grain: { ...thin.grain, grains: [ { size: 0.0004, high: 0.00001, differ: 0.06, share: 0.5 } ], shade: 0.05, stain: 0 } },
 	canvas,
 	/** cotton duck, what tents, sails and bags are sewn of: thick yarn beaten so close that no light comes through */
 	duck: { ...canvas, shine: 0.14, through: undefined, grain: { ...canvas.grain, grains: [ { size: 0.0007, high: 0.00012, differ: 0.26, share: 0.95 } ], shade: 0.3, stain: 0.05 } },

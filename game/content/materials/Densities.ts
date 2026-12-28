@@ -29,6 +29,6 @@ export const DENSITIES: Readonly<Record<MaterialName, number>> = {
 	...each( GLASSES, 2500 ), ...each( STAINED, 2500 ), ...each( POTS, 2500 ),
 	...each( WOODS, 480, wood( [ 'oak', 700 ], [ 'roofOak', 700 ], [ 'elm', 640 ], [ 'rosewood', 950 ], [ 'teak', 650 ], [ 'palm', 800 ], [ 'nanmu', 610 ], [ 'larch', 590 ], [ 'cypress', 510 ], [ 'aspen', 430 ] ) ), 
 	...each( STRAWS, 120 ), ...each( RODS, 550, { bamboo: 650, cane: 450 } ), ...each( CORDS, 750 ),
-	...each( CLOTHS, 500, { silk: 700, woolFelt: 250, duck: 600 } ), ...each( PAPERS, 600 ), ...each( HIDES, 900, { bone: 1900, shell: 2700 } ),
+	...each( CLOTHS, 500, { silk: 700, dyedSilk: 700, floss: 700, woolFelt: 250, duck: 600 } ), ...each( PAPERS, 600 ), ...each( HIDES, 900, { bone: 1900, shell: 2700 } ),
 	...each( PLASTICS, 1150 ), ...each( TARS, 1200, { asphalt: 2300 } ), ...each( WAXES, 930 ), ...each( LAMPS, 1150 ),
 };
