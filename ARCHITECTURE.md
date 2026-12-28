@@ -109,7 +109,7 @@ from `game/`.
   each, of which `tools/people/` makes the files that `packages/render/people/` draws).
 - **The figures** (`packages/figure/`) join the render pipeline's people (`packages/render/people/`) to the
   motion library: which bone is which joint, which motions are whose, how thick each part of a body is. The
-  motion and camera pages move them.
+  motion and camera pages move them, and where a person's file is missing a plain body made in code (`StandIn.ts`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage and installs the settings. The open world's page
   (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`) and the page where a person is

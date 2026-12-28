@@ -79,7 +79,8 @@ ways, for looking at it up close (`demos/motions/`).
   `motion=mouth&motionThing=cup`. A way that holds something is shown with a box or a log without it.
 - `motionWho` names who moves, by their file (`public/people/`): each sex has a library of its own,
   and a child or an old body moves by it in its own measures. `motionWith` names who does with them
-  what two do together.
+  what two do together. The files are in no release yet: whoever has none sees plain grey bodies that move the
+  same way, here and on the camera page.
 - `t` is the motion's time (s), and `paused` holds the page there: `?paused&motion=sit&t=4.2` is a
   still at 4.2 s (frame 126).
 - `motionView` sets the side the camera looks from: `front`, `side` (the figure's left),
