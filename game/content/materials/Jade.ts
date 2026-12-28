@@ -26,6 +26,8 @@ export const JADES = {
 	outdoorJade: { ...jade, finish: { shine: 0.45, grain: 0.3 }, into: { colour: [ 0.8, 1, 0.86 ], far: 0.02, share: 0.4 }, weathering: { grime: { colour: [ 0.1, 0.095, 0.075 ], open: 0.12, low: 0.65 }, lichen: { ...stone.weathering.lichen, share: 0.06 }, soaked: [ 0.7, 0.72, 0.7 ], slick: 0.25, moss: 0.45 } },
 	/** a crystal that has light of its own: its veils shine, and what is clear between them does not */
 	litCrystal: { ...crystal, clear: { share: 0.7, bends: 1.54, veil: 0.62, long: 0.02 }, glows: 0.9 },
+	/** the same as thick as an arm, as it grew in a cave: clear for a hand's breadth between one veil and the next */
+	veinCrystal: { ...crystal, clear: { share: 0.92, bends: 1.54, veil: 0.3, long: 0.13 }, glows: 0.4 },
 	/** what is written in light, in a groove of stone or metal: dim by day */
 	litScript: { ...jade, into: undefined, finish: { shine: 0.5, grain: 0 }, glows: 5 },
 	/** the skin of a gourd that was dried, scraped and then held in the hands for years */
