@@ -13,7 +13,7 @@
 fn farOf( w: f32 ) -> f32 { return FOG_FINE * ( exp2( w * log2( 1 + FOG_FAR / FOG_FINE ) ) - 1 ); }
 
 /** the mist that lies on the low ground and the water: how much it scatters, a metre */
-fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ); }
+fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ) + select( 0.0, rainVeil( frame.rain.x ), p.y - frame.lens.w < RAINS_FROM ); }
 /** which way it sends light on ( Cornette and Shanks 1992 ) */
 fn sentBy( c: f32 ) -> f32 {
 
@@ -38,7 +38,7 @@ const ROUND = 0.6 / PI;
 	var beams = vec4f( 0 );
 	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
-	var now = vec4f( round_light( placed( p, frame.lens.w ) ) * ( 1 - 0.75 * crowns ), beams.x );
+	var now = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * ( 1 - 0.75 * crowns ), beams.x );
 	if ( frame.world.w > 0 ) {
 
 		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );
@@ -85,6 +85,8 @@ const ROUND = 0.6 / PI;
 fn mistOver( way: vec3f, far: f32 ) -> f32 {
 
 	let q = way.y * far / 45;
-	return frame.wind.w * exp( -max( 0.0, frame.eye.y - frame.lens.w ) / 45 ) * far * select( ( 1 - exp( -q ) ) / q, 1 - q / 2, abs( q ) < 1e-3 );
+	let over = RAINS_FROM - ( frame.eye.y - frame.lens.w );
+	let wet = select( clamp( far - over / min( way.y, -1e-4 ), 0.0, far ), min( far, max( over, 0.0 ) / max( way.y, 1e-4 ) ), way.y > 0 );
+	return frame.wind.w * exp( -max( 0.0, frame.eye.y - frame.lens.w ) / 45 ) * far * select( ( 1 - exp( -q ) ) / q, 1 - q / 2, abs( q ) < 1e-3 ) + rainVeil( frame.rain.x ) * select( wet, far, over > 0 && way.y <= 0 );
 
 }

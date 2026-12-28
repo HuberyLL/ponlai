@@ -1,4 +1,4 @@
-// needs: frame.wgsl, shares.wgsl
+// needs: frame.wgsl, shares.wgsl, rained.wgsl
 // One blade of grass: a strip bent from its root to its tip, blown about, and painted as the turf it grows from.
 struct Blade { at: vec3f, turn: f32, high: f32, wide: f32, bend: f32, tint: u32 }
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -47,6 +47,8 @@ fn bentAt( b: Blade, t: f32, time: f32 ) -> array<vec3f, 3> {
 	o.up = vec2f( t, side );
 	o.moves = place - bentAt( b, t, frame.was.x )[ 0 ];
 	o.tint = unpack4x8unorm( b.tint );
+	o.tint.w = 0;
+	if ( frame.rain.y > 0 ) { let over = roofsOver( b.at + vec3f( 0, 0.1, 0 ) ); o.tint.w = frame.rain.y * mix( 1.0, 0.7, max( smoothstep( 0.0, 1.5, over.x - b.at.y ), 1 - over.z ) ); }
 	return o;
 
 }
@@ -62,6 +64,7 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @locati
 	c = mix( c, vec3f( 0.32, 0.24, 0.1 ), clamp( dry, 0, 0.85 ) );
 	c *= 1 - 0.25 * ( 1 - smoothstep( 0.0, 0.25, abs( i.up.y ) ) );
 	let n = normalize( mix( normalize( i.faces ), vec3f( 0, 1, 0 ), 0.5 ) );
-	return Kept( vec4f( sqrt( c ), 0.55 ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 1 ) );
+	c = soaking( c, 0.2 * soakOf( i.tint.w ) );
+	return Kept( vec4f( sqrt( c ), mix( 0.55, 0.26, filmOf( i.tint.w ) ) ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 1 ) );
 
 }

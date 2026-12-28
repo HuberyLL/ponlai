@@ -52,7 +52,7 @@ const PIECES = 12, COMES = 12;
 /** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
 const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
 /** so many materials the things may have ( settle.wgsl ), and so many more the guests */
-const MATERIALS = 128, OTHERS = 32;
+const MATERIALS = 128, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
 /** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
 const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
@@ -88,7 +88,7 @@ export class Around implements Stuff<Found>, Stands {
 	private readonly eyes = new Float32Array( 36 );
 	private readonly whats: GpuBuffer;
 	/** what each number that a pixel may have means ( faces.wgsl ), and how many of the guests' are taken */
-	private readonly of = new Float32Array( ( 3 + MATERIALS + OTHERS ) * 4 );
+	private readonly of = new Float32Array( ( PUDDLED + 1 ) * 4 );
 	private others = 0;
 	/** the picture that was shaded last, for what is laid over it */
 	private seen: Seen | null = null;
@@ -128,6 +128,8 @@ export class Around implements Stuff<Found>, Stands {
 
 		} );
 		[ GROUND, BLADE, FAR ].forEach( ( kind, k ) => whats.set( [ kind, 1, SHINE ], k * 4 ) );
+		// ( what lies under water mirrors hardly anything )
+		whats.set( [ GROUND, 0, 0 ], PUDDLED * 4 );
 		this.materials = kit.filled( 'light, materials', materials );
 		this.kinds = kit.filled( 'light, kinds', Uint32Array.from( told.materials, ( m ) => m.kind ) );
 		this.whats = kit.uniform( 'light, whats', whats );
@@ -184,7 +186,7 @@ export class Around implements Stuff<Found>, Stands {
 	}
 
 	/** Round which place on the ground it is worked out for an eye: a little before one that walks, where it looks for one high above. */
-	private middle( { eye, toward }: View ): Vec {
+	middle( { eye, toward }: View ): Vec {
 
 		const over = Math.max( 1, eye[ 1 ] - this.groundAt( eye[ 0 ], eye[ 2 ] ) ), off = Math.min( 10 + 2 * over, toward[ 1 ] < - 0.01 ? over / - toward[ 1 ] : Infinity, 300 );
 		return middleOf( [ ...eye ], eye.map( ( e, k ) => e + toward[ k ] * off ) as unknown as Vec, ( x, z ) => this.groundAt( x, z ) );
@@ -236,7 +238,8 @@ export class Around implements Stuff<Found>, Stands {
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
 		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ) ) );
 		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
-		const asks = ! this.asking && this.since -- <= 0;
+		// ( what a stroke of lightning adds comes at once from the sky itself: light.wgsl `flash` )
+		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && this.since -- <= 0;
 		kit.computing( 'light, above', ( pass ) => {
 
 			kit.compute( 'light, veil', [ ALOFT, above ], 'veiled_round', RIMS ).run( pass, { ...sky.lies, asked, veils_out: veils }, VEILS / 8, VEILS / 8 );
@@ -284,13 +287,13 @@ export class Around implements Stuff<Found>, Stands {
 
 	}
 
-	/** Lights what a picture shows near by, into its `near`. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
-	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number ): number {
+	/** Lights what a picture shows near by, into its `near`; `wet`: it has rained there. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
+	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, wet: boolean ): number {
 
 		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, near, watered, faces: skin, met } = seen;
 		if ( comes === 0 ) return 0;
 		eyes.set( view.clip, 0 );
-		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, 0 ], 16 );
+		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, wet ? 1 : 0 ], 16 );
 		kit.device.queue.writeBuffer( eye, 0, eyes );
 		const asked = { eye, asks: this.asks, gives: this.gives };
 		kit.device.queue.writeBuffer( this.asks, 0, Float32Array.of( turn, FOG_FINE, FOG_FAR, 0.05 ) );
@@ -299,7 +302,7 @@ export class Around implements Stuff<Found>, Stands {
 		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
 		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
-		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER };
+		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front, depths: depth }, reader: READER };
 		light.shade( this.seen, near, { first: true, turn } );
 		return comes;
 

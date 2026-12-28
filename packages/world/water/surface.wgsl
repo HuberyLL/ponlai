@@ -1,4 +1,4 @@
-// needs: frame.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl
+// needs: frame.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl, rings.wgsl
 // The water's face: a net over the sea, finer near the eye, and bands along the rivers. It writes down which way the water faces, how rough it is below what a pixel shows, and how much foam lies on it; water.wgsl lights it.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 2 ) var lace: texture_2d_array<f32>;                 // foam as it grows old ( lace.wgsl )
@@ -553,6 +553,10 @@ struct Told {
 		if ( w.river > 0.5 ) { gone += w.runs * part * ( frame.eye.w - frame.was.x ); }
 
 	}
+	// ( rain that falls on it )
+	let ring = ringsAt( i.rest, max( length( dx ), length( dy ) ) ) * ( 1 - 0.8 * clamp( foam, 0.0, 1.0 ) );
+	s += ring.xy;
+	rough += ring.z;
 	var n = normalize( vec3f( -s.x, 1, -s.y ) );
 	// ( no face that is seen turns away from the eye )
 	let c = dot( n, v );
