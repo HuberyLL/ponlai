@@ -78,7 +78,9 @@ from `game/`.
   (`light/Squares.ts`). FSR 3 then gathers the last pictures into one as large as it is shown
   (`picture/Gathers.ts`). Its sea moves by the
   waves of the render pipeline's water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
-  that breaks at the coast, are its own. What a page adds to the frame, such as a fire, stands in it as a
+  that breaks at the coast, are its own. How hard it rains and how wet that has left the land follows
+  from the sky's weather and its second alone, and each surface takes it for itself
+  (`rain/Rainfall.ts`). What a page adds to the frame, such as a fire, stands in it as a
   guest (`guests/Guest.ts`): it casts shade, tells of its pixels as everything else does, and is lit with it. It draws nothing further than a pixel from the finest,
   however long a picture takes: only where a list of what is drawn would run over is it coarser
   (`Told.ts` hears how full they were). A cooked world is never in git: `tools/world/` makes it into
@@ -183,6 +185,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |
+| `packages/world/rain/` | The rain: what it meets, how wet it leaves what is seen, puddles and rings, and the drops that fall and splash. |
 | `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |
 | `packages/world/guests/` | What a page adds to the world's frame: how it casts shade, is drawn and is lit. |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |

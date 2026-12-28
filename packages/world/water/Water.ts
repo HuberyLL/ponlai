@@ -15,6 +15,7 @@ import rivering from './rivers.wgsl?raw';
 import sea from './sea.wgsl?raw';
 import { Shallows } from './Shallows.ts';
 import shallow from './shallows.wgsl?raw';
+import rings from '../rain/rings.wgsl?raw';
 import surface from './surface.wgsl?raw';
 import { Swell } from './Swell.ts';
 
@@ -76,7 +77,7 @@ export class Water {
 
 	private faces( vertex: string, MESH: number ): RenderStep {
 
-		return this.kit.render( vertex, [ frame, sea, rivering, shallow, foam, surface ], { vertex, constants: vertex === 'river' ? {} : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		return this.kit.render( vertex, [ frame, sea, rivering, shallow, foam, rings, surface ], { vertex, constants: vertex === 'river' ? {} : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 
 	}
 

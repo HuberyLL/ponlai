@@ -66,6 +66,7 @@ Contents:
 | --- | --- |
 | The detail system's builder: levels that fit, no gap, no thinning from afar | `tools/render/verify-detail.mjs` |
 | The graphics menu's options against the quality tiers, the merge of the layers and the stored record, on the CPU | `tools/render/verify-graphics-options.mjs` |
+| The WGSL shaders as they are put together: a binding number used twice, a name declared twice or nowhere, on the CPU | `tools/render/verify-shaders.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
 | Bake the campfire's flame and smoke from threejs-fire-pro's simulation, and its own renders to compare | `tools/render/bake-campfire.mjs` (`record`, `pack`, `--shots`) |
 | Build the list of the stars | `tools/render/build-star-catalog.mjs` |

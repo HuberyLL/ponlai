@@ -26,11 +26,18 @@ fn placed( p: vec3f, sea: f32 ) -> vec3f { return risen( vec3f( p.x, - p.z, p.y 
 
 /** What gets through the thickest cloud all the same: a fiftieth of the lamp's light, from all over. Under a storm the clouds' own light ends sooner, and the land would be black. */
 const THROUGH = 0.018;
+fn through( up: f32 ) -> vec3f {
+
+	// ( what has gone from drop to drop so often has lost the lamp's colour )
+	let lamp_ = sunlight( 0.0 );
+	return THROUGH * ( 0.6 + 0.4 * up ) * max( V.sun.z, 0.0 ) * mix( vec3f( 0.97, 1.0, 1.05 ) * dot( lamp_, vec3f( 0.2126, 0.7152, 0.0722 ) ), lamp_, 0.2 );
+
+}
 /** the sky's light on a face, by all that comes from its side */
 fn skyLight( n: vec3f ) -> vec3f {
 
 	let d = aloft( n );
-	return THROUGH * ( 0.6 + 0.4 * n.y ) * max( V.sun.z, 0.0 ) * sunlight( 0.0 ) + max( vec3f( 0.0 ), fallen[ 0 ].xyz + fallen[ 1 ].xyz * d.y + fallen[ 2 ].xyz * d.z + fallen[ 3 ].xyz * d.x + fallen[ 4 ].xyz * d.x * d.y + fallen[ 5 ].xyz * d.y * d.z
+	return through( n.y ) + max( vec3f( 0.0 ), fallen[ 0 ].xyz + fallen[ 1 ].xyz * d.y + fallen[ 2 ].xyz * d.z + fallen[ 3 ].xyz * d.x + fallen[ 4 ].xyz * d.x * d.y + fallen[ 5 ].xyz * d.y * d.z
 		+ fallen[ 6 ].xyz * ( 3.0 * d.z * d.z - 1.0 ) + fallen[ 7 ].xyz * d.x * d.z + fallen[ 8 ].xyz * ( d.x * d.x - d.y * d.y ) );
 
 }

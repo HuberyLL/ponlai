@@ -1,4 +1,4 @@
-// needs: frame.wgsl, shares.wgsl, damp.wgsl and washed.wgsl ( of the water )
+// needs: frame.wgsl, shares.wgsl, damp.wgsl and washed.wgsl ( of the water ), rained.wgsl
 // What the ground is at a place: the surfaces that lie there, by how steep and wet it is, what grows over it and how near the
 // sea is, laid into each other by their height, so that sand fills the gaps between stones and turf stands over both.
 //
@@ -13,7 +13,7 @@ struct Layer { wide: f32, high: f32, middle: f32, grain: f32, mean: vec3f, sheer
 @group( 0 ) @binding( 8 ) var layerGrains: texture_2d_array<f32>;
 @group( 0 ) @binding( 10 ) var repeating: sampler;
 
-struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32 }
+struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32 }     // the last: how deep rain stands there, metres
 struct Taken { colour: vec3f, high: f32, slope: vec2f, rough: f32, open: f32 }
 
 fn takeOne( layer: u32, uv: vec2f, dx: vec2f, dy: vec2f, turn: f32 ) -> Taken {
@@ -79,7 +79,7 @@ fn grainOf( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec3f {
 
 }
 
-fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) -> Surface {
+fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, pixel: vec2f ) -> Surface {
 
 	let near = 1 - smoothstep( 9.0, 22.0, far );
 	let wide = max( length( dx ), length( dy ) );
@@ -244,10 +244,33 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 	// what is wet is darker, and where the last wave has just run off it still shines: there water fills what is uneven
 	var wet = washedAt( at, 0 );
 	wet = vec2f( wet.x * smoothstep( 0.6, 0.9, n.y ), clamp( max( max( wet.y, soaked ), smoothstep( 0.62, 0.95, what.w ) ), 0.0, 1.0 ) );
+	// ( rain soaks into all of it; on rock and on trodden earth it stands as a film, sand lets it through. Where the ground lies level it gathers in the hollows )
+	var pool = 0.0;
+	let rained = rainedOn( at, n, pixel );
+	if ( rained > 0 ) {
+
+		let sandy = lies.share[ SAND ] + lies.share[ WET ] + lies.share[ SEABED ];
+		let holds = mix( mix( 0.6, 0.12, clamp( sandy, 0.0, 1.0 ) ), 1.0, bare );
+		wet = max( wet, vec2f( filmOf( rained ) * holds, soakOf( rained ) ) );
+		let gathers = smoothstep( 0.45, 0.95, frame.rain.y ) * smoothstep( 0.988, 0.997, n.y ) * smoothstep( 0.25, 0.5, rained );
+		if ( gathers > 0 ) {
+
+			let kept = clamp( lies.share[ SOIL ] + 0.75 * lies.share[ WOOD ] + 0.5 * lies.share[ TURF ], 0.0, 1.0 ) * ( 1 - bare ) + 0.7 * bare;
+			// ( its face lies so high over the middle of the ground's own small rises )
+			let level = ( 0.55 * close + 0.75 * small - mix( 0.9, 0.18, kept * gathers ) ) * 0.12;
+			let rises = select( most + ( 1 - lies.share[ which[ 0 ] ] ) * 0.16, 0.0, many == 0 );
+			pool = max( 0.0, level - rises * ( 1 - bare ) );
+			// ( earth that the rain has stirred up hangs in it )
+			colour *= exp( -vec3f( 5.0, 8.0, 13.0 ) * pool );
+			if ( pool > 0.001 ) { wet = vec2f( 0, 1 ); } else { pool = 0; }
+
+		}
+
+	}
 	colour = mix( colour, dampOf( colour, mix( PORES_SAND, PORES_ROCK, bare ) ), wet.y * ( 1 - 0.7 * through ) );
 	rough = roughOf( rough, wet );
 	bump *= 1 - 0.8 * wet.x;
 	let faces = normalize( n - ( bump - n * dot( n, bump ) ) );
-	return Surface( colour, rough, faces, open, through );
+	return Surface( colour, rough, faces, open, through, pool );
 
 }

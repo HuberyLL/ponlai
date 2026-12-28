@@ -15,6 +15,7 @@
 @group( 0 ) @binding( 49 ) var moves: texture_2d<f32>;                 // the fourth: what it is ( faces.wgsl )
 @group( 0 ) @binding( 46 ) var<storage, read> near: array<vec4f>;      // what near things send to the eye, as the light round it has worked it out ( Around.ts ); the fourth: 0 where it has not
 @group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown
+@group( 0 ) @binding( 50 ) var<storage, read> calm: vec4f;                // the sky's light on all faces together, the first of `fallen`, as it was when no lightning burned
 /** From here on that light gives way to this one, and to here, metres. */
 const GIVES = vec2f( 280, 390 );
 
@@ -47,7 +48,7 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 	let close = select( 0.0, nearer.x * ( 1 - smoothstep( GIVES.x, GIVES.y, far ) ), by_near.w > 0 );
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
-	c = mix( c, by_near.rgb, close );
+	c = mix( c, by_near.rgb + flash( at.xy, uv, p, sunk ), close );
 	// ( under water, what the air takes and adds is added at the water's face )
 	if ( ! sunk ) {
 
@@ -59,6 +60,19 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 
 }
 
+/** What a stroke of lightning adds to what lies near by, whose light comes from a sky that is asked a few times a second only ( Around.ts ). */
+fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
+
+	if ( heavens.ring.w <= 0 || sunk ) { return vec3f( 0 ); }
+	let kept = textureLoad( colours, at, 0 ).rgb;
+	let more = textureLoad( facing, at, 0 );
+	let n = round8( more.xy );
+	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
+	let open = min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * map.g );
+	let share = max( vec3f( 0 ), 1 - calm.xyz / max( fallen[ 0 ].xyz, vec3f( 1e-9 ) ) );
+	return kept * kept * ( skyLight( n ) + throughOf( more.w ) * skyLight( -n ) ) * share * open / PI;
+
+}
 /** The light of what lies far off, from what is known of the whole world: the sun's by its squares, the sky's by the way a face looks and how open the land lies. */
 fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool ) -> vec3f {
 

@@ -10,6 +10,7 @@ import shares from '../land/shares.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
 import { planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
+import rained from '../rain/rained.wgsl?raw';
 import blade from './blade.wgsl?raw';
 import lay from './lay.wgsl?raw';
 import sow from './sow.wgsl?raw';
@@ -111,11 +112,12 @@ export class Lawn {
 
 	}
 
-	draw( pass: RenderPass, uniform: GpuBuffer ): void {
+	/** `roofs`: what keeps the rain off ( rain/Roofs.ts ). */
+	draw( pass: RenderPass, uniform: GpuBuffer, roofs: GpuTexture ): void {
 
 		RINGS.forEach( ( r, k ) => {
 
-			this.kit.render( 'blades', frame + shares + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
+			this.kit.render( 'blades', frame + shares + rained + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
 			pass.drawIndirect( this.rings[ k ].args, 0 );
 
 		} );

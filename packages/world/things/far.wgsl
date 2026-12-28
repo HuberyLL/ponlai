@@ -125,7 +125,7 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @locati
 	let n = round8( f.xy * 2 - 1 );
 	let own = 0.82 + 0.36 * i.own.x;
 	// ( what lies deep in the crown sees little of the sky )
-	return Kept( vec4f( m.colour.rgb * sqrt( own ), 0.7 ), vec4f( flat8( back( n, i.turn ) ), mix( 0.35, 1.0, smoothstep( 0.35, 0.8, f.w ) ), toldOf( f.z, 0.6 ) ), vec4f( 0, 0, 0, 2 ), m.deep );
+	return Kept( vec4f( m.colour.rgb * sqrt( own * ( 1 - 0.12 * soakOf( frame.rain.y ) ) ), mix( 0.7, 0.5, filmOf( frame.rain.y ) ) ), vec4f( flat8( back( n, i.turn ) ), mix( 0.35, 1.0, smoothstep( 0.35, 0.8, f.w ) ), toldOf( f.z, 0.6 ) ), vec4f( 0, 0, 0, 2 ), m.deep );
 
 }
 @fragment fn shade( i: Out ) -> @builtin( frag_depth ) f32 {

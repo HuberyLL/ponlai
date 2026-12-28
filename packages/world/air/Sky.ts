@@ -5,12 +5,12 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, strokeAt, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, rainsBy, strokeAt, type Rains, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
-/** The hour a sky begins with, its weather, and how many hours go by in one of its seconds. */
-export interface Weather { hour: number; weather: SkyName; hours: number }
+/** The hour a sky begins with, its weather, and how many hours go by in one of its seconds; `then`: which weathers come after it, each from which of its seconds on. */
+export interface Weather { hour: number; weather: SkyName; hours: number; then?: readonly ( readonly [ number, SkyName ] )[] }
 type SkyView = ReturnType<typeof viewOf>;
 
 /** m: farther off the sky's picture tells itself what stands before the water ( water.wgsl ) */
@@ -31,6 +31,10 @@ const PALE = 0.3;
 const HASTY = 50;
 /** for how many pictures a new sky with thunder stands in a stroke of lightning, before anybody sees it: the first one would hold the picture up for seconds while its shaders are made */
 const STRUCK = 60;
+/** and for how many more one that thunders only later, back at its first second */
+const CALMS = 40;
+/** by how many stops the lens opens further under a closed sky, and how much more for a wood under one */
+const DARKER = 0.3, DEEPER = 0.6;
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
@@ -48,6 +52,8 @@ export class Sky {
 	private readonly halo: GpuBuffer;
 	private readonly turned: GpuBuffer;
 	private readonly free: GpuBuffer;
+	/** the first of `falls` ( LiveSky.ts ) as it was when no lightning burned */
+	private readonly calm: GpuBuffer;
 	private readonly alone: GpuTexture;
 	private readonly onLevel: GpuBuffer;
 	private readonly dark: GpuTexture;
@@ -58,6 +64,8 @@ export class Sky {
 	private lost: Error | null = null;
 	/** the sky's own second, which stands still until it is shown */
 	private s = 0;
+	/** how many pictures it stands yet at its first second, after a stroke that was not of its weather */
+	private calms = 0;
 	/** how many pictures it stands yet in the stroke that it began with */
 	private struck = 0;
 	private hasty = 0;
@@ -83,6 +91,7 @@ export class Sky {
 		this.halo = kit.filled( 'heavens, ring', HALO );
 		this.turned = kit.filled( 'heavens, rainbow', RAINBOW );
 		this.free = kit.buffer( 'heavens, how free sun and moon stand', 32 );
+		this.calm = kit.buffer( 'heavens, between strokes', 16 );
 		this.onLevel = kit.buffer( 'heavens, on level ground', 8 );
 		this.alone = kit.texture( 'heavens, sky alone', 'rgba16float', LEVEL.size, TEXTURE.SAMPLED | TEXTURE.STORAGE );
 		this.dark = kit.texture( 'heavens, nothing', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
@@ -99,24 +108,34 @@ export class Sky {
 	}
 
 	/** Whether a sky of that hour and weather is there to be drawn. What is not there is brought on, a little with each asking. */
-	ready( { hour, weather, hours }: Weather, view: View, sea: number, size: readonly [ number, number ] ): boolean {
+	ready( { hour, weather, hours, then = [] }: Weather, view: View, sea: number, size: readonly [ number, number ] ): boolean {
 
 		if ( this.lost ) throw this.lost;
 		if ( this.making ) return false;
 		const { told, live } = this;
-		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather ) {
+		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
 
-			void this.begin( { seed: 5, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ] ], takes: 30, wind: WIND, comes: 15 }, size );
+			void this.begin( { seed: 5, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 30, wind: WIND, comes: 15 }, size );
 			return false;
 
 		}
 		if ( this.size[ 0 ] !== size[ 0 ] || this.size[ 1 ] !== size[ 1 ] ) live.resize( this.size = size );
-		if ( live.shown && this.heard ) return true;
+		if ( live.shown && this.heard && this.calms <= 0 ) return true;
 		if ( ! live.ready( this.s ) ) return false;
 		this.look( view, sea );
-		live.frame( { s: this.s, seconds: 1 / 60, view: this.view! } );
+		live.frame( { s: this.s, seconds: 1 / 60, view: this.view!, strikes: this.struck > 0 } );
+		if ( this.struck === 0 ) this.calms --;
 		// ( one second later nothing of it is left )
-		if ( this.struck > 0 ) { if ( -- this.struck === 0 ) this.beyondIt( view, [ 0, 0 ], size ); } else if ( live.now.stroke && live.ready( this.s + 1 / 30 ) ) this.s += 1 / 30;
+		if ( this.struck > 0 ) {
+
+			if ( -- this.struck === 0 ) {
+
+				this.beyondIt( view, [ 0, 0 ], size );
+				if ( this.calms > 0 ) this.s = 0;
+
+			}
+
+		} else if ( live.now.stroke && live.ready( this.s + 1 / 30 ) ) this.s += 1 / 30;
 		if ( live.shown ) { this.tell(); this.kit.computing( 'heavens, level', ( pass ) => this.level( pass ) ); this.measure(); }
 		return false;
 
@@ -135,12 +154,13 @@ export class Sky {
 			this.told = told;
 			this.size = size;
 			this.s = 0;
-			if ( told.weathers[ 0 ][ 1 ] === 'storm' ) {
+			if ( told.weathers.some( ( [ , name ] ) => name === 'storm' ) ) {
 
 				while ( ! strokeAt( told.seed, told.hour * 60 + this.s, 1 ) ) this.s += 0.05;
 				this.struck = STRUCK;
+				this.calms = told.weathers[ 0 ][ 1 ] === 'storm' ? 0 : CALMS;
 
-			} else this.struck = 0;
+			} else this.struck = this.calms = 0;
 			this.jump();
 			this.heard = null;
 
@@ -184,6 +204,7 @@ export class Sky {
 		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true } );
 		this.hasty --;
 		this.tell();
+		if ( ! this.flashes ) this.kit.submit( 'heavens, between strokes', ( encoder ) => encoder.copyBufferToBuffer( live.falls, 0, this.calm, 0, 16 ) );
 
 	}
 
@@ -217,6 +238,12 @@ export class Sky {
 
 	}
 
+	/** Whether a stroke of lightning burns. */
+	get flashes(): boolean { return !! this.live!.now.stroke; }
+
+	/** How hard it rains, how wet that has left all that lies open, and how much drips from the leaves. */
+	get rains(): Rains { return rainsBy( this.told!, this.s ); }
+
 	/** The hour it is. */
 	get hour(): number {
 
@@ -228,7 +255,7 @@ export class Sky {
 	get lies(): Bindings {
 
 		const { live, numbers, free } = this, { light, far, kept } = live!.picture.seen;
-		return { ...live!.clouds.lamp, fallen: live!.falls, dome: live!.dome, heavens: numbers, free, front: light, front_far: far, front_kept: kept };
+		return { ...live!.clouds.lamp, fallen: live!.falls, calm: this.calm, dome: live!.dome, heavens: numbers, free, front: light, front_far: far, front_kept: kept };
 
 	}
 
@@ -300,6 +327,9 @@ export class Sky {
 
 	}
 
+	/** How closed the sky is, by day: there the land gets a softer print than the clouds alone would, and a wider lens. */
+	private get closed(): number { return ( 1 - sunnyAt( this.open ) ) * Math.min( 1, Math.max( 0, ( this.live!.now.day.sun.up + 4 ) / 8 ) ); }
+
 	private get open(): number { return this.used.open.value ?? this.heard?.open ?? 0; }
 
 	private get bright(): number { return 2 ** ( this.used.bright.value ?? this.heard?.bright ?? 0 ); }
@@ -312,8 +342,9 @@ export class Sky {
 	 */
 	private get stops(): number {
 
-		// ( under a closed sky there is no such ground: what the dark clouds ask for stands )
-		return ( this.used.wider.value ?? 0 ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
+		// ( under a closed sky all of the ground is darker than what lights it, and in a wood no sun comes through: the lens opens for them )
+		const wider = this.used.wider.value ?? 0;
+		return wider + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
 
 	}
 
@@ -321,7 +352,7 @@ export class Sky {
 	get gain(): number {
 
 		const { day: { sun, unit } } = this.live!.now;
-		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up }, this.open, this.bright ).ev + this.stops );
+		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up, eased: this.closed }, this.open, this.bright ).ev + this.stops );
 
 	}
 
@@ -335,7 +366,7 @@ export class Sky {
 	/** The finished picture of the light in one, as large as it is. It goes with the next. */
 	develop( light: GpuTexture ): GpuTexture {
 
-		const { day: { sun, unit } } = this.live!.now, shown = this.grading.develop( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up }, this.open, this.bright );
+		const { day: { sun, unit } } = this.live!.now, shown = this.grading.develop( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up, eased: this.closed }, this.open, this.bright );
 		this.lent.push( shown );
 		return shown;
 
