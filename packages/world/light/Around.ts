@@ -5,7 +5,7 @@
 // This says to that light what stands there: things as they rest, the ground as it is drawn, what the clouds hold back, and how
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
-import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type Panorama, type Piece, type Plane, type Reader, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type Panorama, type Piece, type Plane, type Reader, type Seen, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -51,6 +51,8 @@ const VEIL = 1024, VEILS = 128;
 const PIECES = 12, COMES = 12;
 /** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
 const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
+/** so many materials the things may have ( settle.wgsl ), and so many more the guests */
+const MATERIALS = 128, OTHERS = 32;
 /** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
 const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
@@ -85,6 +87,11 @@ export class Around implements Stuff<Found>, Stands {
 	private readonly eye: GpuBuffer;
 	private readonly eyes = new Float32Array( 36 );
 	private readonly whats: GpuBuffer;
+	/** what each number that a pixel may have means ( faces.wgsl ), and how many of the guests' are taken */
+	private readonly of = new Float32Array( ( 3 + MATERIALS + OTHERS ) * 4 );
+	private others = 0;
+	/** the picture that was shaded last, for what is laid over it */
+	private seen: Seen | null = null;
 	private readonly asked: GpuBuffer;
 	private readonly veiling: GpuBuffer;
 	private readonly veils: GpuTexture;
@@ -112,7 +119,7 @@ export class Around implements Stuff<Found>, Stands {
 		this.detail = things.detail;
 		this.floor = [ low, high ];
 		this.bounds = { lo: [ - half, low, - half ], hi: [ half, high + TALL, half ] };
-		const materials = new Float32Array( told.materials.length * 12 ), words = new Uint32Array( materials.buffer ), whats = new Float32Array( 131 * 4 );
+		const materials = new Float32Array( told.materials.length * 12 ), words = new Uint32Array( materials.buffer ), whats = this.of;
 		told.materials.forEach( ( m, k ) => {
 
 			materials.set( [ ...m.front, m.gloss, ...m.through, m.matt, m.shine, 0, m.waxy, m.sheen ], k * 12 );
@@ -181,6 +188,41 @@ export class Around implements Stuff<Found>, Stands {
 
 		const over = Math.max( 1, eye[ 1 ] - this.groundAt( eye[ 0 ], eye[ 2 ] ) ), off = Math.min( 10 + 2 * over, toward[ 1 ] < - 0.01 ? over / - toward[ 1 ] : Infinity, 300 );
 		return middleOf( [ ...eye ], eye.map( ( e, k ) => e + toward[ k ] * off ) as unknown as Vec, ( x, z ) => this.groundAt( x, z ) );
+
+	}
+
+	/**
+	 * What a material of a guest is called in a picture ( guests/guest.wgsl `what` ).
+	 *
+	 * @param kind what it is ( render/light/common.wgsl )
+	 * @param glossy what part of it is glossy
+	 * @param shine how strongly
+	 */
+	known( kind: number, glossy: number, shine: number ): number {
+
+		const { of } = this, own = [ kind, glossy, shine ].map( Math.fround );
+		let k = 0;
+		while ( k < this.others && own.some( ( v, c ) => of[ ( 3 + MATERIALS + k ) * 4 + c ] !== v ) ) k ++;
+		if ( k === OTHERS ) throw new Error( `The guests of the world have more than ${ OTHERS } materials.` );
+		if ( k === this.others ) {
+
+			this.others ++;
+			of.set( own, ( 3 + MATERIALS + k ) * 4 );
+			this.kit.device.queue.writeBuffer( this.whats, 0, of );
+
+		}
+		return 3 + MATERIALS + k;
+
+	}
+
+	/** The light itself, for the guests, once it is there. */
+	get by(): Light | null { return this.comes > 0 ? this.light : null; }
+
+	/** The picture that was shaded last, as the light sees it: with the depth of its solids, or with the water's before them. */
+	pictured( before: 'solids' | 'water' ): Seen {
+
+		const { seen } = this;
+		return before === 'solids' ? seen! : { ...seen!, depth: seen!.told.fronts as GpuTexture };
 
 	}
 
@@ -257,7 +299,8 @@ export class Around implements Stuff<Found>, Stands {
 		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
 		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
-		light.shade( { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER }, near, { first: true, turn } );
+		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER };
+		light.shade( this.seen, near, { first: true, turn } );
 		return comes;
 
 	}

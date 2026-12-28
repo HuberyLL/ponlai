@@ -12,6 +12,7 @@
 // "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept.
 // "clock": true tells how long the graphics card takes for each pass, by its own clock. Where every job is one, the card is taken alone.
 // With "without": [ "shade: ", "march: |light: fog" ] what each of these adds to a picture too: the passes whose labels begin so are left out of every other picture.
+// --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,10 +22,10 @@ import { chromium } from 'playwright';
 import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
-const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) );
+const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 18 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 19 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -35,7 +36,7 @@ let code = 0, browser = null;
 try {
 
 	await server.listen();
-	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ given.far === undefined ? '' : '&far' }`;
+	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ given.far === undefined ? '' : '&far' }${ given.with ? `&${ given.with }` : '' }`;
 	await reservePage( { url } );
 	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock ), timeout: 7200 } );
 	// ( the place among the open pages is held all the same )

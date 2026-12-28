@@ -6,8 +6,9 @@
 //   near     the light round the eye goes on: what casts shade there, and what one thing sends another ( light/Around.ts );
 //            the water round it runs on, with its foam and the ground it wets ( water/Shallows.ts, water/Foams.ts )
 //   sun      all of it as the sun sees it ( light/Squares.ts )
-//   eye      all of it as the eye does: the ground's depth, the grass and the far trees, what stands near, the ground, the water
+//   eye      all of it as the eye does: the ground's depth, the grass and the far trees, what stands near, the ground, the guests, the water
 //   light    the haze, the hollows, the light on the land and on the water, and the sky behind and before it
+//   upon     what of the guests is seen through: smoke, sparks, rain
 //   gather   many pictures into one that is steady, as large as it is shown ( picture/Gathers.ts )
 //   develop  the glow, the exposure and the colours ( air/Sky.ts ), and the eight bits of a screen
 //
@@ -19,6 +20,9 @@ import { BUFFER, Sizes, TEXTURE, WGSL, type Bindings, type ComputePass, type Enc
 import fog from './air/fog.wgsl?raw';
 import heaven from './air/heaven.wgsl?raw';
 import { ALOFT, RIMS, type Sky, type Weather } from './air/Sky.ts';
+import { Casts } from './guests/Casts.ts';
+import type { Guest, Lit, Moment } from './guests/Guest.ts';
+import held from './guests/held.wgsl?raw';
 import corner from './land/corner.wgsl?raw';
 import ground from './land/ground.wgsl?raw';
 import land from './land/land.wgsl?raw';
@@ -27,6 +31,7 @@ import shares from './land/shares.wgsl?raw';
 import { Lawn } from './lawn/Lawn.ts';
 import { type Cooked, MAP, type Tile } from './land/format.ts';
 import type { Surfaces } from './land/Surfaces.ts';
+import type { Lamp } from '../render/light/index.ts';
 import { type Read, Tiles } from './land/Tiles.ts';
 import { Around, type Told as Surfaced } from './light/Around.ts';
 import hollow from './light/hollow.wgsl?raw';
@@ -57,6 +62,8 @@ const LOTS = 256;
 const BLOWS = [ 0.86, 0.51 ] as const;
 /** how many pictures without any water it takes until its waves stand still */
 const DRY = 30;
+/** the lamps of a world without guests: always the same list, for another one is looked through ( render/light/Lamps.ts ) */
+const NO_LAMPS: readonly Lamp[] = [];
 
 /** Where the eye is and what it sees by. Angles in radians, `angle` in degrees; `hour` is the one that the sky begins with, 0 to 24, `time` the second it is; `mist`: how much the mist that lies low scatters, a metre; `still`: the clouds stand, and the hour. */
 export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean }
@@ -98,6 +105,9 @@ export class OpenWorld {
 	readonly around: Around | null;
 	private readonly nearer: GpuBuffer;
 	private readonly water: Water;
+	/** what is no part of the cooked world and is drawn with it: people, effects, rain ( guests/Guest.ts ). Whoever puts one there takes it away again */
+	readonly guests: Guest[] = [];
+	private readonly casts: Casts;
 	readonly told: Told;
 	private readonly surfaces: Surfaces;
 	private readonly squares = new Squares( SUNS );
@@ -140,6 +150,7 @@ export class OpenWorld {
 		this.lawn = new Lawn( kit, green, this.bare );
 		this.water = new Water( kit, swell, things, { tides: from.tides, heights: this.heights, height: from.height, highs: this.lawn.highs, rivers: from.rivers, level: cooked.sea ?? - 1e4, side: cooked.size } );
 		this.around = surfaced && new Around( kit, things, this.tiles, this.frame, surfaced, from.height, this.heights, cooked.size );
+		this.casts = new Casts( kit );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );
 		this.told.heard = ( { full } ) => { this.fine = full > FULL ? Math.min( AT_ALL, this.fine * Math.min( 1.3, Math.sqrt( full / NEARLY ) ) ) : full < NEARLY ? Math.max( LIMIT, this.fine * 0.995 ) : this.fine; };
@@ -173,7 +184,7 @@ export class OpenWorld {
 
 		}
 		const target = own | TEXTURE.TARGET, drawn = this.drawns.take( width, height, () => ( {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint', 1, target ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
 			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
 		} ) );
 		return { ...this.whole, ...drawn };
@@ -239,7 +250,12 @@ export class OpenWorld {
 		const { things, far, lawn, water } = this, name = ( k: number ): string => `sun ${ k }`;
 		// ( nothing stirs in what the light keeps: what the wind has moved is asked for where it would rest )
 		things.blow( BLOWS, 0, look.time, look.eye, view.focal );
-		this.around?.go( still, sky, sea );
+		// ( the light that the guests give is told before it is asked for )
+		const { guests, around } = this, moment: Moment = { time: look.time, step: gone, turn: n, view, still, frame: uniform, light: around?.by ?? null, toward: sun, sea };
+		for ( const guest of guests ) guest.find?.( moment );
+		if ( around ) around.lamps = guests.length ? guests.flatMap( ( guest ) => guest.lamps?.( moment ) ?? [] ) : NO_LAMPS;
+		around?.go( still, sky, sea );
+		if ( guests.length ) this.casts.draw( guests, moment, sunWide );
 		if ( turns.length ) kit.submit( 'sun', ( encoder ) => {
 
 			for ( const { k, matrix, planes } of turns ) {
@@ -286,6 +302,15 @@ export class OpenWorld {
 			this.tiles.draw( over, inside, look.eye );
 			over.end();
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, water.lies );
+			// ( the things and the ground have told of every pixel by now: a guest that stands before them tells of its own )
+			const solid = guests.filter( ( guest ) => guest.stand );
+			if ( solid.length ) {
+
+				const among = encoder.beginRenderPass( { label: 'guests', colorAttachments: [ t.colours, t.facing, t.moves, t.rests ].map( ( c ) => ( { view: c.createView(), loadOp: 'load', storeOp: 'store' } ) ), depthStencilAttachment: { view: t.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+				for ( const guest of solid ) guest.stand!( among, moment );
+				among.end();
+
+			}
 			// eslint-disable-next-line ponlai/history-on-graph -- this frame has no graph: its passes stand here in their order
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
@@ -296,6 +321,15 @@ export class OpenWorld {
 		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted }, wide / width, n ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, 0, 0, 0 ) );
+		// ( without the light round the eye nothing of theirs can be lit but what stands )
+		const lay = round > 0 && guests.length > 0, lit = ( before: 'solids' | 'water' ): Lit => ( { ...moment, light: around!.by!, seen: around!.pictured( before ), sum: t.near } );
+		if ( lay ) {
+
+			const solids = lit( 'solids' );
+			this.casts.shade( solids );
+			for ( const guest of guests ) guest.shade?.( solids );
+
+		}
 		if ( round === 0 ) kit.computing( 'mirrored alone', ( pass ) => kit.compute( 'mirrored alone', ALONE, 'main' ).run( pass, { frame: uniform, fronts: t.front, depths: t.depth, skin: t.faces, met: t.met }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) ) );
 		const beyond = sky.beyondIt( view, shift, [ width, height ], t.front );
 		// ( several passes in one; where they are timed, one for each )
@@ -327,6 +361,15 @@ export class OpenWorld {
 			within( 'level', ( pass ) => sky.level( pass ) );
 
 		} ) );
+		const thin = lay ? guests.filter( ( guest ) => guest.upon ) : [];
+		if ( thin.length ) {
+
+			const whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, front = lit( 'water' );
+			kit.computing( 'upon, take', ( pass ) => kit.compute( 'upon, take', [ frame, held ], 'take' ).run( pass, { frame: uniform, sum: t.near, lit: t.lit }, ...whole ) );
+			for ( const guest of thin ) guest.upon!( front );
+			kit.computing( 'upon, give', ( pass ) => kit.compute( 'upon, give', [ frame, held ], 'give' ).run( pass, { frame: uniform, sum: t.near, laid: t.lit }, ...whole ) );
+
+		}
 		// ( from here on the picture is as large as it is shown )
 		gathers.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves }, t.gathered );
 		sky.measure();

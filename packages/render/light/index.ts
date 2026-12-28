@@ -13,7 +13,7 @@ export { CARPET, copyAt, glowingAs } from './Glows.ts';
 export type { SmallLight } from './Glows.ts';
 export type { Lamp } from './Lamps.ts';
 export { Light, middleOf } from './Light.ts';
-export type { Face, Piece, Reader, Shining, Vapour } from './Light.ts';
+export type { Face, Piece, Reader, Seen, Shining, Vapour } from './Light.ts';
 export { EVERYTHING } from './Maps.ts';
 export type { Casters, FineMap, Plane, Sway, Veil, Which } from './Maps.ts';
 export { Rain } from './Rain.ts';

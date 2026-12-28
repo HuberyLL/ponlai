@@ -1,0 +1,59 @@
+// What is no part of the cooked world and is drawn in its frame all the same: people, what an effect throws about, rain. Each says
+// for itself what it is, and the world asks it at the right moment of a picture ( World.ts ):
+//
+//   find     where everything of it is now, before anything of the picture is drawn
+//   cast     its solids once more, as the sun sees them ( Casts.ts ), for the shade that they throw
+//   lamps    the light that it gives
+//   stand    its solids among all else that stands: they tell of themselves what the ground does ( guest.wgsl ), and are lit like it
+//   shade    what it takes from the light of what stands behind it, once that is known: smoke before the sun
+//   upon     what is seen through, over the picture that is lit, its water and its sky with it
+//
+// A guest keeps nothing of the wall clock: what it shows follows from the second of the picture and from what it was told.
+import type { GpuBuffer, RenderPass } from '../../render/detail/index.ts';
+import type { Lamp, Light, Seen } from '../../render/light/index.ts';
+import type { Vec, View } from '../maths.ts';
+import code from './guest.wgsl?raw';
+
+/** One picture, for a guest. */
+export interface Moment {
+	/** the second it is, how many have gone by since the last picture, and how many pictures there were before */
+	time: number;
+	step: number;
+	turn: number;
+	/** as the eye sees, with the picture's own shift and without it */
+	view: View;
+	still: View;
+	/** what every shader of the world knows ( picture/frame.wgsl ) */
+	frame: GpuBuffer;
+	/** the light round the eye; null as long as there is none yet: then nothing is asked for but `find` and `stand` */
+	light: Light | null;
+	/** the way to the sun or the great moon */
+	toward: Vec;
+	/** the height of the sea, metres */
+	sea: number;
+}
+/** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. */
+export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer }
+
+export interface Guest {
+	find?( now: Moment ): void;
+	/** `toClip`: from the world into the map, a uniform of one matrix; `flat`: how wide one of its texels is, metres. The pass has a depth of CAST_DEPTH and nothing else. */
+	cast?( pass: RenderPass, map: { toClip: GpuBuffer; flat: number } ): void;
+	/** Balls that hold what it casts; none: it casts nothing now. */
+	round?(): readonly { at: Vec; far: number }[];
+	lamps?( now: Moment ): readonly Lamp[];
+	stand?( pass: RenderPass, now: Moment ): void;
+	shade?( lit: Lit ): void;
+	upon?( lit: Lit ): void;
+	destroy(): void;
+}
+
+/** What a guest's shader begins with, behind picture/frame.wgsl: what it tells of a pixel. */
+export const GUEST = code;
+/** What it is drawn into, and how it hides what is behind it. */
+export const GUESTS: { targets: object[]; depth: object } = {
+	targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'rgba16uint' } ],
+	depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
+};
+/** The depth of the maps that they cast their shade by: 0 nearest the sun. */
+export const CAST_DEPTH = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 1, depthBiasSlopeScale: 1.5 } as const;
