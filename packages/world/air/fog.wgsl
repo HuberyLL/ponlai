@@ -7,6 +7,7 @@
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 3 ) var last: texture_3d<f32>;
 @group( 0 ) @binding( 9 ) var airs: texture_3d<f32>;                   // near by: how much of the lamp's light gets there, and how much that counts ( light/beams.wgsl )
+@group( 0 ) @binding( 120 ) var glows: texture_3d<f32>;                 // near by: what fires and lamps send toward the eye from there, for a metre's worth of mist ( light/glows.wgsl ); a single cell where none burns
 @group( 0 ) @binding( 5 ) var cells: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 7 ) var maps: texture_2d<f32>;                   // the world from above: how open to the sky, how deep in the wood
 @group( 0 ) @binding( 8 ) var grounds: texture_2d<f32>;                // and how high the ground lies
@@ -71,7 +72,9 @@ const ROUND = 0.6 / PI;
 		// what the air of this stretch adds: its own light where the lamp shines, grey where not
 		let adds = mix( max( had.left - air.left, vec3f( 0 ) ) * ROUND * s.rgb, max( air.light - had.light, vec3f( 0 ) ), s.a );
 		let part = exp( -mistAt( p ) * ( far - before ) );
-		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + s.rgb * ROUND ) * ( 1 - part ) );
+		var fires = vec3f( 0 );
+		if ( all( vec3u( at.xy, k ) < textureDimensions( glows ) ) ) { fires = textureLoad( glows, vec3u( at.xy, k ), 0 ).rgb; }
+		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + s.rgb * ROUND + fires ) * ( 1 - part ) );
 		gone *= part;
 		// ( the fourth: what the mist alone leaves; the clean air's share is told by its colours elsewhere )
 		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) ) ) );

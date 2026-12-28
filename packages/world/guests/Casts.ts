@@ -16,6 +16,7 @@ export class Casts {
 	private readonly views: GpuView[];
 	private readonly numbers: GpuBuffer;
 	private readonly toClips: GpuBuffer[];
+	private readonly rows: GpuBuffer[];
 	private any = false;
 
 	constructor( private readonly kit: Kit ) {
@@ -24,13 +25,14 @@ export class Casts {
 		this.views = [ 0, 1 ].map( ( k ) => this.depth.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
 		this.numbers = kit.uniform( 'guests, casts', new Float32Array( 32 ) );
 		this.toClips = [ 0, 1 ].map( ( k ) => kit.buffer( `guests, cast ${ k }`, 64, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
+		this.rows = [ 0, 1 ].map( ( k ) => kit.buffer( `guests, cast ${ k }, by rows`, 64, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
 
 	}
 
 	/** Draws those of them that are near. `half`: half the sun's width, as a slope. */
 	draw( guests: readonly Guest[], { still: { eye }, toward }: Moment, half: number ): void {
 
-		const { kit, views, numbers, toClips } = this, off = ( { at, far }: Ball ): number => Math.max( 0, Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] ) - far );
+		const { kit, views, numbers, toClips, rows: byRows } = this, off = ( { at, far }: Ball ): number => Math.max( 0, Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] ) - far );
 		const casting = guests.map( ( guest ) => ( { guest, balls: guest.cast ? guest.round?.() ?? [] : [] } ) ).filter( ( { balls } ) => balls.length > 0 ), near = casting.flatMap( ( { balls } ) => balls ).filter( ( b ) => off( b ) < WIDE ).sort( ( a, b ) => off( a ) - off( b ) );
 		this.any = near.length > 0;
 		if ( ! this.any ) return;
@@ -57,8 +59,9 @@ export class Casts {
 			const [ x, y ] = [ ( a0 + a1 ) / 2, ( b0 + b1 ) / 2 ].map( ( m ) => Math.round( m / flat ) * flat ), rows = [ [ ...u.map( ( n ) => n / wide ), - x / wide ], [ ...v.map( ( n ) => n / wide ), - y / wide ], [ ...toward.map( ( n ) => - n / deep ), ( c1 + 0.1 ) / deep ] ];
 			told.set( [ ...rows.flat(), 1, flat, deep, half ], k * 16 );
 			kit.device.queue.writeBuffer( toClips[ k ], 0, Float32Array.from( [ 0, 1, 2, 3 ].flatMap( ( c ) => [ rows[ 0 ][ c ], rows[ 1 ][ c ], rows[ 2 ][ c ], c === 3 ? 1 : 0 ] ) ) );
+			kit.device.queue.writeBuffer( byRows[ k ], 0, Float32Array.of( ...rows.flat(), 1, 0, 0, 0 ) );
 			const pass = encoder.beginRenderPass( { label: 'guests as the sun sees them', colorAttachments: [], depthStencilAttachment: { view: views[ k ], depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-			for ( const { guest } of casting ) guest.cast!( pass, { toClip: toClips[ k ], flat } );
+			for ( const { guest } of casting ) guest.cast!( pass, { toClip: toClips[ k ], rows: byRows[ k ], flat } );
 			pass.end();
 
 		} ) );

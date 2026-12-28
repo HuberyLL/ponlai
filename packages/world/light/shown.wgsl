@@ -9,11 +9,19 @@ fn shownAt( pixel: vec2u ) -> Shown {
 
 	let kept = textureLoad( colours, pixel, 0 );
 	let more = textureLoad( facing, pixel, 0 );
-	let what = whats[ u32( textureLoad( moves, pixel, 0 ).w + 0.5 ) ];
+	let which = textureLoad( moves, pixel, 0 ).w;
+	let what = whats[ min( u32( which + 0.5 ), 162 ) ];
 	let colour = kept.rgb * kept.rgb;
 	// ( frame.wgsl `throughOf`; through a leaf comes what it does not keep, yellower than what it throws back )
 	let leaf = ( more.w - 2 * floor( more.w / 2 ) ) / 0.98;
 	var s = Shown( vec4f( colour, kept.a ), vec4f( colour * vec3f( 1.25, 1.2, 0.55 ) * leaf, what.z ), unfolded( more.xy ).xzy, vec3f( 1 ), vec3f( 1 ) );
+	if ( which > SAYS_ITSELF ) {
+
+		let own = textureLoad( rests, pixel, 0 );
+		let past = vec3f( vec3u( own.w & 31, ( own.w >> 5 ) & 63, own.w >> 11 ) ) / vec3f( 31, 63, 31 );
+		s.through = vec4f( past * past, f32( own.z >> 8 ) * ( 2.0 / 255 ) );
+
+	}
 	// ( what is smaller than the maps tell: between the blades, in the hollows of the ground )
 	s.round *= more.z;
 	if ( textureLoad( fronts, pixel, 0 ) > textureLoad( depth, pixel, 0 ) ) {
@@ -32,7 +40,8 @@ fn shownAt( pixel: vec2u ) -> Shown {
 /** how far the wind has brought it ( settle.wgsl ) */
 fn broughtBy( pixel: vec2u ) -> vec3f {
 
-	if ( textureLoad( moves, pixel, 0 ).w < 2.5 ) { return vec3f( 0 ); }
+	let which = textureLoad( moves, pixel, 0 ).w;
+	if ( which < 2.5 || which > SAYS_ITSELF ) { return vec3f( 0 ); }
 	return vec3f( bitcast<vec3i>( textureLoad( rests, pixel, 0 ).yzw << vec3u( 16 ) ) >> vec3u( 16 ) ) / 65534;
 
 }
