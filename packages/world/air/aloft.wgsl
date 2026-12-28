@@ -45,7 +45,13 @@ fn skyLight( n: vec3f ) -> vec3f {
 /** where a way stands in the picture of the whole sky */
 fn domed( d: vec3f ) -> vec2f { return vec2f( atan2( d.y, d.x ) / TAU, sqrt( asin( clamp( d.z, 0.0, 1.0 ) ) / ( 0.5 * PI ) ) ); }
 /** what something that is not quite smooth mirrors of it */
-fn bright( way: vec3f ) -> vec3f { return textureSampleLevel( dome, smooth_, domed( aloft( way ) ), 0.0 ).xyz; }
+fn bright( way: vec3f ) -> vec3f {
+
+	let d = aloft( way );
+	let l = textureSampleLevel( dome, smooth_, domed( d ), 0.0 );
+	return l.xyz + ( 1.0 - l.w ) * through( d.z ) / PI;
+
+}
 
 // The light in the air before the eye is kept in cells that grow with their distance ( fog.wgsl ): how far they reach, metres, and
 // where between the eye, 0, and there, 1, a distance lies.
