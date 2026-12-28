@@ -10,6 +10,6 @@ export { Performer } from './Performer.ts';
 export type { Intent, BodyPlace } from './Performer.ts';
 export { Rig } from './Rig.ts';
 export type { RestSkin, RigNames } from './Rig.ts';
-export { J } from './Skeleton.ts';
+export { J, PARENT, STANDARD } from './Skeleton.ts';
 export type { Joint } from './Skeleton.ts';
 export { Together } from './Together.ts';
