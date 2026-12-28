@@ -13,7 +13,7 @@ import type { Vec } from '../../light/Directions.ts';
 import { lots } from '../Shape.ts';
 import { muchOf, standsAt, type Holding } from '../Held.ts';
 import type { Discharged } from './Thunder.ts';
-import { above, boned, branched, framed, over, type Bone, type Cloud, type Frame, type Growth, type Tree } from './ThunderTrees.ts';
+import { above, boned, bonesOf, branched, coursed, framed, over, type Bone, type Cloud, type Course, type Frame, type Growing, type Growth, type Takes, type Tree } from './ThunderTrees.ts';
 
 /** Where a stroke goes: over the shape itself; to another knot of it; to a place in the world; or so far off it, along the way off it there, the way it runs and the way across. */
 export const OVER = 0, TO_KNOT = 1, TO_PLACE = 2, AWAY = 3;
@@ -23,38 +23,72 @@ export interface Stroke { of: number; count: number; form: number; copy: number;
 /** Numbers to a stroke (thunder.wgsl `Stroke`), and stretches to a block of work. */
 export const STROKE = 32, BLOCK = 16;
 
-/** What a shape's discharges can take: the knots over it, all trees that have grown there, by kind, the knots where one may begin, and those that others leap off, each far from those before it; and how much room there is on it, over that on a ball in a hand, no less than 1. */
-export interface Ways { cloud: Cloud; /** the arcs that tell it, each turn others */ bones: ( turn: number ) => Bone[]; strikes: Grown; ferns: Grown; skin: number[]; tips: number[]; room: number }
-/** And those of the open air. */
-export interface Air { cloud: Cloud; leaps: Grown; brushes: Grown }
-/** So many trees of a kind, of which each turn has the next. One grows when it is first asked for, always the same whenever that is: no picture has to wait for all of them. */
-export type Grown = ( turn: number ) => Tree;
-function grown<T>( many: number, grow: ( n: number ) => T ): ( turn: number ) => T {
+/** So many of a kind that grow, of which each turn has the next. One is there when it is first asked for, always the same whenever that is; `tend` grows it a little before that, so that no picture has to wait for it. */
+export class Grove<T> {
 
-	const all: T[] = [];
-	return ( turn ) => all[ turn % many ] ??= grow( turn % many );
+	private readonly all: ( T | null )[];
+	private readonly under: ( Growing<T> | null )[];
+
+	constructor( readonly many: number, private readonly grow: ( n: number ) => Growing<T> ) {
+
+		this.all = new Array<T | null>( many ).fill( null );
+		this.under = new Array<Growing<T> | null>( many ).fill( null );
+
+	}
+
+	/** Whether the one of a turn is there. */
+	has( turn: number ): boolean { return this.all[ turn % this.many ] !== null; }
+
+	/** The one of a turn. */
+	of( turn: number ): T {
+
+		const n = turn % this.many;
+		while ( ! this.tend( n ) );
+		return this.all[ n ]!;
+
+	}
+
+	/** Grows the one of a turn for another that needs it, with the same stops. */
+	*until( turn: number ): Growing<void> { while ( ! this.tend( turn ) ) yield; }
+
+	/** Grows the one of a turn on to its next stop, and says whether it is there. */
+	tend( turn: number ): boolean {
+
+		const n = turn % this.many;
+		if ( this.all[ n ] !== null ) return true;
+		const next = ( this.under[ n ] ??= this.grow( n ) ).next();
+		if ( ! next.done ) return false;
+		this.all[ n ] = next.value;
+		this.under[ n ] = null;
+		return true;
+
+	}
 
 }
-/** How many of each kind there are, and the most stretches of those of the open air and of those of one shape. */
-const TREES = { leaps: 14, brushes: 14, bones: 8, strikes: 20, ferns: 40 };
 
-/** The most stretches of the arcs that tell a shape. */
-const MOST_LONG = 2000;
+/** What a shape's discharges can take: the knots over it, all trees that have grown there, by kind, the knots where one may begin, and those that others leap off, each far from those before it; and how much room there is on it, over that on a ball in a hand, no less than 1. */
+export interface Ways { cloud: Cloud; /** what arcs tell it, where those go that go all along its parts, and all of them, each turn others */ frame: Grove<Frame>; courses: Grove<Course>; bones: Grove<Bone[]>; strikes: Grove<Tree>; ferns: Grove<Tree>; skin: readonly number[]; tips: readonly number[]; room: number }
+/** And those of the open air. */
+export interface Air { cloud: Cloud; leaps: Grove<Tree>; brushes: Grove<Tree> }
+
+/** How many of each kind there are, and the most stretches of the arcs that tell a shape. */
+const TREES = { leaps: 14, brushes: 14, bones: 8, strikes: 20, ferns: 40 }, MOST_LONG = 2000;
 /** How each kind grows. */
 const STRIKES: Growth = { many: 330, keeps: 3, drawn: 1.2, straight: 4, crowded: 2 }, FERNS: Growth = { many: 260, keeps: 2, drawn: 0.5, straight: 2, crowded: 3 };
 const LEAPS: Growth = { many: 420, keeps: 3, drawn: 0.7, straight: 4, crowded: 2, toward: [ 0, 1, 0 ], until: 1 }, BRUSHES: Growth = { many: 520, keeps: 1, drawn: 0.6, straight: 3, crowded: 3, toward: [ 0, 1, 0 ], until: 1 };
+/** The most stretches of all those of the open air and of those of one shape. Each tree has a place of its own among them, whenever it grows. */
 export const OF_AIR = TREES.leaps * LEAPS.many + TREES.brushes * BRUSHES.many, OF_A_SHAPE = TREES.bones * MOST_LONG + TREES.strikes * STRIKES.many + TREES.ferns * FERNS.many;
 
 /** The trees of the open air, the same for all. */
-export function airs( list: number[] ): Air {
+export function airs( takes: Takes ): Air {
 
-	const cloud = above( 0.6, 0.04, 9000, 3 );
-	return { cloud, leaps: grown( TREES.leaps, ( n ) => branched( cloud, 0, LEAPS, lots( 100 + n ), list ) ), brushes: grown( TREES.brushes, ( n ) => branched( cloud, 0, BRUSHES, lots( 200 + n ), list ) ) };
+	const cloud = above( 0.6, 0.04, 9000, 3 ), grove = ( many: number, how: Growth, own: number, first: number ) => new Grove( many, ( n ) => branched( cloud, 0, how, lots( own + n ), first + n * how.many, takes ) );
+	return { cloud, leaps: grove( TREES.leaps, LEAPS, 100, 0 ), brushes: grove( TREES.brushes, BRUSHES, 200, TREES.leaps * LEAPS.many ) };
 
 }
 
 /** Some of a cloud's knots, each as far as may be from those just before it, and rather where the shape is sharp: whichever few come one after another are spread over all of it. */
-function spread( { at, sharp }: Cloud, from: readonly number[], many: number, keen: number, lot: () => number ): number[] {
+function spread( { at, sharp }: Cloud, from: ArrayLike<number>, many: number, keen: number, lot: () => number ): number[] {
 
 	const out: number[] = [];
 	for ( let i = 0; i < many; i ++ ) {
@@ -62,7 +96,10 @@ function spread( { at, sharp }: Cloud, from: readonly number[], many: number, ke
 		let best = 0, well = - 1;
 		for ( let k = 0; k < 40; k ++ ) {
 
-			const n = from[ Math.min( Math.floor( lot() * from.length ), from.length - 1 ) ], apart = out.slice( - 10 ).reduce( ( least, m ) => Math.min( least, Math.hypot( at[ n * 3 ] - at[ m * 3 ], at[ n * 3 + 1 ] - at[ m * 3 + 1 ], at[ n * 3 + 2 ] - at[ m * 3 + 2 ] ) ), 1e3 ), good = apart * ( 1 + keen * sharp[ n ] );
+			const n = from[ Math.min( Math.floor( lot() * from.length ), from.length - 1 ) ];
+			let least = 1e6;
+			for ( let j = Math.max( i - 10, 0 ); j < i; j ++ ) { const m = out[ j ], x = at[ n * 3 ] - at[ m * 3 ], y = at[ n * 3 + 1 ] - at[ m * 3 + 1 ], z = at[ n * 3 + 2 ] - at[ m * 3 + 2 ]; least = Math.min( least, x * x + y * y + z * z ); }
+			const good = Math.sqrt( least ) * ( 1 + keen * sharp[ n ] );
 			if ( good > well ) { well = good; best = n; }
 
 		}
@@ -73,21 +110,23 @@ function spread( { at, sharp }: Cloud, from: readonly number[], many: number, ke
 
 }
 
-/** Those of a shape: two of three are drawn along with its lines and one against them. */
-export function waysOver( shape: Holding[ 'shape' ], { knots, strays }: Discharged, list: number[] ): Ways {
+/** Those of a shape: two of three are drawn along with its lines and one against them. `first`: where its stretches begin among all. */
+export function waysOver( shape: Holding[ 'shape' ], { knots, strays }: Discharged, first: number, takes: Takes ): Ways {
 
 	// (what is small is seen from near by)
-	const rough = over( shape, knots, 7000 ), gap = knots * Math.min( Math.max( Math.sqrt( rough.count / 1200 ), 0.5 ), 1 ), cloud = gap < knots ? over( shape, gap, 7000 ) : rough, lot = lots( 31 );
-	const grow = ( how: Growth, many: number, own: number ) => {
+	const cloud = over( shape, knots, 7000, ( count ) => knots * Math.min( Math.max( Math.sqrt( count / 1200 ), 0.5 ), 1 ) ), { count, gap } = cloud, along = cloud.along!, off = cloud.off!, lot = lots( 31 ), skin: number[] = [];
+	// (where a line goes the way that is off the shape it has left it: there nothing begins)
+	for ( let n = 0; n < count; n ++ ) if ( along[ n * 3 ] * off[ n * 3 ] + along[ n * 3 + 1 ] * off[ n * 3 + 1 ] + along[ n * 3 + 2 ] * off[ n * 3 + 2 ] < 0.6 ) skin.push( n );
+	const grove = ( many: number, how: Growth, own: number, first: number ) => {
 
 		const roots = spread( cloud, skin, many, 1, lot );
-		return grown( many, ( n ) => branched( cloud, roots[ n ], n % 3 === 2 ? { ...how, drawn: - how.drawn } : how, lots( own + n ), list ) );
+		return new Grove( many, ( n ) => branched( cloud, roots[ n ], n % 3 === 2 ? { ...how, drawn: - how.drawn } : how, lots( own + n ), first + n * how.many, takes ) );
 
 	};
-	// (where a line goes the way that is off the shape it has left it: there nothing begins)
-	const { along, off } = cloud, skin = Array.from( { length: cloud.count }, ( _, n ) => n ).filter( ( n ) => along![ n * 3 ] * off![ n * 3 ] + along![ n * 3 + 1 ] * off![ n * 3 + 1 ] + along![ n * 3 + 2 ] * off![ n * 3 + 2 ] < 0.6 );
-	let frame: Frame | null = null;
-	return { cloud, bones: grown( TREES.bones, ( n ) => boned( cloud, frame ??= framed( cloud ), strays, lots( 500 + n ), list ) ), strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), skin, tips: spread( cloud, skin, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
+	const frame = new Grove( 1, () => framed( cloud ) ), strikes = first + TREES.bones * MOST_LONG, ferns = strikes + TREES.strikes * STRIKES.many;
+	const courses = new Grove( TREES.bones, function* ( n ): Growing<Course> { yield* frame.until( 0 ); return yield* coursed( cloud, frame.of( 0 ), strays, lots( 500 + n ) ); } );
+	const bones = new Grove( TREES.bones, function* ( n ): Growing<Bone[]> { yield* courses.until( n ); return yield* boned( cloud, frame.of( 0 ), courses.of( n ), first + n * MOST_LONG, MOST_LONG, takes ); } );
+	return { cloud, frame, courses, bones, strikes: grove( TREES.strikes, STRIKES, 300, strikes ), ferns: grove( TREES.ferns, FERNS, 400, ferns ), skin, tips: spread( cloud, skin, 96, 3, lot ), room: Math.max( count * gap * gap / 0.2, 1 ) };
 
 }
 
@@ -140,15 +179,18 @@ const NEXT = 0.6, ONE = 0.03;
 /** From each shape to those after it. */
 function linksOf( one: Holding, ways: Ways, others: readonly { one: Holding; ways: Ways }[] ): Link[] {
 
-	const known = linked.get( one );
+	const known = others.length > 0 ? linked.get( one ) : [];
 	if ( known ) return known;
-	const second = one.begins + 1, out: Link[] = [], told = ( of: { one: Holding; ways: Ways } ) => of.ways.bones( 0 ).filter( ( { rib } ) => rib === 0 ).flatMap( ( { tree: { way } } ) => way ).map( ( n ) => ( { n, at: knotAt( of.one, of.ways.cloud, n, 0, second ).at } ) ), mine = told( { one, ways } );
+	const second = one.begins + 1, out: Link[] = [], told = ( of: { one: Holding; ways: Ways } ) => of.ways.courses.of( 0 ).along.flat().map( ( n ) => ( { n, at: knotAt( of.one, of.ways.cloud, n, 0, second ).at } ) ), mine = told( { one, ways } );
 	for ( const other of others ) {
 
 		let best: Link | null = null, least = NEXT * one.size;
 		for ( const { n: to, at } of told( other ) ) for ( const { n: from, at: own } of mine ) {
 
-			const d = Math.hypot( own[ 0 ] - at[ 0 ], own[ 1 ] - at[ 1 ], own[ 2 ] - at[ 2 ] );
+			// (whatever is farther along one axis alone is not looked at any closer)
+			const x = own[ 0 ] - at[ 0 ], y = own[ 1 ] - at[ 1 ], z = own[ 2 ] - at[ 2 ];
+			if ( x > least || - x > least || y > least || - y > least || z > least || - z > least ) continue;
+			const d = Math.hypot( x, y, z );
 			if ( d < least ) { least = d; best = { from, to, other }; }
 
 		}
@@ -160,26 +202,89 @@ function linksOf( one: Holding, ways: Ways, others: readonly { one: Holding; way
 
 }
 
+/** One event of a slot, the `turn`th: its own number, the chance it goes by from there on, and when it begins. */
+function eventOf( { of: { seed }, begins }: Holding, kind: number, slot: number, turn: number, { many, each }: { many: number; each: number } ): { id: number; lot: () => number; start: number } {
+
+	const phase = ( slot + 0.7 * lots( hashed( seed, kind, slot ) )() ) / many, id = hashed( seed, kind, slot, turn ), lot = lots( id );
+	return { id, lot, start: begins + ( turn - phase + 0.25 * lot() ) * each };
+
+}
+
+/** Whether a slot has anything at a second: only as many do as there is of the energy by then. */
+const isThere = ( one: Holding, slot: number, second: number ) => second >= one.begins && ( slot * 0.618034 + 0.2 ) % 1 < muchOf( one, second ) * 1.2;
+
+/** How many slots each kind has on a shape, how long a slot has for one event, seconds, and how many events back one may still be seen or keep others off. */
+function kindsOf( { held: { what }, size, much }: Holding, { room }: Ways ): { many: number; each: number; before: number }[] {
+
+	const own = what as unknown as Discharged, kinds = [ [ own.strikes * room ** 0.45, 0.5 ], [ own.leaps * room ** 0.4, 0.42 ], [ own.ferns * room ** 0.6, 0.5 ], [ own.brushes * room ** 0.6, 0.3 ] ];
+	return kinds.map( ( [ slots, each ] ) => ( { many: Math.round( slots * Math.min( Math.sqrt( much ), 2 ) ), each: each * own.each * Math.sqrt( size ), before: Math.ceil( ( OUT + YOUNG ) / each ) } ) );
+
+}
+
+/** The arcs that tell an energy's shape, the `k`th of its bones each: how long one keeps to a way, seconds, and how much of that is over when the energy begins. Each has a beat of its own, so that they never go out together. */
+function beatsOf( { held: { what }, size }: Holding, ways: Ways ): { k: number; rib: number; keeps: number; late: number }[] {
+
+	const own = what as unknown as Discharged;
+	return own.spine > 0 ? bonesOf( ways.frame.of( 0 ) ).map( ( rib, k ) => ( { k, rib, keeps: KEEPS * own.each * Math.sqrt( size ) * ( 0.8 + 0.4 * ( k * 0.7548 % 1 ) ), late: k * 0.618034 % 1 } ) ).filter( ( { rib } ) => rib <= own.ribs ) : [];
+
+}
+
+/** So many times as many events are looked at to find when each of what grows is first needed. */
+const LOOKS = 4;
+/** Something that an energy comes to: which of what grows, and at what second first. */
+export interface Need { at: number; grove: Pick<Grove<unknown>, 'has' | 'of' | 'tend'>; turn: number }
+/** All that an energy comes to, each once, the first first. */
+export function needsOf( one: Holding, ways: Ways, air: Air, others: readonly { one: Holding; ways: Ways }[] ): Need[] {
+
+	const { of: { seed }, begins, size } = one, out: Need[] = [], turned = seed & 1023, beats = beatsOf( one, ways );
+	if ( beats.length > 0 ) {
+
+		for ( let n = 0; n < ways.bones.many; n ++ ) out.push( { at: begins + Math.min( ...beats.map( ( { keeps, late } ) => Math.max( n - late, 0 ) * keeps ) ), grove: ways.bones, turn: turned + n } );
+		for ( const { from } of linksOf( one, ways, others ) ) for ( let n = 0; n < air.leaps.many; n ++ ) out.push( { at: begins + 8 * ANEW * Math.sqrt( size ) * n, grove: air.leaps, turn: from + n } );
+
+	}
+	kindsOf( one, ways ).forEach( ( { many, each }, kind ) => {
+
+		const grove = [ ways.strikes, air.leaps, ways.ferns, air.brushes ][ kind ];
+		// (all slots by turns, until each that grows has had its own, and a turn more: what goes in one may begin before the last of the turn
+		// before. There are some that nothing comes to)
+		const starts = new Map<number, number>();
+		for ( let turn = 0, more = 1; many > 0 && more >= 0 && turn * many < LOOKS * grove.many + 2 * many; turn ++ ) {
+
+			if ( starts.size === grove.many ) more --;
+			for ( let slot = 0; slot < many; slot ++ ) {
+
+				const n = ( turn * many + slot + turned ) % grove.many, { start } = eventOf( one, kind, slot, turn, { many, each } );
+				if ( start < ( starts.get( n ) ?? Infinity ) && isThere( one, slot, start ) ) starts.set( n, start );
+
+			}
+
+		}
+		for ( const [ turn, at ] of starts ) out.push( { at, grove, turn } );
+
+	} );
+	return out.sort( ( a, b ) => a.at - b.at );
+
+}
+
 /** All strokes of one energy that are seen while a frame is open round a second, those that matter most first. `ground`: how high it is somewhere; `others`: the shapes of the same event that discharge too and come after this one. */
 export function strokesAt( one: Holding, of: number, form: number, ways: Ways, air: Air, time: number, long: number, ground: ( x: number, z: number ) => number, others: readonly { one: Holding; ways: Ways }[] = [] ): Stroke[] {
 
-	const { held: { what }, shape, of: { seed }, begins, size, much: whole } = one, own = what as unknown as Discharged, copies = shape.ways?.length ?? 1, { cloud, room, tips } = ways, root = Math.sqrt( size ), out: Stroke[] = [];
+	const { held: { what }, shape, of: { seed }, begins, size } = one, own = what as unknown as Discharged, copies = shape.ways?.length ?? 1, { cloud, room, tips } = ways, root = Math.sqrt( size ), out: Stroke[] = [];
 	const base = { of, form, bow: 0, lift: 0, to: [ 0, 0, 0 ] as Vec }, pick = <T>( all: ArrayLike<T>, lot: number ): T => all[ Math.min( Math.floor( lot * all.length ), all.length - 1 ) ];
-	/** the arcs that tell it, each with a beat of its own, so that they never go out together: which it is at a turn, and when that begins */
-	const bones = own.spine > 0 ? ways.bones( 0 ).flatMap( ( { rib }, k ) => rib > own.ribs ? [] : [ { rib, keeps: KEEPS * own.each * root * ( 0.8 + 0.4 * ( k * 0.7548 % 1 ) ), late: k * 0.618034 % 1, is: ( turn: number ) => ways.bones( turn + ( seed & 1023 ) )[ k ].tree } ] ) : [];
+	/** the arcs that tell it, and which of all each is at a turn */
+	const bones = beatsOf( one, ways ).map( ( { k, ...beat } ) => ( { ...beat, is: ( turn: number ) => ways.bones.of( turn + ( seed & 1023 ) )[ k ].tree } ) );
 	const boneAt = ( { keeps, late, is }: typeof bones[ number ], second: number ) => is( Math.max( Math.floor( ( second - begins ) / keeps + late ), 0 ) );
 
 	/** a discharge of a kind, the `turn`th at one of its places; null where there is none */
 	const struck = ( kind: number, slot: number, turn: number, many: number, start: number, id: number, lot: () => number ): Struck | null => {
 
-		// (only as many as there is of it by then)
-		const there = muchOf( one, start );
-		if ( start < begins || ( slot * 0.618034 + 0.2 ) % 1 >= there * 1.2 ) return null;
+		if ( ! isThere( one, slot, start ) ) return null;
 		// (those that strike one after another take places far apart: `spread`)
-		const copy = Math.min( Math.floor( lot() * copies ), copies - 1 ), turns = turn * many + slot + ( seed & 1023 ), strong = ( 0.45 + 0.55 * lot() ) * Math.min( there, 1 ) ** 0.5 * ( kind < FERN ? 1 : own.faint ), stands = ( n: number ) => knotAt( one, cloud, n, copy, start );
+		const copy = Math.min( Math.floor( lot() * copies ), copies - 1 ), turns = turn * many + slot + ( seed & 1023 ), strong = ( 0.45 + 0.55 * lot() ) * Math.min( muchOf( one, start ), 1 ) ** 0.5 * ( kind < FERN ? 1 : own.faint ), stands = ( n: number ) => knotAt( one, cloud, n, copy, start );
 		if ( kind === STRIKE || kind === FERN ) {
 
-			const web = kind === FERN, tree = ( web ? ways.ferns : ways.strikes )( turns );
+			const web = kind === FERN, tree = ( web ? ways.ferns : ways.strikes ).of( turns );
 			return { kind, start, strong, lot, at: web ? [] : [ 0.05, 0.3, 0.5, 0.7, 0.95 ].map( ( x ) => stands( pick( tree.way, x ) ).at ), stroke: { ...base, copy, seed: id, tree, air: false, goes: OVER, knot: tree.root, lift: web ? 0 : own.lifts * lot() ** 2, wide: web ? 0.5 : 1, white: web ? 0.25 : 1 } };
 
 		}
@@ -197,7 +302,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 				if ( d > 0.3 * far && d < 1.1 * far && leans > 0.3 && leans < 0.9 && good > best ) { best = good; to = goes.map( ( v, a ) => from.at[ a ] + v * far / d ) as unknown as Vec; }
 
 			}
-			return to && { kind, start, strong, lot, at: [], stroke: { ...base, copy, seed: id, tree: air.leaps( turns ), air: true, goes: TO_PLACE, knot, to, bow: 0.1 * lot(), wide: 0.6, white: 0.7 } };
+			return to && { kind, start, strong, lot, at: [], stroke: { ...base, copy, seed: id, tree: air.leaps.of( turns ), air: true, goes: TO_PLACE, knot, to, bow: 0.1 * lot(), wide: 0.6, white: 0.7 } };
 
 		}
 		// (to where another part of it faces this one, or to the ground if that is near; else it ends in the air)
@@ -213,7 +318,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 
 			// (on the ground it creeps over that; back the way the shape has come, if it moves)
 			const before = knotAt( one, cloud, knot, copy, start - 0.03 ).at, [ x, , z ] = from.at.map( ( v, a ) => before[ a ] - v ), a = Math.hypot( x, z ) > 0.003 ? Math.atan2( z, x ) + 2 * ( lot() - 0.5 ) : 2 * Math.PI * lot(), px = from.at[ 0 ] + Math.cos( a ) * far, pz = from.at[ 2 ] + Math.sin( a ) * far;
-			return { kind, start, strong, lot, at: [], stroke: { ...base, copy, seed: id, tree: air.leaps( turns ), air: true, goes: TO_PLACE, knot, to: [ px, ground( px, pz ) + 0.01, pz ], lift: 1, wide: 0.5, white: 0.12 } };
+			return { kind, start, strong, lot, at: [], stroke: { ...base, copy, seed: id, tree: air.leaps.of( turns ), air: true, goes: TO_PLACE, knot, to: [ px, ground( px, pz ) + 0.01, pz ], lift: 1, wide: 0.5, white: 0.12 } };
 
 		} else if ( ! brush && ! leaves ) for ( let k = 0; k < 24 && goes === AWAY; k ++ ) {
 
@@ -222,7 +327,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 
 		}
 		if ( goes === AWAY ) { const d = Math.hypot( ...to ) / far; to = to.map( ( v ) => v / d ) as unknown as Vec; }
-		return { kind, start, strong, lot, at: brush ? [] : [ from.at ], stroke: { ...base, copy, seed: id, tree: ( brush ? air.brushes : air.leaps )( turns ), air: true, goes, knot, to, bow: goes === TO_KNOT ? own.bows * ( 0.5 + lot() ) : goes === TO_PLACE ? 0.1 * lot() : 0, wide: brush ? 0.35 : goes === AWAY ? 0.7 : 1, white: goes === AWAY ? ( brush ? 0 : 0.35 ) : 1 } };
+		return { kind, start, strong, lot, at: brush ? [] : [ from.at ], stroke: { ...base, copy, seed: id, tree: ( brush ? air.brushes : air.leaps ).of( turns ), air: true, goes, knot, to, bow: goes === TO_KNOT ? own.bows * ( 0.5 + lot() ) : goes === TO_PLACE ? 0.1 * lot() : 0, wide: brush ? 0.35 : goes === AWAY ? 0.7 : 1, white: goes === AWAY ? ( brush ? 0 : 0.35 ) : 1 } };
 
 	};
 	/** the same with its beat, found once */
@@ -282,7 +387,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 		for ( let turn = now; turn >= Math.max( now - 3, 0 ); turn -- ) {
 
 			const at = begins + turn * each, id = hashed( seed, 77, from, Math.floor( turn / 8 ) ), there = Math.min( muchOf( one, at ), 1 ) ** 0.5, last = turn === now, age = Math.max( time - at, 0 );
-			put( { ...base, copy, seed: id, tree: air.leaps( Math.floor( turn / 8 ) + from ), air: true, goes: TO_PLACE, knot: from, to: knotAt( other.one, other.ways.cloud, to, copy, at ).at, wide: 0.8, white: 1 }, {
+			put( { ...base, copy, seed: id, tree: air.leaps.of( Math.floor( turn / 8 ) + from ), air: true, goes: TO_PLACE, knot: from, to: knotAt( other.one, other.ways.cloud, to, copy, at ).at, wide: 0.8, white: 1 }, {
 				second: at, front: 1, surge: - 1e3, trunk: last ? own.spine * there : 0, limbs: last ? own.spine * there * 0.5 : 0, glow: 0.35 * there * fades( time - at, long, GLOWS * root ), age, lies: [ 0, 0, 0 ],
 			} );
 
@@ -290,17 +395,16 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 
 	}
 
-	const kinds = [ [ own.strikes * room ** 0.45, 0.5 ], [ own.leaps * room ** 0.4, 0.42 ], [ own.ferns * room ** 0.6, 0.5 ], [ own.brushes * room ** 0.6, 0.3 ] ] as const, all: Strike[] = [];
-	kinds.forEach( ( [ slots, each_ ], kind ) => {
+	const all: Strike[] = [];
+	kindsOf( one, ways ).forEach( ( { many, each, before }, kind ) => {
 
-		const each = each_ * own.each * root, many = Math.round( slots * Math.min( Math.sqrt( whole ), 2 ) );
 		for ( let slot = 0; slot < many; slot ++ ) {
 
-			const phase = ( slot + 0.7 * lots( hashed( seed, kind, slot ) )() ) / Math.max( many, 1 ), now = Math.floor( ( time - begins ) / each + phase );
-			for ( let turn = now - Math.ceil( ( OUT + YOUNG ) / each_ ); turn <= now; turn ++ ) {
+			const phase = ( slot + 0.7 * lots( hashed( seed, kind, slot ) )() ) / many, now = Math.floor( ( time - begins ) / each + phase );
+			for ( let turn = now - before; turn <= now; turn ++ ) {
 
-				const id = hashed( seed, kind, slot, turn ), lot = lots( id ), start = begins + ( turn - phase + 0.25 * lot() ) * each, one = time + long / 2 < start ? null : beaten( kind, slot, turn, many, start, id, lot );
-				if ( one ) all.push( one );
+				const { id, lot, start } = eventOf( one, kind, slot, turn, { many, each } ), hit = time + long / 2 < start ? null : beaten( kind, slot, turn, many, start, id, lot );
+				if ( hit ) all.push( hit );
 
 			}
 

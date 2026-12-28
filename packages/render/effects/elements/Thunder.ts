@@ -14,8 +14,8 @@ import { nightly } from '../energies.ts';
 import { muchOf, placesOn } from '../Held.ts';
 import { blade, going, outward, ring, type Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
-import { BLOCK, OF_AIR, OF_A_SHAPE, airs, knotAt, strokesAt, waysOver, writtenDown, type Air, type Stroke, type Ways } from './ThunderStrikes.ts';
-import { STRETCH } from './ThunderTrees.ts';
+import { BLOCK, OF_AIR, OF_A_SHAPE, airs, knotAt, needsOf, strokesAt, waysOver, writtenDown, type Air, type Need, type Stroke, type Ways } from './ThunderStrikes.ts';
+import { STRETCH, type Takes } from './ThunderTrees.ts';
 import common from '../../light/common.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
 import mist from '../../light/mist.wgsl?raw';
@@ -84,8 +84,24 @@ export const thunderOn: Fits<typeof thunder> = {
 /** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
 const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, COATED = 4, NUMBERS = 16, SPOTS = 16;
 
+/** What an energy comes to grows a little in each frame before it is needed, for no longer than this, milliseconds. So many can grow in a second from the second frame on, and how long a frame is, seconds: only what comes too soon for that grows at once. */
+const TENDS = 0.9, GROW = 120, FRAME = 1 / 60;
+
+// eslint-disable-next-line ponlai/scene-clock -- how long growing ahead has taken in a frame: each tree is the same whenever it grows
+const spent = () => performance.now();
+
 /** From farther off than the height of a picture, pixels, over this, no piece of an arc is long enough there to be seen straight, not even through a long lens. */
 const NARROW = 90;
+
+/** Lists of numbers one after the other. */
+function joined( all: readonly Float32Array[] ): Float32Array {
+
+	const out = new Float32Array( all.reduce( ( sum, { length } ) => sum + length, 0 ) );
+	let to = 0;
+	for ( const one of all ) { out.set( one, to ); to += one.length; }
+	return out;
+
+}
 
 export class Thunder implements Drawer {
 
@@ -94,10 +110,15 @@ export class Thunder implements Drawer {
 	/** how many shapes there are ways over */
 	private forms = 0;
 	private readonly air: Air;
-	/** all stretches and knots there are */
-	private readonly grown: number[] = [];
+	/** the stretches of all trees that have grown, where they lie among all there may be, and how many of those trees have been handed on; and all knots */
+	private readonly grown: { first: number; stretches: Float32Array }[] = [];
 	private written = 0;
-	private knots: number[];
+	private readonly knots: Float32Array[];
+	/** what is still to grow, that which is needed first first, and how much of that is there */
+	private needs: Need[] = [];
+	private tended = 0;
+	/** whether all has only just been laid hold of: the frame that did so has done enough */
+	private fresh = true;
 	private held: { stretches?: GpuBuffer; knots?: GpuBuffer } = {};
 	private readonly energies: GpuBuffer;
 	private readonly work: GpuBuffer;
@@ -115,18 +136,20 @@ export class Thunder implements Drawer {
 		this.work = kit.buffer( 'blocks of stretches', BLOCKS * 16, own );
 		this.points = kit.buffer( 'points of arcs', BLOCKS * BLOCK * POINTS * 16, BUFFER.STORAGE );
 		this.cores = kit.buffer( 'cores of arcs', BLOCKS * BLOCK * 16, BUFFER.STORAGE );
-		this.air = airs( this.grown );
-		this.knots = Array.from( this.air.cloud.told );
+		this.air = airs( this.takes );
+		this.knots = [ this.air.cloud.told ];
 
 	}
+
+	private readonly takes: Takes = ( first, stretches ) => { this.grown.push( { first, stretches } ); };
 
 	/** The ways over a shape, grown when it is first seen. */
 	private over( one: Own[ 'one' ] ): Ways & { from: number } {
 
 		const { shape, held: { what } } = one, own = what as unknown as Discharged, by = `${ own.knots } ${ own.strays }`, all = this.ways.get( shape ) ?? [], known = all.find( ( w ) => w.by === by );
 		if ( known ) return known;
-		const ways = { ...waysOver( shape, own, this.grown ), from: this.knots.length / 4, by };
-		this.knots = this.knots.concat( Array.from( ways.cloud.told ) );
+		const ways = { ...waysOver( shape, own, OF_AIR + this.forms * OF_A_SHAPE, this.takes ), from: this.knots.reduce( ( sum, { length } ) => sum + length / 4, 0 ), by };
+		this.knots.push( ways.cloud.told );
 		this.ways.set( shape, [ ...all, ways ] );
 		this.forms ++;
 		return ways;
@@ -145,24 +168,36 @@ export class Thunder implements Drawer {
 
 		} );
 		kit.device.queue.writeBuffer( this.energies, 0, numbers );
+		this.needs = this.all.flatMap( ( { one } ) => {
+
+			const needs = needsOf( one, this.over( one ), this.air, this.beside( one ) ).filter( ( { grove, turn } ) => ! grove.has( turn ) ), late = needs.reduce( ( most, { at }, i ) => Math.max( i + 1 - GROW * Math.max( at - one.begins - FRAME, 0 ), most ), 0 );
+			for ( const { grove, turn } of needs.splice( 0, Math.ceil( late ) ) ) grove.of( turn );
+			return needs;
+
+		} ).sort( ( a, b ) => a.at - b.at );
+		this.tended = 0;
+		this.fresh = true;
 		if ( this.held.knots && this.forms === before ) return;
 		this.held.stretches?.destroy();
 		this.held.knots?.destroy();
-		this.held = { stretches: kit.buffer( 'stretches of arcs', ( OF_AIR + this.forms * OF_A_SHAPE ) * STRETCH * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), knots: kit.filled( 'knots of arcs', Float32Array.from( this.knots ) ) };
+		this.held = { stretches: kit.buffer( 'stretches of arcs', ( OF_AIR + this.forms * OF_A_SHAPE ) * STRETCH * 4, BUFFER.STORAGE | BUFFER.COPY_DST ), knots: kit.filled( 'knots of arcs', joined( this.knots ) ) };
 		this.written = 0;
+
+	}
+
+	/** Grows what will be needed next, while there is time. */
+	private tend(): void {
+
+		const { needs } = this, start = spent();
+		while ( this.tended < needs.length && spent() - start < TENDS ) { const { grove, turn } = needs[ this.tended ]; if ( grove.tend( turn ) ) this.tended ++; }
 
 	}
 
 	/** Hands on what has grown since it last did. */
 	private handOn(): void {
 
-		const { grown, written, held: { stretches } } = this;
-		if ( grown.length === written ) return;
-		// (which knots they join are whole numbers)
-		const numbers = Float32Array.from( grown.slice( written ) ), whole = new Uint32Array( numbers.buffer );
-		for ( let k = 0; k < numbers.length; k += STRETCH ) whole.set( grown.slice( written + k, written + k + 4 ), k );
-		this.lent.kit.device.queue.writeBuffer( stretches!, written * 4, numbers );
-		this.written = grown.length;
+		const { grown, held: { stretches } } = this;
+		for ( ; this.written < grown.length; this.written ++ ) { const { first, stretches: own } = grown[ this.written ]; if ( own.length > 0 ) this.lent.kit.device.queue.writeBuffer( stretches!, first * STRETCH * 4, own ); }
 
 	}
 
@@ -182,6 +217,8 @@ export class Thunder implements Drawer {
 	find( { time, long, light }: Moment ): void {
 
 		const { lent: { kit, told }, energies, work, points, cores } = this, { queue } = kit.device;
+		if ( ! this.fresh ) this.tend();
+		this.fresh = false;
 		const strokes = this.at( time, long ), { numbers, work: blocks } = writtenDown( strokes, this.all.map( ( { one } ) => ( { what: one.held.what as unknown as Discharged, from: this.over( one ).from } ) ), this.air.cloud, BLOCKS );
 		this.count = blocks.length / 4;
 		if ( this.count === 0 ) return;
