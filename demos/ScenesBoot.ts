@@ -1,8 +1,7 @@
-// The scene page's entry: installs the settings, then loads the scene page.
+// The entry of the page that shows one part of the frame by itself: installs the settings, then loads the part's page.
 //
-// The scene page loads by a dynamic import, so every module that reads a setting as it loads does
-// so after the install. The look is the render pipeline's neutral one.
-import { installSettings, parseSettings, settingProblems, NEUTRAL_LOOK } from '../packages/render/setup.ts';
+// It loads by a dynamic import, so every module that reads a setting as it loads does so after the install.
+import { installSettings, parseSettings, settingProblems } from '../packages/render/setup.ts';
 import { GRAPHICS, tierOf } from './Graphics.ts';
 import { PAGE_SETTINGS } from './AppSettings.ts';
 
@@ -48,7 +47,6 @@ if ( query.get( 'scene' ) === 'detail' ) {
 
 } else {
 
-	const { startScenePage } = await import( './scenes/ScenePage.ts' );
-	await startScenePage( query.get( 'scene' ) ?? '', NEUTRAL_LOOK, ( query.get( 'who' ) ?? '' ).split( ',' ).filter( Boolean ) );
+	document.body.textContent = `No such scene. There are ${ PAGE_SETTINGS.scene.values.join( ', ' ) }: scenes.html?scene=<name>`;
 
 }
