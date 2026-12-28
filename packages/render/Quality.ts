@@ -59,6 +59,7 @@ import type { WaterQuality } from './ocean/Water.ts';
 import type { CloudMarch, CloudViewScale } from './sky/CloudModel.ts';
 import type { PostOptions } from './post/PostOptions.ts';
 import type { AAMode } from './post/Antialiasing.ts';
+import { profileOf, type QualityTable, type RuntimeParts } from './GraphicsOptions.ts';
 import { settings } from './Settings.ts';
 import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from './QualityTiers.ts';
 export { ACTIVE_QUALITY, DEFAULT_QUALITY, PARKED_QUALITY, QUALITY_TIERS, isParkedQuality, isQualityTier } from './QualityTiers.ts';
@@ -250,14 +251,6 @@ export interface QualityProfile {
 	effects: LensSettings;
 
 }
-
-/** A layer's profile per tier. */
-export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
-
-/** A layer's runtime parts: each part of the scene that applies runtime settings, by name, with the
- * paths of the settings it applies, in the order the parts apply. The stage that builds a part
- * registers its function (QualityParts.ts). */
-export type RuntimeParts = Readonly<Record<string, readonly string[]>>;
 
 /** In the order they apply. */
 export const RUNTIME_PARTS = {
@@ -479,37 +472,6 @@ export function loadTier(): QualityTier {
 
 	const tier = settings.tier ?? settings.get( 'quality' );
 	return isQualityTier( tier ) ? tier : DEFAULT_QUALITY;
-
-}
-
-/**
- * A layer's profile at a tier with `tier.<setting path>=<value>` overrides over it, for A/B
- * captures of one setting (`tier.post.hazeGrid.width=128`, `tier.water.mirrorScale=0.75`) and for
- * the player's graphics options, applied in order, so a later one wins. An override whose first
- * name is not a field of this table is another layer's and is skipped (GraphicsOptions.ts
- * `unknownOverrides` checks those); one that names a field of this table must name an existing
- * setting under it. Numbers, booleans and comma lists are parsed, and a value that opens with `{`
- * or `[` is JSON that replaces the whole setting (`tier.cloudView={"render":0.5}`).
- */
-export function profileOf<P extends object>( table: QualityTable<P>, tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> ): P {
-
-	// a JSON copy, not structuredClone: that keeps the table's shared objects shared (the tiers'
-	// `taa` copies share TAA's nested arrays), so an override of one setting would change its siblings too
-	const profile = JSON.parse( JSON.stringify( table[ tier ] ) ) as P;
-	for ( const [ key, raw ] of overrides ) {
-
-		const path = key.slice( 5 ).split( '.' );
-		if ( ! ( path[ 0 ] in profile ) ) continue;
-		let node = profile as unknown as Record<string, unknown>;
-		for ( const name of path.slice( 0, - 1 ) ) node = node?.[ name ] as Record<string, unknown>;
-		const last = path[ path.length - 1 ];
-		if ( ! node || typeof node !== 'object' || ! ( last in node ) ) throw new RangeError( `Unknown quality setting: ${ key }` );
-		const parse = ( v: string ): unknown => v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite( Number( v ) ) ? Number( v ) : v;
-		if ( raw.startsWith( '{' ) || raw.startsWith( '[' ) ) node[ last ] = JSON.parse( raw ) as unknown;
-		else node[ last ] = Array.isArray( node[ last ] ) ? raw.split( ',' ).map( parse ) : parse( raw );
-
-	}
-	return profile;
 
 }
 

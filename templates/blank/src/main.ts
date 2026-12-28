@@ -1,4 +1,5 @@
-import { createGraphics, installSettings, parseSettings, settingProblems, RENDER_GRAPHICS, RENDER_SETTINGS } from './render/setup.ts';
+import { createGraphics, installSettings, parseSettings, settingProblems, RENDER_SETTINGS } from './render/setup.ts';
+import { RENDER_GRAPHICS } from './render/frame.ts';
 
 const query = parseSettings( location.search );
 for ( const problem of settingProblems( query, RENDER_SETTINGS ) ) console.warn( `[settings] ${ problem }` );

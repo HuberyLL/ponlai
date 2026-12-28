@@ -2,7 +2,8 @@
 //
 // The page loads by a dynamic import, so every module that reads a setting as it loads does so
 // after the install.
-import { installSettings, parseSettings, settingProblems, NEUTRAL_LOOK } from '../packages/render/setup.ts';
+import { installSettings, parseSettings, settingProblems } from '../packages/render/setup.ts';
+import { NEUTRAL_LOOK } from '../packages/render/frame.ts';
 import { GRAPHICS, tierOf } from './Graphics.ts';
 import { PAGE_SETTINGS } from './AppSettings.ts';
 

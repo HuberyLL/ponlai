@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { startScene, neutralFields, neutralSeaLattice, OPEN_SEA_SHORE } from './render/index.ts';
 import { browserHost } from './render/browser.ts';
-import { NEUTRAL_LOOK } from './render/setup.ts';
+import { NEUTRAL_LOOK } from './render/frame.ts';
 
 // The look the scene starts from: every gain 1, no haze, bloom or grade, a plain start for a look of your
 // own.
