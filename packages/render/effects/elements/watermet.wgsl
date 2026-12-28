@@ -1,4 +1,4 @@
-// needs: common.wgsl, and `met`, all of them
+// needs: common.wgsl, waterknots.wgsl, and `met`, all of them
 // Where the ray of a pixel meets water: two for each pixel, the first and what lies behind it.
 struct Met {
 	in_: f32,         // where it goes in and where it comes out, metres along the ray; 0: nowhere
@@ -9,14 +9,6 @@ struct Met {
 }
 
 const LIES = 0x80008000u;
-
-fn foldedAs( n: vec3f ) -> u32 {
-
-	let p = n.xy / ( abs( n.x ) + abs( n.y ) + abs( n.z ) );
-	return pack2x16snorm( select( ( 1 - abs( p.yx ) ) * select( vec2f( - 1 ), vec2f( 1 ), p >= vec2f( 0 ) ), p, n.z >= 0 ) );
-
-}
-fn facesAs( f: u32 ) -> vec3f { return unfolded( unpack2x16snorm( f ) ); }
 
 /** How steep its small waves are. */
 const WAVES = 0.09;

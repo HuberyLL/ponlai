@@ -53,3 +53,12 @@ fn bulged( toward: vec3f, one: vec3f, two: vec3f ) -> vec2f {
 	return vec2f( near.x + 0.83 * near.y + 0.62 * near.z, near.w );
 
 }
+
+/** A way as one number. */
+fn foldedAs( n: vec3f ) -> u32 {
+
+	let p = n.xy / ( abs( n.x ) + abs( n.y ) + abs( n.z ) );
+	return pack2x16snorm( select( ( 1 - abs( p.yx ) ) * select( vec2f( - 1 ), vec2f( 1 ), p >= vec2f( 0 ) ), p, n.z >= 0 ) );
+
+}
+fn facesAs( f: u32 ) -> vec3f { return unfolded( unpack2x16snorm( f ) ); }

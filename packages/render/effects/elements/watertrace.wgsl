@@ -3,7 +3,7 @@
 // the same once more for what lies behind that. The skin is where the distance to it is nothing, and a ray may always go on by as much
 // as it is off (Hart, Sphere Tracing, 1996); each tile asks only the pieces that may be seen in it.
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
-@group( 0 ) @binding( 1 ) var<storage, read> knots: array<Knot>;
+@group( 0 ) @binding( 1 ) var<storage, read> pieces: array<Piece>;
 @group( 0 ) @binding( 2 ) var<storage, read> heads: array<u32>;
 @group( 0 ) @binding( 10 ) var<storage, read> links: array<vec2u>;
 @group( 0 ) @binding( 11 ) var<storage, read_write> met: array<Met>;                   // two for each pixel
@@ -12,14 +12,14 @@
 
 const TILE = 8u;
 /** The most pieces that one tile looks at: of more it takes the nearest. */
-const MOST = 128u;
+const MOST = 1024u;
 
-var<workgroup> pieces: array<Piece, MOST>;
 var<workgroup> listed: array<u32, MOST>;
+var<workgroup> tiled: array<u32, MOST>;       // the same in order
 var<workgroup> count: u32;
 
 /** How far off a piece lies. */
-fn farOf( piece: u32 ) -> f32 { return distance( knots[ knotOf( piece ).x + 1 ].at, eye.at.xyz ); }
+fn farOf( piece: u32 ) -> f32 { return length( pieces[ piece ].middle ); }
 
 /** The pieces of a tile, in no order. */
 fn list( tile: u32 ) {
@@ -45,46 +45,8 @@ fn list( tile: u32 ) {
 
 }
 
-/** One piece, ready to be asked. */
-fn opened_( piece: u32 ) -> Piece {
-
-	let k = knotOf( piece );
-	let a = knots[ k.x ];
-	let b = knots[ k.x + 1 ];
-	let c = knots[ k.x + 2 ];
-	let begins = 0.5 * ( a.at + b.at ) - eye.at.xyz;
-	let ends = 0.5 * ( b.at + c.at ) - eye.at.xyz;
-	let knot = b.at - eye.at.xyz;
-	let middle = 0.5 * ( begins + ends );
-	// (one that is thinner than a pixel is drawn as wide as one, and fainter)
-	let least = 0.55 * 2 * length( eye.up.xyz ) / eye.up.w * length( middle );
-	let shown = max( vec3f( 0.5 * ( a.wide + b.wide ), b.wide, 0.5 * ( b.wide + c.wide ) ), vec3f( select( 0.0, least, b.wide > 0 && b.rim < 1.5 ) ) );
-	var out: Piece;
-	out.a = begins;
-	out.b = 2 * ( knot - begins );
-	out.c = begins - 2 * knot + ends;
-	out.wideA = shown.x;
-	out.wideB = shown.y;
-	out.wideC = shown.z;
-	out.acrossA = foldedAs( normalize( a.across + b.across + vec3f( 0, 1e-9, 0 ) ) );
-	out.acrossB = foldedAs( normalize( b.across + c.across + vec3f( 0, 1e-9, 0 ) ) );
-	out.broadA = 0.5 * ( a.broad + b.broad );
-	out.broadB = 0.5 * ( b.broad + c.broad );
-	out.middle = middle;
-	out.far = 0.5 * distance( begins, ends ) + 0.5 * distance( knot, middle ) + reachOf( a, b, c, max( max( shown.x, shown.y ), shown.z ) );
-	out.beadsA = 0.5 * ( a.beads + b.beads );
-	out.beadsB = 0.5 * ( b.beads + c.beads );
-	out.parted = pack4x8unorm( vec4f( 0.5 * ( a.parted + b.parted ), 0.5 * ( b.parted + c.parted ), 0.5 * b.ripples, b.mass ) );
-	out.long = distance( begins, ends ) + 0.3 * distance( knot, middle );
-	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0.5 * b.rim ) );
-	out.strand = k.y;
-	out.onA = 0.5 * ( a.on + b.on );
-	out.onB = 0.5 * ( b.on + c.on );
-	return out;
-
-}
-
-var<private> asked: vec4u;      // the pieces that this ray may meet, a bit each
+var<private> asked: array<u32, MOST / 32>;      // the pieces of the tile that this ray may meet, a bit each, and how many of these numbers it takes
+var<private> words: u32;
 
 /** How far a place is from all of them. */
 fn off( p: vec3f ) -> Near {
@@ -92,17 +54,17 @@ fn off( p: vec3f ) -> Near {
 	var all = Near( 1e3, 0 );
 	var one = Near( 1e3, 0 );      // of the strand that is just being asked
 	var of_ = 0xffffffffu;
-	for ( var w = 0u; w < 4; w ++ ) {
+	for ( var w = 0u; w < words; w ++ ) {
 
 		var bits = asked[ w ];
 		while ( bits != 0 ) {
 
-			let i = w * 32 + firstTrailingBit( bits );
+			let i = tiled[ w * 32 + firstTrailingBit( bits ) ];
 			bits &= bits - 1;
 			let m = p - pieces[ i ].middle;
 			let beyond = pieces[ i ].far + max( min( all.off, one.off ), 0 );
 			if ( dot( m, m ) > beyond * beyond ) { continue; }
-			let own = offPiece( &pieces[ i ], p );
+			let own = offPiece( i, p );
 			if ( pieces[ i ].strand != of_ ) {
 
 				if ( of_ != 0xffffffffu ) { all = joined( all, one ); }
@@ -123,25 +85,25 @@ const LONGER = 0.15;
 
 /** A place on a piece as the water counts, which moves along it: how far on, how far aside and how far out, metres; and those three ways. */
 struct Counted { at: vec3f, goes: vec3f, across: vec3f, third: vec3f }
-fn countedOn( q: ptr<workgroup, Piece>, p: vec3f ) -> Counted {
+fn countedOn( i: u32, p: vec3f ) -> Counted {
 
 	// (waves go over a mass every way alike, and do not turn with it)
-	if ( unpack4x8unorm( ( *q ).parted ).w > 0.5 ) { return Counted( ( p - ( *q ).a ) / vec3f( LONGER, 1, 1 ), vec3f( 1 / LONGER, 0, 0 ), vec3f( 0, 1, 0 ), vec3f( 0, 0, 1 ) ); }
-	let t = nearestOn( q, p );
-	let goes = normalize( ( *q ).b + 2 * t * ( *q ).c + vec3f( 0, 1e-9, 0 ) );
-	let across = acrossAt( q, t, goes );
+	if ( unpack4x8unorm( pieces[ i ].parted ).w > 0.5 ) { return Counted( ( p - pieces[ i ].a ) / vec3f( LONGER, 1, 1 ), vec3f( 1 / LONGER, 0, 0 ), vec3f( 0, 1, 0 ), vec3f( 0, 0, 1 ) ); }
+	let t = nearestOn( i, p );
+	let goes = normalize( pieces[ i ].b + 2 * t * pieces[ i ].c + vec3f( 0, 1e-9, 0 ) );
+	let across = acrossAt( i, t, goes );
 	let third = cross( goes, across );
-	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
-	let on = mix( ( *q ).onA, ( *q ).onB, t );
-	return Counted( vec3f( on, dot( off, across ), dot( off, third ) + 1.7 * f32( ( *q ).strand ) ), goes, across, third );
+	let off = p - pieces[ i ].a - ( pieces[ i ].c * t + pieces[ i ].b ) * t;
+	let on = mix( pieces[ i ].onA, pieces[ i ].onB, t );
+	return Counted( vec3f( on, dot( off, across ), dot( off, third ) + 1.7 * f32( pieces[ i ].strand ) ), goes, across, third );
 
 }
 
 /** Small waves on one piece: how they lean, by the slope of uneven lumps that are longer along it than across; they go with the water and slide over it. The finest are not seen from afar: what is lost of their steepness, squared, comes last. */
-fn wavesOn( q: ptr<workgroup, Piece>, p: vec3f, pixel: f32 ) -> vec4f {
+fn wavesOn( i: u32, p: vec3f, pixel: f32 ) -> vec4f {
 
-	let own = countedOn( q, p );
-	let ripples = 2 * unpack4x8unorm( ( *q ).parted ).z;
+	let own = countedOn( i, p );
+	let ripples = 2 * unpack4x8unorm( pieces[ i ].parted ).z;
 	let at = own.at * vec3f( LONGER, 1, 1 ) + vec3f( 0.05, 0.03, - 0.02 ) * now.x;
 	var lean = vec3f( 0 );
 	var lost = 0.0;
@@ -161,10 +123,10 @@ fn wavesOn( q: ptr<workgroup, Piece>, p: vec3f, pixel: f32 ) -> vec4f {
 }
 
 /** How much of a place on a piece is foam, of what part of it there is any: patches that are drawn out along it, of bubbles that are seen through but for their rims. */
-fn foamOn( q: ptr<workgroup, Piece>, p: vec3f, much: f32, pixel: f32 ) -> f32 {
+fn foamOn( i: u32, p: vec3f, much: f32, pixel: f32 ) -> f32 {
 
 	if ( much < 0.02 ) { return 0; }
-	let at = countedOn( q, p ).at * vec3f( 0.35, 1, 1 );
+	let at = countedOn( i, p ).at * vec3f( 0.35, 1, 1 );
 	let there = smoothstep( 1 - much, 1.4 - much, 0.5 + 0.5 * ( lumpsOf( at * 34 ).w + 0.6 * lumpsOf( at * 80 ).w ) );
 	let rims = 1 - smoothstep( 0.05, 0.3, abs( lumpsOf( at * 190 ).w ) );
 	return there * mix( 0.4, 0.15 + 0.85 * rims, smoothstep( 1.0, 3.0, 1 / ( 190 * pixel ) ) );
@@ -177,20 +139,20 @@ fn skinOf( p: vec3f, pixel: f32, slant: f32 ) -> Skin {
 
 	var out = Skin( vec4f( 0 ), vec3f( 0 ), 0 );
 	var sum = 1e-9;
-	for ( var w = 0u; w < 4; w ++ ) {
+	for ( var w = 0u; w < words; w ++ ) {
 
 		var bits = asked[ w ];
 		while ( bits != 0 ) {
 
-			let i = w * 32 + firstTrailingBit( bits );
+			let i = tiled[ w * 32 + firstTrailingBit( bits ) ];
 			bits &= bits - 1;
-			let own = offPiece( &pieces[ i ], p );
+			let own = offPiece( i, p );
 			let much = exp( - max( own.off, 0 ) / ( 0.15 * own.wide + 1e-4 ) );
 			if ( much < 0.03 ) { continue; }
 			// (small drops are drawn round by their skin)
-			let waves = wavesOn( &pieces[ i ], p, pixel / slant ) * min( own.wide / 0.01, 1 );
+			let waves = wavesOn( i, p, pixel / slant ) * min( own.wide / 0.01, 1 );
 			let own_ = unpack4x8unorm( pieces[ i ].skin );
-			out.like_ += much * vec4f( foamOn( &pieces[ i ], p, own_.x, pixel ), own_.yz, waves.w );
+			out.like_ += much * vec4f( foamOn( i, p, own_.x, pixel ), own_.yz, waves.w );
 			out.lean += much * waves.xyz;
 			out.tiny += much * smoothstep( 1.5, 0.6, ( own.wide + pieces[ i ].broadA ) / pixel );
 			sum += much;
@@ -215,19 +177,20 @@ fn filmAt( n: u32, p: vec3f, faces: vec3f, pixel: f32 ) -> Film {
 	var steep = vec3f( 0 );
 	var lean = vec3f( 0 );
 	var lost = 0.0;
-	for ( var i = 0u; i < n; i ++ ) {
+	for ( var o = 0u; o < n; o ++ ) {
 
+		let i = tiled[ o ];
 		if ( rimOf( pieces[ i ].skin ) < 1.5 ) { continue; }
 		let m = p - pieces[ i ].middle;
 		if ( dot( m, m ) > pieces[ i ].far * pieces[ i ].far ) { continue; }
-		let t = nearestOn( &pieces[ i ], p );
+		let t = nearestOn( i, p );
 		let off = m + pieces[ i ].middle - pieces[ i ].a - ( pieces[ i ].c * t + pieces[ i ].b ) * t;
 		let wide = max( mix( pieces[ i ].broadA, pieces[ i ].broadB, t ), 1e-4 );
 		let k = dot( off, off ) / ( wide * wide );
 		if ( k >= 1 ) { continue; }
 		// (two pieces of one strand share its middle: neither ends where the other begins)
 		let own = mix( pieces[ i ].wideA, pieces[ i ].wideC, t ) * ( 1 - k );
-		let waves = wavesOn( &pieces[ i ], p, pixel );
+		let waves = wavesOn( i, p, pixel );
 		thick += own * ( 1 - k );
 		steep -= off * ( 4 * own / ( wide * wide ) );
 		lean += waves.xyz * own;
@@ -261,7 +224,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 
 		var before = 0u;
 		for ( var j = 0u; j < n; j ++ ) { before += select( 0u, 1u, listed[ j ] < listed[ i ] ); }
-		pieces[ before ] = opened_( listed[ i ] );
+		tiled[ before ] = listed[ i ];
 
 	}
 	workgroupBarrier();
@@ -278,10 +241,11 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 	let pixel = 2 * length( eye.up.xyz ) / eye.up.w;
 	var from_ = 1e6;
 	var to = 0.0;
-	asked = vec4u( 0 );
+	words = ( n + 31 ) / 32;
 	var films = false;
-	for ( var i = 0u; i < n; i ++ ) {
+	for ( var o = 0u; o < n; o ++ ) {
 
+		let i = tiled[ o ];
 		if ( rimOf( pieces[ i ].skin ) > 1.5 ) { films = true; continue; }
 
 		let m = pieces[ i ].middle;
@@ -295,7 +259,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 		let over = cross( d, line_ );
 		let long = length( over );
 		if ( long > 1e-6 && abs( dot( pieces[ i ].a, over ) ) / long > far - 0.5 * length( line_ ) + 1e-4 ) { continue; }
-		asked[ i / 32 ] |= 1u << ( i % 32 );
+		asked[ o / 32 ] |= 1u << ( o % 32 );
 		from_ = min( from_, along - sqrt( half ) );
 		to = max( to, along + sqrt( half ) );
 

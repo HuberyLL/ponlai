@@ -154,14 +154,14 @@ export const waterOn: Fits<typeof water> = {
 	],
 };
 
-/** The most strands, drops and energies at a time, as waterknots.wgsl has them; the numbers of a knot and of an energy, and the pixels to a tile. */
-const STRANDS = 768, KNOTS = 24, DROPS = 4096, MISTS = 12288, ENERGIES = 32, KNOT = 16, NUMBERS = 36, TILE = 8;
+/** The most strands, drops and energies at a time, as waterknots.wgsl has them; the numbers of a knot, of a piece and of an energy, and the pixels to a tile. */
+const STRANDS = 768, KNOTS = 24, DROPS = 4096, MISTS = 12288, ENERGIES = 32, KNOT = 16, PIECE = 28, NUMBERS = 36, TILE = 8;
 /** Links in all tiles' lists together, for each tile. */
 const LINKS = 64;
 /** So many places on each shape say round what a shade is looked for. */
 const PLACES = 24;
 const PIECES = STRANDS * ( KNOTS - 2 ) + DROPS;
-const FINDS = [ common, shape, curled, power, speck, knotsCode, strandsCode ], BINS = [ common, knotsCode, bins ], TRACES = [ common, metCode, knotsCode, field, steep, trace ], CASTS = [ common, castmap, castown, knotsCode, castCode ], OVER = [ curled, behind, seenpast, metCode, overCode ];
+const FINDS = [ common, shape, curled, power, speck, knotsCode, strandsCode ], BINS = [ common, knotsCode, field, bins ], TRACES = [ common, knotsCode, metCode, field, steep, trace ], CASTS = [ common, castmap, castown, knotsCode, castCode ], OVER = [ curled, behind, seenpast, knotsCode, metCode, overCode ];
 /** What a metre of it takes of the light, red, green and blue: three or four times as much as clear water does (Pope and Fry, Absorption Spectrum of Pure Water, 1997). */
 const TAKES = [ 1.1, 0.24, 0.17 ];
 /** The colour of the light that it gives. */
@@ -178,6 +178,7 @@ export class Water implements Drawer {
 	private readonly tint: GpuBuffer;
 	private readonly poured: GpuBuffer;
 	private readonly knots: GpuBuffer;
+	private readonly pieces: GpuBuffer;
 	private heads: GpuBuffer | null = null;
 	private links: GpuBuffer | null = null;
 	private met: GpuBuffer | null = null;
@@ -191,6 +192,7 @@ export class Water implements Drawer {
 		this.tint = numbers( 'tint', 12 );
 		this.poured = kit.buffer( 'water poured', ENERGIES * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.knots = kit.buffer( 'knots of water', ( STRANDS * KNOTS + DROPS * 3 ) * KNOT * 4, BUFFER.STORAGE );
+		this.pieces = kit.buffer( 'pieces of water', PIECES * PIECE * 4, BUFFER.STORAGE );
 		this.mist = new Specks( kit, MISTS );
 		this.softly = kit.sampler( 'softly', true );
 
@@ -277,20 +279,20 @@ export class Water implements Drawer {
 
 	lay( over: Over ): void {
 
-		const { lent: { kit }, knots, now, tint } = this, { light, seen, frame, turn, sees: eye } = over, { width, height } = seen;
+		const { lent: { kit }, knots, pieces, now, tint } = this, { light, seen, frame, turn, sees: eye } = over, { width, height } = seen;
 		if ( ! this.there ) return;
 		this.sized( width, height );
 		const heads = this.heads!, links = this.links!, met = this.met!, across = Math.ceil( width / TILE ), down = Math.ceil( height / TILE );
 		kit.device.queue.writeBuffer( tint, 0, Float32Array.of( ...TAKES.map( ( c ) => c * this.dyes ), turn, ...this.glows, this.dyes, this.time ) );
 		kit.submit( 'no water', ( encoder ) => encoder.clearBuffer( heads ) );
-		kit.computing( 'water in tiles', ( pass ) => kit.compute( 'water in tiles', BINS ).run( pass, { eye, knots, heads, links }, Math.ceil( PIECES / 64 ) ) );
-		kit.computing( 'where water is met', ( pass ) => kit.compute( 'where water is met', [ ...TRACES, still, seen.reader?.faces ?? faces, seen.reader?.shown ?? shown ] ).run( pass, { ...seen.told, eye, knots, heads, links, met, now, scene: seen.depth }, across, down ) );
+		kit.computing( 'water in tiles', ( pass ) => kit.compute( 'water in tiles', BINS ).run( pass, { eye, knots, pieces, heads, links }, Math.ceil( PIECES / 64 ) ) );
+		kit.computing( 'where water is met', ( pass ) => kit.compute( 'where water is met', [ ...TRACES, still, seen.reader?.faces ?? faces, seen.reader?.shown ?? shown ] ).run( pass, { ...seen.told, eye, pieces, heads, links, met, now, scene: seen.depth }, across, down ) );
 		light.air( this.mist, seen, turn );
 		for ( const layer of [ 1, 0 ] ) light.looking( 'water over the frame', [ ...OVER, `const LAYER = ${ layer }u;` ], 'main', seen, { eye, met, scene: seen.depth, frame, tint, behindIt: over.behind(), softly: this.softly }, across, down );
 		this.mist.lay( seen, frame, light.mist );
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.tint, this.poured, this.knots, this.heads, this.links, this.met, this.mist ] ) one?.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.tint, this.poured, this.knots, this.pieces, this.heads, this.links, this.met, this.mist ] ) one?.destroy(); }
 
 }

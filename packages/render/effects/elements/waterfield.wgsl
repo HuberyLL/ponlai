@@ -1,4 +1,4 @@
-// needs: common.wgsl, waterknots.wgsl
+// needs: common.wgsl, waterknots.wgsl, and `pieces`, all of them
 // How far a place is from the water: from the nearest strand of it, and where strands come close to one another from the skin
 // that they have together, for water runs into one. Negative inside. Places are told from the eye, so that they are exact.
 struct Piece {
@@ -16,9 +16,9 @@ struct Piece {
 fn rimOf( skin: u32 ) -> f32 { return 2 * unpack4x8unorm( skin ).w; }
 
 /** The way in which a piece lies flat, so far along it, square to the way it goes there. */
-fn acrossAt( q: ptr<workgroup, Piece>, t: f32, goes: vec3f ) -> vec3f {
+fn acrossAt( i: u32, t: f32, goes: vec3f ) -> vec3f {
 
-	let turned = mix( facesAs( ( *q ).acrossA ), facesAs( ( *q ).acrossB ), t );
+	let turned = mix( facesAs( pieces[ i ].acrossA ), facesAs( pieces[ i ].acrossB ), t );
 	return normalize( turned - goes * dot( turned, goes ) + vec3f( 1e-9, 0, 0 ) );
 
 }
@@ -36,14 +36,14 @@ fn joined( a: Near, b: Near ) -> Near {
 }
 
 /** How far along its curve a piece is nearest to a place: as on the straight line, and from there two steps. */
-fn nearestOn( q: ptr<workgroup, Piece>, p: vec3f ) -> f32 {
+fn nearestOn( i: u32, p: vec3f ) -> f32 {
 
-	let from_ = p - ( *q ).a;
-	let b = ( *q ).b;
-	let c = ( *q ).c;
+	let from_ = p - pieces[ i ].a;
+	let b = pieces[ i ].b;
+	let c = pieces[ i ].c;
 	let chord = b + c;
 	var t = clamp( dot( from_, chord ) / max( dot( chord, chord ), 1e-12 ), 0, 1 );
-	for ( var i = 0; i < 2; i ++ ) {
+	for ( var k = 0; k < 2; k ++ ) {
 
 		let off = ( c * t + b ) * t - from_;
 		let goes = b + 2 * t * c;
@@ -56,35 +56,35 @@ fn nearestOn( q: ptr<workgroup, Piece>, p: vec3f ) -> f32 {
 }
 
 /** One piece alone: what is told is never more than how far off it is. */
-fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
+fn offPiece( i: u32, p: vec3f ) -> Near {
 
-	let from_ = p - ( *q ).a;
-	let ends = unpack4x8unorm( ( *q ).parted );
+	let from_ = p - pieces[ i ].a;
+	let ends = unpack4x8unorm( pieces[ i ].parted );
 	if ( ends.w > 0.5 ) {
 
 		let far = max( length( from_ ), 1e-6 );
-		let one = facesAs( ( *q ).acrossA );
-		let two = facesAs( ( *q ).acrossB );
+		let one = facesAs( pieces[ i ].acrossA );
+		let two = facesAs( pieces[ i ].acrossB );
 		let stands = bulged( from_ / far, one, normalize( two - one * dot( one, two ) ) );
-		return Near( ( far - ( *q ).wideB - ( *q ).broadA * stands.x + ( *q ).broadB * stands.y ) * 0.93, ( *q ).wideB );
+		return Near( ( far - pieces[ i ].wideB - pieces[ i ].broadA * stands.x + pieces[ i ].broadB * stands.y ) * 0.93, pieces[ i ].wideB );
 
 	}
-	let b = ( *q ).b;
-	let c = ( *q ).c;
-	let t = nearestOn( q, p );
+	let b = pieces[ i ].b;
+	let c = pieces[ i ].c;
+	let t = nearestOn( i, p );
 	let off = from_ - ( c * t + b ) * t;
 	let goes = normalize( b + 2 * t * c + vec3f( 0, 1e-9, 0 ) );
-	let wide = max( mix( ( *q ).wideA, ( *q ).wideC, t ) + 2 * t * ( 1 - t ) * ( ( *q ).wideB - 0.5 * ( ( *q ).wideA + ( *q ).wideC ) ), 0 );
-	let broad = mix( ( *q ).broadA, ( *q ).broadB, t );
+	let wide = max( mix( pieces[ i ].wideA, pieces[ i ].wideC, t ) + 2 * t * ( 1 - t ) * ( pieces[ i ].wideB - 0.5 * ( pieces[ i ].wideA + pieces[ i ].wideC ) ), 0 );
+	let broad = mix( pieces[ i ].broadA, pieces[ i ].broadB, t );
 	let z = dot( off, goes );
 	let parted = mix( ends.x, ends.y, t );
 	if ( parted > 0 ) {
 
 		// beads on a thread that thins out between them until there is none
-		let bead = mix( ( *q ).beadsA, ( *q ).beadsB, t );
-		let apart = ( *q ).long / max( ( *q ).beadsB - ( *q ).beadsA, 1e-4 );
+		let bead = mix( pieces[ i ].beadsA, pieces[ i ].beadsB, t );
+		let apart = pieces[ i ].long / max( pieces[ i ].beadsB - pieces[ i ].beadsA, 1e-4 );
 		// (no two of them are alike)
-		let lot = fract( ( round( bead ) + 7.3 * f32( ( *q ).strand ) ) * 0.618034 );
+		let lot = fract( ( round( bead ) + 7.3 * f32( pieces[ i ].strand ) ) * 0.618034 );
 		let along = ( bead - round( bead ) + 0.3 * ( lot - 0.5 ) * parted ) * apart + z;
 		let round_ = length( off - goes * z );
 		let ball = wide * mix( 1.0, 1.2 + 1.0 * fract( 7.7 * lot ), parted );
@@ -98,13 +98,13 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 	}
 	// a rope is not round but rounded: two ribs run along it, and three, and turn as it does, the higher the more it ripples. The farther it goes to its sides, the thinner
 	// it is between them: a veil with a rim round it, never quite flat; or it is domed and lies on something
-	let across = acrossAt( q, t, goes );
+	let across = acrossAt( i, t, goes );
 	let x = dot( off, across );
 	let y = dot( off, cross( goes, across ) );
 	let flat_ = smoothstep( 0.2, 2.5, broad / max( wide, 1e-6 ) );
 	let r = max( length( vec2f( x, y ) ), 1e-6 );
 	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( ( 1 - flat_ ) * 2 * ends.z );
-	let rim = min( rimOf( ( *q ).skin ), 1 );
+	let rim = min( rimOf( pieces[ i ].skin ), 1 );
 	let bent = 0.3 * flat_ * rim * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
 	let k = min( abs( x ) / max( broad, 1e-5 ), 1 );
 	let thick = wide * ( 1 + ribs ) * ( 1 - flat_ * mix( 0.9 * k * k, 0.78 * smoothstep( 1.0, 0.5, k ), rim ) );
