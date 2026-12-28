@@ -8,17 +8,17 @@
 //
 // It lives in the app layer because only the app builds across the packages.
 import * as THREE from 'three/webgpu';
-import { startScene, bakeRainCollision, createMovingShadows, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
-import { browserHost } from '../../packages/render/browser.ts';
-import type { Look } from '../../packages/render/setup.ts';
 import { BUILT, CameraSystem, GROUND, Hand, SHOTS, THIN, meet, together, travelling, type Shot, type Subject } from '../../packages/camera/index.ts';
 import { HandInput, PAN_KEYS, TURN_KEYS } from '../../packages/camera/browser.ts';
-import { loadFigures, type Figures } from '../../packages/figure/index.ts';
+import { Lens, plainWorld } from '../../packages/world/index.ts';
 import { settings } from '../AppSettings.ts';
+import { Folk } from '../stage/Folk.ts';
+import { openPage } from '../stage/page.ts';
+import { lookBy } from '../stage/seen.ts';
 import { CameraPanel, type Choice } from './CameraPanel.ts';
 import { RUN, WALK, Walker, angleTo } from './Walker.ts';
-import { LEVEL, ROUND, yard } from './yard.ts';
-import { YardView } from './YardView.ts';
+import { LEVEL, REACH, ROUND, yard } from './yard.ts';
+import { ground, YardView, yardSolids } from './YardView.ts';
 
 type ShotName = keyof typeof SHOTS;
 
@@ -48,21 +48,21 @@ const WAY = [ [ 34, 5, 6 ], [ 43, 3.6, - 8 ], [ 44, 3.5, - 20 ], [ 43.4, 3.5, - 
 /** how far beside the player the friend walks, and how near two stand who talk (m) */
 const BESIDE = 1.5, TALKING = 1.15;
 const BODIES = GROUND | BUILT | THIN;
-const GREY = 0.18;
 
-export async function startCameraPage( look: Look ): Promise<void> {
+export async function startCameraPage(): Promise<void> {
 
-	const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: document.getElementById( 'loading' ) } );
+	const solids = yardSolids(), { stage, world, look, run, shows } = await openPage( { hour: 9.5, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: LEVEL, reach: REACH, high: ground, solids }, sky, upscaler ) );
+	const { kit, canvas } = stage, folk = await Folk.open( kit, world ), view = new YardView( kit, world, solids ), lens = new Lens( kit );
+	world.guests.push( lens );
 	const options = { mouseLook: false, round: false, unrest: 1, turnRate: 2.4 };
 	// the shots as this page has them: the sliders change these
 	const shots = structuredClone( { ...SHOTS } ) as Record<ShotName, Shot>;
-	const hand = new Hand(), camera = new CameraSystem( yard, hand ), view = new YardView();
-	const people = new THREE.Group();
-	people.name = 'people';
-	let neutral!: ReturnType<typeof neutralFields>;
-	let figures!: Figures, player!: Walker, friend!: Walker, input!: HandInput, panel!: CameraPanel;
-	let eye!: THREE.PerspectiveCamera;
-	const sharp = new THREE.Vector3();
+	const hand = new Hand(), camera = new CameraSystem( yard, hand );
+	// (running is of the further ways)
+	const [ player, friend ] = folk.figures.map( ( figure ) => new Walker( figure ) );
+	// (for the page's own sums: which way a click goes)
+	const eye = new THREE.PerspectiveCamera( 40, 1, 0.1, 1000 );
+	let input!: HandInput, panel!: CameraPanel;
 
 	// ---- what is on
 
@@ -158,13 +158,12 @@ export async function startCameraPage( look: Look ): Promise<void> {
 		if ( ( talking || shown === 'rackFocus' ) && ! friend.goal ) friend.turnTo( angleTo( friend.at, player.at ), dt );
 		player.show( dt );
 		friend.show( dt );
-		figures.pass( dt );
+		folk.show( dt );
 
 	}
 
 	// ---- the frame
 
-	let clockAt = 0, simTime = () => 0;
 	function step( dt: number, time: number ): void {
 
 		hand.turnRate = options.turnRate;
@@ -177,32 +176,25 @@ export async function startCameraPage( look: Look ): Promise<void> {
 
 		}
 		travelled = Math.min( travelled + dt / LONG.travel!, 1 );
-		camera.aspect = eye.aspect;
-		const v = camera.step( dt );
+		camera.aspect = canvas.clientWidth / Math.max( canvas.clientHeight, 1 );
+		camera.step( dt );
 		// (a move that ended leaves the view it was shown over)
 		if ( base !== 'talk' && shown !== base && camera.showing?.shot === shots[ base as ShotName ] ) panel.show( shown = base, HELP[ base ] );
 		draw( dt );
-		if ( v.focus === null ) sharp.set( 0, 0, - 1e4 ).applyQuaternion( eye.quaternion ).add( eye.position );
-		else sharp.set( 0, 0, - v.focus ).applyQuaternion( eye.quaternion ).add( eye.position );
 
 	}
 
 	function draw( dt: number ): void {
 
 		const v = camera.view;
-		eye.position.copy( v.position );
-		eye.quaternion.copy( v.quaternion as THREE.Quaternion );
-		if ( eye.fov !== v.fov ) {
-
-			eye.fov = v.fov;
-			eye.updateProjectionMatrix();
-
-		}
-		eye.updateMatrixWorld();
+		lookBy( look, v.position, v.quaternion, v.fov );
+		lens.focus = v.focus ?? Infinity;
+		lens.opening = v.opening;
 		if ( v.cut ) view.settle( v.position, v.anchor, v.through ); else view.open( v.position, v.anchor, v.through, dt );
 		// (a camera inside someone does not see them)
-		for ( const w of [ player, friend ] ) w.figure.group.visible = ! camera.within( w.pose, w.pose.height, 0.35 );
-		if ( v.cut ) renderEvent( 'view jump' );
+		for ( const w of [ player, friend ] ) folk.see( w.figure, ! camera.within( w.pose, w.pose.height, 0.35 ) );
+		folk.show( 0 );
+		if ( v.cut ) run.leapt();
 
 	}
 	/** Holds a shot `seconds` after it began, with the two at ( x, z ), the player facing `facing` degrees. */
@@ -219,7 +211,7 @@ export async function startCameraPage( look: Look ): Promise<void> {
 		posed = true;
 		base = shown = shot;
 		camera.play( { ...shots[ shot ], arrive: 'cut' }, ...subjectsOf( shot, on ) );
-		camera.aspect = eye.aspect;
+		camera.aspect = canvas.clientWidth / Math.max( canvas.clientHeight, 1 );
 		camera.step( 0 );
 		// (not as the view before was turned)
 		const { turn: turns } = shots[ shot ].hand ?? {};
@@ -235,114 +227,48 @@ export async function startCameraPage( look: Look ): Promise<void> {
 
 	}
 
-	const asked = () => ( { shot: settings.get( 'shot' ) ?? '', at: ( settings.get( 'shotAt' ) ?? '0,2,0' ).split( ',' ).map( Number ) } );
+	const asked = settings.get( 'shot' ) ?? '', at = ( settings.get( 'shotAt' ) ?? '0,2,0' ).split( ',' ).map( Number );
+	player.place( 0, 2, 0 );
+	friend.place( 1.2, 3.4, - 2.4 );
+	player.show( 0 );
+	friend.show( 0 );
+	input = new HandInput( hand, canvas, () => camera.showing?.shot.hand?.pan ?? false );
+	panel = new CameraPanel( { views: VIEWS, moves: MOVES, choose, shot: () => shots[ ( shown === 'talk' ? 'twoShot' : shown ) as ShotName ], changed: () => camera.home(), options, setMouseLook: ( on ) => input.lock( on ), shown: ! run.paused } );
+	document.addEventListener( 'pointerlockchange', () => { options.mouseLook = input.locked; } );
+	// a click in the view from above sends the player there
+	canvas.addEventListener( 'click', ( e ) => {
 
-	const content: SceneContent = {
-		afterScenes( { render } ) {
+		if ( base !== 'tactical' || shown !== base || e.altKey || e.ctrlKey ) return;
+		const { position, quaternion, fov } = camera.view;
+		eye.position.copy( position );
+		eye.quaternion.copy( quaternion as THREE.Quaternion );
+		eye.fov = fov;
+		eye.aspect = camera.aspect;
+		eye.updateProjectionMatrix();
+		eye.updateMatrixWorld();
+		const ray = new THREE.Vector3( e.clientX / canvas.clientWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2, 0.5 ).unproject( eye ).sub( eye.position ).normalize();
+		const far = meet( yard, eye.position, ray, 200, BODIES & ~ camera.view.through );
+		if ( far === null ) return;
+		options.round = false;
+		player.goal = { x: eye.position.x + ray.x * far, z: eye.position.z + ray.z * far, pace: RUN, near: 0.05 };
 
-			eye = render.camera;
-			// (a camera that stands a hand's breadth from a wall sees it)
-			eye.near = 0.1;
-			eye.updateProjectionMatrix();
-			simTime = () => render.simTime;
-			render.focusTarget = () => sharp;
-			render.lensOpening = () => camera.view.opening;
-			// (a film's shutter is open half of a frame's time; a view one plays in stays sharp)
-			render.shutter = () => shown !== base && base !== 'talk' ? 0.5 : 0;
-			render.turnedFrom = () => camera.view.was ?? undefined;
+	} );
+	window.addEventListener( 'keydown', ( e ) => {
 
-		},
-		afterLight: ( { render } ) => createMovingShadows( render, { low: LEVEL - 0.2, high: LEVEL + 14, top: LEVEL + 17 } ),
-		passes: () => ( { rainCeiling: LEVEL + 20, extraPasses: [] } ),
-		ground( { shared } ) {
+		if ( e.repeat || e.metaKey || e.ctrlKey || e.altKey || ( e.target as HTMLElement | null )?.closest?.( '.lil-gui' ) ) return;
+		const choice = [ ...VIEWS, ...MOVES ].find( ( c ) => e.code === `Digit${ c.key }` );
+		if ( choice ) choose( choice.name );
+		else if ( e.code === 'KeyH' ) camera.home();
+		else if ( e.code === 'KeyR' ) options.round = ! options.round;
+		else if ( e.code === 'KeyM' ) input.lock( ! input.locked && base !== 'tactical' );
+		else if ( e.code === 'Space' && base === 'talk' ) turnLeft = 0;
 
-			neutral = neutralFields( { half: 128, shore: - 1000, floor: LEVEL, xform: shared.shoreXform.value } );
-			return { fields: neutral.fields, shoreData: neutral.shoreData };
-
-		},
-		afterGround: ( { render } ) => { render.scene.add( view.group, people ); },
-		ambient: () => ( { ambientData: neutralLattice( { ground: LEVEL, albedo: [ GREY, GREY, GREY ] } ), world: { group: view.group } } ),
-		async afterAmbient( { render, shared } ) {
-
-			// (running is of the further ways)
-			figures = await loadFigures( [ 'p10', 'p03' ], true );
-			[ player, friend ] = figures.figures.map( ( figure ) => new Walker( figure ) );
-			people.add( player.figure.group, friend.figure.group );
-			player.place( 0, 2, 0 );
-			friend.place( 1.2, 3.4, - 2.4 );
-			player.show( 0 );
-			friend.show( 0 );
-			const vegetation = new Vegetation( ( sites, kindName ) => defaultPlant( shared, sites, kindName ) ), ground = [ view.group ];
-			placeVegetation( render, vegetation, { ground } );
-			render.sunShadow.setCasters( new THREE.Box3().setFromPoints( [ new THREE.Vector3( - 76, LEVEL - 2, - 68 ), new THREE.Vector3( 74, LEVEL + 15, 62 ) ] ) );
-			bakeRainCollision( render, vegetation, { ground, area: neutral.bounds } );
-
-		},
-		water: () => ( { fields: neutral.fields, landBox: { x0: - 60, z0: - 60, x1: 60, z1: 60 } } ),
-		afterWater( { render, sizing } ) {
-
-			render.water!.mesh.visible = false;
-			sizing.resize();
-			const canvas = render.renderer.domElement;
-			input = new HandInput( hand, canvas, () => camera.showing?.shot.hand?.pan ?? false );
-			panel = new CameraPanel( { views: VIEWS, moves: MOVES, choose, shot: () => shots[ ( shown === 'talk' ? 'twoShot' : shown ) as ShotName ], changed: () => camera.home(), options, setMouseLook: ( on ) => input.lock( on ), shown: ! render.paused } );
-			document.addEventListener( 'pointerlockchange', () => { options.mouseLook = input.locked; } );
-			// a click in the view from above sends the player there
-			canvas.addEventListener( 'click', ( e ) => {
-
-				if ( base !== 'tactical' || shown !== base || e.altKey || e.ctrlKey ) return;
-				const ray = new THREE.Vector3( e.clientX / canvas.clientWidth * 2 - 1, 1 - e.clientY / canvas.clientHeight * 2, 0.5 ).unproject( eye ).sub( eye.position ).normalize();
-				const far = meet( yard, eye.position, ray, 200, BODIES & ~ camera.view.through );
-				if ( far === null ) return;
-				options.round = false;
-				player.goal = { x: eye.position.x + ray.x * far, z: eye.position.z + ray.z * far, pace: RUN, near: 0.05 };
-
-			} );
-			window.addEventListener( 'keydown', ( e ) => {
-
-				if ( e.repeat || e.metaKey || e.ctrlKey || e.altKey || ( e.target as HTMLElement | null )?.closest?.( '.lil-gui' ) ) return;
-				const choice = [ ...VIEWS, ...MOVES ].find( ( c ) => e.code === `Digit${ c.key }` );
-				if ( choice ) choose( choice.name );
-				else if ( e.code === 'KeyH' ) camera.home();
-				else if ( e.code === 'KeyR' ) options.round = ! options.round;
-				else if ( e.code === 'KeyM' ) input.lock( ! input.locked && base !== 'tactical' );
-				else if ( e.code === 'Space' && base === 'talk' ) turnLeft = 0;
-
-			} );
-			const { shot, at } = asked();
-			if ( shot in shots ) still( shot, at, render.simTime ); else play( 'tactical' );
-			clockAt = render.simTime;
-			step( 0, 0 );
-
-		},
-		frame: () => ( {
-			weatherEffects: { rain: false, wetness: false },
-			content: () => ( {
-				afterDay( time ) {
-
-					const dt = Math.max( simTime() - clockAt, 0 );
-					clockAt = simTime();
-					step( dt, time );
-
-				},
-			} ),
-		} ),
-		jump: ( { render } ) => ( {
-			sceneOptions: [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'shot', 'shotAt' ],
-			jump( query ) {
-
-				still( query.get( 'shot' ) ?? 'tactical', ( query.get( 'shotAt' ) ?? '0,2,0' ).split( ',' ).map( Number ), render.simTime );
-				clockAt = render.simTime;
-				step( 0, 0 );
-
-			},
-		} ),
-		handles: () => ( {
-			everyFrame: () => ( { view: shown } ),
-			handles: () => ( { cameraPage: { camera, hand, shots, options, choose, still, get player() { return player; }, get friend() { return friend; } } } ),
-		} ),
-	};
-
-	await startScene( host, { look, defaults: { hour: 9.5, dayLength: 86400, weather: 'clear' }, dynamicScale: true }, content );
+	} );
+	if ( asked in shots ) still( asked, at, run.time ); else play( 'tactical' );
+	shows( {
+		step: ( dt ) => { if ( dt > 0 || ! run.frame ) step( dt, run.now ); },
+		tells: () => ( { view: shown } ),
+		handles: { cameraPage: { camera, hand, shots, options, choose, still, player, friend } },
+	} );
 
 }
