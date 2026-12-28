@@ -12,6 +12,7 @@ import { smax } from '../util/noise.ts';
 import type { Vec } from '../vegetation/grown/Axis.ts';
 import type { Rgb } from '../ground/Skin.ts';
 import { type Drawn, type Paint, type Point, type Stroke, draw, laid, outlineOf, readFrom } from './Drawing.ts';
+import { type Hanging, type Lofted, hangingOf, loftedOf } from './Lofted.ts';
 import { type Body, trusted } from './Net.ts';
 
 /** Turned about x. Its line gives places along x with their radii, from one end to the other; with `arc` or `hollow` it is the closed line round the wall of something hollow. */
@@ -93,7 +94,7 @@ export interface Placed {
 	hue?: Rgb;
 }
 
-export type Form = Turned | Sawn | Pierced | Blade | Run | Box | Ball | Planed | Limb | Joined;
+export type Form = Turned | Sawn | Pierced | Blade | Run | Box | Ball | Planed | Limb | Lofted | Hanging | Joined;
 
 /** A drawing on one side of a form, as it is seen from there: `front` looks toward z, `top` toward y, `far` toward x; `round` goes about x, x upward. */
 export interface Carving {
@@ -290,8 +291,8 @@ function sectioned( section: readonly Point[], line: readonly Point[], step: num
 
 }
 
-/** A form with nothing on it. `edge`: how far an edge between two of its faces is rounded, metres. */
-function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
+/** A form with nothing on it. `edge`: how far an edge between two of its faces is rounded, metres; `step`: how finely its line is worked out, `fine`: how finely the net will ask it. */
+function plain( n: Exclude<Form, Joined>, edge: number, step: number, fine: number ): Lying {
 
 	const k = 1.7 * edge;
 	switch ( n.kind ) {
@@ -349,6 +350,8 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 			} };
 
 		}
+		case 'lofted': return { ...loftedOf( n, edge, fine ), at: plainAt };
+		case 'hanging': return { ...hangingOf( n, edge, fine ), at: plainAt };
 		case 'sawn': {
 
 			const out = outlineOf( n.line, step, n.straight ), holes = ( n.holes ?? [] ).map( ( h ) => outlineOf( h, step, n.straight ) ), half = n.thick / 2, [ l, h ] = boxOf( n.line, out );
@@ -525,7 +528,7 @@ function turning( [ a, b, c ]: Readonly<Vec>, flip: boolean ): number[] {
 export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge: number, fine: number, bare = false ): Lying {
 
 	const step = Math.min( fine, 0.002 ), wear = ( l: Lying ) => carved?.length && ! bare ? withCarvings( l, carved, step, fine ) : l;
-	if ( form.kind !== 'joined' ) return wear( plain( form, edge, step ) );
+	if ( form.kind !== 'joined' ) return wear( plain( form, edge, step, fine ) );
 	const parts = form.of.map( ( p ) => {
 
 		const m = turning( p.turn ?? [ 0, 0, 0 ], p.flip === true ), [ ox, oy, oz ] = p.at ?? [ 0, 0, 0 ], own = lieOf( p.form, p.carved, edge, fine, bare ), low: Vec = [ Infinity, Infinity, Infinity ], high: Vec = [ - Infinity, - Infinity, - Infinity ];
