@@ -174,8 +174,10 @@ fn stroked( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 	at += curled( p.own / 0.4 + vec3f( 0.1, - 0.3, 0.2 ) * now.x + 0.6 * lot ) * ( 0.03 * ( 0.15 * x + 0.6 * x * x + 0.3 * a * a ) * ( 1 + 3 * goes ) );
 	// (when it is over it comes off, its end first, and sinks)
 	at.y -= goes * goes * ( 0.15 + 0.35 * x );
-	// it is painted from its root to its tip
-	let painted = select( smoothstep( 0.85 * x, 0.85 * x + 0.15, much ), pow( much, 0.7 ), since > f.until );
+	// It is painted from its root to its tip. They do not all go at once, nor at the last moment: ink glows most where there is
+	// little left of it, and what still glows when the shape is over would be cut off from one picture to the next.
+	let late = 0.05 + 0.45 * lot.x + 0.12 * x;
+	let painted = select( smoothstep( 0.85 * x, 0.85 * x + 0.15, much ), smoothstep( late, late + 0.36, much ), since > f.until );
 	let left = exp( 1.6 * b.loads * ( 0.5 - select( on_line, x, f.round > 0 ) ) );
 	return Corner( at, - max( painted * mix( 1.15, 0.7, x ) * left * holds * lesser, 1e-6 ) );
 
