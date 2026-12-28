@@ -64,6 +64,8 @@ export interface Keen {
 	pace: number;
 	/** how fast all of it turns about its own axis, radians a second, where the shape's lines go every way across one another */
 	turns: number;
+	/** in how many seconds by night one band of light goes over the scales, from where the shape's lines begin to their end, the others dark meanwhile; 0: all that face the light are white */
+	sweeps: number;
 	/** by how much some patches have larger scales than others, 1: twice as large and half as large; and how far on they lie on the way that the shape's lines go, 1: all of it */
 	varied: number;
 	upTo: number;
@@ -75,7 +77,7 @@ export interface Keen {
 const GOLD = nightly( [ 1, 0.5, 0.12 ] ), WHITE = nightly( [ 0.8, 0.9, 1 ] );
 
 export const metal = element<Keen>( 'metal', {
-	scale: 0.06, row: 0.05, sharp: 1, fills: 0.6, dark: 0.5, blades: 110, blade: 0.6, away: 0.1, filings: 9000, spreads: 0.16, heads: 1, darts: 0, locks: 0, frays: 0, opens: 0.1, swells: 0.4, waves: 1.6, pace: 0.7, turns: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
+	scale: 0.06, row: 0.05, sharp: 1, fills: 0.6, dark: 0.5, blades: 110, blade: 0.6, away: 0.1, filings: 9000, spreads: 0.16, heads: 1, darts: 0, locks: 0, frays: 0, opens: 0.1, swells: 0.4, waves: 1.6, pace: 0.7, turns: 0, sweeps: 0, varied: 0.7, upTo: 1, edge: 0.008, trail: 0.002,
 	reach: 1.1, arrives: 0.55, throws: 2.4, lives: 0.55,
 	sparks: [ { of: sparks( nightly( [ 1, 0.6, 0.2 ], 0.4 ) ), leaves: 'stays', sizes: [ 1.2e-4, 5e-4 ], many: 26, law: - 1, along: 0.7, speed: [ 0.4, 2.2 ], opens: 0.5, lives: 0.5 } ],
 } );
@@ -83,8 +85,8 @@ export const metal = element<Keen>( 'metal', {
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const metalOn: Fits<typeof metal> = {
 	stream: [ { what: { fills: 0.45, away: 0.17, frays: 0.45, waves: 2.6, pace: 1.1 } } ],
-	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 2500, spreads: 0.07, turns: 2.6 } } ],
-	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, dark: 0.1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.04, swells: 0.3, varied: 0.2, upTo: 0.77 } } ],
+	ball: [ { what: { scale: 0.034, row: 0.03, fills: 0.8, blades: 16, blade: 0.22, away: 0.05, opens: 0.3, filings: 1250, spreads: 0.07, turns: 2.6 } } ],
+	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, dark: 0.1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.04, swells: 0.3, sweeps: 1.8, varied: 0.2, upTo: 0.77 } } ],
 	ring: [ { what: { scale: 0.045, row: 0.036, blades: 40, blade: 0.42, away: 0.1, runs: 1.2 } } ],
 	blade: [ { what: { scale: 0.13, row: 0.17, fills: 1, dark: 0, locks: 1, blades: 0, filings: 1500, spreads: 0.05, opens: 0, swells: 0, varied: 0, edge: 0.02 } } ],
 	wave: [ { what: { scale: 0.1, row: 0.12, fills: 1, blades: 35, blade: 0.9, away: 0.25, opens: 1, darts: 1 } } ],
@@ -96,7 +98,7 @@ export const metalOn: Fits<typeof metal> = {
 };
 
 /** The most pieces and metals at a time; how many numbers one is told in, and a piece that is found; and the corners of a piece (metaldrawn.wgsl). */
-const MOST = 20480, METALS = 32, NUMBERS = 32, FOUND = 24, CORNERS = 2 * 2 * 5 * 6, FILINGS = 49152, TRAIL = 6;
+const MOST = 20480, METALS = 32, NUMBERS = 36, FOUND = 24, CORNERS = 2 * 2 * 5 * 6, FILINGS = 49152, TRAIL = 6;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 24;
 const FINDS = [ common, shape, power ];
@@ -187,7 +189,7 @@ export class Metal implements Drawer {
 				( w.reach ?? 1 ) * size, ( w.arrives ?? 0.5 ) * root, ( w.throws ?? 3 ) * root, w.lives * root, w.edge,
 			], i * NUMBERS + 4 );
 			whole.set( [ filings, fine ], i * NUMBERS + 20 );
-			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts, w.locks, w.frays, last * lengthOf( where ) * size, w.dark ], i * NUMBERS + 22 );
+			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts, w.locks, w.frays, last * lengthOf( where ) * size, w.dark, w.sweeps * root, w.upTo ], i * NUMBERS + 22 );
 			// (behind them the light that its blades draw)
 			filings = Math.min( filings + fine + laidBlades * TRAIL, FILINGS );
 

@@ -2,7 +2,7 @@
 // Scales and blades: thin steel, folded hard along a ridge down the middle of each side and ground to an edge all round. The
 // outline goes straight from corner to corner, so each side is a few planes with a sharp fold between them: that one of
 // two planes side by side is bright and the other dark is what makes it steel, and not the bend of anything.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, spare_: f32, more_: vec2f }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, swept: f32, more_: vec2f }
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> found: array<Found>;
 @group( 0 ) @binding( 2 ) var<uniform> edges: array<vec4f, 2>;     // the light on an edge: cold, and where it has just been scraped
@@ -22,6 +22,8 @@ const GLARE = 2.0;
 const SHOULDER = 0.05;
 /** On what is locked, how far it is from one light that runs over it to the next, metres (metalfound.wgsl). */
 const BAND = 1.3;
+/** And on mail, in whole ways over it: the next one sets out as the one before it leaves. */
+const APART = 1.15;
 const OVER = vec2f( 0.28, - 0.35 );
 /** How steep the broad planes fall from the ridge, and the ground ones to the edge: of blunt scales, of pointed ones, of blades and of what is locked. (On mail they are nearly flat: what lies side by side mirrors the same, and the light runs along the body.) */
 const FALLS_ = vec4f( 0.09, 0.24, 0.3, 0.42 );
@@ -165,13 +167,20 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let lean = dot( out_, mist.toward ) - 0.5 * dot( out_, normalize( eye.right.xyz ) );
 	let passes = pow( 0.5 + 0.5 * sin( 2 * PI * ( p.bend + ( v * p.long + 0.5 * across ) / BAND ) ), 14 );
 	let sunny = select( 1.0, mix( 0.16, 1.15, smoothstep( - 0.25, 0.25, lean ) ) + 0.9 * passes, locks );
-	let free = seam * sunny * hides * sides_ * mix( 1.0, 0.4, inward ) * mix( 1.0, 0.35, outward.w );
+	// (by night one band of light goes slanting over mail, and what it is not on is grey and nearly black, no two the same)
+	let day = smoothstep( 0.3, 1.5, mist.light.y );
+	let swept = p.swept * ( 1 - day );
+	let away = abs( fract( ( p.bend + 0.15 * dot( outward.xyz, normalize( eye.right.xyz ) ) ) / APART + 0.5 ) - 0.5 ) * APART;
+	let band = 1 - smoothstep( 0.06, 0.16, away );
+	let its = fract( p.lot * 53.9 );
+	let free = seam * sunny * mix( 1.0, mix( mix( 0.2, 0.65, its ), 1.0, band ), swept ) * hides * sides_ * mix( 1.0, 0.4, inward ) * mix( 1.0, 0.35, outward.w );
 	// round the moon and the sun the air shines too, wider than they are: the plane that faces that is white all over
 	let glare = mist.light * ( GLARE * pow( max( dot( sent, mist.toward ), 0 ), 70 ) );
 	let between_ = normalize( eyed + normalize( eye.up.xyz ) * OVER.x + normalize( eye.right.xyz ) * OVER.y );
 	// (and hardly any of it wider, so that a dark plane too is seen to be one)
 	let faces = max( dot( n, between_ ), 0 );
-	let bright = glare + edges[ 0 ].rgb * ( SHOULDER * ( pow( faces, 90 ) + 0.07 * pow( faces, 7 ) ) );
+	let white = mix( pow( faces, 90 ) + 0.07 * pow( faces, 7 ), band * mix( 0.6, 1.1, its ) * pow( faces, 14 ) + 0.1 * its * pow( faces, 5 ), swept );
+	let bright = glare + edges[ 0 ].rgb * ( SHOULDER * white );
 	// The edge itself is round, however fine: it shines along all of its length where it lies square to what is between the light and the eye, and hardly elsewhere.
 	// (at least two pixels wide, and so much weaker: one pixel wide it breaks into dots)
 	let thin = LINE * p.wide;
@@ -183,12 +192,17 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	// Against the sun the edges turn its light to the eye, whatever the faces mirror: a shape has a bright outline there. (That of all of it, where it turns away, and not one round each piece; and
 	// the moon is too weak for it.)
 	let turned = pow( 1 - abs( dot( outward.xyz, eyed ) ), 3.0 ) * dot( outward.xyz, outward.xyz );
-	let against = smoothstep( 0.5, 0.75, - dot( eyed, mist.toward ) ) * smoothstep( 0.3, 1.5, mist.light.y ) * turned;
+	let against = smoothstep( 0.5, 0.75, - dot( eyed, mist.toward ) ) * day * turned;
 	let outline = ( 1 - smoothstep( 0.0, max( 0.07 * p.wide, 1.4 * pixel ), edge ) ) * min( 0.06 * p.wide / pixel, 1 ) * against;
+	// (And steel that is seen at a graze mirrors what is behind it, all of it: there that is the haze with the sun in it. So a round thing gets lighter toward its outline, and stays dark in the middle.)
+	let past = - eyed;
+	let behind = ( 0.06 * mist.light + mistSending( vec3f( 0 ), 0.6, past ) ) * ( 1 - leftAfter( edgeFrom( i.at, past ) ) );
+	let grazes = pow( 1 - abs( dot( outward.xyz, eyed ) ), 1.5 ) * dot( outward.xyz, outward.xyz ) * mix( 0.45, 1.0, 1 - abs( dot( faced, eyed ) ) ) * mix( 0.35, 1.0, hides );
+	let through = behind * ( grazes * day * smoothstep( 0.5, 0.75, dot( past, mist.toward ) ) );
 	// (of one that is only a few pixels wide a pixel sees many ways at once: the light on all of them is one band, not a dot on each)
 	let rough = mix( select( 0.18, 0.24, blade || locks ) + 0.08 * temper, 0.1, ground_ ) + 0.04 * ( 1 - shown ) + 0.16 * smoothstep( 0.06, 0.5, pixel / p.wide );
 	let wide = clamp( u32( round( 4000 * p.wide ) ), 1, 255 ) << 8;
-	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( ( line_ + 0.17 * lip * smoothstep( 0.0, 0.5, sunny ) ) * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright + mist.light * ( OUTLINE * outline ) ) );
+	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( ( line_ + 0.17 * lip * smoothstep( 0.0, 0.5, sunny ) ) * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright + mist.light * ( OUTLINE * outline ) + through ) );
 
 }
 

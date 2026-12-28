@@ -11,7 +11,7 @@
 const STRAND = 24u;
 const NEXT = 0.0085;
 /** How narrow the light is that a needle turns back: what falls on one comes off it as a cone round it (Kajiya and Kay, Rendering Fur with Three Dimensional Textures, 1989). */
-const CONE = 0.13;
+const CONE = 0.05;
 
 @compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -54,9 +54,11 @@ const CONE = 0.13;
 		let at = 0.5 * ( ends[ 0 ] + ends[ 1 ] );
 		let toEye = normalize( now.eye.xyz - at );
 		let off = dot( d, normalize( now.toward.xyz + toEye ) );
-		let glint = exp( - off * off / ( 2 * CONE * CONE ) );
+		// (no two in a strand lie quite the same way: only the few that lie right flash)
+		let askew = off + 0.5 * ( chances( vec3u( own, 89, e.seed ), 0 ).x - 0.5 );
+		let glint = exp( - askew * askew / ( 2 * CONE * CONE ) );
 		let shows = there * smoothstep( 0.0, 0.2, old ) * smoothstep( 1.0, 0.75, old );
-		filings[ id.x ] = Speck( ends[ 0 ], mix( 1.0e-4, 2.4e-4, c.z * c.z ), ends[ 1 ], shows, vec3f( 0 ), 0.2, 0.1, 0.12 + 2.6 * glint, id.x, 0 );
+		filings[ id.x ] = Speck( ends[ 0 ], mix( 1.0e-4, 2.4e-4, c.z * c.z ), ends[ 1 ], shows, vec3f( 0 ), 0.2, 0.1, 0.07 + 2.6 * glint, id.x, 0 );
 		return;
 
 	}

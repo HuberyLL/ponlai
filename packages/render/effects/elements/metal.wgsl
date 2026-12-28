@@ -33,7 +33,10 @@ struct Keen {
 	frays: f32,       // over what part of its way it comes apart toward its end
 	way: f32,         // how long what locks is, metres
 	dark: f32,        // what part of its scales is dark from the oil
+	sweeps: f32,      // by night one band of light goes over its scales, from where the shape begins to its end in so many seconds; 0: all that face the light are white
+	upTo: f32,        // how far on they lie on the way that all go
 	spare: f32,
+	more: vec2f,
 }
 /** Where a piece belongs: a line and how far along that, how it is turned there, how large it is over the others of its kind, how far on it is on the way that all go; `of`: which metal it is, from the ninth bit on which copy of the shape, and in the last eight how much narrower it is than its length says. */
 struct Piece { line_: u32, along: f32, turn: vec2u, size: f32, on: f32, of_: u32, lot: u32 }

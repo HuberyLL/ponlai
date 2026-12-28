@@ -2,7 +2,7 @@
 // Where every scale and every blade is at a second. Those that lie on the shape open and shut as a wave goes by, one after
 // the other; blades fly beside it, and roll as a shoal does when it turns. A piece comes in on an arc, faster and faster, and stops dead;
 // one that is let go flies on with what speed the shape had, and falls. Behind each blade hangs what light it has just drawn.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, spare_: f32, more_: vec2f }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, swept: f32, more_: vec2f }
 
 @group( 0 ) @binding( 0 ) var<uniform> now: Now;
 @group( 0 ) @binding( 1 ) var<storage, read> keen: array<Keen>;
@@ -180,8 +180,11 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 
 	}
 	// (one light runs over all that is locked: here is how far on of it the root of this one is)
-	let bend = select( 0.3 * ( b.z - 0.5 ), ( p.on * k.way - 0.5 * long ) / BAND - since * k.pace, k.locks > 0 );
-	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, bend, k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ), smoothstep( 0.0, 0.2, k.dark - fract( a.z * 13.7 ) ), 0, vec2f( 0 ) );
+	// (and where one band of light goes over scales, here is how far that is from this one, in whole ways)
+	var bend = select( 0.3 * ( b.z - 0.5 ), ( p.on * k.way - 0.5 * long ) / BAND - since * k.pace, k.locks > 0 );
+	let swept = k.sweeps > 0 && ! blade && k.locks == 0;
+	if ( swept ) { bend = p.on / k.upTo + 0.05 * ( b.z - 0.5 ) - since / k.sweeps; }
+	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, bend, k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ), smoothstep( 0.0, 0.2, k.dark - fract( a.z * 13.7 ) ), select( 0.0, 1.0, swept ), vec2f( 0 ) );
 
 }
 
