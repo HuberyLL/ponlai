@@ -134,7 +134,7 @@ export class Beyond {
 	/** Its light in a camera's picture. The caller lets the texture go. `fronts`: how deep what stands before the sky lies in it, 0 where nothing does: behind that it stays black. */
 	picture( heaven: Heaven, view: View, unit: number, fronts?: GpuTexture ): GpuTexture {
 
-		const { kit } = this, out = kit.texture( 'beyond, picture', 'rgba16float', view.size, TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC ), lights = this.lights( heaven, view, unit );
+		const { kit } = this, out = kit.passing( 'beyond, picture', 'rgba16float', view.size, TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC ), lights = this.lights( heaven, view, unit );
 		kit.computing( 'beyond, picture', ( pass ) => kit.compute( 'beyond, picture', shader( 'beyond.wgsl' ), fronts ? 'view_past' : 'view' ).run( pass, { ...lights, ...fronts && { fronts }, out }, Math.ceil( view.size[ 0 ] / 8 ), Math.ceil( view.size[ 1 ] / 8 ) ) );
 		return out;
 

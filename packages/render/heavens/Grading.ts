@@ -76,7 +76,7 @@ export class Grading {
 	/** The finished picture, ready for a screen. `open`: how open the sky is, from 0 to 1; `bright`: its mean light. The caller lets the texture go. */
 	develop( shot: Shot, open: number, bright: number ): GpuTexture {
 
-		const { kit, edge } = this, [ wide, high ] = shot.view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, picture = ( label: string, size: readonly [ number, number ] ) => kit.texture( label, 'rgba16float', size, usage );
+		const { kit, edge } = this, [ wide, high ] = shot.view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, picture = ( label: string, size: readonly [ number, number ] ) => kit.passing( label, 'rgba16float', size, usage );
 		this.spent.splice( 0 ).forEach( ( one ) => one.destroy() );
 		const D = this.numbers( shot, this.gradeOf( shot, open, bright ) ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
 		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) ), done = picture( 'grade, finished', [ wide, high ] );

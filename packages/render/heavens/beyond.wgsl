@@ -171,7 +171,7 @@ fn view( @builtin( global_invocation_id ) g: vec3u ) { show( g.xy ); }
 
 @group( 0 ) @binding( 16 ) var fronts: texture_depth_2d;			// 0 where nothing stands
 @compute @workgroup_size( 8, 8 )
-fn view_past( @builtin( global_invocation_id ) g: vec3u ) { if ( textureLoad( fronts, g.xy, 0 ) <= 0.0 ) { show( g.xy ); } }
+fn view_past( @builtin( global_invocation_id ) g: vec3u ) { if ( textureLoad( fronts, g.xy, 0 ) <= 0.0 ) { show( g.xy ); } else { textureStore( out, g.xy, vec4f( 0.0 ) ); } }
 
 fn show( g: vec2u ) {
 

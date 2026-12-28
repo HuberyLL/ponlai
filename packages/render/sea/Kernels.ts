@@ -213,6 +213,7 @@ export class Work {
 
 		this.apart = !! kernels.kit.watch;
 		( { encoder: this.encoder, send: this.send } = kernels.kit.encoded( label ) );
+		kernels.open ++;
 
 	}
 
@@ -287,6 +288,7 @@ export class Work {
 	go(): void {
 
 		this.shut();
+		this.kernels.open --;
 		this.kernels.filled();
 		this.send();
 
@@ -340,6 +342,8 @@ export class Kernels {
 	private from = 0;
 	private to = 0;
 	private held = 0;
+	/** so many pieces of work are being encoded */
+	open = 0;
 
 	/** `more`: shaders of other folders that these may name. */
 	constructor( readonly kit: Kit, private readonly more: Readonly<Record<string, string>> = {} ) {
@@ -407,6 +411,8 @@ export class Kernels {
 
 		this.flush();
 		this.held = 0;
+		// ( the next one has the room from its start again: so what a kernel binds is the same in every picture )
+		if ( this.open === 0 ) this.from = this.to = 0;
 
 	}
 

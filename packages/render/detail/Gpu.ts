@@ -116,6 +116,21 @@ function layoutEntry( d: Declared, resource: Resource, stages: number, filterabl
 
 }
 
+/** so many ways to bind a group are kept */
+const BOUND = 64;
+const names = new WeakMap<object, number>();
+let named = 0;
+
+/** What tells a resource from all others. */
+function nameOf( r: Resource ): string {
+
+	const own = 'view' in r ? r.view : 'buffer' in r ? r.buffer : r;
+	let name = names.get( own );
+	if ( ! name ) names.set( own, name = ++ named );
+	return 'buffer' in r ? `${ name }:${ r.offset ?? 0 }:${ r.size ?? '' } ` : `${ name } `;
+
+}
+
 class Step implements Coming {
 
 	/** what it binds, group by group */
@@ -124,8 +139,8 @@ class Step implements Coming {
 	/** its pipeline, once it is there; and when that is, where a submit waits for it */
 	built: Pipeline | null = null;
 	comes: Promise<void> | null = null;
-	/** what was bound to each group last, and as what: most of it is the same from one picture to the next */
-	private readonly bound: { resources: readonly Resource[]; group: BindGroup }[] = [];
+	/** what was bound to each group, by what it was: it is the same from one picture to the next, or to the one after that where two are used in turn */
+	private readonly bound: Map<string, BindGroup>[];
 	private readonly device: Device;
 	readonly label: string;
 	private readonly stages: number;
@@ -141,6 +156,7 @@ class Step implements Coming {
 		this.how = how;
 		const all = reached( code, entries );
 		this.groups = Array.from( { length: Math.max( - 1, ...all.map( ( d ) => d.group ) ) + 1 }, ( _, g ) => all.filter( ( d ) => d.group === g ) );
+		this.bound = this.groups.map( () => new Map() );
 
 	}
 
@@ -166,9 +182,17 @@ class Step implements Coming {
 		pass.setPipeline( later ? this : this.built! );
 		groups.forEach( ( own, g ) => {
 
-			const resources = own.map( given ), had = bound[ g ];
-			if ( ! had || resources.some( ( r, k ) => r !== had.resources[ k ] ) ) bound[ g ] = { resources, group: device.createBindGroup( { label, layout: this.layouts![ g ], entries: own.map( ( d, k ) => ( { binding: d.binding, resource: resourceOf( resources[ k ], d ) } ) ) } ) };
-			pass.setBindGroup( g, bound[ g ].group );
+			let name = '';
+			for ( const d of own ) name += nameOf( given( d ) );
+			let group = bound[ g ].get( name );
+			if ( ! group ) {
+
+				group = device.createBindGroup( { label, layout: this.layouts![ g ], entries: own.map( ( d ) => ( { binding: d.binding, resource: resourceOf( given( d ), d ) } ) ) } );
+				if ( bound[ g ].size >= BOUND ) bound[ g ].delete( bound[ g ].keys().next().value! );
+				bound[ g ].set( name, group );
+
+			}
+			pass.setBindGroup( g, group );
 
 		} );
 
@@ -226,6 +250,43 @@ export type Code = string | readonly string[];
 const STEP = Symbol( 'step' );
 interface Shelf extends Map<string | typeof STEP, Shelf | Step> {}
 
+/** so many asks later nobody has wanted it back */
+const FORGOTTEN = 8192;
+
+/**
+ * Things that a picture needs for itself alone: let go, each waits here for the next who asks for the like, and only one that nobody asks for any more is thrown away.
+ * A new texture is dear beyond its size: before its first use the browser empties it, texel by texel, in its own process and not on the card, and a few as large as the screen take longer than all the rest of a picture.
+ */
+class Idle {
+
+	private readonly all = new Map<string, { one: { destroy(): void }; since: number; end: () => void }[]>();
+	private asks = 0;
+
+	/** What waits under this name, or else a new one. What is in it is left over. */
+	take<T extends { destroy(): void }>( name: string, make: () => T ): T {
+
+		const { all } = this;
+		if ( ++ this.asks % FORGOTTEN === 0 ) for ( const [ key, waiting ] of all ) {
+
+			while ( waiting[ 0 ] && waiting[ 0 ].since < this.asks - FORGOTTEN ) waiting.shift()!.end();
+			if ( ! waiting.length ) all.delete( key );
+
+		}
+		const waiting = all.get( name )?.pop(), one = waiting ? waiting.one as T : make(), end = waiting?.end ?? one.destroy.bind( one );
+		// ( what the card was asked for before it was let go is done before what is asked for with it now )
+		one.destroy = () => {
+
+			one.destroy = () => {};
+			if ( ! all.has( name ) ) all.set( name, [] );
+			all.get( name )!.push( { one, since: this.asks, end } );
+
+		};
+		return one;
+
+	}
+
+}
+
 /** Makes buffers, textures and steps on one device. A shader asked for again in the same way is the same step: its pipeline is built once. */
 export class Kit {
 
@@ -235,6 +296,8 @@ export class Kit {
 	watch: ( ( encoder: Encoder, what: string ) => Encoder ) | null = null;
 	/** by how they are made, then by each part of their code in turn: a part is found at once, being the same string each time */
 	private readonly steps: Shelf = new Map();
+
+	private readonly idle = new Idle();
 
 	constructor( device: Device ) {
 
@@ -285,7 +348,9 @@ export class Kit {
 
 	uniform( label: string, data: ArrayBufferView ): GpuBuffer {
 
-		return this.filled( label, data, BUFFER.UNIFORM );
+		const buffer = this.idle.take( `uniform ${ data.byteLength }`, () => this.buffer( label, data.byteLength, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
+		this.device.queue.writeBuffer( buffer, 0, data );
+		return buffer;
 
 	}
 
@@ -293,6 +358,13 @@ export class Kit {
 	texture( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE, dimension: '2d' | '3d' = '2d', levels = 1 ): GpuTexture {
 
 		return this.device.createTexture( { label, format: this.wider && usage & TEXTURE.STORAGE ? WIDER[ format ] ?? format : format, size, usage, dimension, mipLevelCount: levels } );
+
+	}
+
+	/** A texture for one picture alone, let go like any other. It may come with what is left of an earlier one: whoever asks for it writes every texel. */
+	passing( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE ): GpuTexture {
+
+		return this.idle.take( `${ label } ${ format } ${ size.join() } ${ usage }`, () => this.texture( label, format, size, usage ) );
 
 	}
 
@@ -407,7 +479,7 @@ export class Kit {
 	/** A buffer's content, read back. */
 	async read( buffer: GpuBuffer, offset = 0, size = buffer.size - offset ): Promise<ArrayBuffer> {
 
-		const copy = this.buffer( 'read back', size, BUFFER.MAP_READ | BUFFER.COPY_DST );
+		const copy = this.idle.take( `read back ${ size }`, () => this.buffer( 'read back', size, BUFFER.MAP_READ | BUFFER.COPY_DST ) );
 		this.submit( 'read back', ( encoder ) => encoder.copyBufferToBuffer( buffer, offset, copy, 0, size ) );
 		await copy.mapAsync( 1 );
 		const data = copy.getMappedRange().slice( 0 );

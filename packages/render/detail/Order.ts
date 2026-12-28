@@ -113,7 +113,21 @@ export class Order {
 		queue.onSubmittedWorkDone = () => this.later( () => onSubmittedWorkDone.call( queue ) );
 		// ( and what is made on it is mapped and thrown away behind what still asks for it )
 		const thrown = <T extends { destroy(): void }>( made: T ): T => { const { destroy } = made; made.destroy = () => this.put( () => destroy.call( made ) ); return made; };
-		device.createTexture = ( how ) => thrown( createTexture.call( device, how ) );
+		device.createTexture = ( how ) => {
+
+			const made = thrown( createTexture.call( device, how ) ), { createView } = made, views = new Map<string, ReturnType<typeof createView>>();
+			// ( every picture asks for the same few views of it )
+			made.createView = ( seen ) => {
+
+				const name = seen ? JSON.stringify( seen ) : '';
+				let view = views.get( name );
+				if ( ! view ) views.set( name, view = createView.call( made, seen ) );
+				return view;
+
+			};
+			return made;
+
+		};
 		device.createBuffer = ( how ) => {
 
 			const made: GpuBuffer = thrown( createBuffer.call( device, how ) ), { mapAsync } = made;
