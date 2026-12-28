@@ -25,9 +25,9 @@
 //   read by Motion.ts; `skin`, `wind`, `sea` and `foam` by the movers that write those motions
 //   (`wind`: the vegetation's materials, through WindMotion.ts, rebuild without the previous sway,
 //   so a --toggle of it also times that sway).
-// - Under aa=taa: `fsrMipBias = false` holds the terrain's mip bias at none (post/fsr3/MipBias.ts);
+// - Under aa=taa: `fsrMipBias = false` holds the terrain's mip bias at none (post/MipBias.ts);
 //   `fsrAutoReactive = true` builds and runs FSR's reactive-mask generator
-//   (post/fsr3/Fsr3Upscaler.ts, read at load; off unless true); `fsrJitterSign` and
+//   (post/Fsr3Upscaler.ts, read at load; off unless true); `fsrJitterSign` and
 //   `fsrMotionScale` (numbers, 1 unless set) multiply the jitter offset and the motion vector scale
 //   FSR is given (the conventions' checks: -1 tells FSR the wrong jitter sign). `fsrSkip<Pass> =
 //   true` (the pass's graph name less `fsr3`, as `fsrSkipLumaInstability`) skips that FSR pass: at

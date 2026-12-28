@@ -51,7 +51,7 @@ and carries the notice.
   prefilter (`packages/render/sky/Prefilter.ts`).
 - [AMD FidelityFX SDK](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) 2.3.0, FSR 3
   upscaler: © 2026 Advanced Micro Devices, Inc. (the MIT section of the SDK's licence).
-  `packages/render/post/fsr3/`.
+  `packages/render/upscale/`.
 - [meshoptimizer](https://github.com/zeux/meshoptimizer), by Arseny Kapoulkine, bundled from three's
   `examples/jsm/libs/meshopt_simplifier.module.js`: © 2016-2026 Arseny Kapoulkine. The detail
   system (`packages/render/detail/`) uses it, with `meshopt_clusterizer.module.js` beside it.

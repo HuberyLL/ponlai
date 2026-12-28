@@ -1,4 +1,4 @@
-// tools/render/wgsl-build.mjs's entry for FSR 3 (packages/render/post/fsr3/): every kernel the page's upscaler builds,
+// tools/render/wgsl-build.mjs's entry for FSR 3 (packages/render/upscale/): every kernel the page's upscaler builds,
 // from the page's own Fsr3Upscaler, in the order a frame dispatches them. Beside those it builds
 // the reactive-mask generator (on as if `autoReactive` were), the shading-change pyramid's tail and
 // the debug view. The Lanczos LUT permutation is left out: the page never builds it. The settings
@@ -11,9 +11,9 @@
 
 import * as THREE from 'three/webgpu';
 import { exp2, ivec2, texture, textureLoad } from 'three/tsl';
-import { Fsr3Upscaler } from '../../../packages/render/post/fsr3/Fsr3Upscaler.ts';
-import * as H from '../../../packages/render/post/fsr3/Host.ts';
-import * as R from '../../../packages/render/post/fsr3/Resources.ts';
+import { Fsr3Upscaler } from '../../../packages/render/post/Fsr3Upscaler.ts';
+import * as H from '../../../packages/render/upscale/Host.ts';
+import * as R from '../../../packages/render/upscale/Resources.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { loadTier } from '../../../packages/render/Quality.ts';
 import { GRAPHICS } from '../../../demos/Graphics.ts';

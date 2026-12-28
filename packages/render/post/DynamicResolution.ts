@@ -103,7 +103,7 @@ import { gpuAdapterInfo } from '../three/Backend.ts';
 // - TAA (aa=taa, FSR 3) upscales in its resolve, which accumulates jittered renders into a history
 //   at the canvas's size: a change of scale resizes only the render-class targets, the history
 //   kept; FSR follows the new render size itself, and the jitter sequence's length follows the new
-//   ratio while its frame count runs on (fsr3/Fsr3Upscaler.ts, Jitter.ts). Its floor rises with
+//   ratio while its frame count runs on (Fsr3Upscaler.ts, Jitter.ts). Its floor rises with
 //   TEMPORAL_MAX_UPSCALE. Where the tier's floor lies above the quality floor, nothing goes below
 //   it.
 // A tier's baseline (Quality.ts, RenderScale.ts `dynamicRange`) is the output's resolution over the

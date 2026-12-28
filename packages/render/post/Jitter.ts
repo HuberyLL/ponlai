@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { renderGroup, uniform } from 'three/tsl';
 import { debugFlags } from '../debug/DebugFlags.ts';
-import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
+import { ffxFsr3UpscalerGetJitterPhaseCount } from '../upscale/Host.ts';
 
 // The temporal modes' sub-pixel jitter: a Halton (2, 3) shift of the camera's projection.
 //
@@ -26,7 +26,7 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 // Everything outside the span sees the camera unjittered, the motion vectors included: the jitter
 // is no motion. `debugFlags.jitter = false` renders without it (the motion vectors' unit checks).
 //
-// Under FSR 3 (aa=taa) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
+// Under FSR 3 (aa=taa) the sequence is FSR 3's own (upscale/Host.ts): its length is
 // `ffxFsr3UpscalerGetJitterPhaseCount( render width, canvas width )`, int( 8 r^2 ) without a clamp
 // (8 at native resolution, the ultra tier's; 18 at 4K output rendered at 1440p, the high tier's
 // baseline there), and frame k takes Halton index

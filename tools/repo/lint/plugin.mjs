@@ -106,7 +106,7 @@ const tslMethodOrder = {
 	meta: {
 		...docs( 'TSL\'s mix, step and smoothstep only in their function form' ),
 		messages: {
-			found: 'TSL\'s method form takes its receiver out of order in three r187: {{ form }}. Write the function form imported from \'three/tsl\' with the arguments in their usual order ( mix( a, b, t ), step( edge, x ), smoothstep( low, high, x ) ). Why: packages/render/post/fsr3/Upsample.ts, the comment on ffxLerp.',
+			found: 'TSL\'s method form takes its receiver out of order in three r187: {{ form }}. Write the function form imported from \'three/tsl\' with the arguments in their usual order ( mix( a, b, t ), step( edge, x ), smoothstep( low, high, x ) ). Why: packages/render/upscale/Upsample.ts, the comment on ffxLerp.',
 		},
 	},
 	create( context ) {

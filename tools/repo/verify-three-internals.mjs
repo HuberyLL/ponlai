@@ -36,9 +36,9 @@
 //   (`use`: replace, wrap, mirror, relies) carries a fingerprint of its source text: when three
 //   changes the function, our patch, wrapper or copy is read again against the new code and the
 //   fingerprint updated (`--fingerprints` prints the current ones).
-// - Location. No file under packages/, game/ or demos/ outside packages/render/three/ uses three.js
-//   internals: no `.backend`, no cast to a structural type with a member whose name starts with an
-//   underscore, and no name of a category 1 or 2 entry that starts with one (comments are not
+// - Location. No file under packages/, game/ or demos/ outside packages/render/three/ (and
+//   packages/render/util/ThreeDevice.ts, the device alone) uses three.js internals: no `.backend`,
+//   no cast to a structural type with a member whose name starts with an underscore, and no name of a category 1 or 2 entry that starts with one (comments are not
 //   read): each use is a function of packages/render/three/, named for what it does. tools/ is
 //   white-box (its tools run scripts in the page) and keeps a list of its own, TOOLS_KNOWN, which
 //   only shrinks.
@@ -373,7 +373,7 @@ function checkPlace( dir, known, skip, listName, remedy ) {
 	return seen;
 
 }
-const inPackages = checkPlace( 'packages', SRC_KNOWN, ( rel ) => rel.startsWith( 'render/three/' ), 'SRC_KNOWN', 'use them through a function of packages/render/three/' );
+const inPackages = checkPlace( 'packages', SRC_KNOWN, ( rel ) => rel.startsWith( 'render/three/' ) || rel === 'render/util/ThreeDevice.ts', 'SRC_KNOWN', 'use them through a function of packages/render/three/' );
 const inGame = checkPlace( 'game', SRC_KNOWN, () => false, 'SRC_KNOWN', 'use them through a function of packages/render/three/' );
 const inDemos = checkPlace( 'demos', SRC_KNOWN, () => false, 'SRC_KNOWN', 'use them through a function of packages/render/three/' );
 const inSrc = new Map( [ ...[ ...inPackages ].map( ( [ rel, f ] ) => [ `packages/${ rel }`, f ] ), ...[ ...inGame ].map( ( [ rel, f ] ) => [ `game/${ rel }`, f ] ), ...[ ...inDemos ].map( ( [ rel, f ] ) => [ `demos/${ rel }`, f ] ) ] );

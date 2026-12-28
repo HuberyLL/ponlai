@@ -15,7 +15,7 @@
 // over its upscale per axis (`render`; ultra natively, high at the upscalers' quality ratio, 1440p
 // at 4K output) and the dynamic render scale (post/DynamicResolution.ts) goes below that when busy;
 // a load starts there and a paused page renders there. The anti-aliasing is
-// temporal (`aa=taa`: FSR 3.1 specialised to this renderer, post/fsr3/), as most large games' is: it
+// temporal (`aa=taa`: FSR 3.1 specialised to this renderer, upscale/), as most large games' is: it
 // holds still what moves by less than a pixel and upscales as it resolves; it costs some sharpness in
 // motion, and where surfaces without motion vectors glint (the sea) some ghosting. The test mode is
 // measured without anti-aliasing (`aa=off`, no history), which draws the same content
@@ -79,7 +79,7 @@ export type RenderScaleRule =
 	// change on a running page (assemble/SceneFrame.ts `setResolution`).
 	| { dynamic: { max: number; floorShare: number; step: number; rows: number; upscale: number; pinned: boolean } };
 
-/** The temporal modes' settings (`aa=taa` and `gt`; post/fsr3/Fsr3Upscaler.ts,
+/** The temporal modes' settings (`aa=taa` and `gt`; post/Fsr3Upscaler.ts,
  * post/GroundTruth.ts). */
 export interface TemporalSettings {
 	// the sea's glints' reactive weight (Water.ts): from 0 at `from` to `max` at `to` times the
@@ -124,7 +124,7 @@ export interface QualityProfile {
 	// read by: post/Antialiasing.ts as it loads (`AA_MODE`, and from it `TEMPORAL`)
 	aa: AAMode;
 	// read by: RenderStages.ts createSeaAndPipeline, which hands a copy to the Pipeline
-	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts); the rest's length, `restSequence`, is a
+	// (Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts); the rest's length, `restSequence`, is a
 	// runtime setting (the `temporalRest` part: the resolver's live settings)
 	taa: TemporalSettings;
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
