@@ -1,10 +1,10 @@
 // needs: common.wgsl, fitted.wgsl, clouds.wgsl
 // What dust and smoke leave of the sun's light: the two nearest clouds are asked.
-@group( 0 ) @binding( 29 ) var clamps: sampler;
-@group( 0 ) @binding( 30 ) var<uniform> cloudA: Cloud;
-@group( 0 ) @binding( 31 ) var cellsA: texture_3d<f32>;
-@group( 0 ) @binding( 32 ) var<uniform> cloudB: Cloud;
-@group( 0 ) @binding( 33 ) var cellsB: texture_3d<f32>;
+@group( 0 ) @binding( 34 ) var clamps: sampler;
+@group( 0 ) @binding( 35 ) var<uniform> cloudA: Cloud;
+@group( 0 ) @binding( 36 ) var cellsA: texture_3d<f32>;
+@group( 0 ) @binding( 37 ) var<uniform> cloudB: Cloud;
+@group( 0 ) @binding( 38 ) var cellsB: texture_3d<f32>;
 
 /** How much of a cloud lies between a place and the sun: each of its cells knows that for itself (cloudlit.wgsl), so the first one that a ray meets is asked. */
 fn behind( c: Cloud, cells: texture_3d<f32>, p: vec3f, toward: vec3f ) -> f32 {
