@@ -1,6 +1,5 @@
 // needs: common.wgsl ( of the light )
-// What of the sun's or the moon's light the guests of the world leave a place, as the light asks it ( render/light/open.wgsl, which this stands in
-// for ): from two maps of them along its way, a fine one round the nearest and a wide one ( Casts.ts ).
+// What of the sun's or the moon's light the guests of the world leave a place: from two maps of them along its way, a fine one round the nearest and a wide one ( Casts.ts ).
 struct Cast {
 	u: vec4f,         // a place's coordinates in the map: across and up, -1 to 1; and its depth, 0 nearest the sun
 	v: vec4f,
@@ -29,7 +28,7 @@ fn castSpot( i: u32, n: u32, turn: f32 ) -> vec2f {
 
 }
 
-fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
+fn leftBy( p: vec3f, toward: vec3f ) -> f32 {
 
 	for ( var k = 0u; k < 2; k ++ ) {
 
@@ -38,10 +37,14 @@ fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
 		// ( as far toward the sun as a face that it grazes would else shade itself )
 		let q = vec4f( p + toward * ( 2 * c.is.y + 0.004 ), 1 );
 		let at = vec3f( dot( c.u, q ), dot( c.v, q ), dot( c.d, q ) );
+		// ( the map ends behind the last of them: where nothing is written it says 1, which is before no place farther on )
+		let deep = min( at.z, 1.0 );
 		let texels = f32( textureDimensions( castMaps ).x );
 		let st = vec2f( at.x + 1, 1 - at.y ) * 0.5 * texels;
 		// ( the fine one is asked as far as its edge, and there the wide one takes over )
 		if ( any( st < vec2f( 24 ) ) || any( st > vec2f( texels - 24 ) ) || at.z <= 0 ) { continue; }
+		// ( what lies deeper than all of them is before nothing that the map is empty of )
+		let deep = min( at.z, 1 );
 		let turn = castChance( p, k );
 		// how far off is what stands before it, on the whole: the farther, the softer its shade
 		var sum = 0.0;
@@ -50,13 +53,13 @@ fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
 		for ( var i = 0u; i < CAST_SEEKS; i ++ ) {
 
 			let z = textureLoad( castMaps, vec2i( st + castSpot( i, CAST_SEEKS, turn ) * search ), k, 0 );
-			if ( z < at.z ) { sum += z; found += 1; }
+			if ( z < deep ) { sum += z; found += 1; }
 
 		}
 		if ( found == 0 ) { return 1; }
 		let wide = clamp( ( at.z - sum / found ) * c.is.z * c.is.w / c.is.y, 0.9, 22 );
 		var left = 0.0;
-		for ( var i = 0u; i < CAST_TAPS; i ++ ) { left += select( 0.0, 1.0, textureLoad( castMaps, vec2i( st + castSpot( i, CAST_TAPS, turn ) * wide ), k, 0 ) >= at.z ); }
+		for ( var i = 0u; i < CAST_TAPS; i ++ ) { left += select( 0.0, 1.0, textureLoad( castMaps, vec2i( st + castSpot( i, CAST_TAPS, turn ) * wide ), k, 0 ) >= deep ); }
 		return left / f32( CAST_TAPS );
 
 	}

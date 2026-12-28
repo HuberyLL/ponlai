@@ -41,7 +41,15 @@ export interface Fine {
 	finish( encoder: Encoder ): void;
 	/** Draws what was found for the k-th of them; `code` says where its corners go (restdepth.wgsl), from its own bindings and `kinds`, what each of its materials is. */
 	draw( pass: RenderPass, k: number, go: 1 | 2, code: string, bindings: Bindings ): void;
+	/** whether it draws what stands round lamps too; where not, all of that is drawn copy by copy */
+	readonly lamps: boolean;
+	/** Finds what stands on some sides of a lamp (Lamps.ts), no more of them than may go together, and draws it for the k-th of them. */
+	round( encoder: Encoder, sides: readonly LampSide[] ): void;
+	side( pass: RenderPass, k: number, code: string, bindings: Bindings ): void;
 }
+
+/** One side of a lamp as `Fine` is told of it: where the lamp is, the half spaces of what it sees there, from the world into the map (column by column), how many texels across that is, and whether it takes what is thick or what is not. */
+export interface LampSide { at: Vec; planes: readonly Plane[]; matrix: readonly number[]; size: number; thick: boolean }
 
 /** What casts shade. */
 export interface Casters<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> {

@@ -3,10 +3,13 @@
 // A seek back starts the play over; a time past the end wraps round.
 import * as THREE from 'three/webgpu';
 import { Performer, type MotionChoice, type Load } from '../../packages/motion/index.ts';
-import type { FigureBody, Figures } from '../../packages/figure/index.ts';
+import type { FigureBody } from '../../packages/figure/index.ts';
+import type { Kit } from '../../packages/render/detail/index.ts';
+import { Shapes, type OpenWorld } from '../../packages/world/index.ts';
+import type { Folk } from '../stage/Folk.ts';
+import { joined, shapeOf } from '../stage/seen.ts';
 import { TogetherPlay, actsOf } from './TogetherPlay.ts';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
-import { MovingShadows } from '../../packages/render/index.ts';
 import type { ThingName } from './things.ts';
 
 /** the frames a second the preview counts (the library's own) */
@@ -85,6 +88,9 @@ class Two {
 
 }
 
+/** what a thing is made of (linear) */
+const WOOD = [ 0.254, 0.144, 0.065 ] as const;
+
 export class MotionPlayer {
 
 	readonly root: THREE.Group;
@@ -96,14 +102,15 @@ export class MotionPlayer {
 	body = SHOWN.body;
 	private readonly further: MotionChoice;
 	private readonly who: Pick<Showing, 'sex' | 'years'>;
-	private readonly people: Figures;
+	private readonly people: Folk;
 	private play: MotionPlay | Two;
 	private readonly partner: { root: THREE.Group; figure: FigureBody; further: MotionChoice };
 	private readonly thing = new THREE.Group();
-	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
+	/** what is drawn of it */
+	private seen: Shapes | null = null;
 
 	/** `people`: who is shown, and who does with them what two do together, loaded with the further ways. */
-	constructor( root: THREE.Group, people: Figures ) {
+	constructor( root: THREE.Group, people: Folk, private readonly kit: Kit, private readonly world: OpenWorld ) {
 
 		const [ figure, partner ] = people.figures;
 		this.root = root;
@@ -147,22 +154,11 @@ export class MotionPlayer {
 	set( way: string ): void {
 
 		this.play = this.playOf( way );
-		for ( const o of [ ...this.thing.children ] as THREE.Mesh[] ) {
-
-			o.removeFromParent();
-			o.geometry.dispose();
-
-		}
-		const load = this.play instanceof Two ? null : this.play.load;
-		for ( const geometry of this.play instanceof Two ? [ new THREE.SphereGeometry( BALL, 32, 20 ) ] : load ? drawn( load ) : [] ) {
-
-			const mesh = new THREE.Mesh( geometry, this.material );
-			mesh.receiveShadow = true;
-			// (its shade is in the map of what moves, as theirs is who has it)
-			mesh.layers.enable( MovingShadows.LAYER );
-			this.thing.add( mesh );
-
-		}
+		const { world, kit } = this, load = this.play instanceof Two ? null : this.play.load, shapes = this.play instanceof Two ? [ new THREE.SphereGeometry( BALL, 32, 20 ) ] : load ? drawn( load ) : [];
+		if ( this.seen ) world.guests.splice( world.guests.indexOf( this.seen ), 1 );
+		this.seen?.destroy();
+		this.seen = shapes.length ? new Shapes( kit, [ { shape: joined( shapes.map( ( g ) => shapeOf( g ) ) ), colour: WOOD, rough: 0.8, casts: true } ], world.around ) : null;
+		if ( this.seen ) world.guests.push( this.seen );
 
 	}
 
@@ -219,25 +215,19 @@ export class MotionPlayer {
 			play.steps = 0;
 
 		}
-		const from = play.steps;
 		while ( play.steps < n ) play.step();
-		this.people.pass( ( n - from ) * STEP );
-		const { shown } = play.performer, { partner } = this;
+		const { shown } = play.performer, { partner, people } = this;
 		pose( root, this.figure, shown );
-		partner.root.visible = this.thing.visible = play instanceof Two;
-		if ( play instanceof Two ) {
-
-			pose( partner.root, partner.figure, play.other.shown );
-			this.thing.visible = play.passes;
-			this.thing.position.fromArray( play.at );
-			this.thing.updateMatrixWorld( true );
-
-		}
-		if ( ! play.load ) return;
-		this.thing.visible = true;
-		this.thing.position.fromArray( shown.at );
-		this.thing.quaternion.fromArray( shown.turned );
+		if ( play instanceof Two ) pose( partner.root, partner.figure, play.other.shown );
+		people.see( partner.figure, play instanceof Two );
+		people.show();
+		if ( ! this.seen ) return;
+		const [ thing ] = this.seen.shown;
+		if ( play instanceof Two ) this.thing.position.fromArray( play.at ); else this.thing.position.fromArray( shown.at );
+		if ( play instanceof Two ) this.thing.quaternion.identity(); else this.thing.quaternion.fromArray( shown.turned );
 		this.thing.updateMatrixWorld( true );
+		thing.matrix.set( this.thing.matrixWorld.elements );
+		thing.whole = play instanceof Two && ! play.passes ? 0 : 1;
 
 	}
 

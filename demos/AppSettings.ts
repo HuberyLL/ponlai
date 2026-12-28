@@ -6,9 +6,12 @@ import { settingsFor, type SettingsQuery, type SettingsTable } from '../packages
 // explains each option (tools/repo/verify-settings.mjs holds the two together).
 
 export const PAGE_SETTINGS = {
-	// view and capture (motions.html, cameras.html)
+	// view and capture (motions.html, cameras.html, create.html)
 	paused: { type: 'switch', default: 'running', about: 'holds the page still, for a capture' },
 	t: { type: 'number', default: '0', range: [ 0, Infinity ], about: 'the time that is shown (s)' },
+	hour: { type: 'number', default: 'the page\'s own', about: 'the hour of the day' },
+	weather: { type: 'choice', default: 'clear', values: [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm' ], about: 'the weather; clear without the grown clouds' },
+	dpr: { type: 'number', default: 'the display\'s ratio', range: [ 0, Infinity ], about: 'the finished picture\'s pixels to each of the page\'s' },
 	// the parts' own pages (scenes.html)
 	scene: { type: 'choice', default: 'none', values: [ 'detail', 'wood', 'cove', 'glade', 'sky', 'ui' ], about: 'the part `scenes.html` shows' },
 	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town`' },

@@ -1,11 +1,12 @@
 // The wood seen by a camera: one drawing of everything into what each pixel shows, without light.
-import { TEXTURE, type Beneath, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from '../../../packages/render/detail/index.ts';
+import { TEXTURE, type Beneath, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderPass, type RenderStep } from '../../../packages/render/detail/index.ts';
 import { EVERYTHING, along, cross, unit, type Plane, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
 import { Sight, type Look } from './Sight.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import mistCode from '../../../packages/render/light/mist.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
+import writes from '../../../packages/render/light/writes.wgsl?raw';
 import rain from '../../../packages/render/light/rain.wgsl?raw';
 import weather from './weather.wgsl?raw';
 import worn from '../../../packages/render/effects/worn.wgsl?raw';
@@ -55,7 +56,7 @@ export class Things {
 		this.kind = kit.texture( 'things kind', 'rgba8uint', size, usage );
 		this.glow = kit.texture( 'things glow', 'r32uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		const code = [ common, volume, place.sway.code, rain, weather, worn, how, wood ], targets = this.shown.map( ( t ) => ( { format: t.format } ) );
+		const code = [ common, volume, writes, place.sway.code, rain, weather, worn, how, wood ], targets = this.shown.map( ( t ) => ( { format: t.format } ) );
 		this.step = kit.render( 'things', code, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 		this.painting = kit.render( 'things, pixel by pixel', [ ...code, format, finely, sight ], { vertex: 'whole', fragment: 'asked', targets, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always' } } );
 
@@ -99,8 +100,8 @@ export class Things {
 	/** Where the camera brings a place in the picture, without the frame's shift, column by column. */
 	get toClip(): Float32Array { return this.numbers.slice( 0, 16 ); }
 
-	/** Draws the frame, its picture shifted by so many pixels; `more`: what else is there just now. */
-	draw( shiftX = 0, shiftY = 0, more: readonly Pick<DrawList, 'instances' | 'draws'>[] = [] ): void {
+	/** Draws the frame, its picture shifted by so many pixels; `more`: what else is there just now; `own`: draws what brings its own shaders into the same pictures (writes.wgsl). */
+	draw( shiftX = 0, shiftY = 0, more: readonly Pick<DrawList, 'instances' | 'draws'>[] = [], own?: ( pass: RenderPass ) => void ): void {
 
 		const { kit, numbers, place, sight, fine } = this;
 		numbers.set( [ 2 * shiftX / this.width, 2 * shiftY / this.height, this.fineness, 0 ], 32 );
@@ -123,6 +124,7 @@ export class Things {
 			}
 			this.step.set( pass, bindings );
 			for ( const list of [ this.seen!, ...more ] ) place.draw( pass, list, true );
+			own?.( pass );
 			pass.end();
 
 		} );

@@ -360,10 +360,10 @@ export async function openFigures() {
 	}, [ BUILT ]: { BASE_URL: '/', DEV: false } };
 	Object.assign( globalThis, shims );
 	// (what the bundler does to the page's modules: their types taken out, which node does of the simplest alone, the
-	// build's values put in, and a shader's text taken as it is)
+	// build's values put in, and a shader's text as the text it is)
 	const { default: ts } = await import( 'typescript' ), hooks = registerHooks( { load( url, context, next ) {
 
-		if ( url.endsWith( '.wgsl?raw' ) ) return { format: 'module', shortCircuit: true, source: `export default ${ JSON.stringify( readFileSync( new URL( url ), 'utf8' ) ) }` };
+		if ( url.startsWith( 'file:' ) && /\.wgsl(\?raw)?$/.test( url ) ) return { format: 'module', shortCircuit: true, source: `export default ${ JSON.stringify( readFileSync( new URL( url.split( '?' )[ 0 ] ), 'utf8' ) ) }` };
 		if ( ! url.startsWith( 'file:' ) || ! url.endsWith( '.ts' ) || url.includes( '/node_modules/' ) ) return next( url, context );
 		const { outputText } = ts.transpileModule( readFileSync( new URL( url ), 'utf8' ), { compilerOptions: { target: 'ES2023', module: 'ESNext' } } );
 		return { format: 'module', shortCircuit: true, source: outputText.replaceAll( 'import.meta.env', `globalThis.${ BUILT }` ) };
@@ -375,7 +375,7 @@ export async function openFigures() {
 		async load( name ) {
 
 			const person = await readPerson( name ), { sex: is, age, height } = person.numbers, sex = is === 'man' ? 'male' : 'female';
-			return new Figured( bareBody( shared, person ), { ...skinOf( shared, person ), heldBy }, shared.numbers, { sex, age, height }, await loadMotions( sex ), await loadMotions( sex, true ) );
+			return new Figured( bareBody( shared, person ), { ...skinOf( shared, person ), heldBy }, shared.numbers, { sex, age, height }, await loadMotions( sex ), await loadMotions( sex, 'all' ) );
 
 		},
 		async close() {

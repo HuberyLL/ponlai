@@ -62,6 +62,16 @@ fn standing( f: Form, copy: u32, second: f32 ) -> mat3x4f {
 
 }
 
+/** How long one of its lines is at a second, metres. */
+fn longOf( f: Form, line_: u32, copy: u32, second: f32 ) -> f32 {
+
+	let now = standing( f, copy, second );
+	var base = f.points + line_ * f.long;
+	if ( f.moments > 1 ) { base += u32( clamp( ( second - f.from_ ) / max( f.moment, 1e-6 ), 0, f32( f.moments - 1 ) ) ) * f.lines * f.long; }
+	return distance( beadOf( base ).at, beadOf( base + 1 ).at ) * f32( f.long - 1 ) * length( vec3f( now[ 0 ].x, now[ 1 ].x, now[ 2 ].x ) );
+
+}
+
 /** The place on a line, `begins` of the way along it from 0 to 1 and `run` metres on from there, as the shape is at a second. One that leaves an open line at its end goes on the way the lines go. */
 fn spotOf( f: Form, line_: u32, begins: f32, run: f32, copy: u32, second: f32 ) -> Spot {
 

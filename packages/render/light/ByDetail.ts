@@ -4,7 +4,7 @@
 // A place says what stands there (`stands`) and what each of its materials is; what it draws by itself among them, a ground
 // that has a way of its own, it draws in `beside`.
 import { BUFFER, COUNTS, Depths, Picks, type Bindings, type Crowd, type Detail, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Kit, type RenderPass, type Room, type Seen, type Standing } from '../detail/index.ts';
-import type { Fine, FineMap, Plane, Which } from './Maps.ts';
+import type { Fine, FineMap, LampSide, Plane, Which } from './Maps.ts';
 
 export interface Stands {
 	readonly detail: Detail;
@@ -14,6 +14,10 @@ export interface Stands {
 	standing( which: Which, maps: readonly FineMap[] ): readonly Standing[] | Crowd;
 	/** Draws the rest of it into one map, whose numbers are bound as `map`. */
 	beside?( pass: RenderPass, map: FineMap, which: Which, bindings: Bindings ): void;
+	/** what stands there that some sides of a lamp may see; where it is not told, the lamps draw all of it copy by copy */
+	aside?( sides: readonly LampSide[] ): readonly Standing[] | Crowd;
+	/** Draws the rest of it for one of them, whose numbers are bound as `one` (lampfinely.wgsl). */
+	besideLamp?( pass: RenderPass, side: LampSide, bindings: Bindings ): void;
 }
 
 /** As many maps say together what they need. */
@@ -24,6 +28,8 @@ const ROOM: Room = { queue: 2 ** 22, picks: 2 ** 22, places: 2 ** 21, late: 2 **
 const LOOK = 96, STRIDE = 256;
 /** So many times may things be picked from one asking to the next whether there was room. */
 const TALLIES = 2048;
+/** So far may what a lamp sees lie from the finest, texels. */
+const ROUGH = 1.5;
 const ANYWHERE: Plane = [ 0, 0, 0, 1 ];
 
 export class ByDetail implements Fine {
@@ -39,6 +45,7 @@ export class ByDetail implements Fine {
 	/** what was picked since the last asking: things of which kinds, how fine at the finest */
 	private tallied: string[] = [];
 	private name = '';
+	private sides: readonly LampSide[] = [];
 
 	constructor( private readonly gpu: Kit, private readonly place: Stands, room = ROOM ) {
 
@@ -95,6 +102,33 @@ export class ByDetail implements Fine {
 		const { place } = this;
 		if ( go === 1 ) place.beside?.( pass, this.now!.maps[ k ], this.now!.which, bindings );
 		place.detail.draw( pass, this.picks, { buffer: this.looks, offset: ( ( go - 1 ) * TOGETHER + k ) * STRIDE, size: LOOK }, false, go, k, { depth: { format: 'depth16unorm', depthCompare: 'less' }, motion: { code, draws: '', bindings: { ...bindings, kinds: place.kinds } } } );
+
+	}
+
+	get lamps(): boolean { return this.place.aside !== undefined; }
+
+	round( to: Encoder, sides: readonly LampSide[] ): void {
+
+		const { place, picks, gpu: kit } = this, looks = new ArrayBuffer( TOGETHER * STRIDE );
+		sides.forEach( ( { at, matrix }, k ) => {
+
+			new Float32Array( looks, k * STRIDE, 20 ).set( [ ...matrix, ...at, 1 ] );
+			new Uint32Array( looks, k * STRIDE + 80, 2 ).set( picks.begins( 1, k, sides.length ) );
+
+		} );
+		kit.device.queue.writeBuffer( this.looks, 0, looks );
+		this.sides = sides;
+		place.detail.pick( to, picks, place.aside!( sides ), sides.map( ( { at, planes, size } ): Seen => ( { planes: planes.flat(), eye: at, focal: size / 2, limit: ROUGH } ) ), 0, 0 );
+		to.copyBufferToBuffer( picks.counts, 0, this.tally, this.tallied.length % TALLIES * COUNTS.bytes, COUNTS.bytes );
+		this.tallied.push( 'round a lamp' );
+
+	}
+
+	side( pass: RenderPass, k: number, code: string, bindings: Bindings ): void {
+
+		const { place } = this, side = this.sides[ k ];
+		if ( side.thick ) place.besideLamp?.( pass, side, bindings );
+		place.detail.draw( pass, this.picks, { buffer: this.looks, offset: k * STRIDE, size: LOOK }, false, 1, k, { motion: { code, draws: '', bindings: { ...bindings, kinds: place.kinds } } } );
 
 	}
 

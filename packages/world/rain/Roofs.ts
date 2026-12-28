@@ -2,7 +2,7 @@
 // ( rained.wgsl asks it ). Two maps as the light has them ( render/light/Rain.ts ) are drawn anew when the eye has gone some metres on,
 // one in a picture, and turned into heights.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { levelsOf, Rain, unit, type Casters, type Vec } from '../../render/light/index.ts';
+import { mapLevels, Rain, unit, type Casters, type Vec } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import rain from '../../render/light/rain.wgsl?raw';
 import code from './roofs.wgsl?raw';
@@ -27,7 +27,7 @@ export class Roofs {
 
 		this.heights = kit.texture( 'rain, what it meets', 'rg32float', [ MANY, MANY ], TEXTURE.SAMPLED | TEXTURE.STORAGE );
 		this.numbers = kit.buffer( 'rain, what it meets, numbers', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.maps = casters && new Rain( kit, casters, { size: 2048, levels: levelsOf( [ REACH ], TALL, RELIEF ), over: OVER, slack: ( REACH - WIDE / 2 ) / REACH / 2 } );
+		this.maps = casters && new Rain( kit, casters, { size: 2048, levels: mapLevels( [ REACH ], TALL, RELIEF ), over: OVER, slack: ( REACH - WIDE / 2 ) / REACH / 2 } );
 
 	}
 

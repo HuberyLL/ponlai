@@ -56,13 +56,13 @@ function slopes( points: readonly Point[] ): number[] {
 
 }
 
-/** How much there is at a second of a course, without its waiting. */
-export function muchAt( { points }: Course, second: number ): number {
+/** How much there is at a second of a course, without its waiting; `m`: its slopes. */
+export function muchAt( { points }: Course, second: number, m = slopes( points ) ): number {
 
 	const last = points.length - 1;
 	if ( second <= points[ 0 ][ 0 ] ) return second < points[ 0 ][ 0 ] ? 0 : points[ 0 ][ 1 ];
 	if ( second >= points[ last ][ 0 ] ) return points[ last ][ 1 ];
-	const i = points.findIndex( ( _, k ) => k < last && second < points[ k + 1 ][ 0 ] ), m = slopes( points ), [ t0, a ] = points[ i ], [ t1, b ] = points[ i + 1 ], long = t1 - t0, x = ( second - t0 ) / long;
+	const i = points.findIndex( ( _, k ) => k < last && second < points[ k + 1 ][ 0 ] ), [ t0, a ] = points[ i ], [ t1, b ] = points[ i + 1 ], long = t1 - t0, x = ( second - t0 ) / long;
 	return ( 1 + 2 * x ) * ( 1 - x ) ** 2 * a + x * ( 1 - x ) ** 2 * long * m[ i ] + x * x * ( 3 - 2 * x ) * b + x * x * ( x - 1 ) * long * m[ i + 1 ];
 
 }
@@ -70,8 +70,8 @@ export function muchAt( { points }: Course, second: number ): number {
 /** Works out what comes and goes, and when. `lasts`: how long the event is told to go on, seconds. */
 export function followed( course: Course, lasts = Infinity ): Followed {
 
-	const long = course.points.at( - 1 )![ 0 ], holds = course.holds ?? 0, until = course.holds === undefined ? 0 : Math.max( lasts, holds ), step = long / PARTS;
-	const much = Float32Array.from( { length: PARTS + 1 }, ( _, i ) => Math.max( muchAt( course, i * step ), 0 ) ), real = ( own: number ) => own <= holds ? own : own + until - holds;
+	const long = course.points.at( - 1 )![ 0 ], holds = course.holds ?? 0, until = course.holds === undefined ? 0 : Math.max( lasts, holds ), step = long / PARTS, m = slopes( course.points );
+	const much = Float32Array.from( { length: PARTS + 1 }, ( _, i ) => Math.max( muchAt( course, i * step, m ), 0 ) ), real = ( own: number ) => own <= holds ? own : own + until - holds;
 	const flow = ( way: 1 | - 1 ): Flow => {
 
 		const rate = ( i: number ) => Math.max( way * ( much[ i + 1 ] - much[ i ] ) / step, 0 ), due = new Float32Array( PARTS ), fast = new Float32Array( PARTS ), sum = new Float32Array( PARTS + 1 );
@@ -94,8 +94,9 @@ export function followed( course: Course, lasts = Infinity ): Followed {
 
 }
 
-/** Until when there is something of it, seconds since it began. */
+/** Until when there is something of it, seconds since it began; and the same of a course that has not been worked out: it is asked for every event in every frame. */
 export const overBy = ( { long, holds, until }: Followed ) => long + until - holds;
+export const overOf = ( { points, holds }: Course, lasts = Infinity ) => points.at( - 1 )![ 0 ] + ( holds === undefined ? 0 : Math.max( lasts, holds ) ) - ( holds ?? 0 );
 
 /** How brightly it shines at a second, over how it does when it is full and stays so: what is there, and what has just been let go and has not cooled yet. (What stays full sends out in a second as much as it holds; what is let go sends out what it held while it cools, so what goes at once flashes.) */
 export function shinesAt( { long, holds, until, much, goes }: Followed, second: number, cools: number ): number {

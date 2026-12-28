@@ -111,11 +111,11 @@ from `game/`.
   each, of which `tools/people/` makes the files that `packages/render/people/` draws).
 - **The figures** (`packages/figure/`) join the render pipeline's people (`packages/render/people/`) to the
   motion library: which bone is which joint, which motions are whose, how thick each part of a body is. The
-  motion and camera pages move them.
+  motion and camera pages move them, and where a person's file is missing a plain body made in code (`StandIn.ts`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage and installs the settings. The open world's page
-  (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`) and the page
-  where a person is made (`demos/create/`) draw with the open world's frame; the pages of the render pipeline's parts (`demos/scenes/`) each put together
+  (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`) and the page where a person is
+  made (`demos/create/`) draw with the open world's frame and share their start (`demos/stage/`); the pages of the render pipeline's parts (`demos/scenes/`) each put together
   what their part needs.
 
 ### Why the layers are split this way
@@ -155,6 +155,7 @@ The folders, with what each holds. For the files in a folder, run
 | --- | --- |
 | `demos/` | The app layer: each page's entry module and the pages' options. |
 | `demos/open/` | The open world's page, `world.html`. |
+| `demos/stage/` | What every page of the open world's frame begins with: the device and the canvas, the loop and what a tool finds of it, the start on the small land, and the people of a page. |
 | `demos/scenes/` | The pages of the render pipeline's parts, `scenes.html`. |
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
@@ -172,7 +173,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/heavens/` | The rest of the sky: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
 | `packages/render/light/` | The light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. Its page is `demos/scenes/wood/`. |
 | `packages/render/sea/` | The water: the waves of a sea or a pool, one foam for all of it, how it runs up a shore, down a brook and over a fall, and the light on it, in it and through it. Its pages are `demos/scenes/cove/` and `demos/scenes/glade/`. |
-| `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. |
+| `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. What an energy is made of is an element (`elements/`: metal, wood, water, fire, earth, wind, thunder, ice, poison), each drawn in a way of its own and held by any shape there is. Lit by the new light, and like it on the page `demos/scenes/wood/` alone for now. |
 | `packages/render/vegetation/grown/` | How a plant is grown from numbers. |
 | `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart; and the WebGPU helpers all passes are made with (`Gpu.ts`). Its page is `demos/scenes/detail/`. |
 | `packages/render/upscale/` | The FSR 3 upscaler ([Upscaler.ts](packages/render/upscale/Upscaler.ts)), which brings a picture drawn small to its full size; three.js makes its shaders. |
@@ -182,6 +183,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/state/` | The state of a world: the table of facts, its changes, its saves and log, the conversions of old saves, and the way from one world to another ([README.md](packages/state/README.md)). |
 | `packages/state/sample/` | Two small worlds of different rules, for the check and as examples. |
 | `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
+| `packages/world/plain/` | A small land made in a moment, without a cooked file, for a page that shows one thing: its ground and soils, solids for the light, shapes and lines as guests. |
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |

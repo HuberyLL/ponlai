@@ -35,7 +35,7 @@ export interface MotionPanelHooks {
 
 const STYLE = `
 #motion-readout { position: fixed; left: 12px; top: 10px; z-index: 5; color: #f2f2ee; font: 13px/1.35 ui-monospace, Menlo, monospace;
-	text-shadow: 0 1px 2px #000a; pointer-events: none; white-space: pre; }
+	padding: 4px 9px 5px; border-radius: 4px; background: #1a1c1ca8; pointer-events: none; white-space: pre; }
 #motion-readout b { font-size: 16px; }
 #motion-timeline { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 5; font: 12px/1.35 ui-monospace, Menlo, monospace; color: #f2f2ee; }
 #motion-bar { position: relative; height: 18px; background: #0008; border: 1px solid #fff6; cursor: pointer; }

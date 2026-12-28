@@ -5,7 +5,7 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, rainsBy, strokeAt, type Rains, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, RAINBOW, SHADERS, rainsBy, strokeAt, sunAt, type Rains, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
@@ -237,6 +237,9 @@ export class Sky {
 		return { way: down( way ), half: half > 0 ? Math.tan( half ) : SUN_WIDE };
 
 	}
+
+	/** How much of its full light the great moon gives: nothing as long as the sun lights the world. */
+	get moonlit(): number { return moonShines( sunAt( this.hour ).up ); }
 
 	/** Whether a stroke of lightning burns. */
 	get flashes(): boolean { return !! this.live!.now.stroke; }

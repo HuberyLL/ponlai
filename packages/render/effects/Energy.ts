@@ -4,6 +4,8 @@ import type { Vec } from '../light/Directions.ts';
 import type { Release } from './Happening.ts';
 
 export interface Energy {
+	/** which element it is, where that has a way of its own to be drawn (elements/); without: threads of light */
+	of?: string;
 	/** its colour where it is hottest and where it is coolest, 1 the most of each */
 	hot: Vec;
 	cool: Vec;
@@ -44,4 +46,7 @@ export interface Energy {
 }
 
 /** One that is as another, but for what is said. */
-export const like = ( energy: Energy, more: Partial<Energy> ): Energy => ( { ...energy, ...more } );
+export const like = <T extends Energy>( energy: T, more: Partial<T> ): T => ( { ...energy, ...more } );
+
+/** An element with a way of its own to be drawn: `own` are the numbers its drawer reads, and of those of an energy it gives the ones that mean something for it. The others are such that it gives no light and stands still. */
+export const element = <T extends object>( of: string, own: T & Partial<Energy> ): Energy & T => ( { of, hot: [ 0, 0, 0 ], cool: [ 0, 0, 0 ], gives: 0, curls: 0, long: 0.5, lives: 0.6, cools: 0.3, runs: 0, broad: 0.1, fine: 1e-3, ...own } );

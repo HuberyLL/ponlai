@@ -7,8 +7,10 @@ page reads options of its own, which the header of `demos/open/Boot.ts` and its 
 Contents:
 
 - [The parts' pages](#the-parts-pages)
+- [The pages on the small land](#the-pages-on-the-small-land)
 - [The motion preview](#the-motion-preview)
 - [The camera page](#the-camera-page)
+- [The page where a person is made](#the-page-where-a-person-is-made)
 - [Every option](#every-option): the generated table of every option
 
 An option a page does not know, or a value outside its range, is reported on the console
@@ -47,6 +49,16 @@ An option a page does not know, or a value outside its range, is reported on the
     through `window.__UI__.film( n )` on a page opened with `#film` (`demos/ui/UiPage.ts`). Over the
     open world it is `world.html?ui`.
 
+## The pages on the small land
+
+`motions.html`, `cameras.html` and `create.html` stand in the open world's own frame (`packages/world/`) on a small land made
+as the page opens (`packages/world/plain/`), without a file of the cooked world; `world.html?world=plain` is that land
+by itself. They share their start (`demos/stage/`) and take `hour`, `weather`, `dpr`, `t` and `paused`. The sky has its
+grown clouds where these were cooked (`artifacts/world/sky/`), and is clear in every weather where not.
+`window.__PONLAI__` holds the `world`, the `look`, the `loop` (`stop()`, `step( { frames, dt, clock } )`) and the page's own
+handle; `window.__THREE_GAME_DIAGNOSTICS__` tells `frame` and `settled`. `tools/world/verify-pages.mjs` checks that
+they come up.
+
 ## The motion preview
 
 `motions.html` is the motion preview: a figure on level ground, moving in one of the motion library's
@@ -67,7 +79,8 @@ ways, for looking at it up close (`demos/motions/`).
   `motion=mouth&motionThing=cup`. A way that holds something is shown with a box or a log without it.
 - `motionWho` names who moves, by their file (`public/people/`): each sex has a library of its own,
   and a child or an old body moves by it in its own measures. `motionWith` names who does with them
-  what two do together.
+  what two do together. The files are in no release yet: whoever has none sees plain grey bodies that move the
+  same way, here and on the camera page.
 - `t` is the motion's time (s), and `paused` holds the page there: `?paused&motion=sit&t=4.2` is a
   still at 4.2 s (frame 126).
 - `motionView` sets the side the camera looks from: `front`, `side` (the figure's left),
@@ -90,7 +103,8 @@ right arrows step a frame. While the page is paused, the motion stays at its tim
 rock with a tunnel, a house, a narrow lane, posts, steps, a grove), for trying the camera system
 (`packages/camera/`) by hand (`demos/cameras/`). Its buttons, or the number keys, pass from one view to
 the next and show a film's moves over them; the line above the buttons says how the view that is on is
-worked, and the panel's sliders set the numbers of its shot. For a still, `paused` holds the page, and:
+worked, and the panel's sliders set the numbers of its shot. What is not sharp to a shot's lens is blurred
+(`packages/world/guests/Lens.ts`). For a still, `paused` holds the page, and:
 
 - `shot` holds one shot, by its name in `packages/camera/shots.ts` (`tactical`, `shoulder`, `eyes`,
   `overShoulder`, `closeUp`, `vertigo` and the others), `t` seconds after it began.
@@ -106,7 +120,7 @@ worked, and the panel's sliders set the numbers of its shot. For a still, `pause
 pages beside them (`game/interface/create.ts`) set the face, its parts, the body, the skin, the hair and the
 clothes. A drag beside the page turns them, the wheel goes from their face to all of them, Q and E turn
 the pages. The files it reads are made by `tools/people/creator.py` and are in no release yet. The browser keeps
-the last person made. It accepts:
+the last person made. Its own options:
 
 - `person` begins with the person of a code, as the page hands it on.
 - `making` is the page that lies open: `face`, `features`, `body`, `skin`, `hair` or `clothes`.
@@ -135,6 +149,9 @@ the two equal).
 | --- | --- | --- | --- |
 | `paused` | named (its value unread) | running | holds the page still, for a capture |
 | `t` | a number from 0 | 0 | the time that is shown (s) |
+| `hour` | a number | the page's own | the hour of the day |
+| `weather` | `clear`, `fair`, `cloudy`, `overcast`, `rain`, `storm` | clear | the weather; clear without the grown clouds |
+| `dpr` | a number from 0 | the display's ratio | the finished picture's pixels to each of the page's |
 | `scene` | `detail`, `wood`, `cove`, `glade`, `sky`, `ui` | none | the part `scenes.html` shows |
 | `place` | text | none | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `motion` | text | free | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |

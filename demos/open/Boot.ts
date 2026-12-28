@@ -1,15 +1,14 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
 // A tool asks `window.__WORLD__` for pictures.
-import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
+import { TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
-import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, type Surfaced, Swell } from '../../packages/world/index.ts';
-import type { SkyName } from '../../packages/render/heavens/index.ts';
-import show from '../../packages/world/picture/show.wgsl?raw';
+import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
-import { Beat } from './Beat.ts';
+import { Loop } from '../stage/Loop.ts';
+import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
 import { Ruler } from './Ruler.ts';
+import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
@@ -24,121 +23,56 @@ declare global {
 /** What the ruler found: for each stop but the first the share that has leapt, by STEPS; where the most of it was; the worst two stops one after the other. */
 interface Measured { shares: number[][]; where: string; worst: string[]; at: number; missing: number }
 
-interface Gpu { requestAdapter( o?: object ): Promise<{ limits: Record<string, number>; features: Set<string>; requestDevice( o: object ): Promise<Device> } | null>; getPreferredCanvasFormat(): string }
-interface Canvas { configure( o: object ): void; getCurrentTexture(): GpuTexture }
-
 const says = document.getElementById( 'says' )!, canvas = document.getElementById( 'view' ) as HTMLCanvasElement, query = new URLSearchParams( location.search );
-/** so many pictures may be on their way before the page waits for the graphics card */
-const BEHIND = 8;
-const DEFAULTS = { turn: 0, lift: 0, angle: 50, hour: 9.2, hours: 0, weather: 'fair' as SkyName, time: 0, mist: 0.00012 };
 
-async function start(): Promise<void> {
+/** A cooked world, from what lies on the disk. */
+async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: ReturnType<Stage[ 'sky' ]> ): Promise<OpenWorld> {
 
-	const gpu = ( navigator as unknown as { gpu?: Gpu } ).gpu, adapter = await gpu?.requestAdapter( { powerPreference: 'high-performance' } );
-	if ( ! gpu || ! adapter ) throw new Error( 'This page needs WebGPU.' );
-	const want = ( name: string, most: number ): number => Math.min( adapter.limits[ name ], most );
-	const device = await adapter.requestDevice( {
-		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', 'texture-formats-tier1', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
-		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ), maxTextureArrayLayers: want( 'maxTextureArrayLayers', 2048 ), maxSampledTexturesPerShaderStage: want( 'maxSampledTexturesPerShaderStage', 32 ) },
-	} ), kit = new Kit( device ), errors: string[] = [];
-	// ( a tool may look at what the world has made, by its name )
-	const made = new Map<string, GpuTexture>(), texture = kit.texture.bind( kit );
-	if ( query.has( 'tool' ) ) kit.texture = ( label, format, size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, ...more ) => { const t = texture( label, format, size, usage | TEXTURE.COPY_SRC, ...more ); made.set( label, t ); return t; };
-	device.addEventListener( 'uncapturederror', ( event ) => {
-
-		// ( what follows from an error says nothing new )
-		if ( errors.length && event.error.message.startsWith( '[Invalid' ) ) return;
-		errors.push( event.error.message );
-		console.error( event.error.message );
-
-	} );
-	// ( asked for first, for it comes while the world does )
-	const upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/upscale/Upscaler.ts' ) ] );
-	const place = `artifacts/world/${ query.get( 'world' ) ?? 'coast' }/`, file = async ( name: string, headers: Record<string, string> = {}, at = place, cache: RequestCache = 'default' ): Promise<ArrayBuffer> => {
-
-		const r = await fetch( at + name, { headers, cache } );
-		if ( ! r.ok ) throw new Error( `world: no ${ name } (${ r.status })` );
-		return r.arrayBuffer();
-
-	};
+	const place = `artifacts/world/${ name }/`;
 	// ( a part of a file; one that comes back short is asked for once more, past what the browser has kept )
 	const some = async ( name: string, from: number, bytes: number ): Promise<ArrayBuffer> => {
 
 		for ( let k = 0; k < 3; k ++ ) {
 
-			const got = await file( name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, place, k === 0 ? 'default' : 'reload' );
+			const got = await file( place + name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, k === 0 ? 'default' : 'reload' );
 			if ( got.byteLength === bytes ) return got;
 
 		}
 		throw new Error( `world: ${ name } does not hold ${ bytes } bytes from ${ from } on` );
 
 	};
-	const [ told, list, heights, above, crowd, rivers ] = await Promise.all( [ file( 'world.json' ), file( 'tiles.list' ), some( 'maps.bin', 0, MAP * MAP * 4 ), file( 'above.bin' ), file( 'things.list' ), file( 'rivers.bin' ) ] );
-	const ground = 'artifacts/world/surfaces/', baked = JSON.parse( new TextDecoder().decode( await file( 'surfaces.json', {}, ground ) ) ) as Baked, surfaces = await surfacesOf( kit, baked, ( name ) => file( name, {}, ground ) );
-	const cooked = JSON.parse( new TextDecoder().decode( told ) ) as Cooked, stands = new Uint32Array( crowd );
-	const kept = 'artifacts/world/things/', built = JSON.parse( new TextDecoder().decode( await file( 'things.json', {}, kept ) ) ) as Built, [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ n }.bin`, {}, kept ) ) );
+	const [ cooked, list, heights, above, crowd, rivers ] = await Promise.all( [ file( `${ place }world.json` ).then( told<Cooked> ), file( `${ place }tiles.list` ), some( 'maps.bin', 0, MAP * MAP * 4 ), file( `${ place }above.bin` ), file( `${ place }things.list` ), file( `${ place }rivers.bin` ) ] );
+	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) );
+	const stands = new Uint32Array( crowd );
+	const kept = 'artifacts/world/things/', built = told<Built>( await file( `${ kept }things.json` ) ), [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ kept }${ n }.bin` ) ) );
 	// ( the first crowd lies in front )
 	let large = 0;
 	for ( let k = 0; k < stands.length; k += ENTRY ) if ( stands[ k + 2 ] === 0 ) large += stands[ k + 4 ];
 	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, await some( 'things.bin', 0, large * ONE * 4 ), ( from, bytes ) => some( 'things.bin', from, bytes ) );
-	// ( the grown clouds of the sky lie beside the worlds: 0.7 GB that no release holds yet )
-	const book = 'artifacts/world/sky/packed/', sky = await Sky.over( kit, JSON.parse( new TextDecoder().decode( await file( 'index.json', {}, book ) ) ) as BookFile, bookAt( new URL( book, location.href ).href ), await file( 'stars.bin', {}, `${ import.meta.env.BASE_URL }sky/` ) );
-	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
-	const [ { WebGPURenderer }, { Upscaler } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
-	await renderer.init();
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
-	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...JSON.parse( new TextDecoder().decode( await file( 'points.json', {}, near ) ) ) as Omit<Surfaced, 'points' | 'soil'>, points: await file( 'points.bin', {}, near ), soil: { ...JSON.parse( new TextDecoder().decode( await file( 'soil.json', {}, near ) ) ) as Omit<Surfaced[ 'soil' ], 'colours'>, colours: await file( 'soil.bin', {}, near ) } };
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `${ cooked.name }.bin`, {}, 'artifacts/world/tides/' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Upscaler( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
+	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: { ...told<Omit<Surfaced[ 'soil' ], 'colours'>>( await file( `${ near }soil.json` ) ), colours: await file( `${ near }soil.bin` ) } };
+	return new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `artifacts/world/tides/${ cooked.name }.bin` ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, await coming, await Swell.draw( kit ), await upscaler, surfaced );
+
+}
+
+async function start(): Promise<void> {
+
+	const name = query.get( 'world' ) ?? 'coast', stage = await Stage.open( canvas, { keeps: query.has( 'tool' ) } ), { kit, device, errors, made, format } = stage;
+	// ( `plain`: the small land made up without a file, which any page may stand on )
+	const plain = name === 'plain', sky = stage.sky( { clouds: ! plain } ), world = plain ? await plainWorld( kit, { level: 2 }, await sky, await stage.upscaler ) : await cookedWorld( stage, name, sky ), { cooked } = world;
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );
+	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Wanted` has it, one or a list of them )
+	const asked = query.get( 'happens' );
+	if ( asked !== null && world.around ) {
 
-	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
-	context.configure( { device, format, alphaMode: 'opaque' } );
-	const present = (): void => kit.submit( 'show', ( encoder ) => {
-
-		const pass = encoder.beginRenderPass( { colorAttachments: [ { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 1 ] } ] } );
-		kit.render( 'show', show, { targets: [ { format } ] } ).set( pass, { smoothly, shown: world.shown } );
-		pass.draw( 3 );
-		pass.end();
-
-	} );
-	const tick = (): Promise<number> => new Promise( ( done ) => requestAnimationFrame( done ) );
-	/** Waits for the sky of a job. */
-	const skied = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => { while ( ! world.ready( look, width, height, scale ) ) await tick(); };
-	/** begins anew at a place, with its sky and its light all there */
-	const anew = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => {
-
-		await skied( look, width, height, scale );
-		world.jump();
-		for ( let k = 0; ! world.lit; k ++ ) {
-
-			if ( k > 400 ) throw new Error( 'The light round the eye does not come.' );
-			world.draw( look, width, height, scale );
-			await device.queue.onSubmittedWorkDone();
-
-		}
-		world.jump( false );
-
-	};
-
-	/** A texture of four bytes a texel as a PNG file, in base 64; `seen`: every texel whole. */
-	async function printed( texture: GpuTexture, layer = 0, level = 0, seen = false ): Promise<string> {
-
-		const width = texture.width >> level, height = texture.height >> level, row = Math.ceil( width * 4 / 256 ) * 256, buffer = kit.buffer( 'printed', row * height );
-		kit.submit( 'copy', ( encoder ) => encoder.copyTextureToBuffer( { texture, origin: [ 0, 0, layer ], mipLevel: level }, { buffer, bytesPerRow: row }, [ width, height, 1 ] ) );
-		const bytes = new Uint8Array( await kit.read( buffer ) ), picture = new ImageData( width, height );
-		buffer.destroy();
-		for ( let j = 0; j < height; j ++ ) picture.data.set( bytes.subarray( j * row, j * row + width * 4 ), j * width * 4 );
-		if ( seen ) for ( let k = 3; k < picture.data.length; k += 4 ) picture.data[ k ] = 255;
-		const paper = new OffscreenCanvas( width, height );
-		paper.getContext( '2d' )!.putImageData( picture, 0, 0 );
-		const u = new Uint8Array( await ( await paper.convertToBlob( { type: 'image/png' } ) ).arrayBuffer() );
-		let s = '';
-		for ( let k = 0; k < u.length; k += 32768 ) s += String.fromCharCode( ...u.subarray( k, k + 32768 ) );
-		return btoa( s );
+		const happens = new Happens( kit, world, await flameFile() );
+		happens.happen( /^[[{]/.test( asked ) ? [ JSON.parse( asked ) as Wanted | Wanted[] ].flat() : [ { kind: asked } ] );
+		world.guests.push( happens );
 
 	}
+	const printed = stage.printed.bind( stage ), anew = stage.anew.bind( stage, world );
 	/** One layer of a texture that the world has made, by its name: of four bytes a texel as a picture, of one number a texel shown from its least to its most. */
 	async function peek( name: string, layer = 0, level = 0 ): Promise<{ png: string; low?: number; high?: number }> {
 
@@ -363,46 +297,18 @@ async function start(): Promise<void> {
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
+	const tries = new Tries( kit, world );
+	addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyF' && ! e.repeat ) void tries.on( look.time ); } );
 	// ( the game's interface over it )
-	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name: query.get( 'world' ) ?? 'coast', look, held: walker.held } ) : null;
-	let before = 0;
-	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
-	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
-	let ahead = 0, ready = false, most = 1, begun = 0;
-	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) );
-	const loop = ( ms: number ): void => {
-
-		requestAnimationFrame( loop );
-		if ( ! beat.due( ms ) || ahead >= BEHIND ) return;
-		beat.hear( world.told.time );
-		// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
-		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out );
-		walker.step( ms / 1000, look );
-		// ( another hour or weather is another sky, which takes a moment: the last picture stands until then )
-		if ( ! world.ready( look, width, height, scale ) ) { says.textContent = 'The sky comes'; return; }
-		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
-		world.draw( look, width, height, scale );
-		if ( over ) over( context.getCurrentTexture(), before ? ( ms - before ) / 1000 : 0 ); else present();
-		before = ms;
-		ahead ++;
-		void device.queue.onSubmittedWorkDone().then( () => ahead -- );
-		const missing = world.tiles.missing + world.things.missing;
-		if ( ! ready ) {
-
-			// ( nobody watches the world being put together )
-			most = Math.max( most, missing );
-			// ( but not for ever: what comes late comes in sight )
-			begun ||= ms;
-			ready = world.tiles.shown.length > 0 && ( missing === 0 && world.lit || ms - begun > 20000 );
-			canvas.style.opacity = ready ? '1' : '0';
-			says.textContent = `Loading ${ Math.round( 100 * ( 1 - missing / most ) ) } %`;
-			return;
-
-		}
-		says.textContent = over ? '' : walker.says( look, missing );
-
-	};
-	requestAnimationFrame( loop );
+	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name, look, held: walker.held } ) : null;
+	// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
+	const number = ( key: string ): number | undefined => query.has( key ) ? Number( query.get( key ) ) : undefined;
+	const loop: Loop = new Loop( stage, world, look, {
+		rate: number( 'fps' ), out: number( 'out' ), drawn: number( 'scale' ), paused: query.has( 'paused' ), ...( over ? { over } : {} ),
+		step() { walker.step( loop.time, look ); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, tries.name ); },
+		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
+	} );
+	loop.start();
 
 }
 start().catch( ( error: Error ) => {
