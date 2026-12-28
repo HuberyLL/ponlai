@@ -106,8 +106,9 @@ from `game/`.
   materials things are made of (`materials/`), the buildings of many ages (`buildings/`), the things
   people hold and use (`items/`), the creatures (`creatures/`) and the people (`people/`: a card and a face
   each, of which `tools/people/` makes the files that `packages/render/people/` draws).
-- **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
-  camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
+- **The figures** (`packages/figure/`) join the render pipeline's people (`packages/render/people/`) to the
+  motion library: which bone is which joint, which motions are whose, how thick each part of a body is. The
+  motion and camera pages move them.
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage, installs the settings and picks the look. Its
   pages on the render pipeline build through the pipeline's assembly: the test scenes (`demos/scenes/`)
@@ -175,7 +176,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, sewn and woven work, what holds pieces together, what use and weather leave; and a thing one holds, put together of those, with its weight, its grips and its moves (`Item.ts`). |
 | `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building and an animal are made from numbers. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
-| `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, and their skin, eyes, hair and what they wear, each person a file of numbers. |
+| `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, the bones that move it, and their skin, eyes, hair and what they wear, each person a file of numbers. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
 | `packages/render/clouds/` | The new clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. They stand on their own, on a page of their own (`demos/scenes/sky/`), until they take the place of the clouds in `sky/`. |
 | `packages/render/heavens/` | The rest of the new sky, beside them until then: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
@@ -208,7 +209,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/items/` | The things people hold and use: each its pieces, how they are joined, where it is held and what use has left on it. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `game/content/people/` | The people: a card each, and the library of faces they are mixed from. |
-| `packages/figure/` | The two plain figures the motion and camera pages move. |
+| `packages/figure/` | The people as bodies that move by the motion library. |
 | `game/interface/` | The game's interface: what it says, when and where, its keys, its settings, its words, and what it asks of a game (`Play.ts`). |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
 | `game/npc/mind/` | Who is asked what and when, what is said and heard, what is remembered. |

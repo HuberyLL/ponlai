@@ -4,6 +4,7 @@ import { HairLighting, TO_COLOUR, hairLobe, handedOn, insideFibre, peopleLook, t
 import { stippleThreshold } from '../vegetation/Coverage.ts';
 import { aroundHair, cloudUniforms, heightOverBody, keyLocal, pastBody, takenByHair, type HairClouds } from './OwnShade.ts';
 import { lit, own, type PersonUniforms } from './PeopleMaterial.ts';
+import { placeBy, type Bones } from './Bones.ts';
 import { useSpecular } from '../vegetation/Material.ts';
 import { strandPoints, type PersonFile, type Triple } from './PeopleFile.ts';
 
@@ -53,8 +54,10 @@ const FEW = [ 0, 2, 5, 7 ];
 const CORNERS = 0.0005;
 /** a piece's row of bytes: kind, thickness, two numbers of its strand's own; from where to where along
  * the strand it runs, and how deep both ends lie in the hair; then, for the head's hair, how dense it is
- * there, for the rest the way the skin faces there, how open it lies and what stands before it */
-const ROW = 20;
+ * there, for the rest the way the skin faces there, how open it lies and what stands before it; at last
+ * what it goes with: the head's hair with the head, the neck and the back, as far down that chain as the
+ * two numbers of its ends say; the rest with two bones of the skin it grows on, by the second's share */
+const ROW = 24;
 /** what the file's bytes for how deep a strand lies and for how dense the hair is there stand for */
 const DEPTH_UNIT = 0.35, DENSEST = 6400;
 
@@ -122,16 +125,17 @@ export function hairGeometry( person: PersonFile ): THREE.InstancedBufferGeometr
 	const rows = new THREE.InstancedInterleavedBuffer( strandPoints( person ), POINTS * 4, 1 );
 	for ( let k = 0; k < POINTS; k ++ ) g.setAttribute( `p${ k }`, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) );
 	const { box, pieces } = person.numbers.hair, piece = person.array( 'piece', 'uint8' );
-	const stand = person.array( 'stand', 'uint8' ), depth = person.array( 'depth', 'uint8' ), row = new Uint8Array( pieces * ROW );
+	const stand = person.array( 'stand', 'uint8' ), depth = person.array( 'depth', 'uint8' ), holds = person.array( 'hairHolds', 'uint8' ), row = new Uint8Array( pieces * ROW );
 	for ( let i = 0, k = 0; i < pieces; i ++ ) {
 
 		row.set( piece.subarray( i * 6, i * 6 + 6 ), i * ROW );
 		row.set( depth.subarray( i * 3, i * 3 + 3 ), i * ROW + 6 );
+		row.set( holds.subarray( i * 3, i * 3 + 3 ), i * ROW + 20 );
 		if ( piece[ i * 6 ] !== HAIR ) row.set( stand.subarray( k, k += 12 ), i * ROW + 8 );
 
 	}
 	const about = new THREE.InstancedInterleavedBuffer( row, ROW, 1 );
-	[ 'piece', 'part', 'faces', 'stands0', 'stands1' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( about, 4, k * 4, true ) ) );
+	[ 'piece', 'part', 'faces', 'stands0', 'stands1', 'holds' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( about, 4, k * 4, true ) ) );
 	const half = new THREE.Vector3( ...box.size ).multiplyScalar( 0.5 );
 	g.instanceCount = pieces;
 	g.boundingSphere = new THREE.Sphere( new THREE.Vector3( ...box.lo ).add( half ), half.length() );
@@ -222,14 +226,16 @@ export function hairRows( person: PersonFile ): PersonUniforms[ 'rows' ] {
 }
 
 /** Sets how many strands the next draw takes and how broad each is, from how large a pixel is on them:
- * the kept ones with as many followers as the pixels can show, or fewer of the kept ones alone. */
-export function draws( mesh: THREE.Mesh, person: PersonFile, rows: PersonUniforms[ 'rows' ] ): void {
+ * the kept ones with as many followers as the pixels can show, or fewer of the kept ones alone. `onHead`
+ * tells where a place on the standing head is now. */
+export function draws( mesh: THREE.Mesh, person: PersonFile, rows: PersonUniforms[ 'rows' ], onHead: ( p: THREE.Vector3, out: THREE.Vector3 ) => THREE.Vector3 ): void {
 
 	const g = mesh.geometry as THREE.InstancedBufferGeometry, { hair } = person.numbers, copies = followers( person );
 	const whole = ( POINTS - 1 ) * 6, centre = new THREE.Vector3(), eye = new THREE.Vector3(), size = new THREE.Vector2();
+	const middle = g.boundingSphere!.center.clone();
 	mesh.onBeforeRender = ( renderer, _scene, camera ) => {
 
-		centre.copy( g.boundingSphere!.center ).applyMatrix4( mesh.matrixWorld );
+		onHead( middle, centre ).applyMatrix4( mesh.matrixWorld );
 		const lens = camera.projectionMatrix.elements, even = lens[ 15 ] === 1;
 		const away = even ? 1 : Math.max( centre.distanceTo( eye.setFromMatrixPosition( camera.matrixWorld ) ), 0.05 );
 		const tall = lens[ 5 ];
@@ -255,7 +261,7 @@ export function draws( mesh: THREE.Mesh, person: PersonFile, rows: PersonUniform
 }
 
 /** The strands' material. */
-export function hairMaterial( clouds: HairClouds ): THREE.MeshStandardNodeMaterial {
+export function hairMaterial( clouds: HairClouds, bones: Bones ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { metalness: 0, side: THREE.DoubleSide } );
 	material.name = 'people hair';
@@ -283,9 +289,14 @@ export function hairMaterial( clouds: HairClouds ): THREE.MeshStandardNodeMateri
 		.mul( mix( float( 0.45 ), float( 1 ), fract( first.mul( 7.13 ).add( second.mul( 3.31 ) ) ) ) ).mul( way.mul( 0.6 ).add( 1 ) )
 		.mul( follower.min( 1 ) );
 	const centre = box.xyz.add( here.xyz.mul( size.xyz ) ).add( aside ).toVar(), along = normalize( onward.xyz.mul( size.xyz ) ).toVar();
+	// --- what it goes with
+	const holds = of( 'holds' ), last = bones.chain.length - 1, down = mix( holds.x, holds.y, positionGeometry.x.div( POINTS - 1 ) ).mul( last ).toVar();
+	const link = min( floor( down ), last - 1 ).toVar(), chain = array( bones.chain.map( ( b ) => float( b ) ) ) as unknown as { element( i: THREE.Node ): F };
+	const byte = ( v: F ): F => floor( v.mul( 255 ).add( 0.5 ) ) as unknown as F, other = select( isHair, down.sub( link ), holds.z ).toVar() as unknown as F;
+	const held = bones.held( [ select( isHair, chain.element( link.toInt() ), byte( holds.x as unknown as F ) ), select( isHair, chain.element( link.add( 1 ).toInt() ), byte( holds.y as unknown as F ) ) ] as unknown as F[], [ other.oneMinus() as unknown as F, other ] );
 	// --- the ribbon
-	const at = modelViewMatrix.mul( vec4( centre, 1 ) ).xyz.toVar();
-	const run = normalize( modelViewMatrix.mul( vec4( along, 0 ) ).xyz ).toVar(), toEye = normalize( at.negate() );
+	const at = modelViewMatrix.mul( vec4( held.at( centre as unknown as V3 ), 1 ) ).xyz.toVar();
+	const run = normalize( modelViewMatrix.mul( vec4( held.turn( along as unknown as V3 ), 0 ) ).xyz ).toVar(), toEye = normalize( at.negate() );
 	// (how large a pixel is there: an even one over the maps of the light, whose view has no eye)
 	const lens = cameraProjectionMatrix as unknown as { element( i: number ): { element( i: number ): F } };
 	const pixel = mix( at.z.negate().max( 0.05 ), float( 1 ), lens.element( 3 ).element( 3 ) ).mul( 2 )
@@ -297,8 +308,8 @@ export function hairMaterial( clouds: HairClouds ): THREE.MeshStandardNodeMateri
 	// (what is not of the head's hair has no followers: their ribbons shut)
 	const broad = max( half, pixel.mul( 0.5 ) ).mul( select( isHair, float( 1 ), float( 1 ).sub( follower.min( 1 ) ) ) );
 	const over = normalize( cross( run, toEye ) );
-	material.positionNode = centre.add( over.mul( mat3( modelViewMatrix ) ).mul( side.mul( broad ) ) );
-	material.userData.motion = 'static';
+	// (its breadth is laid out on the standing body too, turned back there, so that its bones carry the whole ribbon)
+	placeBy( material, held, centre.add( held.back( over.mul( mat3( modelViewMatrix ) ) as unknown as V3 ).mul( side.mul( broad ) ) ).toVar() as unknown as V3, null );
 	material.opacityNode = varying( half.div( broad.max( 1e-7 ) ).min( 1 ), 'vCovers' );
 	material.alphaTestNode = fract( stippleThreshold().add( varying( first, 'vOwnNumber' ) ) );
 	// --- its colour: by its kind, and by its own share of the pigment; those that lost it are white
@@ -312,14 +323,14 @@ export function hairMaterial( clouds: HairClouds ): THREE.MeshStandardNodeMateri
 	const bare = vec3( ...takesOf( ...PALE ) ) as unknown as V3, holding = vec4( takes, mix( lost, first.lessThan( lost ).toFloat(), single ) ).toVar();
 	const fibresOf = ( v: V4 ): Fibres => ( { takes: v.xyz as unknown as V3, bare, white: v.w as unknown as F } ), fibres = fibresOf( holding );
 	// --- the light
-	const l = keyLocal(), faces = of( 'faces' ), stands = [ of( 'stands0' ), of( 'stands1' ) ], cloud = cloudUniforms();
+	const l = held.back( keyLocal() ).toVar() as unknown as V3, faces = of( 'faces' ), stands = [ of( 'stands0' ), of( 'stands1' ) ], cloud = cloudUniforms();
 	const round_ = aroundHair( clouds, cloud, centre ).toVar(), open = round_.w, outward = normalize( round_.xyz.add( 1e-4 ) ).toVar();
 	const overSkin = pastBody( heightOverBody( stands, normalize( faces.xyz.mul( 255 ).sub( 128 ) ) as unknown as V3, l ) ).toVar();
 	// (the walk begins outside its own layer of hair: the cloud's cells smear that layer, thicker than
 	// it is, and a light along it would never come out; what the layer takes is `deep`)
 	const outside = centre.add( outward.mul( float( LIFT ).div( cloud.lo.w ) ) ).toVar(), taken = takenByHair( clouds, cloud, outside, l, 0 ).toVar();
 	// about the strand: the eye, the way out of the hair and the light, each square to it
-	const eyeward = normalize( toEye.mul( mat3( modelViewMatrix ) ) ).toVar(), lengthwise = dot( along, eyeward ).toVar();
+	const eyeward = held.back( toEye.mul( mat3( modelViewMatrix ) ) as unknown as V3 ).toVar() as unknown as V3, lengthwise = dot( along, eyeward ).toVar();
 	const square = ( d: V3 ): V3 => normalize( d.sub( along.mul( dot( along, d ) ) ).add( 1e-5 ) ) as unknown as V3;
 	const facing = square( eyeward ).toVar(), out = square( outward ).toVar(), broadside = sqrt( clamp( lengthwise.mul( lengthwise ).oneMinus(), 0, 1 ) ).toVar();
 	// The strands at the top of the hair shade each other as well, closer together than the cloud's cells.
@@ -357,7 +368,7 @@ export function hairMaterial( clouds: HairClouds ): THREE.MeshStandardNodeMateri
 	// far more); a strand that lies clear mirrors all round.
 	const skinward = normalize( faces.xyz.mul( 255 ).sub( 128 ) ) as unknown as V3;
 	const fan = select( onHead, out, square( skinward ) ).mul( broadside ).sub( along.mul( lengthwise ) );
-	const lies = varying( vec4( modelViewMatrix.mul( vec4( fan, 0 ) ).xyz, select( onHead, buried, float( 0 ) ) ), 'vHairFaces' ) as unknown as V4;
+	const lies = varying( vec4( modelViewMatrix.mul( vec4( held.turn( fan as unknown as V3 ), 0 ) ).xyz, select( onHead, buried, float( 0 ) ) ), 'vHairFaces' ) as unknown as V4;
 	material.normalNode = normalize( lies.xyz );
 	const slant = broadside.oneMinus(), grazes = pow( slant, 3.5 ), away = pow( dot( facing, out ).oneMinus().max( 0 ), 1.5 );
 	// (what gets in is on average, over all that an eye sees, as much as comes)

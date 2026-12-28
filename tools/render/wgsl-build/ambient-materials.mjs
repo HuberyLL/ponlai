@@ -15,7 +15,6 @@ import { float, uniform, vec3 } from 'three/tsl';
 import { AmbientVolume } from '../../../packages/render/lighting/AmbientVolume.ts';
 import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { SurfaceLightingModel } from '../../../packages/render/lighting/SurfaceLighting.ts';
-import { makeLitFigureMaterial } from '../../../packages/figure/FigureSurfaces.ts';
 import { vegetationMaterial } from '../../../packages/render/vegetation/Material.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
@@ -74,7 +73,7 @@ export default async function ( { renderer } ) {
 	return [
 		[ 'prop-a', draw( surface( 'prop a', () => new SurfaceLightingModel() ) ) ],
 		[ 'prop-b', draw( surface( 'prop b', () => new SurfaceLightingModel() ) ) ],
-		[ 'figure', draw( makeLitFigureMaterial() ) ],
+		[ 'figure', draw( surface( 'figure', () => new SurfaceLightingModel( { bands: 2, kind: 'figures' } ) ) ) ],
 		[ 'meadow-reading', draw( meadow ) ],
 		[ 'ground-reading', draw( surface( 'ground reading', () => new SurfaceLightingModel( { bands: 1, weight: depth } ) ) ) ],
 	];

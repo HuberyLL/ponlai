@@ -12,6 +12,7 @@
 //
 // Exit codes: 0 built; 1 a stretch does not hold what the manifest says, or holds a pose or a jerk that is
 // no person's or a step that is not marked (sound.mjs), each named with its second in the take; 2 could not run.
+import '../kit/qos.mjs';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -150,12 +151,15 @@ function tracked( things, count ) {
 
 }
 
+/** the stances of a body with a hand up before it */
+const HELD_UP = new Set( [ 'front', 'up', 'fore' ] );
 /** seconds round a thing's being taken or let go of in which the arms are on their way to it or from it */
 const REACHING = 0.6;
 
 /** Each frame's way of moving, by the stretch's `as`: one way throughout (`within` its seconds, on
  * the feet with the hands empty outside them), or one by stance; `held`: on the feet, holding what was
- * tracked. For `upright` a list is taken in turn, passing to the next each time the body has been down. */
+ * tracked. For `upright` a list is taken in turn, passing to the next each time the body has been down. Whoever has a hand up
+ * before him is at something, whatever that is: no part of that is `free`, unless the stretch says so of the stance itself. */
 function waysOf( stretch, take, from, to, grip ) {
 
 	const { as, within, close = 0.4 } = stretch, held = stances( take ).slice( from, to );
@@ -167,7 +171,8 @@ function waysOf( stretch, take, from, to, grip ) {
 		return i;
 
 	};
-	if ( typeof as === 'string' ) return held.map( ( _, f ) => ! within || f + from >= within[ 0 ] * FPS && f + from < within[ 1 ] * FPS ? way( as ) : way( 'free' ) );
+	const free = ( s ) => HELD_UP.has( s ) ? BETWEEN : way( 'free' );
+	if ( typeof as === 'string' ) return held.map( ( s, f ) => as !== 'free' && ( ! within || f + from >= within[ 0 ] * FPS && f + from < within[ 1 ] * FPS ) ? way( as ) : free( s ) );
 	for ( const s of Object.keys( as ) ) if ( ! [ 'upright', 'held', 'touch', ...STANCES ].includes( s ) ) throw new Error( `${ stretch.take }: no stance is named ${ s }` );
 	const turns = [ as.upright ].flat();
 	let turn = 0, down = false;
@@ -185,7 +190,9 @@ function waysOf( stretch, take, from, to, grip ) {
 		const upright = turns[ turn % turns.length ];
 		// (a load is on the shoulder once the hand is up there, not as soon as the body is upright)
 		if ( ! low && upright && manifest.holds[ upright ] === 'shoulder' && s !== 'up' ) return BETWEEN;
-		return way( as[ s ] ?? ( low || s === 'run' || s === 'bow' && upright === 'free' ? undefined : upright ) );
+		// (but who comes from a run or sets out for one has his arms up for that)
+		if ( as[ s ] === undefined && upright === 'free' && ! low ) return s === 'run' || s === 'bow' ? BETWEEN : as.run ? way( 'free' ) : free( s );
+		return way( as[ s ] ?? ( low || s === 'run' ? undefined : upright ) );
 
 	} );
 	// a gap in a way shorter than `close` is part of it (the arms pass by the sides between two blows)
@@ -438,7 +445,7 @@ async function build( name ) {
 		if ( left && args.includes( '--report' ) ) console.log( `  ${ stretch.take } ${ stretch.cut }: its left hand leads, so it is mirrored` );
 		if ( touch ) way.fill( WAYS.indexOf( stretch.as.touch ), touch.at - from, touch.until - from );
 		const grips = things ? things.subarray( from, to ) : gripsOf( take, way, from );
-		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( w !== null && ! way.includes( WAYS.indexOf( w ) ) ) throw Object.assign( new Error( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` ), { exit: 1 } );
+		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( w !== null && ! way.includes( WAYS.indexOf( w ) ) ) broken.push( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` );
 		// (a take of standing alone is kept whole: it is how a body stands)
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
 		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves, set.acts?.some( ( { takes } ) => takes.includes( stretch.take ) ) ) ) {

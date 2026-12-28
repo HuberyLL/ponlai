@@ -88,6 +88,10 @@ export interface SharedNumbers {
 	corners: number;
 	/** how many indices draw a body whose trunk is under a child's dress */
 	child: number;
+	/** the joints, each after the one it hangs from (-1: none), and the helpers beside them (Bones.ts):
+	 * a helper turns as the joint `on` does, and by a `share` of how far the joint `by` rolls about the
+	 * line from `on` to `to`; and how many knots a person's hanging cloth has (Hanging.ts) */
+	bones: { names: string[]; parents: number[]; helpers: [ on: number, by: number, to: number, share: number ][]; knots: number };
 	/** what a full mask stands for */
 	scale: { pale: number; oil: number; pore: number; moles: number; line: number };
 }
@@ -164,6 +168,10 @@ export interface PersonNumbers {
 		thick: number;
 	};
 	worn: { box: Box; dyes: Triple[] } | null;
+	/** what hangs from the belt (Hanging.ts): how many knots its ring has round and down, and by which share of the
+	 * way from knot to knot the cloth is longer in each row, for its folds; and from where on down each part of
+	 * the hips and legs it feels the skin there (LowerBody.ts) */
+	hangs?: { columns: number; rows: number; more: number[]; begins: number[] };
 	height: number;
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { abs, atan, attribute, cameraPosition, cameraViewMatrix, clamp, cross, diffuseColor, dot, float, fwidth, length, log2, mat3, max, mix, modelWorldMatrix, normalView, normalize, positionGeometry, positionLocal, positionViewDirection, reflect, refract, smoothstep, sqrt, texture, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { PersonLighting } from './PeopleLighting.ts';
+import { placeBy, type Bones } from './Bones.ts';
 import { cloudUniforms, heightOverBody, keyLocal, pastBody, throughHair, type HairClouds } from './OwnShade.ts';
 import { lit, own, ramp, type PersonUniforms } from './PeopleMaterial.ts';
 import { diffuseFresnel } from '../lighting/SurfaceLighting.ts';
@@ -132,7 +133,7 @@ class EyeLighting extends PersonLighting {
 }
 
 /** The eyes' material. `noise`: a tile whose blue is even, cloudy noise (the skin's soft one). */
-export function eyeMaterial( noise: THREE.Texture, clouds: HairClouds ): THREE.MeshStandardNodeMaterial {
+export function eyeMaterial( noise: THREE.Texture, clouds: HairClouds, bones: Bones ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { metalness: 0 } );
 	material.name = 'people eyes';
@@ -146,14 +147,15 @@ export function eyeMaterial( noise: THREE.Texture, clouds: HairClouds ): THREE.M
 	const out = across_.mul( d.x ).add( cross( face.xyz, across_ ).mul( d.y ) ).add( face.xyz.mul( d.z ) ).toVar() as unknown as V3;
 	const along = dot( out, look.xyz ).toVar(), beside = along.mul( along ).oneMinus(), through = beside.mul( - MIDDLE * MIDDLE ).add( DOME * DOME );
 	const dome = max( along.mul( MIDDLE ).add( sqrt( max( through, 0 ) ) ), 0 ).toVar(), far = max( dome, 1 );
-	material.positionNode = eye.xyz.add( out.mul( far.mul( eye.w ) ) );
-	material.userData.motion = 'static';
+	const at = eye.xyz.add( out.mul( far.mul( eye.w ) ) ).toVar() as unknown as V3, held = bones.held( [ float( bones.head ) as unknown as F ], [ float( 1 ) as unknown as F ] );
+	placeBy( material, held, at, null );
 	// the pixel's place on the ball and its line of sight, in the eye's own axes: z where it looks, y up
-	const X = normalize( cross( top.xyz, look.xyz ) ), Y = cross( look.xyz, X ), body = mat3( modelWorldMatrix );
-	const on = varying( out.mul( far ), 'vOnBall' ) as unknown as V3;
+	// (all of them as the head has turned)
+	const X = normalize( cross( top.xyz, look.xyz ) ) as unknown as V3, Y = cross( look.xyz, X ) as unknown as V3, body = mat3( modelWorldMatrix );
+	const on = varying( held.turn( out ).mul( far ), 'vOnBall' ) as unknown as V3;
 	const from = varying( cameraPosition.sub( modelWorldMatrix.mul( vec4( positionLocal, 1 ) ).xyz ).mul( body ), 'vToEye' ) as unknown as V3;
-	const ax = varying( X, 'vEyeX' ) as unknown as V3, ay = varying( Y, 'vEyeY' ) as unknown as V3;
-	const az = varying( look.xyz, 'vEyeZ' ) as unknown as V3;
+	const ax = varying( held.turn( X ), 'vEyeX' ) as unknown as V3, ay = varying( held.turn( Y ), 'vEyeY' ) as unknown as V3;
+	const az = varying( held.turn( look.xyz as unknown as V3 ), 'vEyeZ' ) as unknown as V3;
 	const inEye = ( v: V3 ): V3 => vec3( dot( v, ax ), dot( v, ay ), dot( v, az ) ) as unknown as V3;
 	const toView = ( v: V3 ): V3 => normalize( cameraViewMatrix.mul( vec4( body.mul( ax.mul( v.x ).add( ay.mul( v.y ) ).add( az.mul( v.z ) ) ), 0 ) ).xyz ) as unknown as V3;
 	const p = inEye( on ).toVar(), V = normalize( inEye( from ) );
@@ -201,9 +203,9 @@ export function eyeMaterial( noise: THREE.Texture, clouds: HairClouds ): THREE.M
 	const of = ( name: string ): V4 => attribute<'vec4'>( name, 'vec4' ) as unknown as V4;
 	material.aoNode = ( varying( of( 'open' ).x, 'vEyeOpen' ) as unknown as F ).mul( mix( float( 0.35 ), float( 1 ), seen ) );
 	// --- how the key reaches it: past the lids, the brow and the nose; through the lashes; through the hair
-	const l = keyLocal(), over = ( rows: string[] ): F => heightOverBody( rows.map( of ), out, l );
+	const l = held.back( keyLocal() ), over = ( rows: string[] ): F => heightOverBody( rows.map( of ), out, l );
 	const overLid = over( [ 'stands0', 'stands1', 'stands2', 'stands3' ] ), overFan = over( [ 'fan0', 'fan1' ] );
-	const past = varying( vec4( overLid, overFan, throughHair( clouds, cloudUniforms(), positionLocal as unknown as V3, l, 0.01, 0 ), look.w ), 'vPastLids' ) as unknown as V4;
+	const past = varying( vec4( overLid, overFan, throughHair( clouds, cloudUniforms(), at, l, 0.01, 0 ), look.w ), 'vPastLids' ) as unknown as V4;
 	const shade = pastBody( past.x ).mul( mix( past.w, float( 1 ), smoothstep( - FAN, FAN, past.y ) ) ).mul( past.z ) as unknown as F;
 	// (an eye without the sun's glint is dead: the lid's edge takes it later than it takes the light)
 	const glint = smoothstep( - GLINT, - 0.2, past.x ).mul( past.z ) as unknown as F;

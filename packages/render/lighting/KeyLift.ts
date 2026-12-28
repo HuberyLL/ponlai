@@ -23,7 +23,7 @@ type V3 = THREE.Node<'vec3'>;
 //
 // What moves to the lifted direction is everything about how a surface receives the key: the whole
 // direct term (SurfaceLightingModel `direct`), the vegetation's wrap and light through to the far
-// side (VegetationLighting), the feathers' (characters/FigureSurfaces.ts), the terrain's terminator
+// side (VegetationLighting), the terrain's terminator
 // (lighting/Underwater.ts), the meadow's shade and the shadows that bound them (the sun's map, and
 // the map of what moves: MovingShadows.ts), so lit faces, highlights and shadows turn to one side
 // together; with only the diffuse lifted, the dusk's highlights and back light still faced the

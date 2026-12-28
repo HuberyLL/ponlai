@@ -13,6 +13,7 @@ import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
 import { BUILT, CameraSystem, GROUND, Hand, SHOTS, THIN, meet, together, travelling, type Shot, type Subject } from '../../packages/camera/index.ts';
 import { HandInput, PAN_KEYS, TURN_KEYS } from '../../packages/camera/browser.ts';
+import { loadFigures, type Figures } from '../../packages/figure/index.ts';
 import { settings } from '../AppSettings.ts';
 import { CameraPanel, type Choice } from './CameraPanel.ts';
 import { RUN, WALK, Walker, angleTo } from './Walker.ts';
@@ -59,7 +60,7 @@ export async function startCameraPage( look: Look ): Promise<void> {
 	const people = new THREE.Group();
 	people.name = 'people';
 	let neutral!: ReturnType<typeof neutralFields>;
-	let player!: Walker, friend!: Walker, input!: HandInput, panel!: CameraPanel;
+	let figures!: Figures, player!: Walker, friend!: Walker, input!: HandInput, panel!: CameraPanel;
 	let eye!: THREE.PerspectiveCamera;
 	const sharp = new THREE.Vector3();
 
@@ -157,6 +158,7 @@ export async function startCameraPage( look: Look ): Promise<void> {
 		if ( ( talking || shown === 'rackFocus' ) && ! friend.goal ) friend.turnTo( angleTo( friend.at, player.at ), dt );
 		player.show( dt );
 		friend.show( dt );
+		figures.pass( dt );
 
 	}
 
@@ -262,7 +264,9 @@ export async function startCameraPage( look: Look ): Promise<void> {
 		ambient: () => ( { ambientData: neutralLattice( { ground: LEVEL, albedo: [ GREY, GREY, GREY ] } ), world: { group: view.group } } ),
 		async afterAmbient( { render, shared } ) {
 
-			[ player, friend ] = await Promise.all( [ Walker.load( 0, 'male' ), Walker.load( 1, 'female' ) ] );
+			// (running is of the further ways)
+			figures = await loadFigures( [ 'p10', 'p03' ], true );
+			[ player, friend ] = figures.figures.map( ( figure ) => new Walker( figure ) );
 			people.add( player.figure.group, friend.figure.group );
 			player.place( 0, 2, 0 );
 			friend.place( 1.2, 3.4, - 2.4 );

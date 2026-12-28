@@ -21,7 +21,7 @@
 //   --size WxH@dpr    each frame's CSS size and device pixel ratio (640x800@1)
 //   --cols n          the sheet's columns (9)
 //   --joints          shows the skeleton's joints over the figure
-//   --q query         extra query options for every frame (`motionSex=female&motionAge=8`)
+//   --q query         extra query options for every frame (`motionWho=cg8`)
 //   --out file        the sheet (default artifacts/captures/motion-sheets/<way>-<from>-<to>-<side>.png
 //                     under the working directory)
 //

@@ -13,8 +13,8 @@ export const APP_SETTINGS = {
 	// the motion preview (motions.html)
 	motion: { type: 'text', default: 'free', about: 'the way of moving `motions.html` shows, one of the motion library\'s (`tools/motion/library.json`)' },
 	motionThing: { type: 'text', default: '', about: 'the thing the figure holds on `motions.html`, one of `demos/motions/things.ts` (none: what the way of moving is shown with)' },
-	motionSex: { type: 'choice', default: 'male', values: [ 'male', 'female' ], about: 'the sex of the figure on `motions.html`' },
-	motionAge: { type: 'number', default: '30', range: [ 2, 100 ], about: 'the age of the figure on `motions.html` (years)' },
+	motionWho: { type: 'text', default: 'p10', about: 'who moves on `motions.html`, by the name of their file' },
+	motionWith: { type: 'text', default: 'p03, or p10 beside a woman', about: 'who does with them there what two do together' },
 	motionView: { type: 'choice', default: 'three-quarter', values: [ 'front', 'side', 'top', 'three-quarter' ], about: 'the side `motions.html` looks at the figure from' },
 	joints: { type: 'switch', default: 'off', about: 'shows the figure\'s joints on `motions.html`' },
 	// the camera page (cameras.html)
