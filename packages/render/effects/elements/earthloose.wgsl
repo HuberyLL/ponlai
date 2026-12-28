@@ -6,6 +6,7 @@
 @group( 0 ) @binding( 5 ) var<storage, read_write> specks: array<Speck>;
 @group( 0 ) @binding( 6 ) var<storage, read> rocks: array<Rock>;
 @group( 0 ) @binding( 7 ) var<uniform> blows: vec4f;            // the way the wind goes, metres a second
+@group( 0 ) @binding( 8 ) var<storage, read> around: array<f32>;   // for each: how much of its own light is seen where it stands (eartharound.wgsl)
 
 /** Each kind of grain counts on from here, so that no two of an earth have the same chances. */
 const DRIVEN = 24576u;
@@ -104,7 +105,9 @@ fn sandAt( i: u32, id: u32 ) -> Speck {
 	if ( at.y < floorAt( at ) + 0.001 ) { there = 0; }
 	let r = rocks[ i ];
 	let tint = mix( r.fresh, r.old, 0.7 * c.x * c.x ) * mix( 0.65, 1.35, fract( c.z * 91 ) );
-	return Speck( at, size, to, cover * there, vec3f( 0 ), 0.3, 0.35, 0.85, id, pack4x8unorm( vec4f( min( tint, vec3f( 1 ) ), 1 ) ) );
+	// (the light in the joint falls on it as it leaves)
+	let lit = select( r.heat * ( 2 * r.veiled * around[ i ] * exp( - one.age / 0.12 ) ), vec3f( 0 ), id % 3 == 0 );
+	return Speck( at, size, to, cover * there, lit, 0.3, 0.35, 0.85, id, pack4x8unorm( vec4f( min( tint, vec3f( 1 ) ), 1 ) ) );
 
 }
 
@@ -138,7 +141,9 @@ fn veilAt( i: u32, id: u32 ) -> Speck {
 	at += curled( at * 3.1 + vec3f( 0, - 0.12 * one.age, 0 ) ) * ( 0.09 * one.age ) + curled( at * 11 ) * ( 0.02 * one.age );
 	let wide = 0.006 + ( 0.008 + 0.03 * b.z ) * sqrt( one.age / long );
 	let there = smoothstep( 0.0, 0.15, one.age ) * ( 1 - one.age / long );
-	return Speck( at, wide, at, 0.035 * e.dusty * there, vec3f( 0 ), 1, 0.6, 0.9, id, dustOf( i ) );
+	// (and what hangs about it has some of that light by night, the more the nearer it still is)
+	let r = rocks[ i ];
+	return Speck( at, wide, at, 0.035 * e.dusty * there, r.heat * ( r.veiled * around[ i ] * exp( - 1.5 * one.age ) ), 1, 0.6, 0.9, id, dustOf( i ) );
 
 }
 

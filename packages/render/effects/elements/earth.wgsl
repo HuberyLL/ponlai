@@ -55,7 +55,7 @@ struct Earthen {
 	hazes: u32,
 }
 /** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines deep in its joints; how damp its outside is, how much powder lies on what faces up, and how far its stones reach under the shape, metres. */
-struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32, deep: f32 }
+struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32, deep: f32, veiled: f32 }
 /** Where a stone or a lump is: three rows, a place in it to one in the world. */
 struct Set {
 	x: vec4f,
