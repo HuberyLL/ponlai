@@ -217,8 +217,7 @@ export class Blaze implements Drawer {
 
 			const lamp = lampFor( one, time, this.lent.ground ), { seed } = one.of;
 			if ( ! lamp ) return [];
-			const shares = lamp.places.map( ( { share }, i ) => share * ( 1 + 0.45 * flickers( time, seed + 7.3 * i ) ) );
-			return [ { ...lamp, places: lamp.places.map( ( place, i ) => ( { ...place, share: shares[ i ] } ) ) } ];
+			return [ { ...lamp, now: lamp.places.map( ( _, i ) => 1 + 0.45 * flickers( time, seed + 7.3 * i ) ) } ];
 
 		} );
 

@@ -114,7 +114,8 @@ export const earthOn: Fits<typeof earth> = {
 	wave: [ { where: going( ground( 2.5 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.12, 0.08 ], [ 0.27, 0.27 ], [ 0.45, 0.5 ], [ 0.7, 0.76 ], [ 1.1, 1 ], [ 2, 1 ], [ 3, 0 ] ] }, what: { wide: 0.17, least: 0.03, drawn: 2.1, coarse: 0.3, deep: 0.1, proud: 0.02, slants: 0.55, mixed: 0.3, motley: 0.1, heaves: 0.5, fresh: [ 0.44, 0.33, 0.22 ], old: [ 0.17, 0.12, 0.075 ], moss: 0.8, dusted: 0.5, shines: 0.02, many: 3000, lump: 0.035, hangs: 0, pours: 40, dusty: 5 } } ],
 	phoenix: [
 		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, sands: 8192, drives: 5400, hazes: 2048, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035 } },
-		{ how: heavy, what: { whole: 2, wide: 0.032, least: 0.01, drawn: 1.8, coarse: 0.6, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, sands: 8192, drives: 1500, hazes: 2048, vents: 5, shines: 0.06 } },
+		// (its head is as large as a hand: with stones any wider it is a heap)
+		{ how: heavy, what: { whole: 2, wide: 0.02, least: 0.006, drawn: 1.7, coarse: 0.8, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, sands: 8192, drives: 1500, hazes: 2048, vents: 12, shines: 0.08 } },
 		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, sands: 8192, drives: 5400, hazes: 2048, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035 } },
 	],
 };
