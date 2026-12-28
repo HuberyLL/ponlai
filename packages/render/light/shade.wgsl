@@ -388,6 +388,12 @@ fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, r
 
 			let toward = beamToward( i );
 			let c = dot( t.normal, toward );
+			if ( ( t.kind & BODY ) > 0 ) {
+
+				lit.gloss += bodySends( t, toward, beamLight( i, t.rest.place, own, t.by ) * t.beam * f32( BEAM_TURNS ), beamWide(), false );
+				continue;
+
+			}
 			if ( c <= 0 && ! any( t.through > vec3f( 0 ) ) ) { continue; }
 			let light = beamLight( i, t.rest.place, own, t.by ) * t.beam * f32( BEAM_TURNS );
 			lit.front += light * max( c, 0 );

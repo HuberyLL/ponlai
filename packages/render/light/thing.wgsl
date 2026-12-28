@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, mist.wgsl, gloss.wgsl, faces.wgsl, shown.wgsl
+// needs: common.wgsl, still.wgsl, mist.wgsl, gloss.wgsl, faces.wgsl, shown.wgsl, bodies.wgsl, bodysends.wgsl
 // What each pixel shows, as the scene wrote it down without any light, and what of the light that falls
 // on it goes to the eye. Every material goes through these same lines, whatever the light comes from.
 // Declares its bindings itself.
@@ -28,6 +28,7 @@ struct Thing {
 	shine: Gloss,
 	beam: vec3f,       // what is left where it is of the light from far off, and of that from all round (shown.wgsl)
 	round: vec3f,
+	words: vec4u,      // of a living body: what else it tells ( bodies.wgsl )
 }
 
 /** What falls on a thing's front and on its back, over a white card's brightness times pi, and what its gloss sends to the eye. */
@@ -64,6 +65,12 @@ fn thingAt( pixel: vec2u ) -> Thing {
 			t.shine.sent = 1;
 
 		}
+
+	}
+	if ( ( t.kind & BODY ) > 0 ) {
+
+		t.words = wordsAt( pixel, t.kind );
+		bodied( &t, own.w );
 
 	}
 	return t;
