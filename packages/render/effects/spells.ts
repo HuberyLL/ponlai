@@ -1,10 +1,10 @@
 // Effects told in sentences: which energy, where it is held, and how it rises and falls (Happening.ts `Held`).
 import type { Vec } from '../light/Directions.ts';
-import { bursts, flashes, steady, wanes } from './Course.ts';
+import { bursts, steady } from './Course.ts';
 import { like } from './Energy.ts';
-import { flame, gold, jade, lightning, nightly, violet } from './energies.ts';
+import { flame, gold, jade, nightly, violet } from './energies.ts';
 import type { Kind, Release } from './Happening.ts';
-import { ball, blade, flies, going, line, lined, rays, ring, serpent, swells, type Shape, type Way } from './Shape.ts';
+import { ball, blade, flies, going, lined, ring, serpent, swells, type Shape, type Way } from './Shape.ts';
 import { EARTH, sparks } from './stuffs.ts';
 
 /** What a body gives off that is full of it: faint veils creep up along him, seen best against his outline, and here and there a small flame licks out. */
@@ -44,15 +44,6 @@ const swords: Kind = { holds: [
 	{ what: like( jade, { curls: 0.3, long: 0.3, lives: 0.4, cools: 0.14, runs: 2.2, lifts: 0.03, broad: 0.02, clings: 0.015, skeins: 520, sparks: [] } ), where: going( blade( 0.74, 0.033, 'sword' ), ...Array.from( { length: SWORDS }, ( _, i ) => thrown( i ) ) ), how: steady, wears: true, much: 1.5 },
 	...Array.from( { length: SWORDS }, ( _, i ) => ( { what: like( jade, { throws: 3, sparks: [ { of: sparks( nightly( [ 0.3, 1, 0.7 ], 0.35 ) ), leaves: 'goes', sizes: [ 1.3e-4, 1e-3 ], law: - 1, many: 900, speed: [ 0.5, 6 ], opens: 0.6, lives: 0.8 } ] } ), where: going( ball( 0.06 ), swells( () => 1, struck( i ) ) ), how: bursts( 0.2 ), after: strikesAt( i ), much: 0.15, lets: [ earth ] } ) ),
 ] };
-
-/** Lightning called down: the ground bursts where it strikes, and small arcs run about there for a while. */
-const thunder: Kind = {
-	stirs: [ { wide: 0.5, push: 3, rise: 1.2, lasts: 0.35, after: 0.12 } ],
-	holds: [
-		{ what: like( lightning, { forks: 4, lives: 2, gives: 0.12, skeins: 4, sparks: [] } ), where: line( 8 ), how: flashes },
-		{ what: like( lightning, { runs: 0.7, skeins: 30, sparks: [ { of: sparks( nightly( [ 1, 0.5, 0.14 ], 0.35 ) ), leaves: 'goes', sizes: [ 1.3e-4, 1.6e-3 ], law: - 1, many: 5000, speed: [ 0.5, 9 ], opens: 0.4, lives: 1.4 } ] } ), where: rays( 1 ), how: wanes( 1.3 ), after: 0.12, much: 0.4, lets: [ { ...earth, mass: 1.6, sizes: [ 1e-5, 0.035 ], speed: [ 1, 6 ] } ] },
-	],
-};
 
 /** A serpent of fire that comes out of the wood, winds round who stands there, and goes up. */
 const winding = ( s: number ): Vec => {
@@ -201,4 +192,4 @@ const phoenix: Kind = { holds: [
 	{ what: like( flame, { cool: nightly( [ 1, 0.065, 0.004 ] ), curls: 0.65, frays: 0.6, long: 0.4, lives: 0.38, cools: 0.24, runs: 1.1, lifts: 0.04, rises: 0.8, broad: 0.015, fine: 6e-4, veils: 0.3, clings: 0.2, reach: 1.1, skeins: 1180, sparks: embers( 1000 ) } ), where: going( train, soars ), how: kindled, much: 0.9 },
 ] };
 
-export const SPELLS: Readonly<Record<string, Kind>> = { aura, gate, swords, thunder, wyrm, phoenix };
+export const SPELLS: Readonly<Record<string, Kind>> = { aura, gate, swords, wyrm, phoenix };
