@@ -286,11 +286,17 @@ export class Water implements Drawer {
 		const says = Float32Array.of( time, long, 0, 0, 0 );
 		new Uint32Array( says.buffer ).set( [ this.all.length, this.strands, this.drops ], 2 );
 		kit.device.queue.writeBuffer( now, 0, says );
+		// (each sort that there is in a run of its own: water.wgsl `COILS`)
+		const winds = this.all.map( ( { one } ) => Number( ( one.held.what as typeof water ).coils > 0 ) );
 		kit.computing( 'strands of water', ( pass ) => {
 
-			kit.compute( 'strands of water', FINDS ).run( pass, bindings, Math.ceil( this.strands * KNOTS / 64 ) );
-			kit.compute( 'drops of water', FINDS, 'dropping' ).run( pass, bindings, Math.ceil( this.drops / 64 ) );
-			kit.compute( 'mist of water', FINDS, 'misting' ).run( pass, bindings, Math.ceil( this.mist.count / 64 ) );
+			for ( const COILS of new Set( winds ) ) {
+
+				kit.compute( 'strands of water', FINDS, 'main', { COILS } ).run( pass, bindings, Math.ceil( this.strands * KNOTS / 64 ) );
+				kit.compute( 'drops of water', FINDS, 'dropping', { COILS } ).run( pass, bindings, Math.ceil( this.drops / 64 ) );
+				kit.compute( 'mist of water', FINDS, 'misting', { COILS } ).run( pass, bindings, Math.ceil( this.mist.count / 64 ) );
+
+			}
 
 		} );
 
