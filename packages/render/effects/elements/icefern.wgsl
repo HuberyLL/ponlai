@@ -8,8 +8,9 @@ struct Fern {
 	bends: f32,       // how far it leaves that way until its end, over its length: toward `off`
 	off: vec3f,       // the way it faces
 	seed: u32,
+	curls: f32,       // how fast it bends away from `off` to both sides of its stem: one over how round that is, a metre
 }
-const BARBS = 14u;
+const BARBS = 20u;
 const STEM = 4u;
 /** Three corners to a barb, six to a part of the stem. */
 const FROND = ( 2 * BARBS + 2 * STEM ) * 3;

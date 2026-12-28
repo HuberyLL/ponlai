@@ -26,11 +26,13 @@ fn stemAt( f: Fern, s: f32 ) -> vec3f { return f.at + ( f.ahead * s + f.off * ( 
 		let s = ( f32( k / 2 ) + 0.5 + 0.5 * ( lot.x - 0.5 ) ) / f32( BARBS );
 		// (a leaf's outline: broadest low down, and it runs out into a point)
 		let long = 0.62 * pow( 1 - s, 0.75 ) * smoothstep( - 0.12, 0.3, s ) * mix( 0.6, 1.1, lot.y );
-		let half = 0.33 / f32( BARBS );
+		// (each is a thread, with far more gap than ice between it and the next, and the more so toward the end: from afar they are a veil)
+		let half = mix( 0.18, 0.04, s ) / f32( BARBS );
 		let foot = stemAt( f, s + select( - half, half, c == 1 ) );
-		let goes = f.ahead * 0.5 + aside * ( side * 0.866 ) + f.off * ( 0.35 * ( lot.z - 0.35 ) );
-		at = foot + select( vec3f( 0 ), goes * ( long * f.long ), c == 2 );
-		tilt = side * mix( 0.2, 0.6, lot.z );
+		let goes = f.ahead * 0.5 + aside * ( side * 0.866 ) + f.off * ( select( 0.35, 0.03, f.curls != 0 ) * ( lot.z - 0.35 ) );
+		let aside_ = 0.866 * long * f.long * select( 0.0, 1.0, c == 2 );
+		at = foot + select( vec3f( 0 ), goes * ( long * f.long ), c == 2 ) - f.off * ( 0.5 * f.curls * aside_ * aside_ );
+		tilt = side * mix( 0.2, 0.6, lot.z ) + side * f.curls * 0.4 * long * f.long;
 
 	} else {
 
@@ -41,7 +43,7 @@ fn stemAt( f: Fern, s: f32 ) -> vec3f { return f.at + ( f.ahead * s + f.off * ( 
 		let end = part + corner / 2;
 		let left = ( corner & 1 ) == 1;
 		let s = f32( end ) / f32( STEM );
-		let half = max( 0.022 * f.long * ( 1 - s ), 0.4 * pixel );
+		let half = max( 0.011 * f.long * ( 1 - s ), 0.2 * pixel );
 		at = stemAt( f, s ) + aside * select( half, - half, left );
 
 	}
