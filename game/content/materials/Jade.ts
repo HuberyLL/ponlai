@@ -24,12 +24,6 @@ export const JADES = {
 	whiteJade: { ...jade, shine: 0.4, finish: { shine: 0.42, grain: 0.12 }, into: { colour: [ 1, 0.9, 0.72 ], far: 0.018, share: 0.8 } },
 	/** jade that has stood in the rain on a terrace: its polish is gone where it is not touched */
 	outdoorJade: { ...jade, finish: { shine: 0.45, grain: 0.3 }, into: { colour: [ 0.8, 1, 0.86 ], far: 0.02, share: 0.4 }, weathering: { grime: { colour: [ 0.1, 0.095, 0.075 ], open: 0.12, low: 0.65 }, lichen: { ...stone.weathering.lichen, share: 0.06 }, soaked: [ 0.7, 0.72, 0.7 ], slick: 0.25, moss: 0.45 } },
-	/** a crystal that has light of its own: its veils shine, and what is clear between them does not */
-	litCrystal: { ...crystal, clear: { share: 0.7, bends: 1.54, veil: 0.62, long: 0.02 }, glows: 0.9 },
-	/** the same as thick as an arm, as it grew in a cave: clear for a hand's breadth between one veil and the next */
-	veinCrystal: { ...crystal, clear: { share: 0.92, bends: 1.54, veil: 0.3, long: 0.13 }, glows: 0.4 },
-	/** what is written in light, in a groove of stone or metal: dim by day */
-	litScript: { ...jade, into: undefined, finish: { shine: 0.5, grain: 0 }, glows: 5 },
 	/** the skin of a gourd that was dried, scraped and then held in the hands for years */
 	gourd: { ...jade, into: { colour: [ 1, 0.7, 0.38 ], far: 0.002, share: 0.2 }, finish: { shine: 0.5, grain: 0.15 }, weathering: { grime: { colour: [ 0.07, 0.035, 0.018 ], open: 0.12, low: 0.6 }, lichen: NONE, soaked: [ 0.6, 0.55, 0.5 ], slick: 0.2, moss: 0 } },
 } as const satisfies Materials;

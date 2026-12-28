@@ -192,13 +192,27 @@ export function fillSewn( n: Sewn, seed: number, on?: Solid ): Lain {
 	}
 	const shares = ( name: string, x: number, y: number ): readonly [ number, number ] => {
 
-		// (the cut told the other way round: a few steps of Newton's from its middle)
+		// (the cut told the other way round: a few steps of Newton's from its middle, and where a pointed cut leads those astray from the nearest of a few places)
 		let s = 0.5, t = 0.5;
-		for ( let k = 0; k < 8; k ++ ) {
+		const astray = () => { const [ a, b ] = flatAt( name, s, t ); return Math.hypot( x - a, y - b ); }, steps = () => {
 
-			const e = 1e-4, [ a, b ] = flatAt( name, s, t ), [ c, d ] = flatAt( name, s + e, t ), [ f, g ] = flatAt( name, s, t + e ), xs = ( c - a ) / e, ys = ( d - b ) / e, xt = ( f - a ) / e, yt = ( g - b ) / e, D = xs * yt - xt * ys || 1e-12;
-			s = Math.max( 0, Math.min( 1, s + ( ( x - a ) * yt - ( y - b ) * xt ) / D ) );
-			t = Math.max( 0, Math.min( 1, t + ( ( y - b ) * xs - ( x - a ) * ys ) / D ) );
+			for ( let k = 0; k < 8; k ++ ) {
+
+				const e = 1e-4, [ a, b ] = flatAt( name, s, t ), [ c, d ] = flatAt( name, s + e, t ), [ f, g ] = flatAt( name, s, t + e ), xs = ( c - a ) / e, ys = ( d - b ) / e, xt = ( f - a ) / e, yt = ( g - b ) / e, D = xs * yt - xt * ys || 1e-12;
+				s = Math.max( 0, Math.min( 1, s + ( ( x - a ) * yt - ( y - b ) * xt ) / D ) );
+				t = Math.max( 0, Math.min( 1, t + ( ( y - b ) * xs - ( x - a ) * ys ) / D ) );
+
+			}
+
+		};
+		steps();
+		const off = astray();
+		if ( off > 1e-5 ) {
+
+			const was = [ s, t ], near = [ 0.02, 0.2, 0.4, 0.6, 0.8, 0.98 ].flatMap( ( p ) => [ 0.02, 0.2, 0.4, 0.6, 0.8, 0.98 ].map( ( q ) => { [ s, t ] = [ p, q ]; return [ astray(), p, q ]; } ) ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] )[ 0 ];
+			[ s, t ] = [ near[ 1 ], near[ 2 ] ];
+			steps();
+			if ( astray() >= off ) [ s, t ] = was;
 
 		}
 		return [ s, t ];

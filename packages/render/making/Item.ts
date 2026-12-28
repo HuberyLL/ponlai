@@ -83,8 +83,8 @@ export type Piece = Made & {
 	wall?: number;
 };
 
-/** A place it is held at: the line in the middle of the hand, the way the palm looks, and how much it has been held there, 0 to 1. `between`: it is too thick for a fist, and held between two hands that lie on it from both sides; `part`: the piece with which it moves, a lid's, a bail's */
-export interface Grip { from: Spot; to: Spot; palm: Vec; worn?: number; between?: boolean; part?: string }
+/** A place it is held at: the line in the middle of the hand, the way the palm looks, and how much it has been held there, 0 to 1. `between`: it is too thick for a fist, and held between two hands that lie on it from both sides; `pinched`: a sheet between finger and thumb, with no thickness to speak of; `part`: the piece with which it moves, a lid's, a bail's */
+export interface Grip { from: Spot; to: Spot; palm: Vec; worn?: number; between?: boolean; pinched?: boolean; part?: string }
 
 /** Pieces that turn about a line, or slide along one: from 0 to 1 by so many radians or metres. */
 export interface Move { about: Vec; way: Vec; by: number; slides?: boolean }

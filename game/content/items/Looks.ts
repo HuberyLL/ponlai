@@ -1,10 +1,10 @@
 // What the things people hold are made with, at the size of a hand: cords, tanned leather, ground stone, a blade from
 // the forge, a potter's glaze, a joiner's small work. Each is a material of the catalogue with the traces of one craft
 // on it, finer than on a building, since one looks at it from as near as one's own hand.
-import type { Cane, Carved, Colour, DrawnStroke as Stroke, HeldItem as Item, ItemBand as Band, LaidRope, MadeVec as Vec, Stitches, ThinSheet, Timber, Traced, Tuft } from '../../../packages/render/making.ts';
+import type { Cane, Carved, Colour, DrawnStroke as Stroke, HeldItem as Item, ItemBand as Band, LaidRope, MadeVec as Vec, Stitches, ThinSheet, Timber, Traced, ItemTuft as Tuft } from '../../../packages/render/making.ts';
 import { laid } from '../../../packages/render/making.ts';
 import { CAST, JOINER, LEAF_GOLD, TARNISH, THIN, TONES, bright, enamelled, plainSkin } from '../buildings/Making.ts';
-import { GOLD, LIT } from '../buildings/cultivation/Looks.ts';
+import { GOLD } from '../buildings/cultivation/Looks.ts';
 import { woodOf } from '../materials/index.ts';
 
 type Skin = Carved[ 'skin' ];
@@ -102,14 +102,13 @@ export const PORCELAIN: Omit<Carved, 'form'> = {
 	layers: [ { thick: 0.0002, ran: { low: [ 0.6, 0.68, 0.63 ], high: [ 0.8, 0.79, 0.74 ] }, off: { share: 0, flake: 0.004, length: 0.03 }, skin: plainSkin( [ [ 0.76, 0.775, 0.74 ], [ 0.73, 0.75, 0.715 ] ], { mottle: [ [ 0.02, 0.02 ] ], grime: { colour: [ 0.4, 0.34, 0.24 ], most: 0.15, from: 0.3 }, roughness: [ 0.09, 0.04 ] } ) } ],
 };
 
-/** What is drawn on something: cinnabar and ink from a brush, gold hammered into a groove, floss of silk and gold thread, and light in a cut line. */
+/** What is drawn on something: cinnabar and ink from a brush, gold hammered into a groove, floss of silk and gold thread. */
 export const DRAWN = {
 	cinnabar: { surface: 'distemper', colours: [ [ 0.47, 0.034, 0.014 ], [ 0.36, 0.024, 0.012 ] ], rough: 0.72, high: 0.00004, fine: 0.0006, ragged: 0.12, pools: 0.18 },
 	ink: { surface: 'distemper', colours: [ [ 0.014, 0.013, 0.014 ] ], rough: 0.6, high: 0.00003, fine: 0.0006, ragged: 0.1, pools: 0.3 },
 	gold: { surface: 'gilt', colours: [ GOLD ], rough: 0.3, high: 0.00005, fine: 0.0006 },
 	goldThread: { surface: 'gilt', colours: [ GOLD, [ 0.74, 0.44, 0.15 ] ], rough: 0.36, high: 0.00012, fine: 0.0024, stitched: { wide: 0.00042, most: 0.008, aslant: 0.35 } },
 } as const satisfies Record<string, Traced>;
-export const litLine = ( light: keyof typeof LIT ): Traced => ( { surface: 'litScript', colours: [ LIT[ light ] ], rough: 0.4, high: 0.00005, fine: 0.0008 } );
 export const floss = ( ...dyes: readonly Colour[] ): Traced => ( { surface: 'floss', colours: dyes, rough: 0.42, high: 0.00012, fine: 0.0024, stitched: { wide: 0.00042, most: 0.008, aslant: 0.35 } } );
 /** Bamboo split into strips and scraped, tan with age. */
 export const splitBamboo = ( wide: number, thick: number, more: Partial<Band> = {} ): Band => ( {

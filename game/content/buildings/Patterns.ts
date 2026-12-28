@@ -6,15 +6,15 @@
 // of written signs ( making/Bronze.ts, Motifs.ts, Script.ts ): on a cup they are as fine as a hair, on a gate a
 // line is as broad as a hand, and they are the same drawings. A face that has a border and several fields one over the
 // other is a layout ( `spread` ).
-import { type DrawnStroke as Stroke, type ScriptHand as Hand, type Point, arc, blades, curl, disc, doubled, flower, fret, grains, hooks, laid, lobedPetal, mask, scroll, signOf, thunder, wisps } from '../../../packages/render/making.ts';
+import { type DrawnStroke as Stroke, type ScriptHand as Hand, type Point, arc, blades, column, curl, disc, doubled, flower, fret, grains, hooks, laid, lobedPetal, mask, peony, petal, scroll, sealOf, signOf, thunder, vine, wisps } from '../../../packages/render/making.ts';
 
 export interface Motif {
-	as: 'wisps' | 'hooks' | 'beast' | 'blades' | 'thunder' | 'grains' | 'fret' | 'mask' | 'petals' | 'coil' | 'signs' | 'waves' | 'lines' | 'beads' | 'flowers';
+	as: 'wisps' | 'hooks' | 'beast' | 'blades' | 'thunder' | 'grains' | 'fret' | 'mask' | 'petals' | 'coil' | 'signs' | 'waves' | 'lines' | 'beads' | 'flowers' | 'vine' | 'hoods' | 'dragons' | 'net' | 'seals' | 'writing' | 'bosses';
 	/** how far it stands out of the ground, or goes into it, metres */
 	up: number;
 	/** half the width of its finest line, metres */
 	line: number;
-	/** how wide one of it is against how high the band is, where it repeats; how large one of the square spirals is, metres */
+	/** how wide one of it is against how high the band is, where it repeats; how large one of the square spirals is, how far apart bosses stand, metres */
 	every?: number;
 	/** cut in, and not left standing */
 	cut?: boolean;
@@ -37,6 +37,19 @@ function coiled( r: number, up: number, line: number ): Stroke[] {
 
 }
 
+/** A leaf like the head of a cloud that hangs from a line, a bud in it: a row of them goes round the shoulder of a jar. Its width is 1 and so is its height. */
+const HOOD: Stroke[] = [
+	...doubled( [ { line: [ [ 0.47, 0.5 ], [ 0.49, 0.06 ], [ 0.36, - 0.2 ], [ 0.18, - 0.12 ], [ 0.07, - 0.34 ], [ 0, - 0.5 ] ], wide: [ 0.6, 1, 0.9, 0.7, 0.7, 0.5 ], high: 1, swell: 'flat' }, { line: [ [ 0.36, 0.5 ], [ 0.38, 0.12 ], [ 0.3, - 0.05 ], [ 0.14, 0.01 ], [ 0.04, - 0.18 ], [ 0, - 0.28 ] ], wide: 0.4, high: 0.7, swell: 'flat' }, { line: scroll( 0.17, 0.2, 0.085, 0.02, 2.6, - 1.2 ), wide: 0.7, high: 1 } ] ),
+	{ line: petal( - 0.02, 0.4, 0.07, 0.8 ), filled: true, high: 1.2 },
+];
+/** Half of a crest: a dragon that is one long hook, its eye, its crest and its foot. It is 1 wide and stands from 0 up to 0.8. */
+const DRAGON: Stroke[] = [
+	{ line: [ [ 0.21, 0.02 ], [ 0.4, - 0.05 ], [ 0.68, 0.03 ], [ 0.86, 0.3 ], [ 0.79, 0.61 ], [ 0.54, 0.69 ], [ 0.46, 0.5 ], [ 0.6, 0.41 ] ], wide: [ 0.028, 0.072, 0.089, 0.089, 0.078, 0.067, 0.05, 0.017 ], high: 1, swell: 'flat' }, { line: [ [ 0.36, - 0.05 ], [ 0.68, 0.02 ], [ 0.84, 0.3 ], [ 0.78, 0.6 ] ], wide: 0.017, high: 0.57, cut: true },
+	{ line: [ [ 0.23, 0.16 ], [ 0.41, 0.19 ], [ 0.52, 0.23 ], [ 0.47, 0.32 ] ], wide: [ 0.017, 0.05, 0.039, 0.011 ], high: 1, swell: 'flat' }, disc( 0.38, - 0.03, 0.028, { high: 0.57, cut: true } ), { line: scroll( 0.2, 0.44, 0.12, 0.028, 3.4, - 1.3 ), wide: 0.028, high: 1 }, { line: [ [ 0.93, 0.08 ], [ 0.96, - 0.06 ], [ 0.79, - 0.12 ] ], wide: [ 0.017, 0.045, 0.011 ], high: 1 },
+];
+/** A drawing made for a box 1 by 1 set into one so wide and so high: its heights and the widths of its lines are given as shares of these. */
+const fitted = ( strokes: readonly Stroke[], [ w, h ]: Point, up: number, line: number ): Stroke[] => strokes.map( ( s ) => ( { ...s, line: s.line.map( ( [ x, y ] ): Point => [ x * w, y * h ] ), high: s.high * up, ...s.wide !== undefined && { wide: typeof s.wide === 'number' ? s.wide * line : s.wide.map( ( v ) => v * line ) } } ) );
+
 /** The face of a beast for something as high as a house, seen from far below: horns that roll, round eyes that stand out, a ridge between them, an upper jaw with its fangs and no lower one; where there is room beside it, hooks. Its lines are flat bands with a groove down their backs. */
 function beastFace( high: number, wide: number, up: number, line: number ): Stroke[] {
 
@@ -54,6 +67,14 @@ function beastFace( high: number, wide: number, up: number, line: number ): Stro
 	const spare = wide / 2 - 0.74 * H;
 	if ( spare > 0.2 * H ) side.push( ...laid( hooks( { wide: spare, high: 0.8 * H, up, line }, Math.max( 1, Math.round( spare / H ) ) ), { at: [ 0.74 * H + spare / 2, 0 ] } ) );
 	return [ ...doubled( side ), { line: at( [ 0, - 0.27 ], [ 0, 0.1 ], [ 0, 0.47 ] ), straight: true, wide: [ 0.042 * H, 0.024 * H, 0.045 * H ], high: 2.6 * up, swell: 'crest', lift: 0.5 } ];
+
+}
+
+/** A straight line cut off where it leaves a box so wide to either side. */
+function within( s: Stroke, x: number ): Stroke {
+
+	const [ [ a, p ], [ b, q ] ] = s.line, u = Math.max( 0, ( - x - a ) / ( b - a ) ), v = Math.min( 1, ( x - a ) / ( b - a ) );
+	return { ...s, line: u >= v ? [] : [ u, v ].map( ( t ): Point => [ a + ( b - a ) * t, p + ( q - p ) * t ] ) };
 
 }
 
@@ -81,6 +102,16 @@ export function patterned( motif: Motif, [ wide, high ]: Point ): Stroke[] {
 			case 'signs': { const n = count( 1.15 ); return row( n, ( k ) => signOf( first + k, { size: [ 0.76 * Math.min( high, wide / n ), 0.86 * high ], hand, lines: [ Math.max( 3, Math.min( 6, Math.round( 0.19 * high / line ) ) ), Math.max( 4, Math.min( 8, Math.round( 0.24 * high / line ) ) ) ], look: { high: up, swell: 'flat' } } ) ); }
 			case 'waves': { const n = count( 1.1 ), one = wide / n; return row( n, () => [ curl( [ - 0.5 * one, - 0.36 * high ], [ 0.12 * one, 0.12 * high ], 0.2 * high, - 1, 2.2 * line, { high: up } ), { line: [ [ - 0.5 * one, - 0.42 * high ], [ - 0.1 * one, - 0.34 * high ], [ 0.2 * one, - 0.42 * high ], [ 0.5 * one, - 0.42 * high ] ], wide: line, high: 0.8 * up } ] ); }
 			case 'lines': { const n = Math.max( 1, Math.round( every ?? 2 ) ); return Array.from( { length: n }, ( _, k ): Stroke => { const y = n === 1 ? 0 : ( k / ( n - 1 ) - 0.5 ) * ( high - 2 * line ); return { line: [ [ - wide / 2, y ], [ wide / 2, y ] ], straight: true, wide: line, high: up, swell: 'flat' }; } ); }
+			case 'vine': { const n = count( 3.1 ), one = wide / n; return row( n, () => [ ...vine( one, 0.5 * high, { high: up, wide: 1.4 * line } ), ...peony( 0.36 * high, 1.5 * up, 3 ) ] ); }
+			case 'hoods': { const n = count( 1.1 ), one = wide / n; return row( n, () => fitted( HOOD, [ one, 0.96 * high ], up, line ) ); }
+			// ( two that turn their backs to each other over what they guard )
+			case 'dragons': { const half = Math.min( wide / 2, high / 0.84 ); return laid( doubled( fitted( DRAGON, [ half, half ], up, half ) ), { at: [ 0, - 0.36 * half ] } ); }
+			// ( lines aslant from edge to edge, each with a thinner one beside it: what is left between them are lozenges )
+			case 'net': { const one = every ?? 0.62 * high, n = Math.ceil( ( wide + 2.6 * high ) / one ); return Array.from( { length: n }, ( _, k ) => - wide / 2 - 1.3 * high + k * one ).flatMap( ( x ) => [ 0, 0.15 * one ].flatMap( ( more, e ) => [ 1, - 1 ].map( ( s ): Stroke => ( { line: [ [ x + more, - s * high / 2 ], [ x + more + 1.3 * high, s * high / 2 ] ], straight: true, wide: e ? 0.5 * line : line, high: up } ) ) ) ).map( ( q ) => within( q, wide / 2 ) ).filter( ( q ) => q.line.length > 1 ); }
+			case 'seals': { const n = count( 0.95 ); return row( n, ( k ) => sealOf( first + k, { size: [ 0.8 * Math.min( high, wide / n ), 0.88 * high ], wide: line, look: { high: up, swell: 'flat' } } ) ); }
+			// ( columns of writing from a brush, read from the right )
+			case 'writing': { const one = every ?? 0.0115, n = Math.max( 1, Math.floor( wide / one ) ), rows = Math.max( 1, Math.floor( high / ( 0.98 * one ) ) ); return Array.from( { length: n }, ( _, k ) => laid( column( Array.from( { length: rows }, ( _, i ) => first + 31 * k + i ), { size: [ 0.78 * one, 0.8 * one ], weight: 0.05, look: { high: up, swell: 'flat' } }, 0.98 * one ), { at: [ ( n / 2 - k - 0.5 ) * wide / n, 0 ] } ) ).flat(); }
+			case 'bosses': { const q = every ?? high / 3, across = Math.max( 1, Math.round( wide / q ) ), rows = Math.max( 1, Math.round( high / q ) ), r = 0.37 * q; return Array.from( { length: across * rows }, ( _, k ) => [ ( ( k % across + 0.5 ) / across - 0.5 ) * wide, ( ( Math.floor( k / across ) + 0.5 ) / rows - 0.5 ) * high ] ).flatMap( ( [ x, y ] ) => [ disc( x, y, 1.35 * r, { high: 0.2 * up, over: 0.35 * r } ), disc( x, y, r, { high: 0.85 * up, over: 0.9 * r, lift: 0.3 } ), disc( x, y, 0.4 * r, { high: up, over: 0.4 * r, lift: 0.85 } ) ] ); }
 			case 'beads': return row( count( 1.15 ), () => [ disc( 0, 0, 0.42 * high, { high: up } ) ] );
 			case 'flowers': return row( count( 1.5 ), () => [ ...flower( 0.44 * high, [ 6, 5 ], up ), ...doubled( [ curl( [ 0.4 * high, - 0.1 * high ], [ 0.66 * high, 0.2 * high ], 0.1 * high, 1, 1.6 * line, { high: 0.7 * up } ), curl( [ 0.4 * high, 0.1 * high ], [ 0.66 * high, - 0.2 * high ], 0.1 * high, - 1, 1.6 * line, { high: 0.7 * up } ) ] ) ] );
 
