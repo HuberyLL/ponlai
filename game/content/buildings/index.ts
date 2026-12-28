@@ -43,6 +43,7 @@ import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import { CARVINGS, CARVING_SAMPLES } from './cultivation/Carvings.ts';
 import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
 import { GREEN_WORKS, GREEN_WORK_SAMPLES } from './green/Works.ts';
 import { FLOWING_WORKS, FLOWING_WORK_SAMPLES } from './flowing/Works.ts';
@@ -200,6 +201,7 @@ export const TABLES = apart( {
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	tribeWorks: { numbers: TRIBE_WORKS, samples: TRIBE_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
+	cultivationCarvings: { numbers: CARVINGS, samples: CARVING_SAMPLES },
 	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	greenWorks: { numbers: GREEN_WORKS, samples: GREEN_WORK_SAMPLES },
 	flowingWorks: { numbers: FLOWING_WORKS, samples: FLOWING_WORK_SAMPLES },
