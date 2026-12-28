@@ -28,6 +28,8 @@ export interface Moment {
 	still: View;
 	/** what every shader of the world knows ( picture/frame.wgsl ) */
 	frame: GpuBuffer;
+	/** and what keeps the rain off ( rain/rained.wgsl ) */
+	roofs: GpuTexture;
 	/** the light round the eye; null as long as there is none yet: then nothing is asked for but `find` and `stand` */
 	light: Light | null;
 	/** the way to the sun or the great moon */

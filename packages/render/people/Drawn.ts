@@ -24,12 +24,14 @@ import worn from './worn.wgsl?raw';
 // the VRM humanoid names them (Skeleton.ts). Whoever turns those poses the person; the first of them, `hips`, stays within a pace of where the group stands.
 // The group's own place in the world is where the person stands.
 //
-// How a picture keeps what a pixel tells of itself is its owner's to say (`Host`): the shaders hand that to `bodyTells` and `strandTells`.
+// How a picture keeps what a pixel tells of itself is its owner's to say (`Host`): the shaders hand that to `bodyTells` and `strandTells`, and ask it
+// by `wetAt` how wet the weather has left a place.
 
 /** What the picture that people are drawn into is like. */
 export interface Host {
-	/** code with `struct Told`, `bodyTells` and `strandTells` ( packages/world/guests/body.wgsl ) */
+	/** code with `struct Told`, `bodyTells`, `strandTells` and `wetAt` ( packages/world/guests/body.wgsl ), and what that binds */
 	tells: string;
+	binds(): Bindings;
 	/** how skin, eyes, hair and what is worn are called in it */
 	whats: readonly [ number, number, number, number ];
 	targets: object[];
@@ -391,7 +393,7 @@ export class DrawnPeople implements Drawing {
 	private get bindings(): Bindings {
 
 		// ( a map of the light has its own `mapClip`; to the eye it is nothing, and any numbers do )
-		return { ...this.textures, ...this.samplers, sees: this.buffers.sees, mapClip: this.buffers.sees, persons: this.buffers.persons, peopleBones: this.buffers.bones, ...( this.points ? { strandPoints: this.points, strandRows: this.pieces! } : {} ) };
+		return { ...this.host.binds(), ...this.textures, ...this.samplers, sees: this.buffers.sees, mapClip: this.buffers.sees, persons: this.buffers.persons, peopleBones: this.buffers.bones, ...( this.points ? { strandPoints: this.points, strandRows: this.pieces! } : {} ) };
 
 	}
 

@@ -276,7 +276,7 @@ export class OpenWorld {
 		things.blow( BLOWS, 0, look.time, look.eye, view.focal );
 		kit.device.queue.writeBuffer( uniform, RAINS, Float32Array.from( this.rain.go( rains, this.around?.middle( still ) ?? look.eye, things.whole && this.tiles.whole ) ) );
 		// ( the light that the guests give is told before it is asked for )
-		const { around } = this, moment: Moment = { time: look.time, step: gone, turn: n, view, still, frame: uniform, light: around?.by ?? null, toward: sun, sea, moonlit: sky.moonlit };
+		const { around } = this, moment: Moment = { time: look.time, step: gone, turn: n, view, still, frame: uniform, roofs: lies.roofs, light: around?.by ?? null, toward: sun, sea, moonlit: sky.moonlit };
 		for ( const guest of this.guests ) guest.find?.( moment );
 		const guests = this.guests.filter( ( guest ) => ! guest.idle ), lamps = this.guests.flatMap( ( guest ) => guest.lamps?.( moment ) ?? [] );
 		if ( around ) around.lamps = lamps.length ? lamps : NO_LAMPS;

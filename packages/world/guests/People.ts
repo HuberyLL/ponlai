@@ -1,10 +1,11 @@
 // People in the world: a set of persons ( render/people/Drawn.ts ) as its guest. Whoever puts them there asks for each once ( `person` ), sets that group where
 // they stand and poses its bones, before each picture; what hangs from them falls by the pictures' own clock.
 import * as THREE from 'three/webgpu';
-import type { ComputePass, GpuBuffer, Kit, RenderPass } from '../../render/detail/index.ts';
+import type { ComputePass, GpuBuffer, GpuTexture, Kit, RenderPass } from '../../render/detail/index.ts';
 import { DrawnPeople, type Changes, type Drawing, type PersonFile, type SharedFile, type Unfinished } from '../../render/index.ts';
 import type { Vec } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
+import rained from '../rain/rained.wgsl?raw';
 import type { OpenWorld } from '../World.ts';
 import body from './body.wgsl?raw';
 import comb from './comb.wgsl?raw';
@@ -27,13 +28,14 @@ export class People implements Guest, Drawing {
 
 	private readonly drawn: DrawnPeople;
 	private readonly of: readonly number[];
+	private weather: { frame: GpuBuffer; roofs: GpuTexture } | Record<string, never> = {};
 
 	/** `files`: everybody there is; `making`: they are being made ( DrawnPeople ) */
 	constructor( kit: Kit, world: OpenWorld, shared: SharedFile, files: readonly PersonFile[], making?: Unfinished ) {
 
 		const known = ( part: keyof typeof KINDS ): number => world.around?.known( SOLID | KINDS[ part ], 1, SHINES[ part ] ) ?? 0;
 		this.of = [ known( 'skin' ), known( 'eyes' ), known( 'hair' ), known( 'worn' ) ];
-		this.drawn = new DrawnPeople( kit, { tells: [ frame, GUEST, body ].join( '\n' ), whats: this.of as [ number, number, number, number ], targets: GUESTS.targets, depth: GUESTS.depth, castDepth: CAST_DEPTH }, shared, files, making );
+		this.drawn = new DrawnPeople( kit, { tells: [ frame, rained, GUEST, body ].join( '\n' ), binds: () => this.weather, whats: this.of as [ number, number, number, number ], targets: GUESTS.targets, depth: GUESTS.depth, castDepth: CAST_DEPTH }, shared, files, making );
 
 	}
 
@@ -43,8 +45,9 @@ export class People implements Guest, Drawing {
 	/** Brings one of them who is being made up to what their file now holds. */
 	change( index: number, what: Changes, gaze?: Vec, bends?: Float32Array ): void { this.drawn.change( index, what, gaze, bends ); }
 
-	find( { step, view, toward, turn }: Moment ): void {
+	find( { step, view, toward, turn, frame, roofs }: Moment ): void {
 
+		this.weather = { frame, roofs };
 		this.drawn.pass( step );
 		this.drawn.find( { eye: view.eye, clip: view.clip, near: view.near, focal: view.focal, toward, turn } );
 
