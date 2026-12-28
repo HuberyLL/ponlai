@@ -15,9 +15,10 @@
 	for ( var i = 0u; i < u32( now.y ); i ++ ) {
 
 		let b = blowings[ i ];
-		if ( id.x < b.first || id.x >= b.first + b.many + b.flung ) { continue; }
+		if ( id.x < b.first || id.x >= b.first + b.many + b.flung + u32( b.bones ) ) { continue; }
 		let k = id.x - b.first;
-		let goes = k >= b.many;
+		let bone = k >= b.many + b.flung;
+		let goes = k >= b.many && ! bone;
 		let e = powers[ b.form ];
 		let f = formOf( b.form );
 		let since = now.x - f.begins;
@@ -26,7 +27,7 @@
 		// (what is let go is gone soon)
 		let lasts = goes && chances( vec3u( k, 81, e.seed ), 1 ).x > 0.88;       // (but for a few)
 		var life = select( select( e.lives, 0.5, goes ), 1.3, lasts ) * mix( 0.7, 1.3, first.x );
-		let main = f32( k ) < b.mains;       // (always there, as long as the event is)
+		let main = bone || f32( k ) < b.mains;       // (always there, as long as the event is)
 		if ( main ) { life = 1e6; }
 		var turn = 0.0;
 		var born = 0.0;
@@ -74,9 +75,9 @@
 		film.least = b.least;
 		film.low = b.low;
 		film.lies = b.lies;
-		film.even = select( select( 0.0, 0.35, main ), 1.0, air );
-		film.stout = select( 1.0, 2.2, main );
-		film.main_ = select( 0.0, 1.0, main );
+		film.even = select( select( 0.0, 0.35, main && ! bone ), 1.0, air );
+		film.stout = select( select( 1.0, 2.2, main ), 1.3, bone );
+		film.main_ = select( select( 0.0, 1.0, main ), 2.0, bone );
 		film.strand = select( 0.0, 2 * f32( k ) / max( b.mains - 1, 1 ) - 1, b.mains > 1 );
 		film.tall = b.tall;
 		// (what has rolled up beside an open shape is left behind where it was, as that goes on)
@@ -94,7 +95,21 @@
 		film.phase = 2 * PI * which;
 		film.high = 0.07 * b.tall * ( kept.z - 0.5 );
 		film.line_ = min( u32( which * f32( f.lines ) ), f.lines - 1 );
-		var whole = longOf( f, film.line_, film.copy, film.stands );
+		if ( bone ) {
+
+			// (the last four lines of each side: Shape's wings are told so)
+			let n = k - b.many - b.flung;
+			film.line_ = ( n % 2 + 1 ) * ( f.lines / 2 ) - 1 - ( n / 2 ) % 4;
+
+		}
+		let grown = goneOf( f, film.line_, film.copy, film.stands, b.path );
+		var whole = grown.x;
+		if ( film.orbits == 0 ) {
+
+			film.grows = grown.y;
+			film.starts = grown.z;
+
+		}
 		if ( film.orbits > 0 && f.round == 0 ) { whole = 1.02 * b.tall / b.climbs; }
 		if ( film.orbits > 0 && f.round > 0 ) {
 
@@ -149,17 +164,29 @@
 
 		}
 		film.whole = whole;
+		// (on a path that has only begun it is as it will be on the whole, only smaller: all of it lies on what is gone)
+		let gone = 1 - film.starts;
+		film.begins = 1 - ( 1 - film.begins ) * gone;
+		film.half *= gone;
 		if ( goes ) { film.half = min( film.half, 0.12 * whole ); }
 		// (an open line is passed by as many at its foot as at its end)
 		let closed = f.round > 0;
 		// (nor does it leave a short one: it stays, and what one sees run along it goes on as fast)
 		let goes_on = select( min( run, 0.6 * whole / life ), run, closed );
-		film.ahead = goes_on * ( age - select( 0.5 * life, 0, closed ) );
+		film.ahead = goes_on * ( age - select( 0.5 * life, 0, closed ) ) * gone;
 		film.beats = ( run - goes_on ) * age;
 		if ( main ) {
 
 			film.ahead = 0;
 			film.beats = run * age;
+
+		}
+		if ( main && ! bone ) {
+
+			// (and then the main strands are thin, apart, and of lines that are less alike: they would lie on each other as one white band)
+			let young = youngOf( film );
+			film.even *= 1 - 0.7 * young;
+			film.stout *= 1 - 0.4 * young;
 
 		}
 		film.broad = e.broad * select( select( mix( 0.45, 1, d.y ), mix( 0.12, 0.32, d.y ), thread ), mix( 0.25, 0.45, d.y ), rolls ) * select( 1.0, 1.7, air );
@@ -212,7 +239,8 @@
 		if ( main ) {
 
 			film.lift = 0;
-			film.much = 2 * b.thick * muchAt( f, since ).x;
+			film.much = select( 2 - 0.5 * youngOf( film ), 0.8 * mix( 0.4, 1, lot ), bone ) * b.thick * muchAt( f, since ).x;
+			film.broad *= select( 1 - 0.4 * youngOf( film ), 0.6, bone );
 
 		}
 		if ( film.orbits > 0 && closed && b.lies == 0 ) {
@@ -262,29 +290,17 @@
 
 		// (an open shape is thin where it begins, and its lines do not all end at one place)
 		let went = wentOf( film, along ) + select( 0.3, 0.12, film.edge > 0 ) * more.z * more.z;
-		much *= smoothstep( - 0.05, select( 0.4, 0.2, film.edge > 0 ), went - 0.3 * more.x * more.x ) * smoothstep( 1.04, 0.85, went - film.past );
-		// (and what of a path is not gone yet lies all at its first place: a line comes in from there bit by bit)
+		// (but for what bears a wing: that comes out of the body)
+		much *= select( smoothstep( - 0.05, select( 0.4, 0.2, film.edge > 0 ), went - 0.3 * more.x * more.x ), pow( swellOf( film, along ), 0.7 ), film.main_ == 2 ) * smoothstep( 1.04, 0.85, went - film.past );
+		// (where a path is gone more slowly than where it began its lines are fainter)
 		if ( film.orbits == 0 ) {
 
-			// (a main strand comes out of there where it is thickest: it needs longer, its outer lines the longest, and so it runs out into
-			// a point. That is farther than a bend is wide, so it is measured in steps round it)
-			let main = film.main_ > 0;
-			let before = select( mix( 0.4, 2.4, more.y ), mix( 1.5, 4, more.y ) * ( 1 + 1.5 * abs( across ) ), main ) * f.size;
-			let steps = select( 1u, 3u, main );
+			let before = mix( 0.4, 2.4, more.y ) * f.size * ( 1 - film.starts );
 			let run = film.ahead + along;
-			var here = spotOf( f, film.line_, film.begins, run, film.copy, film.stands ).at;
-			var gone = 0.0;
-			for ( var i = 1u; i <= steps; i ++ ) {
-
-				let there = spotOf( f, film.line_, film.begins, run - before * f32( i ) / f32( steps ), film.copy, film.stands ).at;
-				gone += distance( here, there );
-				here = there;
-
-			}
-			much *= smoothstep( 0.05, 0.75, gone / before );
+			much *= smoothstep( 0.05, 0.75, distance( placeOn( film, f, film.line_, run ).at, placeOn( film, f, film.line_, run - before ).at ) / before );
 
 		}
-		if ( film.main_ > 0 ) {
+		if ( film.main_ == 1 ) {
 
 			// Of a main strand one stretch at a time is bright, and that runs on ahead: its head is short and its tail long.
 			let length_ = 1.6;

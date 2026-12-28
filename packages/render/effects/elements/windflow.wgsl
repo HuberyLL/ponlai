@@ -36,6 +36,8 @@ struct Blowing {
 	low: f32,         // where the shape begins along the way the event goes, metres, and how long it is that way
 	tall: f32,
 	least: f32,       // how narrow its lines may turn, metres
+	bones: f32,       // how many films beside those go along the lines that bear a wing
+	path: f32,        // how many seconds of a path the shape is; 0: it is none
 }
 /** One film as it is just now. */
 struct Film {
@@ -77,10 +79,12 @@ struct Film {
 	frays: f32,       // how much broader it is where an open shape begins: there it goes apart
 	glows: f32,       // how brightly it shines by itself
 	stout: f32,       // how broad its lines are, over how broad they are in the others
-	main_: f32,       // 1: it is one of the few that go all along the shape, and which of them, from - 1 on one side to 1 on the other
+	main_: f32,       // 1: it is one of the few that go all along the shape, and which of them, from - 1 on one side to 1 on the other; 2: it goes along what bears a wing
 	strand: f32,
 	least: f32,       // how narrow its lines may turn, metres
 	parts: f32,       // how far along its way round it leaves that, metres; 0: never
+	grows: f32,       // 1: the line that it goes along is a path that is not all gone yet, and what part of that was before the event
+	starts: f32,
 }
 
 /** Lines of a film from edge to edge, places along each, and places where it is asked how much light falls on it. */
@@ -145,10 +149,29 @@ const LOOSENS = 0.6;
 const PARTED = 0.5;
 fn partedAt( film: Film, run: f32 ) -> f32 { return select( 0.0, max( run - film.parts, 0 ), film.parts > 0 ); }
 
+/** How long a line is, metres; 1 if it is a path that the event has only begun to go; and what part of it lies before that. There is no wind there; and as a line is measured by its first piece (shape.wgsl `longOf`), which may be far off then, it is held to be as long as it will be when it is all gone. `path`: how many seconds of the way it is, 0: it is no path. */
+fn goneOf( f: Form, line_: u32, copy: u32, second: f32, path: f32 ) -> vec3f {
+
+	let part = select( 1.0, ( second - f.begins ) / max( path, 1e-6 ), path > 0 );
+	if ( part >= 1 ) { return vec3f( longOf( f, line_, copy, second ), 0, 0 ); }
+	return vec3f( longOf( f, line_, copy, f.begins + path ), 1, clamp( 1 - part, 0, 0.99 ) );
+
+}
+
+/** The place on a line so many metres from where a film began on it. */
+fn placeOn( film: Film, f: Form, line_: u32, run: f32 ) -> Spot {
+
+	if ( film.grows == 0 ) { return spotOf( f, line_, film.begins, run, film.copy, film.stands ); }
+	let k = film.begins + run / film.whole;
+	let on = clamp( k, 0, 1 );
+	return spotOf( f, line_, on, ( k - on ) * film.whole, film.copy, film.stands );
+
+}
+
 /** A place on the way of a film, so many metres from where that began: along a line of its shape; or round what it goes round. */
 fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 
-	if ( film.main_ > 0 ) {
+	if ( film.main_ == 1 ) {
 
 		// Down the middle of what the lines go round, side by side: they draw apart a little where it bends, and close again.
 		let across = ( film.line_ + f.lines / 2 ) % f.lines;
@@ -157,8 +180,8 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 		for ( var i = 0; i < 3; i ++ ) {
 
 			let by = run + f32( i - 1 ) * 0.3 * f.size;
-			let a = spotOf( f, film.line_, film.begins, by, film.copy, film.stands );
-			let b = spotOf( f, across, film.begins, by, film.copy, film.stands );
+			let a = placeOn( film, f, film.line_, by );
+			let b = placeOn( film, f, across, by );
 			at += select( 0.25, 0.5, i == 1 ) * 0.5 * ( a.at + b.at );
 			ways[ i ] = normalize( a.along + b.along + vec3f( 0, 1e-5, 0 ) );
 
@@ -169,17 +192,17 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 		let out = normalize( side + 0.8 * cross( side, way ) );
 		// (and each strays a little as it goes)
 		let strays = 0.1 * f.size * lumpsAt( vec3f( ( run - film.beats ) * 0.22, film.strand * 0.61, film.stands * 0.1 ) ).xy;
-		return Spot( at + out * ( film.strand * f.size * ( 0.06 + 0.12 * bends ) + strays.x ) + cross( way, out ) * strays.y, out, way, vec3f( 0 ) );
+		return Spot( at + out * ( film.strand * f.size * ( 0.06 + 0.12 * bends + 0.12 * youngOf( film ) ) + strays.x ) + cross( way, out ) * strays.y, out, way, vec3f( 0 ) );
 
 	}
 
 	if ( film.orbits == 0 ) {
 
-		var s = spotOf( f, film.line_, film.begins, run, film.copy, film.stands );
+		var s = placeOn( film, f, film.line_, run );
 		if ( f.round > 0 ) { return s; }
 		// (what is fast cuts corners)
-		let a = spotOf( f, film.line_, film.begins, run - 0.3 * f.size, film.copy, film.stands );
-		let b = spotOf( f, film.line_, film.begins, run + 0.3 * f.size, film.copy, film.stands );
+		let a = placeOn( film, f, film.line_, run - 0.3 * f.size );
+		let b = placeOn( film, f, film.line_, run + 0.3 * f.size );
 		s.at = 0.25 * ( a.at + 2 * s.at + b.at );
 		s.off = normalize( a.off + 2 * s.off + b.off );
 		s.along = normalize( a.along + 2 * s.along + b.along );
@@ -261,11 +284,20 @@ fn gathered( b: Blowing, lot: vec2f ) -> f32 {
 
 }
 
-/** How far along an open shape a place of it is, 0 where that begins to 1. */
-fn wentOf( film: Film, along: f32 ) -> f32 { return film.begins + ( film.ahead + along ) / film.whole; }
+/** How far along an open shape a place of it is, 0 where that begins to 1: along what of it is gone, if it is a path. */
+fn wentOf( film: Film, along: f32 ) -> f32 { return ( film.begins + ( film.ahead + along ) / film.whole - film.starts ) / ( 1 - film.starts ); }
 
-/** How much of a main strand there is at a place of it: the most in its middle, and it runs out into a hair at both ends. */
-fn swellOf( film: Film, along: f32 ) -> f32 { return select( 1.0, max( sin( PI * clamp( wentOf( film, along ), 0.0, 1.0 ) ), 0.0 ), film.main_ > 0 ); }
+/** 1 while a path has only begun, 0 when it is all gone. */
+fn youngOf( film: Film ) -> f32 { return smoothstep( 0.0, 0.3, film.starts ); }
+
+/** How much of a main strand there is at a place of it: the most in its middle, and it runs out into a hair at both ends; of one that bears a wing the most at the shoulder. */
+fn swellOf( film: Film, along: f32 ) -> f32 {
+
+	if ( film.main_ == 0 ) { return 1; }
+	let went = clamp( wentOf( film, along ), 0.0, 1.0 );
+	return select( max( sin( PI * went ), 0.0 ), 1 - went * went, film.main_ == 2 );
+
+}
 
 /** How narrow a line of a film turns at a place of it, metres: the circle through three places of it. They are not so close that a ripple of no height counts, nor, along a line of a shape, one of the corners between the pieces that it is made of. */
 fn turnsAt( film: Film, e: Power, along: f32, across: f32 ) -> f32 {

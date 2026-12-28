@@ -52,7 +52,17 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		let free = select( 0, now_ - max( f.until, born ), f.until > 0 && now_ > f.until );
 		let t = age - f32( j ) * before - free;
 		film.stands = f.begins + born + clung( t, select( e.clings, min( e.clings, 0.3 ), heavy > 0.2 && f.round == 0 ) );
-		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 ) ) );
+		var gone = 1.0;
+		if ( film.orbits == 0 && f.round == 0 ) {
+
+			let grown = goneOf( f, film.line_, film.copy, film.stands, b.path );
+			film.whole = grown.x;
+			film.grows = grown.y;
+			gone = 1 - grown.z;
+			film.begins = 1 - ( 1 - a.z ) * gone;
+
+		}
+		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 ) ) * gone );
 		let side = cross( s.along, s.off );
 		let round = 2 * PI * d.x + turns * t;
 		let out = normalize( s.off + 0.7 * ( d.y - 0.5 ) * side );
