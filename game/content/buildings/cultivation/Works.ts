@@ -3,11 +3,10 @@
 import type { Cells } from '../Cells.ts';
 import { leavesOf, pillarOf, slabOf } from '../Faces.ts';
 import { type Ring, type RoundWork, drumOf, platformOf, rimmedHoop } from '../RoundWork.ts';
-import { COATED } from '../china/Paints.ts';
 import { STONES } from '../china/Stones.ts';
 import type { Extras } from './Building.ts';
 import { DARK, GREAT_BRONZE, GREY, type Look, PALE, WARM_BRONZE } from './Looks.ts';
-import { SLIPS, SOUL_LAMP, TABLET, beastly, grounded, motif, row, shafted } from './Stuffs.ts';
+import { BOOKS, ROLLS, ROSEWOOD, SLIPS, beastly, grounded, motif, row, shafted } from './Stuffs.ts';
 
 const at = ( look: Look, fine: number ): Look => ( { ...look, fine } ), BRONZE = at( GREAT_BRONZE, 0.007 ), WARM = at( WARM_BRONZE, 0.006 );
 // ---- a floor in rings: bands of ornament, two steps
@@ -53,15 +52,16 @@ export const WORKS: Extras[ 'things' ] = {
 	greatTrunk: drumOf( { look: at( GREY, 0.02 ), course: 0.86, stone: 1.7, thick: 1, line: [ [ 0, 9 ], [ 1.3, 9 ], [ 1.3, 8.4 ], [ 2.6, 8.4 ], [ 2.6, 4.6 ], [ 16.6, 4.6 ], [ 16.6, 7.6 ], [ 18.2, 7.6 ], [ 18.2, 9.2 ], [ 19.8, 9.2 ], [ 19.8, 10.6 ], [ 20.6, 10.9 ] ], bands: [ { at: 1.3, high: 1.3, times: 24, look: at( GREY, 0.014 ), of: [ motif( 'fret', 0.05, 0.05 ) ] }, { at: 16.6, high: 1.6, times: 20, look: at( GREY, 0.014 ), of: [ motif( 'hooks', 0.044, 0.05 ) ] }, { at: 18.2, high: 1.6, times: 40, look: at( GREY, 0.014 ), of: [ motif( 'petals', 0.03, 0.08 ) ] } ] } ),
 	trunk: drumOf( { look: at( GREY, 0.018 ), course: 0.7, stone: 1.3, thick: 0.8, line: [ [ 0, 5 ], [ 1, 5 ], [ 1, 4.5 ], [ 2, 4.5 ], [ 2, 2.4 ], [ 15, 2.4 ], [ 15, 3.9 ], [ 16.2, 3.9 ], [ 16.2, 5 ], [ 17.4, 5 ] ], bands: [ { at: 1, high: 1, times: 16, look: at( GREY, 0.012 ), of: [ motif( 'fret', 0.04, 0.04 ) ] }, { at: 15, high: 1.2, times: 14, look: at( GREY, 0.012 ), of: [ motif( 'hooks', 0.034, 0.04 ) ] }, { at: 16.2, high: 1.2, times: 28, look: at( GREY, 0.012 ), of: [ motif( 'petals', 0.024, 0.06 ) ] } ] } ),
 	/** the outer wall of a round house, with its door */
-	roundWall: drumOf( { look: at( PALE, 0.02 ), course: 0.52, stone: 1, thick: 0.9, line: [ [ 0, 9.9 ], [ 1.2, 9.9 ], [ 1.2, 9.4 ], [ 11, 9.1 ], [ 11, 9.5 ], [ 12, 9.5 ] ], bands: [ { at: 11, high: 1, times: 36, look: at( GREY, 0.012 ), of: [ motif( 'wisps', 0.026, 0.035 ) ] } ], way: { wide: 3.4, high: 6 } } ),
+	roundWall: drumOf( { look: at( PALE, 0.02 ), course: 0.52, stone: 1, thick: 0.9, line: [ [ 0, 9.9 ], [ 1.2, 9.9 ], [ 1.2, 9.4 ], [ 11, 9.1 ], [ 11, 9.5 ], [ 12, 9.5 ], [ 12, 9.2 ], [ 12.4, 9.2 ] ], bands: [ { at: 11, high: 1, times: 36, look: at( GREY, 0.012 ), of: [ motif( 'wisps', 0.026, 0.035 ) ] } ], way: { wide: 3.4, high: 6 } } ),
 	chainPost: slabOf( at( DARK, 0.012 ), [ 0.6, 2, 0.6 ], {} ),
 };
-// ---- a wall of cells: an arch with a point, a lamp in each
-const ogee = ( w: number, h: number ): Array<[ number, number ]> => { const out: Array<[ number, number ]> = [ [ - w, - h ], [ - w, - h ] ], up = h * 0.12; for ( let k = 0; k <= 6; k ++ ) { const t = k / 6; out.push( [ - w * Math.cos( t * 1.05 ) ** 1.4 * ( 1 - 0.0 * t ), up + ( h - up ) * 0.72 * Math.sin( t * 1.05 ) ] ); } out.push( [ - 0.16 * w, 0.83 * h ], [ 0, h ] ); return [ ...out, [ 0, h ], ...out.slice( 2, - 1 ).reverse().map( ( [ x, y ] ): [ number, number ] => [ - x, y ] ), [ w, - h ], [ w, - h ] ]; };
-const cellsOf = ( holds: Cells[ 'holds' ] ): Cells => ( {
-	cell: [ 0.34, 0.42, 0.26 ], thick: 0.022, board: { ...COATED, fine: 0.004 }, back: { ...STONES.step, size: [ 0.9, 0.42, 0.05 ], surface: 'lacquer', skin: COATED.skin, layers: COATED.layers, fine: 0.006 },
-	front: { ...COATED, fine: 0.0024, form: { kind: 'sawn', straight: false, thick: 0.024, line: [ [ - 0.17, - 0.21 ], [ 0.17, - 0.21 ], [ 0.17, 0.21 ], [ - 0.17, 0.21 ] ].flatMap( ( p ) => [ p, p ] ) as Array<[ number, number ]>, holes: [ ogee( 0.135, 0.168 ) ] } },
-	holds,
-	foot: { ...STONES.step, size: [ 1.1, 0.3, 0.42 ], fine: 0.005 }, head: { ...STONES.step, size: [ 1.4, 0.16, 0.34 ], surface: 'lacquer', skin: COATED.skin, layers: COATED.layers, fine: 0.005 },
-} );
-export const CELLS: NonNullable<Extras[ 'cells' ]> = { lamps: cellsOf( [ { name: 'lamp', of: SOUL_LAMP, share: 0.9, high: 0.56 } ] ), slips: cellsOf( [ { name: 'slips', of: SLIPS, share: 0.85, high: 0.66 } ] ), tablets: cellsOf( [ { name: 'tablet', of: TABLET, share: 0.92, high: 0.76 } ] ) };
+// ---- a wall of shelves for books: slender frames of dark wood, a small bracket in each upper corner
+const [ W, H ] = [ 0.31, 0.205 ], corners = ( w: number, h: number ): Array<[ number, number ]> => [ [ - w, - h ], [ w, - h ], [ w, h ], [ - w, h ] ].flatMap( ( p ) => [ p, p ] ) as Array<[ number, number ]>;
+const opening = ( w: number, h: number ): Array<[ number, number ]> => { const half: Array<[ number, number ]> = [ [ w, - h ], [ w, - h ], [ w, h - 0.06 ], [ w, h - 0.06 ], [ w - 0.014, h - 0.034 ], [ w - 0.04, h - 0.026 ], [ w - 0.056, h - 0.008 ], [ w - 0.09, h ], [ w - 0.09, h ] ]; return [ ...half, ...half.map( ( [ x, y ] ): [ number, number ] => [ - x, y ] ).reverse() ]; };
+const SHELVES: Cells = {
+	cell: [ 2 * W, 2 * H, 0.34 ], thick: 0.022, board: { ...ROSEWOOD, fine: 0.005 }, back: { ...STONES.step, size: [ 1, 0.5, 0.03 ], surface: 'lacquer', skin: ROSEWOOD.skin, layers: ROSEWOOD.layers, fine: 0.006 },
+	front: { ...ROSEWOOD, fine: 0.003, form: { kind: 'sawn', straight: false, thick: 0.026, line: corners( W, H ), holes: [ opening( W - 0.017, H - 0.015 ) ] } },
+	holds: [ ...BOOKS.map( ( of, k ) => ( { name: `books ${ k }`, of, share: 0.17, high: [ 0.54, 0.53, 0.66 ][ k ] } ) ), ...ROLLS.map( ( of, k ) => ( { name: `rolls ${ k }`, of, share: 0.14, high: [ 0.54, 0.46 ][ k ] } ) ), { name: 'slips', of: SLIPS, share: 0.12, high: 0.6 } ],
+	foot: { ...STONES.step, size: [ 1.4, 0.2, 0.4 ], surface: 'lacquer', skin: ROSEWOOD.skin, layers: ROSEWOOD.layers, fine: 0.006 }, head: { ...STONES.step, size: [ 1.4, 0.16, 0.42 ], surface: 'lacquer', skin: ROSEWOOD.skin, layers: ROSEWOOD.layers, fine: 0.005 },
+};
+export const CELLS: NonNullable<Extras[ 'cells' ]> = { shelves: SHELVES };

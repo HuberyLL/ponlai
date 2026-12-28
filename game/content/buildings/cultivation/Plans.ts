@@ -1,5 +1,5 @@
 // Buildings put together out of the general makings on old China's houses: a gate between carved pillars, a tower that
-// hoops turn about, courts high on trunks of masonry with bridges of chain between them, a hall whose walls are cells, a
+// hoops turn about, courts high on trunks of masonry with bridges of chain between them, a house whose walls are books, a
 // gatehouse shut with bronze. Each has one or two of the things only such people build and is a house of old China for
 // the rest. These are examples and no catalogue: any other mixture is as short to write down.
 import { type Skeleton, bones, frameOf, moved, rectangle, skeletonsTogether as together } from '../../../../packages/render/building.ts';
@@ -44,11 +44,11 @@ export function highCourts(): Skeleton {
 
 }
 
-/** A round house whose walls are nothing but cells inside: below a lamp for each who belongs to it, over them its books, on top the names of its dead; walks round it at every storey, in the middle an altar under hoops. From outside a drum of white stone with a door of bronze and a round hall for its roof. */
-export function cellHouse( { radius = 7.8, storey = 3.7, sides = 24, cells = [ 'lamps', 'slips', 'tablets' ] }: { radius?: number; storey?: number; sides?: number; cells?: readonly string[] } = {} ): Skeleton {
+/** A house for books: round, its walls nothing but shelves inside, walks round it at every storey, in the middle an altar under hoops. From outside a drum of white stone with a door of bronze and a round hall for its roof. */
+export function bookHouse( { radius = 7.8, storey = 3.7, storeys = 3, sides = 24, of = 'shelves' }: { radius?: number; storey?: number; storeys?: number; sides?: number; of?: string } = {} ): Skeleton {
 
-	const ring = ( r: number ) => Array.from( { length: sides }, ( _, k ) => { const a = ( k + 0.5 ) / sides * 2 * PI; return [ r * Math.sin( a ), r * Math.cos( a ) ] as const; } ), wall = ring( radius ), edge = ring( radius - 1.3 ), high = heightOf( 'roundWall' );
-	return together( things( put( 'altar', [ 0, 0, 0 ], 0.94 ), leaning( 'hoopGreat', 4.1, 0.3, 0.4 ), leaning( 'hoopMiddle', 4.1, 1.35, - 0.5 ), leaning( 'hoopSmall', 4.1, 1.5, 0.9 ), put( 'roundWall', [ 0, 0, 0 ], high ), put( 'leaves', [ 0, 0, 9.7 ], 6 ), put( 'pillar', [ - 2.24, 0, 9.9 ], 7.2 ), put( 'pillar', [ 2.24, 0, 9.9 ], 7.2 ), put( 'lintel', [ 0, 6.02, 9.9 ], 0.9 ) ), ...cells.map( ( of, j ) => {
+	const ring = ( r: number ) => Array.from( { length: sides }, ( _, k ) => { const a = ( k + 0.5 ) / sides * 2 * PI; return [ r * Math.sin( a ), r * Math.cos( a ) ] as const; } ), wall = ring( radius ), edge = ring( radius - 1.3 ), high = 12;
+	return together( things( put( 'altar', [ 0, 0, 0 ], 0.94 ), leaning( 'hoopGreat', 4.1, 0.3, 0.4 ), leaning( 'hoopMiddle', 4.1, 1.35, - 0.5 ), leaning( 'hoopSmall', 4.1, 1.5, 0.9 ), put( 'roundWall', [ 0, 0, 0 ], heightOf( 'roundWall' ) ), put( 'leaves', [ 0, 0, 9.7 ], 6 ), put( 'pillar', [ - 2.24, 0, 9.9 ], 7.2 ), put( 'pillar', [ 2.24, 0, 9.9 ], 7.2 ), put( 'lintel', [ 0, 6.02, 9.9 ], 0.9 ) ), ...Array.from( { length: storeys }, ( _, j ) => {
 
 		const y = j * storey;
 		return bones( {
@@ -57,7 +57,7 @@ export function cellHouse( { radius = 7.8, storey = 3.7, sides = 24, cells = [ '
 			...j ? { floors: [ { as: 'landing', corners: ring( radius + 0.5 ), holes: [ edge ], top: y, thick: 0.34, way: [ 1, 0, 0 ] } ], rails: [ { as: 'rail', line: [ ...edge, edge[ 0 ] ].map( ( [ x, z ] ) => [ x * 1.012, y, z * 1.012 ] ), high: 1 } ] } : {},
 		} );
 
-	} ), bones( { floors: [ { as: 'landing', corners: ring( 9 ), holes: [], top: high + 0.02, thick: 0.4, way: [ 1, 0, 0 ] } ] } ), lifted( roundHall( 16, 7.6, 2, { mouth: 0.08, ground: 0.5 } ), high ) );
+	} ), bones( { floors: [ { as: 'landing', corners: ring( 9 ), holes: [], top: high + 0.02, thick: 0.4, way: [ 1, 0, 0 ] } ] } ), lifted( roundHall( 16, 7.6, 2, { mouth: 0.08, ground: 0.5 } ), high + 0.45 ) );
 
 }
 

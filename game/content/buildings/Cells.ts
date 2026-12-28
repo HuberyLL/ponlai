@@ -1,5 +1,5 @@
-// A wall that is nothing but cells, from its foot to its head: a lamp for everybody of a house, the names of those who
-// died, scrolls, jars, drawers of herbs, or people who look down and bid.
+// A wall that is nothing but cells, from its foot to its head: the shelves of a house of books, a cabinet of herbs, the
+// boxes from which people look down and bid.
 //
 // It is one front repeated, boards between, and something in each: what makes it worth looking at is that there are
 // hundreds of them and that no two hold quite the same. A cell is so wide and so high; what stands in it is drawn by
