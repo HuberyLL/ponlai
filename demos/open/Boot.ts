@@ -3,7 +3,7 @@
 // A tool asks `window.__WORLD__` for pictures.
 import { TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
-import { type Asked, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
+import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
 import { Loop } from '../stage/Loop.ts';
 import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
@@ -63,12 +63,12 @@ async function start(): Promise<void> {
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );
-	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Asked` has it, one or a list of them )
+	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Wanted` has it, one or a list of them )
 	const asked = query.get( 'happens' );
 	if ( asked !== null && world.around ) {
 
 		const happens = new Happens( kit, world, await flameFile() );
-		happens.happen( /^[[{]/.test( asked ) ? [ JSON.parse( asked ) as Asked | Asked[] ].flat() : [ { kind: asked } ] );
+		happens.happen( /^[[{]/.test( asked ) ? [ JSON.parse( asked ) as Wanted | Wanted[] ].flat() : [ { kind: asked } ] );
 		world.guests.push( happens );
 
 	}

@@ -5,7 +5,7 @@
 // This says to that light what stands there: things as they rest, the ground as it is drawn, what the clouds hold back, and how
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
-import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type Seen, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -108,7 +108,7 @@ export class Around implements Stuff<Found>, Stands {
 	private readonly of = new Float32Array( ( PUDDLED + 1 ) * 4 );
 	private others = 0;
 	/** the picture that was shaded last, for what is laid over it */
-	private seen: Seen | null = null;
+	private seen: SeenFrame | null = null;
 	private readonly asked: GpuBuffer;
 	private readonly veiling: GpuBuffer;
 	private readonly veils: GpuTexture;
@@ -248,7 +248,7 @@ export class Around implements Stuff<Found>, Stands {
 	get by(): Light | null { return this.comes > 0 ? this.light : null; }
 
 	/** The picture that was shaded last, as the light sees it: with the depth of its solids, or with the water's before them. */
-	pictured( before: 'solids' | 'water' ): Seen {
+	pictured( before: 'solids' | 'water' ): SeenFrame {
 
 		const { seen } = this;
 		return before === 'solids' ? seen! : { ...seen!, depth: seen!.told.fronts as GpuTexture };

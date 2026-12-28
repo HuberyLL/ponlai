@@ -1,9 +1,9 @@
 // What a key on the page of the open world lets happen, one after the other, before the one who walks there ( packages/world/guests/Happens.ts ).
 import type { Kit } from '../../packages/render/detail/index.ts';
-import { Happens, type Asked, type OpenWorld } from '../../packages/world/index.ts';
+import { Happens, type Wanted, type OpenWorld } from '../../packages/world/index.ts';
 
 /** A fire, what a stone does, some spells, and each element once, on the shape that shows it best. */
-const LIST: readonly Asked[ 'kind' ][] = [ 'campfire', 'stoneFalls', 'seal', 'ward', 'swords', 'wyrm', 'bolt', 'metal@blade', 'wood@ring', 'water@stream', 'earth@wave', 'wind@stream', 'thunder@ball', 'ice@wave', 'poison@ring', 'blaze@ball', 'fire@phoenix' ];
+const LIST: readonly Wanted[ 'kind' ][] = [ 'campfire', 'stoneFalls', 'seal', 'ward', 'swords', 'wyrm', 'bolt', 'metal@blade', 'wood@ring', 'water@stream', 'earth@wave', 'wind@stream', 'thunder@ball', 'ice@wave', 'poison@ring', 'blaze@ball', 'fire@phoenix' ];
 
 /** The file of the camp fire's flame comes with the app; without it a fire has none. */
 export async function flameFile(): Promise<ArrayBuffer | null> {

@@ -13,7 +13,7 @@
 //
 // A guest keeps nothing of the wall clock: what it shows follows from the second of the picture and from what it was told.
 import type { Bindings, ComputePass, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
-import type { Lamp, Light, Seen } from '../../render/light/index.ts';
+import type { Lamp, Light, SeenFrame } from '../../render/light/index.ts';
 import type { Vec, View } from '../maths.ts';
 import code from './guest.wgsl?raw';
 
@@ -38,7 +38,7 @@ export interface Moment {
 	sea: number;
 }
 /** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. `maps`: what the guests' own shade has left of the sun's light there ( cast.wgsl `leftBy` ). */
-export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer; maps: { code: string; bindings: Bindings } }
+export interface Lit extends Moment { light: Light; seen: SeenFrame; sum: GpuBuffer; maps: { code: string; bindings: Bindings } }
 
 /** What the solids of a picture have told of themselves, and `bodies`: four words a pixel more, for what has more to tell ( render/light/bodies.wgsl ). */
 export interface Combed { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer }

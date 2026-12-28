@@ -17,7 +17,7 @@ import writes from './writes.wgsl?raw';
 
 /** `at`: where, along x and z, as high over the ground or the water there as such a thing is held, or with its height between the two; none: some metres before the eye that first sees it. The
  * rest as the effects have it ( Happening.ts `Happening` ), but `kind` by its name, an element on a shape ( `water@stream`: trials.ts ), of whose numbers some may be others ( `with` ), or in numbers. */
-export interface Asked { kind: string | Kind; with?: Parameters<typeof tried>[ 1 ]; at?: readonly number[]; when?: number; until?: number; seed?: number; size?: number; much?: number; hard?: number; places?: Happening[ 'places' ]; toward?: Vec; ground?: Vec; light?: Vec; bright?: number }
+export interface Wanted { kind: string | Kind; with?: Parameters<typeof tried>[ 1 ]; at?: readonly number[]; when?: number; until?: number; seed?: number; size?: number; much?: number; hard?: number; places?: Happening[ 'places' ]; toward?: Vec; ground?: Vec; light?: Vec; bright?: number }
 
 /** What of the world this asks. */
 interface World { readonly around: Around | null; readonly tiles: { highAt( x: number, z: number ): number | null }; readonly cooked: { sea: number | null } }
@@ -64,7 +64,7 @@ export class Happens implements Guest {
 	private readonly burns: GpuBuffer;
 	private readonly mist: Mist;
 	private readonly header: ReturnType<typeof parseFire>[ 'header' ] | null;
-	private asked: readonly Asked[] = [];
+	private asked: readonly Wanted[] = [];
 	/** what was asked for, as it is by day; and as it shines now, by so many times as brightly */
 	private plain: readonly Happening[] = [];
 	private told: readonly Happening[] = [];
@@ -96,7 +96,7 @@ export class Happens implements Guest {
 	}
 
 	/** All that ever happens: what is over, or has not begun, costs nothing. */
-	happen( asked: readonly Asked[] ): void {
+	happen( asked: readonly Wanted[] ): void {
 
 		this.asked = asked;
 		this.settled = false;
