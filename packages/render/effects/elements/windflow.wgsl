@@ -267,10 +267,11 @@ fn wentOf( film: Film, along: f32 ) -> f32 { return film.begins + ( film.ahead +
 /** How much of a main strand there is at a place of it: the most in its middle, and it runs out into a hair at both ends. */
 fn swellOf( film: Film, along: f32 ) -> f32 { return select( 1.0, max( sin( PI * clamp( wentOf( film, along ), 0.0, 1.0 ) ), 0.0 ), film.main_ > 0 ); }
 
-/** How narrow a line of a film turns at a place of it, metres: the circle through three places of it. They are not so close that a ripple of no height counts. */
+/** How narrow a line of a film turns at a place of it, metres: the circle through three places of it. They are not so close that a ripple of no height counts, nor, along a line of a shape, one of the corners between the pieces that it is made of. */
 fn turnsAt( film: Film, e: Power, along: f32, across: f32 ) -> f32 {
 
-	let by = 0.3 * film.least;
+	let pieces = select( film.whole / f32( formOf( film.form ).long - 1 ), 0.0, film.orbits > 0 || film.rough > 0.1 );
+	let by = min( max( 0.3 * film.least, pieces ), 0.5 * film.half );
 	let middle = clamp( along, by - film.half, film.half - by );
 	let a = filmAt( film, e, middle - by, across );
 	let b = filmAt( film, e, middle, across );
