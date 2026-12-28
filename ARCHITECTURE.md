@@ -22,8 +22,8 @@ or a check of its own, and the render pipeline with its test scenes. `/` is a pl
 - `cameras.html`: the camera system, in a yard with two people;
 - `create.html`: a person made to one's own choice, from the face to the clothes;
 - `motions.html`: the motion library, on a figure;
-- `scenes.html`: the test scenes (`?scene=<name>`), the wood, the sea, the sky, the people and the
-  interfaces among them.
+- `scenes.html`: one part of the frame by itself (`?scene=<name>`): the wood, the sea, the sky, the detail
+  and the interface.
 
 ### The layers
 
@@ -163,7 +163,8 @@ The folders, with what each holds. For the files in a folder, run
 | --- | --- |
 | `demos/` | The app layer: each page's entry module, and the layers' quality merged with the graphics menu's records. |
 | `demos/open/` | The open world's page, `world.html`. |
-| `demos/scenes/` | The test scenes, `scenes.html`. |
+| `demos/stage/` | What every page of the open world's frame begins with: the device and the canvas, the loop and what a tool finds of it, the start on the small land, and the people of a page. |
+| `demos/scenes/` | The parts' own pages, `scenes.html`. |
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
 | `demos/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
@@ -201,6 +202,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/state/` | The state of a world: the table of facts, its changes, its saves and log, the conversions of old saves, and the way from one world to another ([README.md](packages/state/README.md)). |
 | `packages/state/sample/` | Two small worlds of different rules, for the check and as examples. |
 | `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
+| `packages/world/plain/` | A small land made in a moment, without a cooked file, for a page that shows one thing: its ground and soils, solids for the light, shapes and lines as guests. |
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |

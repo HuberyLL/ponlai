@@ -382,36 +382,12 @@ brackets.
   The twilight's shares are weights on the sun's light. The names and what each one forces are in
   `packages/render/sky/DayCycle.ts` DUSK_FORCES.
 
-The pages of the test scenes, the motion library, the cameras and the making of a person are drawn with the render pipeline's neutral look
-(`packages/render/look/NeutralLook.ts`): gains of 1, no colour grade, no vignette, no
-bloom, a clear atmosphere, one exposure keyframe all day, and no night-specific adjustment. The
-tunables then start from the neutral values. It is not an image to judge the look by.
+## The parts' own pages
 
-## The test scenes
+`scenes.html` shows one part of the frame by itself (`demos/scenes/`); none of the render pipeline's options
+apply to it.
 
-`scenes.html` is the page of the small test scenes, most of them built from the render pipeline alone
-(`demos/scenes/`). It accepts the render pipeline's options from this page (the sky and weather,
-`paused`, `t`, `quality`, `aa`, `flags`, `tune.*`, `debug`, `profile`).
-
-- `scene` names the scene. A page without it, or with a name no scene has, shows a message that
-  lists the scenes.
-  - `ball`: rows of balls by roughness and by albedo, a grey and a white card, and a post on level
-    grey ground. It shows how a surface responds to the key light, the sky light and the ground's
-    bounce.
-  - `empty`: level grey ground under the sky. It shows what the sky and the key light give through
-    a day.
-  - `sea`: the open sea far from any shore, over a floor 40 m down, with a floating ball and a
-    half-sunk one. It shows the water's colour, the far sea against the sky, the sun's glitter,
-    and the wind's four levels.
-  - `plants`: a patch of a plant kind registered without art of its own, so drawn with the default
-    plant, around a post whose shadow falls across it.
-  - `instances`: a stand of plants drawn as instances of two prototypes and culled on the GPU
-    (`packages/render/vegetation/PlantInstances.ts`), each at a size of its own.
-    `__PONLAI__.scenePage.resize( { <plant>: <size> } )` sets sizes on the running page (0 hides a
-    plant), and `__PONLAI__.rebuild()` builds the stand again at the sizes last set, as a load at
-    those sizes builds it, so the two compare byte for byte.
-  - `campfire`: a campfire in a ring of stones on dark ground, with a post its light reaches. It
-    shows the fire's flame, smoke and light by night and against the sun.
+- `scene` names the part. A page without it says which there are.
   - `detail`: the detail system's own page (`packages/render/detail/`). It draws built things with
     WebGPU alone, without the render pipeline, and reads them from the file server that `place`
     gives the address of. A tool asks it for pictures through `window.__DETAIL__.shoot( job )`.
@@ -435,30 +411,27 @@ tunables then start from the neutral values. It is not an image to judge the loo
     clouds' own in one of the scene's), `takes` (s that a weather takes to come over) and `weathers`,
     each from which second on (`fair;12:storm`), say which sky; `wide` and `high` (px), `way`, `up`
     and `fov` (degrees) how it is seen; `timed` tells how long the graphics card works at each pass.
-  - `people`: detailed people in a row (`packages/render/people/`), from near enough to count the
-    lashes to as far as a camera above them stands: skin, eyes, hair and what they wear, in every
-    light. `who=p01,p02:sit` names others by their files, and a posture for one of them (`walk`,
-    `sit`, `squat`, `reach`: `packages/render/people/Poses.ts`). The files are not in git and in no
-    asset release yet; a person whose file is missing from `public/people/` is left out.
   - `ui`: the game's interface (`game/interface/`) over pictures, without the render pipeline, so none of
     the options below or above apply to it. `place` names where it begins: `walk`, `gather`, `fight`, `bag`, `map`,
     `settings`, `talk`, `trade` or `build` (`demos/ui/scenes.ts`). Mouse, keys and a pad work. The
     pictures are not in the repository; without them a plain sky lies there. A tool films a scene
     through `window.__UI__.film( n )` on a page opened with `#film` (`demos/ui/UiPage.ts`). Over the
     open world it is `world.html?ui`.
-- On a debug page it mounts `window.__PONLAI__`
-  (the render pipeline's parts, `establishScene( query )`, `loop`, `radiance`, `tune`) and
-  `window.__THREE_GAME_DIAGNOSTICS__` with its `settled`. `__PONLAI__.scenePage` holds the scene's
-  own handles: its `views`, `times` (each a name and the query that loads it) and `readings`,
-  `setView( name )`, and `read()`. `read()` returns every reading the frame holds: the scene's
-  linear radiance over its box, the exposure, the key light, and the sky's irradiance.
-  `tools/render/scenes.mjs` captures and reads them (see its header).
+
+## The pages on the small land
+
+`motions.html`, `cameras.html` and `create.html` stand in the open world's own frame (`packages/world/`) on a small land made
+as the page opens (`packages/world/plain/`), without a file of the cooked world; `world.html?world=plain` is that land
+by itself. They share their start (`demos/stage/`) and take `hour`, `weather`, `dpr`, `t` and `paused`. The sky has its
+grown clouds where these were cooked (`artifacts/world/sky/`), and is clear in every weather where not.
+`window.__PONLAI__` holds the `world`, the `look`, the `loop` (`stop()`, `step( { frames, dt, clock } )`) and the page's own
+handle; `window.__THREE_GAME_DIAGNOSTICS__` tells `frame` and `settled`. `tools/world/verify-pages.mjs` checks that
+they come up.
 
 ## The motion preview
 
-`motions.html` is the motion preview: a figure on level grey ground under a clear sky, moving in one of
-the motion library's ways, for looking at it up close (`demos/motions/`). It accepts the render
-pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`) and its own:
+`motions.html` is the motion preview: a figure on level ground under a clear sky, moving in one of
+the motion library's ways, for looking at it up close (`demos/motions/`). Its own options:
 
 - `motion` names the way of moving (`ways` in `tools/motion/library.json`; the default is `free`, on
   the feet with the hands empty). The figure stands, walks a few steps to a place and moves there
@@ -477,14 +450,13 @@ pipeline's options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`
   and a child or an old body moves by it in its own measures. `motionWith` names who does with them
   what two do together.
 - `t` is the motion's time (s), as it is the scene's: `?paused&motion=sit&t=4.2` is a still at
-  4.2 s (frame 126) in the test mode. A scene jump may change `t`, `motion`, `motionThing` and
-  `motionView`.
+  4.2 s (frame 126).
 - `motionView` sets the side the camera looks from: `front`, `side` (the figure's left),
   `top` or `three-quarter` (the default). The camera follows the figure and orbits with the mouse.
 - `joints` shows the skeleton's joints and bones over the figure.
 
 The page shows the way's name, the time and the frame (30 a second) in its top-left corner, and the
-timeline at its bottom, where a click seeks. Its panel (hidden in the test mode) chooses the way
+timeline at its bottom, where a click seeks. Its panel (hidden on a paused page) chooses the way
 and the thing held, plays or pauses it, steps a frame back or forward, and sets the speed from 0.1
 to 1, the camera's side, the joints, the walking speed (of a grown one with empty hands: age and
 what is carried slow it), which body it is (each goes through a way's captures in its
@@ -499,9 +471,8 @@ right arrows step a frame. While the page is paused, the motion stays at its tim
 rock with a tunnel, a house, a narrow lane, posts, steps, a grove), for trying the camera system
 (`packages/camera/`) by hand (`demos/cameras/`). Its buttons, or the number keys, pass from one view to
 the next and show a film's moves over them; the line above the buttons says how the view that is on is
-worked, and the panel's sliders set the numbers of its shot. It
-accepts the render pipeline's options. The lens's depth of field is on, since the shots say what is
-sharp (`tier.effects.depthOfField=0` turns it off). For a still:
+worked, and the panel's sliders set the numbers of its shot. What is not sharp to a shot's lens is blurred
+(`packages/world/guests/Lens.ts`). For a still:
 
 - `shot` holds one shot, by its name in `packages/camera/shots.ts` (`tactical`, `shoulder`, `eyes`,
   `overShoulder`, `closeUp`, `vertigo` and the others), `t` seconds after it began.
@@ -517,7 +488,7 @@ sharp (`tier.effects.depthOfField=0` turns it off). For a still:
 pages beside them (`game/interface/create.ts`) set the face, its parts, the body, the skin, the hair and the
 clothes. A drag beside the page turns them, the wheel goes from their face to all of them, Q and E turn
 the pages. The files it reads are made by `tools/people/creator.py` and are in no release yet. The browser keeps
-the last person made. It accepts the render pipeline's options, and:
+the last person made. Its own options:
 
 - `person` begins with the person of a code, as the page hands it on.
 - `making` is the page that lies open: `face`, `features`, `body`, `skin`, `hair` or `clothes`.
@@ -715,9 +686,8 @@ the two equal).
 | `vegPrepass` | `0`, `coverage` | on | render | the vegetation's depth prepass: off, or with coverage kept |
 | `ambientProbes` | `off`, `sky`, `bounce`, `irradiance` | off | render | shows the ambient light's probes (debug pages only) |
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `cove`, `glade`, `sky`, `people`, `ui` | none | app | the test scene `scenes.html` shows |
+| `scene` | `detail`, `wood`, `cove`, `glade`, `sky`, `ui` | none | app | the part `scenes.html` shows |
 | `place` | text | none | app | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
-| `who` | a comma list | seven of all ages | app | who stands in the test scene `people`, by the names of their files |
 | `motion` | text | free | app | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
 | `motionThing` | text |  | app | the thing the figure holds on `motions.html`, one of `demos/motions/things.ts` (none: what the way of moving is shown with) |
 | `motionWho` | text | p10 | app | who moves on `motions.html`, by the name of their file |
