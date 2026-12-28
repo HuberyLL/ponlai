@@ -58,7 +58,7 @@ export class Casts {
 			told.set( [ ...rows.flat(), 1, flat, deep, half ], k * 16 );
 			kit.device.queue.writeBuffer( toClips[ k ], 0, Float32Array.from( [ 0, 1, 2, 3 ].flatMap( ( c ) => [ rows[ 0 ][ c ], rows[ 1 ][ c ], rows[ 2 ][ c ], c === 3 ? 1 : 0 ] ) ) );
 			const pass = encoder.beginRenderPass( { label: 'guests as the sun sees them', colorAttachments: [], depthStencilAttachment: { view: views[ k ], depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-			for ( const { guest } of casting ) guest.cast!( pass, { toClip: toClips[ k ], flat } );
+			for ( const { guest } of casting ) guest.cast!( pass, { toClip: toClips[ k ], flat, k } );
 			pass.end();
 
 		} ) );
