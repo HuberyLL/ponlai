@@ -59,7 +59,8 @@ on three.js. Before you write one, a pass, a GPU buffer or a draw of many, read 
 error. New work in the open world's frame is a pass in the order `packages/world/World.ts` holds, or a guest
 (`packages/world/guests/Guest.ts`).
 
-Whatever renders needs a machine with WebGPU and takes the GPU lock itself.
+After a change to a shader or a pass, `tools/world/verify-compiles.mjs` has the pages compile all of them
+and takes no turn on the card. Whatever renders needs a machine with WebGPU and takes the GPU lock itself.
 
 ## Where to look
 
