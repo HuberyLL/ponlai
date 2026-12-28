@@ -92,18 +92,5 @@ export interface Glass {
 	};
 }
 
-/** Nothing but light in the air ( Light.ts ): whoever draws it adds it to what lies behind. Its colour stands in its mesh, and beside it how much of it is there. */
-export interface Lit {
-	kind: 'light';
-	/** how many times as bright as its colour would be under white light of strength one */
-	glows: number;
-	/** `fall`: threads side by side that run down it; `veil`: slow clouds with bright seams between them; `cord`: something round, bright where one looks through the most of it */
-	as: 'fall' | 'veil' | 'cord';
-	/** how far it is from one thread or one cloud to the next, metres; how much of all the light is in them and not between them, 0 to 1; how fast they run, metres a second */
-	threads: { every: number; share: number; runs: number };
-	/** how much of what lies behind it can no longer be seen where it is brightest, 0 to 1 */
-	hides: number;
-}
-
 type Painted<S> = Omit<S, 'paint'> & { paint: BladePaint | RindPaint | PartPaint; weathering: Weathering };
-export type PartMaterial = Painted<Sheet> | Painted<Rind> | Mineral | Timbered | Glass | Lit;
+export type PartMaterial = Painted<Sheet> | Painted<Rind> | Mineral | Timbered | Glass;

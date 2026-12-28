@@ -17,7 +17,7 @@ export function slabOf( look: Look, [ wide, high, deep ]: readonly [ number, num
 
 }
 
-/** Two leaves that meet in the middle, one drawing over both: its two halves meet in the seam. `gap`: how far they stand apart, metres. `studs`: rows of round knobs over the field's border. */
+/** Two leaves that meet in the middle, one drawing over both: its two halves meet in the seam. `gap`: how far they stand apart, metres. */
 export function leavesOf( look: Look, [ wide, high, thick ]: readonly [ number, number, number ], layout: Layout, { gap = 0.012, back }: { gap?: number; back?: Layout } = {} ): Thing {
 
 	const drawing = spread( layout, [ wide, high ] ), behind = back && spread( back, [ wide, high ] ), w = wide / 2 - gap / 2, leaf = ( e: 1 | - 1 ): Placed => ( { form: { kind: 'box', size: [ w, high, thick ] }, at: [ e * ( w + gap ) / 2, high / 2, 0 ], carved: [ { on: 'front', of: laid( drawing, { at: [ - e * ( w + gap ) / 2, 0 ] } ) }, ...behind ? [ { on: 'back' as const, of: laid( behind, { at: [ e * ( w + gap ) / 2, 0 ] } ) } ] : [] ] } );

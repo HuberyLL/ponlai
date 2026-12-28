@@ -6,7 +6,7 @@
 // the pieces, their joints and where the drawing is cut by them follow. A work stands on the foot of a post of a skeleton
 // and its line is that post's: upright for a floor, level for a wheel, leaning for the hoops of a sphere that shows the
 // heavens. It is drawn in its own metres and set as large as the post is long, like a thing ( Put.ts ).
-import { type Carved, type Carving, type DrawnStroke as Stroke, type Point, type Round, type Structure, type MadeVec as Vec, bentRound, laid, roundOf, socketsOf } from '../../../packages/render/making.ts';
+import { type Carved, type Carving, type DrawnStroke as Stroke, type Point, type Round, type Structure, type MadeVec as Vec, bentRound, laid, roundOf } from '../../../packages/render/making.ts';
 import type { Post } from '../../../packages/render/building.ts';
 import { X, carved, from, jog } from './Laying.ts';
 import { type Motif, patterned } from './Patterns.ts';
@@ -23,14 +23,12 @@ export interface Ring {
 	joint?: number;
 	shift?: number;
 	bands?: readonly Band[];
-	/** what shines in the grooves that are cut deeper than this below its upper face, metres */
-	lit?: { look: Look; deep: number };
 	/** a piece of these is left out: it broke away */
 	lost?: readonly number[];
 	variants?: number;
 }
 /** The round piece in the middle of a floor. `of`: rings drawn on it ( making/Rounds.ts ), cut so deep, metres. */
-export interface Hub { look: Look; radius: number; top: number; thick: number; of: readonly Round[]; deep: number; lit?: { look: Look; deep: number } }
+export interface Hub { look: Look; radius: number; top: number; thick: number; of: readonly Round[]; deep: number }
 export interface RoundWork { as: 'round'; high: number; rings: readonly Ring[]; hub?: Hub }
 
 const gcd = ( a: number, b: number ): number => b ? gcd( b, a % b ) : a, twice = ( line: readonly Point[] ): Point[] => line.flatMap( ( p ) => [ p, p ] ), TAU = 2 * Math.PI;
@@ -86,7 +84,7 @@ export function ringed( s: Structure, name: string, { foot, head, way = X }: Pos
 	const front: Vec = [ side[ 1 ] * axis[ 2 ] - side[ 2 ] * axis[ 1 ], side[ 2 ] * axis[ 0 ] - side[ 0 ] * axis[ 2 ], side[ 0 ] * axis[ 1 ] - side[ 1 ] * axis[ 0 ] ];
 	rings.forEach( ( ring, i ) => {
 
-		const { section, pieces, bands = [], shift = 0, lost = [], lit, variants = 2 } = ring, ys = section.map( ( p ) => p[ 0 ] ), low = Math.min( ...ys ), top = Math.max( ...ys ), middle = ( low + top ) / 2, signs = bands.some( ( b ) => b.of.some( ( m ) => m.as === 'signs' ) );
+		const { section, pieces, bands = [], shift = 0, lost = [], variants = 2 } = ring, ys = section.map( ( p ) => p[ 0 ] ), low = Math.min( ...ys ), top = Math.max( ...ys ), middle = ( low + top ) / 2, signs = bands.some( ( b ) => b.of.some( ( m ) => m.as === 'signs' ) );
 		const kinds = bands.length ? Math.max( ...bands.map( ( b ) => signs ? pieces : pieces / gcd( pieces, b.times ) ) ) : 1;
 		for ( let k = 0; k < pieces; k ++ ) {
 
@@ -94,29 +92,16 @@ export function ringed( s: Structure, name: string, { foot, head, way = X }: Pos
 			// ( drawings run to the right as one looks at the face: the pieces are counted that way )
 			const a = TAU * ( k + shift ) / pieces, toward = from( from( [ 0, 0, 0 ], front, Math.cos( a ) ), side, - Math.sin( a ) ), at = from( foot, axis, middle * size + jog( s, 0.0006 ) );
 			s.place( carved( s, `${ name } ring ${ i }.${ k % kinds }`, pieceOf( ring, k % kinds, middle ), kinds > 5 ? 1 : variants, 0.7 * ( top - low ) ), at, axis, toward, { size, older: jog( s, 0.12 ) } );
-			if ( ! lit ) continue;
-			const rs = section.filter( ( p ) => p[ 0 ] > top - 0.01 ).map( ( p ) => p[ 1 ] ), a0 = Math.min( ...rs ) + 0.012, b0 = Math.max( ...rs ) - 0.012, y = top - lit.deep;
-			s.place( carved( s, `${ name } light ${ i }`, lightIn( ring, a0, b0 ), 1 ), from( foot, axis, ( y - PLATE ) * size ), axis, toward, { size } );
 
 		}
 
 	} );
 	if ( ! hub ) return;
 	s.place( carved( s, `${ name } hub`, hubOf( hub ), 1 ), from( foot, axis, ( hub.top - hub.thick / 2 ) * size ), axis, front, { size } );
-	if ( hub.lit ) s.place( carved( s, `${ name } hub light`, plate( hub.lit.look, 0, hub.radius - 0.012 ), 1 ), from( foot, axis, ( hub.top - hub.lit.deep - PLATE ) * size ), axis, front, { size } );
 
 }
 
-/** What shines in the grooves is one plate that lies in the stone, half so thick, metres: where a groove is cut deeper than its upper face one sees it. */
-const PLATE = 0.035, PLATES = new WeakMap<object, Carved>(), HUBS = new WeakMap<Hub, Carved>(),
-	plate = ( look: Look, a: number, b: number, arc?: number ): Carved => ( { ...look, form: { kind: 'turned', straight: true, ...arc === undefined ? { line: twice( [ [ - PLATE, b ], [ PLATE, b ] ] ) } : { line: twice( [ [ - PLATE, a ], [ PLATE, a ], [ PLATE, b ], [ - PLATE, b ] ] ), arc } } } );
-function lightIn( ring: Ring, a: number, b: number ): Carved {
-
-	let has = PLATES.get( ring );
-	if ( ! has ) PLATES.set( ring, has = plate( ring.lit!.look, a, b, TAU / ring.pieces - 0.02 / b ) );
-	return has;
-
-}
+const HUBS = new WeakMap<Hub, Carved>();
 function hubOf( hub: Hub ): Carved {
 
 	let has = HUBS.get( hub );
@@ -125,9 +110,6 @@ function hubOf( hub: Hub ): Carved {
 	return has;
 
 }
-
-/** Where the stones of a drawn round are set: places about its middle and how large each is. */
-export { socketsOf };
 
 // ---- sections, each from the ring's inner radius to its outer and from its foot to its head
 
@@ -143,26 +125,25 @@ export const rimmedHoop = ( [ a, b ]: Point, [ foot, top ]: Point, deep: number,
 // ---- a whole platform out of a few numbers
 
 /** A band of its floor: how wide, what is drawn in it, how often round, in how many slabs, and in how many rings of slabs. One without a drawing is plain. */
-export interface FloorBand { wide: number; of?: readonly Motif[]; times?: number; pieces: number; rows?: number; look?: Look; lit?: boolean; /** it lies so much lower: a moat, a groove one could lay an arm in */ sunk?: number }
+export interface FloorBand { wide: number; of?: readonly Motif[]; times?: number; pieces: number; rows?: number; look?: Look; /** it lies so much lower: a moat, a groove one could lay an arm in */ sunk?: number }
 export interface Platform {
 	look: Look;
 	/** the round stone in its middle and what is on it */
-	hub: { radius: number; of: readonly Round[]; deep: number; lit?: boolean };
+	hub: { radius: number; of: readonly Round[]; deep: number };
 	bands: readonly FloorBand[];
 	/** from the edge of the floor down: each step so high and so far out, the frieze on its face */
 	steps: ReadonlyArray<{ high: number; out: number; pieces: number; frieze?: readonly Motif[]; times?: number; look?: Look }>;
 	thick?: number;
-	light?: { look: Look; deep: number };
 }
 /** The rings of it, from its foot up. Its floor lies at `high`. */
-export function platformOf( { look, hub, bands, steps, thick = 0.16, light }: Platform ): RoundWork & { radius: number } {
+export function platformOf( { look, hub, bands, steps, thick = 0.16 }: Platform ): RoundWork & { radius: number } {
 
 	const high = steps.reduce( ( t, q ) => t + q.high, 0 ) || thick, rings: Ring[] = [];
 	let r = hub.radius;
-	for ( const { wide, of, times, pieces, rows = 1, look: own = look, lit, sunk = 0 } of bands ) for ( let j = 0; j < rows; j ++ ) {
+	for ( const { wide, of, times, pieces, rows = 1, look: own = look, sunk = 0 } of bands ) for ( let j = 0; j < rows; j ++ ) {
 
 		const a = r + wide * j / rows, b = r + wide * ( j + 1 ) / rows, gap = 0.0015;
-		rings.push( { look: own, section: slab( [ a + gap, b - gap ], [ high - sunk - thick, high - sunk ] ), pieces, shift: rows > 1 ? 0.5 * ( j % 2 ) : 0, ...of && { bands: [ { on: 'up', between: [ a, b ], of, times: times ?? pieces, whole: [ a - r, r + wide - b ] } ] }, ...lit && light && { lit: light } } );
+		rings.push( { look: own, section: slab( [ a + gap, b - gap ], [ high - sunk - thick, high - sunk ] ), pieces, shift: rows > 1 ? 0.5 * ( j % 2 ) : 0, ...of && { bands: [ { on: 'up', between: [ a, b ], of, times: times ?? pieces, whole: [ a - r, r + wide - b ] } ] } } );
 		if ( j === rows - 1 ) r += wide;
 
 	}
@@ -176,6 +157,42 @@ export function platformOf( { look, hub, bands, steps, thick = 0.16, light }: Pl
 		y -= h;
 
 	}
-	return { as: 'round', high, radius: r, rings, hub: { look, radius: hub.radius - 0.0015, top: high, thick, of: hub.of, deep: hub.deep, ...hub.lit && light && { lit: light } } };
+	return { as: 'round', high, radius: r, rings, hub: { look, radius: hub.radius - 0.0015, top: high, thick, of: hub.of, deep: hub.deep } };
+
+}
+
+/** A drum of masonry, course on course: the trunk that carries a platform, a round tower, the foot of a column. */
+export interface Drum {
+	look: Look;
+	/** its outline, height and radius from its foot up; where two of the same height follow each other it steps out or in */
+	line: readonly Point[];
+	/** how high one course is and how long one stone, about */
+	course: number;
+	stone: number;
+	/** how far its stones go in */
+	thick?: number;
+	/** courses that are carved: at such a height one of their own, as high as said, the drawing so often round */
+	bands?: ReadonlyArray<{ at: number; high: number; of: readonly Motif[]; times: number; out?: number; look?: Look }>;
+	/** a way through its front, so wide and so high: the stones there are left out, and whatever stands before it hides their ends */
+	way?: { wide: number; high: number };
+}
+export function drumOf( { look, line, course, stone, thick = 0.7, bands = [], way }: Drum ): RoundWork {
+
+	const high = line[ line.length - 1 ][ 0 ], rings: Ring[] = [], radius = ( y: number ): number => { const k = Math.max( 1, line.findIndex( ( p ) => p[ 0 ] > y + 1e-6 ) ), [ a, r ] = line[ k - 1 ], [ b, q ] = line[ k ] ?? line[ k - 1 ]; return b > a ? r + ( q - r ) * ( y - a ) / ( b - a ) : q; };
+	// ( a course ends where the outline turns and where a carved one begins or ends )
+	const cuts = [ ...new Set( [ ...line.map( ( p ) => p[ 0 ] ), ...bands.flatMap( ( b ) => [ b.at, b.at + b.high ] ) ] ) ].sort( ( a, b ) => a - b );
+	for ( let c = 1; c < cuts.length; c ++ ) {
+
+		const foot = cuts[ c - 1 ], tall = cuts[ c ] - foot, own = bands.find( ( b ) => b.at === foot ), n = own ? 1 : Math.max( 1, Math.round( tall / course ) );
+		for ( let j = 0; j < n; j ++ ) {
+
+			const y = foot + tall * j / n, top = y + tall / n, out = own?.out ?? 0, r = radius( y ) + out, q = radius( top - 2e-6 ) + out, a = Math.min( r, q ) - thick, e = 0.014, pieces = own?.times ?? Math.max( 10, Math.round( TAU * Math.max( r, q ) / stone ) ), shift = 0.5 * ( rings.length % 2 );
+			const lost = way && y < way.high - 0.01 ? Array.from( { length: pieces }, ( _, k ) => k ).filter( ( k ) => { const t = TAU * ( k + shift ) / pieces; return Math.cos( t ) > 0 && Math.abs( Math.sin( t ) ) * r < ( way.wide + TAU * r / pieces ) / 2; } ) : undefined;
+			rings.push( { look: own?.look ?? look, section: [ [ y, a ], [ top, a ], [ top, q - e ], [ top - e, q ], [ y + e, r ], [ y, r - e ] ], pieces, shift, ...lost && { lost }, ...own && { bands: [ { on: 'out', between: [ y + 0.03, top - 0.03 ], of: own.of, times: own.times } ] } } );
+
+		}
+
+	}
+	return { as: 'round', high, rings };
 
 }

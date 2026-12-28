@@ -18,7 +18,7 @@ export function kept( m: PartMaterial ): PartMaterial {
 
 	switch ( m.kind ) {
 
-		case 'glass': case 'light': return m;
+		case 'glass': return m;
 		case 'mineral': return { ...m, weathering: { ...m.weathering, lichen: { ...m.weathering.lichen, share: 0 }, moss: 0 } };
 		case 'wood': return { ...m, weathering: { ...m.weathering, greyed: m.weathering.browned, moss: 0 } };
 		case 'rind': return { ...m, weathering: { ...m.weathering, bleach: 0.15 * m.weathering.bleach, moss: 0 } };

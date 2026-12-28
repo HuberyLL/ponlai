@@ -43,7 +43,7 @@ export const crystal = ( phase: Phase, { lit = true, big = false, fine = 0.0006 
 
 };
 /** Light in a groove: the colour of the breath that runs in it. */
-export const LIT: Readonly<Record<Phase | 'pale', Colour>> = { metal: [ 1, 0.66, 0.24 ], wood: [ 0.25, 0.9, 0.42 ], water: [ 0.16, 0.6, 1 ], fire: [ 1, 0.26, 0.06 ], earth: [ 0.95, 0.55, 0.14 ], pale: [ 0.55, 0.9, 0.86 ] };
+export const LIT: Readonly<Record<Phase | 'pale', Colour>> = { metal: [ 0.95, 0.78, 0.4 ], wood: [ 0.25, 0.9, 0.42 ], water: [ 0.16, 0.6, 1 ], fire: [ 1, 0.26, 0.06 ], earth: [ 0.95, 0.55, 0.14 ], pale: [ 0.55, 0.9, 0.86 ] };
 
 /** Bronze a thousand years old, dark and smooth from hands, green where it lay in the ground and nobody has rubbed it since. Where a carving on it is painted with gold, gold wire was hammered into the cut and ground flush. */
 const VERDIGRIS: Look[ 'skin' ] = { ...TARNISH, beds: [ [ 0.07, 0.14, 0.105 ], [ 0.1, 0.19, 0.145 ], [ 0.05, 0.095, 0.075 ] ], mottle: [ [ 0.012, 0.2 ], [ 0.003, 0.2 ] ], coats: [ { colour: [ [ 0.16, 0.3, 0.23 ], [ 0.2, 0.34, 0.27 ] ], share: 0.3, cover: 0.6, length: 0.012, roughness: 0.95 } ], roughness: [ 0.86, 0.3 ] };

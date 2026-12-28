@@ -9,7 +9,6 @@ import { CLOTHS, HIDES, PAPERS } from './Cloth.ts';
 import { CLAYS, EARTHS, GLAZES } from './Earth.ts';
 import { GLASSES, POTS, STAINED } from './Glass.ts';
 import { JADES } from './Jade.ts';
-import { LIGHTS } from './Light.ts';
 import { CEMENTS, LIMES } from './Lime.ts';
 import { LAMPS, PLASTICS, TARS, WAXES } from './Made.ts';
 import { COATS, METALS } from './Metal.ts';
@@ -17,7 +16,7 @@ import { CORDS, RODS, STRAWS } from './Stalk.ts';
 import { STONES } from './Stone.ts';
 import { WOODS } from './Wood.ts';
 
-const SHELVES = [ STONES, JADES, EARTHS, CLAYS, GLAZES, LIMES, CEMENTS, METALS, COATS, GLASSES, STAINED, POTS, WOODS, STRAWS, RODS, CORDS, CLOTHS, PAPERS, HIDES, PLASTICS, WAXES, TARS, LAMPS, LIGHTS ] as const;
+const SHELVES = [ STONES, JADES, EARTHS, CLAYS, GLAZES, LIMES, CEMENTS, METALS, COATS, GLASSES, STAINED, POTS, WOODS, STRAWS, RODS, CORDS, CLOTHS, PAPERS, HIDES, PLASTICS, WAXES, TARS, LAMPS ] as const;
 type NameOf<Shelf> = Shelf extends unknown ? keyof Shelf : never;
 export type MaterialName = NameOf<( typeof SHELVES )[ number ]>;
 

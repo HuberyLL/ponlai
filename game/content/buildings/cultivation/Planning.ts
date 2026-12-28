@@ -2,7 +2,7 @@
 // terrace, a stair up a mountain, a bridge of chains from peak to peak. The world's land decides where the rock is:
 // these take a line or a height.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
-import { type Bar, type Corner, type Skeleton, bones, rectangle, ringOf, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import { type Bar, type Corner, type Skeleton, bones, moved, rectangle, ringOf, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { put } from '../Put.ts';
 import { lifted } from '../china/Houses.ts';
 
@@ -36,24 +36,24 @@ export function mountainStair( flights: number, { steps = 14, rise = 0.16, tread
 
 }
 
-/** A bridge of chains from one rock to another: planks on four of them, two more at the hand's height, stays between. Its ends are at x = ± half the span, at y = 0. */
-export function chainBridge( span: number, { wide = 2.1, sag = 0.045, hand = 1.1 }: { wide?: number; sag?: number; hand?: number } = {} ): Skeleton {
+/** A bridge of chains from one rock to another: planks on four of them, two more at the hand's height, stays between. It begins at one place and ends at the other. */
+export function chainBridge( a: Readonly<Vec>, b: Readonly<Vec>, { wide = 2.1, sag = 0.045, hand = 1.1 }: { wide?: number; sag?: number; hand?: number } = {} ): Skeleton {
 
-	const out = bones(), low = sag * span, half = span / 2, y = ( x: number ) => - low * ( 1 - ( x / half ) ** 2 ), chain = ( from: Vec, to: Vec, high: number, bow = 0 ): Bar => ( { as: 'tie', of: 'chain', from, to, high, wide: high, bow } ), beyond = 2.4;
-	for ( const z of [ - 0.42, - 0.15, 0.15, 0.42 ] ) out.bars.push( chain( [ - half, - 0.12, z * wide ], [ half, - 0.12, z * wide ], 0.13, - low ) );
+	const span = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), climb = b[ 1 ] - a[ 1 ], out = bones(), low = sag * span, half = span / 2, up = ( x: number ) => climb * x / span, y = ( x: number ) => up( x ) - low * ( 1 - ( x / half ) ** 2 ), chain = ( from: Vec, to: Vec, high: number, bow = 0 ): Bar => ( { as: 'tie', of: 'chain', from, to, high, wide: high, bow } ), beyond = 2.4;
+	for ( const z of [ - 0.42, - 0.15, 0.15, 0.42 ] ) out.bars.push( chain( [ - half, up( - half ) - 0.12, z * wide ], [ half, up( half ) - 0.12, z * wide ], 0.13, - low ) );
 	const boards = Math.round( span / 0.27 );
 	for ( let k = 0; k < boards; k ++ ) { const x = ( ( k + 0.5 ) / boards - 0.5 ) * span, more = 0.06 * Math.sin( 5.1 * k ); out.bars.push( { as: 'beam', from: [ x, y( x ) - 0.02, - wide / 2 + more ], to: [ x + 0.012 * Math.sin( 3.3 * k ), y( x ) - 0.02, wide / 2 + more ], high: 0.055, wide: 0.24 } ); }
 	for ( const e of [ - 1, 1 ] ) {
 
 		const z = e * ( wide / 2 + 0.08 );
-		out.bars.push( chain( [ - half, hand, z ], [ half, hand, z ], 0.15, - low * 0.96 ) );
+		out.bars.push( chain( [ - half, up( - half ) + hand, z ], [ half, up( half ) + hand, z ], 0.15, - low * 0.96 ) );
 		const n = Math.round( span / 1.8 );
-		for ( let k = 1; k < n; k ++ ) { const x = ( k / n - 0.5 ) * span; out.bars.push( chain( [ x, y( x ) - 0.08, 0.96 * z ], [ x, hand + 0.96 * y( x ), z ], 0.07 ) ); }
+		for ( let k = 1; k < n; k ++ ) { const x = ( k / n - 0.5 ) * span; out.bars.push( chain( [ x, y( x ) - 0.08, 0.96 * z ], [ x, hand + 0.04 * up( x ) + 0.96 * y( x ), z ], 0.07 ) ); }
 		// ( the chains go over a post on each bank and down into the rock )
-		for ( const f of [ - 1, 1 ] ) out.posts.push( put( 'chainPost', [ f * half, - 0.4, z ], hand + 0.95 ) ), out.bars.push( chain( [ f * half, hand, z ], [ f * ( half + beyond ), - 0.2, z ], 0.15 ) );
+		for ( const f of [ - 1, 1 ] ) out.posts.push( put( 'chainPost', [ f * half, up( f * half ) - 0.4, z ], hand + 0.95 ) ), out.bars.push( chain( [ f * half, up( f * half ) + hand, z ], [ f * ( half + beyond ), up( f * half ) - 0.2, z ], 0.15 ) );
 
 	}
-	return out;
+	return moved( out, [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2, ( a[ 2 ] + b[ 2 ] ) / 2 ], Math.atan2( a[ 2 ] - b[ 2 ], b[ 0 ] - a[ 0 ] ) );
 
 }
 
