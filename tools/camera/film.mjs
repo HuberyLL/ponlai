@@ -21,7 +21,6 @@
 //                        where 60 is no multiple of it (24, a film's)
 //   --tiles <n>          pictures on a scene's sheet, spread over its time, its last frame among them; default 12
 //   --size <W>x<H>       default 960x540
-//   --quality <tier>     default high
 //   --q "<a&b>"          added to the page's query
 //
 // Output: `<outDir>/<scene>.mp4` and `<outDir>/<scene>.jpg` (the sheet, read by rows), and with one
@@ -42,7 +41,7 @@ import { pageUrl } from '../kit/page-query.mjs';
 import PROJECT from '../project.mjs';
 
 const args = process.argv.slice( 2 ), places = [], scenes = [];
-const options = { fps: 30, step: '', tiles: 12, size: '960x540', quality: 'high', q: '', only: '' };
+const options = { fps: 30, step: '', tiles: 12, size: '960x540', q: '', only: '' };
 const usage = ( why ) => { console.error( `film: ${ why } (--help)` ); process.exit( 2 ); };
 const scene = ( text ) => {
 
@@ -66,7 +65,7 @@ const wanted = options.only ? scenes.filter( ( s ) => options.only.split( ',' ).
 if ( places.length !== 2 || ! wanted.length ) usage( 'an address, a folder and at least one scene' );
 if ( ! ( width > 0 && height > 0 ) || ! ( fps > 0 && rate % fps === 0 ) || ! ( tiles > 0 ) ) usage( 'a bad --size, --fps, --step or --tiles' );
 
-const url = `${ base }?debug&paused&testMode=0&t=0&aa=taa&quality=${ options.quality }${ options.q ? `&${ options.q }` : '' }`;
+const url = `${ base }?paused&t=0${ options.q ? `&${ options.q }` : '' }`;
 const errors = [];
 let session = null, code = 0;
 mkdirSync( outDir, { recursive: true } );

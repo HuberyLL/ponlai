@@ -367,11 +367,6 @@ export async function openFigures() {
 		return { format: 'module', shortCircuit: true, source: outputText.replaceAll( 'import.meta.env', `globalThis.${ BUILT }` ) };
 
 	} } ), page = ( file ) => import( pathToFileURL( path.join( ROOT, file ) ) );
-	// (the settings before any module that reads them, and the shared uniforms before the characters' materials)
-	const { installSettings, parseSettings } = await page( 'packages/render/Settings.ts' );
-	installSettings( parseSettings( '' ) );
-	const { createShared, installShared } = await page( 'packages/render/shared.ts' ), { NEUTRAL_LOOK } = await page( 'packages/render/look/NeutralLook.ts' );
-	installShared( createShared( NEUTRAL_LOOK ) );
 	const [ { loadFigure }, { figureLook }, { KIT_RIG, loadMotions } ] = await Promise.all( [ 'Figure', 'looks', 'Motions' ].map( ( name ) => page( `packages/figure/${ name }.ts` ) ) );
 	return {
 		/** One as the motion preview shows it (demos/motions/MotionPage.ts). */

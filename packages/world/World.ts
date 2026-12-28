@@ -311,7 +311,6 @@ export class OpenWorld {
 				among.end();
 
 			}
-			// eslint-disable-next-line ponlai/history-on-graph -- this frame has no graph: its passes stand here in their order
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
 			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );

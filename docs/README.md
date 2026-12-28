@@ -12,7 +12,7 @@ The rules an agent or a contributor follows, loaded as the work reaches their fo
 
 - [AGENTS.md](../AGENTS.md): the index and the rules every change follows.
 - [The render pipeline's rules](../packages/render/AGENTS.md): the shader and pass rules of
-  `packages/render/` alone, and its checks run by hand.
+  `packages/render/` and `packages/world/`.
 - [The content's rules](../game/content/AGENTS.md): content told in numbers.
 - [The tools' rules](../tools/AGENTS.md): what a new tool in `tools/` does first.
 - [Joining in](../.github/CONTRIBUTING.md): where to report, ask and chat, and how to send a change.
@@ -46,35 +46,22 @@ Methods for one kind of task, each with this project's facts in its binding (`do
   planted fault.
 - [Writing TSL and passes](../skills/writing-tsl-and-passes/SKILL.md)
   ([binding](bindings/writing-tsl-and-passes.md)): shaders, compute kernels, passes and GPU buffers
-  without the failures that give no error, and how a new material is lit.
+  on three.js without the failures that give no error; the binding says what of it holds here, where the
+  shaders are WGSL.
 
 ## Reference
 
 Facts to look up.
 
-- [URL options](reference/url-options.md): the app's URL options, debug views and console handles.
+- [URL options](reference/url-options.md): the pages' URL options and what a tool finds on each page.
 - [Tools](reference/tools.md): the index of the tools in `tools/`, by the question each answers;
   each tool's manual is its header (`node <tool> --help`).
-- [Test mode](reference/test-mode.md): how a page is loaded so that its frames are reproducible
-  between runs, and the `settled` signal.
 - [GPU lock](reference/gpu-lock.md): the lock every tool that renders takes, long jobs and waiting,
   process priority and headed runs.
-- [Debug handles and keys](reference/debug-handles-and-keys.md): the debug handles the tools drive,
-  the keys and the performance readout.
-- [Frame profiler](reference/profile-frame.md): what `tools/render/profile-frame.mjs` measures and
-  how to read its results.
-- [Extension points](reference/extension-points.md): where a plant kind, a kind of local light, an
-  extra pass of the frame, a scene event or a history is registered, and what each takes.
 - [Architecture rules](reference/architecture-rules.md): the rules across the layers in full, each
   with why it holds, what enforces it and the mistake it came from.
-- [three.js and WebGPU behaviour](reference/three-behaviour.md): what three.js r187, WebGPU and TSL
-  do that the code is written around; read it before writing TSL or a pass of the frame graph.
-- [Glossary](reference/glossary.md): the project's own terms, such as test mode and scene jump.
-- [Parity captures](../tools/kit/parity/README.md): the facts across the parity tools: which
-  comparison is byte-exact, how a tolerance is set and how the stored references are used.
-- [Ponlai's tools](../tools/kit/README.md): adding the screenshot and measuring tools to a project.
-- [Blank project](../templates/blank/README.md): the template to copy for a project of your own.
+- [GPU behaviour](reference/gpu-behaviour.md): what WebGPU, WGSL and three.js do that the code is
+  written around, and how to upgrade three.js; read it before writing a shader or a pass.
+- [Glossary](reference/glossary.md): the project's own terms.
 - [The state of a world](../packages/state/README.md): how a game keeps what is so in its world,
   changes its rules under old saves and sends people to another world.
-- [three.js internals](../packages/render/three/README.md): the render pipeline's dependencies on
-  three.js internals, and how to upgrade three.js.

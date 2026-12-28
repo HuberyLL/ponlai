@@ -1,19 +1,19 @@
 # Ponlai
 
-A physically based render pipeline for the browser, on three.js WebGPU, and what a game is made of
+A physically based render pipeline for the browser, on WebGPU, and what a game is made of
 with it: an open world, its plants, grounds, buildings, people and animals, their motion, the cameras,
 the interface and the minds of its NPCs (`README.md`). There is no game yet: `/` lists the pages that
 show the parts.
 
 ## How a change is made
 
-1. **Try.** Change one thing and look at it on the page that shows it with `tools/kit/look.mjs`, before
-   beside after. No checks and no timing while trying.
+1. **Try.** Change one thing and look at it on the page that shows it, before beside after: a small
+   picture of the open world by `tools/world/look.mjs`. No checks and no timing while trying.
 2. **Finish, once.** Commit, then `node tools/kit/finish.mjs` in the branch's worktree: it runs the
    checks, compares the views with `main`, and leaves one sheet and one page. A visual change shows
    what was meant and no other visible difference.
-3. **Merge** from that page. What takes minutes goes on by itself and nothing waits for it: the checks
-   that render and the frame's time in the same run, `npm run check -- --full` on GitHub after the
+3. **Merge** from that page. What takes minutes goes on by itself and nothing waits for it: the
+   frame's time in the same run, `npm run check -- --full` on GitHub after the
    push. A failure there is fixed first thing next.
 
 A mistake that a revert takes back is worth seconds of checking. Only what cannot be undone is worth
@@ -53,16 +53,13 @@ more: an unlicensed asset, a secret or a binary in git.
 
 ## Shaders and GPU work
 
-Shaders are TSL. Before you write one, a pass, a GPU buffer or instancing, read the sections of
-`docs/reference/three-behaviour.md` that your change touches: most of what it lists fails without an
-error. New work in a frame is a pass on the frame graph, never a render call around it.
+Shaders are WGSL files, run through the `Kit` of `packages/render/detail/Gpu.ts`; only the upscaler is TSL
+on three.js. Before you write one, a pass, a GPU buffer or a draw of many, read the sections of
+`docs/reference/gpu-behaviour.md` that your change touches: most of what it lists fails without an
+error. New work in the open world's frame is a pass in the order `packages/world/World.ts` holds, or a guest
+(`packages/world/guests/Guest.ts`).
 
-## Checks that render
-
-They need a machine with WebGPU, and take the GPU lock themselves. `tools/kit/finish.mjs` runs those
-that the branch's changes ask for; which goes with which change (a scene jump, a history, a draw, a
-material, a pass, a storage buffer, a graphics option, a shadow) is the table `finish.checks` in
-`tools/project.mjs`. A new one gets its entry there.
+Whatever renders needs a machine with WebGPU and takes the GPU lock itself.
 
 ## Where to look
 

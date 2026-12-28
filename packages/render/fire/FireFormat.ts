@@ -9,7 +9,7 @@
 // The campfire's baked volume as data: the asset's layout, the flame's blackbody colour and the light it gives.
 //
 // Plain code without three.js, shared by the bake (tools/render/bake-campfire.mjs, which writes the
-// asset) and the playback (fire/Campfires.ts, which reads it).
+// asset) and the effects, which play it back.
 //
 // The asset (public/effects/campfire.bin, gzipped): the bytes `PFIR`, a little-endian uint32 with
 // the length of a JSON header (`FireHeader`), the header, padding to 4 bytes, then two volumes, each its frames
@@ -190,7 +190,7 @@ export function blackbodyTable( look: FireLook ): Float32Array {
 }
 
 /** A voxel's emission (rgb into `out`, the volume's radiance per metre) from its glow, temperature
- * share and smoke density, as the playback's march computes it (fire/Campfires.ts). */
+ * share and smoke density, as the playback's march computes it (packages/render/effects). */
 export function emission( glow: number, t: number, smoke: number, look: FireLook, table: Float32Array, out: number[] ): number[] {
 
 	const f = Math.min( Math.max( t, 0 ), 1 ) * ( BLACKBODY_SIZE - 1 );

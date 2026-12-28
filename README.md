@@ -19,7 +19,7 @@
 </div>
 <!-- markdownlint-enable MD033 -->
 
-Ponlai is a physically based render pipeline for the web, built on three.js and WebGPU. This
+Ponlai is a physically based render pipeline for the web, built on WebGPU. This
 repository holds it together with what a game world is made of: an open world that streams in as you
 walk, plants, grounds, buildings, people and animals grown from numbers, captured human motion, a
 camera system, an interface system and the minds of NPCs.
@@ -34,27 +34,25 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
 
 ### Rendering
 
-- **Ocean**: FFT waves, shoreline waves, foam, refraction, a planar reflection of the sky and the land
-- **Sky**: physically based atmosphere, volumetric clouds and cloud shadows, day-night cycle, a
-  night sky with a real star catalogue and the moon
-- **Lighting**: soft sun shadows, ambient light probes with bounced light, clustered local
-  lights, GTAO, god rays
-- **Fog**: volumetric distance and height fog
-- **Vegetation**: instanced plants with LOD, animated by the wind
-- **Post-processing**: auto exposure with the Purkinje shift, local tone mapping, LUT colour
-  grading, physically based bloom, TAA, FSR upscaling, dynamic resolution
+- **Light**: sun, sky, lamps and the light things pass on to each other, worked out and never set by hour
+  or weather; haze, gloss, wet and dry surfaces
+- **Sky**: clouds grown from moist air, day and night, a real star catalogue, the moon and the Milky Way,
+  lightning, rainbows and halos
+- **Water**: waves in every weather, surf, foam, rivers, brooks and falls, wet shores
+- **Detail**: any mesh, however fine, cut into small blocks, of which the graphics card picks what a pixel
+  can tell apart
+- **Effects**: fire, smoke, dust, sparks and spells, all by one law
+- **Upscaling**: FSR 3
+- **Makers**: plants, grounds, rocks, sea floors, buildings and things people use, grown from numbers
 
 ### Built for AI agents to iterate on their own
 
-- **Reproducible frames**: a paused page renders the same frame on every load, within a measured
-  tolerance, so an agent can prove a change did what it meant, and nothing else, by comparing
-  screenshots.
-- **Tools**: the agent captures and compares screenshots, measures frame time and breaks down GPU
-  time by render pass itself, without a person looking at the screen.
+- **Pictures without a person**: one command takes a picture of the open world from anywhere, at any hour
+  and in any weather, or a film of a way through it.
+- **Tools**: the agent compares pictures before and after a change, tells how steady a moving picture is,
+  and breaks down the GPU's time by pass itself, without a person looking at the screen.
 - **Skills**: written workflows for the agent, from matching a look to reference images to verifying,
   profiling and debugging a change.
-- **Frame graph**: every render pass declares the render targets it reads and writes, so the agent
-  can add or change a pass without breaking the others.
 
 ## Why Ponlai
 
@@ -65,15 +63,9 @@ its results, so it can check its own work.
 
 ## Status
 
-Ponlai is tuned and tested on the ultra quality preset at native 4K, in clear and fair weather at
-every time of day, from day through sunset to night. The high, medium and low presets (`?quality=`)
-upscale from a lower resolution and turn settings down. The other weathers
-(`cloudy`, `overcast`, `rain`, `storm`, `fog`) still load, but they have not been tuned recently and
-may look worse or run slower. There is no game to play yet: each part has a page of its own, and the
-page at `/` lists them. A new light, sky and water, made to the level of film, stand beside the older
-ones on pages of their own until they take their place. Those pages, and the open world, draw data that
-is made on your own machine first and is not in the assets ([the test
-scenes](docs/reference/url-options.md), `tools/world/`).
+There is no game to play yet: each part has a page of its own, and the page at `/` lists them. The open
+world and the pages of the render pipeline's parts draw data that is made on your own machine first and is
+not in the assets (`tools/world/`; [the parts' pages](docs/reference/url-options.md#the-parts-pages)).
 
 ## Quick start
 
@@ -87,40 +79,23 @@ npm run dev
 ```
 
 Then open <http://127.0.0.1:5190/>. The first time the dev server starts, it downloads the assets
-(textures, sky data, people and their motion) into `public/`, which git ignores.
+(sky data, people and their motion) into `public/`, which git ignores.
 
 Pages to try:
 
 | Address | What you see |
 | --- | --- |
 | <http://127.0.0.1:5190/> | The list of the pages |
-| <http://127.0.0.1:5190/scenes.html?scene=sea&weather=fair&preset=sunset> | A test scene of the render pipeline (`ball`, `empty`, `sea` or `plants`) at sunset |
 | <http://127.0.0.1:5190/cameras.html> | The camera system: every view and move, in a yard with two people |
 | <http://127.0.0.1:5190/motions.html> | People moving in every way of the motion library |
 | <http://127.0.0.1:5190/world.html> | The open world, to walk through, once its land is made |
 
 See [URL options](docs/reference/url-options.md) for every option.
 
-## Use Ponlai in your own project
+## Work with it
 
-To start a new project, copy [the blank project](templates/blank/README.md): a minimal scene with
-the sky, sea, lighting and post-processing around a single rock for you to replace, with the tools
-set up and the assets included. From your clone of this repository:
-
-```bash
-node tools/repo/assets.mjs pull
-cp -RL templates/blank ~/my-project
-cd ~/my-project
-npm install
-npm run dev
-```
-
-`cp -RL` follows the template's symbolic links, so the copy includes the render pipeline, the
-tools and the assets, and runs on its own. Its README explains each file, how to choose a look and
-how to set up the tools.
-
-To add the tools to an existing project, see [the tools' README](tools/kit/README.md). The agent
-skills work in any project ([see below](#agent-skills)).
+To start a project of your own, clone this repository: the packages are not on npm. The agent skills work
+in any project ([see below](#agent-skills)).
 
 To work on Ponlai itself, [Joining in](.github/CONTRIBUTING.md) lists the extra programs the checks
 and tools need.

@@ -1,6 +1,6 @@
 // What three.js's renderer holds of the GPU, for code that works on the same device with passes of its
 // own: `renderer.backend` is public in three r187, but what it carries is not typed and changes between
-// versions (`three-internals.json` lists it). A caller with its own narrower type names it as the type
+// versions (tools/repo/verify-three-internals.mjs checks it). A caller with its own narrower type names it as the type
 // argument.
 
 interface Holds { device: unknown; get( object: unknown ): { texture?: object } }

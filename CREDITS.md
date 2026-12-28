@@ -16,39 +16,15 @@ Papers, talks and techniques are credited in a comment where they are used.
 All MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)) but for the last; each adapted file names its source
 and carries the notice.
 
-- [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
-  Solutions LLC. The ocean, the water, the sky, the clouds, the haze and the post-processing, in
-  `packages/render/`, the shore's waves (`packages/render/ocean/ShoreWaves.ts`,
-  `ShoreWaveField.ts`), the beaches' surf (`packages/render/ocean/Surf.ts`) and its foam
-  (`packages/render/ocean/SurfFoam.ts`).
 - [squirrel-view](https://github.com/Zambrini/squirrel-view-opus-5-6), by Zambrini: © 2026 Zambrini.
   The bending of a leaf's sheet and its veins (`packages/render/vegetation/grown/Blade.ts`,
   `Paint.ts`).
 - [threejs-fire-pro](https://github.com/dgreenheck/threejs-fire-pro), by Daniel Greenheck: © 2026
   Daniel Greenheck. The campfire's flame and smoke (`packages/render/fire/`), and the simulation they
   are baked from (`tools/render/bake-campfire.mjs`).
-- [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
-  Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
-- [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.
-  Earthshine (`packages/render/sky/NightSky.ts`).
-- [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins: © 2014 David
-  Hoskins. Hashes in `packages/render/materials/CloudNoise.ts` and `packages/render/ocean/Water.ts`.
-- `LightningStrike.js`, by yomboprime, from the three.js examples as kept in
-  [three-stdlib](https://github.com/pmndrs/three-stdlib): © 2010-2023 three.js authors,
-  © 2021-2023 Poimandres. The lightning channel (`packages/render/weather/LightningStrike.ts`).
 - [VolumetricCloudsCS1](https://github.com/anthonytoumaibrahim/VolumetricCloudsCS1), by Anthony
-  Ibrahim: © 2026 Anthony Ibrahim. Lightning, rain curtains and the rainbow's bake, in
-  `packages/render/sky/`, `packages/render/weather/Lightning.ts` and
-  `tools/render/bake-rainbow-table.mjs`. Its licence's exception covers light halo shaders, which
-  Ponlai does not use.
-- [threejs-conference](https://github.com/ektogamat/threejs-conference), by Anderson Mancini and
-  Sunag: © 2026 Anderson Mancini and Sunag; the same pattern in the three.js example
-  `webgpu_compute_particles_rain.html`, © 2010-2026 three.js authors. Collision rain
-  (`packages/render/weather/RainCollision.ts`, `RainDrops.ts`).
-- AMD FidelityFX Super Resolution 1, through three.js's `FSR1Node`: © 2021 Advanced Micro Devices,
-  Inc., © 2010-2026 three.js authors. `packages/render/post/FSR.ts`.
-- three.js's `PMREMGenerator` and `PMREMUtils`: © 2010-2026 three.js authors. The environment's GGX
-  prefilter (`packages/render/sky/Prefilter.ts`).
+  Ibrahim: © 2026 Anthony Ibrahim. The rainbow's bake (`tools/render/bake-rainbow-table.mjs`). Its
+  licence's exception covers light halo shaders, which Ponlai does not use.
 - [AMD FidelityFX SDK](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) 2.3.0, FSR 3
   upscaler: © 2026 Advanced Micro Devices, Inc. (the MIT section of the SDK's licence).
   `packages/render/upscale/`.

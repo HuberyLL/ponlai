@@ -23,8 +23,8 @@ import {
 // - The 16-bit and paired versions (FsrRcasH, FsrRcasHx2) and the EASU part of ffx_fsr1.h are not
 //   ported (32-bit only).
 // - `FsrRcasF`'s out parameters become a returned vec3; its callbacks (`FsrRcasLoadF`,
-//   `FsrRcasInputF`) are passed in, as the including file defines them upstream (Fsr3Upscaler.ts
-//   `sharpened`).
+//   `FsrRcasInputF`) are passed in, as the including file defines them upstream (Upscaler.ts
+//   `sharpen`).
 // - HLSL's `rcp` in `ffxReciprocal` is an exact 1 / x here (Core.ts).
 
 export const FSR_RCAS_LIMIT = 0.25 - ( 1.0 / 16.0 );

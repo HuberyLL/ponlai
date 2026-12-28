@@ -11,7 +11,7 @@ import { ffxAsUInt32Cpu, type N } from './Core.ts';
 import {
 	FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS, FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID,
 	FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY,
-	FFX_FSR3UPSCALER_PASS_ACCUMULATE, FFX_FSR3UPSCALER_PASS_DEBUG_VIEW, FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE,
+	FFX_FSR3UPSCALER_PASS_ACCUMULATE,
 	getPassOptions, type Fsr3ClearJob,
 } from './Host.ts';
 import * as R from './Resources.ts';
@@ -25,8 +25,6 @@ import { iShadingChangeMipStart } from './Common.ts';
 import { PrepareReactivity } from './PrepareReactivity.ts';
 import { LumaInstability } from './LumaInstability.ts';
 import { AccumulatePixel } from './Accumulate.ts';
-import { DebugView } from './DebugView.ts';
-import { GenerateReactive } from './AutogenReactive.ts';
 import { skyPassThrough, tiledReactivity } from './Specialised.ts';
 
 // FSR 3's pass entry points: one compute kernel per upstream pass, with its permutation.
@@ -38,7 +36,7 @@ import { skyPassThrough, tiledReactivity } from './Specialised.ts';
 //
 // How the integration dispatches them (three r187): `renderer.compute( kernel, [ x, y, 1 ] )` with
 // the workgroup counts of `getFixedDispatchSize` (from the context's max render and upscale sizes,
-// the canvas's: fixed per canvas, so no pipeline changes with the render size); three passes an
+// the picture's: fixed per picture size, so no pipeline changes with the render size); three passes an
 // array dispatch size straight to `dispatchWorkgroups` and bakes no count into the shader (only
 // a numeric `count` adds a bounds check). The kernels read the live sizes from the uniforms and
 // skip whole workgroups past upstream's own workgroup counts for this frame (`Host.ts`'s plan
@@ -51,15 +49,16 @@ import { skyPassThrough, tiledReactivity } from './Specialised.ts';
 // Per frame, in order: `Host.ts` `Fsr3UpscalerContext.dispatch` -> `Bindings.setFrame( plan )` ->
 // the plan's clears (`clear( job )`) -> each job's kernel (`pass( id )`), the SPD tail
 // (`lumaPyramidTail`) right after the luminance pyramid when `plan.spdTail` (the shading-change
-// tail stores nothing, ShadingChangePyramid.ts: the integration skips it, Fsr3Upscaler.ts).
+// tail stores nothing, ShadingChangePyramid.ts: Upscaler.ts skips it).
 //
 // Differences from upstream: this renderer's own versions of the reactivity pass's neighbourhoods
-// and of the accumulation over the sky, and no ACCUMULATE_SHARPEN nor RCAS kernel, the post chain
-// sharpening instead (Specialised.ts); the early-outs above (upstream sizes its dispatches
+// and of the accumulation over the sky, and no ACCUMULATE_SHARPEN nor RCAS kernel, the
+// sharpening being Upscaler.ts's own; the early-outs above (upstream sizes its dispatches
 // instead); the SPD tails (Spd.ts); the SPD_MIPS clear clears only the levels some pass reads (0..2
 // and 5); the clears are kernels (a WebGPU clear exists only for render attachments and buffers),
 // one per target, writing the values Host.ts lists; the Xbox variants (paired 16-bit accumulation,
-// wave32, scheduler hints) and the root signatures are not ported.
+// wave32, scheduler hints), the root signatures, the debug view and the reactive-mask generator are not
+// ported.
 
 // SPD_MIPS's levels some pass reads: the shading change's ( iShadingChangeMipStart ..
 // s_MipLevelsToUse - 1 ) and the luminance pyramid tail's 5
@@ -170,20 +169,6 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 				const accumulate = () => AccumulatePixel( b, o, iPxHrPos );
 				if ( sampleColor ) skyPassThrough( b, iPxHrPos, sampleColor, accumulate );
 				else accumulate();
-
-			} );
-			case FFX_FSR3UPSCALER_PASS_DEBUG_VIEW: return kernel( 'DebugView', [ 8, 8 ], dst, () => {
-
-				skipWorkgroupsOutside( dstGroups() );
-				DebugView( b, ivec2( globalId.xy ) );
-
-			} );
-			case FFX_FSR3UPSCALER_PASS_GENERATE_REACTIVE: return kernel( 'GenerateReactive', [ 8, 8 ], src, () => {
-
-				// ( the generator's own render size is the description's; the integration passes the
-				// upscaler's, so the live count reads RenderSize() )
-				skipWorkgroupsOutside( srcGroups() );
-				GenerateReactive( b, ivec2( workgroupId.xy.mul( uvec2( 8, 8 ) ).add( localId.xy ) ) );
 
 			} );
 			default: throw new Error( `FSR3: no kernel for pass ${ passId }` );

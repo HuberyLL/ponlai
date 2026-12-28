@@ -1,6 +1,6 @@
 // Checks the direction of the imports between the code's layers and the other rules of the layers.
 //
-// Run it after adding a file or an import across folders, or a userData key; it is part of `npm run
+// Run it after adding a file or an import across folders; it is part of `npm run
 // check`. tools/repo/verify-entry-points.mjs checks how the entry points themselves load.
 //
 // Usage:
@@ -20,19 +20,16 @@
 // - headless: for the code that loads without three.js, in a worker and in node. A package
 //   that is headless throughout (motion) offers this one alone.
 // - setup (the render pipeline's): what the app needs before the pipeline's other modules load (the
-//   settings, the look, the quality tiers and the render scale they set).
+//   settings' parser, the quality tiers and the graphics choices).
 // - plants, ground, reef, making, building (the render pipeline's): the grown plants' numbers, the
 //   ground's, the sea floor's, those of the pieces things are made of and the buildings', apart from the headless one likewise.
 // - detail, details (the render pipeline's): the detail system, for a page of its own and for what builds things ahead
 //   (it takes three.js's copy of meshoptimizer), checked as main ones.
-// - browser (the render pipeline's and the camera's): the host a running scene takes from a browser
-//   page, and what reads its mouse and keys, which only the app layer imports.
-// - light (the render pipeline's): the new light, which a page of its own loads until it takes the
-//   place of the old, checked as a main one.
+// - browser (the camera's): what reads a browser page's mouse and keys, which only the app layer imports.
+// - light (the render pipeline's): the light, checked as a main one.
 // - effects (the render pipeline's): fires, smoke, bolts and the like in that light, checked as a main one.
-// - sea (the render pipeline's): the new water alone, for the pages it is built on, checked as a main one.
-// - clouds, heavens (the render pipeline's): the new sky, which stands on its own beside the running
-//   pipeline, checked as main ones.
+// - sea (the render pipeline's): the water, checked as a main one.
+// - clouds, heavens (the render pipeline's): the sky, checked as main ones.
 // The modules the app loads on demand are lazy entry points (`lazy`): the main entry points leave
 // them out, so they keep chunks of their own.
 //
@@ -54,38 +51,26 @@
 //   or a dynamic import that names it (a namespace import takes them all). A lazy entry point that
 //   is not one of its package's entry points is a module of the package as well, and its names
 //   need only some other file that takes them. No name is exported by two entry points.
-// - The test scenes: a file under `demos/scenes/` (the scene page and the scenes it shows) imports
+// - The parts' pages: a file under `demos/scenes/` (a page that shows one part by itself) imports
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
-//   kind of import: a scene is built from the render pipeline alone.
+//   kind of import: a part's page is built from the render pipeline alone.
 // - The entry points but the main, detail, light, effects, sea, clouds and heavens ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
 // - The browser-globals check: the packages name none of the browser globals in PAGE (the address, the browser's
 //   storage, the document, window, navigator, URLSearchParams, the frame callbacks, workers,
 //   IndexedDB, fetch), outside the files in PAGE_NEEDS. Each of those files is the one place of a
-//   need the render pipeline has of the browser (the frame pacing, the workers' start,
-//   the assets' fetch, the textures' canvas, the settings' parser), and it may name only the
+//   need the packages have of the browser (the workers' start,
+//   the assets' fetch, the settings' parser), and it may name only the
 //   globals that need takes. The app layer owns the rest and
 //   hands the render pipeline what it needs (the canvas, the settings, the storage). A name counts
 //   by what it resolves to, so a local of the same name passes and `globalThis.x` is not seen; type
 //   positions (`typeof window`) are not code and pass.
-// - The state check: an exported module-level variable is written only by its own file, outside the
-//   pairs in STATE (the variable, as 'file:name', and the other files that write it). STATE only
-//   shrinks: a pair in it that no longer writes fails, so the entry is removed with the change that
-//   gives the state one writer (a creation parameter, a field of an instance, or a call of an
-//   operation its owner exports). A writer in another layer than the owner's must also be in
-//   ACROSS, which only shrinks too. A write is an assignment (or `++` / `--`) whose target is a
-//   property chain rooted at the variable (`state.field = x`, `uniforms.gain.value = x`), found
-//   through the import's binding; a method that mutates (`vector.copy( x )`) and a GUI bound to a
-//   field are not seen.
-// - The userData check: a file names only the `userData` keys the render pipeline declares
-//   (packages/render/UserData.ts: the key, who sets it, who reads it, what it means) and, above the
-//   render pipeline, those its own layer declares it keeps to itself (`userData` in
-//   tools/repo/layers.json: each layer's file and list). Every key on the render pipeline's list is named by
-//   some file of the code, every key on a layer's list by a file of that layer, and no layer's list
-//   repeats a key of the render pipeline's. A key counts where it is written after the bag
-//   (`x.userData.key`, `x.userData[ 'key' ]`); one reached through an alias of the bag (`const data
-//   = material.userData`) or a computed name is not seen.
+// - The state check: an exported module-level variable is written only by its own file; another file
+//   gives it a creation parameter, a field of an instance, or a call of an operation its owner
+//   exports. A write is an assignment (or `++` / `--`) whose target is a property chain rooted at
+//   the variable (`state.field = x`, `uniforms.gain.value = x`), found through the import's
+//   binding; a method that mutates (`vector.copy( x )`) is not seen.
 //
 // Output: a summary on stdout, every upward import found (known or not), then PASS or FAIL with the
 // failures.
@@ -97,7 +82,6 @@
 import '../kit/help.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { ROOT } from '../kit/root.mjs';
 
@@ -117,41 +101,13 @@ const PAGE = [ 'location', 'localStorage', 'sessionStorage', 'document', 'window
 // Workers start in the module that names their script: the build bundles a worker only from a
 // literal `new Worker( new URL( ... ) )`, so each layer's workers start in their own file.
 const PAGE_NEEDS = {
-	'packages/render/post/FramePacer.ts': { need: 'frame pacing', names: [ 'requestAnimationFrame', 'cancelAnimationFrame' ] },
-	'packages/render/ocean/ShoreWaves.ts': { need: 'the shore field\'s worker', names: [ 'Worker' ] },
-	'packages/render/ocean/LaceBake.ts': { need: 'the surf foam\'s lace worker', names: [ 'Worker' ] },
 	'game/npc/brain/Server.ts': { need: 'the models\' endpoints', names: [ 'fetch' ] },
 	'packages/render/FetchAsset.ts': { need: 'the assets\' fetch', names: [ 'fetch' ] },
 	'packages/render/clouds/ReadBook.ts': { need: 'the worker that brings the grown clouds', names: [ 'Worker' ] },
 	'packages/render/clouds/bookWorker.ts': { need: 'the parts of the grown clouds\' files', names: [ 'fetch' ] },
 	'packages/render/heavens/Slicer.ts': { need: 'the sky\'s worker', names: [ 'Worker' ] },
-	'packages/render/vegetation/LeafTexture.ts': { need: 'the textures\' canvas', names: [ 'document' ] },
 	'packages/render/Settings.ts': { need: 'the settings\' parser', names: [ 'URLSearchParams' ] },
-	'packages/render/assemble/BrowserHost.ts': { need: 'a running scene\'s host in a browser page', names: [ 'window', 'document', 'navigator' ] },
 };
-
-// As 'owner file:variable' -> the files that write it (paths from the repository's root). Remove a
-// writer, or the entry, with the change that ends its writes; never add one.
-const STATE = {
-	'packages/render/debug/DebugFlags.ts:debugFlags': [ 'packages/render/post/SubmitBatch.ts', 'packages/render/vegetation/VegetationPrepass.ts' ],
-	'packages/render/lighting/AmbientGrade.ts:ambient': [ 'packages/render/lighting/AmbientRelight.ts' ],
-	'packages/render/lighting/SurfaceBRDF.ts:keyGlint': [ 'packages/render/RenderStages.ts' ],
-	'packages/render/ocean/Water.ts:keyChroma': [ 'packages/render/RenderStages.ts' ],
-	'packages/render/post/GTAO.ts:gtaoMap': [ 'packages/render/post/Pipeline.ts' ],
-	'packages/render/post/GTAO.ts:gtaoView': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/PipelinePasses.ts' ],
-	'packages/render/post/Jitter.ts:jitter': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/GroundTruth.ts', 'packages/render/post/Fsr3Upscaler.ts' ],
-	'packages/render/post/MeadowShadows.ts:screenShadeSize': [ 'packages/render/post/Pipeline.ts' ],
-	'packages/render/post/MeadowShadows.ts:meadowShadows': [ 'packages/render/post/Pipeline.ts' ],
-	'packages/render/post/MeadowShadows.ts:screenShadowView': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/PipelinePasses.ts' ],
-	'packages/render/post/Motion.ts:reactiveUniforms': [ 'packages/render/weather/Lightning.ts' ],
-	'packages/render/post/MipBias.ts:fsr3MipBiasScale': [ 'packages/render/post/Fsr3Upscaler.ts' ],
-	'packages/render/shared.ts:shared': [ 'packages/render/RenderStages.ts', 'packages/render/sky/SkyTrack.ts', 'packages/render/weather/RainCollision.ts' ],
-	'packages/render/sky/SkyRetune.ts:skyRetune': [ 'packages/render/RenderStages.ts' ],
-	'packages/render/vegetation/VegetationShadow.ts:shadowWindOn': [ 'packages/render/lighting/SunShadow.ts' ],
-};
-// The pairs of STATE whose writer sits in another layer than the state's owner, as 'owner
-// file:variable <- writer'.
-const ACROSS = [];
 
 for ( const a of process.argv.slice( 2 ) ) {
 
@@ -348,30 +304,6 @@ function stateWrites( program ) {
 
 }
 
-function userDataKeys( program ) {
-
-	const hits = [];
-	for ( const source of program.getSourceFiles() ) {
-
-		const file = path.relative( SRC, source.fileName ).split( path.sep ).join( '/' );
-		if ( outside( file ) ) continue;
-		const bag = ( node ) => ( ts.isPropertyAccessExpression( node ) && node.name.text === 'userData' ) || ( ts.isIdentifier( node ) && node.text === 'userData' );
-		const visit = ( node ) => {
-
-			let key = null;
-			if ( ts.isPropertyAccessExpression( node ) && bag( node.expression ) ) key = node.name.text;
-			else if ( ts.isElementAccessExpression( node ) && bag( node.expression ) && ts.isStringLiteralLike( node.argumentExpression ) ) key = node.argumentExpression.text;
-			if ( key !== null ) hits.push( { file, line: source.getLineAndCharacterOfPosition( node.getStart( source ) ).line + 1, key } );
-			ts.forEachChild( node, visit );
-
-		};
-		visit( source );
-
-	}
-	return hits;
-
-}
-
 /** Each name a file of the code takes from another file, as a map from the file it names (from the
  * repository's root) to { name: [ the files that take it ] }. A re-export counts under the exported
  * name, not a local alias; a dynamic import where the name is written at the import (`( await
@@ -519,7 +451,7 @@ for ( const from of files ) {
 // whatever the kind of import
 const SCENES_DIR = 'demos/scenes/';
 const sceneFiles = files.filter( ( f ) => f.startsWith( SCENES_DIR ) );
-if ( sceneFiles.length === 0 ) failures.push( `test scenes: no file under ${ SCENES_DIR }` );
+if ( sceneFiles.length === 0 ) failures.push( `the parts' pages: no file under ${ SCENES_DIR }` );
 for ( const from of sceneFiles ) {
 
 	for ( const { spec } of importKinds( from ) ) {
@@ -527,7 +459,7 @@ for ( const from of sceneFiles ) {
 		const to = resolve( from, spec );
 		if ( ! to || ! ( to in table ) || to.startsWith( SCENES_DIR ) ) continue;
 		if ( entryPoints.get( to )?.layer === 'render' || ( lazy.has( to ) && table[ to ] === 'render' ) ) continue;
-		failures.push( `${ from }: imports ${ to }: a test scene imports only the render pipeline's entry points (${ Object.values( layers.entryPoints.render ).join( ', ' ) }), its lazy entry points and the files beside it` );
+		failures.push( `${ from }: imports ${ to }: a part's page imports only the render pipeline's entry points (${ Object.values( layers.entryPoints.render ).join( ', ' ) }), its lazy entry points and the files beside it` );
 
 	}
 
@@ -556,29 +488,9 @@ for ( const { file, line, name } of pageHits ) {
 
 }
 
-const states = stateWrites( program );
-let statePairs = 0;
-for ( const [ key, writers ] of states ) {
+for ( const [ key, writers ] of stateWrites( program ) ) for ( const writer of writers ) {
 
-	const owner = key.split( ':' )[ 0 ];
-	for ( const writer of writers ) {
-
-		statePairs ++;
-		if ( ! STATE[ key ]?.includes( writer ) ) failures.push( `${ writer } writes ${ key }: a module's state is written by its own file (give it a creation parameter, an instance's field or an operation of its owner)` );
-		else if ( table[ writer ] !== table[ owner ] && ! ACROSS.includes( `${ key } <- ${ writer }` ) ) failures.push( `${ writer } (${ table[ writer ] }) writes ${ key } (${ table[ owner ] }): a write across layers` );
-
-	}
-
-}
-for ( const [ key, writers ] of Object.entries( STATE ) ) for ( const writer of writers ) {
-
-	if ( ! states.get( key )?.has( writer ) ) failures.push( `STATE lists ${ writer } writing ${ key }, which it no longer does: remove the entry` );
-
-}
-for ( const pair of ACROSS ) {
-
-	const [ key, writer ] = pair.split( ' <- ' );
-	if ( ! STATE[ key ]?.includes( writer ) || table[ writer ] === table[ key.split( ':' )[ 0 ] ] ) failures.push( `ACROSS lists '${ pair }', which is not a write across layers in STATE: remove the entry` );
+	failures.push( `${ writer } writes ${ key }: a module's state is written by its own file (give it a creation parameter, an instance's field or an operation of its owner)` );
 
 }
 
@@ -607,38 +519,7 @@ for ( const file of new Set( [ ...entryPoints.keys(), ...lazy ] ) ) {
 }
 for ( const [ name, from ] of entryPointNames ) if ( from.length > 1 ) failures.push( `${ name }: exported by ${ from.join( ' and ' ) }: a name leaves its package through one entry point` );
 
-const userLists = {};
-for ( const [ layer, { file, list } ] of Object.entries( layers.userData ?? {} ) ) {
-
-	if ( table[ file ] !== layer ) failures.push( `tools/repo/layers.json: the userData list ${ file } is not in the ${ layer } layer` );
-	userLists[ layer ] = { file, keys: ( await import( pathToFileURL( path.join( SRC, file ) ).href ) )[ list ] ?? {} };
-
-}
-const USER_DATA = userLists.render?.keys ?? {};
-if ( ! userLists.render ) failures.push( 'tools/repo/layers.json: names no userData list for the render layer' );
-const userKeys = userDataKeys( program );
-for ( const { file, line, key } of userKeys ) {
-
-	const layer = table[ file ];
-	if ( key in USER_DATA ) continue;
-	if ( layer !== 'render' && userLists[ layer ] && key in userLists[ layer ].keys ) continue;
-	const own = layer === 'render' ? '' : userLists[ layer ] ? `, or ${ userLists[ layer ].file } if the ${ layer } layer keeps it to itself` : `, or a list of the ${ layer } layer's own (tools/repo/layers.json, userData) if it keeps it to itself`;
-	failures.push( `${ file }:${ line }: names userData.${ key }, which ${ userLists.render?.file } does not declare (${ layer } layer): declare the key there${ own }` );
-
-}
-for ( const [ layer, { file, keys } ] of Object.entries( userLists ) ) {
-
-	for ( const key of Object.keys( keys ) ) {
-
-		if ( layer !== 'render' && key in USER_DATA ) failures.push( `${ file } declares '${ key }', which the render pipeline's list declares too: remove the entry` );
-		const named = userKeys.some( ( hit ) => hit.key === key && ( layer === 'render' || table[ hit.file ] === layer ) );
-		if ( ! named ) failures.push( `${ file } declares '${ key }', which no file ${ layer === 'render' ? 'of the code' : `of the ${ layer } layer` } names: remove the entry` );
-
-	}
-
-}
-
-console.log( `verify-layers: ${ files.length } files, ${ edges } imports, ${ upward.size } upward (${ KNOWN.length } known), ${ across } across packages, ${ entryPoints.size } entry points and ${ lazy.size } lazy, ${ sceneFiles.length } test scene files, the headless and setup entry points' ${ headlessFiles.size } files, ${ pageHits.length } browser globals named (${ Object.keys( PAGE_NEEDS ).length } files allowed), ${ statePairs } writes of another file's state (${ ACROSS.length } across layers), ${ Object.entries( userLists ).map( ( [ l, { keys } ] ) => `${ Object.keys( keys ).length } ${ l }` ).join( ' and ' ) } userData keys declared and ${ exitNameCount } names in the entry points` );
+console.log( `verify-layers: ${ files.length } files, ${ edges } imports, ${ upward.size } upward (${ KNOWN.length } known), ${ across } across packages, ${ entryPoints.size } entry points and ${ lazy.size } lazy, ${ sceneFiles.length } files of the parts' pages, the headless and setup entry points' ${ headlessFiles.size } files, ${ pageHits.length } browser globals named (${ Object.keys( PAGE_NEEDS ).length } files allowed) and ${ exitNameCount } names in the entry points` );
 for ( const [ key, pair ] of [ ...upward ].sort() ) console.log( `  ${ known.has( key ) ? 'known' : 'NEW  ' } ${ pair }: ${ key }` );
 if ( failures.length ) {
 

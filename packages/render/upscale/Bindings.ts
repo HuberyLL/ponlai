@@ -13,7 +13,7 @@ import {
 import { ffxAsFloat, ffxAsUInt32, ffxFract, type N } from './Core.ts';
 import {
 	FFX_FSR3UPSCALER_ENABLE_AUTO_EXPOSURE, getResourceAliases,
-	type Fsr3ShaderOptions, type Fsr3FramePlan, type Fsr3UpscalerGenerateReactiveConstants,
+	type Fsr3ShaderOptions, type Fsr3FramePlan,
 } from './Host.ts';
 import * as R from './Resources.ts';
 import { ownBinding } from '../util/OwnBinding.ts';
@@ -21,7 +21,7 @@ import { ownBinding } from '../util/OwnBinding.ts';
 // FSR 3's bindings: the constant buffers and resource callbacks by their upstream names.
 //
 // ffx_fsr3upscaler_callbacks_hlsl.h as one object: the three constant buffers (cbFSR3Upscaler,
-// cbSPD, cbRCAS, and cbGenerateReactive) as uniforms with upstream's getters, and every resource
+// cbSPD and cbRCAS) as uniforms with upstream's getters, and every resource
 // callback (`Load*`, `Store*`, `Sample*`, `Get*ResourceDimensions`). The shader modules call only
 // these, so a later diff against a new SDK release maps line to line.
 //
@@ -30,8 +30,7 @@ import { ownBinding } from '../util/OwnBinding.ts';
 //   ACCUMULATION_1 / _2, INTERNAL_UPSCALED_COLOR_1 / _2, LUMA_HISTORY_1 / _2, LUMA_1 / _2,
 //   INTERMEDIATE_FP16x1, SHADING_CHANGE, NEW_LOCKS, SPD_MIPS, FARTHEST_DEPTH_MIP1,
 //   DILATED_REACTIVE_MASKS, DILATED_DEPTH, DILATED_MOTION_VECTORS, LANCZOS_LUT), plus
-//   UPSCALED_OUTPUT (the upscaler's output, a StorageTexture of the upscale-max size) and, for the
-//   reactive-mask generator, AUTOREACTIVE (render-max size). Each written one is a StorageTexture
+//   UPSCALED_OUTPUT (the upscaler's output, a StorageTexture of the upscale-max size). Each written one is a StorageTexture
 //   in `FSR3_INTERNAL_RESOURCES`'s format; the linearly sampled ones have LinearFilter and
 //   ClampToEdgeWrapping (SPD_MIPS a mip filter: `LinearMipmapNearestFilter`).
 // - `buffers`: the reconstructed previous nearest depth (StorageBufferAttribute of render-max
@@ -50,7 +49,6 @@ import { ownBinding } from '../util/OwnBinding.ts';
 //                                                  (optional: the default reactivity, 0, 1 x 1)
 //     LoadTransparencyAndCompositionMask( p ), SampleTransparencyAndCompositionMask( uv ),
 //     GetTransparencyAndCompositionMaskResourceDimensions()   (optional, as the reactive mask)
-//     LoadOpaqueOnly( p ) -> vec3                  (the reactive-mask generator only)
 //     SampleInputColor( uv ), SampleInputDepth( uv )   (no pass calls them; optional)
 //   Out-of-bounds coordinates reach LoadInputMotionVector only with display-resolution motion
 //   vectors; an accessor returns 0 there, as a D3D load does.
@@ -59,9 +57,8 @@ import { ownBinding } from '../util/OwnBinding.ts';
 //   where it is first built and reads that variable at later uses, and the kernels first call some
 //   accessors inside a branch (`Exposure()` inside the accumulate kernel's reprojection and
 //   LumaInstability's `If`). r187 builds such a value again where the block it was first built in
-//   is not visible (nodes/core/Node.js, the flow blocks); a new node per call does not depend on it. A float uniform is emitted as its uniform at each use. The app's exposure
-//   is a texture load (the exposure state's texel, `Pipeline.ts`), so its accessor builds the load
-//   anew at each call too.
+//   is not visible (nodes/core/Node.js, the flow blocks); a new node per call does not depend on it.
+//   A float uniform is emitted as its uniform at each use.
 // - `setFrame( plan )` each frame before the dispatches: copies the plan's constants into the
 //   uniforms and points every ping-pong and aliased binding at this frame's side (a new bind
 //   group, no new pipeline).
@@ -86,13 +83,13 @@ import { ownBinding } from '../util/OwnBinding.ts';
 // - The SPD atomic counter callbacks (`SPD_IncreaseAtomicCounter`, `SPD_ResetAtomicCounter`) are
 //   gone with the counter (Spd.ts); `RWLoadPyramid( p, 5 )`, the tail's only read, loads SPD_MIPS's
 //   level 5 through a sampled binding in the tail's own dispatch.
-// - r32float does not filter in WebGPU core: `SampleLanczos2Weight` and `SampleDilatedDepth`
-//   filter by hand, the same weights as a bilinear clamp-to-edge sample.
+// - r32float does not filter in WebGPU core: `SampleLanczos2Weight` filters by
+//   hand, the same weights as a bilinear clamp-to-edge sample.
 // - `GetSPDMipDimensions` and the resource dimension getters read `textureDimensions` (level 0's:
 //   three r187 drops the level for a storage texture, so a mip's size is level 0's halved).
 // - The deprecated auto-composition and pre/post-alpha callbacks (`StoreAutoReactive`,
-//   `LoadPrevPreAlpha`, ...) belong to the removed TCR pass and are not ported; the reactive-mask
-//   generator stores straight into `rw_output_autoreactive` as its pass file does.
+//   `LoadPrevPreAlpha`, ...) belong to the removed TCR pass and are not ported, nor is the
+//   reactive-mask generator.
 
 export interface Fsr3Inputs {
 	LoadInputColor: ( p: N ) => N;
@@ -105,7 +102,6 @@ export interface Fsr3Inputs {
 	LoadTransparencyAndCompositionMask?: ( p: N ) => N;
 	SampleTransparencyAndCompositionMask?: ( uv: N ) => N;
 	GetTransparencyAndCompositionMaskResourceDimensions?: () => N;
-	LoadOpaqueOnly?: ( p: N ) => N;
 	SampleInputColor?: ( uv: N ) => N;
 	SampleInputDepth?: ( uv: N ) => N;
 }
@@ -171,12 +167,6 @@ export class Fsr3Bindings {
 
 	// cbRCAS
 	readonly rcasConfig = uniform( 'uvec4' ).setName( 'rcasConfig' ) as N;
-
-	// cbGenerateReactive (the reactive-mask generator)
-	readonly gen_reactive_scale = uniform( 'float' ).setName( 'gen_reactive_scale' ) as N;
-	readonly gen_reactive_threshold = uniform( 'float' ).setName( 'gen_reactive_threshold' ) as N;
-	readonly gen_reactive_binaryValue = uniform( 'float' ).setName( 'gen_reactive_binaryValue' ) as N;
-	readonly gen_reactive_flags = uniform( 'uint' ).setName( 'gen_reactive_flags' ) as N;
 
 	constructor( desc: Fsr3BindingsDescription ) {
 
@@ -245,16 +235,6 @@ export class Fsr3Bindings {
 
 		this.reconstructedDepthBuffer = buffer;
 		for ( const node of [ this.reconstructedDepthRead, this.reconstructedDepthAtomic, this.reconstructedDepthWrite ] ) if ( node !== null ) node.value = buffer;
-
-	}
-
-	/** ffxFsr3UpscalerContextGenerateReactiveMask's constants. */
-	setGenerateReactive( c: Fsr3UpscalerGenerateReactiveConstants ): void {
-
-		this.gen_reactive_scale.value = c.scale;
-		this.gen_reactive_threshold.value = c.threshold;
-		this.gen_reactive_binaryValue.value = c.binaryValue;
-		this.gen_reactive_flags.value = c.flags;
 
 	}
 
@@ -409,12 +389,6 @@ export class Fsr3Bindings {
 
 	// cbRCAS
 	RCASConfig(): N { return this.rcasConfig; }
-
-	// cbGenerateReactive
-	GenReactiveScale(): N { return this.gen_reactive_scale; }
-	GenReactiveThreshold(): N { return this.gen_reactive_threshold; }
-	GenReactiveBinaryValue(): N { return this.gen_reactive_binaryValue; }
-	GenReactiveFlags(): N { return this.gen_reactive_flags; }
 
 	// cbSPD
 	MipCount(): N { return this.mips; }
@@ -701,7 +675,6 @@ export class Fsr3Bindings {
 
 	LoadDilatedDepth( iPxInput: N ): N { return this.srvLoadZeroOutside( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_DEPTH, iPxInput ).x; }
 
-	SampleDilatedDepth( fUV: N ): N { return this.srvSampleBilinear( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_DEPTH, fUV ); }
 
 	/** r_input_exposure[ 0, 0 ].x with upstream's fallback (0 -> 1); with auto exposure the input is FRAME_INFO. */
 	Exposure(): N {
@@ -733,20 +706,6 @@ export class Fsr3Bindings {
 	StoreDilatedReactiveMasks( iPxPos: N, fDilatedReactiveMasks: N ): void {
 
 		this.storeIf( this.uav( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_REACTIVE_MASKS ), iPxPos, fDilatedReactiveMasks, this.resourceSize( 'renderMax' ) );
-
-	}
-
-	LoadOpaqueOnly( iPxPos: N ): N {
-
-		if ( this.inputs.LoadOpaqueOnly === undefined ) throw new Error( 'FSR3: LoadOpaqueOnly not provided' );
-		return this.inputs.LoadOpaqueOnly( iPxPos );
-
-	}
-
-	/** The reactive-mask generator's output (its pass file stores straight into rw_output_autoreactive). */
-	StoreAutoReactiveValue( iPxPos: N, fReactive: N ): void {
-
-		this.storeIf( this.uav( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_AUTOREACTIVE ), iPxPos, vec4( fReactive, 0, 0, 0 ), this.resourceSize( 'renderMax' ) );
 
 	}
 

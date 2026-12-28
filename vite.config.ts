@@ -69,7 +69,7 @@ export default defineConfig( {
 		chunkSizeWarningLimit: 1500,
 		// keep third-party licence notices ( /*! ... */ ) in the bundle
 		rolldownOptions: {
-			// the list of the pages, the test scenes' (demos/scenes/), the motion preview's (demos/motions/),
+			// the list of the pages, the parts' own (demos/scenes/), the motion preview's (demos/motions/),
 			// the cameras' (demos/cameras/) and the open world's (demos/open/)
 			input: [ 'index.html', 'scenes.html', 'motions.html', 'cameras.html', 'world.html' ],
 			output: {

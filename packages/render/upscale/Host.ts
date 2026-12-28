@@ -34,7 +34,7 @@ import {
 //
 // Differences from upstream:
 // - The backend, resource registration, barriers, aliasing, shader-blob permutations,
-//   `fsr3upscalerDebugCheckDispatch` and the watermark are not ported: the frame graph and TSL
+//   `fsr3upscalerDebugCheckDispatch` and the watermark are not ported: `Upscaler.ts` and TSL
 //   take their place. `getPipelinePermutationFlags` is ported to say which options each pass is
 //   built with.
 // - The SPD atomic counter and its two clears are gone: the luminance and shading-change pyramids'
@@ -273,14 +273,6 @@ export interface Fsr3UpscalerRcasConstants {
 	rcasConfig: [ number, number, number, number ];
 }
 
-/** cbGenerateReactive of the reactive-mask generator. */
-export interface Fsr3UpscalerGenerateReactiveConstants {
-	scale: number;
-	threshold: number;
-	binaryValue: number;
-	flags: number;
-}
-
 /** ffx_fsr3upscaler.h: FfxFsr3UpscalerContextDescription (the backend left out). */
 export interface FfxFsr3UpscalerContextDescription {
 	flags: number;
@@ -306,15 +298,6 @@ export interface FfxFsr3UpscalerDispatchDescription {
 	cameraFar: number;
 	cameraFovAngleVertical: number;
 	viewSpaceToMetersFactor: number;
-	flags: number;
-}
-
-/** ffx_fsr3upscaler.h: FfxFsr3UpscalerGenerateReactiveDescription, without the resources. */
-export interface FfxFsr3UpscalerGenerateReactiveDescription {
-	renderSize: { width: number, height: number };
-	scale: number;
-	cutoffThreshold: number;
-	binaryValue: number;
 	flags: number;
 }
 
@@ -705,12 +688,6 @@ export class Fsr3UpscalerContext {
 
 		}
 
-		if ( params.flags & FFX_FSR3UPSCALER_DISPATCH_DRAW_DEBUG_VIEW ) {
-
-			jobs.push( { pass: FFX_FSR3UPSCALER_PASS_DEBUG_VIEW, dispatchX: dispatchDstX, dispatchY: dispatchDstY } );
-
-		}
-
 		const plan: Fsr3FramePlan = {
 			constants: structuredClone( constants ), spd, rcas, resourceFrameIndex: context.resourceFrameIndex,
 			srvAliases: aliases.srv, uavAliases: aliases.uav, clears, jobs, spdTail: spd.mips > 6,
@@ -719,19 +696,6 @@ export class Fsr3UpscalerContext {
 		context.resourceFrameIndex = ( context.resourceFrameIndex + 1 ) % FSR3UPSCALER_MAX_QUEUED_FRAMES;
 
 		return plan;
-
-	}
-
-	/** ffxFsr3UpscalerContextGenerateReactiveMask: the generator's constants and workgroup counts. */
-	generateReactiveMask( params: FfxFsr3UpscalerGenerateReactiveDescription ): { constants: Fsr3UpscalerGenerateReactiveConstants, dispatchX: number, dispatchY: number } {
-
-		const threadGroupWorkRegionDim = 8;
-		const dispatchSrcX = Math.trunc( ( params.renderSize.width + ( threadGroupWorkRegionDim - 1 ) ) / threadGroupWorkRegionDim );
-		const dispatchSrcY = Math.trunc( ( params.renderSize.height + ( threadGroupWorkRegionDim - 1 ) ) / threadGroupWorkRegionDim );
-		return {
-			constants: { scale: fr( params.scale ), threshold: fr( params.cutoffThreshold ), binaryValue: fr( params.binaryValue ), flags: params.flags >>> 0 },
-			dispatchX: dispatchSrcX, dispatchY: dispatchSrcY,
-		};
 
 	}
 

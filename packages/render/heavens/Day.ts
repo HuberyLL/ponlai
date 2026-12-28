@@ -31,7 +31,7 @@ export interface Day {
 }
 
 const RAD = Math.PI / 180;
-/** The latitude of an equinox day whose noon sun stands 52 degrees up (sky/SunPath.ts). */
+/** The latitude of an equinox day whose noon sun stands 52 degrees up. */
 const LATITUDE = 38;
 /** Where the great moon stands, and how wide it is, degrees. */
 export const MOON = { way: - 90, up: 16.5, wide: 30 };

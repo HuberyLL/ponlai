@@ -1,89 +1,57 @@
 # Binding: diagnosing visual defects
 
 This page holds this project's facts for the skill
-[`diagnosing-visual-defects`](../../skills/diagnosing-visual-defects/SKILL.md). Each section is
-named after the step of the skill that reads it. For a project of your own, copy the section names
-and fill in your own facts.
+[`diagnosing-visual-defects`](../../skills/diagnosing-visual-defects/SKILL.md). Each section is named
+after the step of the skill that reads it. For a project of your own, copy the section names and
+fill in your own facts.
 
-Every command that renders in a browser runs under the GPU lock, and every wait goes through
-`tools/kit/job.mjs` (`AGENTS.md`). A page script used once stays in the task's artifacts folder.
+Pictures of the open world come from `tools/world/look.mjs` (its header lists what a job may ask for),
+which starts its own server, waits for its turn on the GPU and takes the lock itself. It needs a cooked
+world in `artifacts/world/` (`tools/world/`). Every other wait goes through `tools/kit/job.mjs`.
 
 ## Reproduce
 
-- The still view is the test mode: a paused page without anti-aliasing (`debug&paused&t=12&quality=ultra`),
-  final once `settled` holds (`docs/reference/test-mode.md`).
-- Serve the checkout with `node tools/kit/serve.mjs dev`. `--sha <rev>` serves another commit, for a
-  before-and-after comparison or a bisection.
-- The cheapest views are the render pipeline's test scenes (`scenes.html`: `ball`, `empty`,
-  `plants`, `sea`), captured with `tools/render/scenes.mjs` (its header). Capture one
-  view of any page with `tools/kit/capture.mjs`, or a list of views on one warm page with
-  `tools/kit/parity/capture-set.mjs`.
-
-  ```sh
-  node tools/kit/job.mjs start --wait -- node tools/kit/gpu-lock.mjs run --shared -- \
-    node tools/render/scenes.mjs <url> <out>/before --scenes ball --times clear-noon
-  ```
-
-- To check whether two fresh loads agree, use `scenes.mjs --verify` or `capture-set.mjs --repeat`.
+- One job of `tools/world/look.mjs` at the place, hour and weather where the defect shows, as small as it
+  still shows. A part that has a page of its own (`docs/reference/url-options.md`, The parts' pages) is
+  looked at there.
+- Another commit is another checkout: `node tools/kit/serve.mjs dev --sha <rev>` makes and serves one, and
+  its own `tools/world/look.mjs` takes its pictures.
 
 ## Earlier defects
 
 Check a fingerprint against these first (the commits give the measurements):
 
-- A band low in the sky toward a set sun: the haze counted the earth's shadow twice
-  (`packages/render/weather/VolumetricHaze.ts`, commit `391d754b`).
-- Crumbs in the sea floor seen through shallow water: the sea's finest wave band was too steep for
-  its wind (`packages/render/ocean/OceanSpectrum.ts`, `591914dd`). The specks that remained came
-  from reading the floor at one point per pixel (`packages/render/ocean/Water.ts`, `1d004020`).
-- Waterline pixels that change with unrelated edits: shadow filters took derivatives in a branch
-  (`packages/render/lighting/SolarShadow.ts`, `337fe7d2`).
-- The vegetation gone for one frame after a render-scale step: depth was cleared before the pass
-  that loads it (the frame graph, `a693f742`).
-- A NaN bounding box from zero matrices in the padding of an instance pool (`96facdae`).
-- The sea's reflection gone over part of the frame while the camera orbits or pans, whole at rest
-  and in a turn in place: the mirror camera's `lookAt` read last frame's position
-  (`docs/reference/three-behaviour.md`, lookAt and manual matrices).
-- Pixels that differ between fresh loads over the water (the caustics) belong to another skill: see
-  the binding of `diagnosing-nondeterministic-frames`.
-- three.js and WebGPU behaviours that show as defects: `docs/reference/three-behaviour.md` (Split
-  draws, Build order, Uniform control flow, Draws skipped while compiling).
+- A trail behind something that moves: it does not say how far its pixels moved
+  (`docs/reference/gpu-behaviour.md`, What a pixel says of itself).
+- A trail or a slow fade after a change of place or hour: something that is gathered was not cleared
+  (`docs/reference/gpu-behaviour.md`, What a frame keeps from the last one).
+- Black or missing pixels in the brightest light: a `tanh` of a large number.
+- A coarse patch far off, or something that comes and goes: a list of what is drawn ran over
+  (`packages/world/Told.ts`).
+- Pixels that differ between two runs of one build belong to another skill: see the binding of
+  `diagnosing-nondeterministic-frames`.
 
 ## Switches
 
-- Load-time switches: `flags=<name>:<value>,...` in the query (`docs/reference/url-options.md`,
-  Debug flags). The names are in `packages/render/debug/DebugFlags.ts`.
-- To see the lighting apart from the albedo, use `flags=lightOnly`, `ambientOnly`, `albedoOnly`,
-  `occlusionOnly`, `opaqueVegetation`, `bareGround` or `classes` (`docs/reference/url-options.md`,
-  The lighting layer). Other views of the ambient light and occlusion are in the section after it.
-- At run time, use the page's handle `__PONLAI__` (`P` in a probe): hide a part
-  (`P.water.mesh.visible = false`), set a flag (`P.flags.<name> = false`), or move a tunable
-  parameter for a sweep (`P.tune.set( { name: value } )`; `docs/reference/url-options.md`, Tunable
-  parameters).
-- To capture a sweep or an ablation as a set, use `tools/kit/parity/capture-set.mjs` with
-  `--view "name:query[::js]"` per part turned off, or `--sweep "key=a,b,c"` over a query option
-  (its header).
-- To read a value, or the scene's linear radiance over a box, without a screenshot, use
-  `tools/kit/probe.mjs` (`--eval`, `--until "D.settled"`) and `P.radiance`
-  (`docs/reference/url-options.md`, Radiance). The test scenes write their readings to
-  `readings.tsv`.
-- The test scenes' readings are taken over each view's own boxes. Read a defect elsewhere (an edge,
-  a rim) on the capture with `uv run tools/kit/img.py stats --box x,y,w,h`, in image pixels.
-- The exposure is metered automatically, so `lightOnly`, `grey:` and lights turned off change it.
-  Compare the readings' linear radiance, not the captures' display values.
+- `js` in a job runs in the page before it: `window.__WORLD__.world` reaches every part of the world, to
+  turn one off or move a value for a sweep.
+- `--far` leaves out the light round the eye, `--with=<part of the address>` puts there what the page can
+  put there (`demos/open/Boot.ts`).
+- `"peek"` prints one of the world's textures, and its lowest and highest value.
+- A box of a picture: `uv run tools/kit/img.py stats --box x,y,w,h`, in image pixels.
+- The exposure follows the picture, so a part turned off changes the whole: a job answers with what the
+  exposure was (`exposed`).
 
 ## Compare
 
-- Stills: `uv run tools/kit/img.py diff|crop|sheet|stats` (a diff with counts over thresholds and a
-  heat map; region statistics with `--box`).
-- Clips for temporal defects: `tools/kit/parity/capture-clip.mjs` (a stepped clip; `--aa gt` for
-  the many-sample ground truth) and `uv run tools/kit/clip-metrics.py` (flicker, temporal
-  instability, sharpness and ghosting against the ground truth). A clip's flicker map:
-  `uv run tools/kit/img.py flicker`. Tolerances for temporal comparisons: `tools/kit/tolerance.py`.
-- Then run the checks of [verifying-rendering-changes](verifying-rendering-changes.md), Kinds. New
-  stored references need the project owner's approval (`tools/kit/parity/README.md`).
+- Stills: `uv run tools/kit/img.py diff|crop|sheet|stats`.
+- What moves: a film by a job with `"keep"`, its flicker by `uv run tools/kit/img.py flicker`, how steady
+  it is by `"stops"`, and the way it is shown beside the plain mean of many pictures by
+  `"by": [ "upscaler", "truth" ]`.
+- Then [verifying-rendering-changes](verifying-rendering-changes.md), Kinds.
 
 ## Record
 
-- A behaviour of three.js or WebGPU: `docs/reference/three-behaviour.md`, with its check.
+- A behaviour of WebGPU, WGSL or three.js: `docs/reference/gpu-behaviour.md`, with its check.
 - A module's rule and its reason: the module's header comment. The measurements before and after:
   the commit body, in relative terms.
