@@ -14,7 +14,7 @@ import { nightly } from '../energies.ts';
 import { muchOf, placesOn } from '../Held.ts';
 import { blade, going, outward, ring, type Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
-import { BLOCK, OF_AIR, OF_A_SHAPE, airs, knotAt, needsOf, strokesAt, waysOver, writtenDown, type Air, type Need, type Stroke, type Ways } from './ThunderStrikes.ts';
+import { BLOCK, OF_AIR, OF_A_SHAPE, airs, knotAt, lastingOf, needsOf, strokesAt, waysOver, writtenDown, type Air, type Need, type Stroke, type Ways } from './ThunderStrikes.ts';
 import { STRETCH, type Takes } from './ThunderTrees.ts';
 import common from '../../light/common.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
@@ -295,9 +295,10 @@ export class Thunder implements Drawer {
 
 			}
 			// (however many strike at once, the whole picture may not flash)
-			const flashes = places.reduce( ( sum, p ) => sum + p.much, 0 ), held = 1 / ( 1 + flashes / 2.4 ), whole = flashes * held + steady;
-			const light = nightly( hot.map( ( h, c ) => 0.65 * h + 0.35 * cool[ c ] ) as unknown as Vec, 1 ).map( ( c ) => c * Math.PI * gives * much * size * size * whole ) as unknown as Vec;
-			return [ { places: places.map( ( p ) => ( { at: p.at, share: ( p.much * held + steady / SPOTS ) / whole } ) ), light, top: 1, eyes: 3, size: 512, follows: true } ];
+			const flashes = places.reduce( ( sum, p ) => sum + p.much, 0 ), held = 1 / ( 1 + flashes / 2.4 );
+			// (what strikes gives a quarter as much again on the whole as what is never out)
+			const whole = 1.25 * there * ( 0.35 + lastingOf( one, ways ) ), light = nightly( hot.map( ( h, c ) => 0.65 * h + 0.35 * cool[ c ] ) as unknown as Vec, 1 ).map( ( c ) => c * Math.PI * gives * much * size * size * whole ) as unknown as Vec;
+			return [ { places: places.map( ( { at } ) => ( { at, share: 1 / SPOTS } ) ), light, now: places.map( ( p ) => ( p.much * held * SPOTS + steady ) / whole ), top: 1, eyes: 3, size: 512, follows: true } ];
 
 		} );
 

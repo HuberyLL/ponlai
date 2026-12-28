@@ -335,7 +335,7 @@ export class Light {
 	 * a picture that follows the last one costs the same whatever has changed, and nothing where nothing has. */
 	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
 
-		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this;
+		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this;
 		let came: { level: number; box: Box } | null = null;
 		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past, lamps ] ) maps?.forget();
 		if ( ! sun || great( sun ) ) sunlight?.forget();
@@ -411,7 +411,7 @@ export class Light {
 
 			const { asked, rays } = this.skies( sky );
 			volume.lay( mist, sun );
-			volume.shine( { beams: this.beams, skies: skylight.bindings, near, asked, rays, brightest: Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => asked.reduce( ( s, one ) => s + one.sky[ c ], 0 ) ), lamps.brightest, glows.brightest ) } );
+			volume.shine( { beams: this.beams, skies: skylight.bindings, near: [ lamps.steady, glows ], asked, rays, brightest: Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => asked.reduce( ( s, one ) => s + one.sky[ c ], 0 ) ), lamps.brightest, glows.brightest ) } );
 			if ( afresh ) volume.darken();
 
 		} );
@@ -587,10 +587,13 @@ const quarter = ( { width, height }: Seen ) => [ Math.ceil( width / 16 ), Math.c
 const great = ( { half = DISC }: Beam ) => half > GREAT;
 const NONE: readonly never[] = [];
 
+/** A lamp but for how it flickers: what it gives just now does not change what things pass on to one another (Lamps.ts `Lamp`). */
+const steadily = ( { now, ...lamp }: Lamp ): Lamp => lamp;
+
 /** Whether two say the same of what shines, but for what glows by itself. */
 function alike( a: Shining, b: Shining ): boolean {
 
-	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun, mist, lamps ] ), above = b.sky.data;
+	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun, mist, lamps.map( steadily ) ] ), above = b.sky.data;
 	return ( a.sky.data === above || a.sky.data.length === above.length && a.sky.data.every( ( v, i ) => v === above[ i ] ) ) && ( a.glows ?? NONE ) === ( b.glows ?? NONE ) && said( a ) === said( b );
 
 }
@@ -598,7 +601,7 @@ function alike( a: Shining, b: Shining ): boolean {
 /** Whether what shines has only gone on a little, as the sky does by itself from one asking to the next: nothing was lit or put out. */
 function gently( a: Shining, b: Shining ): boolean {
 
-	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun?.half ?? null, mist, lamps ] ), near = ( x: ArrayLike<number>, y: ArrayLike<number> ) => {
+	const said = ( { sun, mist = null, lamps = NONE }: Shining ) => JSON.stringify( [ sun?.half ?? null, mist, lamps.map( steadily ) ] ), near = ( x: ArrayLike<number>, y: ArrayLike<number> ) => {
 
 		let off = 0, all = 0;
 		for ( let i = 0; i < x.length; i ++ ) { off += Math.abs( x[ i ] - y[ i ] ); all += Math.abs( y[ i ] ); }

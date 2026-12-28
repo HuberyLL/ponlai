@@ -246,7 +246,7 @@ export class Poison implements Drawer {
 		return this.all.flatMap( ( { one } ) => {
 
 			const lamp = lampFor( one, time, ( x, z ) => this.lent.ground( x, z ) ), breath = 1 + 0.25 * Math.sin( 1.9 * time + one.of.seed ) + 0.15 * Math.sin( 3.1 * time + 2 * one.of.seed );
-			return lamp ? [ { ...lamp, light: lamp.light.map( ( v ) => v * breath ) as unknown as Vec } ] : [];
+			return lamp ? [ { ...lamp, now: lamp.places.map( () => breath ) } ] : [];
 
 		} );
 

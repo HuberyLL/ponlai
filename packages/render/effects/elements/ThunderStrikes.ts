@@ -230,6 +230,14 @@ function beatsOf( { held: { what }, size }: Holding, ways: Ways ): { k: number; 
 
 }
 
+/** How much light the arcs that tell an energy's shape give on the whole, over a trunk's when it strikes, a metre of it: they are never out. */
+export function lastingOf( one: Holding, ways: Ways ): number {
+
+	const { held: { what }, shape, of: { seed } } = one, beats = beatsOf( one, ways ), bones = beats.length > 0 ? ways.bones.of( seed & 1023 ) : [];
+	return 0.6 * ( what as unknown as Discharged ).spine * ( shape.ways?.length ?? 1 ) * beats.reduce( ( sum, { k, rib } ) => sum + ( rib ? RIB : 1 ) * bones[ k ].tree.long, 0 );
+
+}
+
 /** So many times as many events are looked at to find when each of what grows is first needed. */
 const LOOKS = 4;
 /** Something that an energy comes to: which of what grows, and at what second first. */
