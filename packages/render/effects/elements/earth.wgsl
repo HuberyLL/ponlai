@@ -24,7 +24,7 @@ struct Stone {
 	ends: f32,        // how near it is to where the shape crumbles, 0 to 1; and of which colour it is: a whole number, and how light behind the point; less than - 1 for one within the others
 	tone: f32,
 	vent: f32,        // how bright it is as an ember in an open joint; 0 for a stone
-	spare: f32,
+	bears: f32,       // how many stones it knows of that lie on it, behind its sides: earth that they are set in
 }
 /** One earth. */
 struct Earthen {
@@ -70,6 +70,7 @@ struct Set {
 	hides: f32,       // 1: it is not seen from behind
 	below: f32,       // how much light falls on it out of the ground it was thrown up from
 	vent: f32,        // how bright it is as an ember at the bottom of an open joint; 0 for a stone
+	bears: u32,       // how many stones it knows of that lie on it (`Stone`)
 }
 
 @group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                    // x: the second; y: how many earths there are; z: how many stones; w: how long the frame is open
@@ -203,7 +204,7 @@ fn fallen( from_: vec3f, goes: vec3f, long: f32, wide: f32, again: f32 ) -> Fall
 
 }
 
-fn nowhere() -> Set { return Set( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), vec3f( 0 ), 0, vec3f( 0 ), 0, 0, 0, 0, 0, vec3f( 0, 1, 0 ), 0, vec3f( 0 ), 0, 0, 0, 0 ); }
+fn nowhere() -> Set { return Set( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), vec3f( 0 ), 0, vec3f( 0 ), 0, 0, 0, 0, 0, vec3f( 0, 1, 0 ), 0, vec3f( 0 ), 0, 0, 0, 0, 0 ); }
 
 /** How long the ground takes to be pushed up, seconds. */
 const PUSHED = 0.15;
@@ -274,7 +275,7 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 		axes = spun( cross( out, vec3f( 0, 1, 0 ) ), tilts ) * axes * spun( anyWay( more ), 0.12 * lies * more.z );
 		// (the light in the ground is brightest where it breaks open, and dies down once it has closed again)
 		let glows = ( 1 - sinks ) * lies * mix( 0.4 * exp( - max( since - comes.shuts, 0 ) / 1.2 ), 1.0, sqrt( up / high ) ) * mix( 0.6, 1.3, s.comes );
-		return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, 0.97, s.off * up, select( 1e3, since - comes.shuts, since > comes.shuts ), u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, glows, 0, glows, 0 );
+		return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, 0.97, s.off * up, select( 1e3, since - comes.shuts, since > comes.shuts ), u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, glows, 0, glows, 0, 0 );
 
 	}
 	let axis = anyWay( more );
@@ -320,7 +321,7 @@ fn stoneAt( id: u32, second: f32 ) -> Set {
 		shut = select( 1e3, fell.lies, fell.lies > 0 );
 
 	}
-	return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, size, moved, shut, u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, ( 1 - smoothstep( 0.1, 0.45, s.ends ) ) * ( 1 + 3.5 * open.much * s.feels * there ), e.closed * f32( held > 0.05 && open.much < 0.1 && since > dueAt( f, false, 0.999 ).x + 0.4 && since < dueAt( f, true, 0.0 ).x - 0.3 ), 0, s.vent );
+	return Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), s.at, size, moved, shut, u32( s.first ), u32( s.many ), s.wide, e.form, s.across, s.tone, s.off, ( 1 - smoothstep( 0.1, 0.45, s.ends ) ) * ( 1 + 3.5 * open.much * s.feels * there ), e.closed * f32( held > 0.05 && open.much < 0.1 && since > dueAt( f, false, 0.999 ).x + 0.4 && since < dueAt( f, true, 0.0 ).x - 0.3 ), 0, s.vent, u32( s.bears ) );
 
 }
 

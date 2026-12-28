@@ -111,7 +111,7 @@ fn lumpOf( e: Earthen, lot: f32 ) -> f32 { return e.lump * pow( mix( 1, 40, lot 
 			axes = spun( anyWay( b ), 6 * a.x + ( 3 + 9 * a.z ) * fell.flew );
 
 		}
-		out = Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), 7 * which + vec3f( 0, 0, f32( n % 64 ) ), wide, vec3f( 0 ), 1e3, kind.x, kind.y, wide, e.form, anyWay( which.yzx ), 0.98 * which.y, vec3f( 0 ), 0, 0, 0, 0 );
+		out = Set( vec4f( axes[ 0 ].x, axes[ 1 ].x, axes[ 2 ].x, at.x ), vec4f( axes[ 0 ].y, axes[ 1 ].y, axes[ 2 ].y, at.y ), vec4f( axes[ 0 ].z, axes[ 1 ].z, axes[ 2 ].z, at.z ), 7 * which + vec3f( 0, 0, f32( n % 64 ) ), wide, vec3f( 0 ), 1e3, kind.x, kind.y, wide, e.form, anyWay( which.yzx ), 0.98 * which.y, vec3f( 0 ), 0, 0, 0, 0, 0 );
 		break;
 
 	}

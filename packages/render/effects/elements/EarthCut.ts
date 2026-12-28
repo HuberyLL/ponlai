@@ -43,8 +43,8 @@ export interface Broken {
 	nests: number;
 }
 
-/** What a side of a stone is: its old outside; where it broke from a neighbour; where it ends by itself; the scar of a flake that was struck off it, hollow as a shell is: a rod with round ends that is taken out of it. In the place of a plane that has its middle and how wide it is, and in that of a neighbour the way from its middle to its inner end. */
-export const SKIN = 0, BREAK = 1, END = 2, FLAKE = 3;
+/** What a side of a stone is: its old outside; where it broke from a neighbour; where it ends by itself; the scar of a flake that was struck off it, hollow as a shell is: a rod with round ends that is taken out of it. In the place of a plane that has its middle and how wide it is, and in that of a neighbour the way from its middle to its inner end. And behind the sides of a piece of the earth that stones are set in: a stone that lies on it, of which only the number is told. */
+export const SKIN = 0, BREAK = 1, END = 2, FLAKE = 3, LIES = 4;
 /** Numbers to a stone, to a side and to a corner of a triangle (earthset.wgsl). */
 export const STONE = 28, SIDE = 8, CORNER = 4;
 /** How far a break may stand out before its plane, over how wide the stone is, and at the most, metres: the hulls that are drawn are so much larger (earthhewn.wgsl `STEPS_`). */
@@ -55,6 +55,8 @@ const ACROSS: Vec = [ 0.1961, 0.9535, 0.2288 ];
 const SIDES = 22;
 /** So many times as far as both are wide together, a stone may still be another's neighbour. */
 const NEAR = 2.4;
+/** Of so many stones a piece of the earth under them knows that they lie on it. */
+const ON = 12;
 
 export interface Cut {
 	count: number;
@@ -463,8 +465,7 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers
 		if ( sparks() < near ) continue;
 		// (it is put down behind the others for as long as it is asked about)
 		rows.set( [ x, y, z, 0, offX, offY, offZ, goX, goY, goZ, 0 ], embers * ROW );
-		const { a, b, far, next } = nearest( laid, embers, stoned );
-		const ends = endsAt( start, along );
+		const { a, b, far, next } = nearest( laid, embers, stoned ), ends = endsAt( start, along );
 		if ( b < 0 || next - far > 0.3 * seats[ a ].wide ** 2 || Math.min( seats[ a ].wide, seats[ b ].wide ) < 0.5 * wide * ( 1 - ends ) || opened.has( a ) || opened.has( b ) ) continue;
 		const one = seated( line, along, 0.22 * wide, ends );
 		between( laid, a, b );
@@ -534,38 +535,50 @@ export function broken( shape: Shape, { wide, least, drawn, coarse, over, tapers
 	const there = seats.map( ( _, i ) => i ).filter( ( i ) => bodies[ i ] ), place = new Map( there.map( ( i, k ) => [ i, k ] ) );
 
 	// Which come loose together: those round one of a few. How far each is from that one, and on which side of it along the lines.
-	const nests: number[] = [], far_ = ( a: number, b: number ) => Math.hypot( ...seats[ a ].at.map( ( v, c ) => v - seats[ b ].at[ c ] ) ), alone = there.map( () => Infinity );
+	const nests: number[] = [], far_ = ( a: number, b: number ) => { const p = seats[ a ].at, q = seats[ b ].at; return Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ); }, alone = there.map( () => Infinity );
 	// (each new one lies where it is farthest to all the others)
 	for ( let n = 0; n < Math.min( many, there.length ); n ++ ) {
 
 		const next = n === 0 ? 0 : alone.reduce( ( best, v, k ) => v > alone[ best ] ? k : best, 0 );
 		nests.push( there[ next ] );
-		there.forEach( ( i, k ) => { alone[ k ] = Math.min( alone[ k ], far_( i, there[ next ] ) ); } );
+		for ( let k = 0; k < there.length; k ++ ) alone[ k ] = Math.min( alone[ k ], far_( there[ k ], there[ next ] ) );
 
 	}
 	const wideOf = Math.max( ...alone, 1e-6 );
 	// (and the beds of each such part lie their own way)
 	const beds = nests.map( ( _, n ) => { const its = lots( 13 + n ); return unit( anyWay( its ).map( ( v, c ) => ACROSS[ c ] + 1.6 * mixed * v ) ); } );
-	// (an ember takes chances of its own, so that the stones are the same without it)
 	// In which order they come, and go: along the way of a body that moves, from the middle outward where all lies flat, else from the foot up; the large ones before the small.
 	const flat = Math.max( ...heights ) - ground < 1e-3, height = there.map( ( i ) => flat ? Math.hypot( ...seats[ i ].at ) : seats[ i ].at[ 1 ] ), low = Math.min( ...height ), high = Math.max( ...height, low + 1e-6 );
 	const ranked = ( of: ( k: number ) => number ): number[] => { const by = there.map( ( _, k ) => ( { k, v: of( k ) } ) ).sort( ( a, b ) => a.v - b.v ), out: number[] = []; by.forEach( ( { k }, r ) => { out[ k ] = ( r + 0.5 ) / by.length; } ); return out; };
+	// (an ember takes chances of its own, so that the stones are the same without it)
 	const chance = ( k: number ) => seats[ there[ k ] ].vent > 0 ? sparks() : lot(), comes = ranked( ( k ) => { const s = seats[ there[ k ] ]; return ( moments > 1 ? 1 - s.far : ( height[ k ] - low ) / ( high - low ) ) + 0.35 * ( 1 - s.wide / wide ) + 0.3 * chance( k ) - ( s.lower ? 0.6 : 0 ); } ), goes = ranked( ( k ) => ( height[ k ] - low ) / ( high - low ) + 0.9 * chance( k ) );
 
 	// (of which colour it is: 0 that of most of them, or one of three others; and how light, as what is behind the point)
 	const tones = there.map( ( _, k ) => { const its = chance( k ), which = its < motley ? 1 + Math.floor( 3 * its / motley ) : 0; return which + 0.98 * chance( k ); } );
-	const count = there.length, stones = new Float32Array( count * STONE ), sides = new Float32Array( SIDE * there.reduce( ( sum, i ) => sum + bodies[ i ]!.planes.length, 0 ) ), corners = new Float32Array( CORNER / 3 * there.reduce( ( sum, i ) => sum + bodies[ i ]!.corners.length, 0 ) );
+	// (which stones lie on each piece of the earth under them, those first that are nearest to its middle: what is seen of it between them it can only tell by them)
+	const lies = there.map( ( i ): number[] => {
+
+		const { at: p, wide: own, lower, vent } = seats[ i ];
+		if ( ! lower || vent > 0 ) return [];
+		return there.filter( ( j ) => j < stoned ).map( ( j ) => { const [ x, y, z ] = seats[ j ].at; return { j, far: Math.max( ...bodies[ j ]!.planes.map( ( { n, d } ) => n[ 0 ] * ( p[ 0 ] - x ) + n[ 1 ] * ( p[ 1 ] - y ) + n[ 2 ] * ( p[ 2 ] - z ) - d ) ) }; } ).filter( ( { far } ) => far < 2.2 * own ).sort( ( a, b ) => a.far - b.far ).slice( 0, ON ).map( ( { j } ) => place.get( j )! );
+
+	} );
+	const count = there.length, stones = new Float32Array( count * STONE ), sides = new Float32Array( SIDE * there.reduce( ( sum, i, k ) => sum + bodies[ i ]!.planes.length + lies[ k ].length, 0 ) ), corners = new Float32Array( CORNER / 3 * there.reduce( ( sum, i ) => sum + bodies[ i ]!.corners.length, 0 ) );
+	// (how far it is from each point of a line that moves to its end)
+	const left = new Float64Array( moments > 1 ? lines * long : 0 );
+	for ( let k = left.length - 1; k >= 0; k -- ) if ( k % long < long - 1 ) { const a = ( moment + k ) * 3; left[ k ] = left[ k + 1 ] + Math.hypot( at[ a + 3 ] - at[ a ], at[ a + 4 ] - at[ a + 1 ], at[ a + 5 ] - at[ a + 2 ] ); }
 	let side_ = 0, corner = 0;
 	there.forEach( ( i, k ) => {
 
 		const { at: p, off: up, way: along, line, far, wide: own } = seats[ i ], { planes: all, corners: own_ } = bodies[ i ]!;
 		let nest = 0, nearest = Infinity;
-		nests.forEach( ( j, n ) => { const d = far_( j, i ); if ( d < nearest ) [ nest, nearest ] = [ n, d ]; } );
+		for ( let n = 0; n < nests.length; n ++ ) { const d = far_( nests[ n ], i ); if ( d < nearest ) { nest = n; nearest = d; } }
 		// (a line that moves is walked along from its end, so that no stone is drawn out where the shape is: how far that is, in its own room)
 		let walked = far;
-		if ( moments > 1 ) { walked = 0; for ( let q = long - 2; q >= 0; q -- ) { const a = ( moment + line * long + q ) * 3, step = Math.hypot( at[ a + 3 ] - at[ a ], at[ a + 4 ] - at[ a + 1 ], at[ a + 5 ] - at[ a + 2 ] ), from = far * ( long - 1 ) - q; if ( from >= 1 ) break; walked += step * ( from > 0 ? 1 - from : 1 ); } }
-		stones.set( [ ...p, own, ...along, walked, ...up, comes[ k ], line, side_, all.length, nest, seats[ i ].under > 0 || seats[ i ].lower ? 0 : 1 - ( nearest / wideOf ) ** 4, dot( seats[ nests[ nest ] ].at.map( ( v, c ) => p[ c ] - v ), along ) / wideOf, goes[ k ], 0, ...beds[ nest ], seats[ i ].under, seats[ i ].ends, seats[ i ].under > 0 || seats[ i ].lower ? - 1 - tones[ k ] : tones[ k ], seats[ i ].vent, 0 ], k * STONE );
+		if ( moments > 1 ) { const q = Math.min( Math.floor( far * ( long - 1 ) ), long - 2 ), a = line * long + q; walked = left[ a + 1 ] + ( left[ a ] - left[ a + 1 ] ) * ( 1 - far * ( long - 1 ) + q ); }
+		stones.set( [ ...p, own, ...along, walked, ...up, comes[ k ], line, side_, all.length, nest, seats[ i ].under > 0 || seats[ i ].lower ? 0 : 1 - ( nearest / wideOf ) ** 4, dot( seats[ nests[ nest ] ].at.map( ( v, c ) => p[ c ] - v ), along ) / wideOf, goes[ k ], 0, ...beds[ nest ], seats[ i ].under, seats[ i ].ends, seats[ i ].under > 0 || seats[ i ].lower ? - 1 - tones[ k ] : tones[ k ], seats[ i ].vent, lies[ k ].length ], k * STONE );
 		for ( const one of all ) sided( sides, SIDE * side_ ++, one, one.kind === BREAK ? place.get( one.other ) ?? - 1 : - 1 );
+		for ( const other of lies[ k ] ) sides.set( [ 0, 0, 0, 0, LIES, other, 0, 0 ], SIDE * side_ ++ );
 		corner = cornered( corners, corner, own_, k );
 
 	} );

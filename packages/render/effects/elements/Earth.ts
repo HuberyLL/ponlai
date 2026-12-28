@@ -14,8 +14,11 @@ import { muchOf, placesOn, standsAt } from '../Held.ts';
 import { going, lined, swells, type Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { WRITES, type Writes } from '../Writes.ts';
-import { BREAK, CORNER, SIDE, STONE, broken, knapped, lumps, type Broken, type Cut } from './EarthCut.ts';
+import { BREAK, LIES, CORNER, SIDE, STONE, broken, knapped, lumps, type Broken, type Cut } from './EarthCut.ts';
 import common from '../../light/common.wgsl?raw';
+import levels from '../../light/levels.wgsl?raw';
+import mist from '../../light/mist.wgsl?raw';
+import probes from '../../light/probes.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
 import floor from '../../light/floor.wgsl?raw';
 import speck from '../../light/speck.wgsl?raw';
@@ -26,6 +29,7 @@ import lumpsCode from '../lumps.wgsl?raw';
 import castmap from '../castmap.wgsl?raw';
 import castown from '../castown.wgsl?raw';
 import earthCode from './earth.wgsl?raw';
+import aroundCode from './eartharound.wgsl?raw';
 import setCode from './earthset.wgsl?raw';
 import hewn from './earthhewn.wgsl?raw';
 import drawn from './earthdrawn.wgsl?raw';
@@ -95,13 +99,13 @@ const ground = ( wide: number ): Shape => lined( 0.7 * wide, 120, 33, ( line, al
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const earthOn: Fits<typeof earth> = {
-	ball: [ { how: heavy, what: { wide: 0.085, least: 0.008, drawn: 1, proud: 0.02, filled: 1, nests: 9, often: 0.8, apart: 0.05, turns: 0.35, about: 0.04, lump: 0.013, pours: 3, dusty: 0.45, reach: 0.5 } } ],
-	stream: [ { how: heavy, what: { whole: 2.4, wide: 0.11, least: 0.016, drawn: 1.6, coarse: 0.4, tapers: 0.5, scaled: 0.25, laps: 0.3, filled: 1, proud: 0.012, mixed: 0.5, motley: 0.3, nests: 16, often: 2, apart: 0.06, pours: 6, many: 1600, lump: 0.016 } } ],
-	person: [ { how: heavy, what: { wide: 0.07, least: 0.009, drawn: 1.45, coarse: 1, over: 0.9, scaled: 0.08, laps: 0.5, deep: 0.012, proud: 0.02, packed: 0.005, slants: 0.05, covers: 0.04, up: 0.83, shines: 0, nests: 14, often: 1.4, lump: 0.01, about: 0.03, pours: 4, dusty: 0.7, reach: 0.8 } } ],
+	ball: [ { how: heavy, what: { wide: 0.085, least: 0.008, drawn: 1, proud: 0.02, filled: 1, nests: 9, often: 0.8, apart: 0.05, turns: 0.35, about: 0.04, lump: 0.013, pours: 3, dusty: 0.45, reach: 0.5, shines: 0.1 } } ],
+	stream: [ { how: heavy, what: { whole: 2.4, wide: 0.11, least: 0.016, drawn: 1.6, coarse: 0.4, tapers: 0.5, scaled: 0.25, laps: 0.3, filled: 1, proud: 0.012, mixed: 0.5, motley: 0.3, nests: 16, often: 2, apart: 0.06, pours: 6, many: 1600, lump: 0.016, vents: 4, shines: 0.05 } } ],
+	person: [ { how: heavy, what: { wide: 0.07, least: 0.009, drawn: 1.45, coarse: 1, over: 0.9, scaled: 0.08, laps: 0.5, deep: 0.012, proud: 0.02, packed: 0.005, slants: 0.05, covers: 0.04, up: 0.83, shines: 0.018, nests: 14, often: 1.4, lump: 0.01, about: 0.03, pours: 4, dusty: 0.7, reach: 0.8 } } ],
 	// (blocks as wide as the ring is thick, each with its end in the next one's)
-	ring: [ { how: heavy, what: { wide: 0.09, least: 0.04, drawn: 1.35, coarse: 1, scaled: 0.15, laps: 0.35, proud: 0.014, mixed: 0.6, motley: 0.35, nests: 8, loose: 0.6, apart: 0.04, turns: 0.5, many: 1200, lump: 0.014, hangs: 0.5, about: 0.07, pours: 5 } } ],
+	ring: [ { how: heavy, what: { wide: 0.09, least: 0.04, drawn: 1.35, coarse: 1, scaled: 0.15, laps: 0.35, proud: 0.014, mixed: 0.6, motley: 0.35, nests: 8, loose: 0.6, apart: 0.04, turns: 0.5, many: 1200, lump: 0.014, hangs: 0.5, about: 0.07, pours: 5, shines: 0.08 } } ],
 	// (one blade of flint, struck into its shape from both edges. No dust, that would hide it; a few chips of it hang about it)
-	blade: [ { how: heavy, where: leaf( 1, 0.155 ), what: { struck: 0.048, deep: 0.022, wide: 0.05, nests: 1, loose: 0, turns: 0, many: 16, lump: 0.008, hangs: 1, about: 0.1, pours: 0, dusty: 0, fresh: [ 0.125, 0.125, 0.13 ], old: [ 0.5, 0.43, 0.31 ], bands: 0, beds: 0, moss: 0, damp: 0, dusted: 0 } } ],
+	blade: [ { how: heavy, where: leaf( 1, 0.155 ), what: { struck: 0.048, deep: 0.022, wide: 0.05, nests: 1, loose: 0, turns: 0, many: 16, lump: 0.008, hangs: 1, about: 0.1, pours: 0, dusty: 0, fresh: [ 0.125, 0.125, 0.13 ], old: [ 0.5, 0.43, 0.31 ], bands: 0, beds: 0, moss: 0, damp: 0, dusted: 0, shines: 0.007 } } ],
 	// (it does not go: the ground it runs under is broken up into slabs that rear up outward, one row behind the other, and fall back)
 	wave: [ { where: going( ground( 2.5 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.12, 0.08 ], [ 0.27, 0.27 ], [ 0.45, 0.5 ], [ 0.7, 0.76 ], [ 1.1, 1 ], [ 2, 1 ], [ 3, 0 ] ] }, what: { wide: 0.17, least: 0.03, drawn: 2.1, coarse: 0.3, deep: 0.1, proud: 0.02, slants: 0.55, mixed: 0.3, motley: 0.1, heaves: 0.5, fresh: [ 0.44, 0.33, 0.22 ], old: [ 0.17, 0.12, 0.075 ], moss: 0.8, dusted: 0.5, shines: 0.02, many: 3000, lump: 0.035, hangs: 0, pours: 40, dusty: 5 } } ],
 	phoenix: [
@@ -115,7 +119,7 @@ export const earthOn: Fits<typeof earth> = {
 const STONES = 6144, LUMPS = 6144, EARTHS = 16, SAND = 24576, DUST = 12288, VEIL = 6144, SET = 36, EARTHEN = 19, ROCK = 16, KINDS = 16, EACH = 108;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 14;
-const FINDS = [ common, floor, shape, power, earthCode, setCode ], LOOSE = [ common, floor, curled, shape, power, earthCode, speck, looseCode ];
+const FINDS = [ common, floor, shape, power, earthCode, setCode ], LOOSE = [ common, floor, curled, shape, power, earthCode, speck, looseCode ], AROUND = [ common, volume, levels, mist, probes, aroundCode ];
 
 /** A surface as the scene writes it down, and how deep it lies: the scene's own words for the one, with one more. */
 const carvedBy = ( { code }: Writes ): string => {
@@ -159,6 +163,9 @@ export class Earth implements Drawer {
 	private readonly sets: GpuBuffer;
 	private readonly stones: GpuBuffer;
 	private readonly kinds: GpuBuffer;
+	/** where each earth stands, and how much of its own light is seen there (eartharound.wgsl) */
+	private readonly places: GpuBuffer;
+	private readonly around: GpuBuffer;
 	private readonly lumpCorners: GpuBuffer;
 	private readonly lumpSides: Float32Array;
 	/** of the shapes that are held just now */
@@ -176,6 +183,8 @@ export class Earth implements Drawer {
 		this.rocks = holds( 'rocks', 256 * ROCK * 4 );
 		this.stones = holds( 'stones', STONES * STONE * 4 );
 		this.sets = holds( 'stones and lumps as they lie', ( STONES + LUMPS ) * SET * 4 );
+		this.places = holds( 'where earths stand', EARTHS * 16 );
+		this.around = holds( 'how dark it is about earths', 256 * 4 );
 		this.kinds = kit.filled( 'kinds of lumps', Uint32Array.from( own.first.flatMap( ( first, k ) => [ first, own.many[ k ], 0, 0 ] ) ) );
 		this.lumpCorners = kit.filled( 'corners of lumps', own.corners );
 		this.lumpSides = own.sides;
@@ -227,7 +236,7 @@ export class Earth implements Drawer {
 			corners.set( cut.corners, corner * CORNER );
 			for ( let k = stone * STONE, end = k + cut.stones.length; k < end; k += STONE ) { stones[ k + 13 ] += first; stones[ k + 19 ] = whose; }
 			if ( stone === 0 ) continue;
-			for ( let k = first * SIDE, end = k + cut.sides.length; k < end; k += SIDE ) if ( sides[ k + 4 ] === BREAK && sides[ k + 5 ] >= 0 ) sides[ k + 5 ] += stone;
+			for ( let k = first * SIDE, end = k + cut.sides.length; k < end; k += SIDE ) if ( ( sides[ k + 4 ] === BREAK || sides[ k + 4 ] === LIES ) && sides[ k + 5 ] >= 0 ) sides[ k + 5 ] += stone;
 			for ( let k = corner * CORNER, end = k + cut.corners.length; k < end; k += CORNER ) corners[ k + 3 ] += stone;
 
 		}
@@ -253,8 +262,10 @@ export class Earth implements Drawer {
 		if ( ! this.there ) return;
 		queue.writeBuffer( this.now, 0, Float32Array.of( time, this.all.length, this.stoneCount, long ) );
 		queue.writeBuffer( this.blows, 0, Float32Array.of( ...drift, 0 ) );
+		queue.writeBuffer( this.places, 0, Float32Array.from( this.all.flatMap( ( { form, one } ) => { const m = standsAt( one, 0, time - one.begins ); return [ m[ 3 ], m[ 7 ], m[ 11 ], form ]; } ) ) );
 		kit.computing( 'earth', ( pass ) => {
 
+			kit.compute( 'how dark it is about earths', AROUND ).run( pass, { ...light.mist, places: this.places, around: this.around }, this.all.length );
 			kit.compute( 'stones', FINDS ).run( pass, bindings, Math.ceil( this.stoneCount / 64 ) );
 			if ( this.lumpCount > 0 ) kit.compute( 'lumps', FINDS, 'lumps' ).run( pass, { ...bindings, kinds: this.kinds }, Math.ceil( this.lumpCount / 64 ) );
 			kit.compute( 'sand', LOOSE ).run( pass, { ...bindings, specks: specks.all, blows: this.blows, shares: this.shares }, Math.ceil( specks.count / 64 ) );
@@ -266,7 +277,7 @@ export class Earth implements Drawer {
 	/** Draws the stones, and then the lumps, with one step for both. */
 	private draws( pass: RenderPass, label: string, writes: Writes, state: object, bindings: Bindings ): void {
 
-		const { lent: { kit, uneven } } = this, own = { ...this.bound, ...uneven, ...bindings, sides: this.sides! };
+		const { lent: { kit, uneven } } = this, own = { ...this.bound, ...uneven, ...bindings, sides: this.sides!, around: this.around };
 		for ( const [ corners, constants, count, copies ] of [ [ this.corners!, { EACH: 0, KINDS: 1 }, this.cornerCount, 1 ], [ this.lumpCorners, { EACH, KINDS }, EACH, this.lumpCount ] ] as const ) if ( count * copies > 0 ) {
 
 			kit.render( label, drawnWith( writes ), { ...state, constants } ).set( pass, { ...own, corners } );
@@ -305,6 +316,6 @@ export class Earth implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.blows, this.shares, this.earths, this.rocks, this.stones, this.sets, this.kinds, this.lumpCorners, this.sides, this.corners, this.specks ] ) one?.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.blows, this.shares, this.earths, this.rocks, this.stones, this.sets, this.kinds, this.places, this.around, this.lumpCorners, this.sides, this.corners, this.specks ] ) one?.destroy(); }
 
 }

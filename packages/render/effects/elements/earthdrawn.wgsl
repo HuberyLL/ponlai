@@ -6,6 +6,7 @@
 @group( 0 ) @binding( 6 ) var<storage, read> sides: array<Side>;
 @group( 0 ) @binding( 7 ) var<storage, read> corners: array<vec4f>;
 @group( 0 ) @binding( 8 ) var<storage, read> rocks: array<Rock>;
+@group( 0 ) @binding( 9 ) var<storage, read> around: array<f32>;      // how much of an earth's own light is seen where it stands (eartharound.wgsl)
 /** Corners to a lump, 0 for the stones; the first of the lumps' corners; and how many kinds of lumps there are. */
 override EACH: u32 = 0;
 override KINDS: u32 = 1;
@@ -99,8 +100,8 @@ fn rockAt( p: vec3f, s: Set, beds: f32 ) -> f32 {
 
 }
 
-/** What a place on the rock is: how much of it is its old outside, the rest is fresh; how deep it lies between the stone and the one before it, metres; how open it is to what is round it; how far it is to the edge of the outside, metres, or of the scar that it is in; which way the whole side faces that it is on; and which of its breaks that is. */
-struct Told { old: f32, deep: f32, open: f32, edge: f32, faces: vec3f, by: u32 }
+/** What a place on the rock is: how much of it is its old outside, the rest is fresh; how deep it lies between the stone and the one before it, metres; how open it is to what is round it; how far it is to the edge of the outside, metres, or of the scar that it is in; which way the whole side faces that it is on; which of its breaks that is; and how far off the other stone is there, metres. */
+struct Told { old: f32, deep: f32, open: f32, edge: f32, faces: vec3f, by: u32, gap: f32 }
 fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 
 	let u = unevenAt( s.at + p, s.wide, beds, s.across );
@@ -120,8 +121,9 @@ fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 
 	}
 	let side = sides[ with_ ];
-	// (one that has no outside lies within the others)
-	if ( skin < - 1e2 ) { return Told( 0, s.wide, 0.12, 1, side.faces, with_ ); }
+	let within = skin < - 1e2;
+	// (one that has no outside lies within the others: where the one over it is gone, nothing is near)
+	var gap = select( 2 * JOINT, 1.0, within );
 	var open = 1.0;
 	var deep = 0.0;
 	if ( side.kind == BREAK && side.other >= 0 ) {
@@ -131,7 +133,7 @@ fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 		if ( next.size > 0 ) {
 
 			let to = s.at + s.moved + p - next.at - next.moved;
-			var gap = 2 * JOINT;
+			gap = 2 * JOINT;
 			for ( var k = next.first; k < next.first + next.many; k ++ ) { gap = max( gap, offSide( sides[ k ], to, next.size ) ); }
 			deep = clamp( 0.15 * next.wide - dot( to, next.off ), 0, max( - skin, 0 ) + 0.0015 );
 			open = gap / ( gap + 2.5 * deep * smoothstep( - 0.02 * s.wide - 0.004, 0.0, broke ) );
@@ -139,7 +141,51 @@ fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 		}
 
 	}
-	return Told( smoothstep( - 0.35, 0.35, ( skin - broke ) / ( 0.05 * s.wide + 0.002 ) + 0.9 * u.more ), deep, open, select( max( - min( skin, broke ), 0 ), broke - next_, side.kind == FLAKE ), select( select( side.faces, n, side.kind == FLAKE ), sides[ on ].faces, skin > broke ), with_ );
+	if ( within ) { return Told( 0, s.wide, 0.12, 1, side.faces, with_, gap ); }
+	return Told( smoothstep( - 0.35, 0.35, ( skin - broke ) / ( 0.05 * s.wide + 0.002 ) + 0.9 * u.more ), deep, open, select( max( - min( skin, broke ), 0 ), broke - next_, side.kind == FLAKE ), select( select( side.faces, n, side.kind == FLAKE ), sides[ on ].faces, skin > broke ), with_, gap );
+
+}
+
+/** How near a place on a blade of flint is to its edge, from 0 at `wide` metres to 1: by how far the rock goes on to that side in the
+ * middle between its two faces. By how thick it is there, only the teeth would count that stand between its scars: a string of beads. */
+fn edgeOf( p: vec3f, s: Set, wide: f32 ) -> f32 {
+
+	var over = - 1;
+	var under = - 1;
+	var upper = - 1e3;
+	var lower = - 1e3;
+	for ( var k = i32( s.first ); k < i32( s.first + s.many ); k ++ ) { let off = offSide( sides[ k ], p, s.size ); if ( sides[ k ].kind != FLAKE && off > upper ) { upper = off; over = k; } }
+	for ( var k = i32( s.first ); k < i32( s.first + s.many ); k ++ ) { let off = offSide( sides[ k ], p, s.size ); if ( sides[ k ].kind != FLAKE && dot( sides[ k ].faces, sides[ over ].faces ) < - 0.3 && off > lower ) { lower = off; under = k; } }
+	if ( under < 0 ) { return 0; }
+	let a = sides[ over ].faces;
+	let b = sides[ under ].faces;
+	let middle = p - ( a - b ) * ( ( upper - lower ) / dot( a - b, a - b ) );
+	let leans = max( length( a + b ), 0.05 );
+	// (its faces meet at a sharp angle: a step out of it is out of either by far less. And what comes through a stone is less by the same part with every millimetre)
+	let beyond = rockAt( middle + ( a + b ) * ( wide / leans ), s, 0 ) / ( 0.5 * leans * wide );
+	return exp( - 4 * saturate( 1 - beyond ) ) * step( - 0.5, beyond );
+
+}
+
+/** How bright the earth between the stones is at a place, 0 to 1: the light is under them, and comes up where two stand close, the deeper the brighter. Where they stand wide apart the earth lies thick and is dark, but for a thin line along each stone. */
+fn betweenAt( p: vec3f, s: Set, pixel: f32 ) -> f32 {
+
+	var first = 1e3;
+	var second = 1e3;
+	var deep = 0.0;
+	for ( var k = s.first + s.many; k < s.first + s.many + s.bears; k ++ ) {
+
+		let next = sets[ u32( sides[ k ].other ) ];
+		if ( next.size <= 0 ) { continue; }
+		let to = s.at + s.moved + p - next.at - next.moved;
+		var gap = 0.0;
+		for ( var i = next.first; i < next.first + next.many; i ++ ) { gap = max( gap, offSide( sides[ i ], to, next.size ) ); }
+		if ( gap < first ) { second = first; first = gap; deep = 0.15 * next.wide - dot( to, next.off ); } else { second = min( second, gap ); }
+
+	}
+	let line_ = max( 0.0025, 0.7 * pixel );
+	let along = 0.6 * 0.0025 / line_ * exp( - pow( first / line_, 2 ) );
+	return max( 1 - smoothstep( 0.008, 0.022, first + second ), along ) * smoothstep( - 0.004, 0.012, deep );
 
 }
 
@@ -203,10 +249,14 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let u = unevenAt( q, s.wide, e.beds, s.across );
 	// (flint: what thin edge it has lets light through; and in a scar there are rings, round where it was struck, as in a shell)
 	var thin = 0.0;
+	var through = 0.0;
 	var lighter = 1.0;
 	if ( flint ) {
 
 		thin = smoothstep( - 0.0022, 0.0015, rockAt( p - n * 0.003, s, e.beds ) ) * smoothstep( - 0.35, 0.3, u.more + 0.12 );
+		// (at night a little of that is seen by itself: a line along its edges, in the brown of amber, that comes and goes in long stretches)
+		let some = lumpsAt( q * 3.1 + 0.3 );
+		through = smoothstep( - 0.05, 0.3, some.w + 0.35 * some.x ) * edgeOf( p, s, 0.002 + 0.004 * smoothstep( - 0.1, 0.4, some.y ) );
 		let scar = sides[ told.by ];
 		if ( scar.kind == FLAKE ) {
 
@@ -255,11 +305,14 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let stained = mix( 1 - 0.725 * e.damp, 1.0, smoothstep( - 0.3, 0.6, up + 0.3 * u.more ) );
 	colour = mix( colour * stained, e.fresh * 1.2, edge );
 	colour = mix( colour, mix( e.fresh, vec3f( dot( e.fresh, vec3f( 0.33 ) ) ), 0.5 ) * ( 1.3 + 0.4 * grain.z ), powder ) * mix( 1.0, told.open, 0.97 );
-	// (there is a faint light at the bottom of the joints, that falls on the breaks from below: the deeper in and the closer the other stone, the more, and more where they stand open. It does not leave the joints: a stone off its place has none, nor one where the shape crumbles, nor a lump)
+	// (there is a faint light at the bottom of the joints, that falls on the breaks from below: the deeper in and the closer the other stone, the more, and more where they stand open. It does not leave the joints: a stone off its place has none, nor one where the shape crumbles, nor a lump. And where one stands open wider than a finger there is none: a whole side of a stone would be lit)
 	let within = smoothstep( 0.0, 1.0, told.deep / ( 0.7 * min( s.wide, e.deep ) + min( 0.012, 0.3 * e.deep ) ) );
 	// (it is under ash: brighter in some places than in others. And those that lie within, that are seen all of a side where a joint stands open, have less of it)
 	let ash = smoothstep( - 0.35, 0.45, u.more + 0.7 * fine.w ) * select( 1.0, 0.4, s.tone < 0 );
-	let in_joint = ( 1 - told.old ) * ( 1 - told.open ) * ( 1 - told.open ) * within * within * within * s.glows * exp( - 1.5 * length( s.moved ) / s.wide );
+	let bears = s.bears > 0 && e.heat.x > 0;
+	var in_joint = ( 1 - told.old ) * ( 1 - told.open ) * ( 1 - told.open ) * within * within * within * s.glows * exp( - 1.5 * length( s.moved ) / s.wide ) * ( 1 - smoothstep( 0.015, 0.04, told.gap ) );
+	// (and no crack is lit from one end to the other)
+	if ( bears ) { in_joint = 2.8 * s.glows * betweenAt( p, s, pixel ) * mix( 0.12, 1.0, smoothstep( - 0.12, 0.16, lumpsAt( q * 4.3 + 0.7 ).x ) ); }
 	// (where the ground is thrown up the light is under it, and falls on what faces down there)
 	let high = max( dot( p * turn, vec3f( 0, 1, 0 ) ) + s.moved.y, 0 );
 	let from_below = s.below * ( 1 - told.old ) * max( 0.4 - 0.6 * dot( n * turn, vec3f( 0, 1, 0 ) ), 0 ) * exp( - high / 0.18 );
@@ -268,7 +321,9 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let still = exp( - 1.5 * length( s.moved ) / s.wide );
 	let ember = s.vent * still * pow( max( dot( n, s.off ), 0 ), 4.0 ) * smoothstep( - 0.25, 0.3, fine.w + 0.6 * u.more );
 	let flank = select( 0.0, beside.spare * ( 1 - told.old ) * still * smoothstep( 0.0, 0.02, told.deep ), beside.kind == BREAK );
-	let heat = e.heat * ( mix( fresh, vec3f( 0.5 ), 0.3 ) * select( ash * ( in_joint + from_below ) + 0.6 * flank, 3.0 * ember, s.vent > 0 ) );
+	// (by day nothing is seen of what is in it. What falls on whole faces from below is a warm tint there even then)
+	let inside = select( ash * in_joint + 0.6 * flank, 3.0 * ember, s.vent > 0 );
+	let heat = e.heat * ( mix( fresh, vec3f( 0.5 ), 0.3 ) * ( ash * from_below + inside * around[ s.owner ] ) + vec3f( 0.6, 0.4, 0.2 ) * ( through * around[ s.owner ] ) );
 	// (what comes out of the ground is damp outside, more in some places than in others, and dry where it breaks)
 	let damp = e.damp * told.old * ( 1 - moss ) * ( 1 - powder ) * ( 1 - 0.7 * crust ) * smoothstep( - 0.25, 0.3, u.more + 0.6 * u.bed + 0.4 * fine.w * seen );
 	let glint = glintAt( q, pixel );
