@@ -359,10 +359,11 @@ export async function openFigures() {
 
 	}, [ BUILT ]: { BASE_URL: '/', DEV: false } };
 	Object.assign( globalThis, shims );
-	// (what the bundler does to the page's modules: their types taken out, which node does of the simplest alone, and the
-	// build's values put in)
+	// (what the bundler does to the page's modules: their types taken out, which node does of the simplest alone, the
+	// build's values put in, and a shader's text as the text it is)
 	const { default: ts } = await import( 'typescript' ), hooks = registerHooks( { load( url, context, next ) {
 
+		if ( url.startsWith( 'file:' ) && /\.wgsl(\?raw)?$/.test( url ) ) return { format: 'module', shortCircuit: true, source: `export default ${ JSON.stringify( readFileSync( new URL( url.split( '?' )[ 0 ] ), 'utf8' ) ) }` };
 		if ( ! url.startsWith( 'file:' ) || ! url.endsWith( '.ts' ) || url.includes( '/node_modules/' ) ) return next( url, context );
 		const { outputText } = ts.transpileModule( readFileSync( new URL( url ), 'utf8' ), { compilerOptions: { target: 'ES2023', module: 'ESNext' } } );
 		return { format: 'module', shortCircuit: true, source: outputText.replaceAll( 'import.meta.env', `globalThis.${ BUILT }` ) };
