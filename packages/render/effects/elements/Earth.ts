@@ -62,6 +62,8 @@ export interface Hewn extends Broken {
 	sands: number;
 	drives: number;
 	hazes: number;
+	/** how wide the motes of that dust are, and how far they drift apart, over what they do else */
+	motes: number;
 	/** the colour of a fresh break, and of its old outside; how strongly it is banded, 0 to 1, and how thick its beds are, metres, 0: it has none and is smooth, as flint is; how much moss there is on it, 0 to 1 */
 	fresh: Vec;
 	old: Vec;
@@ -78,7 +80,7 @@ export interface Hewn extends Broken {
 
 export const earth = element<Hewn>( 'earth', {
 	wide: 0.12, least: 0.011, drawn: 1.15, coarse: 0, over: 9, tapers: 0, scaled: 0, laps: 0, filled: 0, deep: 0.3, proud: 0.02, slants: 0, packed: 0, vents: 0, struck: 0, covers: 1, up: 1, mixed: 0.15, motley: 0.2, nests: 10, whole: 0, loose: 1, often: 1, heaves: 0, apart: 0, turns: 0,
-	many: 700, lump: 0.02, hangs: 0.35, about: 0.05, pours: 30, dusty: 1, sands: 24576, drives: 12288, hazes: 6144,
+	many: 700, lump: 0.02, hangs: 0.35, about: 0.05, pours: 30, dusty: 1, sands: 24576, drives: 12288, hazes: 6144, motes: 1,
 	fresh: [ 0.66, 0.53, 0.37 ], old: [ 0.26, 0.18, 0.11 ], bands: 0.6, beds: 0.011, moss: 0.3, damp: 0.8, dusted: 0.9, hot: nightly( [ 1, 0.56, 0 ] ), shines: 0.005, veiled: 1,
 	arrives: 0.9, reach: 1.1, lives: 1.3, throws: 0.35,
 } );
@@ -104,20 +106,20 @@ const ground = ( wide: number ): Shape => lined( 0.7 * wide, 120, 33, ( line, al
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const earthOn: Fits<typeof earth> = {
-	ball: [ { how: heavy, what: { wide: 0.085, least: 0.008, drawn: 1, proud: 0.02, filled: 1, nests: 9, often: 0.8, apart: 0.05, turns: 0.35, about: 0.04, lump: 0.013, pours: 3, dusty: 0.45, reach: 0.5, shines: 0.1, veiled: 0.16 } } ],
-	stream: [ { how: heavy, what: { whole: 2.4, wide: 0.11, least: 0.016, drawn: 1.6, coarse: 0.4, tapers: 0.5, scaled: 0.25, laps: 0.3, filled: 1, proud: 0.012, mixed: 0.5, motley: 0.3, nests: 16, often: 2, apart: 0.06, pours: 6, many: 1600, lump: 0.016, vents: 4, shines: 0.05, veiled: 0.6 } } ],
-	person: [ { how: heavy, what: { wide: 0.07, least: 0.009, drawn: 1.45, coarse: 1, over: 0.9, scaled: 0.08, laps: 0.5, deep: 0.012, proud: 0.02, packed: 0.005, slants: 0.05, covers: 0.04, up: 0.83, shines: 0.018, veiled: 0.8, nests: 14, often: 1.4, lump: 0.01, about: 0.03, pours: 4, dusty: 0.7, reach: 0.8 } } ],
+	ball: [ { how: heavy, what: { wide: 0.085, least: 0.008, drawn: 1, proud: 0.02, filled: 1, nests: 9, often: 0.8, apart: 0.05, turns: 0.35, about: 0.04, lump: 0.013, pours: 3, dusty: 0.45, reach: 0.5, shines: 0.1, veiled: 0.35 } } ],
+	stream: [ { how: heavy, what: { whole: 2.4, wide: 0.11, least: 0.016, drawn: 1.6, coarse: 0.4, tapers: 0.5, scaled: 0.25, laps: 0.3, filled: 1, proud: 0.012, mixed: 0.5, motley: 0.3, nests: 16, often: 2, apart: 0.06, pours: 6, many: 1600, lump: 0.016, vents: 4, shines: 0.05, veiled: 1.3 } } ],
+	person: [ { how: heavy, what: { wide: 0.07, least: 0.009, drawn: 1.45, coarse: 1, over: 0.9, scaled: 0.08, laps: 0.5, deep: 0.012, proud: 0.02, packed: 0.005, slants: 0.05, covers: 0.04, up: 0.83, shines: 0.018, veiled: 1.7, nests: 14, often: 1.4, lump: 0.01, about: 0.03, pours: 4, dusty: 0.7, reach: 0.8 } } ],
 	// (blocks as wide as the ring is thick, each with its end in the next one's)
-	ring: [ { how: heavy, what: { wide: 0.09, least: 0.04, drawn: 1.35, coarse: 1, scaled: 0.15, laps: 0.35, proud: 0.014, mixed: 0.6, motley: 0.35, nests: 8, loose: 0.6, apart: 0.04, turns: 0.5, many: 1200, lump: 0.014, hangs: 0.5, about: 0.07, pours: 5, shines: 0.08, veiled: 0.3 } } ],
+	ring: [ { how: heavy, what: { wide: 0.09, least: 0.04, drawn: 1.35, coarse: 1, scaled: 0.15, laps: 0.35, proud: 0.014, mixed: 0.6, motley: 0.35, nests: 8, loose: 0.6, apart: 0.04, turns: 0.5, many: 1200, lump: 0.014, hangs: 0.5, about: 0.07, pours: 5, shines: 0.08, hazes: 10240, motes: 0.55, veiled: 0.9 } } ],
 	// (one blade of flint, struck into its shape from both edges. No dust, that would hide it; a few chips of it hang about it)
 	blade: [ { how: heavy, where: leaf( 1, 0.155 ), what: { struck: 0.048, deep: 0.022, wide: 0.05, nests: 1, loose: 0, turns: 0, many: 16, lump: 0.008, hangs: 1, about: 0.1, pours: 0, dusty: 0, fresh: [ 0.125, 0.125, 0.13 ], old: [ 0.5, 0.43, 0.31 ], bands: 0, beds: 0, moss: 0, damp: 0, dusted: 0, shines: 0.02 } } ],
 	// (it does not go: the ground it runs under is broken up into slabs that rear up outward, one row behind the other, and fall back)
-	wave: [ { where: going( ground( 2.5 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.12, 0.08 ], [ 0.27, 0.27 ], [ 0.45, 0.5 ], [ 0.7, 0.76 ], [ 1.1, 1 ], [ 2, 1 ], [ 3, 0 ] ] }, what: { wide: 0.17, least: 0.03, drawn: 2.1, coarse: 0.3, deep: 0.1, proud: 0.02, slants: 0.55, mixed: 0.3, motley: 0.1, heaves: 0.5, fresh: [ 0.44, 0.33, 0.22 ], old: [ 0.17, 0.12, 0.075 ], moss: 0.8, dusted: 0.5, shines: 0.02, veiled: 0.3, many: 3000, lump: 0.035, hangs: 0, pours: 40, dusty: 5 } } ],
+	wave: [ { where: going( ground( 2.5 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.12, 0.08 ], [ 0.27, 0.27 ], [ 0.45, 0.5 ], [ 0.7, 0.76 ], [ 1.1, 1 ], [ 2, 1 ], [ 3, 0 ] ] }, what: { wide: 0.17, least: 0.03, drawn: 2.1, coarse: 0.3, deep: 0.1, proud: 0.02, slants: 0.55, mixed: 0.3, motley: 0.1, heaves: 0.5, fresh: [ 0.44, 0.33, 0.22 ], old: [ 0.17, 0.12, 0.075 ], moss: 0.8, dusted: 0.5, shines: 0.02, veiled: 0.65, many: 3000, lump: 0.035, hangs: 0, pours: 40, dusty: 5 } } ],
 	phoenix: [
-		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, sands: 8192, drives: 5400, hazes: 6144, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035, veiled: 4 } },
+		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, sands: 8192, drives: 5400, hazes: 14336, motes: 0.4, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035, veiled: 9 } },
 		// (its head is as large as a hand: with stones any wider it is a heap)
-		{ how: heavy, what: { whole: 2, wide: 0.02, least: 0.006, drawn: 1.7, coarse: 0.8, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, sands: 8192, drives: 1500, hazes: 4096, vents: 12, shines: 0.08, veiled: 0.7 } },
-		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, sands: 8192, drives: 5400, hazes: 4096, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035, veiled: 1.8 } },
+		{ how: heavy, what: { whole: 2, wide: 0.02, least: 0.006, drawn: 1.7, coarse: 0.8, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, sands: 8192, drives: 1500, hazes: 6144, motes: 0.5, vents: 12, shines: 0.08, veiled: 2.5 } },
+		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, sands: 8192, drives: 5400, hazes: 8192, motes: 0.4, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035, veiled: 5 } },
 	],
 };
 
@@ -224,7 +226,7 @@ export class Earth implements Drawer {
 		this.laid = [];
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { wide, packed, filled, covers, nests, loose, often, heaves, apart, turns, lump: widest, hangs, about, pours, deep, dusty, fresh, old, bands, beds, moss, damp, dusted, hot, shines, veiled } = one.held.what as typeof earth, { size, shape } = one, by = Math.sqrt( size ), copies = shape.ways?.length ?? 1, each = cut[ i ].count;
+			const { wide, packed, filled, covers, nests, loose, often, heaves, apart, turns, lump: widest, hangs, about, pours, deep, dusty, fresh, old, bands, beds, moss, damp, dusted, hot, shines, veiled, motes } = one.held.what as typeof earth, { size, shape } = one, by = Math.sqrt( size ), copies = shape.ways?.length ?? 1, each = cut[ i ].count;
 			const [ sands, drives, hazes ] = asked[ i ].slice( 1 ).map( ( n ) => Math.floor( n * fine ) ), count = Math.floor( asked[ i ][ 0 ] * some );
 			for ( let copy = 0; copy < copies; copy ++ ) this.laid.push( { cut: cut[ i ], first: stone + copy * each, one } );
 			whole.set( [ form, lump, count ], i * EARTHEN );
@@ -233,7 +235,7 @@ export class Earth implements Drawer {
 			// (closed: on what is under it, or in itself; but one that moves may open on its way, as a serpent's mouth does, and then its far side is seen)
 			earths.set( [ covers, dusty, heaves * by, packed > 0 || filled > 0 && ( shape.moments ?? 1 ) === 1 ? 1 : 0 ], i * EARTHEN + 15 );
 			whole.set( [ this.told.get( cut[ i ] )!, Math.max( each, 1 ), grain, sands, drives, hazes ], i * EARTHEN + 19 );
-			earths[ i * EARTHEN + 25 ] = Math.min( size, 1 );
+			earths[ i * EARTHEN + 25 ] = motes * Math.min( by, 1 );
 			rocks.set( [ ...fresh, moss, ...old, bands, ...hot.map( ( c ) => c * shines ), beds, damp, dusted, deep * size, veiled ], i * ROCK );
 			stone += copies * each;
 			// (of which kind a lump is goes by its number: each earth begins with the first kind)

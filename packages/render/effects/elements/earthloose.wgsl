@@ -106,7 +106,7 @@ fn sandAt( i: u32, id: u32 ) -> Speck {
 	let r = rocks[ i ];
 	let tint = mix( r.fresh, r.old, 0.7 * c.x * c.x ) * mix( 0.65, 1.35, fract( c.z * 91 ) );
 	// (the light in the joint falls on it as it leaves)
-	let lit = select( r.heat * ( 2 * r.veiled * around[ i ] * exp( - one.age / 0.12 ) ), vec3f( 0 ), id % 3 == 0 );
+	let lit = select( r.heat * ( 0.8 * r.veiled * around[ i ] * exp( - one.age / 0.12 ) ), vec3f( 0 ), id % 3 == 0 );
 	return Speck( at, size, to, cover * there, lit, 0.3, 0.35, 0.85, id, pack4x8unorm( vec4f( min( tint, vec3f( 1 ) ), 1 ) ) );
 
 }
@@ -141,9 +141,9 @@ fn veilAt( i: u32, id: u32 ) -> Speck {
 	at += curled( at * 3.1 + vec3f( 0, - 0.12 * one.age, 0 ) ) * ( 0.09 * e.small * one.age ) + curled( at * 11 ) * ( 0.02 * e.small * one.age );
 	let wide = e.small * ( 0.006 + ( 0.008 + 0.03 * b.z ) * sqrt( one.age / long ) );
 	let there = smoothstep( 0.0, 0.15, one.age ) * ( 1 - one.age / long );
-	// (and what hangs about it has some of that light by night, the more the nearer it still is)
+	// (by night it has some of that light too, while it is still by the joint it came from; and there is no joint any more once all of it falls)
 	let r = rocks[ i ];
-	return Speck( at, wide, at, 0.035 * e.dusty * there, r.heat * ( r.veiled * around[ i ] * exp( - 1.5 * one.age ) ), 1, 0.6, 0.9, id, dustOf( i ) );
+	return Speck( at, wide, at, 0.035 * e.dusty * there, r.heat * ( r.veiled * around[ i ] * muchAt( f, now.x - f.begins ).x * exp( - 4 * one.age ) ), 1, 0.6, 0.9, id, dustOf( i ) );
 
 }
 
