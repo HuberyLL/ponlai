@@ -5,7 +5,7 @@
 // A shape lies in its own room: it stands at 0, and up is the way the event goes (Happening.ts `toward`).
 import type { Vec } from '../light/Directions.ts';
 
-/** Where a thing stands and how it is turned and how large it is, in the event's own room: three rows of four numbers. By the second since the event began. */
+/** Where a thing stands and how it is turned and how large it is, in the event's own room: three rows of four numbers, which are where its x, its up and its z point and then where it is. By the second since its own energy begins, `after` in (Happening.ts): copies that stop together count back from that. */
 export type Way = ( second: number ) => readonly number[];
 
 export interface Shape {
@@ -233,10 +233,10 @@ export const turns = ( fast: number, much: ( second: number ) => number = () => 
 
 };
 
-/** Ways: it flies along a path, up being ahead, and rolls about that by as many radians as told. */
-export const flies = ( path: ( second: number ) => Vec, rolls: ( second: number ) => number = () => 0, size = 1 ): Way => ( second ) => {
+/** Ways: it stands where `path` has its foot, a blade's hilt, with its up the way that `ahead` tells, and rolls about that by as many radians as told: swords round somebody, their points outward. */
+export const points = ( path: ( second: number ) => Vec, ahead: ( second: number ) => readonly number[], rolls: ( second: number ) => number = () => 0, size = 1 ): Way => ( second ) => {
 
-	const at = path( second ), before = path( second - 0.01 ), after = path( second + 0.01 ), goes = after.map( ( v, a ) => v - before[ a ] ), fast = Math.hypot( ...goes );
+	const at = path( second ), goes = ahead( second ), fast = Math.hypot( ...goes );
 	const y: Vec = fast > 1e-6 ? goes.map( ( v ) => v / fast ) as unknown as Vec : [ 0, 1, 0 ], side = Math.abs( y[ 1 ] ) > 0.98 ? [ 1, 0, 0 ] : [ 0, 1, 0 ];
 	const across = [ side[ 1 ] * y[ 2 ] - side[ 2 ] * y[ 1 ], side[ 2 ] * y[ 0 ] - side[ 0 ] * y[ 2 ], side[ 0 ] * y[ 1 ] - side[ 1 ] * y[ 0 ] ], far = Math.hypot( ...across ), u = across.map( ( v ) => v / far ), v = [ y[ 1 ] * u[ 2 ] - y[ 2 ] * u[ 1 ], y[ 2 ] * u[ 0 ] - y[ 0 ] * u[ 2 ], y[ 0 ] * u[ 1 ] - y[ 1 ] * u[ 0 ] ];
 	const c = Math.cos( rolls( second ) ), s = Math.sin( rolls( second ) );
@@ -244,3 +244,6 @@ export const flies = ( path: ( second: number ) => Vec, rolls: ( second: number 
 	return [ 0, 1, 2 ].flatMap( ( a ) => [ ( u[ a ] * c + v[ a ] * s ) * size, y[ a ] * size, ( u[ a ] * s - v[ a ] * c ) * size, at[ a ] ] );
 
 };
+
+/** Ways: it flies along a path, up being ahead, and rolls about that by as many radians as told. */
+export const flies = ( path: ( second: number ) => Vec, rolls?: ( second: number ) => number, size?: number ): Way => points( path, ( second ) => { const before = path( second - 0.01 ), after = path( second + 0.01 ); return after.map( ( v, a ) => v - before[ a ] ); }, rolls, size );
