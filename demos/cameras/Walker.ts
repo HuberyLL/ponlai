@@ -11,6 +11,8 @@ const GATHER = 7, TURN = 0.11;
 const RUNS = 2.3;
 // how far the place they are to be at is ahead of the body at most (m): a body sets off and stops as people do, and it waits for it
 const LEADS = 0.5;
+// so far on lies the end of a way that nobody has set one to (s): who is to be but a step from where they stand does not set out
+const ON = 1.5;
 
 export class Walker {
 
@@ -75,6 +77,17 @@ export class Walker {
 		else if ( goal ) {
 
 			const dx = goal.x - this.at.x, dz = goal.z - this.at.z, l = Math.hypot( dx, dz );
+			// (who would stop there if they stopped now does)
+			const { x: ex, z: ez } = this.performer.stops(), left = l - goal.near;
+			if ( this.pace > 0.3 && left > 0 && ( ( ex - this.at.x ) * dx + ( ez - this.at.z ) * dz ) / l >= left ) {
+
+				this.at = walk( this.at, dx / l * left, dz / l * left );
+				this.goal = null;
+				this.sent = false;
+				this.stuck = going.x = going.z = 0;
+				return;
+
+			}
 			// (slowing down in time to stop there, and giving up against a wall)
 			const pace = Math.min( goal.pace, Math.sqrt( 2 * GATHER * 0.6 * Math.max( l - goal.near, 0 ) ) );
 			this.stuck = this.pace < 0.15 ? this.stuck + dt : 0;
@@ -121,9 +134,11 @@ export class Walker {
 	/** The figure as it now stands, `dt` seconds on. */
 	show( dt: number ): void {
 
-		const { figure: { rig, group }, performer, intent, to, pose, at } = this;
-		to.x = at.x;
-		to.z = at.z;
+		const { figure: { rig, group }, performer, intent, to, pose, at, going, goal } = this, on = this.sent ? ON : 0;
+		// (to a goal it is as far as is left to it)
+		const far = goal ? Math.hypot( goal.x - at.x, goal.z - at.z ) : 1, left = goal ? Math.max( 1 - goal.near / Math.max( far, 1e-3 ), 0 ) : 0;
+		to.x = goal ? at.x + ( goal.x - at.x ) * left : at.x + going.x * on;
+		to.z = goal ? at.z + ( goal.z - at.z ) * left : at.z + going.z * on;
 		to.turn = this.facing;
 		intent.by = intent.way = this.pace > RUNS ? 'run' : 'free';
 		// (up a step at a leg's pace, not at once)
