@@ -199,7 +199,7 @@ export class Wood implements Drawer {
 			one, what, part: one.of.kind.holds!.indexOf( one.held ), trails: ways && { ways, points: Float32Array.from( ways.points ) }, lines: at.length / 3 / long / moments, carried: goes, ground: Math.min( ...middle.map( ( [ x, , z ] ) => this.lent.ground( x, z ) ) ),
 			far: ( line ) => Math.hypot( ...[ 0, 1, 2 ].map( ( a ) => at[ ( line * long + 1 ) * 3 + a ] - at[ line * long * 3 + a ] ) ) * ( long - 1 ) * size,
 			// (each of its lights falls on what grows between it and the next, so a small shape needs so much less than a large one)
-			lit: { ...inside, held: { ...one.held, what: { ...what, hot: LIGHT, cool: LIGHT, gives: what.lights * PLACES * apart ** 1.4 / size ** 2 } } },
+			lit: { ...inside, held: { ...one.held, what: { ...what, hot: LIGHT, cool: LIGHT, gives: what.lights * PLACES * apart ** 1.4 / size ** 1.4 } } },
 		};
 		this.roots.set( one, root );
 		return root;

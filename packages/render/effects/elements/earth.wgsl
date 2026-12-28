@@ -53,6 +53,7 @@ struct Earthen {
 	sands: u32,
 	drives: u32,
 	hazes: u32,
+	small: f32,       // how fine its dust is: as much finer as all of it is smaller than it is told, or it would hide it
 }
 /** What it is made of: the colour of a fresh break and of the old outside, and how much moss there is on that; how strongly it is banded, and how thick its beds are, metres; what shines deep in its joints; how damp its outside is, how much powder lies on what faces up, and how far its stones reach under the shape, metres. */
 struct Rock { fresh: vec3f, moss: f32, old: vec3f, bands: f32, heat: vec3f, beds: f32, damp: f32, dusted: f32, deep: f32, veiled: f32 }

@@ -136,10 +136,10 @@ fn veilAt( i: u32, id: u32 ) -> Speck {
 	let home = homeOf( f, e, s, copy, one.born );
 	let moves = ( home.at - homeOf( f, e, s, copy, one.born - 0.02 ).at ) / 0.02;
 	let slows = 0.35;
-	let goes = moves * min( 0.4, 1.6 / max( length( moves ), 1e-3 ) ) + ( home.off + anyWay( a.zyx ) ) * 0.12;
+	let goes = moves * min( 0.4, 1.6 / max( length( moves ), 1e-3 ) ) + ( home.off + anyWay( a.zyx ) ) * ( 0.12 * e.small );
 	var at = home.at + anyWay( b ) * ( 0.8 * s.wide ) + goes * ( slows * ( 1 - exp( - one.age / slows ) ) ) + ( vec3f( blows.x, 0, blows.z ) * 0.5 - vec3f( 0, 0.12, 0 ) ) * one.age;
-	at += curled( at * 3.1 + vec3f( 0, - 0.12 * one.age, 0 ) ) * ( 0.09 * one.age ) + curled( at * 11 ) * ( 0.02 * one.age );
-	let wide = 0.006 + ( 0.008 + 0.03 * b.z ) * sqrt( one.age / long );
+	at += curled( at * 3.1 + vec3f( 0, - 0.12 * one.age, 0 ) ) * ( 0.09 * e.small * one.age ) + curled( at * 11 ) * ( 0.02 * e.small * one.age );
+	let wide = e.small * ( 0.006 + ( 0.008 + 0.03 * b.z ) * sqrt( one.age / long ) );
 	let there = smoothstep( 0.0, 0.15, one.age ) * ( 1 - one.age / long );
 	// (and what hangs about it has some of that light by night, the more the nearer it still is)
 	let r = rocks[ i ];
@@ -186,9 +186,9 @@ fn dustAt( i: u32, id: u32 ) -> Speck {
 	let goes = normalize( off * select( 0.9, 0.35, ground ) + side * select( 0.6 * ( b.x - 0.3 ), 1.0, ground ) + anyWay( b ) * 0.35 ) * fast;
 	var at = place + side * ( s.wide * 0.9 ) + off * select( 0.2 * s.wide, - 0.4 * s.wide, ground ) + goes * runs + vec3f( blows.x, 0, blows.z ) * ( 0.7 * max( age - 0.1, 0 ) ) - vec3f( 0, 0.05 * age, 0 );
 	at += curled( at * 5 + vec3f( 0, - 0.3 * age, 0 ) ) * ( 0.05 * sqrt( age ) ) + curled( at * 15 ) * ( 0.012 * sqrt( age ) );
-	let wide = 0.0015 + 0.013 * b.z * sqrt( age );
+	let wide = e.small * ( 0.0015 + 0.013 * b.z * sqrt( age ) );
 	let there = smoothstep( 0.0, 0.05, age ) * pow( 1 - age / LASTS, 2 );
-	return Speck( at, wide, at, 0.12 * few * there * 0.006 / ( wide + 0.003 ), vec3f( 0 ), 1, 0.5, 0.85, id, dustOf( i ) );
+	return Speck( at, wide, at, 0.12 * few * there * 0.006 / ( wide / e.small + 0.003 ), vec3f( 0 ), 1, 0.5, 0.85, id, dustOf( i ) );
 
 }
 

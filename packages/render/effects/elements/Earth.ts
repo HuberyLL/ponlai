@@ -114,15 +114,15 @@ export const earthOn: Fits<typeof earth> = {
 	// (it does not go: the ground it runs under is broken up into slabs that rear up outward, one row behind the other, and fall back)
 	wave: [ { where: going( ground( 2.5 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.12, 0.08 ], [ 0.27, 0.27 ], [ 0.45, 0.5 ], [ 0.7, 0.76 ], [ 1.1, 1 ], [ 2, 1 ], [ 3, 0 ] ] }, what: { wide: 0.17, least: 0.03, drawn: 2.1, coarse: 0.3, deep: 0.1, proud: 0.02, slants: 0.55, mixed: 0.3, motley: 0.1, heaves: 0.5, fresh: [ 0.44, 0.33, 0.22 ], old: [ 0.17, 0.12, 0.075 ], moss: 0.8, dusted: 0.5, shines: 0.02, veiled: 0.3, many: 3000, lump: 0.035, hangs: 0, pours: 40, dusty: 5 } } ],
 	phoenix: [
-		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, sands: 8192, drives: 5400, hazes: 2048, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035, veiled: 2.5 } },
+		{ how: heavy, what: { whole: 2, wide: 0.09, least: 0.007, drawn: 3, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.6, deep: 0.01, proud: 0.004, slants: 0.05, nests: 16, often: 2, apart: 0.05, many: 1400, lump: 0.012, sands: 8192, drives: 5400, hazes: 6144, hangs: 0.6, about: 0.08, pours: 3, vents: 9, shines: 0.035, veiled: 4 } },
 		// (its head is as large as a hand: with stones any wider it is a heap)
 		{ how: heavy, what: { whole: 2, wide: 0.02, least: 0.006, drawn: 1.7, coarse: 0.8, scaled: 0.12, laps: 0.4, deep: 0.05, proud: 0.006, slants: 0.05, apart: 0.06, lump: 0.01, pours: 1, sands: 8192, drives: 1500, hazes: 4096, vents: 12, shines: 0.08, veiled: 0.7 } },
-		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, sands: 8192, drives: 5400, hazes: 2048, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035, veiled: 2.5 } },
+		{ how: heavy, what: { whole: 2, wide: 0.05, least: 0.007, drawn: 3.5, coarse: 1, tapers: - 0.8, scaled: - 0.08, laps: 0.4, deep: 0.01, proud: 0.004, slants: 0.05, apart: 0.05, many: 900, lump: 0.01, sands: 8192, drives: 5400, hazes: 4096, hangs: 0.6, about: 0.06, pours: 2, vents: 7, shines: 0.035, veiled: 1.8 } },
 	],
 };
 
 /** The most lumps, grains and earths at a time; numbers to a stone or lump as it lies at a second, to an earth and to a rock; kinds of lumps, and the corners of one. */
-const LUMPS = 24576, GRAINS = 172032, EARTHS = 128, SET = 36, EARTHEN = 25, ROCK = 16, KINDS = 16, EACH = 108;
+const LUMPS = 24576, GRAINS = 172032, EARTHS = 128, SET = 36, EARTHEN = 26, ROCK = 16, KINDS = 16, EACH = 108;
 /** So many ways a shape was broken are kept with it, and so many are on the graphics card though none is held by them just now. */
 const WAYS = 12, SPARE = 32;
 /** So many places on a shape tell how far all of it reaches. */
@@ -218,8 +218,7 @@ export class Earth implements Drawer {
 
 		} );
 		this.tell( [ ...new Set( cut ) ] );
-		// (dust is as wide round a small one as round a large one: there is less of it, or it would hide it)
-		const asked = this.all.map( ( { one: { held: { what }, much, size } } ) => { const { many, pours, dusty, sands, drives, hazes } = what as typeof earth, some = Math.min( size, 1 ); return [ many * Math.min( much, 3 ), pours > 0 ? sands : 0, dusty > 0 ? drives * some : 0, dusty > 0 ? hazes * some : 0 ]; } );
+		const asked = this.all.map( ( { one: { held: { what }, much } } ) => { const { many, pours, dusty, sands, drives, hazes } = what as typeof earth; return [ many * Math.min( much, 3 ), pours > 0 ? sands : 0, dusty > 0 ? drives : 0, dusty > 0 ? hazes : 0 ]; } );
 		const some = shareOf( asked.map( ( [ many ] ) => many ), LUMPS ), fine = shareOf( asked.map( ( [ , a, b, c ] ) => a + b + c ), GRAINS );
 		let stone = 0, lump = 0, grain = 0;
 		this.laid = [];
@@ -234,6 +233,7 @@ export class Earth implements Drawer {
 			// (closed: on what is under it, or in itself; but one that moves may open on its way, as a serpent's mouth does, and then its far side is seen)
 			earths.set( [ covers, dusty, heaves * by, packed > 0 || filled > 0 && ( shape.moments ?? 1 ) === 1 ? 1 : 0 ], i * EARTHEN + 15 );
 			whole.set( [ this.told.get( cut[ i ] )!, Math.max( each, 1 ), grain, sands, drives, hazes ], i * EARTHEN + 19 );
+			earths[ i * EARTHEN + 25 ] = Math.min( size, 1 );
 			rocks.set( [ ...fresh, moss, ...old, bands, ...hot.map( ( c ) => c * shines ), beds, damp, dusted, deep * size, veiled ], i * ROCK );
 			stone += copies * each;
 			// (of which kind a lump is goes by its number: each earth begins with the first kind)
