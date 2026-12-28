@@ -4,4 +4,4 @@
 export { rigOf } from './Body.ts';
 export { figuresOf, type FigureBody } from './Figure.ts';
 export { loadMotions, type Further } from './Motions.ts';
-export { standIns, type Limb, type StandIn } from './StandIn.ts';
+export { standIns, type StandIn } from './StandIn.ts';

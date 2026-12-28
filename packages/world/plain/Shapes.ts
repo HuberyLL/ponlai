@@ -7,10 +7,10 @@ import type { Vec } from '../maths.ts';
 import type { Around } from '../light/Around.ts';
 import frame from '../picture/frame.wgsl?raw';
 import code from './shapes.wgsl?raw';
-import { type Shape, type Solid, STONE } from './Solids.ts';
+import { type Shape, type PlainSolid, STONE } from './Solids.ts';
 
 /** `lines`: how strongly thin lines a metre apart are drawn on it, by which one reads how a view moves; `casts`: it throws its shade by itself. */
-export interface Part { shape: Shape; colour: Solid[ 'colour' ]; rough: number; lines?: number; casts?: boolean }
+export interface PlainPart { shape: Shape; colour: PlainSolid[ 'colour' ]; rough: number; lines?: number; casts?: boolean }
 
 /** numbers to a part ( shapes.wgsl ), and to a corner */
 const PART = 32, CORNER = 8;
@@ -24,7 +24,7 @@ export class Shown {
 	whole = 1;
 
 	/** `ball`: what holds its shape before it is moved: the middle and how far it reaches */
-	constructor( readonly part: Part, readonly ball: readonly [ number, number, number, number ] ) {}
+	constructor( readonly part: PlainPart, readonly ball: readonly [ number, number, number, number ] ) {}
 
 }
 
@@ -48,7 +48,7 @@ export class Shapes implements Guest {
 	private fresh = true;
 
 	/** `around`: the light of the world they stand in ( `OpenWorld.around` ) */
-	constructor( private readonly kit: Kit, parts: readonly Part[], private readonly around: Around | null ) {
+	constructor( private readonly kit: Kit, parts: readonly PlainPart[], private readonly around: Around | null ) {
 
 		if ( ! parts.length ) throw new Error( 'Shapes of nothing.' );
 		this.shown = parts.map( ( part ) => new Shown( part, ballOf( part.shape ) ) );

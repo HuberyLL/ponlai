@@ -7,7 +7,7 @@
 // view.
 import * as THREE from 'three/webgpu';
 import type { Kit } from '../../packages/render/detail/index.ts';
-import { Ruled, Shapes, type High, type OpenWorld, type Part, type Shape, type Shown, type Solid as Lit } from '../../packages/world/index.ts';
+import { Ruled, Shapes, type High, type OpenWorld, type PlainPart, type PlainSolid, type Shape, type Shown } from '../../packages/world/index.ts';
 import { BUILT, LEAVES, type Vec3 } from '../../packages/camera/index.ts';
 import { shapeOf } from '../stage/seen.ts';
 import { CROWNS, LEVEL, REACH, ROCK, SOLIDS, groundHeight, rock, type Solid } from './yard.ts';
@@ -95,9 +95,9 @@ const UNDER = 0.12;
 const under = ( { places, faces, index }: Shape ): Shape => ( { places: places.map( ( v, i ) => v - faces[ i ] * UNDER ), faces, index } );
 
 /** What stands in the yard, for the light to know ( packages/world/plain ), its shade with it. */
-export function yardSolids(): Lit[] {
+export function yardSolids(): PlainSolid[] {
 
-	return [ { shape: under( rockShape() ), at: [ 0, 0, 0 ], colour: COLOURS.rock, rough: ROUGH }, ...ALL.map( ( s ): Lit => ( { shape: shaped( s ), at: [ s.at.x, s.at.y, s.at.z ], colour: COLOURS[ s.of ], rough: ROUGH } ) ) ];
+	return [ { shape: under( rockShape() ), at: [ 0, 0, 0 ], colour: COLOURS.rock, rough: ROUGH }, ...ALL.map( ( s ): PlainSolid => ( { shape: shaped( s ), at: [ s.at.x, s.at.y, s.at.z ], colour: COLOURS[ s.of ], rough: ROUGH } ) ) ];
 
 }
 
@@ -109,9 +109,9 @@ export class YardView {
 	private readonly openings: Opening[] = [];
 
 	/** `solids`: what the world was made with. */
-	constructor( kit: Kit, world: OpenWorld, solids: readonly Lit[] ) {
+	constructor( kit: Kit, world: OpenWorld, solids: readonly PlainSolid[] ) {
 
-		const parts: { part: Part; at: Lit[ 'at' ]; solid?: Solid }[] = solids.map( ( { shape, at, colour, rough }, k ) => ( { part: { shape: k ? shape : rockShape(), colour, rough, lines: LINES }, at, ...( k && opens( ALL[ k - 1 ] ) ? { solid: ALL[ k - 1 ] } : {} ) } ) );
+		const parts: { part: PlainPart; at: PlainSolid[ 'at' ]; solid?: Solid }[] = solids.map( ( { shape, at, colour, rough }, k ) => ( { part: { shape: k ? shape : rockShape(), colour, rough, lines: LINES }, at, ...( k && opens( ALL[ k - 1 ] ) ? { solid: ALL[ k - 1 ] } : {} ) } ) );
 		for ( const s of ALL ) {
 
 			if ( s.kind !== 'box' || s.of !== 'wall' || s.at.y - s.size.y / 2 > LEVEL ) continue;

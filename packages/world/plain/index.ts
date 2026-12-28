@@ -9,16 +9,15 @@ import { Swell } from '../water/Swell.ts';
 import { OpenWorld } from '../World.ts';
 import { type High, mapsOf, SIZE, tilesOf } from './Land.ts';
 import { GREEN, soilOf, soils } from './Soils.ts';
-import { type Solid, solidsOf } from './Solids.ts';
+import { type PlainSolid, solidsOf } from './Solids.ts';
 
 export type { High } from './Land.ts';
-export { Ruled, type Ruling } from './Ruled.ts';
-export { Shapes, type Part, type Shown } from './Shapes.ts';
-export type { Shape, Solid } from './Solids.ts';
-export { STONE } from './Solids.ts';
+export { Ruled } from './Ruled.ts';
+export { Shapes, type PlainPart, type Shown } from './Shapes.ts';
+export type { Shape, PlainSolid } from './Solids.ts';
 
 /** `level`: how high its ground lies in the middle, a whole number of eighths of a metre, for the coarsest tiles tell heights by those. It is all sand up to a man's height over that, and turf above. `reach`: how far from the middle `high` counts, metres; it is to have come back to `level` there. */
-export interface Plain { level: number; reach?: number; high?: High; solids?: readonly Solid[] }
+export interface Plain { level: number; reach?: number; high?: High; solids?: readonly PlainSolid[] }
 
 /** so far under its level lies the height that the sand goes by ( land/shares.wgsl ); there is no sea at it */
 const UNDER = 1.2;

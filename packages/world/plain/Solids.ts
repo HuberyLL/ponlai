@@ -10,7 +10,7 @@ import { SIZE } from './Land.ts';
 /** Triangles, against the clock from where they are seen: three numbers a corner, and the way each faces. */
 export interface Shape { places: Float32Array; faces: Float32Array; index: Uint32Array }
 /** One that stands in the world where its shape says, moved by `at`, metres; `colour`: linear. */
-export interface Solid { shape: Shape; at: readonly [ number, number, number ]; colour: readonly [ number, number, number ]; rough: number }
+export interface PlainSolid { shape: Shape; at: readonly [ number, number, number ]; colour: readonly [ number, number, number ]; rough: number }
 
 /** a thing's size is kept in a byte ( things/format.ts ), and none of its numbers is 1: so a solid is made larger by what the nearest is short of it */
 const SIZED = 109, LARGER = 1 / ( LEAST + SIZED / 255 * ( MOST - LEAST ) );
@@ -62,13 +62,13 @@ function strewn( { places, index }: Shape, thing: number, material: number, sets
 }
 
 /** What `Things` and `Around` ask for, of these solids. There is always one kind of thing, for an empty list is none for the card. */
-export async function solidsOf( solids: readonly Solid[] ): Promise<{ built: Built; packed: Omit<ReturnType<typeof pack>, 'roots' | 'materials'>; list: Uint32Array; read: ( from: number, bytes: number ) => Promise<ArrayBuffer>; told: Omit<Told, 'soil'> }> {
+export async function solidsOf( solids: readonly PlainSolid[] ): Promise<{ built: Built; packed: Omit<ReturnType<typeof pack>, 'roots' | 'materials'>; list: Uint32Array; read: ( from: number, bytes: number ) => Promise<ArrayBuffer>; told: Omit<Told, 'soil'> }> {
 
 	await meshoptReady();
 	const grain: Shape = { places: Float32Array.of( 0, 0, 0, 0, 0, 1, 1, 0, 0 ), faces: Float32Array.of( 0, 1, 0, 0, 1, 0, 0, 1, 0 ), index: Uint32Array.of( 0, 1, 2 ) };
-	const all: readonly Solid[] = solids.length ? solids : [ { shape: grain, at: [ 0, 0, 0 ], colour: [ 0.2, 0.2, 0.2 ], rough: 1 } ];
+	const all: readonly PlainSolid[] = solids.length ? solids : [ { shape: grain, at: [ 0, 0, 0 ], colour: [ 0.2, 0.2, 0.2 ], rough: 1 } ];
 	if ( all.length > 256 ) throw new RangeError( `A small world holds 256 solids, not ${ all.length }.` );
-	const lookOf = ( { colour, rough }: Solid ): string => [ ...colour, rough ].join( ' ' );
+	const lookOf = ( { colour, rough }: PlainSolid ): string => [ ...colour, rough ].join( ' ' );
 	const things = all.map( ( one, k ) => {
 
 		const { places, faces, index } = one.shape, count = places.length / 3, corners = new Float32Array( count * CORNER.size );
