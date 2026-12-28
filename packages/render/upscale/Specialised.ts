@@ -32,6 +32,14 @@ import type { Neighbourhood } from './PrepareReactivity.ts';
 //   positions, and every pixel takes its taps from there: the same values, so the pass's outputs
 //   are bit for bit the same, with 100 loads of each per workgroup instead of 576. The two taps
 //   were most of the pass's time (each turned off alone took a third of it on ultra).
+// - What the history may differ (`STRAYS`): where nothing moved, upstream keeps a history that lies
+//   up to three times as far from this frame's colour as the pixels around do. At twice as far,
+//   leaves in the wind, people beside a fire and its smoke, and a quick turn of the head all come
+//   out nearer to the picture that many samples give; at once as far they are nearer still, but thin
+//   leaves flicker.
+
+/** How many times as far from this frame's colour as the pixels around it a history may lie, at most (see the header). */
+export const STRAYS = 2;
 
 // the tile a workgroup of 8 x 8 pixels loads: its pixels and a pixel around them
 const TILE = 10;

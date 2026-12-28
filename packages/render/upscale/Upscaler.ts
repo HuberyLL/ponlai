@@ -36,8 +36,8 @@ interface Size { width: number; height: number }
 
 /** So far off, at least, lies what FSR takes for the sky, metres. */
 const FAR = 9e4;
-/** How many stops RCAS holds back: 2 is the least sharpening FSR 3 has a name for. */
-const SOFTENED = 2;
+/** How many stops RCAS holds back. FSR 3 has names for 0 to 2; at 1 a picture has as much detail as the one of many samples, or a little less. */
+const SOFTENED = 1;
 const PASSES = [
 	H.FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS, H.FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE,
 	H.FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, H.FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY, H.FFX_FSR3UPSCALER_PASS_ACCUMULATE,

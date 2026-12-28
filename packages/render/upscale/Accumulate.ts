@@ -14,6 +14,7 @@ import {
 } from './Common.ts';
 import { ComputeReprojectedUVs, GetMotionVector, ReprojectHistoryColor } from './Reproject.ts';
 import { ComputeUpsampledColorAndWeight } from './Upsample.ts';
+import { STRAYS } from './Specialised.ts';
 import type { Fsr3Bindings } from './Bindings.ts';
 import type { Fsr3ShaderOptions } from './Host.ts';
 
@@ -29,8 +30,10 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 // DeltaPreExposure() and Exposure() when reprojected (Reproject.ts), the inputs by Exposure() when
 // loaded (Upsample.ts), and the stored history divided by Exposure() here, as upstream.
 //
-// Differences from upstream: none in the maths. The two `Accumulate` overloads are `Accumulate`
-// (the blend) and `AccumulatePixel` (the pass body); the per-pixel structs are TSL variables.
+// Differences from upstream: the box that the history is clipped to grows to STRAYS times what the
+// neighbourhood spans, not to three times (Specialised.ts, What the history may differ). The two
+// `Accumulate` overloads are `Accumulate` (the blend) and `AccumulatePixel` (the pass body); the
+// per-pixel structs are TSL variables.
 
 export function Accumulate( o: Fsr3ShaderOptions, data: AccumulationPassData ): void {
 
@@ -67,7 +70,7 @@ export function RectifyHistory( params: AccumulationPassCommonParams, data: Accu
 	const fShadingChangeFactor = params.fShadingChange;
 	const fBoxScaleT = max( f4kVelocityFactor, max( fDistanceFactor, max( fAccumulationFactor, max( fReactiveFactor, fShadingChangeFactor ) ) ) ).toVar();
 
-	const fBoxScale = ffxLerp( float( 3.0 ), float( 1.0 ), fBoxScaleT ).toVar();
+	const fBoxScale = ffxLerp( float( STRAYS ), float( 1.0 ), fBoxScaleT ).toVar();
 
 	const fScaledBoxVec = data.clippingBox.boxVec.mul( vec3( 1.7, 1.0, 1.0 ) ).mul( fBoxScale ).toVar();
 	const fClampedScaledBoxVec = max( fScaledBoxVec, vec3( 1.193e-7, 1.193e-7, 1.193e-7 ) );
