@@ -11,6 +11,9 @@
 override EACH: u32 = 0;
 override KINDS: u32 = 1;
 
+/** How much brighter the light deep in its joints is by day than by night. */
+const BY_DAY = 10.0;
+
 struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) in_: vec3f, @location( 1 ) @interpolate( flat ) which: u32, @location( 2 ) @interpolate( flat ) base: u32 }
 
 /** The place in a stone of a corner, metres, and which stone it is. Those that broke together are drawn as one, and that one's number is the first of them. */
@@ -325,9 +328,10 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let still = exp( - 1.5 * length( s.moved ) / s.wide );
 	let ember = s.vent * still * pow( max( dot( n, s.off ), 0 ), 4.0 ) * smoothstep( - 0.25, 0.3, fine.w + 0.6 * u.more );
 	let flank = select( 0.0, beside.spare * ( 1 - told.old ) * still * smoothstep( 0.0, 0.02, told.deep ), beside.kind == BREAK );
-	// (by day nothing is seen of what is in it. What falls on whole faces from below is a warm tint there even then)
+	// (by day an eye would see nothing of what is in it, and it was another thing then than by night. So it is brighter by day, and still seen where the joints are deep and dark)
+	let told_ = mix( BY_DAY, 1.0, around[ s.owner ] );
 	let inside = select( ash * in_joint + 0.6 * flank, 3.0 * ember, s.vent > 0 );
-	let heat = e.heat * ( mix( fresh, vec3f( 0.5 ), 0.3 ) * ( ash * from_below + inside * around[ s.owner ] ) + vec3f( 0.6, 0.4, 0.2 ) * ( through * around[ s.owner ] ) );
+	let heat = e.heat * ( mix( fresh, vec3f( 0.5 ), 0.3 ) * ( ash * from_below + inside * told_ ) + vec3f( 0.6, 0.4, 0.2 ) * ( through * told_ ) );
 	// (what comes out of the ground is damp outside, more in some places than in others, and dry where it breaks)
 	let damp = e.damp * told.old * ( 1 - moss ) * ( 1 - powder ) * ( 1 - 0.7 * crust ) * smoothstep( - 0.25, 0.3, u.more + 0.6 * u.bed + 0.4 * fine.w * seen );
 	let glint = glintAt( q, pixel );

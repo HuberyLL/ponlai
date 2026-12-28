@@ -268,11 +268,12 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	// (less what it has told of itself)
 	let before = max( mix( sums[ k ], sums[ k + 1 ], f ) - deep * f * ( 1 - f ), 0 );
 	let own = 1 - exp( - b.takes * deep );
-	// Light that comes back from deep in it has gone through it twice: where there is much of it it is black, where there is
-	// little a grey breath, and only between the two does it show its colour.
-	let grey = dot( b.body, vec3f( 0.35 ) ) * vec3f( 0.95, 0.88, 1.1 );
+	// Light that comes back from deep in it has gone through it twice: where there is much of it it is all but black, and the less
+	// there is the paler, but of its own colour everywhere. (Grey where it is thin, as ink in water is, it was another thing by day
+	// than by night.)
+	let pale = b.body * mix( vec3f( 1.9, 1.5, 2.0 ), vec3f( 1 ), smoothstep( select( 0.1, - 0.4, s.which.z == FLOOD ), select( 0.9, 0.5, s.which.z == FLOOD ), deep ) );
 	// And however much there is, a little comes back from its skin, brown as dried blood, so that one sees how deep it is.
-	let hue = mix( mix( grey, b.body, smoothstep( select( 0.1, - 0.4, s.which.z == FLOOD ), select( 0.9, 0.5, s.which.z == FLOOD ), deep ) ) * exp( - 0.5 * deep ), b.body * select( vec3f( 0.32, 0.26, 0.24 ), vec3f( 0.5, 0.42, 0.3 ), s.which.z == STROKE ), smoothstep( 1.0, 4.0, deep ) * ( 0.55 + select( 0.45, 0.12, s.which.z == FLOOD ) * lumpsAt( vec3f( s.spot.x * 6, s.spot.y * 0.6, f32( s.which.y ) * 0.23 ) ).x ) );
+	let hue = mix( pale * exp( - 0.5 * deep ), b.body * select( vec3f( 0.32, 0.26, 0.24 ), vec3f( 0.5, 0.42, 0.3 ), s.which.z == STROKE ), smoothstep( 1.0, 4.0, deep ) * ( 0.55 + select( 0.45, 0.12, s.which.z == FLOOD ) * lumpsAt( vec3f( s.spot.x * 6, s.spot.y * 0.6, f32( s.which.y ) * 0.23 ) ).x ) );
 	// (what is turned to the eye is open to the light from there, however much lies behind it)
 	let d = normalize( s.at - eye.at.xyz );
 	// (the heads of a flood are large and smooth: they are seen to be round by which side of them the light is on)
@@ -280,9 +281,11 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	let sun = select( 1.0, 0.1 + 2.2 * max( dot( n, toward.xyz ), 0 ), s.which.z == FLOOD );
 	let sky = select( 1.0, 0.7 + 0.6 * n.y, s.which.z == FLOOD );
 	// (and in the dark by what smoulders in them: most where they face up or the light and along the edge of each film, and nothing
-	// in the clefts)
+	// in the clefts. In all else it smoulders on the outside, so that every fold is told and its heart is black)
 	let smoulder = ( 0.06 + 1.1 * max( dot( n, toward.xyz ), 0 ) + 0.75 * max( n.y, 0 ) + 0.8 * exp( - max( 1 - s.spot.y, 0 ) * b.enters * OVER_ / 0.09 ) ) * mix( 0.25, 1, sqrt( saturate( s.hides ) ) );
-	let sends = hue * ( s.even * ( sky * ( 0.25 + 0.75 * s.hides ) / max( s.hides, 0.02 ) ) + s.beam * sun ) + b.core * exp( - 0.35 * deep ) * select( 1.0, smoulder, s.which.z == FLOOD );
+	let outside = ( 0.35 + 0.6 * max( n.y, 0 ) + 0.6 * max( dot( n, toward.xyz ), 0 ) ) * mix( 0.05, 1, smoothstep( 0.05, 0.9, s.hides ) );
+	let falls = s.even * ( sky * ( 0.25 + 0.75 * s.hides ) / max( s.hides, 0.02 ) ) + s.beam * sun;
+	let sends = hue * falls + b.core * exp( - 0.35 * deep ) * select( outside, smoulder, s.which.z == FLOOD );
 	let small = s.which.z == BUBBLE || s.which.z == DROP || s.which.z == WELL;
 	// (a thread is too thin to mirror anything one could see)
 	let thread = s.which.z == DROP && s.spot.y < f32( THREAD ) / f32( ALONG );
@@ -290,7 +293,10 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	// (its rim is left dark: a drop is not a ring)
 	let wet = smoothstep( 0.0, 0.35, faces ) * select( select( 0.45, 0.03, thread ) * ( 1 - exp( - deep ) ), 0.35, s.which.z == BUBBLE );
 	let sheen = select( b.sheen * own * mix( 1, 0.4, smoothstep( 0.8, 0.97, abs( normalize( s.faces ).y ) ) ), vec3f( wet ), small ) * sheenOf( b, s, d, select( 0.0, 1.0, small ) );
-	return vec4f( ( sends * own + b.edge * ink.edge + sheen ) * exp( - b.takes * before ), 0 );
+	// (its edges shine by themselves, which is nothing beside the sun; so they shine the more the more light there is about them, as
+	// the ink of a marker does, also where it is dark between the folds: they are there at every hour)
+	let about = s.even / max( s.hides, 0.02 ) + s.beam;
+	return vec4f( ( sends * own + ( b.edge + b.dyed * about ) * ink.edge + sheen ) * exp( - b.takes * before ), 0 );
 
 }
 

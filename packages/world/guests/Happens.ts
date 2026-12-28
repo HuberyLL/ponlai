@@ -29,7 +29,7 @@ const BLOWS = [ 0.86, 0.51 ] as const, AMONG = 0.33;
 /** how long a picture is open, seconds */
 const OPEN = 1 / 60;
 /** how high over the ground it is held: an element by its shape, a spell by its name; the rest is on the ground */
-const HELD: Readonly<Record<string, number>> = { ball: 1.3, blade: 0.95, ring: 0.75, palm: 1.3, halo: 0.95, orb: 1.3, cast: 1.4, gate: 1.3, slash: 1.2 };
+const HELD: Readonly<Record<string, number>> = { ball: 1.3, blade: 0.95, ring: 0.75, gate: 1.3 };
 /** What smoke and sparks are told of the haze: next to none, for the world has its own. */
 const MIST = { thick: 1e-8, ahead: 0.8 };
 /** so high over the ground its flame begins, metres: the wood lies under it */
