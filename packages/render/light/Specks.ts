@@ -13,12 +13,20 @@ const WORDS = 16;
 
 export class Specks {
 
-	readonly all: GpuBuffer;
+	all: GpuBuffer;
 	private picture: GpuTexture | null = null;
 
-	constructor( private readonly kit: Kit, readonly count: number ) {
+	constructor( private readonly kit: Kit, public count = 0 ) {
 
-		this.all = kit.buffer( 'specks', count * WORDS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.all = kit.buffer( 'specks', Math.max( count, 1 ) * WORDS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+
+	}
+
+	/** From now on there are so many. Where there was no room for them, nothing is left of those there were. */
+	hold( count: number ): void {
+
+		this.count = count;
+		this.all = this.kit.roomy( this.all, count * WORDS * 4 );
 
 	}
 
