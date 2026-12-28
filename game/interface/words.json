@@ -1,10 +1,10 @@
 {
 	"own": { "open": "「", "close": "」", "metres": "米" },
 	"winds": { "0": "北", "1": "东北", "2": "东", "3": "东南", "4": "南", "5": "西南", "6": "西", "7": "西北" },
-	"page": { "bag": "背包", "map": "地图", "display": "显示", "graphics": "画质", "controls": "操控", "keys": "键位", "sound": "声音", "game": "游戏", "trade": "交易" },
+	"page": { "bag": "背包", "map": "地图", "display": "显示", "graphics": "画质", "controls": "操控", "keys": "键位", "sound": "声音", "game": "游戏", "trade": "交易", "face": "脸型", "features": "五官", "body": "身体", "skin": "皮肤", "hair": "头发", "clothes": "衣着" },
 	"body": { "health": "生命", "stamina": "体力", "food": "饱食度", "water": "口渴", "warmth": "体温", "harm": "攻击", "guard": "防御", "burden": "负重" },
 	"thing": { "weight": "重量" },
-	"foot": { "back": "返回", "leave": "离开", "use": "使用", "wear": "装备", "unwear": "卸下", "drop": "丢弃", "unaim": "取消标记", "reset": "恢复默认", "place": "放置", "turn": "旋转" },
+	"foot": { "back": "返回", "leave": "离开", "use": "使用", "wear": "装备", "unwear": "卸下", "drop": "丢弃", "unaim": "取消标记", "reset": "恢复默认", "place": "放置", "turn": "旋转", "dice": "随机", "share": "复制人物码" },
 	"map": { "flag": "标记" },
 	"talk": { "say": "自己输入……", "hint": "输入你想说的话", "leave": "再见" },
 	"trade": { "give": "我给", "take": "对方给", "deal": "成交", "worth": "单价" },
@@ -41,5 +41,11 @@
 	},
 	"act": { "forward": "向前移动", "back": "向后移动", "left": "向左移动", "right": "向右移动", "jump": "跳跃", "sprint": "冲刺", "dodge": "闪避", "attack": "攻击", "guard": "格挡", "lock": "锁定敌人", "heal": "使用药品", "interact": "互动", "build": "建造", "quick1": "快捷栏 1", "quick2": "快捷栏 2", "quick3": "快捷栏 3", "quick4": "快捷栏 4", "quick5": "快捷栏 5", "quick6": "快捷栏 6", "quickBefore": "快捷栏上一格", "quickAfter": "快捷栏下一格", "bag": "背包", "map": "地图", "glance": "显示状态" },
 	"column": { "0": "键盘鼠标", "1": "备用键", "2": "手柄", "press": "请按键" },
-	"key": { "Space": "空格", "Enter": "回车", "NumpadEnter": "回车", "ShiftLeft": "Shift", "ShiftRight": "右 Shift", "Backspace": "退格", "Delete": "删除", "Tab": "Tab", "Escape": "Esc", "Mouse3": "侧键 1", "Mouse4": "侧键 2", "PadMenu": "菜单", "PadView": "视图" }
+	"key": { "Space": "空格", "Enter": "回车", "NumpadEnter": "回车", "ShiftLeft": "Shift", "ShiftRight": "右 Shift", "Backspace": "退格", "Delete": "删除", "Tab": "Tab", "Escape": "Esc", "Mouse3": "侧键 1", "Mouse4": "侧键 2", "PadMenu": "菜单", "PadView": "视图" },
+	"make": {
+		"told": { "share": "人物码已复制" },
+		"section": { "who": "基础", "mix": "混合", "eyes": "眼睛", "brow": "眉额", "nose": "鼻子", "mouth": "嘴", "cheeks": "脸颊与下巴", "ears": "耳朵", "frame": "骨架", "flesh": "胖瘦", "tone": "肤色", "surface": "肤质", "paint": "妆容", "ink": "纹身", "hair": "发型", "beard": "胡须", "clothes": "衣服", "dyes": "颜色" },
+		"line": { "sex": "性别", "face": "脸", "other": "混入", "much": "混入多少", "age": "年龄", "fold": "眼皮", "of": "取自", "faceWide": "脸宽", "cheekbone": "颧骨", "cheek": "脸颊", "foreheadHigh": "额头高度", "foreheadFull": "额头饱满", "browHigh": "眉毛高度", "browRidge": "眉骨", "jawWide": "下颌宽度", "jawLow": "下颌角", "chinLong": "下巴长度", "chinWide": "下巴宽度", "chinOut": "下巴前后", "noseBridge": "鼻梁高度", "noseBack": "鼻梁宽度", "noseLong": "鼻子长度", "noseTip": "鼻尖前后", "noseUp": "鼻尖上翘", "noseWing": "鼻翼宽度", "mouthWide": "嘴宽", "mouthHigh": "嘴的高低", "mouthOut": "嘴的前后", "lipUpper": "上唇厚度", "lipLower": "下唇厚度", "mouthCorner": "嘴角", "eyesApart": "眼距", "eyesHigh": "眼睛高低", "eyesDeep": "眼窝深浅", "eyesLarge": "眼睛大小", "eyesOpen": "睁眼", "eyesSlant": "眼角上扬", "earsLarge": "耳朵大小", "earsOut": "耳朵外张", "tall": "身高", "leg": "腿长", "shoulder": "肩宽", "hip": "胯宽", "bone": "骨骼粗细", "fat": "体脂", "fit": "肌肉", "waist": "腰围", "bust": "胸围", "arms": "手臂", "thighs": "大腿", "calves": "小腿", "neck": "脖子", "mel": "深浅", "blood": "红润", "tan": "日晒", "freckles": "雀斑", "rough": "粗糙", "oily": "光泽", "moles": "痣", "lips": "口红", "lipsMuch": "口红浓淡", "cheeks": "腮红", "lids": "眼影", "line": "眼线", "eyes": "瞳色", "ink": "纹身", "hair": "发型", "hue": "发色", "grey": "白发", "beard": "胡须", "wear": "款式", "cloth": "衣料", "figures": "花纹" },
+		"choice": { "woman": "女", "man": "男", "own": "随脸型", "none": "无", "fan": "外双", "inner": "内双", "single": "单眼皮", "same": "不变", "rose": "玫瑰", "cinnabar": "朱红", "coral": "珊瑚", "plum": "梅子", "tea": "豆沙", "ink": "墨黑", "brown": "棕", "amber": "琥珀", "jade": "青绿", "mist": "灰蓝", "smoke": "灰", "black": "黑", "umber": "深棕", "chestnut": "栗", "russet": "红棕", "flax": "亚麻", "silver": "银白", "half": "半扎", "hightail": "高马尾", "lowtail": "低马尾", "twinplaits": "双麻花辫", "oneplait": "麻花辫", "shoulderplait": "侧辫", "rings": "双环髻", "twobuns": "丸子头", "lowknot": "低髻", "bob": "短发", "fringed": "刘海长发", "crownknot": "高髻披发", "loose": "披发", "locs": "脏辫", "rowslocs": "贴头辫", "swept": "后梳长发", "topknot": "束发髻", "halfknot": "半束发", "crop": "短寸", "foretop": "前刘海短发", "buzz": "寸头", "undertail": "铲边扎发", "shortback": "偏分短发", "mantail": "束发马尾", "manbraid": "长辫", "rowstail": "贴头辫", "shade": "胡茬", "lip": "八字胡", "goat": "山羊胡", "short": "短络腮", "full": "络腮胡", "long": "长须", "indigo": "靛蓝", "ochre": "赭黄", "madder": "茜红", "moss": "苔绿", "sky": "天青", "hemp": "麻白", "walnut": "胡桃", "shoulder": "肩（鳞纹）", "shoulderCloud": "肩（云纹）", "arms": "双臂", "sleeve": "花臂", "forearms": "小臂", "calves": "小腿", "legs": "腿与小臂" }
+	}
 }

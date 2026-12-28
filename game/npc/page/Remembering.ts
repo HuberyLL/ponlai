@@ -45,7 +45,7 @@ const WHY: readonly ( readonly [ RegExp, string ] )[] = [
 	[ / sleeps in /, 'taken' ], [ /is gone|no place called/, 'gone' ],
 	[ /nothing (left|here)|nothing to go to|holds no |holds 0|no .* in the bag/, 'none' ], [ /no way|get there/, 'way' ],
 ];
-/** the others are all as overcast (render/weather.ts) */
+/** the others are all as overcast */
 const CLOUDS: Readonly<Record<string, number>> = { clear: 0, fair: 1, cloudy: 2 }, OVERCAST = 3;
 const WINDS: readonly string[] = [ 'light', 'gentle', 'fresh', 'strong' ];
 

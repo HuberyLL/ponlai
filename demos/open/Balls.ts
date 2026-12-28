@@ -1,7 +1,7 @@
 // Three balls on the ground before the eye, chalk, wet stone and a leaf's green: the plainest guests of the world ( packages/world/guests/ ), to look at the
 // light by. `world.html?balls`.
 import { BUFFER, type GpuBuffer, type Kit, type RenderPass } from '../../packages/render/detail/index.ts';
-import { CAST_DEPTH, GUEST, GUESTS, type Guest, type Moment, type OpenWorld } from '../../packages/world/index.ts';
+import { CAST_DEPTH, GUEST, GUESTS, type Guest, type Moment, type OpenWorld, type Rod } from '../../packages/world/index.ts';
 import frame from '../../packages/world/picture/frame.wgsl?raw';
 import code from './balls.wgsl?raw';
 
@@ -50,6 +50,8 @@ export class Balls implements Guest {
 	}
 
 	round(): readonly { at: [ number, number, number ]; far: number }[] { return ( this.at ?? [] ).map( ( at ) => ( { at, far: LARGE } ) ); }
+
+	bulk(): readonly { rods: readonly Rod[] }[] { return ( this.at ?? [] ).map( ( at ) => ( { rods: [ { a: at, b: at, thick: LARGE } ] } ) ); }
 
 	destroy(): void { this.balls.destroy(); }
 

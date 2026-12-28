@@ -93,6 +93,16 @@ def mean( sex ):
 	"""The mean of the library's first twenty of a sex"""
 	return np.mean( [ of_library( f'{sex[ 0 ]}{i:02d}', False ) for i in range( 1, 21 ) ], 0 )
 
+@cache
+def mean_features( sex ):
+	"""What of that mean is not its shape; it looks level"""
+	S = [ paths.face( f'{sex[ 0 ]}{i:02d}' ) for i in range( 1, 21 ) ]
+	of = lambda get: np.mean( [ get( s ) for s in S ], 0 ).round( 3 ).tolist()
+	return dict(
+		open=of( lambda s: s[ 'open' ] ), lid=of( lambda s: s[ 'lid' ] ), stands=0.,
+		brow={ k: of( lambda s: s[ 'brow' ][ k ] ) for k in ( 'line', 'half' ) }
+	)
+
 def parent( name ):
 	"""A parent is somebody with a card or a face of the library: the face, and its sex"""
 	if Path( paths.CARDS, 'cards', f'{name}.json' ).exists():
@@ -116,13 +126,17 @@ def mixed( sex, name, parents ):
 
 def shape( name, card ):
 	"""How the points of this person's head lie off the mean head's"""
-	return mixed( card[ 'sex' ], name, card[ 'parents' ] ) if 'parents' in card else of_library( card[ 'face' ] )
+	if 'parents' in card:
+		return mixed( card[ 'sex' ], name, card[ 'parents' ] )
+	return mean( card[ 'sex' ] ) if card[ 'face' ] == 'mean' else of_library( card[ 'face' ] )
 
 def features( name, card ):
 	"""What of a face is not its shape: `open`, how wide the eyes stand; `lid`, the outline of the opening
 	( degrees on the ball: inner corner, three points of the upper lid, outer corner, three of the lower
 	); `brow`, its middle line and half widths ( cm ); `stands`, how far the head must bow to look level
 	"""
+	if card.get( 'face' ) == 'mean':
+		return mean_features( card[ 'sex' ] )
 	if 'parents' not in card:
 		return paths.face( card[ 'face' ] )
 	of, _ = shares( *card[ 'parents' ], name )

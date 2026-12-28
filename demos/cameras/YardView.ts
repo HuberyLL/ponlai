@@ -1,4 +1,4 @@
-// What the yard (yard.ts) looks like: its shapes as meshes, and the ones that open where a view sees
+// What the yard (yard.ts) looks like: its shapes as the world draws them, and the ones that open where a view sees
 // through them.
 //
 // Every surface carries thin lines a metre apart, so how the view moves over it can be read. A wall that
@@ -6,85 +6,32 @@
 // a roof or a crown fades away; their shadows stay, so the light on the ground does not change with the
 // view.
 import * as THREE from 'three/webgpu';
-import { abs, float, fract, fwidth, max, min, mix, normalWorld, positionWorld, screenCoordinate, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
-import { surface, type Triple } from '../scenes/TestScene.ts';
+import type { Kit } from '../../packages/render/detail/index.ts';
+import { Ruled, Shapes, type High, type OpenWorld, type PlainPart, type PlainSolid, type Shape, type Shown } from '../../packages/world/index.ts';
 import { BUILT, LEAVES, type Vec3 } from '../../packages/camera/index.ts';
+import { shapeOf } from '../stage/seen.ts';
 import { CROWNS, LEVEL, REACH, ROCK, SOLIDS, groundHeight, rock, type Solid } from './yard.ts';
 
+type Triple = readonly [ number, number, number ];
 /** linear colours */
 const COLOURS: Record<string, Triple> = {
-	ground: [ 0.16, 0.19, 0.09 ], rock: [ 0.2, 0.19, 0.17 ], wall: [ 0.42, 0.36, 0.27 ], roof: [ 0.3, 0.12, 0.07 ], post: [ 0.22, 0.13, 0.07 ], beam: [ 0.22, 0.13, 0.07 ],
+	rock: [ 0.2, 0.19, 0.17 ], wall: [ 0.42, 0.36, 0.27 ], roof: [ 0.3, 0.12, 0.07 ], post: [ 0.22, 0.13, 0.07 ], beam: [ 0.22, 0.13, 0.07 ],
 	step: [ 0.34, 0.32, 0.29 ], terrace: [ 0.34, 0.32, 0.29 ], trunk: [ 0.13, 0.09, 0.06 ], crown: [ 0.07, 0.15, 0.04 ],
 };
+const ROUGH = 0.9;
 // what is left of a wall that opens (m), and how long it takes to fade (s)
 const STUB = 0.5, FADE = 0.12;
+/** how strong the lines on the shapes are, and on the ground, and how far from the middle these go (m) */
+const LINES = 1, GROUND_LINES = 0.42, RULED = 72;
+/** over how much of its edge the yard's ground comes down to the land around it (m) */
+const EDGE = 12;
 
-// `whole`: 1 as it is, 0 gone; between, that share of its pixels
-function lined( name: string, colour: Triple, whole?: THREE.UniformNode<'float', number> ): THREE.MeshStandardNodeMaterial {
-
-	const material = surface( name, colour ), p = positionWorld, n = abs( normalWorld );
-	const line = ( v: THREE.Node<'float'>, facing: THREE.Node<'float'> ) => {
-
-		const w = max( fwidth( v ), 1e-5 ), d = abs( fract( v.sub( 0.5 ) ).sub( 0.5 ) ).div( w );
-		// (left out on the faces that lie in its plane, and where the lines would crowd)
-		return float( 1 ).sub( min( d.div( 1.2 ), 1 ) ).mul( float( 1 ).sub( smoothstep( 0.6, 0.9, facing ) ) ).mul( float( 1 ).sub( smoothstep( 0.12, 0.4, w ) ) );
-
-	};
-	const lines = max( max( line( p.x, n.x ), line( p.y, n.y ) ), line( p.z, n.z ) );
-	const base = vec3( ...colour );
-	material.colorNode = mix( base, base.mul( 0.45 ), lines );
-	if ( whole ) {
-
-		// (interleaved gradient noise: J. Jimenez, 2014)
-		const noise = fract( fract( screenCoordinate.xy.dot( vec2( 0.06711056, 0.00583715 ) ) ).mul( 52.9829189 ) );
-		material.maskNode = noise.lessThan( whole );
-
-	}
-	return material;
-
-}
-
-// The ground: a grid a metre fine over the yard, its rows farther and farther apart outside it.
-function ground(): THREE.Mesh {
-
-	const inside = REACH, outside = 14, n = 2 * ( inside + outside ), at = ( i: number ) => {
-
-		const k = i - n / 2, a = Math.abs( k );
-		return Math.sign( k ) * ( a <= inside ? a : inside * 1.6 ** ( a - inside ) );
-
-	};
-	const position: number[] = [], normal: number[] = [], index: number[] = [];
-	for ( let j = 0; j <= n; j ++ ) for ( let i = 0; i <= n; i ++ ) {
-
-		const x = at( i ), z = at( j ), far = Math.max( Math.abs( x ), Math.abs( z ) ) > inside, h = far ? LEVEL : groundHeight( x, z ), e = 0.05;
-		position.push( x, h, z );
-		const v = far ? new THREE.Vector3( 0, 1, 0 ) : new THREE.Vector3( groundHeight( x - e, z ) - groundHeight( x + e, z ), 2 * e, groundHeight( x, z - e ) - groundHeight( x, z + e ) ).normalize();
-		normal.push( v.x, v.y, v.z );
-		if ( i < n && j < n ) {
-
-			const a = j * ( n + 1 ) + i;
-			index.push( a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2 );
-
-		}
-
-	}
-	return new THREE.Mesh( geometryOf( position, normal, index ), lined( 'yard ground', COLOURS.ground ) );
-
-}
-
-function geometryOf( position: number[], normal: number[], index: number[] ): THREE.BufferGeometry {
-
-	const g = new THREE.BufferGeometry();
-	g.setAttribute( 'position', new THREE.Float32BufferAttribute( position, 3 ) );
-	g.setAttribute( 'normal', new THREE.Float32BufferAttribute( normal, 3 ) );
-	g.setIndex( new THREE.Uint32BufferAttribute( index, 1 ) );
-	return g;
-
-}
+/** The yard's ground, level where the land around it begins. */
+export const ground: High = ( x, z ) => { const t = Math.min( 1, Math.max( 0, ( REACH - Math.hypot( x, z ) ) / EDGE ) ); return LEVEL + ( groundHeight( x, z ) - LEVEL ) * t * t * ( 3 - 2 * t ); };
 
 // The rock's surface: one vertex in each cell that it passes through, in the middle of where it crosses
 // the cell's edges (surface nets: S. Gibson, 1998).
-function rockMesh( cell = 0.4 ): THREE.Mesh {
+function rockShape( cell = 0.4 ): Shape {
 
 	const { low, high } = ROCK, nx = Math.ceil( ( high.x - low.x ) / cell ), ny = Math.ceil( ( high.y - low.y ) / cell ), nz = Math.ceil( ( high.z - low.z ) / cell );
 	const place = ( i: number, j: number, k: number ): Vec3 => ( { x: low.x + i * cell, y: low.y + j * cell, z: low.z + k * cell } );
@@ -128,74 +75,70 @@ function rockMesh( cell = 0.4 ): THREE.Mesh {
 		if ( v !== values[ id( i, j, k + 1 ) ] < 0 ) quad( cells[ id( i - 1, j - 1, k ) ], cells[ id( i, j - 1, k ) ], cells[ id( i, j, k ) ], cells[ id( i - 1, j, k ) ], ! v );
 
 	}
-	return new THREE.Mesh( geometryOf( position, normal, index ), lined( 'yard rock', COLOURS.rock ) );
+	return { places: Float32Array.from( position ), faces: Float32Array.from( normal ), index: Uint32Array.from( index ) };
 
 }
 
-function shapeOf( s: Solid ): THREE.BufferGeometry {
+/** its shape, turned as it stands, about where it is */
+function shaped( s: Solid ): Shape {
 
-	if ( s.kind === 'box' ) return new THREE.BoxGeometry( s.size.x, s.size.y, s.size.z );
-	if ( s.kind === 'post' ) return new THREE.CylinderGeometry( s.radius, s.radius, s.height, 20 ).translate( 0, s.height / 2, 0 );
-	return new THREE.IcosahedronGeometry( s.radius, 4 );
+	if ( s.kind === 'box' ) return shapeOf( new THREE.BoxGeometry( s.size.x, s.size.y, s.size.z ).rotateY( s.turn ) );
+	if ( s.kind === 'post' ) return shapeOf( new THREE.CylinderGeometry( s.radius, s.radius, s.height, 20 ).translate( 0, s.height / 2, 0 ) );
+	return shapeOf( new THREE.IcosahedronGeometry( s.radius, 4 ) );
+
+}
+
+const ALL: readonly Solid[] = [ ...SOLIDS, ...CROWNS ], opens = ( { of }: Solid ): boolean => of === 'wall' || of === 'roof' || of === 'beam' || of === 'crown';
+
+/** so far under what is seen of the rock lies what the light knows of it, metres: that has fewer corners from afar, and would else shade the seen one in patches where the sun grazes it */
+const UNDER = 0.12;
+const under = ( { places, faces, index }: Shape ): Shape => ( { places: places.map( ( v, i ) => v - faces[ i ] * UNDER ), faces, index } );
+
+/** What stands in the yard, for the light to know ( packages/world/plain ), its shade with it. */
+export function yardSolids(): PlainSolid[] {
+
+	return [ { shape: under( rockShape() ), at: [ 0, 0, 0 ], colour: COLOURS.rock, rough: ROUGH }, ...ALL.map( ( s ): PlainSolid => ( { shape: shaped( s ), at: [ s.at.x, s.at.y, s.at.z ], colour: COLOURS[ s.of ], rough: ROUGH } ) ) ];
 
 }
 
 // a solid that a view may see through
-interface Opening { solid: Solid; kind: number; mesh: THREE.Mesh; whole: THREE.UniformNode<'float', number> }
+interface Opening { solid: Solid; kind: number; shown: Shown }
 
 export class YardView {
 
-	readonly group = new THREE.Group();
 	private readonly openings: Opening[] = [];
 
-	constructor() {
+	/** `solids`: what the world was made with. */
+	constructor( kit: Kit, world: OpenWorld, solids: readonly PlainSolid[] ) {
 
-		this.group.name = 'yard';
-		this.add( ground(), false );
-		this.add( rockMesh() );
-		const plain = new Map<string, THREE.Material>();
-		for ( const s of [ ...SOLIDS, ...CROWNS ] ) {
+		const parts: { part: PlainPart; at: PlainSolid[ 'at' ]; solid?: Solid }[] = solids.map( ( { shape, at, colour, rough }, k ) => ( { part: { shape: k ? shape : rockShape(), colour, rough, lines: LINES }, at, ...( k && opens( ALL[ k - 1 ] ) ? { solid: ALL[ k - 1 ] } : {} ) } ) );
+		for ( const s of ALL ) {
 
-			const opens = s.of === 'wall' || s.of === 'roof' || s.of === 'beam' || s.of === 'crown', place = ( mesh: THREE.Mesh ) => {
-
-				mesh.position.set( s.at.x, s.at.y, s.at.z );
-				mesh.rotation.y = s.kind === 'box' ? s.turn : 0;
-				this.add( mesh );
-
-			};
-			if ( ! plain.has( s.of ) ) plain.set( s.of, lined( `yard ${ s.of }`, COLOURS[ s.of ] ) );
-			if ( ! opens ) { place( new THREE.Mesh( shapeOf( s ), plain.get( s.of ) ) ); continue; }
-			const whole = uniform( 1 ), mesh = new THREE.Mesh( shapeOf( s ), lined( `yard ${ s.of } opening`, COLOURS[ s.of ], whole ) );
-			place( mesh );
-			this.openings.push( { solid: s, kind: s.of === 'crown' ? LEAVES : BUILT, mesh, whole } );
 			if ( s.kind !== 'box' || s.of !== 'wall' || s.at.y - s.size.y / 2 > LEVEL ) continue;
 			// (a hair inside the wall, so the two do not fight for the same pixels)
-			const stub = new THREE.Mesh( new THREE.BoxGeometry( s.size.x - 0.01, s.size.y, s.size.z - 0.01 ), plain.get( s.of ) ), height = Math.min( LEVEL + STUB - ( s.at.y - s.size.y / 2 ), s.size.y );
-			place( stub );
-			stub.scale.y = height / s.size.y;
-			stub.position.y = s.at.y - s.size.y / 2 + height / 2 - 0.005;
+			const foot = s.at.y - s.size.y / 2, height = Math.min( LEVEL + STUB - foot, s.size.y ) - 0.01;
+			parts.push( { part: { shape: shapeOf( new THREE.BoxGeometry( s.size.x - 0.01, height, s.size.z - 0.01 ).rotateY( s.turn ) ), colour: COLOURS.wall, rough: ROUGH, lines: LINES }, at: [ s.at.x, foot + height / 2, s.at.z ] } );
 
 		}
-		this.group.updateMatrixWorld( true );
+		const shapes = new Shapes( kit, parts.map( ( { part } ) => part ), world.around );
+		parts.forEach( ( { at, solid }, k ) => {
 
-	}
+			const shown = shapes.shown[ k ];
+			shown.matrix.set( at, 12 );
+			if ( solid ) this.openings.push( { solid, kind: solid.of === 'crown' ? LEAVES : BUILT, shown } );
 
-	private add( mesh: THREE.Mesh, casts = true ): void {
-
-		mesh.castShadow = casts;
-		mesh.receiveShadow = true;
-		this.group.add( mesh );
+		} );
+		world.guests.push( new Ruled( kit, ground, { reach: RULED, strong: GROUND_LINES } ), shapes );
 
 	}
 
 	/** Opens what stands between the camera and what it looks at, of the kinds it sees through. */
 	open( from: Readonly<Vec3>, to: Readonly<Vec3>, through: number, dt: number ): void {
 
-		for ( const { solid, kind, mesh, whole } of this.openings ) {
+		for ( const { solid, kind, shown } of this.openings ) {
 
-			const goal = through & kind && between( solid, from, to ) ? 0 : 1, way = goal - whole.value;
-			whole.value = Math.abs( way ) < 0.01 ? goal : whole.value + way * ( 1 - Math.exp( - dt / FADE ) );
-			mesh.visible = whole.value > 0;
+			const goal = through & kind && between( solid, from, to ) ? 0 : 1, way = goal - shown.whole;
+			shown.whole = Math.abs( way ) < 0.01 ? goal : shown.whole + way * ( 1 - Math.exp( - dt / FADE ) );
 
 		}
 

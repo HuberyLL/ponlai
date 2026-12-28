@@ -22,8 +22,6 @@ export const PICTURE_GRAPHICS: QualityLayer<PictureProfile> = {
 	name: 'picture',
 	// (the ratios the upscalers name quality, balanced and performance)
 	table: { low: row( 2 ), medium: row( 1.7 ), high: row( 1.5 ), ultra: row( 1 ) },
-	parts: {},
-	read: { rows: 'page', upscale: 'page', frameDivisor: 'page' },
 	options: [
 		option( 'resolution', 'display', [ 'rows' ], choices( 'rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ), { preset: false } ),
 		// (each choice is a rate the display holds evenly: 120, 60, 40 and 30 at 120 Hz)

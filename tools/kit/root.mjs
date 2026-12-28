@@ -11,6 +11,6 @@ export const TOOLS = path.resolve( path.dirname( fileURLToPath( import.meta.url 
 export const ROOT = path.resolve( TOOLS, '..' );
 
 /** The tools' output folder under a checkout's top (`output.root`), or a kind's folder in it
- * (`output[ kind ]`: captures, clips, comparison, jobs, parity, profiles, storage). `top` may be
+ * (`output[ kind ]`: captures, finish, jobs, profiles, storage). `top` may be
  * relative, as a tool that writes under the working directory gives it. */
 export const outputDir = ( top, kind ) => kind === undefined ? path.join( top, PROJECT.output.root ) : path.join( top, PROJECT.output.root, PROJECT.output[ kind ] );

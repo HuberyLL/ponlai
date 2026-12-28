@@ -8,7 +8,7 @@
 @group( 0 ) @binding( 4 ) var colour: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 5 ) var ahead: texture_storage_2d<r32float, write>;         // along the way the eye looks, metres, below 0
 @group( 0 ) @binding( 6 ) var went: texture_storage_2d<rgba16float, write>;       // in halves of the picture, x right and y up; the fourth: how little the last pictures tell of it
-/** what lies as far off as the sky ( farther than Fsr3Upscaler.ts takes for a surface ), and how far the way to it is followed */
+/** what lies as far off as the sky ( farther than the upscaler takes for a surface ), and how far the way to it is followed */
 const SKY = 1e5;
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {

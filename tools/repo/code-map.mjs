@@ -5,7 +5,7 @@
 //
 // Usage:
 //   node tools/repo/code-map.mjs                       every file of the three folders
-//   node tools/repo/code-map.mjs packages/render/post  only the files under the folders or paths named
+//   node tools/repo/code-map.mjs packages/render/light only the files under the folders or paths named
 //
 // Options:
 //   <folder or path> ...  limit the map to the files under these, from the repository's root

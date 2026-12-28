@@ -38,6 +38,8 @@ fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
 		// ( as far toward the sun as a face that it grazes would else shade itself )
 		let q = vec4f( p + toward * ( 2 * c.is.y + 0.004 ), 1 );
 		let at = vec3f( dot( c.u, q ), dot( c.v, q ), dot( c.d, q ) );
+		// ( the map ends behind the last of them: where nothing is written it says 1, which is before no place farther on )
+		let deep = min( at.z, 1.0 );
 		let texels = f32( textureDimensions( castMaps ).x );
 		let st = vec2f( at.x + 1, 1 - at.y ) * 0.5 * texels;
 		// ( the fine one is asked as far as its edge, and there the wide one takes over )
@@ -50,13 +52,13 @@ fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
 		for ( var i = 0u; i < CAST_SEEKS; i ++ ) {
 
 			let z = textureLoad( castMaps, vec2i( st + castSpot( i, CAST_SEEKS, turn ) * search ), k, 0 );
-			if ( z < at.z ) { sum += z; found += 1; }
+			if ( z < deep ) { sum += z; found += 1; }
 
 		}
 		if ( found == 0 ) { return 1; }
 		let wide = clamp( ( at.z - sum / found ) * c.is.z * c.is.w / c.is.y, 0.9, 22 );
 		var left = 0.0;
-		for ( var i = 0u; i < CAST_TAPS; i ++ ) { left += select( 0.0, 1.0, textureLoad( castMaps, vec2i( st + castSpot( i, CAST_TAPS, turn ) * wide ), k, 0 ) >= at.z ); }
+		for ( var i = 0u; i < CAST_TAPS; i ++ ) { left += select( 0.0, 1.0, textureLoad( castMaps, vec2i( st + castSpot( i, CAST_TAPS, turn ) * wide ), k, 0 ) >= deep ); }
 		return left / f32( CAST_TAPS );
 
 	}

@@ -18,8 +18,9 @@ import { THINGS, type ThingName } from './things.ts';
 
 /** the figures step at the display's rate (s) */
 export const STEP = 1 / 60;
-/** seconds standing first, and last; those in which a load is taken up first, and put down last */
-const LEAD = 1, TAIL = 2, TAKES = 4, LETS = 5;
+/** seconds standing first, and last; those in which a load is taken up first, and put down last; and those more that one takes to get up
+ * from where he fell */
+const LEAD = 1, TAIL = 2, TAKES = 4, LETS = 5, RISES = 5;
 /** an ordinary adult's walk (m/s) */
 export const WALK = 1.3;
 
@@ -50,15 +51,20 @@ export interface Showing {
 	/** and whose */
 	sex: Sex;
 	years: number;
+	/** how high what it goes on is at a point (m) */
+	ground: ( x: number, z: number ) => number;
 }
 
-export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walkSpeed: WALK, stays: 10, body: 1, sex: 'male', years: 30 };
+export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walkSpeed: WALK, stays: 10, body: 1, sex: 'male', years: 30, ground: () => 0 };
 
 /** The ways of moving a library has captures of. */
 export const waysOf = ( { library: { ways, runs } }: MotionChoice ): string[] => ways.filter( ( _, i ) => runs[ i ].length > 0 );
 
 /** The library a way is shown by: its sex's own, or the further one, of the ways seldom asked for (packages/figure/Motions.ts). */
 export const shownBy = ( way: string, own: MotionChoice, further: MotionChoice ): MotionChoice => waysOf( own ).includes( way ) ? own : further;
+
+/** Whether a way is an act that leaves a body lying. */
+export const fells = ( { ways, enters }: MotionChoice[ 'library' ], way: string ): boolean => enters[ ways.indexOf( way ) ].some( ( { down } ) => down );
 
 /** The point `far` along a way whose corners are `wide` times as far apart. */
 function along( { by }: Way, far: number, wide: number, out: Float64Array | number[] ): void {
@@ -91,9 +97,10 @@ export class MotionPlay {
 	/** whether it moves so on the spot at all with what it holds, and whether it goes on with it as it walks */
 	private readonly shows: boolean;
 	private readonly travels: boolean;
-	/** when it sets off, when it leaves the place, and when what it holds is to be put down (s) */
+	/** when it leaves the place (s): until then it is asked for what is shown */
+	readonly off: number;
+	/** when it sets off, and when what it holds is to be put down (s) */
 	private readonly lead: number;
-	private readonly off: number;
 	private readonly lets: number;
 	/** how fast it goes (m/s), how much further apart the corners are for that, and the way it goes off by */
 	private readonly pace: number;
@@ -116,7 +123,7 @@ export class MotionPlay {
 		this.lead = LEAD + ( load ? TAKES : 0 );
 		this.off = this.lead + THERE.long * this.wide / this.pace + ( this.travels || ! this.shows ? 1.5 : stays );
 		this.lets = this.off + this.round.long * this.wide / this.pace + TAIL;
-		this.length = this.lets + ( load ? LETS : 0 );
+		this.length = this.lets + ( load ? LETS : fells( library, way ) ? RISES : 0 );
 		this.at = [ THERE, this.round ].map( ( { by } ) => {
 
 			const [ [ x0, z0 ], [ x, z ] ] = by.slice( - 2 );
@@ -129,15 +136,15 @@ export class MotionPlay {
 	/** One step on; the first puts it at its start. */
 	step(): void {
 
-		const { performer, load, lead, off, showing: { way, body } } = this;
-		if ( this.steps === 0 ) performer.put( START, 'free', ( 0.35 + ( body - 1 ) * 0.618 ) % 1, null, () => 0 );
+		const { performer, load, lead, off, showing: { way, body, ground } } = this;
+		if ( this.steps === 0 ) performer.put( START, 'free', ( 0.35 + ( body - 1 ) * 0.618 ) % 1, null, ground );
 		const s = ++ this.steps * STEP, goes = s >= lead;
 		performer.step( STEP, {
 			way: this.shows && goes && ( this.travels || s < off ) ? way : 'free', by: 'free',
 			load: s < this.lets ? load : null,
 			to: goes ? this.at[ s < off ? 0 : 1 ] : START,
 			where: ( ahead, out ) => this.place( s, ahead, out ),
-		}, () => 0 );
+		}, ground );
 
 	}
 

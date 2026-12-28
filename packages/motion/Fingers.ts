@@ -3,7 +3,7 @@ import { smooth } from './Feet.ts';
 
 // A hand's fingers, closed until they touch what it holds.
 //
-// The captures hold no fingers, and none could fit every thing. A finger is three bones in one plane that bend one
+// The captures hold no fingers, and none could fit every thing. An empty hand hangs as it rests (Rig.ts). A finger is three bones in one plane that bend one
 // way. It closes from open, all its joints together, until a part of it touches; what is nearer the palm then
 // stays, and the rest closes on until it touches too. So one rule lays a hand flat on a box, curls it round
 // a stick and puts the finger tips on a fruit. A finger that finds nothing hangs half closed.

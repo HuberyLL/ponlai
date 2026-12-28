@@ -1,49 +1,27 @@
-import type { AAMode } from './post/Antialiasing.ts';
-import { DEFAULT_QUALITY, QUALITY_TIERS } from './QualityTiers.ts';
-import type { DayPreset } from './sky/DayCycle.ts';
-import type { WeatherName, WindLevel } from './sky/Weather.ts';
-
-// The app's settings: the render pipeline's URL options, and the one reader of every layer's.
+// A page's options in its address: how they are declared, and the one reader of them.
 //
-// Each of the render pipeline's own options in the page's URL is declared once here, and every
-// module takes the app's options from one reader. A layer above the render pipeline declares its
-// own options in a table of the same shape (`SettingsTable`) beside its code and reads them by
-// `settingsFor( its table )`, the same reader typed for its names and the render pipeline's; the
-// app merges the layers' tables (`mergeSettings`) for the reports below.
+// The pages declare their options in one table (demos/AppSettings.ts), and every module of a page takes
+// them from one reader, typed for that table's names.
 //
-//   import { settings } from './Settings.ts';
-//   const option = settings.get( 'windView' );          // the value as written, or null
-//   if ( settings.has( 'paused' ) ) ...                  // named at all (a bare `?paused` too)
+//   export const settings = settingsFor( PAGE_SETTINGS );
+//   const option = settings.get( 'motionView' );         // the value as written, or null
+//   if ( settings.has( 'joints' ) ) ...                  // named at all (a bare `?joints` too)
 //
-// - The app's entry module parses the URL once (`parseSettings`), reports in one form each name its
-//   merged table does not declare and each value outside its range (`settingProblems`: a console
-//   warning `?name=value: why`, the option keeping whatever its reader makes of it), chooses the
-//   quality tier and installs both (`installSettings`) before any other module loads. No other
-//   module parses the address. (This repository's entries: demos/*Boot.ts.)
-// - Where nobody installed them (node under the tools, Vite's server-side loads, a worker), every
-//   option reads as absent: each reader takes its own default, as on a page without the option, and
-//   nothing throws. A tool that builds what a page with options builds installs them first
-//   (`installSettings( parseSettings( query ) )`: tools/render/wgsl-build.mjs `--q`).
+// - The page's entry (demos/*Boot.ts) parses the address once (`parseSettings`), reports in one form each
+//   name the table does not declare and each value outside its range (`settingProblems`: a console
+//   warning `?name=value: why`, the option keeping whatever its reader makes of it) and installs them
+//   (`installSettings`) before any other module loads.
+// - Where nobody installed them (node under the tools, a worker), every option reads as absent: each
+//   reader takes its own default, as on a page without the option, and nothing throws.
 // - They are installed once, and before any read: a second install throws, and so does an install
 //   after a module read an option (it took the default, whatever the address says), naming the
-//   first option read and where. The look (look/Look.ts) and the scene's uniforms (shared.ts) keep
-//   the same rule.
-// - The reader keeps the address's own values (the first of a name for `get`, all for `getAll`).
-//   `get` takes only a name its reader is typed for, so a misspelt read, or a render pipeline's
-//   read of a layer's option above it, fails the type check; `prefixed` reads the declared prefixes
-//   (`tier.<setting>`, Quality.ts).
-// - RENDER_SETTINGS lists the options by the groups of docs/reference/url-options.md, whose table of
-//   every layer's options tools/repo/verify-settings.mjs writes from the tables and checks against
-//   them: a new option is declared in the table of the lowest layer that reads it, explained there
-//   in its group, and the table rewritten (`node tools/repo/verify-settings.mjs --write`).
-//   `default` is the reader's default as words for that table, never read by the code; a `choice`
-//   lists the values its reader tells apart (others are reported), a `number` its range and any
-//   words it takes besides numbers (`words`). `debug` options are read on debug pages only (the dev
-//   server, `?debug`, `?profile`).
-// - The installed settings never change on a page. A setting read when materials and the frame
-//   graph are built is a load setting: a new value reloads the page (PageSettings.ts `reloadWith`).
-//   What may change on a running page is a named number of the tune table (debug/Tune.ts) or a
-//   handle on `window.__PONLAI__`.
+//   first option read and where.
+// - The reader keeps the address's own values, the first of a name. It takes only a name its table
+//   declares, so a misspelt read fails the type check.
+// - docs/reference/url-options.md explains each option, and tools/repo/verify-settings.mjs writes its
+//   table of them all from the declarations. `default` is the reader's default as words for that table,
+//   never read by the code; a `choice` lists the values its reader tells apart (others are reported), a
+//   `number` its range and any words it takes besides numbers (`words`).
 
 export interface SettingSpec {
 	/** `switch`: named or not, its value unread; `choice`: one of `values`; `number`, `integer`: a
@@ -54,124 +32,36 @@ export interface SettingSpec {
 	readonly values?: readonly string[];
 	readonly range?: readonly [ number, number ];
 	readonly words?: readonly string[];
-	readonly debug?: boolean;
 	/** One line for the docs' table. */
 	readonly about: string;
 }
 
 export type SettingsTable = Readonly<Record<string, SettingSpec>>;
 
-const WEATHERS = [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm', 'fog' ] as const satisfies readonly WeatherName[];
-const WIND_LEVELS = [ 'light', 'gentle', 'fresh', 'strong' ] as const satisfies readonly WindLevel[];
-const PRESETS = [ 'dawn', 'sunrise', 'noon', 'golden-hour', 'sunset', 'dusk', 'midnight' ] as const satisfies readonly DayPreset[];
-const AA = [ 'taa', 'off', 'gt' ] as const satisfies readonly AAMode[];
-
-export const RENDER_SETTINGS = {
-	// view and capture
-	paused: { type: 'switch', default: 'running', about: 'pauses the scene and both clocks; with it the page is in the test mode' },
-	t: { type: 'number', default: '0', range: [ 0, Infinity ], about: 'the scene time (s)' },
-	dpr: { type: 'number', default: 'the display\'s ratio, capped', range: [ 0, Infinity ], about: 'pins the canvas\'s pixel ratio' },
-	// sky and weather
-	hour: { type: 'number', default: '8 (12 on `scenes.html`)', about: 'the hour of the day' },
-	preset: { type: 'choice', default: 'golden-hour', values: PRESETS, about: 'the hour by its sun' },
-	dayLength: { type: 'number', default: '1440 (2880 on `scenes.html`)', range: [ 30, Infinity ], about: 'seconds per day' },
-	moon: { type: 'number', default: '0.5', about: 'the moon\'s phase (0.5 full)' },
-	clock: { type: 'choice', default: 'running', values: [ 'paused' ], about: '`paused`: freezes the day clock only' },
-	weather: { type: 'choice', default: 'auto, from fair', values: WEATHERS, about: 'holds this weather (the parked ones on debug pages only)' },
-	wind: { type: 'choice', default: 'the sky\'s', values: WIND_LEVELS, about: 'the wind\'s level; holds the weather' },
-	windDir: { type: 'number', default: 'the sky\'s (40)', about: 'the wind\'s heading (degrees); holds the weather' },
-	waves: { type: 'number', default: '1', range: [ 0, 3 ], debug: true, about: 'the sea\'s wave height, a factor on the wind\'s (0: a level sea)' },
-	clouds: { type: 'number', default: 'the weather\'s', range: [ 0, 1 ], about: 'overrides the cloud coverage' },
-	dayFog: { type: 'switch', default: 'off', about: 'the day\'s fog layer under a clear or fair sky' },
-	seaFog: { type: 'switch', default: 'off', about: 'the deep sea fog' },
-	// quality, anti-aliasing and the frame
-	quality: { type: 'choice', default: DEFAULT_QUALITY, values: QUALITY_TIERS, about: 'the quality tier, the settings menu\'s preset' },
-	aa: { type: 'choice', default: 'the tier\'s (taa); off in the test mode', values: AA, about: 'the anti-aliasing mode (`gt` on debug pages only)' },
-	hdr: { type: 'choice', default: 'off; the player\'s display setting on an HDR display', values: [ 'on', 'off' ], about: '`on`: an HDR canvas, the highlights past SDR white (post/HdrOutput.ts)' },
-	fsrDebug: { type: 'switch', default: 'off', debug: true, about: 'FSR 3\'s debug view over its output, under `aa=taa`' },
-	post: { type: 'list', default: 'none', values: [ 'legacy', 'inline-composite', 'three-fsr', 'store-scene' ], about: 'the frame graph without the first performance round\'s changes' },
-	gpuTimer: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the dynamic resolution without its timestamp queries' },
-	drsStore: { type: 'choice', default: 'on, off in an automated browser', values: [ 'on', 'off' ], about: 'whether the dynamic resolution starts from the scale it last held' },
-	frameRate: { type: 'number', default: 'auto', range: [ 0, Infinity ], words: [ 'auto' ], about: 'the frame rate the loop holds (0: every refresh)' },
-	submits: { type: 'choice', default: 'batched', values: [ 'each' ], about: '`each`: three\'s own submit per pass' },
-	submitBatch: { type: 'list', default: 'SubmitBatch.ts\'s', about: 'the submit batching\'s policy: `hold,wait,idle`' },
-	fgOps: { type: 'choice', default: 'derived', values: [ 'derived', 'legacy', 'store', 'off' ], about: 'the frame graph\'s attachment ops' },
-	fgPrime: { type: 'choice', default: 'on', values: [ '0' ], about: '`0`: the warm-up renders nothing ahead' },
-	fgview: { type: 'text', default: 'off', debug: true, about: 'the frame graph\'s debug view of one resource' },
-	// debug
-	debug: { type: 'switch', default: 'off', about: 'a debug page: the handles on `window`, the debug options' },
-	flags: { type: 'list', default: 'none', debug: true, about: 'sets debug flags as the page loads (`name:value,...`)' },
-	tune: { type: 'text', default: 'none', debug: true, about: 'tunable parameters\' values before anything builds (base64 JSON)' },
-	testMode: { type: 'choice', default: 'on with `paused`', values: [ '0' ], about: '`0`: a paused page outside the test mode' },
-	profile: { type: 'choice', default: 'off', values: [ '', 'frames', 'labels' ], about: 'loads the frame profiler (`frames`: without GPU timestamps; `labels`: each pass given its label as its GPU label, for Instruments)' },
-	vegPrepass: { type: 'choice', default: 'on', values: [ '0', 'coverage' ], about: 'the vegetation\'s depth prepass: off, or with coverage kept' },
-	ambientProbes: { type: 'choice', default: 'off', values: [ 'off', 'sky', 'bounce', 'irradiance' ], debug: true, about: 'shows the ambient light\'s probes' },
-	windView: { type: 'choice', default: 'off', values: [ '', 'arrows', 'plants' ], debug: true, about: 'makes the vegetation\'s wind visible' },
-} as const satisfies SettingsTable;
-
-/** Options read by a prefix: `tier.<setting path>=<value>` (Quality.ts `qualityProfile`). */
-export const SETTING_PREFIXES = {
-	'tier.': { type: 'text', default: 'the tier\'s', about: 'overrides one setting of the tier (`tier.post.hazeGrid.width=128`)' },
-} as const satisfies SettingsTable;
-
-export type SettingName = keyof typeof RENDER_SETTINGS;
-export type SettingPrefix = keyof typeof SETTING_PREFIXES;
-
-/** What a module reads its options through: the app's installed settings (`settings`, or a
- * layer's `settingsFor` its table), or a query of its own (`parseSettings`, a scene jump's), for
- * the names `N` (the render pipeline's by default). URLSearchParams has the same shape. */
-export interface SettingsQuery<N extends string = SettingName> {
+/** What a module reads its options through: the installed settings (`settingsFor`), or a query of its own
+ * (`parseSettings`), for the names `N`. */
+export interface SettingsQuery<N extends string> {
 	get( name: N ): string | null;
 	has( name: N ): boolean;
-	getAll( name: N ): string[];
 }
 
-export interface ParsedSettings<N extends string = SettingName> extends SettingsQuery<N> {
+export interface ParsedSettings extends SettingsQuery<string> {
 	readonly entries: ReadonlyArray<readonly [ string, string ]>;
-	prefixed( prefix: SettingPrefix ): Array<[ string, string ]>;
 }
 
 /** Parses a query (`?a=1&b`, the leading `?` optional) as the address's options. */
-export function parseSettings( search: string ): ParsedSettings<string> {
+export function parseSettings( search: string ): ParsedSettings {
 
 	const entries = Object.freeze( [ ...new URLSearchParams( search ) ].map( ( e ) => Object.freeze( e ) ) );
-	const values = new Map<string, string[]>();
-	for ( const [ name, value ] of entries ) {
-
-		const list = values.get( name );
-		if ( list ) list.push( value );
-		else values.set( name, [ value ] );
-
-	}
-	return Object.freeze( {
-		entries,
-		get: ( name: string ) => values.get( name )?.[ 0 ] ?? null,
-		has: ( name: string ) => values.has( name ),
-		getAll: ( name: string ) => [ ...( values.get( name ) ?? [] ) ],
-		prefixed: ( prefix: SettingPrefix ) => entries.filter( ( [ name ] ) => name.startsWith( prefix ) ).map( ( [ name, value ] ): [ string, string ] => [ name, value ] ),
-	} );
+	const values = new Map<string, string>();
+	for ( const [ name, value ] of entries ) if ( ! values.has( name ) ) values.set( name, value );
+	return Object.freeze( { entries, get: ( name: string ) => values.get( name ) ?? null, has: ( name: string ) => values.has( name ) } );
 
 }
 
-type Merged<T extends readonly SettingsTable[]> = T extends readonly [ infer First, ...infer Rest extends readonly SettingsTable[] ] ? First & Merged<Rest> : unknown;
-
-/** The layers' tables in one; a name declared by two throws. */
-export function mergeSettings<const T extends readonly SettingsTable[]>( ...tables: T ): Merged<T> {
-
-	const merged: Record<string, SettingSpec> = {};
-	for ( const table of tables ) for ( const [ name, spec ] of Object.entries( table ) ) {
-
-		if ( Object.hasOwn( merged, name ) ) throw new Error( `mergeSettings: the option ${ name } is declared twice` );
-		merged[ name ] = spec;
-
-	}
-	return Object.freeze( merged ) as Merged<T>;
-
-}
-
-/** Each name `table` (the app's merged options) does not declare and each value outside its
+/** Each name `table` does not declare and each value outside its
  * declared range, as `?name=value: why`. */
-export function settingProblems( query: ParsedSettings<string>, table: SettingsTable ): string[] {
+export function settingProblems( query: ParsedSettings, table: SettingsTable ): string[] {
 
 	const out: string[] = [];
 	for ( const [ name, value ] of query.entries ) {
@@ -179,7 +69,7 @@ export function settingProblems( query: ParsedSettings<string>, table: SettingsT
 		const at = `?${ value === '' ? name : `${ name }=${ value }` }`;
 		if ( ! Object.hasOwn( table, name ) ) {
 
-			if ( ! Object.keys( SETTING_PREFIXES ).some( ( prefix ) => name.startsWith( prefix ) ) ) out.push( `${ at }: no such option` );
+			out.push( `${ at }: no such option` );
 			continue;
 
 		}
@@ -206,12 +96,22 @@ export function settingProblems( query: ParsedSettings<string>, table: SettingsT
 
 }
 
-const NONE = parseSettings( '' );
-let installed: { query: ParsedSettings<string>; tier: string | null } | null = null;
+let installed: ParsedSettings | null = null;
 // the first option read before the install, with the line of the stack that read it where the
 // engine gives one
 let readEarly: string | null = null;
-const current = ( name: string ) => {
+
+/** Installs the page's settings before the modules that read them load. It throws on a second install and
+ * after a read: see the header. */
+export function installSettings( query: ParsedSettings ): void {
+
+	if ( installed ) throw new Error( 'installSettings: the settings are installed once, before the modules that read them' );
+	if ( readEarly !== null ) throw new Error( `installSettings: the settings were read before they were installed, first ${ readEarly }: install them before any module that reads them loads` );
+	installed = query;
+
+}
+
+const current = ( name: string ): ParsedSettings | null => {
 
 	if ( ! installed && readEarly === null ) {
 
@@ -219,50 +119,13 @@ const current = ( name: string ) => {
 		readEarly = `?${ name }${ at ? ` (${ at })` : '' }`;
 
 	}
-	return installed?.query ?? NONE;
+	return installed;
 
 };
 
-/**
- * Installs the app's settings and the quality tier its entry chose (null: the `quality` option's,
- * else the default: Quality.ts `loadTier`), before the modules that read them load. It throws on a
- * second install and after a read: see the header.
- */
-export function installSettings( query: ParsedSettings<string>, tier: string | null = null ): void {
+/** The installed settings, read by the names of `table`; every option reads as absent where none are installed. */
+export function settingsFor<T extends SettingsTable>( _table: T ): SettingsQuery<Extract<keyof T, string>> {
 
-	if ( installed ) throw new Error( 'installSettings: the settings are installed once, before the modules that read them' );
-	if ( readEarly !== null ) throw new Error( `installSettings: the settings were read before they were installed, first ${ readEarly }: install them before any module that reads them loads` );
-	installed = { query, tier };
-
-}
-
-/** A number option of `query` (the installed settings by default): its value, or `fallback` where
- * it is missing or not a finite number. */
-export function numberSetting<N extends string = SettingName>( name: N, fallback: number, query: SettingsQuery<N> = settings as SettingsQuery<string> ): number {
-
-	const value = Number( query.get( name ) ?? fallback );
-	return Number.isFinite( value ) ? value : fallback;
-
-}
-
-/** The installed settings, read by the names `N`. */
-export type InstalledSettings<N extends string = SettingName> = ParsedSettings<N> & { readonly installed: boolean; readonly tier: string | null };
-
-/** Every option reads as absent where none are installed. */
-export const settings: InstalledSettings = Object.freeze( {
-	get entries() { return current( 'entries' ).entries; },
-	get installed() { return installed !== null; },
-	get tier() { current( 'quality' ); return installed?.tier ?? null; },
-	get: ( name: string ) => current( name ).get( name ),
-	has: ( name: string ) => current( name ).has( name ),
-	getAll: ( name: string ) => current( name ).getAll( name ),
-	prefixed: ( prefix: SettingPrefix ) => current( prefix ).prefixed( prefix ),
-} );
-
-/** The installed settings read by a layer above the render pipeline: the same reader as `settings`, by
- * the render pipeline's names and those of `table` (the layer's own, or the app's merged ones). */
-export function settingsFor<T extends SettingsTable>( _table: T ): InstalledSettings<SettingName | Extract<keyof T, string>> {
-
-	return settings as InstalledSettings<string>;
+	return { get: ( name ) => current( name )?.get( name ) ?? null, has: ( name ) => current( name )?.has( name ) ?? false };
 
 }

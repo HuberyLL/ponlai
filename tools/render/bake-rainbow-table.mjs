@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-// Bakes the rainbow's colours by angle into packages/render/sky/RainbowTable.data.ts.
+// Bakes the rainbow's colours by angle into packages/render/heavens/RainbowTable.data.ts.
 //
 // The table holds how much of the sun falling rain sends back at each angle from the antisolar
 // point, per linear sRGB channel, as a phase function relative to isotropic scattering (so 1 means
@@ -26,7 +26,7 @@
 // degrees and red at 42.5, a brighter sky inside the primary, Alexander's dark band and the
 // fainter secondary at 50 - 53.5 degrees with its colours reversed.
 //
-// Output: packages/render/sky/RainbowTable.data.ts, overwritten; on stdout a sanity line (where
+// Output: packages/render/heavens/RainbowTable.data.ts, overwritten; on stdout a sanity line (where
 // each colour peaks in the primary and the secondary, the dark band's depth, the sky's brightness
 // inside the bow) and the file's size.
 //
@@ -305,6 +305,6 @@ export const RAINBOW_TABLE: readonly number[] = [
 ${ rows.join( '\n' ) }
 ];
 `;
-const out = fileURLToPath( new URL( '../../packages/render/sky/RainbowTable.data.ts', import.meta.url ) );
+const out = fileURLToPath( new URL( '../../packages/render/heavens/RainbowTable.data.ts', import.meta.url ) );
 writeFileSync( out, source );
 console.log( `wrote ${ out.replace( /.*\/packages\//, 'packages/' ) } (${ source.length } bytes)` );

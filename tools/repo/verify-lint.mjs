@@ -13,7 +13,7 @@
 // What it checks, each a failure when broken:
 // - Every rule of the plugin has a fixture, tools/repo/lint/fixtures/<rule>.ts, and every fixture
 //   names a rule of the plugin.
-// - A fixture is linted as if it were a file under packages/render/post/, with the
+// - A fixture is linted as if it were a file under packages/render/upscale/, with the
 //   repository's config, type information included. Every line it marks with the comment
 //   `// reported` is reported by its rule, and nothing else is reported: no line it leaves unmarked
 //   (the correct forms beside the wrong ones, such as three's `MathUtils.smoothstep` and a class's
@@ -46,7 +46,7 @@ if ( process.argv.length > 2 ) {
 
 }
 
-const DEFAULT_PATH = 'packages/render/post/lint-fixture.ts';
+const DEFAULT_PATH = 'packages/render/upscale/lint-fixture.ts';
 
 const rules = Object.keys( plugin.rules );
 const fixtures = readdirSync( FIXTURES ).filter( ( f ) => f.endsWith( '.ts' ) ).map( ( f ) => f.slice( 0, - 3 ) );

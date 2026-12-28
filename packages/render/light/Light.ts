@@ -31,6 +31,8 @@ import glossCode from './gloss.wgsl?raw';
 import probesCode from './probes.wgsl?raw';
 import facesCode from './faces.wgsl?raw';
 import shownCode from './shown.wgsl?raw';
+import bodiesCode from './bodies.wgsl?raw';
+import bodysends from './bodysends.wgsl?raw';
 import thingCode from './thing.wgsl?raw';
 import lentCode from './lent.wgsl?raw';
 import glances from './glances.wgsl?raw';
@@ -231,7 +233,7 @@ export class Light {
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). `beams` and `sway`: others than its own. */
 	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near }, { beams = this.beams, sway = this.sway, how = READER }: { beams?: Beams; sway?: Sway; how?: Reader } = {} ): ComputeStep {
 
-		const { kit } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ sway.code, how.faces, how.shown, thingCode ];
+		const { kit } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ sway.code, how.faces, how.shown, bodiesCode, bodysends, thingCode ];
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, ...thing, lentCode, shade );
 		if ( which === 'glances' ) return make( 'glances', volumeCode, mistCode, skyCode, glossCode, ...thing, lentCode, glances );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, ...thing, unlit );

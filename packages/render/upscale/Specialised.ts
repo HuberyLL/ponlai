@@ -16,19 +16,15 @@ import type { Neighbourhood } from './PrepareReactivity.ts';
 // nearest depth, so a wing's thin edge is found where it uncovered the ground behind it. Without
 // either, a moving animal left a trail of its outline and its shadow on the grass.
 //
-// - Sky (`skyPassThrough`): the sky's clouds keep a history of their own (sky/Clouds.ts) and the dome
-//   is smooth, so an output pixel whose whole 3 x 3 of render pixels is sky (FSR's dilated depth at
-//   the far plane, 0 in reversed depth) takes the frame's colour, sampled bilinearly at the
-//   pixel's unjittered position, as its output and its history, without the accumulation's
-//   reprojection, upsampling, locks and clip. A pixel with any surface in its 3 x 3 (a leaf's edge
-//   against the sky) accumulates as before.
-// - Sharpening: FSR's own RCAS pass reads the accumulation and writes FSR's output at the canvas's
-//   size, which the post chain's first pass (the sharp image: Pipeline.ts) then reads once per
-//   pixel. The accumulation (the ACCUMULATE permutation, without sharpening) writes the output
-//   itself, and that pass runs FSR 3's RCAS on it (Fsr1Rcas.ts, its denoise on, on exposed colour;
-//   Fsr3Upscaler.ts `sharpened`), which spares a canvas-size write and read. The bloom and the
-//   rest's held copy see the unsharpened output. At the frame's edge the cross clamps where FSR's
-//   pass reads 0.
+// - Sky (`skyPassThrough`): the sky's clouds keep a history of their own (packages/render/clouds)
+//   and the dome is smooth, so an output pixel whose whole 3 x 3 of render pixels is sky (FSR's
+//   dilated depth at the far plane, 0 in reversed depth) takes the frame's colour, sampled
+//   bilinearly at the pixel's unjittered position, as its output and its history, without the
+//   accumulation's reprojection, upsampling, locks and clip. A pixel with any surface in its 3 x 3
+//   (a leaf's edge against the sky) accumulates as before.
+// - Sharpening: the accumulation (the ACCUMULATE permutation, without sharpening) writes the output
+//   itself, and Upscaler.ts `sharpen` runs FSR 3's RCAS (Fsr1Rcas.ts, its denoise on) on it, clamped
+//   at the picture's edge, where FSR's pass reads 0.
 // - Shared neighbourhoods (`tiledReactivity`): the reactivity pass reads two 3 x 3 neighbourhoods
 //   per render pixel, the reactive mask (its dilation) and the exposed luma (the thin-feature
 //   test), a clamped load per tap, and the 8 x 8 pixels of a workgroup share most of them. The

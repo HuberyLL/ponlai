@@ -6,4 +6,7 @@ export { Sky } from './air/Sky.ts';
 export { surfacesOf, type Baked } from './land/Surfaces.ts';
 export { Things, type Built } from './things/Things.ts';
 export { Swell } from './water/Swell.ts';
-export { CAST_DEPTH, GUEST, GUESTS, type Guest, type Lit, type Moment } from './guests/Guest.ts';
+export { plainWorld, Ruled, Shapes, type High, type PlainPart, type PlainSolid, type Shape, type Shown } from './plain/index.ts';
+export { CAST_DEPTH, GUEST, GUESTS, type Guest, type Moment, type Rod } from './guests/Guest.ts';
+export { Lens } from './guests/Lens.ts';
+export { People } from './guests/People.ts';

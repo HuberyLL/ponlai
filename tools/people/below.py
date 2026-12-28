@@ -149,6 +149,6 @@ def room( X, at, S, begins, side ):
 		)
 	return out
 
-# what the game's Worn.ts takes a point's byte `wornLow` from, in tenths of a millimetre; 0 is for what
+# what worn.wgsl takes a point's byte `wornLow` from, in tenths of a millimetre; 0 is for what
 # does not hang
 LOWEST = -.0051

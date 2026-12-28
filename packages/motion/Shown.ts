@@ -4,7 +4,7 @@ import { smooth } from './Feet.ts';
 import { BONES, FINGERS_A_HAND } from './Fingers.ts';
 import { laidOver } from './Fit.ts';
 import { inHand, pointOf, toolOf, type Held } from './Hands.ts';
-import { PALM } from './Library.ts';
+import { PALM, type Tool } from './Library.ts';
 import { bend } from './Limb.ts';
 import { addTurn, between, mul, normalize, partOf, turn } from './quat.ts';
 import { COUNT, J } from './Skeleton.ts';
@@ -98,6 +98,7 @@ export class Shown {
 	private last = 0;
 	private count = 0;
 	private leg = 1;
+	private mine: Tool = PALM;
 
 	/** Where the body is, and which way it faces. */
 	get place(): Readonly<BodyPlace> {
@@ -119,6 +120,13 @@ export class Shown {
 
 	}
 
+	/** That lean as a turn: the rig has the figure lean by it. */
+	get leans(): Readonly<ArrayLike<number>> {
+
+		return this.space.leans;
+
+	}
+
 	/** A body put somewhere else. */
 	reset(): void {
 
@@ -129,8 +137,8 @@ export class Shown {
 	/** Where the middle of something is that lies in a hand and reaches so `deep` from the palm (world, m). */
 	palm( hand: number, deep: number, out: Float64Array ): Float64Array {
 
-		const { turns, places, space, leg } = this, j = hand ? J.rightHand : J.leftHand;
-		_p.set( [ hand ? - PALM[ 0 ] : PALM[ 0 ], PALM[ 1 ] - deep / leg, 0 ] );
+		const { turns, places, space, leg, mine } = this, j = hand ? J.rightHand : J.leftHand;
+		_p.set( [ hand ? - mine[ 0 ] : mine[ 0 ], mine[ 1 ] - deep / leg, mine[ 2 ] ] );
 		turn( _p, 0, turns, j * 4, _p, 0 );
 		for ( let k = 0; k < 3; k ++ ) _p[ k ] += places[ j * 3 + k ] / leg;
 		space.outOf( out, 0, _p, 0 );
@@ -157,7 +165,7 @@ export class Shown {
 	/** The body `early` seconds before the last moment. */
 	see( figure: BodyFigure, early: number ): void {
 
-		const { leg, offsets } = figure, { turns, places, bends, moment, space } = this, b = early / STEP, n = Math.ceil( b - 1e-6 ), u = Math.max( n - b, 0 );
+		const { leg, offsets, palm } = figure, { turns, places, bends, moment, space } = this, b = early / STEP, n = Math.ceil( b - 1e-6 ), u = Math.max( n - b, 0 );
 		const m0 = this.back( n + 1 ), m1 = this.back( n ), m2 = this.back( n - 1 ), m3 = this.back( n - 2 ), m = u < 0.5 ? m1 : m2;
 		cubic( u );
 
@@ -167,6 +175,7 @@ export class Shown {
 		_at.z = _place[ 1 ];
 		_at.turn = _place[ 2 ];
 		this.leg = leg;
+		this.mine = palm ?? PALM;
 		space.set( _at, _place[ 3 ], _place[ 4 ], _place[ 5 ], leg );
 		through( _hips, 0, m0.hips, m1.hips, m2.hips, m3.hips, 0, 3 );
 		for ( let j = 0; j < COUNT; j ++ ) turning( _local, j * 4, m0.local, m1.local, m2.local, m3.local, j * 4 );
@@ -237,7 +246,7 @@ export class Shown {
 		const h1 = m1.held ? m1 : m2, h2 = m2.held ? m2 : m1, h0 = m0.held ? m0 : h1, h3 = m3.held ? m3 : h2, { mid, turned: way } = _held;
 		if ( one ) {
 
-			Object.assign( _grip, { load, hold, lead, within: u < 0.5 ? h1.within : h2.within, tasted: h1.tasted + ( h2.tasted - h1.tasted ) * u } );
+			Object.assign( _grip, { load, hold, lead, within: u < 0.5 ? h1.within : h2.within, tasted: h1.tasted + ( h2.tasted - h1.tasted ) * u, palm: this.mine } );
 			inHand( _grip, leg, space.up, turns, places, _held );
 
 		} else {
@@ -251,7 +260,7 @@ export class Shown {
 		if ( ! one ) for ( let i = 0; i < 2; i ++ ) {
 
 			through( _places, i * 3, h0.ends, h1.ends, h2.ends, h3.ends, i * 3, 3 );
-			pointOf( turns, places, i, toolOf( hold ), _points, i * 3 );
+			pointOf( turns, places, i, toolOf( hold, this.mine ), _points, i * 3 );
 			_firm[ i ] = h1.firm[ i ] + ( h2.firm[ i ] - h1.firm[ i ] ) * u;
 
 		}
@@ -333,5 +342,5 @@ function turning( out: Float64Array, o: number, a: Float64Array, b: Float64Array
 const alike = ( a: Float64Array, b: Float64Array, o: number ): number => a[ o ] * b[ o ] + a[ o + 1 ] * b[ o + 1 ] + a[ o + 2 ] * b[ o + 2 ] + a[ o + 3 ] * b[ o + 3 ] < 0 ? - 1 : 1;
 
 const _place = new Float64Array( 6 ), _at: BodyPlace = { x: 0, z: 0, turn: 0 }, _hips = new Float64Array( 3 ), _local = new Float64Array( COUNT * 4 ), _change = new Float64Array( CHANGES );
-const _held = newLying(), _grip: Held = { load: null, hold: null, lead: 1, within: [ 0, 0, 0, 1 ], tasted: 0 }, _thing = new Float64Array( 7 ), _lies = new Float64Array( 7 ), _p = new Float64Array( 3 ), _v = new Float64Array( 3 ), _q = new Float64Array( 4 );
+const _held = newLying(), _grip: Held = { load: null, hold: null, lead: 1, within: [ 0, 0, 0, 1 ], tasted: 0, palm: PALM }, _thing = new Float64Array( 7 ), _lies = new Float64Array( 7 ), _p = new Float64Array( 3 ), _v = new Float64Array( 3 ), _q = new Float64Array( 4 );
 const _places = new Float64Array( 6 ), _points = new Float64Array( 6 ), _firm = new Float64Array( 2 );

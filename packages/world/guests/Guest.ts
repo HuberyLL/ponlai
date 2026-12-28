@@ -5,12 +5,14 @@
 //   cast     its solids once more, as the sun sees them ( Casts.ts ), for the shade that they throw
 //   lamps    the light that it gives
 //   stand    its solids among all else that stands: they tell of themselves what the ground does ( guest.wgsl ), and are lit like it
+//   comb     what is only worked out for what is seen, once all of its solids stand: hair
+//   bulk     how thick it is and where, roughly, for the light from everywhere that it keeps from what is near it ( Hides.ts )
 //   shade    what it takes from the light of what stands behind it, once that is known: smoke before the sun
 //   upon     what is seen through, over the picture that is lit, its water and its sky with it
 //   late     what is so fine and so fast that no picture tells anything of the next: rain, over what is gathered from many
 //
 // A guest keeps nothing of the wall clock: what it shows follows from the second of the picture and from what it was told.
-import type { GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
+import type { ComputePass, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
 import type { Lamp, Light, Seen } from '../../render/light/index.ts';
 import type { Vec, View } from '../maths.ts';
 import code from './guest.wgsl?raw';
@@ -36,14 +38,23 @@ export interface Moment {
 /** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. */
 export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer }
 
+/** What the solids of a picture have told of themselves, and `bodies`: four words a pixel more, for what has more to tell ( render/light/bodies.wgsl ). */
+export interface Combed { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer }
+
+/** A rod with round ends, or a ball, when both of them are one place: metres, in the world. */
+export interface Rod { a: Vec; b: Vec; thick: number }
+
 export interface Guest {
 	find?( now: Moment ): void;
-	/** `toClip`: from the world into the map, a uniform of one matrix; `flat`: how wide one of its texels is, metres. The pass has a depth of CAST_DEPTH and nothing else. */
-	cast?( pass: RenderPass, map: { toClip: GpuBuffer; flat: number } ): void;
+	/** `toClip`: from the world into the map, a uniform of one matrix; `flat`: how wide one of its texels is, metres; `k`: which of the two maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
+	cast?( pass: RenderPass, map: { toClip: GpuBuffer; flat: number; k: number } ): void;
 	/** Balls that hold what it casts; none: it casts nothing now. */
 	round?(): readonly { at: Vec; far: number }[];
 	lamps?( now: Moment ): readonly Lamp[];
 	stand?( pass: RenderPass, now: Moment ): void;
+	comb?( pass: ComputePass, seen: Combed ): void;
+	/** Each thing or body of it by itself. `of`: what its own pixels are called ( Around.ts `known` ), for a body whose pixels know by themselves what of it is near them. */
+	bulk?(): readonly { rods: readonly Rod[]; of?: readonly number[] }[];
 	shade?( lit: Lit ): void;
 	upon?( lit: Lit ): void;
 	/** `gathered`: the picture as large as it is shown; `lit` as for `upon`, but nothing goes into its `sum` any more. */

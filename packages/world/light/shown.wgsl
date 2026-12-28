@@ -3,6 +3,11 @@
 @group( 0 ) @binding( 25 ) var fronts: texture_depth_2d;                 // how deep the picture is with the water before it
 @group( 0 ) @binding( 26 ) var sunken: texture_2d<f32>;                  // what of the lamp's light comes down through that, and how deep it is ( sunken.wgsl )
 
+@group( 0 ) @binding( 29 ) var<storage, read> bodies: array<vec4u>;      // what the hair of living bodies tells of itself ( bodies.wgsl ); what else is theirs stands in `rests`
+
+@group( 0 ) @binding( 30 ) var hidden: texture_2d<f32>;                  // what the guests leave of the light from round about ( Hides.ts ); of one texel only: all of it
+/** from here on what a pixel shows is a guest's */
+const GUESTS_FROM = 130.5;
 /** how strongly a film of water shines, an index of 1.33 ( common.wgsl `Material` ) */
 const WATER_SHINE = 0.3;
 
@@ -17,9 +22,9 @@ fn shownAt( pixel: vec2u ) -> Shown {
 	let leaf = ( more.w - 2 * floor( more.w / 2 ) ) / 0.98;
 	var s = Shown( vec4f( colour, kept.a ), vec4f( colour * vec3f( 1.25, 1.2, 0.55 ) * leaf, what.z ), unfolded( more.xy ).xzy, vec3f( 1 ), vec3f( 1 ) );
 	// ( water mirrors less than what it wets )
-	s.through.w = mix( what.z, WATER_SHINE, filmed( kept.a ) );
+	if ( ( u32( what.x ) & BODY ) == 0 ) { s.through.w = mix( what.z, WATER_SHINE, filmed( kept.a ) ); }
 	// ( what is smaller than the maps tell: between the blades, in the hollows of the ground )
-	s.round *= more.z;
+	s.round *= more.z * textureLoad( hidden, min( pixel, textureDimensions( hidden ) - 1 ), 0 ).r;
 	if ( textureLoad( fronts, pixel, 0 ) > textureLoad( depth, pixel, 0 ) ) {
 
 		let under = textureLoad( sunken, pixel, 0 );
@@ -33,10 +38,18 @@ fn shownAt( pixel: vec2u ) -> Shown {
 	return s;
 
 }
+fn wordsAt( pixel: vec2u, kind: u32 ) -> vec4u {
+
+	if ( ( kind & HAIR ) > 0 ) { return bodies[ pixel.y * textureDimensions( depth ).x + pixel.x ]; }
+	return textureLoad( rests, pixel, 0 );
+
+}
 /** how far the wind has brought it ( settle.wgsl ) */
 fn broughtBy( pixel: vec2u ) -> vec3f {
 
-	if ( ! standsAlone( textureLoad( moves, pixel, 0 ).w ) ) { return vec3f( 0 ); }
+	// ( and what a guest tells in the rest of `rests` is no way that the wind has brought it )
+	let what = textureLoad( moves, pixel, 0 ).w;
+	if ( what > GUESTS_FROM || ! standsAlone( what ) ) { return vec3f( 0 ); }
 	return vec3f( bitcast<vec3i>( textureLoad( rests, pixel, 0 ).yzw << vec3u( 16 ) ) >> vec3u( 16 ) ) / 65534;
 
 }

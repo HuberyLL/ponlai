@@ -4,7 +4,7 @@
 // soft on a skin changes: its pigment and blood, the tan, what is redder and what paler, the
 // roots of the hair, the spots of age. So all of these are worked out once, here, at the points, and
 // a person's skin costs no texture. What has a sharp edge (the lips, the lids' edges, freckles,
-// moles, nails) the shader draws from distances and densities (Skin.ts).
+// moles, nails) the shader draws from distances and densities (skin.wgsl).
 //
 // The colours are linear rgb. The pigments follow what they do in a real skin: each dims the light by
 // its own amount of every colour, so more of one deepens the hue as it darkens (Donner and Jensen
@@ -12,7 +12,8 @@
 import type { PersonNumbers, SharedFile, Triple } from './PeopleFile.ts';
 
 // a skin without pigment, and what a full measure of melanin and of blood dims it by, by colour
-const WHITE: Triple = [ 0.655, 0.445, 0.345 ], MELANIN: Triple = [ 1.33, 1.66, 2.02 ], BLOOD: Triple = [ 0.06, 0.50, 0.40 ];
+const WHITE: Triple = [ 0.655, 0.445, 0.345 ];
+export const MELANIN: Triple = [ 1.33, 1.66, 2.02 ], BLOOD: Triple = [ 0.06, 0.50, 0.40 ];
 
 const smooth = ( a: number, b: number, x: number ): number => {
 
@@ -90,6 +91,8 @@ export function paintSkin( shared: SharedFile, p: PersonNumbers, mark: Uint8Arra
 			roots *= 1 - clear * Math.exp( - off * off ) * smooth( 7.5, 9.5, y ) * ( p.partend ? smooth( p.partend[ 0 ], p.partend[ 1 ], z ) : 1 );
 
 		}
+		// (white hair has white roots, which darken nothing)
+		roots *= 1 - 0.85 * p.white;
 		multiply( 1 - 0.76 * roots, 1 - 0.82 * roots, 1 - 0.85 * roots );
 		const deep = p.under * roots ** 3;
 		multiply( 1 - 0.80 * deep, 1 - 0.82 * deep, 1 - 0.83 * deep );

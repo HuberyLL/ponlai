@@ -5,7 +5,7 @@ import type { Fingers } from './Fingers.ts';
 import { ANOTHER, INTO, STAYS, type Touches } from './Touch.ts';
 import { AXES, OUT, SOFT, SPAN, THING, rolledOf, type Fit } from './Fit.ts';
 import { Grasp } from './Fingers.ts';
-import { PALM, across, clearOf, legsOf, past, spaced, type Bearing, type Library, type Pose } from './Library.ts';
+import { PALM, across, clearOf, legsOf, past, spaced, type Bearing, type Library, type Pose, type Tool } from './Library.ts';
 import { BEARS, FINGERS, SCOOPS, barOf, foldsOf, gapTo, holdOf, layOf, lieOn, lowest, newBar, newLying, outOf, over, reachOf, restOf, sideOf, singly, surface, weightOf, type Hold, type Load, type Lying } from './Load.ts';
 import { smooth, type Ground } from './Feet.ts';
 import { PUSH, Passing, decay } from './Inertia.ts';
@@ -108,16 +108,17 @@ const MOUTH = [ 0.03, 0.11 ] as const, AT_MOUTH = 0.32, SIPS = 0.13, TIPS = 0.7;
  * how much in one step what it is to be turned by is another; and how much further from the middle its arm may be turned for it to
  * stay on the side it is on (rad) */
 const FREE = 0.02, TURNS_BY = 30, OTHERWISE = 0.2, HARDLY = 0.6;
-/** where a left hand holds a thing, from its wrist (legs): in the palm, at the roots of the bent fingers, and
+/** where a left hand holds a thing: in the palm, at the roots of the bent fingers, and
  * between the tips of the fingers and the thumb */
-const IN: Readonly<Record<'palm' | 'hook' | 'tips', readonly [ number, number, number ]>> = { palm: [ PALM[ 0 ] + 0.03, PALM[ 1 ], 0 ], hook: [ 0.15, - 0.022, 0 ], tips: [ 0.165, - 0.03, 0.02 ] };
-const BOTH = [ PALM[ 0 ], PALM[ 1 ], 0 ] as const;
+const IN: Readonly<Record<'palm' | 'hook' | 'tips', Tool>> = { palm: [ PALM[ 0 ] + 0.03, PALM[ 1 ], 0 ], hook: [ 0.15, - 0.022, 0 ], tips: [ 0.165, - 0.03, 0.02 ] };
 /** how much of an arm's swing a load takes away: what is kept upright; and at least, by each kg, by each leg of
  * its length, and at most. Seconds in which the arm is half way to how it carries */
 const LEVEL = 0.9, STEADY = 0.3, BY_WEIGHT = 0.12, BY_LENGTH = 0.25, STEADIEST = 0.92, CARRIES = 0.16;
 /** how much it matters, against what a joint's turn costs (Fit.ts): that a hand goes the further way it has to, that
  * it has hold of what it holds, that it is turned as it is to lie on that, and as it carries something alone */
 const DRAWN = 60, HELD = 1500, LAID = 5, POINTS = 2;
+/** how far the other way his thumb is to lean for that to become the way it points (its share along the body) */
+const LEANS = - 0.4;
 /** from how far on it matters all it does (legs); and from how far off a thing the other hand comes to what one has already (legs) */
 const FAR = 0.03, JOINS = 0.3;
 /** what a load's change costs from where the hands would have it (Fit.ts `heavy`): of its way, and as it is taken from
@@ -223,6 +224,8 @@ export class Hands {
 	// how the pose has each hand turned, and what it is to be turned by beyond that, seen from itself (the axis times the angle);
 	// what that was to be at the last step, and how it was to come to lie by it; and how much it matters
 	private readonly posed = new Float64Array( 8 );
+	// which way along the body the thumb points of the hand that carries something long alone: ahead (1) or back (-1), 0 not known
+	private points = 0;
 	private readonly twists = new Passing( 6, TURNS_BY );
 	private readonly twisted = new Float64Array( 6 );
 	private readonly turnedSo = new Float64Array( 8 );
@@ -284,6 +287,8 @@ export class Hands {
 	// the body's space, and the figure's own size (m); and which way from the mouth what one hand holds there is
 	private space = new Space();
 	private leg = 1;
+	/** the middle of the body's own palm, on its skin */
+	palm: Tool = PALM;
 	private readonly mouth = new Float64Array( 3 );
 	// whether it has let go of the load and its hands are on their way from it still. (A capture's hands
 	// may be on theirs where this body, which goes on from there, never held a thing.)
@@ -297,9 +302,9 @@ export class Hands {
 	private readonly carriesRate = new Float64Array( 1 );
 
 	/** The hands of a body put somewhere else, holding a load already or empty. */
-	reset( load: Load | null, leg: number, held: boolean ): void {
+	reset( load: Load | null, body: BodyFigure, held: boolean ): void {
 
-		this.has( load, leg );
+		this.has( load, body );
 		this.held = held;
 		this.known = false;
 		this.fresh = true;
@@ -309,7 +314,7 @@ export class Hands {
 		this.grasp.reset();
 		this.goes.fill( 0 );
 		this.lays = false;
-		this.lifts = this.high = this.rises = this.drop = this.clears = this.borne = this.beside = 0;
+		this.lifts = this.high = this.rises = this.drop = this.clears = this.borne = this.beside = this.points = 0;
 		this.hangs.fill( 0 );
 		this.pace = 1;
 		this.within.set( UNTURNED );
@@ -319,13 +324,14 @@ export class Hands {
 
 	}
 
-	/** Another load than it had, or none, for a body whose legs are so long (m). */
-	has( load: Load | null, leg: number ): void {
+	/** Another load than it had, or none. */
+	has( load: Load | null, body: BodyFigure ): void {
 
 		if ( load?.id !== this.load?.id ) this.other = true;
 		this.load = load;
-		this.hold = load && holdOf( load, leg );
-		this.leg = leg;
+		this.hold = load && holdOf( load, body.leg );
+		this.leg = body.leg;
+		this.palm = body.palm ?? PALM;
 
 	}
 
@@ -485,6 +491,7 @@ export class Hands {
 		const { library, body, turns, places, there, anew, frame, mirrored, busy, until, touched, leftHanded } = by, { load, single, share, own, near, ways, spots, rest, carried, free, leg, held: had } = this;
 		const lead = this.lead = leftHanded ? 0 : 1;
 		this.leg = body.leg;
+		this.palm = body.palm ?? PALM;
 		this.space = by.space;
 		this.pace = 1;
 		near.fill( 0 );
@@ -635,7 +642,7 @@ export class Hands {
 
 	// How each hand is to be turned beyond how the pose has it, as its way is said: by what the captured one, where that takes the
 	// thing, would lie on it otherwise than ours is to, the nearer it is to being there. And one that carries something alone by what it
-	// takes to have its thumb up on what stands, and along the body, whichever way that is nearer to as it is, on what lies.
+	// takes to have its thumb up on what stands, and along the body, whichever way that is nearer to as his is, on what lies.
 	private twist( dt: number, { turns, there }: Holding, on: Lying, known: boolean, anew: boolean ): void {
 
 		const { single, held, lead, share, near, spots, posed, twists, twisted, turnedSo, matters, load } = this;
@@ -654,13 +661,14 @@ export class Hands {
 
 			} else this.over[ i ] = 0;
 			const way = alone > 1e-3 ? barOf( load!, _bar ).way : NONE;
+			if ( i === lead && ! ( alone > 1e-3 ) ) this.points = 0;
 			if ( way[ 0 ] || way[ 1 ] || way[ 2 ] ) {
 
 				turn( _v, 0, posed, i * 4, THUMB, 0 );
-				fromVector( _q, 0, twists.now, o );
-				mul( _q, 0, posed, i * 4, _q, 0 );
-				turn( _w, 0, _q, 0, THUMB, 0 );
-				between( _q, 0, _v, 0, way[ 1 ] ? UPWARD : _w[ 2 ] < 0 ? BACK : AHEAD, 0 );
+				// (by his thumb, not by its own: that may still point as it took hold of what lay there, half round from how an arm hangs, and
+				// would stay so for as long as it carries it)
+				if ( ! this.points || _v[ 2 ] * this.points < LEANS ) this.points = Math.sign( _v[ 2 ] );
+				between( _q, 0, _v, 0, way[ 1 ] ? UPWARD : this.points < 0 ? BACK : AHEAD, 0 );
 				toVector( _w, 0, _q, 0 );
 				seenFrom( _w, 0, posed, i * 4, _w, 0 );
 				for ( let k = 0; k < 3; k ++ ) _to[ o + k ] += _w[ k ] * alone;
@@ -837,6 +845,7 @@ export class Hands {
 		// (nothing gets under what lies on the ground, or is hardly off it)
 		let high = Infinity;
 		for ( let p = 0; p < ends; p += 3 ) high = Math.min( high, _low[ p + 1 ] - ground( _low[ p ], _low[ p + 2 ] ) );
+		if ( goes === THING && this.hold !== 'shoulder' ) touches.before( this.given, load, this.leg );
 		touches.clear( fit, load, this.leg, now, this.given, goes, high < FOOT, share, spots, this.soon );
 		if ( goes === null ) return;
 		// (it is out of the ground, at every end of it)
@@ -1305,9 +1314,9 @@ export class Hands {
 	}
 
 	/** the point of a hand that holds something, and how far from it the thing's surface is */
-	get tool(): readonly [ number, number, number ] {
+	get tool(): Tool {
 
-		return toolOf( this.hold );
+		return toolOf( this.hold, this.palm );
 
 	}
 
@@ -1470,7 +1479,7 @@ export class Hands {
 		_w[ 1 ] = MOUTH[ 0 ];
 		_w[ 2 ] = MOUTH[ 1 ];
 		turn( _m, 0, turned, head * 4, _w, 0 );
-		pointOf( turned, captured, side, BOTH, mouth, 0 );
+		pointOf( turned, captured, side, PALM, mouth, 0 );
 		for ( let k = 0; k < 3; k ++ ) mouth[ k ] -= captured[ head * 3 + k ] + _m[ k ];
 		const far = Math.hypot( mouth[ 0 ], mouth[ 1 ], mouth[ 2 ] ), off = Math.max( far - SIPS, 0 ) / Math.max( far, 1e-6 );
 		for ( let k = 0; k < 3; k ++ ) mouth[ k ] *= off;
@@ -1513,11 +1522,11 @@ export class Hands {
 
 /** A thing as one hand has hold of it: how, which hand (0 the left one), the turn it had as it was taken, seen from the
  * hand, and how near the mouth it is, from 0 to 1. */
-export interface Held { load: Load | null; hold: Hold | null; lead: number; within: ArrayLike<number>; tasted: number }
+export interface Held { load: Load | null; hold: Hold | null; lead: number; within: ArrayLike<number>; tasted: number; palm: Tool }
 
 /** Where that is, and how it is turned, in a pose of a body whose legs are `leg` long (m): on the side of the palm,
  * wherever that is; and what is open, or hangs, upright, as `up` is from there. */
-export function inHand( { load, hold, lead, within, tasted }: Held, leg: number, up: ArrayLike<number>, turns: ArrayLike<number>, places: ArrayLike<number>, { mid, turned }: Lying ): void {
+export function inHand( { load, hold, lead, within, tasted, palm }: Held, leg: number, up: ArrayLike<number>, turns: ArrayLike<number>, places: ArrayLike<number>, { mid, turned }: Lying ): void {
 
 	const bar = barOf( load!, _bar ), hand = ( lead ? J.rightHand : J.leftHand ) * 4;
 	mul( turned, 0, turns, hand, within, 0 );
@@ -1535,7 +1544,7 @@ export function inHand( { load, hold, lead, within, tasted }: Held, leg: number,
 
 	}
 	normalize( turned, 0 );
-	pointOf( turns, places, lead, toolOf( hold ), mid, 0 );
+	pointOf( turns, places, lead, toolOf( hold, palm ), mid, 0 );
 	turn( _v, 0, turns, hand, DOWN, 0 );
 	square( _v, turned, bar.way );
 	seenFrom( _w, 0, turned, 0, _v, 0 );
@@ -1545,7 +1554,8 @@ export function inHand( { load, hold, lead, within, tasted }: Held, leg: number,
 
 }
 
-export const toolOf = ( hold: Hold | null ): readonly [ number, number, number ] => hold === 'fingers' ? IN.tips : hold === 'hang' ? IN.hook : hold === 'fist' ? IN.palm : BOTH;
+/** The point of a left hand that is at what it holds so: what lies on the palm touches its skin, `palm`, as thick as that is. */
+export const toolOf = ( hold: Hold | null, palm: Tool ): Tool => hold === 'fingers' ? IN.tips : hold === 'hang' ? IN.hook : hold === 'fist' ? IN.palm : palm;
 const apartOf = ( hold: Hold | null ): number => hold === 'fingers' ? FINGERS : 0;
 
 /** How much slower a body moves whose hands go so far where the captured ones go so far, a while (`SEES`) on. */

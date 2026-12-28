@@ -1,6 +1,6 @@
 // Someone who walks about in the yard: where they are, how fast they go, and the figure that shows it.
-import { figureLook, loadFigure, loadMotions, type FigureBody } from '../../packages/figure/index.ts';
-import { Performer, type MotionChoice, type Intent } from '../../packages/motion/index.ts';
+import type { FigureBody } from '../../packages/figure/index.ts';
+import { Performer, type Intent } from '../../packages/motion/index.ts';
 import type { SubjectPose, Vec3 } from '../../packages/camera/index.ts';
 import { groundHeight, walk } from './yard.ts';
 
@@ -37,20 +37,13 @@ export class Walker {
 	private stuck = 0;
 	private sent = false;
 
-	private constructor( figure: FigureBody, motions: MotionChoice ) {
+	/** `figure`: loaded with the further ways, of which running is one */
+	constructor( figure: FigureBody ) {
 
 		this.figure = figure;
 		this.pose.height = figure.height;
-		this.performer = new Performer( motions, figure.rig.body );
+		this.performer = new Performer( figure.further!, figure.rig.body );
 		this.put();
-
-	}
-
-	static async load( look: number, sex: 'male' | 'female' ): Promise<Walker> {
-
-		// (running is of the further set)
-		const [ figure, motions ] = await Promise.all( [ loadFigure( figureLook( look, true ), { sex, age: 26 } ), loadMotions( sex, true ) ] );
-		return new Walker( figure, motions );
 
 	}
 

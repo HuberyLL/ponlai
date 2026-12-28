@@ -1,4 +1,4 @@
-import { AHEAD, FEATURES, FROM, Library, TURNING, spotOf, type Arrival, type Run } from './Library.ts';
+import { AHEAD, BETWEEN, FEATURES, FROM, Library, TURNING, spotOf, type Arrival, type Run } from './Library.ts';
 import { LEAVING } from './Coding.ts';
 import type { Lay } from './Load.ts';
 import { wrap } from './quat.ts';
@@ -67,6 +67,8 @@ const HIGHER = 0.2;
 export const MAKES_UP = 0.6;
 /** frames of a way of moving that must follow the one a search goes to: the second it was looked at for */
 const LEFT = 20;
+/** frames from the beginning of an act within which it may still be begun */
+const BEGUN = 15;
 /** frames before a load is taken up or put down by which the hands must be on their way */
 export const COMING = 15;
 /** every how many frames an arrival is looked at */
@@ -265,7 +267,8 @@ export class MotionChoice {
 
 		const { library } = this, { fps } = library, there = frame >= arrival.at;
 		const goes = ( Math.min( longest, STAY * fps ) - ( arrival.end - ( arrival.still ? arrival.at : Math.max( frame, arrival.at ) ) ) ) / fps;
-		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.still ? BRIEF : ! goal && library.travels[ library.way[ arrival.at ] ] ? 0 : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
+		// (what leaves a body down is not over sooner for being short: it lies there for as long as is asked)
+		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.down ? 0 : arrival.still ? BRIEF : ! goal && library.travels[ library.way[ arrival.at ] ] ? 0 : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
 		if ( ! goal ) return cost + ( there ? 0 : ( arrival.at - frame ) / fps * LAGS );
 		// (who gets there sooner than it is to be there has hurried, and stands and waits; not who puts a thing down about where he
 		// is: for that no moment is too soon)
@@ -300,7 +303,14 @@ export class MotionChoice {
 	/** What it costs a body to go on by the arrival it follows, into another way of moving: as `toward` has it of others. */
 	into( query: Float32Array, arrival: Arrival, frame: number, mirrored: boolean ): number {
 
-		return this.coming( arrival, frame, mirrored, null, 0 ) + this.leading( this.seen( query, mirrored ), arrival, frame, mirrored );
+		return this.coming( arrival, frame, mirrored, null, 0 ) + this.leads( query, arrival, frame, mirrored );
+
+	}
+
+	/** What it costs a body that the arrival it follows does not go where it is to: as `toward` has it of others. */
+	leads( query: Float32Array, arrival: Arrival, frame: number, mirrored: boolean ): number {
+
+		return this.leading( this.seen( query, mirrored ), arrival, frame, mirrored );
 
 	}
 
@@ -499,7 +509,7 @@ export class MotionChoice {
 	 * each arrival costs this body beside that. */
 	toward( query: Float32Array, arrivals: readonly Arrival[], goal: Goal | null, sides: readonly boolean[], most: number, now: number, { until = Infinity, not, again }: { until?: number; not?: readonly [ number, number ]; again?: ArrayLike<number> } = {} ): Found | null {
 
-		const { laden, library: { contact } } = this, longest = longestOf( arrivals );
+		const { laden, library: { contact, way, out, through, travels } } = this, longest = longestOf( arrivals ), does = out[ now ];
 		let found: Found | null = null, best = most;
 		for ( const mirrored of sides ) {
 
@@ -508,8 +518,12 @@ export class MotionChoice {
 
 				const a = arrivals[ i ], more = again?.[ i ] ?? 0;
 				if ( more >= best ) continue;
-				for ( let f = a.lead, end = Math.min( a.at + until, a.end ); f < end; f += EVERY ) {
+				// (an act is gone through from its beginning; and what is over at once is not worth beginning, or it would be begun again and again)
+				const late = through[ way[ a.at ] ] ? a.at + BEGUN : a.still ? a.end : Math.max( a.end - LEFT, a.at + 1 );
+				for ( let f = a.lead, end = Math.min( a.at + until, late ); f < end; f += EVERY ) {
 
+					// (it is come to out of what one does, or on one's feet, and never out of a third thing that nobody asked for)
+					if ( out[ f ] !== BETWEEN && out[ f ] !== way[ a.at ] && out[ f ] !== does && ! travels[ out[ f ] ] && does !== BETWEEN ) continue;
 					if ( ! laden && contact[ f ] >> 2 || Math.abs( f - now ) < SAME || not && f >= not[ 0 ] && f <= not[ 1 ] ) continue;
 					const coming = this.coming( a, f, mirrored, goal, longest, best - more ) + more;
 					if ( coming >= best ) continue;

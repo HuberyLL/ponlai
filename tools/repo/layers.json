@@ -1,25 +1,20 @@
 {
 	"entryPoints": {
 		"motion": { "main": "packages/motion/index.ts", "headless": "packages/motion/index.ts" },
-		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts", "frame": "packages/render/frame.ts",
+		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts",
 			"plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
-			"reef": "packages/render/reef.ts", "making": "packages/render/making.ts", "building": "packages/render/building.ts", "creatures": "packages/render/creatures.ts", "browser": "packages/render/browser.ts", "detail": "packages/render/detail/index.ts",
+			"reef": "packages/render/reef.ts", "making": "packages/render/making.ts", "building": "packages/render/building.ts", "creatures": "packages/render/creatures.ts", "detail": "packages/render/detail/index.ts",
 			"details": "packages/render/detail/data.ts", "light": "packages/render/light/index.ts",
 			"effects": "packages/render/effects/index.ts", "sea": "packages/render/sea/index.ts",
 			"clouds": "packages/render/clouds/index.ts", "heavens": "packages/render/heavens/index.ts" },
 		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
 		"world": { "main": "packages/world/index.ts", "headless": "packages/world/data.ts" },
 		"ui": { "main": "packages/ui/index.ts", "headless": "packages/ui/sentences.ts" },
+		"content": { "main": "game/content/index.ts", "headless": "game/content/index.ts" },
 		"interface": { "main": "game/interface/index.ts", "headless": "game/interface/data.ts" },
 		"figure": { "main": "packages/figure/index.ts", "headless": "packages/figure/data.ts" }
 	},
-	"userData": {
-		"render": { "file": "packages/render/UserData.ts", "list": "USER_DATA" }
-	},
 	"lazy": [
-		"packages/render/debug/FrameProfiler.ts",
-		"packages/render/debug/PipelineCounter.ts",
-		"packages/render/debug/Radiance.ts",
 		"packages/render/upscale/Upscaler.ts"
 	]
 }

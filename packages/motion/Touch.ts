@@ -76,36 +76,40 @@ const station = ( part: number, ring: number ): number => {
 };
 const PALM = 1, KNUCKLES = 3, TIPS = 5, HELD = [ PALM, KNUCKLES, TIPS ] as const;
 
-/** A station and the part it is kept out of. `soft`: they lie on each other as a matter of course. `hand`: the hand (0 the left)
+/** A station and the part it is kept out of. `near`: how near (legs) it may come to that however far off the captured one is. `hand`: the hand (0 the left)
  * that may lie on that part, and which of the things it may be at that is. */
-interface Pair { a: number; b: number; soft: boolean; hand: number; group: number }
+interface Pair { a: number; b: number; near: number; hand: number; group: number }
 const GROUPS = 4, TO_FACE = GROUPS * 2, TO_HAND = TO_FACE + 2, NEARS = TO_HAND + 1;
 const PAIRS: readonly Pair[] = [ LEFT, RIGHT ].flatMap( ( own, hand ) => {
 
-	const other = LEFT + RIGHT - own, out: Pair[] = [], pairs = ( part: number, rings: readonly number[], bs: readonly number[], soft = false, group = - 1 ) => {
+	const other = LEFT + RIGHT - own, out: Pair[] = [], pairs = ( part: number, rings: readonly number[], bs: readonly number[], near = CLEAR, group = - 1 ) => {
 
-		for ( const ring of rings ) for ( const b of bs ) out.push( { a: station( part, ring ), b, soft, hand: group < 0 ? - 1 : hand, group: hand * GROUPS + group } );
+		for ( const ring of rings ) for ( const b of bs ) out.push( { a: station( part, ring ), b, near, hand: group < 0 ? - 1 : hand, group: hand * GROUPS + group } );
 
 	};
-	pairs( own + HAND, HELD, [ PELVIS, WAIST, CHEST ], false, 0 );
-	pairs( own + HAND, HELD, [ own + THIGH, own + SHIN ], false, 1 );
-	pairs( own + HAND, HELD, [ other + THIGH, other + SHIN ], false, 2 );
-	pairs( own + HAND, HELD, [ other + UPPER, other + FORE ], false, 3 );
+	pairs( own + HAND, HELD, [ PELVIS, WAIST, CHEST ], CLEAR, 0 );
+	pairs( own + HAND, HELD, [ own + THIGH, own + SHIN ], CLEAR, 1 );
+	pairs( own + HAND, HELD, [ other + THIGH, other + SHIN ], CLEAR, 2 );
+	pairs( own + HAND, HELD, [ other + UPPER, other + FORE ], CLEAR, 3 );
 	pairs( own + HAND, HELD, [ NECK, HEAD, other + HAND, own + FOOT, other + FOOT ] );
 	pairs( own + FORE, [ 1, 3, 5 ], [ PELVIS, WAIST, CHEST, NECK, HEAD, own + THIGH, other + THIGH, own + SHIN, other + SHIN, other + UPPER, other + FORE, other + HAND ] );
-	pairs( own + UPPER, [ 3, 5 ], [ WAIST, CHEST ], true );
-	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ WAIST, CHEST ], true );
+	// (an upper arm hangs against the trunk, and is on it, not in it)
+	pairs( own + UPPER, [ 3, 5 ], [ WAIST, CHEST ], 0 );
+	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ WAIST, CHEST ], - GIVES );
 	// (where the thighs begin they are never apart)
-	pairs( own + THIGH, [ 3, 4, 5 ], [ other + THIGH ], true );
-	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ other + SHIN, other + FOOT ], true );
+	pairs( own + THIGH, [ 3, 4, 5 ], [ other + THIGH ], - GIVES );
+	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ other + SHIN, other + FOOT ], - GIVES );
 	pairs( own + SHIN, [ 1, 3, 5 ], [ PELVIS, WAIST, CHEST ] );
 	// (crossed, they are as thin as one of these is from the next: between two of them it would be seen by neither)
-	pairs( own + SHIN, [ 1, 2, 3, 4, 5 ], [ other + THIGH, other + SHIN, other + FOOT ], true );
+	pairs( own + SHIN, [ 1, 2, 3, 4, 5 ], [ other + THIGH, other + SHIN, other + FOOT ], - GIVES );
 	pairs( own + FOOT, [ 1, 4 ], [ PELVIS ] );
-	pairs( own + FOOT, [ 1, 4 ], [ other + THIGH, other + SHIN, other + FOOT ], true );
+	// (from the heel on: where feet lie on each other it is the first to)
+	pairs( own + FOOT, [ 0, 1, 3, 4 ], [ other + THIGH, other + SHIN, other + FOOT ], - GIVES );
 	return out;
 
 } );
+/** what is behind that which is carried before the body */
+const TRUNK: ReadonlySet<number> = new Set( [ PELVIS, WAIST, CHEST, LEFT + THIGH, RIGHT + THIGH ] );
 /** what of each hand is at the face as the captured one's is */
 const AT_FACE = [ LEFT, RIGHT ].map( ( s ) => [ PALM, TIPS ].map( ( ring ) => station( s + HAND, ring ) ) );
 /** what may lie on the ground */
@@ -373,9 +377,9 @@ export class Touches {
 		figure.look( turns, places, volume );
 		for ( let i = 0; i < PAIRS.length; i ++ ) {
 
-			const { a, b, soft } = PAIRS[ i ], by = lies[ i ], on = PARTS[ STATIONS[ a ].part ];
+			const { a, b, near } = PAIRS[ i ], by = lies[ i ], on = PARTS[ STATIONS[ a ].part ];
 			if ( ! by && ! figure.near( a, b, CLEAR + SOFT ) ) continue;
-			const least = Math.min( Math.max( apart[ i ], - DEEP ), soft ? - GIVES : CLEAR );
+			const least = Math.min( Math.max( apart[ i ], - DEEP ), near );
 			if ( by ) {
 
 				const now = this.past( i, volume, turns, places );
@@ -427,7 +431,7 @@ export class Touches {
 
 	}
 
-	/** Keep its arms out of another body (Together.ts), but for the part a hand is at: `on`, by the hand. To be asked after `ask`; `from`: the
+	/** Keep its arms out of another body (Together.ts), but for a palm and the part it is at: `on`, by the hand. To be asked after `ask`; `from`: the
 	 * space this one is in. */
 	leave( fit: Fit, from: Space, { volume, bodily: { turns, places }, space, on }: Beside ): void {
 
@@ -435,25 +439,33 @@ export class Touches {
 		for ( const a of ARMS ) for ( const b of OTHERS ) {
 
 			const { part, ring } = STATIONS[ a ];
-			if ( HAND_OF[ a ] >= 0 && on[ HAND_OF[ a ] ] === b ) continue;
+			// (its palm lies on it, and so may the knuckles and the finger tips, but none is in it)
+			const lies = HAND_OF[ a ] >= 0 && on[ HAND_OF[ a ] ] === b;
+			if ( lies && ring === PALM ) continue;
 			from.outOf( _at, 0, figure.at, a * 3 );
 			space.into( _at, 0, _at, 0 );
 			const x = _at[ 0 ] - places[ PARTS[ b ] * 3 ], y = _at[ 1 ] - places[ PARTS[ b ] * 3 + 1 ], z = _at[ 2 ] - places[ PARTS[ b ] * 3 + 2 ];
 			if ( x * x + y * y + z * z > REACH * REACH ) continue;
-			// (as deep in it as the pose given has it, up to a little: two who lean on each other touch)
-			const out = ( body: Body ) => {
+			// (how far it is out of that by the way in `_n`, as the other has it, or by the shortest one, which is then in `_n`)
+			const by = ( body: Body, shortest: boolean ) => {
 
 				from.outOf( _at, 0, body.at, a * 3 );
 				space.into( _at, 0, _at, 0 );
-				const far = gapFrom( volume[ b ], turns, places, _at[ 0 ], _at[ 1 ], _at[ 2 ], _n );
-				turn( _n, 0, space.turned, 0, _n, 0 );
-				seenFrom( _n, 0, from.turned, 0, _n, 0 );
-				return far - ( reached = ringReach( body.volume[ part ], ring, body.turns, _n ) );
+				const far = ( shortest ? gapFrom : pastPart )( volume[ b ], turns, places, _at[ 0 ], _at[ 1 ], _at[ 2 ], _n );
+				turn( _w, 0, space.turned, 0, _n, 0 );
+				seenFrom( _w, 0, from.turned, 0, _w, 0 );
+				// (the other's lengths are in its own legs)
+				return far * space.leg / from.leg - ( reached = ringReach( body.volume[ part ], ring, body.turns, _w ) );
 
-			}, least = Math.min( Math.max( out( person ), - DEEP ), CLEAR ), now = out( figure );
+			}, apart = by( person, true );
+			_c.set( _n );
+			// (as deep in it as the pose given has it, up to a little: two who lean on each other touch; and on the side of it that the
+			// pose given is on, as with its own parts, or it would stay on whichever it was pushed to once)
+			const least = Math.min( Math.max( apart, - DEEP ), lies ? - GIVES : CLEAR ), out = by( figure, true );
+			const now = aside( _n, _c, out, Math.max( smooth( - out / INTO ), 1 - smooth( apart / PASSES ) ), () => by( figure, false ) );
 			if ( now >= least + SOFT ) continue;
-			for ( let k = 0; k < 3; k ++ ) _p[ k ] = figure.at[ a * 3 + k ] - _n[ k ] * reached;
-			fit.pull( PARTS[ part ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, 1 );
+			for ( let k = 0; k < 3; k ++ ) _p[ k ] = figure.at[ a * 3 + k ] - _w[ k ] * reached;
+			fit.pull( PARTS[ part ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _w, 1 );
 			fit.keep( now - least, OUT );
 
 		}
@@ -506,6 +518,28 @@ export class Touches {
 		if ( now >= 0 ) return now;
 		this.sideFor( i, turns );
 		return aside( _n, _c, now, Math.max( smooth( - now / INTO ), 1 - smooth( this.apart[ i ] / PASSES ) ), () => this.by( i, volume, turns, places ) );
+
+	}
+
+	/** What both hands carry before the body, where the captured person would have it (`given`), moved on ahead until it is out of his trunk
+	 * and his thighs. He holds nothing there, or something else, with his arms as those who carry have theirs: a wide thing would be in
+	 * his hips by that, and from inside nobody can say which side of it they are on. */
+	before( given: Lying, load: Load, leg: number ): void {
+
+		const { person } = this, { mid, turned } = given, reach = ( way: ArrayLike<number> ) => {
+
+			seenFrom( _p, 0, turned, 0, way, 0 );
+			return reachOf( load, _p[ 0 ], _p[ 1 ], _p[ 2 ] ) / leg;
+
+		};
+		const wide = reach( SIDEWARD ), tall = reach( UPWARD ), long = reach( FORWARD );
+		STATIONS.forEach( ( { part, ring }, a ) => {
+
+			const x = person.at[ a * 3 ], y = person.at[ a * 3 + 1 ], z = person.at[ a * 3 + 2 ];
+			if ( ! TRUNK.has( part ) || Math.abs( x - mid[ 0 ] ) > wide || Math.abs( y - mid[ 1 ] ) > tall ) return;
+			mid[ 2 ] = Math.max( mid[ 2 ], z + ringReach( person.volume[ part ], ring, person.turns, FORWARD ) + long );
+
+		} );
 
 	}
 
@@ -664,5 +698,5 @@ function seenBy( was: ArrayLike<number>, is: ArrayLike<number>, joint: number, w
 
 }
 
-const UPWARD = [ 0, 1, 0 ] as const, DOWNWARD = [ 0, - 1, 0 ] as const, AXES = [ [ 1, 0, 0 ], UPWARD, [ 0, 0, 1 ] ] as const;
-const _at = new Float64Array( 3 ), _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _under = new Float64Array( 3 ), _spot = new Float64Array( 4 );
+const SIDEWARD = [ 1, 0, 0 ] as const, UPWARD = [ 0, 1, 0 ] as const, DOWNWARD = [ 0, - 1, 0 ] as const, FORWARD = [ 0, 0, 1 ] as const, AXES = [ SIDEWARD, UPWARD, FORWARD ] as const;
+const _at = new Float64Array( 3 ), _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _w = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _under = new Float64Array( 3 ), _spot = new Float64Array( 4 );

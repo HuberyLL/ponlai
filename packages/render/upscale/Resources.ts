@@ -109,13 +109,8 @@ export const FFX_FSR3UPSCALER_CONSTANTBUFFER_IDENTIFIER_RCAS = 2;
 export const FFX_FSR3UPSCALER_CONSTANTBUFFER_IDENTIFIER_GENREACTIVE = 3;
 export const FFX_FSR3UPSCALER_CONSTANTBUFFER_COUNT = 4;
 
-export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_APPLY_TONEMAP = 1;
-export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_APPLY_INVERSETONEMAP = 2;
-export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_APPLY_THRESHOLD = 4;
-export const FFX_FSR3UPSCALER_AUTOREACTIVEFLAGS_USE_COMPONENTS_MAX = 8;
-
 /**
- * `renderMax` is upstream's maxRenderSize, the canvas's size in the integration; its half is an
+ * `renderMax` is upstream's maxRenderSize, the largest drawn size in the integration; its half is an
  * integer division.
  */
 export type Fsr3SizeClass = 'renderMax' | 'renderMaxHalf' | 'upscaleMax' | 'fixed';

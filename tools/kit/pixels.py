@@ -1,5 +1,4 @@
-"""Pixel helpers shared by the image tools: tools/kit/img.py and tools/kit/diff-set.py
-import them, so a number means the same in both.
+"""Pixel helpers of tools/kit/img.py.
 
 All images are uint8 H x W x 3 RGB arrays, decoded once and never converted to float for a
 difference. Every mean of a difference is an exact integer sum divided once, so it does not depend
@@ -9,13 +8,11 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 # the difference levels counted by default: a pixel counts when its largest channel difference
 # exceeds the level
 LEVELS = (1, 2, 8, 32)
-# a lookup on uint8 differences
-X8 = np.minimum(np.arange(256) * 8, 255).astype(np.uint8)
 # Rec. 709, on the 8-bit code values, not linearised
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 
@@ -80,17 +77,6 @@ def bias(A, B):
     """B - A per channel"""
     n = A.shape[0] * A.shape[1]
     return [round(float((int(B[..., k].sum(dtype=np.int64)) - int(A[..., k].sum(dtype=np.int64))) / n), 5) for k in range(3)]
-
-
-def sheet(A, B, D, box, title):
-    """ref | test | diff x8 of one box (x, y, w, h), 1:1, under a title"""
-    x, y, w, h = box
-    tiles = (A[y:y + h, x:x + w], B[y:y + h, x:x + w], X8[D[y:y + h, x:x + w]])
-    im = Image.new("RGB", (w * 3 + 8, h + 18), "#202020")
-    for j, t in enumerate(tiles):
-        im.paste(Image.fromarray(t), (j * (w + 4), 18))
-    ImageDraw.Draw(im).text((4, 3), title, fill="white")
-    return im
 
 
 def metrics(im):

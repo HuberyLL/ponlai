@@ -1,6 +1,6 @@
 # `check`: what a merge passes (tools/check.mjs --full), from a clean machine.
 # Nothing waits for it; a failure is fixed first thing next.
-# The checks that render run on a machine with WebGPU (AGENTS.md, Checks that render).
+# What renders is looked at on a machine with WebGPU (tools/kit/finish.mjs).
 name: check
 
 # main after every merge, every pull request, and any branch by hand (gh workflow run check --ref <branch>)

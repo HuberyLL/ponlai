@@ -16,7 +16,7 @@ import settle from './settle.wgsl?raw';
 import { DAMP } from '../water/damp.ts';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
-export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[] }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
+export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
 /** how far a large thing is drawn whole: until it is so many pixels wide, as many as the picture has that then stands for it ( Far.ts ); the least and the most of that, metres; and from which part of it on the picture comes in */
 export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
@@ -291,7 +291,7 @@ export class Things {
 	private take( lot: Lot, d: number, eye: Vec, per: number, least: number, most: number, pictured: boolean, grown = 1 ): void {
 
 		if ( d >= Math.min( most, Math.max( least, lot.widest * per ) ) ) return;
-		const { near } = this, need = ( near.count + lot.count ) * PLACE;
+		const { near, built: { things } } = this, need = ( near.count + lot.count ) * PLACE;
 		if ( need > near.places.length ) {
 
 			const places = new Float32Array( 2 ** Math.ceil( Math.log2( need ) ) );
@@ -304,7 +304,7 @@ export class Things {
 		for ( let k = 0; k < lot.count; k ++ ) {
 
 			const p = k * PLACE, reach = Math.min( most, Math.max( least, wides[ k ] * per ) ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], far = Math.sqrt( x * x + y * y + z * z );
-			if ( far >= reach ) continue;
+			if ( far >= reach || things[ lot.which[ k ] ].unseen ) continue;
 			const o = near.count * PLACE, gone = Math.max( 0, ( far / reach - BEGINS ) / ( 1 - BEGINS ) ), size = pictured ? 1 : ( 1 - gone ) * grown;
 			for ( let i = 0; i < 12; i ++ ) to[ o + i ] = i % 4 === 3 ? from[ p + i ] : from[ p + i ] * size;
 			words[ o + 12 ] = read[ p + 12 ];

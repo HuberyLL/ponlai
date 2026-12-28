@@ -1,74 +1,69 @@
 // Finishes a change: proves the branch it stands in against main, and leaves one sheet and one page to decide from.
 //
-// `tools/kit/look.mjs` is for exploring, when only the picture counts; this is run once, when the
+// `tools/world/look.mjs` is for exploring, when only the picture counts; this is run once, when the
 // change is done and committed. It puts together the tools that answer each question, and holds
 // only what joins them:
-// 1. The base is the commit the branch left main at. Its build and its pictures are kept by commit
-//    (tools/kit/serve.mjs `--sha`, tools/kit/reference.mjs), so only the first run from it pays.
+// 1. The base is the commit the branch left main at, in a checkout of its own that every branch from it
+//    shares (tools/kit/serve.mjs `--sha`), so only the first run from it pays for its build.
 // 2. The checks of a merge (the configuration's `finish.check`).
-// 3. Whether the page can look or run any different: the two production builds are compared, the
-//    marks a comment changes too (`finish.marks`) and the hashes in the files' names left out. The
-//    same build, or one that differs only in parts the views' page never loads (`finish.apart`),
-//    renders the same: every part that renders is then skipped, and the page says so.
-// 4. The views before and after (tools/kit/parity/capture-set.mjs), within its tolerance, with the
-//    views a changed folder keeps of its own (`finish.ownViews`): all at the tools' default size
-//    (`size`), then the few that the sheet shows again at the size the look is judged at
-//    (`finish.shownSize`).
-// 5. The checks that render, chosen from the files and lines the branch changed. Their table, by
-//    the kind of change, is `finish.checks` in the configuration, and nowhere else.
-// 6. The time of a frame, the two builds in turn (the profiler's `--compare`), alone on the machine.
+// 3. Whether the open world can look or run any different: the two production builds are compared, the
+//    hashes in the files' names left out. The same build, or one that differs only in what that page
+//    never loads, renders the same: the views and the timing are then skipped, and the page says so.
+// 4. The views before and after: the picture tool (`finish.pictures`) takes the configuration's views
+//    (`finish.views`) from each checkout. Two runs of one build are never quite the same picture, so a
+//    view counts as different when more than `finish.off.share` of its pixels are off by more than
+//    `finish.off.levels`.
+// 5. The time the graphics card takes for a picture, the two builds in turn and back again, so that what
+//    each build differs from itself by is known beside what they differ by.
 // The checks and the builds run together, then the views. The page and the sheet are then written: what
-// a merge is decided from. The checks that render and the timing go on after it, one after the other,
-// and the page is written again at the end. A part that fails stops only what needs it.
+// a merge is decided from. The timing goes on after it, and the page is written again at the end. A part
+// that fails stops only what needs it.
 //
 // Usage:
 //   node tools/kit/finish.mjs [options]
 //
 // Options:
-//   --skip a,b     leaves out parts: check, views, checks, time
-//   --views a,b    the views compared, names and groups (default the configuration's)
-//   --view "name:query[::js]"   one more view, repeatable (tools/kit/parity/adhoc.mjs): what no view shows
-//   --scenes a,b   the profiler's scenes timed (default the configuration's)
+//   --skip a,b     leaves out parts: check, views, time
+//   --views file   the views compared, a list of the picture tool's jobs (default the configuration's)
 //
 // Output: a line on stdout as each part ends, and the page, twice when something goes on after the
 // views (`Still running`). Files, in artifacts/finish/<branch>/
 // (the configuration's `output.finish`; the last run's are replaced):
 //   page.md     what passed, failed and was skipped, with why; the views that differ, largest
-//               first; the time before and after per scene; where the minutes went
+//               first; the time before and after; where the minutes went
 //   sheet.png   before, after and their difference: the views that differ most, each whole and its
 //               most changed place at 1:1, then one that does not differ
-//   logs/, views/, views-shown/, time/ and a folder per check   each part's log and files
-// A view that differs, or a frame that takes longer, is no failure: the page reports it and the
-// user judges. `cannot tell` in a time means that the noise was wider than `finish.tell`; for the
-// GPU's time, the part then counts as not judged.
+//   logs/, before/, after/, difference/   each part's log, and the pictures
+// A view that differs, or a picture that takes longer, is no failure: the page reports it and the
+// user judges. `cannot tell` in a time means that a build differed from itself by more than
+// `finish.tell`; the part then counts as not judged.
 //
-// GPU lock and browser: it takes no lock itself; each tool it runs takes its own
+// GPU lock and browser: it takes no lock itself; the picture tool takes its own
 // (docs/reference/gpu-lock.md), and nothing of it runs beside the timing. Every part is a job
 // (tools/kit/job.mjs), and the servers are its own: all are stopped on every way out, Ctrl-C and an
 // error included, and by a guard process a moment later when the run itself was killed.
 //
 // Cost: under a minute for a change that renders the same; else a few minutes to the first page, and
-// some more for the checks that render and the timing. The page says where they went.
+// some more for the timing. The page says where they went.
 //
 // Exit codes: 0 nothing failed; 1 a part failed; 2 nothing to prove (bad usage, uncommitted changes,
 // no commit since main, another run in this checkout); 3 nothing failed, but a part could not judge
-// (the GPU was busy) or is pending (the user is playing, so nothing is timed:
+// or is pending (the user is playing, so nothing is timed:
 // docs/reference/gpu-lock.md, While the user plays).
 import './help.mjs';
 import './qos.mjs';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
 import { ROOT, outputDir } from './root.mjs';
-import { encodePng } from './png.mjs';
 import { EXIT_PLAYING } from './playing.mjs';
 
 const FINISH = PROJECT.finish;
-const PARTS = [ 'check', 'views', 'checks', 'time' ];
+const PARTS = [ 'check', 'views', 'time' ];
 const JOB = path.join( ROOT, 'tools/kit/job.mjs' );
 // the sheet: the views it shows that differ, a tile's width, a label's height, and a close-up's
 // size in the capture's pixels
@@ -130,12 +125,12 @@ if ( process.argv[ 2 ] === '--guard' ) {
 
 // ------------------------------------------------------------------ what is proved
 
-const options = { skip: '', views: null, view: [], scenes: null };
+const options = { skip: '', views: FINISH?.views };
 for ( let i = 2; i < process.argv.length; i += 2 ) {
 
 	const name = process.argv[ i ].replace( /^--/, '' ), value = process.argv[ i + 1 ];
 	if ( ! process.argv[ i ].startsWith( '--' ) || ! ( name in options ) || value === undefined ) stop( `bad option ${ process.argv[ i ] } (--help)` );
-	if ( name === 'view' ) options.view.push( value ); else options[ name ] = value;
+	options[ name ] = value;
 
 }
 const skip = new Set( options.skip.split( ',' ).filter( Boolean ) );
@@ -156,9 +151,6 @@ const started = Date.now();
 const out = path.join( outputDir( ROOT, 'finish' ), branch.replace( /[^\w.-]+/g, '-' ) );
 rmSync( out, { recursive: true, force: true } );
 mkdirSync( path.join( out, 'logs' ), { recursive: true } );
-// the base's pictures: in the main checkout, for every branch that starts from it
-const store = path.join( outputDir( path.dirname( git( 'rev-parse', '--path-format=absolute', '--git-common-dir' ) ), 'parity' ), base );
-
 process.on( 'exit', () => stopJobs( out, started ) );
 const guard = spawn( process.execPath, [ fileURLToPath( import.meta.url ), '--guard', String( process.pid ), out, String( started ) ], { detached: true, stdio: 'ignore' } );
 guard.unref();
@@ -220,11 +212,11 @@ const verdict = ( { code, log }, why = '' ) => code === EXIT_PLAYING ? { state: 
 const HASHED = /-[\w-]{8}(\.(?:js|css|woff2?))$/;
 
 /** A build in `dir`/dist as two digests: of all of it (`all`), and of what the page of the views
- * loads (`page`): its own chunks followed through Vite's manifest but for the parts in
- * `finish.apart`, and every file that belongs to no chunk (the workers, the textures). */
+ * loads (`page`): its own chunks followed through Vite's manifest, and every file that belongs to no
+ * chunk (the workers, the textures). */
 function digests( dir ) {
 
-	const dist = path.join( dir, 'dist' ), marks = FINISH.marks( dir );
+	const dist = path.join( dir, 'dist' );
 	const files = readdirSync( dist, { recursive: true, withFileTypes: true } ).filter( ( e ) => e.isFile() )
 		.map( ( e ) => path.relative( dist, path.join( e.parentPath, e.name ) ) ).filter( ( f ) => ! /(^|\/)\./.test( f ) && ! FINISH.ignore.test( f ) );
 	const names = new Set( files.map( ( f ) => path.basename( f ) ) );
@@ -235,7 +227,6 @@ function digests( dir ) {
 		if ( /\.(js|css|html)$/.test( file ) ) {
 
 			data = data.toString().replace( /[\w.-]+-[\w-]{8}\.(?:js|css|woff2?)/g, ( name ) => names.has( name ) ? name.replace( HASHED, '$1' ) : name );
-			for ( const mark of marks ) data = data.replaceAll( mark, '' );
 
 		}
 		return [ file, sha( data ) ];
@@ -252,7 +243,7 @@ function digests( dir ) {
 		if ( seen.has( key ) ) return seen.get( key );
 		seen.set( key, 'cycle' );
 		const c = manifest[ key ], own = [ c.file, ...c.css ?? [], ...c.assets ?? [] ].map( ( f ) => digest.get( f ) );
-		seen.set( key, sha( [ ...own, ...[ ...c.imports ?? [], ...( c.dynamicImports ?? [] ).filter( ( k ) => ! FINISH.apart.includes( k ) ) ].map( chunk ) ].join( '\n' ) ) );
+		seen.set( key, sha( [ ...own, ...[ ...c.imports ?? [], ...c.dynamicImports ?? [] ].map( chunk ) ].join( '\n' ) ) );
 		return seen.get( key );
 
 	};
@@ -264,119 +255,90 @@ function digests( dir ) {
 
 // ------------------------------------------------------------------ the parts that render
 
-// the views a changed folder keeps of its own, when the base has them too
-const inBase = ( file ) => spawnSync( 'git', [ 'cat-file', '-e', `${ base }:${ file }` ], { cwd: ROOT } ).status === 0;
-const ownViews = [ ...new Set( ( FINISH.ownViews ? changed : [] ).map( ( f ) => f.match( FINISH.ownViews )?.[ 0 ] ).filter( Boolean ) ) ].map( ( dir ) => `${ dir }views.json` )
-	.filter( ( f ) => existsSync( path.join( ROOT, f ) ) && inBase( f ) ).flatMap( ( f ) => JSON.parse( readFileSync( path.join( ROOT, f ), 'utf8' ) ) );
-const handName = ( view ) => view.split( ':' )[ 0 ];
+const img = ( ...args ) => execFileSync( 'uv', [ 'run', 'tools/kit/img.py', ...args ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] } );
 
-/** Captures and compares the views on both builds at a size, all or the named ones of them, into
- * the folder `name`: { result, views }, largest difference first; `views` is null when it failed. */
-async function captureViews( name, size, before, after, only = null ) {
+/** Runs the picture tool of a checkout on a list of jobs, from what this checkout has cooked. */
+function pictures( name, { dir }, jobs, to ) {
 
-	const has = ( view ) => ! only || only.includes( view );
-	const own = ownViews.filter( ( v ) => has( v.name ) ), hand = options.view.filter( ( v ) => has( handName( v ) ) );
-	const loose = [ ...own.map( ( v ) => v.name ), ...hand.map( handName ) ];
-	const listed = only ? only.filter( ( v ) => ! loose.includes( v ) ).join( ',' ) : same ? '' : options.views ?? FINISH.views;
-	const dir = path.join( out, name ), file = path.join( out, `${ name }.json` );
-	if ( own.length ) writeFileSync( file, JSON.stringify( own ) );
-	const result = await run( name, node( 'tools/kit/parity/capture-set.mjs', after.url, dir, '--check', path.join( store, `finish-${ name }` ), '--ref-url', before.url, '--size', size,
-		...( listed ? [ '--views', listed ] : [] ), ...( own.length ? [ '--views-file', file ] : [] ), ...hand.flatMap( ( v ) => [ '--view', v ] ) ) );
-	const report = path.join( dir, 'diff', 'report.json' );
-	if ( ! existsSync( report ) ) return { result, views: null };
-	return { result, views: Object.entries( JSON.parse( readFileSync( report, 'utf8' ) ) ).map( ( [ view, r ] ) => ( { name: view, lost: Boolean( r.missing || r.sizeMismatch ), pass: r.pass,
-		share: r.temporal?.measure?.frame.off ?? 0, files: [ ...r.temporal?.files ?? [], path.join( dir, 'diff', `${ view }.diff.png` ) ], box: r.crops?.[ 0 ]?.box } ) ).sort( ( a, b ) => b.share - a.share ) };
+	for ( const data of FINISH.data ) if ( ! existsSync( path.join( dir, data ) ) ) {
 
-}
-
-/** The views before and after: { state, why, views }. All are compared at the tools' default size,
- * enough to find what changed; the ones the sheet shows are then taken again at `finish.shownSize`. */
-async function compareViews( before, after ) {
-
-	const { result, views } = await captureViews( 'views', PROJECT.size, before, after );
-	if ( ! views ) return verdict( { ...result, code: result.code || 1 }, 'the views were not captured' );
-	const lost = views.filter( ( v ) => v.lost ), differ = views.filter( ( v ) => ! v.lost && ! v.pass ), shown = differ.slice( 0, SHOWN );
-	const again = shown.length ? await captureViews( 'views-shown', FINISH.shownSize, before, after, shown.map( ( v ) => v.name ) ) : null;
-	const missed = shown.filter( ( v ) => {
-
-		const large = again.views?.find( ( w ) => w.name === v.name && ! w.lost );
-		if ( large ) Object.assign( v, { files: large.files, box: large.box } );
-		return ! large;
-
-	} );
-	const list = ( of ) => of.map( ( v ) => v.name ).join( ', ' );
-	const why = `${ differ.length } of ${ views.length } views differ${ lost.length ? `; not captured: ${ list( lost ) }` : '' }${ missed.length ? `; not captured again at ${ FINISH.shownSize } for the sheet: ${ list( missed ) }` : '' }`;
-	return { ...verdict( { ...( missed.length ? again.result : result ), code: lost.length + missed.length ? 1 : 0 }, why ), views };
-
-}
-
-/** The checks that render which the change asks for (`finish.checks`), `apart` for a build whose
- * views' page is the same: only those of the parts it does not load. */
-function chosenChecks( apart ) {
-
-	const code = changed.filter( ( f ) => FINISH.code.test( f ) );
-	const text = ( f ) => existsSync( path.join( ROOT, f ) ) ? readFileSync( path.join( ROOT, f ), 'utf8' ) : git( 'show', `${ base }:${ f }` );
-	const edits = code.length ? lines( git( 'diff', '-U0', '--no-renames', base, head, '--', ...code ) ).filter( ( l ) => /^[+-](?![+-]{2} )/.test( l ) ).join( '\n' ) : '';
-	return FINISH.checks.filter( ( c ) => ( ! apart || c.apart ) && ( code.some( ( f ) => c.files?.test( f ) || c.text?.test( text( f ) ) ) || c.lines?.test( edits ) ) );
-
-}
-
-/** The frame's time, one build against the other: { state, why, times: [ line ] }. */
-async function compareTime( before, after ) {
-
-	const dir = path.join( out, 'time' );
-	const result = await run( 'time', node( ...FINISH.profiler, '--compare', before.url, after.url, '--scenes', options.scenes ?? FINISH.scenes.join( ',' ), '--out', dir ) );
-	const file = path.join( dir, 'profile.json' ), busy = result.code === 3;
-	if ( ! existsSync( file ) ) return busy ? { state: 'unsure', why: `something else kept the GPU busy; ${ result.log }` } : verdict( { ...result, code: result.code || 1 } );
-	if ( result.code !== 0 && ! busy ) return verdict( result );
-	const { meta, reports } = JSON.parse( readFileSync( file, 'utf8' ) ), seen = new Set(), times = [];
-	for ( const [ scene, r ] of Object.entries( reports[ 0 ].report ) ) {
-
-		const figures = [ [ 'GPU', r.gpu ], [ 'main thread', r.js ] ].map( ( [ name, m ] ) => {
-
-			const change = 100 * m.delta / m.a, noise = 100 * m.ci / m.a;
-			// (a run holds six figures, so one of them passes its own noise by a hair now and then: a
-			// difference counts once the least it can be is worth naming)
-			const least = Math.abs( change ) - noise;
-			const say = r.contended || ! Number.isFinite( noise ) ? 'cannot tell' : least >= FINISH.tell / 3 ? change > 0 ? 'SLOWER' : 'faster' : noise > FINISH.tell ? 'cannot tell' : 'the same';
-			// (the main thread's time is noisy where other work runs: its doubt stays on its line)
-			if ( say !== 'cannot tell' || name === 'GPU' ) seen.add( say );
-			return `${ name } ${ m.a } -> ${ m.b } ms (${ change > 0 ? '+' : '' }${ change.toFixed( 1 ) } % ± ${ noise.toFixed( 1 ) }): ${ say }`;
-
-		} );
-		times.push( `${ scene }: ${ figures.join( '; ' ) }${ r.contended ? ' (something else used the GPU)' : '' }` );
+		mkdirSync( path.dirname( path.join( dir, data ) ), { recursive: true } );
+		symlinkSync( path.join( ROOT, data ), path.join( dir, data ) );
 
 	}
-	// (a scene whose page hung is not in the report; a run that found the GPU busy between two scenes
-	// stops there: both leave the scenes before measured)
-	const lost = ( meta.hung ?? [] ).map( ( h ) => `; ${ h.scene } was not measured: it stopped at ${ h.step ?? 'its start' }` ).join( '' );
-	const why = [ 'SLOWER', 'faster', 'cannot tell' ].filter( ( s ) => seen.has( s ) ).join( ', ' ) || ( times.length ? `no change over ${ FINISH.tell } %` : 'nothing measured' );
-	return { state: lost ? 'failed' : busy || seen.has( 'cannot tell' ) ? 'unsure' : 'passed', why: `${ why }${ lost }${ busy ? '; the other scenes were not measured: something else kept the GPU busy' : '' }`, times };
+	const file = path.join( out, `${ name }.json` );
+	writeFileSync( file, JSON.stringify( jobs ) );
+	return run( name, node( path.join( dir, FINISH.pictures ), `--out=${ to }`, `@${ file }` ) );
+
+}
+
+const missingData = FINISH.data.filter( ( data ) => ! existsSync( path.join( ROOT, data ) ) );
+const VIEWS = () => JSON.parse( readFileSync( path.resolve( ROOT, options.views ), 'utf8' ) );
+
+/** The views before and after: { state, why, views }, the largest difference first. */
+async function compareViews( before, after ) {
+
+	const jobs = VIEWS(), [ a, b, d ] = [ 'before', 'after', 'difference' ].map( ( n ) => path.join( out, n ) );
+	for ( const [ name, side, to ] of [ [ 'views-before', before, a ], [ 'views-after', after, b ] ] ) {
+
+		const result = await pictures( name, side, jobs, to );
+		if ( result.code !== 0 || ! jobs.every( ( j ) => existsSync( path.join( to, `${ j.name }.png` ) ) ) ) return verdict( { ...result, code: result.code || 1 }, 'the views were not taken' );
+
+	}
+	mkdirSync( d, { recursive: true } );
+	const { levels, share } = FINISH.off;
+	const views = JSON.parse( img( 'diff', a, b, '--thr', String( levels ), '--bbox-thr', String( levels ), '--heat', d, '--json' ) ).pairs.map( ( r ) => {
+
+		const name = r.name.replace( /\.png$/, '' ), size = readFileSync( path.join( b, `${ name }.png` ) ), off = r.over[ levels ] / ( size.readUInt32BE( 16 ) * size.readUInt32BE( 20 ) );
+		return { name, share: off, pass: off <= share, box: r.bbox, files: [ path.join( a, `${ name }.png` ), path.join( b, `${ name }.png` ), r.heat ] };
+
+	} ).sort( ( x, y ) => y.share - x.share );
+	return { state: 'passed', why: `${ views.filter( ( v ) => ! v.pass ).length } of ${ views.length } views differ`, views };
+
+}
+
+/** The time of a picture, one build against the other: { state, why, times: [ line ] }. */
+async function compareTime( before, after ) {
+
+	const jobs = VIEWS().slice( 0, FINISH.timed ).map( ( j ) => ( { ...j, clock: true } ) ), rounds = [];
+	for ( const [ k, side ] of [ before, after, after, before ].entries() ) {
+
+		const result = await pictures( `time-${ k }`, side, jobs, path.join( out, 'time' ) );
+		if ( result.code !== 0 ) return verdict( result );
+		// (a job's line: its name, then `pass milliseconds; pass milliseconds; ...`)
+		rounds.push( jobs.map( ( { name } ) => Number( result.text.match( new RegExp( `^${ name } .*\\btogether ([\\d.]+)`, 'm' ) )?.[ 1 ] ) ) );
+
+	}
+	const says = new Set(), times = jobs.map( ( { name }, i ) => {
+
+		const [ a, b, b2, a2 ] = rounds.map( ( r ) => r[ i ] ), was = ( a + a2 ) / 2, is = ( b + b2 ) / 2, change = 100 * ( is - was ) / was, noise = 100 * Math.max( Math.abs( a - a2 ), Math.abs( b - b2 ) ) / was;
+		const say = Number.isNaN( change ) || noise > FINISH.tell ? 'cannot tell' : Math.abs( change ) < FINISH.tell ? 'the same' : change > 0 ? 'SLOWER' : 'faster';
+		says.add( say );
+		return `${ name }: ${ was.toFixed( 2 ) } -> ${ is.toFixed( 2 ) } ms (${ change > 0 ? '+' : '' }${ change.toFixed( 1 ) } %, a build from itself ${ noise.toFixed( 1 ) } %): ${ say }`;
+
+	} );
+	return { state: says.has( 'cannot tell' ) ? 'unsure' : 'passed', why: [ 'SLOWER', 'faster', 'cannot tell' ].filter( ( s ) => says.has( s ) ).join( ', ' ) || `no change over ${ FINISH.tell } %`, times };
 
 }
 
 // ------------------------------------------------------------------ the sheet and the page
 
-const img = ( ...args ) => execFileSync( 'uv', [ 'run', 'tools/kit/img.py', ...args ], { cwd: ROOT, stdio: [ 'ignore', 'ignore', 'pipe' ] } );
-
 /** Writes sheet.png from the compared views (largest difference first); null when there are none. */
 function writeSheet( views ) {
 
-	const differ = views.filter( ( v ) => ! v.pass && ! v.lost ).slice( 0, SHOWN ), same = views.find( ( v ) => v.pass );
+	const differ = views.filter( ( v ) => ! v.pass ).slice( 0, SHOWN ), same = views.find( ( v ) => v.pass );
 	const files = [], labels = [];
 	const row = ( name, three, note ) => { files.push( ...three ); labels.push( `${ name }: before`, 'after', note ); };
 	for ( const v of [ ...differ, ...( same ? [ same ] : [] ) ] ) {
 
 		const three = v.files;
-		// (an identical view has no picture of its difference)
-		if ( ! existsSync( three[ 2 ] ) ) writeFileSync( three[ 2 ], encodePng( { width: 16, height: 9, data: Buffer.alloc( 16 * 9 * 3 ) } ) );
 		row( v.name, three, v.pass ? 'no visible difference' : `difference x8 - ${ ( 100 * v.share ).toFixed( 2 ) } % of the pixels` );
 		if ( v.pass || ! v.box ) continue;
 		const image = readFileSync( v.files[ 0 ] ), size = [ image.readUInt32BE( 16 ), image.readUInt32BE( 20 ) ];
 		const at = [ 0, 1 ].map( ( i ) => Math.max( 0, Math.min( size[ i ] - CLOSE[ i ], Math.round( ( v.box[ i ] + v.box[ i + 2 ] - CLOSE[ i ] ) / 2 ) ) ) );
 		row( `${ v.name }, close`, three.map( ( from, i ) => {
 
-			const dir = path.join( out, 'views', 'close', String( i ) );
+			const dir = path.join( out, 'close', String( i ) );
 			img( 'crop', from, '--box', `close=${ [ ...at, ...CLOSE ].join( ',' ) }`, '--out', dir );
 			return path.join( dir, `${ path.basename( from, '.png' ) }.close.png` );
 
@@ -397,7 +359,7 @@ function writePage( sheet, going = [] ) {
 	const failed = of( 'failed' ), unsure = of( 'unsure' ), pending = of( 'pending' );
 	const section = ( title, list ) => list.length ? [ '', `${ title }:`, ...list.map( ( l ) => `- ${ l }` ) ] : [];
 	const say = ( p ) => `${ p.name }${ p.why ? `: ${ p.why }` : '' }`;
-	const views = parts.flatMap( ( p ) => p.views ?? [] ).filter( ( v ) => ! v.pass && ! v.lost );
+	const views = parts.flatMap( ( p ) => p.views ?? [] ).filter( ( v ) => ! v.pass );
 	const unseen = changed.filter( ( f ) => FINISH.unseen.test( f ) );
 	const page = [
 		`# ${ branch } ${ head.slice( 0, 8 ) } against ${ FINISH.main } at ${ base.slice( 0, 8 ) }`, '',
@@ -407,9 +369,9 @@ function writePage( sheet, going = [] ) {
 		...section( 'Failed', failed.map( say ) ),
 		...section( 'Could not be judged', unsure.map( say ) ),
 		...section( 'Pending', pending.map( say ) ),
-		...section( 'Views that differ, largest first, for you to judge', views.map( ( v, i ) => `${ v.name }: ${ ( 100 * v.share ).toFixed( 2 ) } % of the pixels${ i < SHOWN ? '' : ' (not on the sheet; in views/)' }` ) ),
-		...section( 'Time of a frame, before -> after', parts.flatMap( ( p ) => p.times ?? [] ) ),
-		...section( 'Not shown by any view or scene, look at it yourself (--view adds one)', unseen ),
+		...section( 'Views that differ, largest first, for you to judge', views.map( ( v, i ) => `${ v.name }: ${ ( 100 * v.share ).toFixed( 2 ) } % of the pixels${ i < SHOWN ? '' : ' (not on the sheet)' }` ) ),
+		...section( 'The graphics card\'s time for a picture, before -> after', parts.flatMap( ( p ) => p.times ?? [] ) ),
+		...section( 'Not shown by any view, look at it yourself', unseen ),
 		...section( 'Passed', of( 'passed' ).map( say ) ),
 		...section( 'Skipped', of( 'skipped' ).map( say ) ),
 		...section( `Minutes, ${ minutes( Date.now() - started ) } in all`, parts.filter( ( p ) => p.ms > 1000 ).map( ( p ) => `${ p.name }: ${ minutes( p.ms ) }${ waited( p.name ) }` ) ),
@@ -448,43 +410,20 @@ const builds = await part( 'builds', async () => {
 	[ before, after ] = sides.map( ( s ) => s.value );
 	const [ a, b ] = [ before, after ].map( ( s ) => digests( s.dir ) );
 	same = a.all === b.all ? 'all' : a.page && a.page === b.page ? 'page' : null;
-	return { state: 'passed', why: { all: 'the two builds are the same', page: 'the builds differ only in parts that the page of the views never loads' }[ same ] ?? 'the builds differ' };
+	return { state: 'passed', why: { all: 'the two builds are the same', page: 'the builds differ only in what the page of the views never loads' }[ same ] ?? 'the builds differ' };
 
 } );
 
-const none = builds.state === 'failed' ? 'there are not two builds to compare' : same ? `the views render the same: ${ builds.why }` : null;
+const none = builds.state === 'failed' ? 'there are not two builds to compare' : same ? `the views render the same: ${ builds.why }` : missingData.length ? `nothing is cooked here: ${ missingData.join( ', ' ) } (tools/world/)` : null;
 const leftOut = ( name ) => skip.has( name ) ? '--skip' : none;
-const wanted = before && same !== 'all' ? chosenChecks( same === 'page' ) : [];
-
-async function checks() {
-
-	if ( skip.has( 'checks' ) || ! wanted.length ) return skipped( 'checks that render', skip.has( 'checks' ) ? '--skip' : none ?? 'nothing changed that one of them is for' );
-	const dev = wanted.some( ( c ) => c.dev ) ? serve( 'dev', FINISH.ports[ 2 ], 'dev' ) : null;
-	dev?.catch( () => {} );
-	// two at a time, as many as the GPU lock lets render; those that wait for the dev server last
-	const queue = wanted.toSorted( ( a, b ) => Boolean( a.dev ) - Boolean( b.dev ) );
-	await Promise.all( [ 0, 1 ].map( async () => {
-
-		for ( let c; c = queue.shift(); ) await part( c.name, async () => {
-
-			const { url } = c.dev ? await dev : after;
-			return verdict( await run( c.name, node( ...c.run( { url, out: path.join( out, c.name ), head } ) ) ), `after a change to ${ c.after }` );
-
-		} );
-
-	} ) );
-
-}
-
-// (a view given by hand is captured whatever the builds say of the others)
-const [ views ] = await Promise.all( [
-	leftOut( 'views' ) && ! ( same && options.view.length ) ? skipped( 'views', leftOut( 'views' ) ) : part( 'views', () => compareViews( before, after ) ),
-	check,
-] );
+const [ views ] = await Promise.all( [ leftOut( 'views' ) ? skipped( 'views', leftOut( 'views' ) ) : part( 'views', () => compareViews( before, after ) ), check ] );
 let sheet = null;
 if ( views.views?.length ) await part( 'sheet', () => { sheet = writeSheet( views.views ); return { state: 'passed' }; } );
-const going = [ ...( skip.has( 'checks' ) ? [] : wanted.map( ( c ) => c.name ) ), ...( leftOut( 'time' ) ? [] : [ 'time' ] ) ];
-if ( going.length ) writePage( sheet, going );
-await checks();
-if ( leftOut( 'time' ) ) await skipped( 'time', leftOut( 'time' ) ); else await part( 'time', () => compareTime( before, after ) );
+if ( leftOut( 'time' ) ) await skipped( 'time', leftOut( 'time' ) );
+else {
+
+	writePage( sheet, [ 'time' ] );
+	await part( 'time', () => compareTime( before, after ) );
+
+}
 writePage( sheet );
