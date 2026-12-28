@@ -16,6 +16,7 @@ export { type Cluster, type Crystal, clusterOf, crystalOf } from './making/Cryst
 export { type Carved, growCarved } from './making/Carved.ts';
 export { type Coat as PlasterCoat, growCoat } from './making/Coat.ts';
 export { type Culm, type CulmCoat, type CulmPiece, growCulm } from './making/Culm.ts';
+export { type Relief, blades, grains, hooks, mask, thunder, wisps } from './making/Bronze.ts';
 export { growDrawn, oblongSection } from './making/Drawn.ts';
 export { type Paint, type Point, type Stroke as DrawnStroke, doubled, laid, ringed } from './making/Drawing.ts';
 export { type Blade as ToolBlade, type Carving, type Form, type Limb, type Placed, lieOf } from './making/Form.ts';
