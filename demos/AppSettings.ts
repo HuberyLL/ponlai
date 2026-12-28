@@ -1,11 +1,17 @@
-import { mergeSettings, RENDER_SETTINGS, settingsFor, type SettingsQuery, type SettingsTable } from '../packages/render/setup.ts';
+import { settingsFor, type SettingsQuery, type SettingsTable } from '../packages/render/setup.ts';
 
-// The pages' own URL options, every layer's options merged, and the pages' reader.
+// The pages' options in the address, and the pages' reader of them.
 //
-// The rules of every layer's table are in render/Settings.ts; docs/reference/url-options.md
+// The rules of the table are in packages/render/Settings.ts; docs/reference/url-options.md
 // explains each option (tools/repo/verify-settings.mjs holds the two together).
 
-export const APP_SETTINGS = {
+export const PAGE_SETTINGS = {
+	// view and capture (motions.html, cameras.html, create.html)
+	paused: { type: 'switch', default: 'running', about: 'holds the page still, for a capture' },
+	t: { type: 'number', default: '0', range: [ 0, Infinity ], about: 'the time that is shown (s)' },
+	hour: { type: 'number', default: 'the page\'s own', about: 'the hour of the day' },
+	weather: { type: 'choice', default: 'clear', values: [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm' ], about: 'the weather; clear without the grown clouds' },
+	dpr: { type: 'number', default: 'the display\'s ratio', range: [ 0, Infinity ], about: 'the finished picture\'s pixels to each of the page\'s' },
 	// the parts' own pages (scenes.html)
 	scene: { type: 'choice', default: 'none', values: [ 'detail', 'wood', 'cove', 'glade', 'sky', 'ui' ], about: 'the part `scenes.html` shows' },
 	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town`' },
@@ -26,11 +32,9 @@ export const APP_SETTINGS = {
 	afar: { type: 'number', default: 'the page\'s own', range: [ 0, 1 ], about: 'how much of the person `create.html` shows: 0 their face, 1 all of them' },
 } as const satisfies SettingsTable;
 
-export const PAGE_SETTINGS = mergeSettings( RENDER_SETTINGS, APP_SETTINGS );
-
-export type PageSettingName = Extract<keyof typeof PAGE_SETTINGS, string>;
+export type PageSettingName = keyof typeof PAGE_SETTINGS;
 
 export const settings = settingsFor( PAGE_SETTINGS );
 
-/** A query read by every layer's names. */
+/** A query read by the pages' names. */
 export type PageSettingsQuery = SettingsQuery<PageSettingName>;

@@ -54,12 +54,12 @@ export class Stage {
 		this.context = canvas.getContext( 'webgpu' ) as unknown as Canvas;
 		this.context.configure( { device, format, alphaMode: 'opaque' } );
 		// ( asked for first, for it comes while the world does )
-		this.upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] ).then( async ( [ { WebGPURenderer }, { Alone } ] ) => {
+		this.upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/upscale/Upscaler.ts' ) ] ).then( async ( [ { WebGPURenderer }, { Upscaler: Fsr } ] ) => {
 
 			const renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
 			await renderer.init();
 			// ( the clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
-			return ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } );
+			return ( drawn, shown ) => new Fsr( renderer, drawn, shown, { sky: true, bounded: true } );
 
 		} );
 

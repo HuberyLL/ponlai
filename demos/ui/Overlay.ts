@@ -9,8 +9,7 @@ import { Settings, type Host } from '../../game/interface/data.ts';
 import { GameInterface, lookOf } from '../../game/interface/index.ts';
 import 'lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css';
 import '@fontsource/ma-shan-zheng/400.css';
-import { GRAPHICS } from '../Graphics.ts';
-import { DEFAULT_QUALITY } from '../../packages/render/setup.ts';
+import { DEFAULT_QUALITY, PICTURE_GRAPHICS, createGraphics } from '../../packages/render/setup.ts';
 import { pad } from './pad.ts';
 import { StandIn, type Eye } from './StandIn.ts';
 import type { Ground } from './land.ts';
@@ -20,7 +19,7 @@ type Target = Parameters<InterfaceSheet[ 'draw' ]>[ 0 ];
 
 export class Overlay {
 
-	readonly settings = new Settings( GRAPHICS, DEFAULT_QUALITY );
+	readonly settings = new Settings( createGraphics( [ PICTURE_GRAPHICS ] ), DEFAULT_QUALITY );
 	readonly ui: Interface;
 	readonly sheet: InterfaceSheet;
 	readonly play: StandIn;

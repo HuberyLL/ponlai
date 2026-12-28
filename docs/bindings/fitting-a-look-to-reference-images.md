@@ -1,75 +1,52 @@
 # Binding: fitting a look to reference images
 
 This page holds this project's facts for the skill
-[`fitting-a-look-to-reference-images`](../../skills/fitting-a-look-to-reference-images/SKILL.md).
-Each section is named after the step of the skill that reads it. For a project of your own, copy the
-section names and fill in your own facts.
+[`fitting-a-look-to-reference-images`](../../skills/fitting-a-look-to-reference-images/SKILL.md). Each section is named
+after the step of the skill that reads it. For a project of your own, copy the section names and
+fill in your own facts.
 
-Every command that renders in a browser runs under the GPU lock, and every wait goes through
-`tools/kit/job.mjs` (`AGENTS.md`). Reference images stay out of the repository (`AGENTS.md`,
-Rules): keep them and the run's notes in the task's artifacts folder.
+Pictures of the open world come from `tools/world/look.mjs` (its header lists what a job may ask for),
+which starts its own server, waits for its turn on the GPU and takes the lock itself. It needs a cooked
+world in `artifacts/world/` (`tools/world/`). Every other wait goes through `tools/kit/job.mjs`.
+Reference images stay out of the repository (`AGENTS.md`, Rules): keep them and the run's notes in the
+task's artifacts folder.
 
 ## Views
 
-- A reproducible frame comes from the test mode: a paused page without anti-aliasing, captured
-  once `settled` holds (`docs/reference/test-mode.md`). `t=<hour>` and `weather=<name>` set the
-  sun and the sky. The sun's elevation at each hour is given by `packages/render/sky/DayCycle.ts`.
-- The named views are in `tools/render/views.mjs` (names, queries, and the scripts that place the
-  camera). `tools/kit/parity/capture-set.mjs` captures them together on one warm page
-  (their headers). Put a view of your own in a views file of the same form.
+- A job names the place (`x`, `z`, `over`), the way it looks (`turn`, `lift`, `angle`), the hour, the
+  weather and the haze (`mist`). The sun's height at an hour is worked out in
+  `packages/render/heavens/`.
 
 ## Measure
 
-- To measure boxes on a reference image or a capture, use `uv run tools/kit/img.py stats` with
-  `--oklab`, `--split` or `--linear`. On the test scenes, each capture's readings (`readings.json`
-  of `tools/render/scenes.mjs`) hold the box of every region the scene names (cards, lit and shaded
-  ground, balls, plant patches): use the same boxes on a reference image of the same view.
-- To read the lighting apart from the albedos and the display chain, use `flags=lightOnly` and
-  `__PONLAI__.radiance` (`docs/reference/url-options.md`, The lighting layer and Radiance). From a
-  probe, use `tools/kit/probe.mjs` with `P.radiance( ... )`.
-- To see how a quantity varies with the sun's elevation (for the form check),
-  capture a view per hour over the day and read the same boxes on each.
+- `uv run tools/kit/img.py stats` with `--oklab`, `--split` or `--linear` measures boxes on a reference
+  image and on a picture alike.
+- What the exposure was is in a job's answer (`exposed`); any of the world's textures is printed by a job
+  with `"peek"`.
 
 ## Parameters
 
-- The parameters, what each does on screen and where it is read: the skill's
-  [look-parameters.md](../../skills/fitting-a-look-to-reference-images/look-parameters.md).
-- The render pipeline holds a neutral set (`packages/render/look/NeutralLook.ts`); fitted values are a set of
-  the app's own, handed to the pipeline where the page starts.
-- To try values without a rebuild, use the tunable parameters (`docs/reference/url-options.md`,
-  Tunable parameters). At run time, call `__PONLAI__.tune.set( { name: value } )` (`P.tune` in a
-  probe or in a capture's `--eval`). Before load, pass `tune=<base64 JSON>`, which
-  `tune.query( values )` writes. A load-time tunable parameter needs a reload; `tune.list()` says
-  which ones do. The parameter reference above lists the names without a running page. In the
-  neutral look, the parameters that vary by time of day have one daytime keyframe, `@day`, and
-  `@night`.
-- For a short run on the render pipeline alone, use the test scenes (`tools/render/scenes.mjs`,
-  `--q` for the tunable parameters). They load in seconds.
+- No number of the light is set by hour or weather (`ARCHITECTURE.md`, rule 16): the light follows from
+  the sky, so a gap is closed where its cause is. The hours and weathers are in
+  `packages/render/heavens/Weathers.ts`, the step to the screen's colours in
+  `packages/render/heavens/Grading.ts`, the haze in `packages/world/air/`, the light in
+  `packages/render/light/`, a surface's own colour with the maker that grows it or in `game/content/`.
 
 ## Judge
 
 - This project has no single written acceptance threshold. Unless the task sets one, use about
   the smallest differences a viewer sees in a whole frame: a third of a stop in luminance, and 0.03
   in the Oklab (a, b) plane for colour, lightness aside.
-- To measure the ratio of key light to ambient light, read the same boxes with `flags=lightOnly` and
-  with `flags=ambientOnly`.
-- To compare side by side, use `uv run tools/kit/img.py sheet` with the reference and the capture
+- To compare side by side, use `uv run tools/kit/img.py sheet` with the reference and the picture
   as columns.
 
 ## Record
 
-- Write fitted values in the app's own set, with the reason in the module's header comment,
-  in the project's own terms.
+- Write a value where it is used, with the reason in the module's header comment, in the project's own
+  terms.
 - Never write in the repository which images a value was fitted to.
 
 ## Material values
 
-- Each material's header comment states its values and their source, and a departure from real values
-  with its reason.
-- Neutral, known lighting: the test scenes' page (`scenes.html`) renders with the render pipeline's
-  neutral look, every gain 1 and every offset 0 (`packages/render/look/NeutralLook.ts`). The scene
-  `ball` holds an 18 % grey card, a white card, a row of albedos from 0.03 to 0.8 and a row of
-  roughness values; `empty` is level grey ground under the sky (`docs/reference/url-options.md`, The
-  test scenes). Capture and read them with `tools/render/scenes.mjs`.
-- Where a material's code goes and how it is lit by the shared lighting model:
-  [writing-tsl-and-passes](writing-tsl-and-passes.md#materials).
+- The numbers of what grows, stands and lies in a world are in `game/content/`, each file's header with
+  their source; a departure from real values is written there with its reason.

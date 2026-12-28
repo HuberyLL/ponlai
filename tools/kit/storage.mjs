@@ -38,7 +38,7 @@
 //   artifacts/captures, where one-off screenshots land, keeps its images 7 days and stays outside
 //   the cap.
 // - references: a commit's folder in a reference store (a folder named by a full sha under those
-//   folders, such as artifacts/parity; tools/kit/reference.mjs). Kept while its commit is live: the
+//   folders, such as artifacts/parity). Kept while its commit is live: the
 //   HEAD of a worktree, the tip of a local branch committed to in the last 7 days, or the commit
 //   such a branch shares with main (it compares against it). Otherwise removed once nothing in it
 //   changed for --days. `.replaced/` and `.verify/` inside a live store go after a day.
@@ -47,9 +47,9 @@
 //   passed 512 MB loses them (IndexedDB, the HTTP and code caches): its next load is cold, its
 //   captures the same. The shader caches stay. A slot is trimmed under its own lock (`<n>.lock`),
 //   so a capture takes another slot meanwhile. The project's browser profiles in the temp folder
-//   (`storage.temp.profiles`: profile-frame's) are trimmed the same way when no Chrome runs in them.
+//   (`storage.temp.profiles`) are trimmed the same way when no Chrome runs in them.
 // - temp: what killed processes left in the temp folder over a day ago: Playwright's profiles and
-//   artifacts, the project's run folders (`storage.temp.runs`: profile-frame's), Instruments
+//   artifacts, the project's run folders (`storage.temp.runs`), Instruments
 //   recordings (instruments*.ktrace, written by xctrace), pip's unpack and build folders.
 // - sessions: Claude Code's temp folders for this checkout and its worktrees (agent outputs,
 //   scratchpads), a session's once it has been idle for 3 days.

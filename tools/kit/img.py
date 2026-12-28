@@ -4,10 +4,9 @@
 # ///
 """Measures and arranges captures: differences, crops, sheets, thumbnails, means, statistics, flicker.
 
-It does the image work around captures (tools/kit/capture.mjs, capture-set, capture-clip): how two
-captures or sets differ, a region's colour and light, a crop or a labelled sheet for the eye, a
-clip's flicker. Use it instead of a Pillow or NumPy script of one's own. Its numbers are
-diff-set.py's (the shared helpers in tools/kit/pixels.py). How to check a visual change with it:
+It does the image work around pictures (tools/world/look.mjs and the pages' own tools): how two
+pictures or sets differ, a region's colour and light, a crop or a labelled sheet for the eye, a
+clip's flicker. Use it instead of a Pillow or NumPy script of one's own. How to check a visual change with it:
 skills/verifying-rendering-changes/SKILL.md.
 
 Usage:
@@ -47,8 +46,8 @@ diff: per pair and region, `identical` (equal decoded pixels), the max and mean 
 difference, the count of pixels over each --thr level (a pixel counts when its largest channel
 difference exceeds the level), the mean signed difference B - A per channel (`bias`), the luma
 mean's change (`dL`, Rec. 709 on code values) and the bounding box [x, y, w, h] of the pixels over
---bbox-thr. Max, mean and the counts over 1, 2, 8 and 32 equal diff-set.py's report. --heat writes
-the per-pixel max channel difference times --gain (clipped; as diff-set's <view>.diff.png).
+--bbox-thr. --heat writes
+the per-pixel max channel difference times --gain (clipped).
 
 crop: every region of every image, zoomed by --zoom. sheet: a labelled grid. Files (or one
 directory's PNGs) take a column each (--cols wraps them into rows when no region is given); several
@@ -71,20 +70,19 @@ region's pixels (sRGB decoded), the screen colour a look is judged by. --linear 
 linear luminance Y (sRGB decoded, Rec. 709), the --pct percentiles of Y and the Oklab L, a and b of
 the mean linear colour: light compared in stops (log2 of a ratio of Y), colour as an Oklab distance.
 --split gives the means under and over the region's median L and of its darkest 5 % and brightest
-10 % (oklab_split). --cover adds the share of pixels (%) whose red exceeds twice their green: the
-blades in a capture with `flags=grassMask`. --mask M reads a mask
-capture of the same view (a file, or a directory of the same names) and splits the region's pixels
+10 % (oklab_split). --cover adds the share of pixels (%) whose red exceeds twice their green: a
+part drawn red to be counted. --mask M reads a mask
+picture of the same view (a file, or a directory of the same names) and splits the region's pixels
 into those it marks and the rest: the marked share, both parts' median Oklab L, C and hue with their
 10th and 90th percentiles, and each marked pixel against the rest round it (mask_stats); --against B
-compares them with the same pixels of the view without what the mask marks. `flags=streakMask`
-(packages/render/sky/Sky.ts) marks the thin cloud layer's streaks; `flags=streaks:0` takes it away.
+compares them with the same pixels of the view without what the mask marks.
 
-flicker: frame-to-frame flicker of consecutive frames per region: a capture-clip clip directory
-(its whole frames, <clip>/full/<i>.png) or a directory of PNGs named by frame number. A gap is
-refused, and at least 5 frames are needed. It gives F, the temporal high-pass Fhp (clip-metrics.py's),
+flicker: frame-to-frame flicker of consecutive frames per region: a directory of PNGs named by
+frame number, or one that holds them in full/. A gap is
+refused, and at least 5 frames are needed. It gives F, the temporal high-pass Fhp,
 one-frame flashes over the --spike levels, the per-pixel std and the mean, and lists odd frames
 (flicker_clip). A clip of 120 frames at 60 fps is the usual run; the sea's own motion is a useful
-control region (Fhp about 0.35, no spikes, on island-fair-noon). Only the regions are kept in memory,
+control region. Only the regions are kept in memory,
 so give regions rather than the whole frame for long 4K runs.
 
 Output: tables on stdout (JSON with --json); notes on stderr. Files: diff --heat and flicker --map
@@ -112,7 +110,7 @@ import os  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 from project import project  # noqa: E402
 
-# The application scheduling policy on macOS (tools/kit/qos.mjs), as in diff-set.py: the process
+# The application scheduling policy on macOS (tools/kit/qos.mjs): the process
 # re-executes itself in place under taskpolicy -a, and its pool threads ask for the user-initiated
 # QoS.
 QOS_ENV = project()["machine"]["envPrefix"] + "QOS"
@@ -593,7 +591,7 @@ def flicker_clip(d, a):
     """The flicker measures of one clip, per region. Luma is Rec. 709 of the 8-bit values (float32),
     in levels:
       F       mean |L_t - L_t-1|
-      Fhp     mean |L_t - ( L_t-2 + L_t+2 ) / 2|, the temporal high-pass (clip-metrics.py's)
+      Fhp     mean |L_t - ( L_t-2 + L_t+2 ) / 2|, the temporal high-pass
       spike   s = L_t - ( L_t-1 + L_t+1 ) / 2, a one-frame flash: the share of pixel-frames with |s|
               over each --spike level and with s over the first (`bright`), in per mille, its 99.9th
               percentile (`p999`), and the share of pixels that flash over the first level at least
@@ -601,7 +599,7 @@ def flicker_clip(d, a):
       std     the mean per-pixel standard deviation over the frames; `mean` the luma mean
     The map is the share of frames whose |s| exceeds the first level, times 255 x --gain.
     Odd frames: a paused page's stepped frames now and then come out as a discrete alternative image
-    (scattered vegetation pixels off by up to 190 levels: capture-clip.mjs, beside RECHECK_SHOTS),
+    (scattered vegetation pixels off by up to 190 levels),
     which in a 120-frame meadow clip raised Fhp by about 5 % and the flashes by about 6 % from one
     frame. A frame whose flash share over all the regions exceeds --odd times the clip's median and
     the median by ODD_FLOOR is listed (`odd`); --drop-odd leaves out every term that reads one, so
@@ -748,7 +746,7 @@ def main():
     p.add_argument("--oklab", action="store_true", help="the median Oklab L, C and hue")
     p.add_argument("--linear", action="store_true", help="the mean linear luminance Y, its --pct percentiles and the Oklab L, a, b of the mean linear colour")
     p.add_argument("--split", action="store_true", help="the means under and over the median L, of the darkest 5 %% and the brightest 10 %%")
-    p.add_argument("--cover", action="store_true", help="the share of red pixels (a grassMask capture's blades)")
+    p.add_argument("--cover", action="store_true", help="the share of red pixels (a part drawn red)")
     p.add_argument("--mask", help="a mask capture of the same view (a file, or a directory of the same names): Oklab medians of its marked pixels and the rest")
     p.add_argument("--against", help="with --mask, the same view without what the mask marks (a file or a directory): the marked pixels' own dL and dC")
     p.add_argument("--json", action="store_true")

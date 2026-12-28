@@ -17,7 +17,7 @@
 //   node tools/kit/gpu-lock.mjs log [--since 2h] [--by class|label] [--top 5] [--json]
 //
 // Options:
-//   run --shared        takes a shared slot instead of the lock alone (paused captures, probes)
+//   run --shared        takes a shared slot instead of the lock alone (pictures, films)
 //   run --label name    the request's label (default the command's first 80 characters)
 //   run --timeout s     gives up after s seconds of waiting (default 0: waits for ever)
 //   eta --shared        a shared request made now; --exclusive (the default) one alone

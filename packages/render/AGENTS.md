@@ -1,26 +1,14 @@
 # The render pipeline's rules
 
-`packages/render/` is the render pipeline, which knows no page and no content of one: lighting, sky, sea, weather,
-the parts every plant kind shares, the frame's passes and frame graph, the look's readers, and the
-uses of three.js internals. These rules apply to this folder alone. The root `AGENTS.md` holds the
-rules every change follows, `docs/reference/three-behaviour.md` the GPU behaviour this folder shares
-with the others.
+`packages/render/` is the render pipeline, which knows no page and no content of one: the detail system,
+the light, the sky, the water, the effects, the people, the upscaler and the makers. `packages/world/`
+puts them together into a frame. These rules apply to the two. The root `AGENTS.md` holds the rules every
+change follows, `docs/reference/gpu-behaviour.md` the detail behind these.
 
-## Shaders and passes
-
-Each rule names its section of `docs/reference/three-behaviour.md`, which holds the detail.
-
-- Declare a texture's history on the frame graph. Data a frame reads from the previous frame
-  advances once per rendered frame (Previous-frame data; partly checked by
-  `ponlai/history-on-graph`, `verify-framegraph`).
-- A fragment output that writes multiple render targets is the `outputStruct` itself (Multiple
-  render targets).
-- A shader whose depth must be bit-identical to another's takes `@invariant` on its clip position
-  (Bit-identical depth).
-- A full-screen pass takes the scene camera's matrices as uniforms (A full-screen pass's camera).
-- Read multisampled depth with `textureLoad` (Multisampled depth).
-
-## Checks run by hand
-
-- After a change to the render pipeline, run `tools/render/scenes.mjs` first: it renders the render
-  pipeline's test scenes and checks them in seconds.
+- What a pass binds has the name the shader gives it (Bindings by name), and shaders joined as text share
+  one set of names (Pieces joined as text).
+- Whatever is drawn as the eye sees it says how far each pixel has moved (What a pixel says of itself).
+- What is kept from picture to picture is cleared by `OpenWorld.jump` (What a frame keeps from the last
+  one).
+- What changes from picture to picture is a uniform, never a step's constant (Pipelines are built once).
+- No number of the light is set by hour or weather: it follows from the sky.

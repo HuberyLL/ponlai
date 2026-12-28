@@ -1,8 +1,7 @@
-// Checks the URL options against their docs, the entry that installs them and the tools' addresses.
+// Checks the URL options against their docs, the entries that install them and the tools' addresses.
 //
-// The render pipeline and the pages each declare their options in a table (packages/render/Settings.ts,
-// demos/AppSettings.ts), which the pages merge; docs/reference/url-options.md documents them. Run it after adding or changing an
-// option.
+// The pages declare their options in one table (demos/AppSettings.ts); docs/reference/url-options.md
+// documents them. Run it after adding or changing an option.
 //
 // Usage:
 //   node tools/repo/verify-settings.mjs [--write]
@@ -11,32 +10,26 @@
 //   --write   rewrites the docs' table of every option first, then checks
 //
 // Guarantees, each a failure (exit 1) when broken:
-// - docs/reference/url-options.md ends with a table of every declared option and prefix (between
-//   the markers TABLE_START and TABLE_END), and the table is the one `--write` writes from the
-//   layers' tables, in the layers' order, its Owner column the layer of each option's table.
-// - No option is declared by two layers (mergeSettings throws as the app merges them).
-// - Every declared option and prefix is also named in the page's prose (a backticked `name`,
+// - docs/reference/url-options.md ends with a table of every declared option (between the markers
+//   TABLE_START and TABLE_END), and the table is the one `--write` writes from the declarations, in
+//   their order.
+// - Every declared option is also named in the page's prose (a backticked `name`,
 //   `name=...` or `?name...` outside the table and the code blocks), anywhere in it: the table
 //   lists, the prose explains. Which of the prose's groups names an option is not checked.
-// - Every option the prose writes with a value (a backticked `name=...` or `?name`) is declared, or
-//   starts with a declared prefix: the prose names no option the app does not read.
+// - Every option the prose writes with a value (a backticked `name=...` or `?name`) is declared:
+//   the prose names no option the pages do not read.
 // - A page installs the settings before any module that reads them loads: its entry (demos/*Boot.ts)
 //   imports only INSTALLS statically and the page itself dynamically. (A page imported statically may sit
 //   in a shared chunk the bundle evaluates first, and every module in it that reads a setting as it loads
 //   would take the default.)
-// - No address the tools put on a page draws a `[settings]` warning (settingProblems): the query of
-//   every view in the views' table (tools/project.mjs `tables.views`,
-//   tools/render/views.mjs), and every query written as a literal in tools/**/*.mjs (a
+// - No address the tools put on a page draws a `[settings]` warning (settingProblems): every query written as a literal in tools/**/*.mjs (a
 //   string with `&`, `=` or a leading `?` whose parts are all `name` or `name=value` and one of
 //   them a declared option; a part built from `${ ... }` is left out, a literal with a placeholder
 //   (`<` or `|`) is usage text, a lone `name=` is a prefix to match, and a literal passed to
 //   parseSettings tests the parser). A usage a tool needs is declared, not changed in the tool.
-//   Queries assembled from separate pieces (profile-frame.mjs's list) are outside this scan.
-// - No option is declared in a layer above the lowest layer whose code reads it (render lowest, then app): the owner the table prints is a
-//   layer that reads it. (A layer's reader takes only its own names and those below it, so a read
-//   above the declaring layer cannot type-check: this check sees the other way round.) A read is a call `<any>.get( 'name' )`, `.has`, `.getAll` or `.prefixed`
-//   (a prefix), or `numberSetting( 'name', ... )`, in a file under `packages/`, `game/` or `demos/`; a read
-//   through a helper of its own is not seen.
+//   Queries assembled from separate pieces are outside this scan.
+// - Every declared option is read: a call `<any>.get( 'name' )` or `.has( 'name' )` in a file under
+//   `packages/`, `game/` or `demos/`.
 //
 // Output: a summary line on stdout (with --write, first a line saying the table was rewritten),
 // then PASS or FAIL with the failures.
@@ -49,7 +42,6 @@ import '../kit/help.mjs';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../kit/root.mjs';
-import PROJECT from '../project.mjs';
 
 const DOC = path.join( ROOT, 'docs', 'reference', 'url-options.md' );
 const TABLE_START = '<!-- every-option:start (written by tools/repo/verify-settings.mjs --write) -->';
@@ -68,17 +60,8 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 }
 
-const { RENDER_SETTINGS, SETTING_PREFIXES, parseSettings, settingProblems } = await import( path.join( ROOT, 'packages', 'render', 'Settings.ts' ) );
-// the app's merge throws as it loads where two layers declare one name
-const { APP_SETTINGS, PAGE_SETTINGS } = await import( path.join( ROOT, 'demos', 'AppSettings.ts' ) );
-// render lowest
-const TABLES = [
-	[ 'render', RENDER_SETTINGS, 'packages/render/Settings.ts' ],
-	[ 'app', APP_SETTINGS, 'demos/AppSettings.ts' ],
-];
-const SETTINGS = {};
-for ( const [ layer, options, file ] of TABLES ) for ( const [ name, spec ] of Object.entries( options ) ) SETTINGS[ name ] = { ...spec, layer, file };
-const PREFIX_LAYER = 'render';
+const { parseSettings, settingProblems } = await import( path.join( ROOT, 'packages', 'render', 'Settings.ts' ) );
+const { PAGE_SETTINGS } = await import( path.join( ROOT, 'demos', 'AppSettings.ts' ) );
 
 const code = ( v ) => `\`${ v }\``;
 const number = ( n ) => n === Infinity ? 'any' : n === - Infinity ? 'any' : String( n );
@@ -107,12 +90,10 @@ function values( spec ) {
 function table() {
 
 	const rows = [
-		'| Option | Takes | Without it | Owner | What it sets |',
-		'| --- | --- | --- | --- | --- |',
+		'| Option | Takes | Without it | What it sets |',
+		'| --- | --- | --- | --- |',
 	];
-	const row = ( name, spec ) => rows.push( `| ${ code( name ) } | ${ values( spec ) } | ${ spec.default } | ${ spec.layer } | ${ spec.about }${ spec.debug ? ' (debug pages only)' : '' } |` );
-	for ( const [ name, spec ] of Object.entries( SETTINGS ) ) row( name, spec );
-	for ( const [ prefix, spec ] of Object.entries( SETTING_PREFIXES ) ) row( `${ prefix }<setting>`, { ...spec, layer: PREFIX_LAYER } );
+	for ( const [ name, spec ] of Object.entries( PAGE_SETTINGS ) ) rows.push( `| ${ code( name ) } | ${ values( spec ) } | ${ spec.default } | ${ spec.about } |` );
 	return rows.join( '\n' );
 
 }
@@ -132,7 +113,7 @@ else {
 			writeFileSync( DOC, doc );
 			console.log( `verify-settings: rewrote the table in ${ path.relative( ROOT, DOC ) }` );
 
-		} else failures.push( `${ path.relative( ROOT, DOC ) }: the table of every option differs from the layers' tables: run node tools/repo/verify-settings.mjs --write` );
+		} else failures.push( `${ path.relative( ROOT, DOC ) }: the table of every option differs from the declarations: run node tools/repo/verify-settings.mjs --write` );
 
 	}
 
@@ -149,43 +130,22 @@ for ( const [ , token ] of prose.matchAll( /`([^`\n]+)`/g ) ) {
 	if ( token.startsWith( '?' ) || m[ 2 ] === '=' ) valued.set( m[ 1 ], token );
 
 }
-const prefixes = Object.keys( SETTING_PREFIXES );
-const declared = ( name ) => Object.hasOwn( SETTINGS, name ) || prefixes.some( ( p ) => name.startsWith( p ) );
-for ( const [ name, spec ] of Object.entries( SETTINGS ) ) if ( ! named.has( name ) ) failures.push( `option ${ name }: declared in ${ spec.file }, but the prose of url-options.md never names it` );
-for ( const prefix of prefixes ) if ( ! [ ...named ].some( ( n ) => n.startsWith( prefix ) ) ) failures.push( `prefix ${ prefix }: declared in packages/render/Settings.ts, but the prose of url-options.md never uses it` );
-for ( const [ name, token ] of valued ) if ( ! declared( name ) ) failures.push( `url-options.md writes \`${ token }\`, but no layer's table declares an option ${ name }` );
+const declared = ( name ) => Object.hasOwn( PAGE_SETTINGS, name );
+for ( const name of Object.keys( PAGE_SETTINGS ) ) if ( ! named.has( name ) ) failures.push( `option ${ name }: declared in demos/AppSettings.ts, but the prose of url-options.md never names it` );
+for ( const [ name, token ] of valued ) if ( ! declared( name ) ) failures.push( `url-options.md writes \`${ token }\`, but demos/AppSettings.ts declares no option ${ name }` );
 
-const RANK = { render: 0, app: 1 };
-const LAYERS = {};
+const read = new Set();
 for ( const root of [ 'packages', 'game', 'demos' ] ) for ( const f of readdirSync( path.join( ROOT, root ), { recursive: true } ) ) {
 
-	const file = `${ root }/${ f.split( path.sep ).join( '/' ) }`;
-	if ( /\.(ts|mts|js|mjs)$/.test( file ) ) LAYERS[ file ] = root === 'demos' ? 'app' : 'render';
+	if ( ! /\.(ts|mts|js|mjs)$/.test( f ) ) continue;
+	const text = readFileSync( path.join( ROOT, root, f ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );
+	for ( const [ , name ] of text.matchAll( /\.(?:get|has)\(\s*'([^']+)'/g ) ) if ( declared( name ) ) read.add( name );
 
 }
-const lowest = new Map();
-for ( const [ file, layer ] of Object.entries( LAYERS ) ) {
-
-	const text = readFileSync( path.join( ROOT, file ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );
-	for ( const m of text.matchAll( /\.(?:get|has|getAll|prefixed)\(\s*'([^']+)'|\bnumberSetting\(\s*'([^']+)'/g ) ) {
-
-		const name = m[ 1 ] ?? m[ 2 ];
-		if ( ! Object.hasOwn( SETTINGS, name ) && ! Object.hasOwn( SETTING_PREFIXES, name ) ) continue;
-		const known = lowest.get( name );
-		if ( ! known || RANK[ layer ] < RANK[ known.layer ] ) lowest.set( name, { layer, file } );
-
-	}
-
-}
-for ( const [ name, spec ] of [ ...Object.entries( SETTINGS ), ...Object.entries( SETTING_PREFIXES ).map( ( [ p, v ] ) => [ p, { ...v, layer: PREFIX_LAYER, file: 'packages/render/Settings.ts' } ] ) ] ) {
-
-	const low = lowest.get( name );
-	if ( low && RANK[ spec.layer ] > RANK[ low.layer ] ) failures.push( `option ${ name }: declared in the ${ spec.layer } layer (${ spec.file }), but ${ low.file } in the ${ low.layer } layer reads it` );
-
-}
+for ( const name of Object.keys( PAGE_SETTINGS ) ) if ( ! read.has( name ) ) failures.push( `option ${ name }: declared in demos/AppSettings.ts, but no file reads it` );
 
 // the entries' order
-const INSTALLS = [ '../packages/render/setup.ts', './AppSettings.ts', './Graphics.ts' ];
+const INSTALLS = [ '../packages/render/setup.ts', './AppSettings.ts' ];
 for ( const entry of readdirSync( path.join( ROOT, 'demos' ) ).filter( ( f ) => f.endsWith( 'Boot.ts' ) ) ) {
 
 	const boot = readFileSync( path.join( ROOT, 'demos', entry ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );
@@ -196,13 +156,6 @@ for ( const entry of readdirSync( path.join( ROOT, 'demos' ) ).filter( ( f ) => 
 
 // the tools' addresses
 let queries = 0;
-const { VIEWS } = await import( path.join( ROOT, PROJECT.tables.views ) );
-for ( const [ name, view ] of Object.entries( VIEWS ) ) {
-
-	queries ++;
-	for ( const p of settingProblems( parseSettings( view.q ?? '' ), PAGE_SETTINGS ) ) failures.push( `${ PROJECT.tables.views } ${ name }: ${ p }` );
-
-}
 const PART = /^([A-Za-z][\w.]*)(?:=([^&\s'"`]*))?$/;
 const BUILT = '\u0001';
 for ( const file of readdirSync( path.join( ROOT, 'tools' ), { recursive: true } ).filter( ( f ) => f.endsWith( '.mjs' ) ) ) {
@@ -227,7 +180,7 @@ for ( const file of readdirSync( path.join( ROOT, 'tools' ), { recursive: true }
 
 }
 
-console.log( `verify-settings: ${ Object.keys( SETTINGS ).length } options and ${ prefixes.length } prefix declared, ${ lowest.size } read in the code, ${ named.size } names in the docs' prose, ${ valued.size } written with a value, ${ queries } tool queries checked` );
+console.log( `verify-settings: ${ Object.keys( PAGE_SETTINGS ).length } options declared, ${ read.size } read in the code, ${ named.size } names in the docs' prose, ${ valued.size } written with a value, ${ queries } tool queries checked` );
 if ( failures.length ) {
 
 	console.log( `FAIL (${ failures.length })` );

@@ -1,6 +1,6 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
-// It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
+// A tool asks `window.__WORLD__` for pictures.
 import { TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { type Baked, type Built, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
@@ -201,7 +201,6 @@ async function start(): Promise<void> {
 		const { width, height, scale = 1, stops = 24, warm = 24, gather = 16, stands = true } = job, ruler = new Ruler( kit, width, height ), shares: number[][] = [], at = wayOf( job );
 		let clock = job.time ?? 20, missing = 0, where = 0;
 		// ( the last picture, this one, and the two of the worst stop: they stay on the card until all is done, for writing one down takes longer than drawing ten )
-		// eslint-disable-next-line ponlai/history-on-graph -- not a pass of a picture: a tool keeps finished ones
 		const [ last, now, ...worst ] = [ 0, 1, 2, 3 ].map( ( k ) => kit.texture( `measured ${ k }`, 'rgba8unorm', [ width, height ], TEXTURE.COPY_SRC | TEXTURE.COPY_DST ) ), copy = ( from: GpuTexture, to: GpuTexture ): void => kit.submit( 'copy', ( encoder ) => encoder.copyTextureToTexture( { texture: from }, { texture: to }, [ width, height, 1 ] ) );
 		const picture = ( t: number ): Sight => {
 
