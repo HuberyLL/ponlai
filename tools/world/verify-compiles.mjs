@@ -20,7 +20,7 @@
 //
 // GPU lock and browser: a headless browser, three pages at a time. It holds no lock, for nothing is drawn.
 //
-// Cost: about two minutes.
+// Cost: about two minutes; more while the machine is busy.
 //
 // Exit codes: 0 nothing found; 1 a fault found, a page that did not come up, or the planted fault missed; 2 bad usage.
 import '../kit/help.mjs';
@@ -29,6 +29,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { ROOT } from '../kit/root.mjs';
+import PROJECT from '../project.mjs';
 
 const has = ( file ) => existsSync( path.join( ROOT, file ) ), all = ( ...kinds ) => `&happens=${ encodeURIComponent( JSON.stringify( kinds.map( ( kind ) => ( { kind } ) ) ) ) }`;
 const SOME = has( 'public/people/p05.bin' ) ? '&people=p05' : '';
@@ -46,6 +47,8 @@ const SKIES = [ [ 10, 'fair' ], [ 10, 'rain' ], [ 22, 'fair' ] ];
 /** where the planted fault goes: a shader that only the running page puts together */
 const PLANTED = { file: 'packages/world/guests/cast.wgsl', line: 'let deep = min( at.z, 1.0 );', says: /redeclaration/ };
 const TOGETHER = 3;
+/** a page has asked for all it draws with after so many pictures, once it has asked for nothing new for so long, ms; and it has so long to come up, on a busy machine too */
+const PICTURES = 24, QUIET = 8000, PATIENCE = 180000;
 
 const args = process.argv.slice( 2 ), only = args[ 0 ] === '--only' ? args[ 1 ]?.split( ',' ) : null;
 const wrong_ = args.length && ! only ? args[ 0 ] : only?.find( ( n ) => ! PAGES[ n ] );
@@ -108,7 +111,7 @@ async function looked( name ) {
 		await page.goto( server.resolvedUrls.local[ 0 ] + PAGES[ name ], { waitUntil: 'domcontentloaded' } );
 		if ( SPOTS[ name ] ) {
 
-			await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 60000 } );
+			await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: PATIENCE } );
 			await shine();
 			for ( const [ hour, weather ] of name === 'planted' ? SKIES.slice( 0, 1 ) : SKIES ) {
 
@@ -117,7 +120,21 @@ async function looked( name ) {
 
 			}
 
-		} else for ( let k = 0; k < 40; k ++ ) { await page.waitForTimeout( 500 ); await shine(); }
+		} else {
+
+			let had = 0, since = performance.now();
+			for ( ;; ) {
+
+				await page.waitForTimeout( 250 );
+				await shine();
+				const [ pictures, made ] = await page.evaluate( ( d ) => [ window[ d ]?.frame ?? 0, window.__made ], PROJECT.page.diagnostics ), now = performance.now();
+				if ( made !== had ) { had = made; since = now; }
+				if ( pictures >= PICTURES && now - since > QUIET ) break;
+				if ( now - from > PATIENCE ) throw new Error( `it drew ${ pictures } pictures in ${ PATIENCE / 1000 } s` );
+
+			}
+
+		}
 
 	} catch ( error ) { said.add( error.message ); }
 	const made = await page.evaluate( () => window.__made ).catch( () => 0 );
