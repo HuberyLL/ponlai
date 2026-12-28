@@ -34,6 +34,7 @@ struct Brew {
 	tongues: f32,     // how far some places of that run ahead of the others, over how far it has come
 	heads: f32,       // how many round heads it has
 	enters: f32,      // how far its front runs while a film of the common size enters a head, metres
+	dyed: vec3f,      // what its edges make of the light that falls on them
 }
 /** One of its sheets, bubbles, drops or strokes, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }

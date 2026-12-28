@@ -1,4 +1,5 @@
-// Blaze: fire as thin skins of burning gas that fold, are torn off and burn away. (Threads.ts is the fire that is drawn as threads.)
+// Blaze: fire as thin skins of burning gas that fold, are torn off and burn away. For what truly burns: a ball of fire, a burning
+// ring or ground. `flame` (energies.ts) is the other fire, soft threads of light, for what is alive and made of fire.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../../detail/Gpu.ts';
 import { PARTS } from '../Course.ts';
 import { BEHIND_THINGS, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
