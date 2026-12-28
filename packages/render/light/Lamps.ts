@@ -7,10 +7,11 @@
 // asked for through the same ones, and what the wind moves is found where it rests (lamps.wgsl).
 import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from '../detail/Gpu.ts';
 import { along, type Vec } from './Directions.ts';
-import { EVERYTHING, STILL, type Casters, type Plane } from './Maps.ts';
+import { EVERYTHING, STILL, type Casters, type Fine, type LampSide, type Plane } from './Maps.ts';
 import common from './common.wgsl?raw';
 import code from './lamps.wgsl?raw';
 import depth from './lampdepth.wgsl?raw';
+import finely from './lampfinely.wgsl?raw';
 import wiped from './wiped.wgsl?raw';
 
 export interface Lamp {
@@ -35,6 +36,8 @@ const PLACES = 128, EYES = 64, PAGE = 2048, NEAR = 0.002, REACH = 30, STRIDE = 2
 const PLACE = 12, EYE = 8;
 /** An eye's maps: six for what is thin, six for what is thick. */
 const SIDES = 12;
+/** Where the corners go of what `fine` draws. */
+const FINELY = common + finely;
 /** So far may a flame's light wander while what stands round it stays chosen, metres; half as far while its maps serve. */
 const SLACK = 0.3;
 
@@ -192,6 +195,7 @@ export class Lamps {
 				const e = ( i * SIDES + side ) * STRIDE / 4, { size } = side < 6 ? thin : thick;
 				sides.set( [ ...at, NEAR, 0, side % 2 ? - 1 : 1, 1 - 2 / size, 2 / size ], e );
 				new Uint32Array( sides.buffer )[ e + 4 ] = side % 6 >> 1;
+				sides[ e + 8 ] = side < 6 ? 0 : 1;
 
 			}
 
@@ -221,7 +225,9 @@ export class Lamps {
 			return { eye, side, size, one: i * SIDES + side, layer: layer + Math.floor( k / n ** 2 ), x: k % n * size, y: Math.floor( k / n ) % n * size };
 
 		} ) );
-		for ( let layer = 0; layer < this.layers; layer ++ ) {
+		const { fine } = this.casters;
+		if ( fine?.lamps ) this.finely( fine, tiles.filter( ( { eye } ) => eye.due ) );
+		else for ( let layer = 0; layer < this.layers; layer ++ ) {
 
 			const all = tiles.filter( ( t ) => t.layer === layer ), due = all.filter( ( { eye } ) => eye.due ), some = due.length < all.length;
 			if ( due.length > 0 ) this.kit.submit( 'round a lamp', ( encoder ) => {
@@ -246,6 +252,42 @@ export class Lamps {
 
 		}
 		for ( const eye of this.eyes ) eye.due = false;
+
+	}
+
+	/** Draws some of the maps with what `fine` has, which is all there is where it has any. */
+	private finely( fine: Fine, tiles: readonly { eye: Eye; side: number; size: number; one: number; layer: number; x: number; y: number }[] ): void {
+
+		const { kit } = this;
+		for ( let n = 0; n < tiles.length; n += fine.together ) kit.submit( 'round a lamp', ( encoder ) => {
+
+			const some = tiles.slice( n, n + fine.together );
+			fine.round( encoder, some.map( ( { eye: { at }, side, size } ): LampSide => {
+
+				// (as lampdepth.wgsl has it)
+				const axis = side % 6 >> 1, way = side % 2 ? - 1 : 1, wide = 1 - 2 / size, matrix = Array<number>( 16 ).fill( 0 );
+				for ( const [ row, from, by ] of [ [ 0, ( axis + 1 ) % 3, wide ], [ 1, ( axis + 2 ) % 3, - wide ], [ 3, axis, way ] ] ) {
+
+					matrix[ from * 4 + row ] = by;
+					matrix[ 12 + row ] = - by * at[ from ];
+
+				}
+				matrix[ 14 ] = NEAR;
+				return { at, planes: sidePlanes( at, 0, side % 6 ), matrix, size, thick: side >= 6 };
+
+			} ) );
+			some.forEach( ( { layer, one, size, x, y }, k ) => {
+
+				const pass = encoder.beginRenderPass( { label: 'round a lamp', colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+				pass.setViewport( x, y, size, size, 0, 1 );
+				this.wipe.set( pass, {} );
+				pass.draw( 3 );
+				fine.side( pass, k, FINELY, { one: { buffer: this.each, offset: one * STRIDE, size: 48 } } );
+				pass.end();
+
+			} );
+
+		} );
 
 	}
 

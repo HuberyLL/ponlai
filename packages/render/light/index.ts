@@ -15,7 +15,7 @@ export type { Lamp } from './Lamps.ts';
 export { Light, middleOf } from './Light.ts';
 export type { Face, Piece, Reader, Seen, Shining, Vapour } from './Light.ts';
 export { EVERYTHING } from './Maps.ts';
-export type { Casters, FineMap, Plane, Sway, Veil, Which } from './Maps.ts';
+export type { Casters, FineMap, LampSide, Plane, Sway, Veil, Which } from './Maps.ts';
 export { Rain } from './Rain.ts';
 export type { Panorama } from './Sky.ts';
 export { Specks } from './Specks.ts';

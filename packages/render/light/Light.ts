@@ -81,7 +81,7 @@ export interface Reader { readonly faces: string; readonly shown: string; /** wh
 const READER: Reader = { faces: facesCode, shown: shownCode, unlit: true };
 
 /** Vapour that drifts, low mist or smoke: how thick it is where (vapour.wgsl says what is asked), and what that code is asked with. It may ask how high the ground is (floor.wgsl). */
-export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean }
+export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean; /** its frames are shown one by one, not the mean of many: no grain (wisps.wgsl `SHAKES`) */ smooth?: boolean }
 
 /** What is worked out on the way to a picture: what its pixels lend one another (lent.wgsl), and the cells of the mist before the eye (slices.wgsl). */
 interface Between { lent: GpuTexture; told: GpuTexture; shares: GpuTexture; columns: GpuTexture; /** a quarter as many as there are pixels */ halo: GpuTexture }
@@ -241,7 +241,7 @@ export class Light {
 		if ( which === 'hazed' ) return make( 'hazed', volumeCode, mistCode, slices, veil, hazed );
 		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, probesCode, speckCode, airlit );
 		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, glossCode, ...thing, beams.code, which.before.code, casts );
-		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, lentCode, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps );
+		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, lentCode, haloes ) : kit.compute( 'wisps', [ common, volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps ], 'main', which.vapour.smooth ? { SHAKES: 0 } : {} );
 		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, ...thing, lentCode, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : which.which === 'celllamps' ? [ fitted, celllamps ] : [ lentCode, evenly, haloes ] ) );
 
 	}
@@ -564,6 +564,15 @@ export class Light {
 
 		const { kit, beams, volume, sway } = this;
 		kit.computing( label, ( pass ) => kit.compute( label, [ common, volumeCode, levelsCode, mistCode, sway.code, beams.code, code ], entry ).run( pass, { ...beams.bindings, ...volume.bindings, ...sway.bindings, ...bindings }, ...groups ) );
+
+	}
+
+	/** Runs a step of the scene's own that asks what light fires and lamps send to a place (lamps.wgsl; the step says how far the wind has moved what rests somewhere, `blownAt`). It binds in group 0, from 24 on. Hands back whether any burn: where none does, nothing is run. */
+	lampwise( label: string, code: string, entry: string, bindings: Bindings, ...groups: [ number, number, number? ] ): boolean {
+
+		const { kit, volume, lamps } = this;
+		if ( lamps.any ) kit.computing( label, ( pass ) => kit.compute( label, [ common, volumeCode, levelsCode, floorCode, mistCode, lamps.code, code ], entry ).run( pass, { ...volume.bindings, ...volume.cells, ...lamps.bindings, ...bindings }, ...groups ) );
+		return lamps.any;
 
 	}
 
