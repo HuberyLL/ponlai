@@ -36,7 +36,7 @@ export const lightning: Energy = {
 	hot: nightly( [ 0.78, 0.88, 1 ] ), cool: nightly( [ 0.26, 0.36, 1 ] ), gives: 4 * GIVES, curls: 0, torn: 0.35, forks: 2, long: 0.5, lives: 0.09, cools: 0.05, runs: 1.6,
 	broad: 0.01, fine: 1.1e-3, skeins: 40, throws: 6, sparks: thrown( nightly( [ 0.8, 0.85, 1 ], 0.5 ), 100, 800, 5 ),
 };
-/** It licks upward and is torn off. */
+/** Fire as threads of light: soft and seen through, for what is made of fire and alive (a phoenix, a serpent). What burns as wood does, with tongues that hide what is behind, is `blaze` (elements/Blaze.ts). */
 export const flame: Energy = {
 	hot: nightly( [ 1, 0.46, 0.1 ] ), cool: nightly( [ 1, 0.085, 0.004 ] ), gives: GIVES, curls: 1.3, frays: 0.8, long: 0.6, lives: 0.8, cools: 0.36, runs: 1.4, lifts: 0.15, rises: 2.4,
 	broad: 0.14, fine: 8e-4, veils: 0.7, arrives: 0.6, whirls: 2, throws: 5, sparks: thrown( nightly( [ 1, 0.4, 0.08 ], 0.5 ), 200, 1200, 3.5 ),

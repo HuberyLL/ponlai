@@ -1,6 +1,5 @@
 // The effects there are, each a set of numbers (Happening.ts says what they mean): what an event lets go, and how it stirs the air.
 import type { Vec } from '../light/Directions.ts';
-import { nightly } from './energies.ts';
 import type { Kind, Release } from './Happening.ts';
 import { SPELLS } from './spells.ts';
 import { BARK, CHIPS, DOWN, EARTH, FEATHER, LEAVES, LINT, SAND, SMOKE, STONE, WOOD, embers, shining } from './stuffs.ts';
@@ -64,41 +63,6 @@ export const campfire = ( light: Vec, bright: number ): Kind => {
 
 };
 
-/** A wave of the light that small things in the sea give when the water is stirred, but through grass: it runs out over the ground, and where it has passed, specks of it lift and fade. */
-const tide: Kind = {
-	stirs: [ { wide: 1.6, push: 0.4, rise: 0.4, whirl: 0.4, rough: 0.5, lasts: 3 } ],
-	lets: [
-		{ of: shining( { light: nightly( [ 0.08, 0.85, 1 ], 1 ), fades: 0.45, last: nightly( [ 0.04, 0.5, 1 ], 0.05 ), gives: nightly( [ 0.05, 0.8, 1 ], 2.4 ) }, { dense: 0.8 } ), sizes: [ 1.2e-3, 5e-3 ], many: 6000, law: - 1.8, from: { wide: 4.2, high: 0.16, off: 0.06 }, spreads: 2.1, speed: [ 0, 0.25 ], opens: 0.3, lives: 5 },
-	],
-};
-
-/** One band of silk: many fine threads one over another that the air carries round side by side. */
-const band = ( aside: readonly [ number, number ], off: number ): Release => ( {
-	of: shining( { light: [ 0, 0, 0 ] }, { dense: 1.2 } ), sizes: [ 1.6e-3, 1.6e-3 ], many: 120, clots: 1, from: { wide: 0.02, high: 0.3, off, aside }, lasts: Infinity, lives: 7,
-	then: [ { when: 'traces', each: 48, of: shining( { light: nightly( [ 0.05, 1, 0.42 ], 0.0045 ), fades: 1.1, last: nightly( [ 0.7, 0.1, 1 ], 0.0035 ), gives: nightly( [ 0.12, 1, 0.55 ], 0.1 ) }, { dense: 0, soft: 1 } ), sizes: [ 9e-3, 9e-3 ], lives: 3.4 } ],
-} );
-/** Silk of northern light: three bands that one whirl of air winds upward, green where they are new and violet where they fade. */
-const silk: Kind = {
-	stirs: [ { wide: 0.85, rise: 0.55, whirl: 1.35, rough: 0.12, lasts: 0.8, held: true, over: - 0.5 } ],
-	lets: [ band( [ 0.8, 0 ], 0.5 ), band( [ - 0.45, 0.7 ], 0.62 ), band( [ - 0.4, - 0.75 ], 0.42 ) ],
-};
-
-/** Lightning called down: it runs along one torn line and a few that leave it, lights the wood for a moment, and throws up earth and glowing bits where it strikes. */
-const channel = ( much: number, frays: number ) => shining( { light: nightly( [ 0.9, 0.85, 1 ], 12 * much ), fades: 0.08, last: nightly( [ 0.6, 0.3, 1 ], 0.06 * much ), gives: nightly( [ 0.88, 0.85, 1 ], 1.2 * much ) }, { dense: 0, frays } );
-const way = shining( { light: [ 0, 0, 0 ] }, { dense: 9000, bounces: 0 } );
-const bolt: Kind = {
-	stirs: [ { wide: 0.4, push: 3, rise: 1.4, lasts: 0.35, after: 0.08 } ],
-	lets: [ {
-		of: way, sizes: [ 0.02, 0.02 ], many: 1, from: { off: 15 }, speed: [ - 200, - 200 ], lives: 0.5, lies: 1,
-		then: [
-			{ when: 'traces', each: 400, of: channel( 1, 0.9 ), sizes: [ 6e-3, 6e-3 ], lives: 0.42 },
-			{ when: 'flies', each: 7, of: way, sizes: [ 0.02, 0.02 ], speed: [ - 90, - 40 ], opens: 0.22, lives: 0.08, then: [ { when: 'traces', each: 48, of: channel( 0.12, 0.5 ), sizes: [ 2.5e-3, 2.5e-3 ], lives: 0.08 } ] },
-			{ when: 'lands', ...struckEarth, mass: 0.8 },
-			{ when: 'lands', each: 90, of: embers( nightly( [ 1, 0.4, 0.1 ], 1.2 ) ), sizes: [ 1e-3, 4e-3 ], from: { wide: 0.08 }, speed: [ 1.5, 7 ], opens: 0.4, lives: 1.6 },
-		],
-	} ],
-};
-
 /** One blow of a stone axe on a trunk: a few chips fly off together, crumbs of bark to all sides, and a breath of wood dust. `toward`: from the trunk to who strikes. */
 const axeBlow: Kind = {
 	stirs: [ { wide: 0.2, push: 0.4, lasts: 0.2 } ],
@@ -154,15 +118,4 @@ const drifting: Kind = {
 	} ],
 };
 
-/** The kui comes down: a beast like an ox with one foot, that brings wind and rain, shines as the sun and the moon do and sounds like thunder (Shanhaijing, Classic of the Great Wilderness, the East). Earth flies, and dust and light run out in a ring. */
-const kuiLands: Kind = {
-	stirs: [ { wide: 1.4, push: 3.6, rise: 0.9, rough: 0.5, lasts: 0.7 } ],
-	lets: [
-		{ ...struckEarth, mass: 9, from: { wide: 0.45, high: 0.02 }, speed: [ 1, 6.2 ], opens: 0.36, clots: 37 },
-		{ ...dust, mass: 0.05, from: { wide: 4, high: 0.05 }, spreads: 6.5, speed: [ 0.3, 1.5 ], opens: 0.45, lives: 7 },
-		{ of: shining( { light: nightly( [ 1, 0.8, 0.45 ], 0.3 ), fades: 0.35, last: nightly( [ 0.6, 0.8, 1 ], 0.02 ), gives: nightly( [ 1, 0.85, 0.6 ], 0.2 ) }, { dense: 0.8 } ), sizes: [ 1.5e-3, 6e-3 ], many: 6000, law: - 1.8, from: { wide: 4.4, high: 0.14, off: 0.05 }, spreads: 6.5, speed: [ 0.1, 0.9 ], opens: 0.4, lives: 2.6 },
-		{ of: shining( { light: [ 0, 0, 0 ], fades: 0.16, gives: nightly( [ 1, 0.88, 0.65 ], 0.4 ) }, { dense: 0 } ), sizes: [ 0.01, 0.01 ], many: 24, from: { wide: 0.3, high: 0.2, off: 0.7 }, lives: 1.2 },
-	],
-};
-
-export const KINDS: Readonly<Record<string, Kind>> = { stoneOnEarth, stoneFalls, stoneOnSand, motes, down, tide, silk, bolt, axeBlow, shaken, flock, trunkLands, crownLands, drifting, kuiLands, ...SPELLS };
+export const KINDS: Readonly<Record<string, Kind>> = { stoneOnEarth, stoneFalls, stoneOnSand, motes, down, axeBlow, shaken, flock, trunkLands, crownLands, drifting, ...SPELLS };
