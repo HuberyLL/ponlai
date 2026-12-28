@@ -1,7 +1,7 @@
-// Ice: crystals that grow out of a shape (icegrown.wgsl). Tall ones stand in herds, small ones and the plates of a crust
-// cover what lies between, ferns of frost creep ahead of them, and mist as heavy as fine rain sinks off them. The white ones
-// are things of the scene; through the clear ones one sees what is behind, on the way that light takes inside them
-// (iceinner.wgsl).
+// Ice: crystals that grow out of a shape (iceplaced.wgsl, icegrown.wgsl). Tall ones stand in herds, small ones and the
+// plates of a crust cover what lies between, ferns of frost creep ahead of them (icefrosted.wgsl), and mist as heavy as fine
+// rain sinks off them. The white ones are things of the scene; through the clear ones one sees what is behind, on the way
+// that light takes inside them (iceinner.wgsl).
 import { BUFFER, type Bindings, type GpuBuffer, type RenderPass } from '../../detail/Gpu.ts';
 import { GREATER, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { Specks } from '../../light/Specks.ts';
@@ -28,7 +28,9 @@ import behind from '../behind.wgsl?raw';
 import seenpast from '../seenpast.wgsl?raw';
 import crystal from './ice.wgsl?raw';
 import fern from './icefern.wgsl?raw';
+import placed from './iceplaced.wgsl?raw';
 import grown from './icegrown.wgsl?raw';
+import frosts from './icefrosted.wgsl?raw';
 import inner from './iceinner.wgsl?raw';
 import drawn from './icedrawn.wgsl?raw';
 import clear from './iceclear.wgsl?raw';
@@ -123,7 +125,7 @@ export const iceOn: Fits<typeof ice> = {
 const MOST = 12288, ENERGIES = 16, CRYSTAL = 128, NUMBERS = 72, CORNERS = 54, FERNS = 6144, FERN = 16, FROND = 144, MOTES = 2048;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 12;
-const GROWS = [ common, floor, shape, power, lumps, speck, crystal, fern, grown ], OVER = [ faces, shown, behind, seenpast, lumps, crystal, inner, overCode ];
+const GROWS = [ common, floor, shape, power, lumps, speck, crystal, fern, placed, grown, frosts ], OVER = [ faces, shown, behind, seenpast, lumps, crystal, inner, overCode ];
 /** All that draws it, however a surface is written down. */
 const drawnWith = ( writes: string, ...more: string[] ) => [ common, volume, writes, castmap, castown, lumps, crystal, inner, drawn, ...more ];
 
