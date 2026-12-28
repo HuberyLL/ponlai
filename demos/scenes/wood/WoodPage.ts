@@ -26,7 +26,9 @@ import shrink from './shrink.wgsl?raw';
 
 export interface Job {
 	name: string;
+	/** the view whose light serves, and which is seen where `look` says no other */
 	view: string;
+	look?: PlaceView;
 	width: number;
 	height: number;
 	/** what each pixel shows, or its light */
@@ -49,6 +51,8 @@ export interface Job {
 	frames?: number;
 	/** how many times light goes on from thing to thing; 0: only what comes straight from what shines */
 	bounces?: number;
+	/** how many levels its cells have, each twice as wide as the last: few for a small place, that is lit the sooner */
+	levels?: number;
 	/** the gloss alone */
 	glossOnly?: boolean;
 	/** the sky is drawn where nothing stands */
@@ -86,8 +90,10 @@ export interface Clip {
 	frames?: number;
 	/** each picture is drawn so many times smaller, each way, in one frame, and brought to its full size with what those before it have shown (Larger.ts); 1: only smoothed by them */
 	larger?: number;
-	/** how many times light goes on from thing to thing from one picture to the next */
+	/** how many times light goes on from thing to thing from one picture to the next, and before the first */
 	bounces?: number;
+	begins?: number;
+	levels?: number;
 	/** hands back how long a picture takes too, on the whole: each piece of the light's work in the script, each kind of pass on the GPU, milliseconds */
 	timed?: boolean;
 }
@@ -199,13 +205,13 @@ export async function startWood( address: string ): Promise<void> {
 	/** The light round a view; what stands there and where it is seen from decide whether the last one still serves. */
 	const middleFor = ( { eye, target }: Pick<PlaceView, 'eye' | 'target'> ): Vec => middleOf( eye, target, ( x, z ) => place.groundAt( x, z ) );
 
-	function lightFor( { view, sun = 'noon' }: Pick<Job, 'view' | 'sun'> ): Light {
+	function lightFor( { view, sun = 'noon', levels }: Pick<Job, 'view' | 'sun' | 'levels'> ): Light {
 
-		const { eye, target } = place.file.views[ view ], key = `${ view } ${ place.show( typeof sun === 'string' ? sun : 'day' ) }`;
+		const { eye, target } = place.file.views[ view ], key = `${ view } ${ levels } ${ place.show( typeof sun === 'string' ? sun : 'day' ) }`;
 		if ( held?.key !== key ) {
 
 			held?.light.destroy();
-			held = { key, light: new Light( kit, place ), middle: middleFor( { eye, target } ) };
+			held = { key, light: new Light( kit, place, { levels } ), middle: middleFor( { eye, target } ) };
 			place.stand( held.middle );
 			held.light.stand( held.middle );
 
@@ -232,7 +238,7 @@ export async function startWood( address: string ): Promise<void> {
 		const over = overlays( things, job.adrift, await lend( job.effects ), job.moves ), time = job.wind?.time ?? job.weather?.time ?? 0;
 		light.shine( over.lit( await shining( job ), time ) );
 		for ( const { name, run } of light.work( { bounces } ) ) took[ name ] = ( took[ name ] ?? 0 ) + await waited( run );
-		over.look( place.file.views[ job.view ] );
+		over.look( job.look ?? place.file.views[ job.view ] );
 		over.move( job.moves );
 		took.frames = 0;
 		for ( let f = 0; f < frames; f ++ ) took.frames += await waited( () => over.frame( light, f, shiftsOf( frames )[ f ], openAt( time, f, frames ), { glossOnly, backdrop } ) );
@@ -266,7 +272,7 @@ export async function startWood( address: string ): Promise<void> {
 				place.weather.turned( turn );
 				pools?.draw( light, turn, shift );
 				const fallen = leaves?.at( open.from + open.long / 2 ), pieces = happens?.find( light, things, open, movers );
-				things.draw( ...shift, [ fallen, pieces, movers?.now?.copies ].filter( ( list ) => list !== undefined ) );
+				things.draw( ...shift, [ fallen, pieces, movers?.now?.copies ].filter( ( list ) => list !== undefined ), happens && ( ( pass ) => happens.stand( pass, things ) ) );
 				airborne.fly( things, light, turn, open );
 				light.shade( things, frame, { turn, glossOnly, backdrop, over: () => {
 
@@ -274,7 +280,7 @@ export async function startWood( address: string ): Promise<void> {
 					airborne.lay( things, frame, light, turn );
 					happens?.lay( light, things, frame, turn );
 
-				} } );
+				}, upon: () => happens?.upon( light, things, frame, turn ) } );
 				if ( ! glossOnly ) things.addFlames( frame, light.mist );
 				kit.computing( 'gather', ( pass ) => kit.compute( 'gather', gather ).run( pass, { how: how[ first ? 1 : 0 ], frame, sum }, ...rows( width * height ) ) );
 
@@ -297,9 +303,9 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, larger: times, bounces = 2, timed = false }: Clip ): Promise<Record<string, unknown>> {
+	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, larger: times, bounces = 2, begins, levels, timed = false }: Clip ): Promise<Record<string, unknown>> {
 
-		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, Math.round( width / ( times ?? 1 ) ), Math.round( height / ( times ?? 1 ) ) ), larger = times ? await Larger.of( renderer, kit, place, things, width, height ) : null, shifts = shiftsOf( frames ), begin = Math.max( 0, first - before );
+		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ], levels } ), things = new Things( kit, place, Math.round( width / ( times ?? 1 ) ), Math.round( height / ( times ?? 1 ) ) ), larger = times ? await Larger.of( renderer, kit, place, things, width, height ) : null, shifts = shiftsOf( frames ), begin = Math.max( 0, first - before );
 		const middleAt = ( i: number ): Vec => follow ? pictures[ i ].round ?? middleFor( pictures[ i ] ) : held!.middle;
 		if ( follow ) light.stand( middleAt( begin ) );
 		place.weather.set( weather, middleAt( begin ) );
@@ -316,7 +322,7 @@ export async function startWood( address: string ): Promise<void> {
 			light.shine( over.lit( await ( hour ? clearing( hour, then!, clears, { light: only, mist: air } ) : shining( { sun: [ sun, way ], light: only, mist: air } ) ), time ) );
 			if ( follow ) place.stand( middle );
 			if ( follow ) light.follow( middle );
-			for ( const { name, run } of light.work( i === begin ? {} : { bounces, afresh: false } ) ) {
+			for ( const { name, run } of light.work( i === begin ? { bounces: begins } : { bounces, afresh: false } ) ) {
 
 				const t = now();
 				run();

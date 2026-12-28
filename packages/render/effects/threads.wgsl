@@ -278,7 +278,8 @@ fn arcSpot( f: Form, ways: vec4f, line_: u32, copy: u32, x: f32, own: vec2u, hig
 
 }
 
-@compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+// (in groups of 256: with fewer in each, the most skeins there may be are one group more than WebGPU takes at once)
+@compute @workgroup_size( 256 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let s = skeins[ id.x / ( THREADS * BITS ) ];
 	let j = id.x / BITS % THREADS;

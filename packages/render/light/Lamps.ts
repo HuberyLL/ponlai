@@ -25,9 +25,11 @@ export interface Lamp {
 	size?: number;
 	/** the way to each of its places is followed, however many eyes it has, so that what stands before a part of it takes that part of its light and no more: for what hangs in the air or lies close round a thing. (A fire among grass would shine through it) */
 	follows?: boolean;
+	/** how many times what it sends on the whole each place sends just now, where it flickers. What falls on a thing from it goes with that; what things pass on to one another takes many pictures to go round, and knows only `light` */
+	now?: readonly number[];
 }
 
-/** The most places and eyes all lamps have together (lamps.wgsl), the texels across a layer of maps, the nearest that is drawn and how far off things still cast shade, metres. */
+/** The most places and eyes all lamps have together (lamps.wgsl, and `fitted`), the texels across a layer of maps, the nearest that is drawn and how far off things still cast shade, metres. */
 const PLACES = 128, EYES = 64, PAGE = 2048, NEAR = 0.002, REACH = 30, STRIDE = 256;
 /** Numbers to a place and to an eye (lamps.wgsl). */
 const PLACE = 12, EYE = 8;
@@ -45,9 +47,13 @@ export class Lamps {
 
 	readonly code = code;
 	readonly bindings: Bindings;
+	/** the same for whoever asks what they send on the whole */
+	private readonly lasting: Bindings;
+	private lamps: readonly Lamp[];
 	private readonly depth: GpuTexture;
 	private readonly layers: number;
 	private readonly numbers: GpuBuffer;
+	private readonly whole: GpuBuffer;
 	private readonly each: GpuBuffer;
 	private readonly step: RenderStep;
 	private readonly wipe: RenderStep;
@@ -58,9 +64,9 @@ export class Lamps {
 	private readonly round = new Map<string, { instances: GpuBuffer }>();
 	private readonly chosen: Vec[];
 
-	constructor( private readonly kit: Kit, private readonly casters: Casters, private lamps: readonly Lamp[] ) {
+	constructor( private readonly kit: Kit, private readonly casters: Casters, asked: readonly Lamp[] ) {
 
-		const all = lamps.reduce( ( n, l ) => n + l.places.length, 0 ), taken = new Map<number, Six[]>();
+		const lamps = this.lamps = fitted( asked ), taken = new Map<number, Six[]>();
 		const six = ( size: number ): Six => {
 
 			const own = taken.get( size ) ?? [], one = { size, layer: 0, first: own.length * 6 };
@@ -75,7 +81,6 @@ export class Lamps {
 			return whose;
 
 		} );
-		if ( all > PLACES || this.eyes.length > EYES ) throw new Error( `light: ${ all } places shine and have ${ this.eyes.length } eyes, ${ PLACES } and ${ EYES } are allowed` );
 		// (the maps of one size lie together, as many to a layer as there is room for)
 		let layers = 0;
 		for ( const [ size, sixes ] of taken ) {
@@ -86,12 +91,14 @@ export class Lamps {
 		}
 		this.layers = layers;
 		this.numbers = kit.uniform( 'lamps', new Float32Array( 4 + PLACES * PLACE + EYES * EYE ) );
+		this.whole = kit.uniform( 'lamps, on the whole', new Float32Array( 4 + PLACES * PLACE + EYES * EYE ) );
 		this.each = kit.uniform( 'lamps, side by side', new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 ) );
 		this.depth = kit.texture( 'lamps, what stands round them', 'depth32float', layers ? [ PAGE, PAGE, layers ] : [ 4, 4, 1 ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.chosen = lamps.map( ( lamp ) => roundOf( lamp ).middle );
 		this.step = kit.render( 'lamps', common + STILL.code + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 		this.wipe = kit.render( 'lamps, wiped', wiped, { fragment: null, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' } } );
 		this.bindings = { lamps: this.numbers, lampMaps: this.depth };
+		this.lasting = { lamps: this.whole, lampMaps: this.depth };
 		this.write();
 
 	}
@@ -99,6 +106,13 @@ export class Lamps {
 	get any(): boolean {
 
 		return this.lamps.length > 0;
+
+	}
+
+	/** The lamps as they shine on the whole. */
+	get steady(): { any: boolean; code: string; bindings: Bindings } {
+
+		return { any: this.any, code: this.code, bindings: this.lasting };
 
 	}
 
@@ -110,8 +124,9 @@ export class Lamps {
 	}
 
 	/** Whether these lamps are the same ones, however they burn now: then `burn` is enough. */
-	are( lamps: readonly Lamp[] ): boolean {
+	are( asked: readonly Lamp[] ): boolean {
 
+		const lamps = fitted( asked );
 		return lamps.length === this.lamps.length && lamps.every( ( l, i ) => {
 
 			const own = this.lamps[ i ];
@@ -122,9 +137,9 @@ export class Lamps {
 	}
 
 	/** The same lamps a moment later: how bright, and where in the flame the light lies. */
-	burn( lamps: readonly Lamp[] ): void {
+	burn( asked: readonly Lamp[] ): void {
 
-		this.lamps = lamps;
+		const lamps = this.lamps = fitted( asked );
 		let i = 0;
 		lamps.forEach( ( lamp, l ) => {
 
@@ -147,7 +162,7 @@ export class Lamps {
 
 	private write(): void {
 
-		const packed = new Float32Array( 4 + PLACES * PLACE + EYES * EYE ), whole = new Uint32Array( packed.buffer ), sides = new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 );
+		const packed = new Float32Array( 4 + PLACES * PLACE + EYES * EYE ), whole = new Uint32Array( packed.buffer ), flickers: [ from: number, by: number ][] = [], sides = new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 );
 		let place = 0, firstEye = 0;
 		packed.set( [ 0, NEAR, PAGE ] );
 		this.lamps.forEach( ( lamp, l ) => {
@@ -158,6 +173,7 @@ export class Lamps {
 				const o = 4 + place ++ * PLACE;
 				packed.set( [ ...at, lamp.top, ...lamp.light.map( ( c ) => c * share ), gap ], o );
 				whole[ o + 8 ] = firstEye + whose[ i ];
+				if ( lamp.now ) flickers.push( [ o + 4, lamp.now[ i ] ] );
 
 			} );
 			firstEye += Math.max( ...whose ) + 1;
@@ -180,6 +196,8 @@ export class Lamps {
 			}
 
 		} );
+		this.kit.device.queue.writeBuffer( this.whole, 0, packed );
+		for ( const [ from, by ] of flickers ) for ( let c = from; c < from + 3; c ++ ) packed[ c ] *= by;
 		this.kit.device.queue.writeBuffer( this.numbers, 0, packed );
 		this.kit.device.queue.writeBuffer( this.each, 0, sides );
 
@@ -247,13 +265,31 @@ export class Lamps {
 
 	destroy(): void {
 
-		for ( const one of [ this.depth, this.numbers, this.each ] ) one.destroy();
+		for ( const one of [ this.depth, this.numbers, this.whole, this.each ] ) one.destroy();
 
 	}
 
 }
 
 const apart = ( a: Vec, b: Vec ) => Math.hypot( ...along( a, b, - 1 ) );
+
+/** The same lamps so that all have room: where they are too many, each is told by fewer places and seen from by fewer eyes, and sends as much as before. (Past as many as there are eyes the last ones light nothing) */
+function fitted( asked: readonly Lamp[] ): readonly Lamp[] {
+
+	const lamps = asked.slice( 0, EYES ), looks = ( { eyes = 1, places }: Lamp ) => Math.min( eyes, places.length ), sum = <T>( all: readonly T[], of: ( one: T ) => number ) => all.reduce( ( n, one ) => n + of( one ), 0 );
+	const places = sum( lamps, ( l ) => l.places.length ), eyes = sum( lamps, looks );
+	if ( lamps.length === asked.length && places <= PLACES && eyes <= EYES ) return asked;
+	// (one for each, and an even part of what is left)
+	const part = ( own: number, whole: number, most: number ) => whole <= most ? own : 1 + Math.floor( ( own - 1 ) * ( most - lamps.length ) / ( whole - lamps.length ) );
+	return lamps.map( ( lamp ) => {
+
+		const many = lamp.places.length, left = part( many, places, PLACES ), kept = Array.from( { length: left }, ( _, i ) => Math.floor( ( i + 0.5 ) * many / left ) ), own = kept.map( ( i ) => lamp.places[ i ] );
+		const more = sum( lamp.places, ( p ) => p.share ) / Math.max( sum( own, ( p ) => p.share ), 1e-9 );
+		return { ...lamp, places: own.map( ( { at, share } ) => ( { at, share: share * more } ) ), now: lamp.now && kept.map( ( i ) => lamp.now![ i ] ), eyes: part( looks( lamp ), eyes, EYES ) };
+
+	} );
+
+}
 
 /** The middle of a lamp's places and how far the furthest lies from it. */
 function roundOf( { places }: Lamp ): { middle: Vec; reach: number } {

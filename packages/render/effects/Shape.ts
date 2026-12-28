@@ -9,7 +9,7 @@ import type { Vec } from '../light/Directions.ts';
 export type Way = ( second: number ) => readonly number[];
 
 export interface Shape {
-	/** the points of its lines, one line after the other: where, and which way is off it there */
+	/** the points of its lines, one line after the other: where, and which way is off it there. They never change: what is made of them is kept with them (Forms.ts, elements/) */
 	at: Float32Array;
 	off: Float32Array;
 	/** points to a line, evenly spaced */
@@ -221,6 +221,9 @@ export const swells = ( much: ( second: number ) => number, [ x, y, z ]: Vec = [
 	return [ k, 0, 0, x, 0, k, 0, y, 0, 0, k, z ];
 
 };
+
+/** Ways: it runs out from its middle, fast at first, `under` metres below the event: a wave, through the air or, where the event is so far over it, along the ground. */
+export const outward = ( under = 0 ): Way => swells( ( second ) => 0.4 + 5 * ( 1 - Math.exp( - 2.2 * second ) ), [ 0, - under, 0 ] );
 
 /** Ways: it turns about the way the event goes, so many radians a second, and is as large as told. */
 export const turns = ( fast: number, much: ( second: number ) => number = () => 1 ): Way => ( second ) => {

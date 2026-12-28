@@ -2,7 +2,7 @@
 // that, and nothing of what becomes of it. How a thing falls, drifts, lands, cools and is lit follows from how
 // large and heavy it is and what it is made of; how it is drawn, from its size alone (`populations`).
 import { cross, unit, type Vec } from '../light/Directions.ts';
-import { followed, overBy, type Course } from './Course.ts';
+import { overOf, type Course } from './Course.ts';
 import type { Energy } from './Energy.ts';
 import type { Shape } from './Shape.ts';
 
@@ -121,26 +121,26 @@ export interface Kind {
 	plays?: { fire: string; wide: number; high: number; bright: number };
 }
 
-/** That something happens. */
+/** That something happens. It is told once and never changed: what is worked out for it is kept with it (Held.ts). One that is let go sooner, or goes elsewhere, is told as another. */
 export interface Happening {
-	kind: Kind;
-	at: Vec;
+	readonly kind: Kind;
+	readonly at: Vec;
 	/** from which second on, and until which, for what goes on */
-	when: number;
-	until?: number;
+	readonly when: number;
+	readonly until?: number;
 	/** chance: another number, another one of its kind */
-	seed: number;
+	readonly seed: number;
 	/** how large it is, over the one that the kind describes: one twice as large lets go eight times as much, but no larger grains, and takes longer */
-	size?: number;
+	readonly size?: number;
 	/** and how much it lets go, at the same size */
-	much?: number;
+	readonly much?: number;
 	/** which way it goes: up, if not said */
-	toward?: Vec;
+	readonly toward?: Vec;
 	/** the colour of the ground there, dry; and how hard it is: 0.25 earth, if not said, 1 rock: what falls on earth hardly bounces */
-	ground?: Vec;
-	hard?: number;
+	readonly ground?: Vec;
+	readonly hard?: number;
 	/** where from, for what comes from many places: each with how wide it is, and what it shines with: so many times brighter does what comes from it shine */
-	places?: readonly { at: Vec; wide: number; light: Vec }[];
+	readonly places?: readonly { at: Vec; wide: number; light: Vec }[];
 }
 
 /** As what a part of a release is seen, by its size: finer than the eye can tell apart, a cloud; too small to show a shape, points; larger, pieces. */
@@ -242,7 +242,7 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 	};
 	kind.lets?.forEach( ( r, n ) => add( r, n * 11, null ) );
 	// (what comes off a shape does so from when the shape's energy begins, and as long as there is any)
-	kind.holds?.forEach( ( { what, how, after = 0, lets = [] }, k ) => [ ...( what.sparks ?? [] ), ...lets ].forEach( ( r, n ) => add( { ...r, after, lasts: r.leaves === 'stays' ? overBy( followed( how, ( until - when ) / root - after ) ) : 0 }, ( k * 8 + n + 8 ) * 11, null, firstForm + k ) ) );
+	kind.holds?.forEach( ( { what, how, after = 0, lets = [] }, k ) => [ ...( what.sparks ?? [] ), ...lets ].forEach( ( r, n ) => add( { ...r, after, lasts: r.leaves === 'stays' ? overOf( how, ( until - when ) / root - after ) : 0 }, ( k * 8 + n + 8 ) * 11, null, firstForm + k ) ) );
 	return all;
 
 }
@@ -251,7 +251,7 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 export function overAt( { kind, when, until = NEVER, size = 1 }: Happening ): number {
 
 	const root = Math.sqrt( size ), long = ( { after = 0, lasts = 0, lives = 5, lies = 4, speed = [ 0, 0 ], then = [] }: Release ): number => after + Math.min( lasts, NEVER ) + Math.max( lives, 0.4 * speed[ 1 ] + 1.5 + lies ) + Math.max( 0, ...then.map( long ) );
-	const held = ( kind.holds ?? [] ).map( ( { what, how, after = 0, lets = [] } ) => after + overBy( followed( how, ( until - when ) / root - after ) ) + Math.max( 2.6 * what.lives, ...[ ...( what.sparks ?? [] ), ...lets ].map( long ) ) );
+	const held = ( kind.holds ?? [] ).map( ( { what, how, after = 0, lets = [] } ) => after + overOf( how, ( until - when ) / root - after ) + Math.max( 2.6 * what.lives, ...[ ...( what.sparks ?? [] ), ...lets ].map( long ) ) );
 	return Math.min( when + Math.max( 0, ...( kind.lets ?? [] ).map( long ), ...held ) * root, until + 30 );
 
 }

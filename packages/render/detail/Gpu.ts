@@ -8,7 +8,7 @@
 // leaves out is an error with that name in it, where WebGPU would report a layout that does not match.
 // A file may hold several entry points: each asks only for what it reaches.
 
-export interface GpuBuffer { readonly size: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
+export interface GpuBuffer { readonly size: number; readonly usage: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
 export interface GpuSampler { readonly label: string }
 export interface QuerySet { readonly type: string; readonly count: number; destroy(): void }
@@ -20,7 +20,7 @@ export interface RenderPass {
 	setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void;
 	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void;
 	setVertexBuffer( slot: number, buffer: GpuBuffer, offset?: number, size?: number ): void; setIndexBuffer( buffer: GpuBuffer, format: string, offset?: number, size?: number ): void;
-	draw( vertices: number, instances?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
+	draw( vertices: number, instances?: number, first?: number, firstInstance?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
 	beginOcclusionQuery( k: number ): void; endOcclusionQuery(): void; end(): void;
 }
 export interface Encoder {
@@ -242,6 +242,16 @@ export class Kit {
 	buffer( label: string, size: number, usage: number = BUFFER.STORAGE | BUFFER.COPY_DST | BUFFER.COPY_SRC ): GpuBuffer {
 
 		return this.device.createBuffer( { label, size: Math.ceil( size / 4 ) * 4, usage } );
+
+	}
+
+	/** The buffer there is, where it is at least so large; else a larger one in its place, with something to spare, and what was in it is gone. For lists that are as long as what is told in them. */
+	roomy( had: GpuBuffer, size: number ): GpuBuffer {
+
+		if ( size <= had.size ) return had;
+		had.destroy();
+		// (what is to spare never makes it larger than a shader may be handed)
+		return this.buffer( had.label, Math.min( 1.25 * size, Math.max( size, this.device.limits.maxStorageBufferBindingSize ) ), had.usage );
 
 	}
 

@@ -1,17 +1,17 @@
 // What happens in the wood for the effects to show (packages/render/effects/): asked for by the name of its kind,
 // where and when. The wood lends its wind, its ground, the shapes of what flies about, the people and things that may hold
 // an energy, its fire and what glows in it.
-import type { GpuBuffer, Kit } from '../../../packages/render/detail/index.ts';
+import type { GpuBuffer, Kit, RenderPass } from '../../../packages/render/detail/index.ts';
 import { along, unit, type SmallLight, type Light, type Shining, type Vec } from '../../../packages/render/light/index.ts';
-import { Effects, KINDS, body, campfire, spores, type Copies, type Happening, type Kind } from '../../../packages/render/effects/index.ts';
+import { Effects, KINDS, body, campfire, spores, tried, type Copies, type Happening, type Kind } from '../../../packages/render/effects/index.ts';
 import type { Open } from './Airborne.ts';
 import type { Movers } from './Movers.ts';
 import type { Place, PlaceView } from './Place.ts';
 import type { Things } from './Things.ts';
 import breeze from './breeze.wgsl?raw';
 
-/** `at`: where, along x and z, on the ground, or with its height between the two; the rest as the effects have it (Happening.ts `Happening`), but `kind` by its name, or in numbers. */
-export interface Asked { kind: string | Kind; at?: readonly number[]; when?: number; until?: number; seed?: number; size?: number; much?: number; hard?: number; places?: Happening[ 'places' ]; toward?: Vec; ground?: Vec; light?: Vec; bright?: number }
+/** `at`: where, along x and z, on the ground, or with its height between the two; the rest as the effects have it (Happening.ts `Happening`), but `kind` by its name, an element on a shape (`water@stream`: trials.ts), of whose numbers some may be others (`with`), or in numbers. */
+export interface Asked { kind: string | Kind; with?: Parameters<typeof tried>[ 1 ]; at?: readonly number[]; when?: number; until?: number; seed?: number; size?: number; much?: number; hard?: number; places?: Happening[ 'places' ]; toward?: Vec; ground?: Vec; light?: Vec; bright?: number }
 
 /** The most plants that spores rise from; and how far off from where they are asked for, metres. */
 const SPRINGS = 256, NEAR = 14;
@@ -51,7 +51,7 @@ export class Happens {
 	}
 
 	/** What each asks for; nothing, where the fire it is about does not burn. (The fire's light and the plants' are known once the light shines.) */
-	private happening( { kind, at = [], when = 0, seed = 1, light, bright = 1, ...more }: Asked ): Happening | null {
+	private happening( { kind, with: other, at = [], when = 0, seed = 1, light, bright = 1, ...more }: Asked ): Happening | null {
 
 		const { place } = this, [ x = 0, y = 0, z = y ] = at, where: Vec = at.length === 3 ? [ x, y, z ] : [ x, at.length ? place.groundAt( x, y ) : 0, y ];
 		if ( kind === 'campfire' ) {
@@ -61,7 +61,7 @@ export class Happens {
 
 		}
 		if ( kind === 'spores' ) return { kind: spores( light ?? [ 30, 30, 30 ] ), at: [ 0, 0, 0 ], when, seed, ...more, places: springs( place.shown, where ) };
-		const own = typeof kind === 'string' ? KINDS[ kind ] : kind;
+		const own = typeof kind !== 'string' ? kind : kind.includes( '@' ) ? tried( kind, other ) : KINDS[ kind ];
 		// (places on the ground, unless they say how high)
 		if ( more.places ) more.places = more.places.map( ( p ) => ( p.at.length === 3 ? p : { ...p, at: [ p.at[ 0 ], place.groundAt( p.at[ 0 ], p.at[ 1 ] ) + 0.02, p.at[ 1 ] ] as Vec } ) );
 		if ( ! own ) throw new Error( `no effect is called '${ String( kind ) }'` );
@@ -78,11 +78,11 @@ export class Happens {
 
 	}
 
-	/** What shines by a second: what does in the wood itself, and what happens there. */
+	/** What shines by a second, for as long as a game's frame is open: what does in the wood itself, and what happens there. */
 	lit( shining: Shining, time: number ): Shining {
 
 		this.tell();
-		const lamps = this.effects.lamps( time );
+		const lamps = this.effects.lamps( { from: time - 1 / 120, long: 1 / 60 } );
 		return lamps.length > 0 ? { ...shining, lamps: [ ...( shining.lamps ?? [] ), ...lamps ] } : shining;
 
 	}
@@ -98,7 +98,13 @@ export class Happens {
 
 	}
 
+	/** Draws what is solid of the elements among the wood's things. */
+	stand( pass: RenderPass, things: Things ): void { this.effects.stand( pass, things.eye ); }
+
 	lay( light: Light, things: Things, frame: GpuBuffer, turn: number ): void { this.effects.lay( light, things, frame, turn, this.view.eye ); }
+
+	/** What of the elements is seen through, over all else. */
+	upon( light: Light, things: Things, frame: GpuBuffer, turn: number ): void { this.effects.upon( light, things, frame, turn, this.view.eye, things.eye ); }
 
 	destroy(): void { this.effects.destroy(); }
 
