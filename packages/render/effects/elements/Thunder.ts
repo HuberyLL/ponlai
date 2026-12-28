@@ -84,6 +84,9 @@ export const thunderOn: Fits<typeof thunder> = {
 /** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
 const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, COATED = 4, NUMBERS = 16, SPOTS = 16;
 
+/** From farther off than the height of a picture, pixels, over this, no piece of an arc is long enough there to be seen straight, not even through a long lens. */
+const NARROW = 90;
+
 export class Thunder implements Drawer {
 
 	private all: readonly Own[] = [];
@@ -195,7 +198,7 @@ export class Thunder implements Drawer {
 
 	}
 
-	lay( { light, seen, frame, sees: eye }: Over ): void {
+	lay( { time, light, seen, frame, sees: eye, eye: from }: Over ): void {
 
 		const { lent: { kit }, points, cores, work } = this, { width, height } = seen, more = { srcFactor: 'one', dstFactor: 'one' };
 		if ( this.count === 0 ) return;
@@ -213,12 +216,21 @@ export class Thunder implements Drawer {
 			pass.draw( 2 * POINTS, this.count * BLOCK );
 			kit.render( 'coats of arcs', code, { ...how, vertex: 'coat', fragment: 'coatLight' } ).set( pass, all );
 			pass.draw( 4, this.count * BLOCK * COATED );
-			kit.render( 'cores of arcs', code, { ...how, vertex: 'core', fragment: 'coreLight' } ).set( pass, all );
-			pass.draw( 4, this.count * BLOCK * PIECES );
+			// (from near by each piece may be torn into four parts, of six corners each)
+			const near = this.nearest( time, from ) < height / NARROW;
+			kit.render( 'cores of arcs', code, { ...how, vertex: near ? 'coreNear' : 'core', fragment: 'coreLight' } ).set( pass, all );
+			pass.draw( near ? 24 : 4, this.count * BLOCK * PIECES );
 			pass.end();
 
 		} );
 		kit.computing( 'overlay', ( pass ) => kit.compute( 'overlay', overlay ).run( pass, { over: picture, frame }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+	}
+
+	/** How far off the nearest of its shapes is, metres. */
+	private nearest( time: number, [ x, y, z ]: Vec ): number {
+
+		return Math.min( ...this.all.filter( ( { one } ) => time >= one.from && time <= one.over ).flatMap( ( { one } ) => placesOn( one, time, SPOTS ) ).map( ( p ) => Math.hypot( p[ 0 ] - x, p[ 1 ] - y, p[ 2 ] - z ) ) );
 
 	}
 

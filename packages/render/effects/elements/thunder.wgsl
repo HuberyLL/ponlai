@@ -38,7 +38,7 @@ struct Knot { at: vec3f, light: u32 }
 @group( 0 ) @binding( 0 ) var<storage, read> strokes: array<Stroke>;
 @group( 0 ) @binding( 1 ) var<storage, read> stretches: array<Stretch>;
 @group( 0 ) @binding( 2 ) var<storage, read> knots: array<vec4f>;
-@group( 0 ) @binding( 3 ) var<storage, read> work: array<vec4u>;              // which stroke, and from which stretch on (ThunderStrikes.ts `writtenDown`)
+@group( 0 ) @binding( 3 ) var<storage, read> work: array<vec4u>;              // which stroke, from which stretch on, the block of the way it took before, and how late this one is (ThunderStrikes.ts `writtenDown`)
 @group( 0 ) @binding( 4 ) var<storage, read> energies: array<Discharge>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> points: array<Knot>;       // nine to a stretch
 @group( 0 ) @binding( 6 ) var<storage, read_write> cores: array<vec4u>;       // half how wide each is at both ends, metres; the light of the coat it has, and of the silk behind it (as `Knot.light`)

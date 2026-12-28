@@ -335,6 +335,8 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 /** Writes strokes down as the shaders read them, `from` being the first knot of the shape that an energy is on, and the blocks of stretches they are made of: which stroke, from which stretch on, and past which block the same stretches lie as they were when the same stroke went before (0: nowhere). As many as there is room for; those that come first are the ones that matter most. */
 export function writtenDown( strokes: readonly Stroke[], energies: readonly { what: Discharged; from: number }[], air: Cloud, blocks: number ): { numbers: Float32Array; work: Uint32Array } {
 
+	// (of the ways one stroke has taken: 255 the last, 0 the first)
+	const late = strokes.map( ( { seed }, i ) => { let before = 0, after = 0; while ( strokes[ i - before - 1 ]?.seed === seed ) before ++; while ( strokes[ i + after + 1 ]?.seed === seed ) after ++; return Math.round( 255 * after / Math.max( before + after, 1 ) ); } );
 	const numbers = new Float32Array( strokes.length * STROKE ), whole = new Uint32Array( numbers.buffer ), work: number[] = [];
 	strokes.forEach( ( s, i ) => {
 
@@ -350,7 +352,7 @@ export function writtenDown( strokes: readonly Stroke[], energies: readonly { wh
 		numbers.set( [ s.apart, s.age, s.tree.long, s.tree.reach ], o + 24 );
 		numbers.set( air.at.subarray( s.tree.tip * 3, s.tree.tip * 3 + 3 ), o + 28 );
 		whole[ o + 31 ] = s.air ? 0 : from;
-		for ( let k = 0; k < count; k += BLOCK ) work.push( i, first + k, k < older ? work.length / 4 + own : 0, 0 );
+		for ( let k = 0; k < count; k += BLOCK ) work.push( i, first + k, k < older ? work.length / 4 + own : 0, late[ i ] );
 
 	} );
 	return { numbers, work: Uint32Array.from( work ) };
