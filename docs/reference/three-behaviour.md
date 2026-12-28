@@ -35,7 +35,7 @@ Check: none; judgement.
 **r187.** Three TSL methods take their receiver out of order: `t.mix( a, b )` is
 mix( a, b, t ), `x.step( edge )` is step( edge, x ) and `x.smoothstep( low, high )` is
 smoothstep( low, high, x ). Write the function form, imported from `three/tsl`
-(`post/fsr3/Upsample.ts`, the comment on `ffxLerp`).
+(`upscale/Upsample.ts`, the comment on `ffxLerp`).
 
 Check: the lint rule `ponlai/tsl-method-order`; `tools/render/wgsl-build.mjs` and the byte
 comparison of the parity captures across an upgrade.
@@ -124,7 +124,7 @@ uniform names. This happens when two shaders that use it are built, whether comp
 materials: three.js emits the function once and reuses its code with the first build's names, and
 the second shader fails to compile. Pass the uniforms in as the helper's arguments, or keep it a
 plain function expanded where it is called. This has occurred between compute kernels
-(`post/fsr3/Common.ts`, `sky/CloudKernels.ts`) and between materials (`post/PipelineDisplay.ts`
+(`upscale/Common.ts`, `sky/CloudKernels.ts`) and between materials (`post/PipelineDisplay.ts`
 `coolShare`, which broke the rain's materials under TAA; `vegetation/VegetationLighting.ts`;
 `lighting/LocalLights.ts` `shadeLocalLights`). A material built twice, for two render-target
 layouts, is affected too (`post/Motion.ts`).

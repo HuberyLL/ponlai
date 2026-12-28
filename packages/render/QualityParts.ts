@@ -29,8 +29,7 @@
 //
 // One per scene: the render pipeline makes it as it sets the renderer up (RenderStages.ts
 // `setUpRenderer`), and the island registers its layer in its first stage.
-import type { QualityLayer } from './GraphicsOptions.ts';
-import type { RuntimeParts } from './Quality.ts';
+import type { QualityLayer, RuntimeParts } from './GraphicsOptions.ts';
 
 type Head<S extends string> = S extends `${ infer H }.${ string }` ? H : S;
 export type PartFields<P, Paths extends readonly string[]> = Extract<Head<Paths[ number ]>, keyof P>;

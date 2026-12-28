@@ -1,7 +1,7 @@
 // A sky told by numbers alone, so that a worker can make the very same one.
 import type { Library } from '../clouds/Roster.ts';
 import { sunAt } from './Day.ts';
-import { Skies, type SkyName, type Turn } from './Weathers.ts';
+import { SKIES, Skies, type SkyName, type Turn } from './Weathers.ts';
 
 export interface Told {
 	seed: number;
@@ -24,6 +24,50 @@ export function turnBy( { own, pace, weathers, takes }: Told, t: number ): Turn 
 
 	const s = ( t - own ) / pace, k = Math.max( weathers.filter( ( [ from ] ) => from <= s ).length - 1, 0 ), [ from, to ] = weathers[ k ], f = Math.min( Math.max( ( s - from ) / takes, 0 ), 1 );
 	return k === 0 ? { from: to, to, progress: 1 } : { from: weathers[ k - 1 ][ 1 ], to, progress: f * f * ( 3 - 2 * f ) };
+
+}
+
+/** How hard it rains over the eye at one of the scene's seconds, 0 to 1, a downpour. */
+function rainAt( told: Told, s: number ): number {
+
+	const { from, to, progress } = turnBy( told, told.own + s * told.pace ), drops = SKIES[ from ].drops * ( 1 - progress ) + SKIES[ to ].drops * progress, k = Math.min( Math.max( ( drops - 0.3 ) / 0.7, 0 ), 1 );
+	return 0.5 * k * k * ( 3 - 2 * k ) + 0.5 * Math.min( Math.max( drops - 1, 0 ), 1 );
+
+}
+
+/** How hard it rains, how wet that has left what lies open ( 0.6: soaked, 1: under a film of water ), and how much drips from the leaves: 0 to 1. */
+export interface Rains { hard: number; wet: number; drips: number }
+
+/** s that it takes, about: to get wet in a downpour; for a film to run off; for what has soaked in to dry; for the leaves to gather drops, and to lose them. It is added up in steps so long. */
+const WETS = 9, SHEDS = 100, DRIES = 900, GATHERS = 6, DRIPS = 16, STEP = 0.5;
+
+/** What `long` seconds of the rain that falls at `t` make of what was there. */
+function rainedOn( { wet, drips }: Rains, hard: number, long: number ): Rains {
+
+	return {
+		hard,
+		wet: hard > 0 ? wet + ( 1 - wet ) * ( 1 - Math.exp( - long * hard / WETS ) ) : wet > 0.6 ? 0.5 + ( wet - 0.5 ) * Math.exp( - long / SHEDS ) : wet * Math.exp( - long / DRIES ),
+		drips: drips + ( hard - drips ) * ( 1 - Math.exp( - long / ( hard > drips ? GATHERS : DRIPS ) ) ),
+	};
+
+}
+
+/** how far each sky has been added up: whole steps from its first change on, so it never matters who asked before */
+const added = new WeakMap<Told, { steps: number; is: Rains }>();
+
+/** The rain at one of the scene's seconds and what it has left behind: the same however the scene got there. */
+export function rainsBy( told: Told, s: number ): Rains {
+
+	// ( until the first change the weather has been the same for ever )
+	const first = told.weathers[ 1 ]?.[ 0 ] ?? Infinity, before = rainAt( told, Math.min( first, s ) ), begins: Rains = { hard: before, wet: before > 0 ? 1 : 0, drips: before };
+	if ( s <= first ) return begins;
+	const steps = Math.floor( ( s - first ) / STEP );
+	let sum = added.get( told );
+	if ( ! sum || sum.steps > steps ) sum = { steps: 0, is: begins };
+	for ( ; sum.steps < steps; sum.steps ++ ) sum.is = rainedOn( sum.is, rainAt( told, first + sum.steps * STEP ), STEP );
+	added.set( told, sum );
+	const { wet, drips } = rainedOn( sum.is, rainAt( told, first + steps * STEP ), s - first - steps * STEP );
+	return { hard: rainAt( told, s ), wet, drips: drips > 0.004 ? drips : 0 };
 
 }
 

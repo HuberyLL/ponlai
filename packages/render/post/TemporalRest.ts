@@ -1,6 +1,6 @@
 // The temporal modes' rest convergence: a scene at rest converges once, from scratch.
 //
-// fsr3/Fsr3Upscaler.ts and GroundTruth.ts drive it. A running temporal resolve is a function of the
+// Fsr3Upscaler.ts and GroundTruth.ts drive it. A running temporal resolve is a function of the
 // frames before it, so a paused frame would depend on how the page got there: the history's
 // weights, the jitter's place in its sequence, the camera's last moves. A scene at rest (a paused
 // clock, a still camera, nothing else changing) therefore converges once, from scratch, the way the
@@ -39,7 +39,7 @@ export interface TemporalFrame {
 	// false while something changes the image on its own (a sky bake in flight, a transition)
 	stable?: boolean;
 	// the scene clock's step this frame (seconds, 0 while paused) and the pacer's nominal interval
-	// (ms): FSR 3's frame time (fsr3/Fsr3Upscaler.ts)
+	// (ms): FSR 3's frame time (Fsr3Upscaler.ts)
 	step?: number;
 	interval?: number;
 }

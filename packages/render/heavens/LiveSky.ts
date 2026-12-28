@@ -59,7 +59,7 @@ export interface LiveSkyOptions {
 	stock?: StockOptions;
 }
 /** `s`: the scene's second, which may stand still; `seconds`: how many went by for the eye since the last frame: what it saw before counts for less and less. */
-export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace>; /** the camera's picture waits for `looks` */ waits?: boolean }
+export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace>; /** the camera's picture waits for `looks` */ waits?: boolean; /** lightning strikes whatever the weather: for who makes its shaders ready */ strikes?: boolean }
 /** What goes on in the sky at that moment. */
 export interface SkyNow {
 	day: Day;
@@ -153,7 +153,7 @@ export class LiveSky {
 
 	}
 
-	frame( { s, seconds, view, pace, waits }: Moment ): SkyNow {
+	frame( { s, seconds, view, pace, waits, strikes = false }: Moment ): SkyNow {
 
 		const { options: { kit, told, beyond }, skies, clouds, main, rest, slicer, air } = this, t = told.own + s * told.pace, k = this.sliceAt( s );
 		if ( this.taken !== k ) {
@@ -173,7 +173,7 @@ export class LiveSky {
 		beyond.on_ground();
 		clouds.aglow = beyond.aglow;
 
-		const of = strokeNext( told.seed, clock_, Math.min( Math.max( weather.kind.drops - 1, 0 ), 1 ), AHEAD ), burns = of ? flares( of, clock_ ) : 0, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit ) as unknown as V3 } : undefined;
+		const of = strokeNext( told.seed, clock_, strikes ? 1 : Math.min( Math.max( weather.kind.drops - 1, 0 ), 1 ), AHEAD ), burns = of ? flares( of, clock_ ) : 0, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit ) as unknown as V3 } : undefined;
 		const does = { ...this.frames < HASTY ? HASTE : PACE, ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { looked } = rest;
 		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even }, sheets: weather.sheets, showers: weather.showers, soon: { after, sheets: skies.layers( t + after ).sheets }, winds: skies.winds, seconds: Math.max( seconds, 1 / 240 ), own: goes, gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does, waits );
 		this.unit = unit;

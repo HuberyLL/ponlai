@@ -1,4 +1,4 @@
-// needs: frame.wgsl, format.wgsl, wind.wgsl, ask.wgsl, paint.wgsl, spread.wgsl, damp.wgsl and washed.wgsl ( of the water )
+// needs: frame.wgsl, format.wgsl, wind.wgsl, ask.wgsl, paint.wgsl, spread.wgsl, damp.wgsl and washed.wgsl ( of the water ), rained.wgsl
 // Asks the triangle behind each pixel what is seen there, and writes it down as the ground does it: colour, roughness, the
 // way it faces, how much comes through it and how far what is gathered in it agrees.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -15,6 +15,44 @@
 @group( 0 ) @binding( 11 ) var facing: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 12 ) var moves: texture_storage_2d<rgba16float, write>;        // how far the wind has taken it since the last picture, metres; and what it is made of ( light/faces.wgsl )
 @group( 0 ) @binding( 13 ) var rests: texture_storage_2d<rgba16uint, write>;         // the way its triangle faces the eye, and how far the wind has taken it from where it rests ( light/shown.wgsl )
+
+fn beadLots( v: vec3u ) -> vec3f {
+
+	// ( pcg3d: Jarzynski and Olano, Hash Functions for GPU Rendering, JCGT 2020 )
+	var h = v * 1664525u + 1013904223u;
+	h.x += h.y * h.z; h.y += h.z * h.x; h.z += h.x * h.y;
+	h ^= h >> vec3u( 16u );
+	h.x += h.y * h.z; h.y += h.z * h.x; h.z += h.x * h.y;
+	return vec3f( h >> vec3u( 8u ) ) / 16777216.0;
+
+}
+/** Drops that stand on a leaf: which way their face looks at a place, and how much of it is theirs. A cell of the room holds one ball at
+ * the most, and where a leaf cuts through it stands a drop as wide as the cut; `wide`: how much of it a pixel sees, metres. Those smaller than a pixel are the film. */
+fn beaded( q: vec3f, n: vec3f, wide: f32, much: f32 ) -> vec4f {
+
+	const CELLS = array<f32, 2>( 0.011, 0.0046 );
+	var out = vec4f( n, 0 );
+	if ( wide > 0.003 ) { return out; }
+	for ( var s = 0u; s < 2; s ++ ) {
+
+		let cell = CELLS[ s ];
+		let at = fract( q / 1024 ) * 1024 / cell;
+		let i = vec3u( vec3i( floor( at ) ) );
+		let own = beadLots( i + s * 977 );
+		if ( own.x > 0.75 * much ) { continue; }
+		let ball = 0.38 * mix( 0.45, 1.0, own.y );
+		let d = fract( at ) - ( ball + 0.02 + ( 1 - 2 * ball - 0.04 ) * beadLots( i + 7919 + s ) );
+		let off = dot( d, n );
+		let round_ = sqrt( max( ball * ball - off * off, 0.0 ) );
+		let across = d - n * off;
+		let far = length( across ) / max( round_, 1e-4 );
+		let shown = smoothstep( 0.8, 1.8, round_ * cell / wide ) * step( 0.06, round_ );
+		if ( far < 1 && shown > out.w ) { out = vec4f( normalize( n * sqrt( 1 - 0.85 * far * far ) + across / round_ * 0.92 ), shown ); }
+
+	}
+	return out;
+
+}
 
 fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
@@ -48,6 +86,27 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 		let wet = washedAt( a.rest, a.rest.y - groundUnder( a.rest.xz ) );
 		colour = mix( colour, dampOf( colour, PORES_ROCK ), wet.y );
 		rough = roughOf( rough, vec2f( wet.x * wet.y, wet.y ) );
+
+	}
+	let rained = rainedOn( a.rest, n, vec2f( at.xy ) );
+	if ( rained > 0 ) {
+
+		// ( leaves shed water, and dead ones drink it; so do bark and stone )
+		let most = max( colour.r, colour.g );
+		let takes = select( 0.5, mix( 0.12, 0.5, smoothstep( 0.0, 0.25, ( colour.r - colour.g ) / max( most, 1e-4 ) ) ), p.sheet );
+		let holds = select( 0.75, 0.85, p.sheet );
+		let film = filmOf( rained ) * holds;
+		colour = soaking( colour, takes * soakOf( rained ) );
+		rough = mix( rough, FILM, film );
+		if ( ! p.sheet ) { let smooth_ = a.normal / max( long, 1e-4 ); n = normalize( mix( n, select( smooth_, -smooth_, dot( smooth_, v ) < 0 ), 0.6 * film ) ); }
+		else if ( film > 0.3 && a.normal.y > 0 ) {
+
+			let bead = beaded( a.rest, n, distance( a.rest, frame.eye.xyz ) / frame.lens.y, rained );
+			n = normalize( mix( n, bead.xyz, bead.w ) );
+			rough = mix( rough, 0.12, bead.w );
+			colour *= 1 - 0.2 * bead.w;
+
+		}
 
 	}
 	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), rough ) );

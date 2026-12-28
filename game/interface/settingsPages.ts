@@ -2,8 +2,8 @@
 // change does is seen as it is made.
 //
 // A line is a setting: its name, and what sets it. The lines are data (Settings.ts SETTINGS, and the
-// render pipeline's own options), so nothing here knows one from another but for what a line leaves
-// without effect, and the few whose choices are this screen's.
+// render pipeline's own options), so nothing here knows one from another but for the few whose choices are
+// this screen's.
 import { amount, choice, page, say, when, words, type Fact, type Option, type Saying } from '../../packages/ui/sentences.ts';
 import { QUALITY_TIERS, type QualityTier } from '../../packages/render/setup.ts';
 import type { Host } from './Play.ts';
@@ -13,8 +13,6 @@ import { word } from './words.ts';
 
 export const PAGES = [ 'display', 'graphics', 'controls', 'keys', 'sound', 'game' ] as const;
 export type SettingsPage = typeof PAGES[ number ];
-/** what a line leaves without effect while it is off: what reads the meadow's shadows, and the bloom's light */
-const NEEDS: Readonly<Record<string, string>> = { contactShadows: 'meadowShadows', ao: 'meadowShadows', flare: 'bloom' };
 
 /** `waits`: which act's key is being asked for, and in which column. */
 export function settingsPages( settings: Settings, host: Host, open: () => SettingsPage | null, waits: () => { act: Action; column: number } | null, ask: ( act: Action, column: number ) => void ): readonly Saying[] {
@@ -24,14 +22,11 @@ export function settingsPages( settings: Settings, host: Host, open: () => Setti
 
 	const option = ( id: string ): Fact => {
 
-		const { model } = settings, o = model.findOption( id )!, needs = NEEDS[ id ], record = () => settings.graphics.options;
-		// (off is the choice that makes each of its fields false)
-		const isOff = ( other: string ) => { const q = model.findOption( other )!.choices.find( ( c ) => c.id === record()[ other ] ); return q !== undefined && Object.values( q.values ).every( ( v ) => v === false ); };
-		const barred = needs ? () => isOff( needs ) ? `${ named( needs ) }：${ word( 'choice.off' ) }` : null : undefined;
+		const { model } = settings, o = model.findOption( id )!, record = () => settings.graphics.options;
 		const high = () => host.output.high, all = o.choices.map( ( c ) => c.id );
 		const of = id === 'resolution' ? () => all.filter( ( c ) => c === 'native' || Number( c ) < high() || c === record()[ id ] ).map( ( c ) => ( { id: c, name: c === 'native' ? `${ host.output.wide } × ${ high() }` : `${ Math.round( Number( c ) * host.output.wide / high() ) } × ${ c }` } ) )
 			: id === 'frameRate' ? () => all.filter( ( c ) => c === 'auto' || host.output.rate / Number( c ) >= 29 || c === record()[ id ] ).map( ( c ) => ( { id: c, name: c === 'auto' ? called( id, c ) : String( Math.round( host.output.rate / Number( c ) ) ) } ) )
-			: () => all.map( ( c ) => ( { id: c, name: called( id, c ), barred } ) );
+			: () => all.map( ( c ) => ( { id: c, name: called( id, c ) } ) );
 		return one( id, of, () => record()[ id ], ( c ) => settings.setGraphics( model.withChoice( settings.graphics, id, c ) ) );
 
 	};

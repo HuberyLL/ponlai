@@ -1,23 +1,23 @@
 import * as THREE from 'three/webgpu';
 import { Fn, texture, textureLoad, uniform, float, int, ivec2, vec4, max, select, screenCoordinate } from 'three/tsl';
-import { clamp } from './Tsl.ts';
-import { debugFlags } from '../../debug/DebugFlags.ts';
-import type { TemporalSettings } from '../../Quality.ts';
-import { jitter } from '../Jitter.ts';
-import { isClearWater, motionState, onTaaCut, setGlintReactive } from '../Motion.ts';
-import { TemporalRest, restEpoch, restKey, type TemporalFrame } from '../TemporalRest.ts';
-import { sceneEvents } from '../SceneEvents.ts';
-import { sharpenScale } from '../FSR.ts';
-import type { FrameGraph, ResourceHandle, SizeClass } from '../graph/FrameGraph.ts';
-import type { PassBuilder } from '../graph/GraphCompiler.ts';
-import { Fsr3Bindings, type Fsr3Inputs } from './Bindings.ts';
-import { createPassKernels, type Fsr3PassKernels } from './Passes.ts';
-import * as H from './Host.ts';
-import * as R from './Resources.ts';
+import { clamp } from '../upscale/Tsl.ts';
+import { debugFlags } from '../debug/DebugFlags.ts';
+import type { TemporalSettings } from '../Quality.ts';
+import { jitter } from './Jitter.ts';
+import { isClearWater, motionState, onTaaCut, setGlintReactive } from './Motion.ts';
+import { TemporalRest, restEpoch, restKey, type TemporalFrame } from './TemporalRest.ts';
+import { sceneEvents } from './SceneEvents.ts';
+import { sharpenScale } from './FSR.ts';
+import type { FrameGraph, ResourceHandle, SizeClass } from './graph/FrameGraph.ts';
+import type { PassBuilder } from './graph/GraphCompiler.ts';
+import { Fsr3Bindings, type Fsr3Inputs } from '../upscale/Bindings.ts';
+import { createPassKernels, type Fsr3PassKernels } from '../upscale/Passes.ts';
+import * as H from '../upscale/Host.ts';
+import * as R from '../upscale/Resources.ts';
 import { fsr3MipBiasScale } from './MipBias.ts';
-import { preExposure } from '../PreExposure.ts';
-import type { N } from './Core.ts';
-import { FsrRcasF } from './Fsr1Rcas.ts';
+import { preExposure } from './PreExposure.ts';
+import type { N } from '../upscale/Core.ts';
+import { FsrRcasF } from '../upscale/Fsr1Rcas.ts';
 
 // The app's FSR 3.1 upscaler, on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder.
 //

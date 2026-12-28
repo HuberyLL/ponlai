@@ -7,9 +7,10 @@
 //   stand    its solids among all else that stands: they tell of themselves what the ground does ( guest.wgsl ), and are lit like it
 //   shade    what it takes from the light of what stands behind it, once that is known: smoke before the sun
 //   upon     what is seen through, over the picture that is lit, its water and its sky with it
+//   late     what is so fine and so fast that no picture tells anything of the next: rain, over what is gathered from many
 //
 // A guest keeps nothing of the wall clock: what it shows follows from the second of the picture and from what it was told.
-import type { GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
+import type { Bindings, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
 import type { Lamp, Light, Seen } from '../../render/light/index.ts';
 import type { Vec, View } from '../maths.ts';
 import code from './guest.wgsl?raw';
@@ -34,8 +35,8 @@ export interface Moment {
 	/** the height of the sea, metres */
 	sea: number;
 }
-/** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. */
-export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer }
+/** A picture that is drawn, for what is laid over it: its light in `sum`, four numbers a pixel; in `seen` its depth, that of the solids for `shade`, and with the water before them for `upon`. `maps`: what the guests' own shade has left of the sun's light there ( cast.wgsl `leftBy` ). */
+export interface Lit extends Moment { light: Light; seen: Seen; sum: GpuBuffer; maps: { code: string; bindings: Bindings } }
 
 export interface Guest {
 	find?( now: Moment ): void;
@@ -49,6 +50,8 @@ export interface Guest {
 	stand?( pass: RenderPass, now: Moment ): void;
 	shade?( lit: Lit ): void;
 	upon?( lit: Lit ): void;
+	/** `gathered`: the picture as large as it is shown; `lit` as for `upon`, but nothing goes into its `sum` any more. */
+	late?( lit: Lit, gathered: GpuTexture ): void;
 	destroy(): void;
 }
 

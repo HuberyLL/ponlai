@@ -335,7 +335,7 @@ export async function startWood( address: string ): Promise<void> {
 				over.look( seen );
 				over.move( moves );
 				const step = i > begin ? time - pictures[ i - 1 ].time : 0;
-				( larger ? [ larger.begin( seen, time, step ) ] : shifts ).forEach( ( shift, turn ) => {
+				( larger ? [ larger.begin( seen, step ) ] : shifts ).forEach( ( shift, turn ) => {
 
 					const open = openAt( time, turn, larger ? 1 : frames );
 					if ( wind ) place.flicker( { ...wind, time: open.from + open.long / 2 } );

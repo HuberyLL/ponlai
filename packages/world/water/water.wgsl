@@ -162,7 +162,10 @@ const OWN_FACES = 4;
 	if ( far > NEAR_SEA ) {
 
 		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
-		hazed = mix( hazed, held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
+		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c;
+		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl )
+		if ( frame.rain.x > 0 ) { afar = afar * air.a + air.rgb * ( 1 - air.a ); }
+		hazed = mix( hazed, afar, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
 
 	}
 	c = hazed;

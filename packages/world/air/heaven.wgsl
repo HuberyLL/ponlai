@@ -9,6 +9,7 @@
 @group( 0 ) @binding( 6 ) var bolt: texture_2d<f32>;						// the line of a stroke of lightning, the same
 @group( 0 ) @binding( 7 ) var flash: texture_2d<f32>;						// and what the clouds make of its light
 @group( 0 ) @binding( 8 ) var<storage, read_write> free_out: array<f32, 8>;
+@group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;						// the light in the air before the eye ( fog.wgsl )
 
 // The mean light turned once in the clouds within a degree of a place in their picture ( rings.wgsl ).
 fn thin_about( uv: vec2f ) -> f32 {
@@ -61,6 +62,14 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 		let level = vec3f( d.xy, max( d.z, 0.0005 ) );
 		l = held( d ) * ( clouds.light + clouds.kept * textureSampleLevel( world, smooth_, round_at( level ), 0.0 ).xyz ) + clouds.left * textureLoad( heaven, at.xy, 0 ).xyz + rings( d, clouds.far, 1.0 - clouds.left, q );
 		if ( heavens.ring.w > 0.0 ) { l += heavens.ring.w * ( textureSampleLevel( flash, smooth_, q, 0.0 ).xyz + textureLoad( bolt, at.xy, 0 ).xyz ); }
+		// ( the rain round the eye stands before the sky as before the land; the clear air's own light the sky has already )
+		if ( frame.rain.x > 0.0 ) {
+
+			let n = vec2f( textureDimensions( fog ).xy );
+			let air = textureSampleLevel( fog, smooth_, vec3f( clamp( uv, 0.5 / n, 1.0 - 0.5 / n ), slice( min( 0.95 * FOG_FAR, RAINS_FROM / max( way.y, 1e-3 ) ) ) ), 0.0 );
+			l = l * air.a + air.xyz * ( 1.0 - air.a );
+
+		}
 		if ( heavens.ring.z > 0.0 && apart( d, V.sun.xyz ) < FACE ) { l += clouds.left * SHINES * heavens.ring.z * sunlight( V.eye.z ); }
 
 	}

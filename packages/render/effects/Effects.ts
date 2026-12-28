@@ -40,15 +40,21 @@ import parcels from './parcels.wgsl?raw';
 import cloud from './cloud.wgsl?raw';
 import castmap from './castmap.wgsl?raw';
 import castpieces from './castpieces.wgsl?raw';
+import cloudshades from './cloudshades.wgsl?raw';
 import shades from './shades.wgsl?raw';
 import cloudlit from './cloudlit.wgsl?raw';
 import clouded from './clouded.wgsl?raw';
 import uneven from './uneven.wgsl?raw';
 
 const clouds = fitted + clouds_;
+/** What clouds take of the light that a scene's own maps have left. */
+const THROUGH_BOTH = 'fn leftOf( p: vec3f, toward: vec3f ) -> f32 { return 1 - leftBy( p, toward ) * ( 1 - throughClouds( p, toward ) ); }\n';
 
 /** What the scene lends: how its wind blows (breeze.wgsl says what is asked), and how it goes on the whole, metres a second; the bodies that may hold an energy, by name; the other places that a ring may open onto; the meshes of the things that go where a shape goes; how high its ground is at a place along x and z, which of its meshes have the shapes that pieces are asked for by name, each a metre across, and how far they go from their middle along their own axes, how those are drawn, and the files of the fires that are played back (Played.ts); how it writes down what is solid, where not as render/light/writes.wgsl does. */
-export interface Around { breeze?: { code: string; bindings: Bindings }; drift?: () => Vec; bodies?: Readonly<Record<string, Shape>>; views?: Readonly<Record<string, View>>; things?: Readonly<Record<string, readonly number[]>>; ground?: ( x: number, z: number ) => number; fires?: Readonly<Record<string, ArrayBuffer>>; shapes?: Readonly<Record<string, { meshes: readonly number[]; half: Vec }>>; draws?: { layout: readonly object[]; draw( pass: RenderPass, copies: Copies ): void }; writes?: Writes; /** the scene draws what the sun sees into maps of its own (`round`, `cast`), and takes the shade of it from the picture itself: here only clouds do */ casts?: boolean; /** what it shows is not the mean of many frames of one moment: flames and smoke without grain (Light.ts `Vapour`) */ smooth?: boolean }
+export interface Around { breeze?: { code: string; bindings: Bindings }; drift?: () => Vec; bodies?: Readonly<Record<string, Shape>>; views?: Readonly<Record<string, View>>; things?: Readonly<Record<string, readonly number[]>>; ground?: ( x: number, z: number ) => number; fires?: Readonly<Record<string, ArrayBuffer>>; shapes?: Readonly<Record<string, { meshes: readonly number[]; half: Vec }>>; draws?: { layout: readonly object[]; draw( pass: RenderPass, copies: Copies ): void }; writes?: Writes; /** the scene draws what the sun sees into maps of its own (`round`, `cast`), and takes the shade of it from the picture itself: here only clouds do */ casts?: boolean; /** what it shows is not the mean of many frames of one moment: flames and smoke without grain (Light.ts `Vapour`) */ smooth?: boolean; /** it asks for what is fine and fast by itself, over the finished picture (`late`) */ lately?: boolean }
+
+/** What a scene's own maps of what the sun sees leave of its light: `leftBy( p, toward )`, from 0 to 1, and what that is asked with (bindings 27 and 28). */
+export interface Maps { code: string; bindings: Bindings }
 
 /** Copies of the scene's meshes, three rows of four numbers each. */
 export interface Copies { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[] }
@@ -343,14 +349,15 @@ export class Effects {
 	/** The clouds by how far off they are, the nearest first. */
 	private nearest( eye: Vec ): { i: number; off: number }[] { return this.shown.map( ( { at }, i ) => ( { i, off: Math.hypot( ...at.map( ( v, a ) => v - eye[ a ] ) ) } ) ).sort( ( a, b ) => a.off - b.off ); }
 
-	/** Takes from a frame's lit things what clouds and pieces keep of the sun's light. A part of `lay`, but where the scene has maps of its own (`Around.casts`): that one asks for it as soon as its things are lit. */
-	shade( light: Light, seen: Seen, frame: GpuBuffer, eye: Vec ): void {
+	/** Takes from a frame's lit things what clouds and pieces keep of the sun's light. A part of `lay`, but where the scene has maps of its own (`Around.casts`): that one asks for it as soon as its things are lit, and says what those maps have taken already: what is dark gets no darker. */
+	shade( light: Light, seen: Seen, frame: GpuBuffer, eye: Vec, maps?: Maps ): void {
 
 		const nearest = this.nearest( eye );
 		if ( nearest.length > 0 || ! this.around.casts && ( this.copies.draws.length > 0 || this.beside ) || this.casting ) {
 
 			const [ a = CLOUDS, b = CLOUDS ] = nearest.map( ( { i } ) => i ), box = ( i: number ) => ( { buffer: this.clouds, offset: i * STRIDE, size: STRIDE } ), cells = ( i: number ) => this.cells[ i ]?.lit ?? this.nothing;
-			light.casts( { code: clouds + castmap + shades, bindings: { cast_: this.castBy, pieces: this.castmap, clamps: this.clamps, cloudA: box( a ), cellsA: a === CLOUDS ? this.nothing : cells( a ), cloudB: box( b ), cellsB: b === CLOUDS ? this.nothing : cells( b ) } }, seen, frame );
+			const own = maps ? { code: maps.code + THROUGH_BOTH, bindings: maps.bindings } : { code: castmap + shades, bindings: { cast_: this.castBy, pieces: this.castmap } };
+			light.casts( { code: clouds + cloudshades + own.code, bindings: { ...own.bindings, clamps: this.clamps, cloudA: box( a ), cellsA: a === CLOUDS ? this.nothing : cells( a ), cloudB: box( b ), cellsB: b === CLOUDS ? this.nothing : cells( b ) } }, seen, frame );
 
 		}
 
@@ -378,9 +385,12 @@ export class Effects {
 		}
 		// (another place that is seen through a ring hides what lies behind that)
 		this.threads.lay( seen, frame, light.mist );
-		this.specks.lay( seen, frame, light.mist );
+		if ( ! this.around.lately ) this.specks.lay( seen, frame, light.mist );
 
 	}
+
+	/** Lays what is fine and fast, sparks and what is flung, right over a finished picture of any size (light/Specks.ts `late`). */
+	late( light: Light, seen: Seen, onto: GpuTexture ): void { this.specks.late( seen, onto, light.mist ); }
 
 	/** Lays over the frame, mist and all, what of the elements is seen through or hangs in the air (Drawer.ts `lay`). */
 	upon( light: Light, seen: Seen, frame: GpuBuffer, turn: number, eye: Vec, sees: GpuBuffer ): void {

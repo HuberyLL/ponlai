@@ -11,6 +11,7 @@ import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
+import rained from '../rain/rained.wgsl?raw';
 import settle from './settle.wgsl?raw';
 import { DAMP } from '../water/damp.ts';
 
@@ -403,7 +404,7 @@ export class Things {
 
 		if ( ! this.near.count || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + rained + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}

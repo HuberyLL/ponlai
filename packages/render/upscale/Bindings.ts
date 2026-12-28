@@ -16,7 +16,7 @@ import {
 	type Fsr3ShaderOptions, type Fsr3FramePlan, type Fsr3UpscalerGenerateReactiveConstants,
 } from './Host.ts';
 import * as R from './Resources.ts';
-import { ownBinding } from '../../util/OwnBinding.ts';
+import { ownBinding } from '../util/OwnBinding.ts';
 
 // FSR 3's bindings: the constant buffers and resource callbacks by their upstream names.
 //

@@ -16,11 +16,16 @@ export interface Shot {
 	/** where the sun stands; and how high, degrees */
 	sun: readonly [ number, number, number ];
 	high: number;
+	/** how far the print and the balance of the colours that suit a picture of the clouds alone are taken back, 0 to 1: under a closed sky they would leave the land under it all but black, and blue */
+	eased?: number;
 }
 
 const SQUARE = 32;
 // a lens scatters a little of its light widely: three glows, as shares of the picture's height
 const GLOWS = [ 1 / 130, 1 / 40, 1 / 14 ];
+
+/** what is taken back at the most of each ( Shot `eased` ) */
+const EASES = { print: 0.65, colours: 0.42 };
 
 export class Grading {
 
@@ -61,7 +66,12 @@ export class Grading {
 	}
 
 	/** What `develop` does with a picture. */
-	gradeOf( { high }: Pick<Shot, 'high'>, open: number, bright: number ): Grade { return exposed( tone( high, open ), bright ); }
+	gradeOf( { high, eased = 0 }: Pick<Shot, 'high' | 'eased'>, open: number, bright: number ): Grade {
+
+		const grade = exposed( tone( high, open ), bright ), [ r, g, b ] = grade.wb.map( ( v ) => v ** ( 1 - EASES.colours * eased ) );
+		return eased === 0 ? grade : { ...grade, wb: [ r, g, b ], dusk: 1 + ( grade.dusk - 1 ) * ( 1 - EASES.print * eased ) };
+
+	}
 
 	/** The finished picture, ready for a screen. `open`: how open the sky is, from 0 to 1; `bright`: its mean light. The caller lets the texture go. */
 	develop( shot: Shot, open: number, bright: number ): GpuTexture {

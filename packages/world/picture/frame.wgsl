@@ -18,6 +18,8 @@ struct Frame {
 	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl )
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
 	grounds: array<vec4f, 2>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
+	rain: vec4f,            // how hard it rains, 1 a downpour; how wet that has left what lies open: up to 0.6 water soaks in, then it stands on things as a film; how much drips from the crowns; and whether `roofs` ( rain/rained.wgsl ) tells of what stands here
+	falls: vec4f,           // how far the rain is blown aside for each metre that it falls; and the corner of the square that `roofs` tells of
 }
 
 fn placeOf( f: ptr<uniform, Frame>, uv: vec2f, depth: f32 ) -> vec3f {
@@ -73,3 +75,7 @@ fn woven( pixel: vec2f, turn: f32 ) -> f32 { return fract( 52.9829189 * fract( d
 fn toldOf( through: f32, agree: f32 ) -> f32 { return 2 * round( clamp( agree, 0, 1 ) * 15 ) + 0.98 * clamp( through, 0, 1 ); }
 fn throughOf( told: f32 ) -> f32 { return ( told - 2 * floor( told / 2 ) ) / 0.98; }
 fn agreeOf( told: f32 ) -> f32 { return floor( told / 2 ) / 15; }
+
+/** from how high over the sea the rain falls, metres; and how much of the light on its way through it a metre scatters: from a downpour one sees half a mile ( about twice what Atlas 1953 measured, as a rain that is seen has large drops ) */
+const RAINS_FROM = 900.0;
+fn rainVeil( hard: f32 ) -> f32 { return 0.005 * pow( hard, 1.3 ); }

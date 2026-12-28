@@ -7,6 +7,7 @@
 import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
+import rained from '../rain/rained.wgsl?raw';
 import far from './far.wgsl?raw';
 import halve from './halve.wgsl?raw';
 import portray from './portray.wgsl?raw';
@@ -16,8 +17,6 @@ import ways from './ways.wgsl?raw';
 
 /** ways.wgsl; a picture's side, pixels, how many smaller ones go into each way of one, and how many times each sheet is halved */
 const WAYS = 8, SIDE = 112, FINE = 4, LEVELS = 5, SHEETS = 32;
-/** a picture's third target, how far the wind has moved what is there, for what stands still */
-export const STILL = { format: 'rgba16float', writeMask: 0 };
 /** smaller than so many pixels round its middle a tree is not drawn */
 const LEAST = 0.45;
 
@@ -127,7 +126,7 @@ export class Far {
 	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
 		const { kit, trees, balls, colours, faces } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { PICTURED, NEAREST, FARTHEST, BEGINS, SIDE, LEVELS };
-		const step = square < 0 ? kit.render( 'far trees', frame + ways + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
+		const step = square < 0 ? kit.render( 'far trees', frame + ways + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
 		step.set( pass, { frame: uniform, trees, balls, seen: c.seen, colours, faces, smoothly } );
 		pass.drawIndirect( c.args, 0 );
 

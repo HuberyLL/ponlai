@@ -78,7 +78,9 @@ from `game/`.
   (`light/Squares.ts`). FSR 3 then gathers the last pictures into one as large as it is shown
   (`picture/Gathers.ts`). Its sea moves by the
   waves of the new water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
-  that breaks at the coast, are its own. It draws nothing further than a pixel from the finest,
+  that breaks at the coast, are its own. How hard it rains and how wet that has left the land follows
+  from the sky's weather and its second alone, and each surface takes it for itself
+  (`rain/Rainfall.ts`). It draws nothing further than a pixel from the finest,
   however long a picture takes: only where a list of what is drawn would run over is it coarser
   (`Told.ts` hears how full they were). A cooked world is never in git: `tools/world/` makes it into
   `artifacts/world/`, where the sky's grown clouds lie too.
@@ -187,7 +189,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart. It stands on its own, on a page of its own (`demos/scenes/detail/`). |
 | `packages/render/post/` | The frame's passes: the scene's passes, anti-aliasing, upscaling, exposure, bloom, the lens's optional effects and the display chain. |
 | `packages/render/post/graph/` | The frame graph, which declares every pass and its targets and precompiles their pipelines. |
-| `packages/render/post/fsr3/` | The FSR 3 upscaler, and its specialisation for this renderer: its TAA. |
+| `packages/render/upscale/` | The FSR 3 upscaler ([Upscaler.ts](packages/render/upscale/Upscaler.ts)), which brings a picture drawn small to its full size; three.js makes its shaders. |
 | `packages/render/look/` | The look's table types, their readers and the neutral set. |
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
@@ -200,6 +202,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |
+| `packages/world/rain/` | The rain: what it meets, how wet it leaves what is seen, puddles and rings, and the drops that fall and splash. |
 | `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |

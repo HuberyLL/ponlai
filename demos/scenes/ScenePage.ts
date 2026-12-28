@@ -15,7 +15,7 @@
 import * as THREE from 'three/webgpu';
 import { startScene, bakeRainCollision, createMovingShadows, defaultPlant, placeVegetation, vegetationCasters, neutralFields, neutralLattice, neutralSeaLattice, OPEN_SEA_SHORE, Vegetation, renderEvent, type SceneContext } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
-import type { Look } from '../../packages/render/setup.ts';
+import type { Look } from '../../packages/render/frame.ts';
 import { SCENES } from './index.ts';
 import type { ReadingContext, SceneReading, Triple } from './TestScene.ts';
 

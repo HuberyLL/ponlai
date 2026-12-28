@@ -35,7 +35,7 @@ export class Weather {
 
 		this.levels = heights ? new Float32Array( heights ) : new Float32Array();
 		this.across = pools && heights ? pools.across : 1;
-		this.rain = new Rain( kit, casters, { size: 2048, reaches: [ 9, 40 ], tall: 6 } );
+		this.rain = new Rain( kit, casters, { size: 2048, levels: [ 9, 40 ].map( ( reach ) => ( { reach, tall: 6 } ) ) } );
 		this.numbers = kit.uniform( 'weather', new Float32Array( 16 ) );
 		this.heights = kit.texture( 'pools', 'rgba32float', [ this.across, this.across ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		const most = Math.max( 1, Math.ceil( this.across / SQUARE ) );

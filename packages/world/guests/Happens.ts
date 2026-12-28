@@ -2,7 +2,7 @@
 // elements ( packages/render/effects/ ), as one of the world's guests. This lends the effects what the world has, its wind near the ground, how
 // high its ground and its water lie, what its earth is like, the shapes of what flies about ( Pieces.ts ) and its light, and asks them for
 // what they have to show at the right moments of a picture ( Guest.ts ). The world's own haze lies before it all; they add none to it.
-import { BUFFER, type GpuBuffer, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { BUFFER, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { Effects, KINDS, body, brighter, campfire, flickers, parseFire, spores, tried, type Copies, type Happening, type Kind } from '../../render/effects/index.ts';
 import type { Lamp, Mist, Vec } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
@@ -90,7 +90,7 @@ export class Happens implements Guest {
 		this.effects = new Effects( kit, {
 			bodies: { person: body( at, off, long, size, { thing: 'person' } ) }, things: { sword: pieces.shapes.sword.meshes },
 			breeze: { code: around.sway.code + among, bindings: { ...around.sway.bindings, wind: this.wind } }, drift: () => [ AMONG * BLOWS[ 0 ], 0, AMONG * BLOWS[ 1 ] ],
-			ground: ( x, z ) => this.highAt( x, z ), shapes: pieces.shapes, draws: { layout: [], draw: () => {} }, writes: { code: writes, targets: GUESTS.targets.map( ( { format } ) => format ) }, fires: fire ? { campfire: fire } : {}, casts: true, smooth: true,
+			ground: ( x, z ) => this.highAt( x, z ), shapes: pieces.shapes, draws: { layout: [], draw: () => {} }, writes: { code: writes, targets: GUESTS.targets.map( ( { format } ) => format ) }, fires: fire ? { campfire: fire } : {}, casts: true, smooth: true, lately: true,
 		} );
 
 	}
@@ -232,11 +232,11 @@ export class Happens implements Guest {
 
 	}
 
-	shade( { light, seen, sum, still: { eye } }: Lit ): void {
+	shade( { light, seen, sum, maps, still: { eye } }: Lit ): void {
 
 		if ( ! this.shows ) return;
 		const { kit } = this;
-		this.effects.shade( light, seen, sum, eye );
+		this.effects.shade( light, seen, sum, eye, maps );
 		kit.computing( 'what glows', ( pass ) => kit.compute( 'what glows', [ common, faces, glowing ] ).run( pass, { ...seen.told, eye: seen.eye, depth: seen.depth, sum }, Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ) );
 
 	}
@@ -248,6 +248,8 @@ export class Happens implements Guest {
 		this.effects.upon( light, seen, sum, turn, eye, this.eye );
 
 	}
+
+	late( { light, seen }: Lit, gathered: GpuTexture ): void { if ( this.shows ) this.effects.late( light, seen, gathered ); }
 
 	destroy(): void {
 

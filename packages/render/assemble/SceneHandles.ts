@@ -171,7 +171,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 			aaSource: AA_SOURCE,
 			pipelines: pipelineCount?.total ?? 0,
 			graph: graphDiagnostics(),
-			// post/fsr3/Fsr3Upscaler.ts or post/GroundTruth.ts
+			// post/Fsr3Upscaler.ts or post/GroundTruth.ts
 			taa: pipeline.resolver?.diagnostics() ?? null,
 			// post/Settled.ts
 			settled: pipeline.settled.value,
@@ -269,7 +269,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 			get converged() { return pipeline.resolver!.converged; },
 			restart: () => renderEvent( 'restart' ),
 		} : null,
-		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=taa): its rest, live settings and diagnostics()
+		// FSR 3 (post/Fsr3Upscaler.ts, aa=taa): its rest, live settings and diagnostics()
 		fsr3: pipeline.fsr3,
 		// the profiler's A/B (profile-frame --compare): while it keeps this page stopped for the other
 		// page's slices, the dynamic scale's clock stands still (DynamicResolution.ts `clock`), so its

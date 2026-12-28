@@ -8,5 +8,5 @@ export { flares, strokeAt, type Stroke } from './Lightning.ts';
 export { HALO, RAINBOW } from './rings.ts';
 export { FILES as SHADERS } from './shaders.ts';
 export { LiveSky, type LiveSkyOptions } from './LiveSky.ts';
-export { skiesBy, type Told } from './Told.ts';
+export { rainsBy, skiesBy, type Rains, type Told } from './Told.ts';
 export { Skies, type SkyName, type Turn } from './Weathers.ts';

@@ -56,7 +56,7 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 //                   where the point is disoccluded or was off screen (the previous frame's nearest
 //                   surface there lay more than 2 % nearer or farther than the point did, the point
 //                   moved by the camera alone: for static geometry)
-// (The resolve's own decisions show in FSR 3's debug view, `?fsrDebug`: fsr3/Fsr3Upscaler.ts.)
+// (The resolve's own decisions show in FSR 3's debug view, `?fsrDebug`: Fsr3Upscaler.ts.)
 
 export type DebugViewKind = 'hdr' | 'display' | 'linear' | 'depth' | 'viewZ' | 'velocity' | 'single' | 'history' | 'colour';
 

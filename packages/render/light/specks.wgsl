@@ -1,4 +1,4 @@
-// needs: common.wgsl, mist.wgsl, speck.wgsl
+// needs: common.wgsl, mist.wgsl, speck.wgsl; and how many pixels the picture has that they are drawn into ( `pictured`: specks-own.wgsl or specks-late.wgsl )
 // Small things in the air, drawn as they moved while a frame was open: round where they stood still, else
 // drawn out. One that is smaller than a pixel is drawn as wide as a pixel and as much fainter, so that it
 // does not flash as it goes from one to the next. What is very near is out of focus, as in any lens.
@@ -22,7 +22,7 @@ const EDGE = 0.9;
 	let a = eye.toClip * vec4f( s.from_, 1 );
 	let b = eye.toClip * vec4f( s.to, 1 );
 	if ( min( a.w, b.w ) < 0.12 ) { return out; }
-	let half = vec2f( eye.right.w, eye.up.w ) * 0.5;
+	let half = pictured() * 0.5;
 	let from_ = a.xy / a.w * half;
 	let along = b.xy / b.w * half - from_;
 	let long = length( along );
@@ -54,10 +54,11 @@ const EDGE = 0.9;
 
 }
 
-@fragment fn fs( i: Corner ) -> @location( 0 ) vec4f {
+fn sent( i: Corner ) -> vec4f {
 
 	let off = length( vec2f( max( max( - i.at.x, i.at.x - i.shape.x ), 0 ), i.at.y ) );
 	let shown = 1 - smoothstep( 0.0, 1.0, ( off - i.shape.y ) / i.shape.z );
 	return vec4f( i.sends.rgb, i.shape.w ) * ( i.sends.a * shown );
 
 }
+@fragment fn fs( i: Corner ) -> @location( 0 ) vec4f { return sent( i ); }
