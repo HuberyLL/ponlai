@@ -52,8 +52,9 @@ export interface Drawn {
 	high: Float32Array;
 	/** how far it lies outside all that is drawn, metres, below 0 within, and no further than FAR */
 	outside: Float32Array;
-	/** four numbers a place: its colour, and how much of it is gold */
+	/** four numbers a place: its colour, and how much of it is gold; and, where the ground was left as it is, how much of the place is painted: its colour is then as much darker */
 	paint?: Float32Array;
+	covers?: Float32Array;
 }
 
 const FAR = 0.05;
@@ -105,7 +106,7 @@ function swollen( swell: Swell, t: number ): number {
 
 export function draw( strokes: readonly Stroke[], low: Point, high: Point, step: number, paints: readonly Paint[] = [], ground?: number ): Drawn {
 
-	const nx = Math.ceil( ( high[ 0 ] - low[ 0 ] ) / step ) + 1, ny = Math.ceil( ( high[ 1 ] - low[ 1 ] ) / step ) + 1, all = nx * ny, up = new Float32Array( all ), outside = new Float32Array( all ).fill( FAR ), paint = paints.length ? new Float32Array( all * 4 ) : undefined;
+	const nx = Math.ceil( ( high[ 0 ] - low[ 0 ] ) / step ) + 1, ny = Math.ceil( ( high[ 1 ] - low[ 1 ] ) / step ) + 1, all = nx * ny, up = new Float32Array( all ), outside = new Float32Array( all ).fill( FAR ), paint = paints.length ? new Float32Array( all * 4 ) : undefined, covers = paint && ground === undefined ? new Float32Array( all ) : undefined;
 	if ( paint && ground !== undefined ) for ( let p = 0; p < all; p ++ ) paint.set( [ ...paints[ ground ].colour, paints[ ground ].gold ? 1 : 0 ], 4 * p );
 	// (how far each place lies outside the stroke in hand, the half width of its line there, and which stroke that was)
 	const off = new Float32Array( all ), half = new Float32Array( all ), seen = new Int32Array( all ).fill( - 1 );
@@ -179,6 +180,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 						const c = first ? cover : Math.max( 0, Math.min( 1, 0.5 + ( within - from ) / step ) ), { colour: rgb, gold } = paints[ colour ];
 						for ( let e = 0; e < 3; e ++ ) paint[ 4 * p + e ] += ( rgb[ e ] - paint[ 4 * p + e ] ) * c;
 						paint[ 4 * p + 3 ] += ( ( gold ? 1 : 0 ) - paint[ 4 * p + 3 ] ) * c;
+						if ( covers ) covers[ p ] += ( 1 - covers[ p ] ) * c;
 						from += wide;
 						first = false;
 
@@ -191,7 +193,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 		}
 
 	} );
-	return { low, step, nx, ny, high: up, outside, paint };
+	return { low, step, nx, ny, high: up, outside, paint, covers };
 
 }
 

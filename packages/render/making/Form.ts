@@ -62,6 +62,12 @@ export interface Box { kind: 'box'; size: Vec }
 /** A ball drawn out along the three axes. */
 export interface Ball { kind: 'ball'; size: Vec }
 
+/** One side of what is cut by planes: the way it looks, a direction one long, and how far from the middle it stands that way, metres. */
+export type Plane = readonly [ x: number, y: number, z: number, out: number ];
+
+/** What is left within some planes: a crystal, a cut stone, a block with its corners taken off. It lies between `low` and `high`. */
+export interface Planed { kind: 'cut'; planes: readonly Plane[]; low: Vec; high: Vec }
+
 /** A limb of something modelled: a tube that runs smoothly through some places, each with its radius. */
 export interface Limb { kind: 'limb'; line: readonly ( readonly [ x: number, y: number, z: number, radius: number ] )[]; flat?: number }
 
@@ -87,7 +93,7 @@ export interface Placed {
 	hue?: Rgb;
 }
 
-export type Form = Turned | Sawn | Pierced | Blade | Run | Box | Ball | Limb | Joined;
+export type Form = Turned | Sawn | Pierced | Blade | Run | Box | Ball | Planed | Limb | Joined;
 
 /** A drawing on one side of a form, as it is seen from there: `front` looks toward z, `top` toward y, `far` toward x; `round` goes about x, x upward. */
 export interface Carving {
@@ -96,9 +102,9 @@ export interface Carving {
 	/** it repeats across at this distance, metres; on something round so many times about */
 	every?: number;
 	times?: number;
-	/** its colours, and which of them lies where nothing is drawn */
+	/** its colours, and which of them lies where nothing is drawn; `bare`: none does, as with wire let into bronze */
 	paints?: readonly Paint[];
-	ground?: number;
+	ground?: number | 'bare';
 	/** how fine the drawing is worked out, metres, if not as fine as a small ornament needs it: a picture as high as a storey, the swelling of a boulder */
 	step?: number;
 }
@@ -156,7 +162,7 @@ function carve( c: Carving, radius: number, finest: number ): Cut {
 		of = c.of.flatMap( ( s ) => [ - 1, 1, 0 ].flatMap( ( k ) => laid( [ s ], { at: [ k * every, 0 ] } ) ) );
 
 	}
-	const drawn = draw( of, low, high, step, c.paints, c.paints ? c.ground ?? 0 : undefined );
+	const drawn = draw( of, low, high, step, c.paints, c.paints && c.ground !== 'bare' ? c.ground ?? 0 : undefined );
 	let most = 0, least = 0;
 	for ( const h of drawn.high ) {
 
@@ -300,6 +306,12 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 				return smax( smax( p, q, k ), r, k );
 
 			} };
+
+		}
+		case 'cut': {
+
+			const { planes } = n;
+			return { low: n.low, high: n.high, at: plainAt, far: ( a, b, c ) => planes.reduce( ( d, [ x, y, z, out ] ) => smax( d, a * x + b * y + c * z - out, k ), - Infinity ) };
 
 		}
 		case 'ball': {
@@ -491,8 +503,10 @@ function withCarvings( base: Lying, carved: readonly Carving[], step: number, fi
 			to[ 4 ] = 0;
 			if ( ! by ) return;
 			onto( by, x, y, z, uv );
-			for ( let e = 0; e < 4; e ++ ) to[ e ] = readFrom( by.drawn, by.drawn.paint!, uv[ 0 ], uv[ 1 ], 4, e );
-			to[ 4 ] = 1;
+			const { drawn } = by, covers = drawn.covers ? readFrom( drawn, drawn.covers, uv[ 0 ], uv[ 1 ] ) : 1;
+			if ( covers < 0.01 ) return;
+			for ( let e = 0; e < 4; e ++ ) to[ e ] = readFrom( drawn, drawn.paint!, uv[ 0 ], uv[ 1 ], 4, e ) / covers;
+			to[ 4 ] = covers;
 
 		},
 	};

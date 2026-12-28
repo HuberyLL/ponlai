@@ -26,6 +26,7 @@ import { turnedIn } from '../../../packages/render/making/Thin.ts';
 const WEIGHS = {
 	axe: [ 600, 1600 ], jar: [ 1800, 4000 ], basket: [ 300, 900 ], bow: [ 400, 900 ], waterSkin: [ 180, 500 ], knife: [ 90, 260 ],
 	box: [ 900, 2500 ], lantern: [ 90, 400 ], ball: [ 567, 650 ], backpack: [ 400, 1100 ], kettle: [ 1000, 2600 ],
+	stoneOfWood: [ 10, 40 ], stoneOfFire: [ 10, 40 ], stoneOfEarth: [ 10, 40 ], stoneOfMetal: [ 10, 40 ], stoneOfWater: [ 10, 40 ], jadeSlip: [ 50, 130 ], arrayPlate: [ 1200, 2800 ],
 };
 /** metres: how far two pieces that touch may lie apart, and what a fist closes round */
 const TOUCH = 0.003, FIST = 0.065;
