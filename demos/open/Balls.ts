@@ -24,9 +24,9 @@ export class Balls implements Guest {
 	/** They stay where the eye first saw them. */
 	find( { still: { eye, toward } }: Moment ): void {
 
-		if ( this.at ) return;
 		const flat = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1, [ x, z ] = [ toward[ 0 ] / flat, toward[ 2 ] / flat ], what = this.world.around?.known( 8 + 64, 1, 1 ) ?? 0;
-		const lie = [ - 1, 0, 1 ].map( ( k ): [ number, number ] => [ eye[ 0 ] + x * BEFORE - z * k * APART, eye[ 2 ] + z * BEFORE + x * k * APART ] ), high = lie.map( ( [ a, b ] ) => this.world.tiles.highAt( a, b ) );
+		// ( and lie on the ground as finely as it is there by now )
+		const lie = this.at?.map( ( p ): [ number, number ] => [ p[ 0 ], p[ 2 ] ] ) ?? [ - 1, 0, 1 ].map( ( k ): [ number, number ] => [ eye[ 0 ] + x * BEFORE - z * k * APART, eye[ 2 ] + z * BEFORE + x * k * APART ] ), high = lie.map( ( [ a, b ] ) => this.world.tiles.highAt( a, b ) );
 		if ( high.some( ( h ) => h === null || h === undefined ) ) return;
 		this.at = lie.map( ( [ a, b ], k ) => [ a, high[ k ]! + LARGE, b ] );
 		const looks = [ [ 0.8, 0.9 ], [ 0.08, 0.12 ], [ 0.3, 0.5 ] ];

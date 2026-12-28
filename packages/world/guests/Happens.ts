@@ -34,6 +34,8 @@ const HELD: Readonly<Record<string, number>> = { ball: 1.3, blade: 0.95, ring: 0
 const MIST = { thick: 1e-8, ahead: 0.8 };
 /** so high over the ground its flame begins, metres: the wood lies under it */
 const FOOT = 0.05;
+/** The ground has not changed where it lies no farther from what it was, metres. */
+const SAME = 0.005;
 /** So long has a camp fire burned that nobody saw begin, seconds. */
 const BURNED = 70;
 
@@ -74,6 +76,8 @@ export class Happens implements Guest {
 	private fires: readonly Happening[] = [];
 	private readonly wood: Copies;
 	private settled = true;
+	/** how high the ground lay at each when they were told: near the eye it comes more finely than from afar, and then they are told anew */
+	private lain: readonly number[] = [];
 	/** whether anything of it is to be seen in this picture */
 	private shows = false;
 
@@ -109,9 +113,12 @@ export class Happens implements Guest {
 	/** Tells the effects what was asked for, once the ground there is known. */
 	private tell( { still: { eye, toward } }: Moment ): void {
 
-		if ( this.settled ) return;
-		const flat = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1, before = [ eye[ 0 ] + toward[ 0 ] / flat * BEFORE, eye[ 2 ] + toward[ 2 ] / flat * BEFORE ], { world: { around, tiles, cooked } } = this;
-		if ( this.asked.some( ( { at = before } ) => ( tiles.highAt( at[ 0 ], at[ at.length - 1 ] ) ?? null ) === null && cooked.sea === null ) || this.asked.some( ( { at = before } ) => tiles.highAt( at[ 0 ], at[ at.length - 1 ] ) === null ) ) return;
+		const { world: { around, tiles } } = this, flat = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1, before = [ eye[ 0 ] + toward[ 0 ] / flat * BEFORE, eye[ 2 ] + toward[ 2 ] / flat * BEFORE ];
+		const lies = this.asked.map( ( { at = before } ) => tiles.highAt( at[ 0 ], at[ at.length - 1 ] ) );
+		if ( ! lies.every( ( high ) => high !== null ) || ( this.settled && lies.every( ( high, k ) => Math.abs( high - this.lain[ k ] ) < SAME ) ) ) return;
+		this.lain = lies;
+		// ( where nobody said where, it stays before the eye that first saw it )
+		this.asked = this.asked.map( ( one ) => ( { ...one, at: one.at ?? before } ) );
 		const fires: Happening[] = [], happenings = this.asked.map( ( { kind, with: other, at = before, when, seed = 1, light, bright = 1, ...more } ): Happening => {
 
 			const name = typeof kind === 'string' ? kind : '', x = at[ 0 ], z = at[ at.length - 1 ], held = HELD[ name.split( '@' ).pop()! ] ?? 0, where: Vec = [ x, at.length === 3 ? at[ 1 ] : this.highAt( x, z ) + held, z ];

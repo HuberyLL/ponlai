@@ -53,7 +53,13 @@ class Folk extends People {
 	override find( moment: Moment ): void {
 
 		if ( this.from.length === 0 ) this.place( moment );
-		if ( this.from.length > 0 ) this.movers.forEach( ( mover, k ) => this.go( mover, k, moment.step ) );
+		// ( near the eye the ground comes more finely than from afar: who stands goes with it )
+		this.from.forEach( ( { x, z }, k ) => {
+
+			if ( this.movers[ k ] ) this.go( this.movers[ k ], k, moment.step );
+			else this.groups[ k ].position.y = this.world.tiles.highAt( x, z ) ?? this.groups[ k ].position.y;
+
+		} );
 		super.find( moment );
 
 	}
