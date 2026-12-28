@@ -82,7 +82,7 @@ export const thunderOn: Fits<typeof thunder> = {
 };
 
 /** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
-const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, COATED = 4, NUMBERS = 16, SPOTS = 16;
+const BLOCKS = 16384, ENERGIES = 128, POINTS = 9, PIECES = 8, COATED = 4, NUMBERS = 16, SPOTS = 16;
 
 /** What an energy comes to grows a little in each frame before it is needed, for no longer than this, milliseconds. So many can grow in a second from the second frame on, and how long a frame is, seconds: only what comes too soon for that grows at once. */
 const TENDS = 0.9, GROW = 120, FRAME = 1 / 60;
@@ -121,11 +121,13 @@ export class Thunder implements Drawer {
 	private fresh = true;
 	private held: { stretches?: GpuBuffer; knots?: GpuBuffer } = {};
 	private readonly energies: GpuBuffer;
-	private readonly work: GpuBuffer;
-	private readonly points: GpuBuffer;
-	private readonly cores: GpuBuffer;
-	private strokes: GpuBuffer | null = null;
+	private work: GpuBuffer;
+	private points: GpuBuffer;
+	private cores: GpuBuffer;
+	private strokes: GpuBuffer;
 	private picture: GpuTexture | null = null;
+	/** the strokes of each energy in the frame that was last asked for: its light is asked for first, then its picture */
+	private struck: { time: number; long: number; strokes: readonly ( readonly Stroke[] )[] } | null = null;
 	/** blocks to be drawn just now */
 	private count = 0;
 
@@ -133,9 +135,10 @@ export class Thunder implements Drawer {
 
 		const { kit } = lent, own = BUFFER.STORAGE | BUFFER.COPY_DST;
 		this.energies = kit.buffer( 'energies that discharge', ENERGIES * NUMBERS * 4, own );
-		this.work = kit.buffer( 'blocks of stretches', BLOCKS * 16, own );
-		this.points = kit.buffer( 'points of arcs', BLOCKS * BLOCK * POINTS * 16, BUFFER.STORAGE );
-		this.cores = kit.buffer( 'cores of arcs', BLOCKS * BLOCK * 16, BUFFER.STORAGE );
+		this.strokes = kit.buffer( 'strokes', 4, own );
+		this.work = kit.buffer( 'blocks of stretches', 16, own );
+		this.points = kit.buffer( 'points of arcs', 16, BUFFER.STORAGE );
+		this.cores = kit.buffer( 'cores of arcs', 16, BUFFER.STORAGE );
 		this.air = airs( this.takes );
 		this.knots = [ this.air.cloud.told ];
 
@@ -160,6 +163,7 @@ export class Thunder implements Drawer {
 
 		const { lent: { kit } } = this, before = this.forms, numbers = new Float32Array( ENERGIES * NUMBERS );
 		this.all = all.slice( 0, ENERGIES );
+		this.struck = null;
 		this.all.forEach( ( { one }, i ) => {
 
 			const { hot, cool, after, bright, kinks, coats, drifts, glows, hairs, silks } = one.held.what as unknown as Discharged & { hot: Vec; cool: Vec };
@@ -208,30 +212,29 @@ export class Thunder implements Drawer {
 
 	}
 
-	private at( time: number, long: number ): Stroke[] {
+	private at( time: number, long: number ): readonly ( readonly Stroke[] )[] {
 
-		return this.all.flatMap( ( { one, form }, i ) => time < one.from || time > one.over ? [] : strokesAt( one, i, form, this.over( one ), this.air, time, long, this.lent.ground, this.beside( one ) ) );
+		if ( this.struck?.time !== time || this.struck.long !== long ) this.struck = { time, long, strokes: this.all.map( ( { one, form }, i ) => time < one.from || time > one.over ? [] : strokesAt( one, i, form, this.over( one ), this.air, time, long, this.lent.ground, this.beside( one ) ) ) };
+		return this.struck.strokes;
 
 	}
 
 	find( { time, long, light }: Moment ): void {
 
-		const { lent: { kit, told }, energies, work, points, cores } = this, { queue } = kit.device;
+		const { lent: { kit, told }, energies } = this, { queue } = kit.device;
 		if ( ! this.fresh ) this.tend();
 		this.fresh = false;
-		const strokes = this.at( time, long ), { numbers, work: blocks } = writtenDown( strokes, this.all.map( ( { one } ) => ( { what: one.held.what as unknown as Discharged, from: this.over( one ).from } ) ), this.air.cloud, BLOCKS );
+		const { numbers, work: blocks } = writtenDown( this.at( time, long ), this.all.map( ( { one } ) => ( { what: one.held.what as unknown as Discharged, from: this.over( one ).from } ) ), this.air.cloud, BLOCKS );
 		this.count = blocks.length / 4;
 		if ( this.count === 0 ) return;
 		this.handOn();
-		if ( ! this.strokes || this.strokes.size < numbers.byteLength ) {
-
-			this.strokes?.destroy();
-			this.strokes = kit.buffer( 'strokes', numbers.byteLength * 1.5, BUFFER.STORAGE | BUFFER.COPY_DST );
-
-		}
+		this.strokes = kit.roomy( this.strokes, numbers.byteLength );
+		this.work = kit.roomy( this.work, blocks.byteLength );
+		this.points = kit.roomy( this.points, this.count * BLOCK * POINTS * 16 );
+		this.cores = kit.roomy( this.cores, this.count * BLOCK * 16 );
 		queue.writeBuffer( this.strokes, 0, numbers );
-		queue.writeBuffer( work, 0, blocks );
-		kit.computing( 'arcs', ( pass ) => kit.compute( 'arcs', [ common, shape, curled, volume, mist, finds ] ).run( pass, { ...told(), ...light.mist, strokes: this.strokes!, stretches: this.held.stretches!, knots: this.held.knots!, work, energies, points, cores }, this.count ) );
+		queue.writeBuffer( this.work, 0, blocks );
+		kit.computing( 'arcs', ( pass ) => kit.compute( 'arcs', [ common, shape, curled, volume, mist, finds ] ).run( pass, { ...told(), ...light.mist, strokes: this.strokes, stretches: this.held.stretches!, knots: this.held.knots!, work: this.work, energies, points: this.points, cores: this.cores }, this.count ) );
 
 	}
 
@@ -272,16 +275,16 @@ export class Thunder implements Drawer {
 	}
 
 	/** What strikes lights what stands round it from the places on the shape that are nearest to it: those stay where they are, and only how bright each is goes up and down. */
-	lamps( time: number ): Lamp[] {
+	lamps( time: number, long: number ): Lamp[] {
 
-		const { lent: { ground } } = this;
-		return this.all.flatMap( ( { one, form }, i ) => {
+		const { lent: { ground } } = this, strokes = this.at( time, long );
+		return this.all.flatMap( ( { one }, i ) => {
 
 			const { held: { what: { gives, hot, cool } }, size, much } = one, there = time < one.from || time > one.over ? 0 : Math.min( muchOf( one, time ) + 0.02, 1 );
 			if ( there <= 0 || gives <= 0 ) return [];
 			let steady = 0;
 			const ways = this.over( one ), places = placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground( x, z ) + 0.06 ), z ] as Vec, much: 0.35 * there / SPOTS } ) );
-			for ( const s of strokesAt( one, i, form, ways, this.air, time, 1 / 60, ground, this.beside( one ) ) ) {
+			for ( const s of strokes[ i ] ) {
 
 				// (what goes all along the shape lights all of it, the more the longer it is, and what runs along that, where it is just now)
 				const { way, long } = s.tree, along = s.surge >= 0, part = along ? s.surge / long : 0.4, strong = along ? ( part < 1 ? 0.6 * s.limbs : 0 ) : s.white * s.trunk * s.wide;
