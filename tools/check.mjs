@@ -2,11 +2,10 @@
 //
 // Usage:
 //   npm run check                 before a commit: types, lint, the layers' borders, the rules' tests
-//   npm run check -- --full       before a merge: the same, the docs' lint and both builds
+//   npm run check -- --full       before a merge: the same, the docs' lint and the build
 //
 // Options:
-//   --full        adds `npm run build`, `npm run build:template` (templates/blank/, the render
-//                 pipeline in a project of its own) and the docs' lint
+//   --full        adds `npm run build` and the docs' lint
 //   --force       runs what a record says passed before
 //
 // A mistake that a revert takes back is worth seconds of waiting, never minutes: a new check joins the
@@ -27,8 +26,7 @@
 // Output: each check's output under a `[check] <name>` line, whole, in the list's order; then a
 // summary line and a line per check with pass or FAIL, its time and why it failed.
 //
-// GPU lock and browser: neither. The checks that render are run by hand
-// (docs/bindings/verifying-rendering-changes.md, Kinds).
+// GPU lock and browser: neither. How a picture is checked: docs/bindings/verifying-rendering-changes.md.
 //
 // Exit codes: 0 every check passed; 1 a check failed or a bad option.
 import './kit/help.mjs';
@@ -111,13 +109,13 @@ const byFiles = ( folder, ...names ) => checks( folder, ...names ).map( ( [ name
 const all = [
 	...byFiles( 'game/tools/npc', 'npc' ),
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
-	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && if [ -z "$PONLAI_WITHOUT_ASSETS" ]; then npm run --silent build:template; else npx tsc -p templates/blank && node -e "$TEMPLATE"; fi' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
+	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations', 'library', 'lint' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
 	...byFiles( 'motion', 'moves', 'holds' ),
 	...checks( 'render', 'graphics-options' ),
-	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params', 'detail' ),
+	...byFiles( 'render', 'detail' ),
 	...byFiles( 'camera', 'camera' ),
 	...byFiles( 'state', 'state' ),
 	...byFiles( 'game/tools/items', 'items' ),
@@ -163,14 +161,7 @@ await takeTurn( path.join( outputDir( main, 'jobs' ), 'check-turns' ), { onWait:
 // a check and the build read the assets: those that public/ lacks are pulled once, before either
 const without = await ensureAssets( ROOT, console ) > 0 && Boolean( process.env.CI );
 const leftOut = without ? all.filter( ( [ name ] ) => READ_ASSETS.has( name ) ) : [], chosen = all.filter( ( c ) => ! leftOut.includes( c ) );
-if ( without ) {
-
-	env.PONLAI_WITHOUT_ASSETS = '1';
-	// the template's public/ is links to the assets: with none to follow, it is not copied
-	env.TEMPLATE = "import( 'vite' ).then( ( vite ) => vite.build( { root: 'templates/blank', build: { copyPublicDir: false } } ) )";
-
-}
-
+if ( without ) env.PONLAI_WITHOUT_ASSETS = '1';
 
 const show = ( r ) => r.out && process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
 const start = performance.now();

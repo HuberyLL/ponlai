@@ -1,6 +1,6 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
-// It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
+// A tool asks `window.__WORLD__` for pictures.
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
@@ -13,7 +13,7 @@ import { Ruler } from './Ruler.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
@@ -53,7 +53,7 @@ async function start(): Promise<void> {
 
 	} );
 	// ( asked for first, for it comes while the world does )
-	const upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] );
+	const upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/upscale/Upscaler.ts' ) ] );
 	const place = `artifacts/world/${ query.get( 'world' ) ?? 'coast' }/`, file = async ( name: string, headers: Record<string, string> = {}, at = place, cache: RequestCache = 'default' ): Promise<ArrayBuffer> => {
 
 		const r = await fetch( at + name, { headers, cache } );
@@ -84,11 +84,11 @@ async function start(): Promise<void> {
 	// ( the grown clouds of the sky lie beside the worlds: 0.7 GB that no release holds yet )
 	const book = 'artifacts/world/sky/packed/', sky = await Sky.over( kit, JSON.parse( new TextDecoder().decode( await file( 'index.json', {}, book ) ) ) as BookFile, bookAt( new URL( book, location.href ).href ), await file( 'stars.bin', {}, `${ import.meta.env.BASE_URL }sky/` ) );
 	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
-	const [ { WebGPURenderer }, { Alone } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
+	const [ { WebGPURenderer }, { Upscaler } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
 	await renderer.init();
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
 	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...JSON.parse( new TextDecoder().decode( await file( 'points.json', {}, near ) ) ) as Omit<Surfaced, 'points' | 'soil'>, points: await file( 'points.bin', {}, near ), soil: { ...JSON.parse( new TextDecoder().decode( await file( 'soil.json', {}, near ) ) ) as Omit<Surfaced[ 'soil' ], 'colours'>, colours: await file( 'soil.bin', {}, near ) } };
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `${ cooked.name }.bin`, {}, 'artifacts/world/tides/' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
+	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `${ cooked.name }.bin`, {}, 'artifacts/world/tides/' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Upscaler( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );
@@ -156,7 +156,7 @@ async function start(): Promise<void> {
 
 	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }> {
 
-		const { width, height, scale = 1, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( x, z ) ?? 0 ) + over;
+		const { width, height, scale = 1, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( ...( job.on ?? [ x, z ] as const ) ) ?? 0 ) + over;
 		world.jump();
 		// (first all of the ground there, then the pictures that make one)
 		for ( let quiet = 0; quiet < 3; ) {
@@ -278,7 +278,6 @@ async function start(): Promise<void> {
 		const { width, height, scale = 1, stops = 24, warm = 24, gather = 16, stands = true } = job, ruler = new Ruler( kit, width, height ), shares: number[][] = [], at = wayOf( job );
 		let clock = job.time ?? 20, missing = 0, where = 0;
 		// ( the last picture, this one, and the two of the worst stop: they stay on the card until all is done, for writing one down takes longer than drawing ten )
-		// eslint-disable-next-line ponlai/history-on-graph -- not a pass of a picture: a tool keeps finished ones
 		const [ last, now, ...worst ] = [ 0, 1, 2, 3 ].map( ( k ) => kit.texture( `measured ${ k }`, 'rgba8unorm', [ width, height ], TEXTURE.COPY_SRC | TEXTURE.COPY_DST ) ), copy = ( from: GpuTexture, to: GpuTexture ): void => kit.submit( 'copy', ( encoder ) => encoder.copyTextureToTexture( { texture: from }, { texture: to }, [ width, height, 1 ] ) );
 		const picture = ( t: number ): Sight => {
 

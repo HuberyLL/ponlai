@@ -9,7 +9,7 @@ import type { PersonFile } from './PeopleFile.ts';
 // far from the joint as it is from the line there: between a thigh's and a shin's lies the front of a bent
 // knee. What comes nearer than that is put out, to the side it was made over, so that cloth drawn into a leg
 // does not come out behind it: first the knots by which cloth falls (Hanging.ts), and then, for what lies
-// between them, each of the cloth's points (Bones.ts, `offBody`).
+// between them, each of the cloth's points (person.wgsl `offBody`).
 //
 // Between the legs there is no way out of one but into the other, so a thigh's sheet reaches no further
 // than the middle, and counts from where it stands free of the other.

@@ -2,10 +2,7 @@
 // they stand and poses its bones, before each picture; what hangs from them falls by the pictures' own clock.
 import * as THREE from 'three/webgpu';
 import type { ComputePass, GpuBuffer, Kit, RenderPass } from '../../render/detail/index.ts';
-import { DrawnPeople } from '../../render/people/Drawn.ts';
-import type { Drawing, Making } from '../../render/people/Maker.ts';
-import type { PersonFile, SharedFile, Triple } from '../../render/people/PeopleFile.ts';
-import type { Changes } from '../../render/people/Shaping.ts';
+import { DrawnPeople, type Changes, type Drawing, type PersonFile, type SharedFile, type Unfinished } from '../../render/index.ts';
 import type { Vec } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import type { OpenWorld } from '../World.ts';
@@ -32,7 +29,7 @@ export class People implements Guest, Drawing {
 	private readonly of: readonly number[];
 
 	/** `files`: everybody there is; `making`: they are being made ( DrawnPeople ) */
-	constructor( kit: Kit, world: OpenWorld, shared: SharedFile, files: readonly PersonFile[], making?: Making ) {
+	constructor( kit: Kit, world: OpenWorld, shared: SharedFile, files: readonly PersonFile[], making?: Unfinished ) {
 
 		const known = ( part: keyof typeof KINDS ): number => world.around?.known( SOLID | KINDS[ part ], 1, SHINES[ part ] ) ?? 0;
 		this.of = [ known( 'skin' ), known( 'eyes' ), known( 'hair' ), known( 'worn' ) ];
@@ -41,10 +38,10 @@ export class People implements Guest, Drawing {
 	}
 
 	/** One of them, at the world's origin, looking along z, until their group is set elsewhere. `gaze`: where their eyes look, a direction in their own space. */
-	person( index: number, gaze?: Triple ): THREE.Group { return this.drawn.person( index, gaze ); }
+	person( index: number, gaze?: Vec ): THREE.Group { return this.drawn.person( index, gaze ); }
 
 	/** Brings one of them who is being made up to what their file now holds. */
-	change( index: number, what: Changes, gaze?: Triple, bends?: Float32Array ): void { this.drawn.change( index, what, gaze, bends ); }
+	change( index: number, what: Changes, gaze?: Vec, bends?: Float32Array ): void { this.drawn.change( index, what, gaze, bends ); }
 
 	find( { step, view, toward, turn }: Moment ): void {
 

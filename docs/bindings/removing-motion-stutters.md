@@ -49,10 +49,8 @@ Contents: [Drawn state](#drawn-state), [Thresholds](#thresholds), [Trace](#trace
 
 ## Frame time
 
-- Frame times: `tools/render/profile-frame.mjs` (the frame interval's median, p95 and p99) on a
-  production build under the GPU lock.
-- A clip to judge motion: `tools/kit/parity/capture-clip.mjs`; temporal metrics against a ground
-  truth: `tools/kit/clip-metrics.py`.
-- Motion vectors: `packages/render/post/Motion.ts` decides which draw's velocity a pixel keeps, so
-  it decides how a thing seen through the water is reprojected. Judge its smear on a clip with
-  and without temporal anti-aliasing.
+- How long a picture takes: [measuring-performance-changes](measuring-performance-changes.md), Profiler.
+- A film to judge motion: `tools/camera/film.mjs` of the camera page, or a job of `tools/world/look.mjs`
+  with `"keep"`.
+- What moves tells of each pixel how far it went (`docs/reference/gpu-behaviour.md`, What a pixel says of
+  itself); a smear behind it is a wrong answer to that, not a stutter.

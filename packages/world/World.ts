@@ -237,7 +237,7 @@ export class OpenWorld {
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
 		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
-		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { ...still, angle: look.angle }, look.time, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift );
+		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift );
 		// ( the clock begins before all that the card does for a picture )
 		kit.submit( 'begins', ( encoder ) => { encoder.beginComputePass( { label: 'begins', ...this.told.first } ).end(); } );
 		sky.adapt( this.crownsAt( look.eye ), gone );
@@ -326,7 +326,6 @@ export class OpenWorld {
 				}
 
 			}
-			// eslint-disable-next-line ponlai/history-on-graph -- this frame has no graph: its passes stand here in their order
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
 			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );

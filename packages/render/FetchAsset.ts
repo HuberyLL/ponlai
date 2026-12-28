@@ -1,30 +1,10 @@
-// The render pipeline's and the island's one fetch of the app's data files, and the address they are under.
+// The packages' one fetch of the app's data files, and the address they are under.
 //
-// The code reads its data files (noise volumes, the star catalogue, scans) through `fetchAsset`,
-// never `fetch` itself, so what the code takes from the network is in one place
-// (tools/repo/verify-layers.mjs, the page check). Textures and models loaded by three's loaders go
-// through their own requests, from the same base address (`assetUrl`).
-// - The base address is the build's (`import.meta.env.BASE_URL`: Vite serves `public/` there)
-//   unless the app set another before anything loads (`setAssetBase`; StartScene.ts `assetBase`).
-//   One page holds one renderer, so the base is the module's own.
+// Code under packages/ reads its data files through `fetchAsset`, never `fetch` itself, so what the code
+// takes from the network is in one place (tools/repo/verify-layers.mjs, the page check). What three's
+// loaders load goes through their own requests, from the same base address (`assetUrl`): the build's
+// (`import.meta.env.BASE_URL`, where Vite serves `public/`).
 
-let base: string | null = null;
+export const assetUrl = ( path: string ): string => import.meta.env.BASE_URL + path;
 
-/** Call it before anything fetches an asset (null: the build's). */
-export function setAssetBase( address: string | null ): void {
-
-	base = address;
-
-}
-
-export function assetUrl( path: string ): string {
-
-	return ( base ?? import.meta.env.BASE_URL ) + path;
-
-}
-
-export function fetchAsset( path: string ): Promise<Response> {
-
-	return fetch( assetUrl( path ) );
-
-}
+export const fetchAsset = ( path: string ): Promise<Response> => fetch( assetUrl( path ) );

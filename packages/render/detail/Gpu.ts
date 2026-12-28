@@ -1,7 +1,6 @@
-// WebGPU as the detail system, the light and the new sky use it: the few types they need, and pipelines whose bindings are given by name.
+// WebGPU as all that is drawn here uses it: the few types they need, and pipelines whose bindings are given by name.
 //
-// It runs on the renderer's own device (three/Backend.ts `gpuDevice`) with shaders in .wgsl
-// files. The project builds without @webgpu/types, so the members used are typed here.
+// Shaders are .wgsl files. The project builds without @webgpu/types, so the members used are typed here.
 //
 // A step (one pipeline) reads its bindings from the shader's own declarations: the caller hands over
 // a record of resources by the names the shader gives them. A name the shader declares and the caller

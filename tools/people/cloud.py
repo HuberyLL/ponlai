@@ -62,7 +62,7 @@ def depths( P, R, n, ends, faces ):
 	return sum( at( ends + faces * ( .0015 + ( i + .5 ) * h ) ) for i in range( k ) ) * h, at( ends )
 
 def depth_bytes( over, dense ):
-	"""A piece's three bytes of it: at its first point, at its last, and the density between them ( Hair.ts
+	"""A piece's three bytes of it: at its first point, at its last, and the density between them ( Rows.ts
 	reads them back )
 	"""
 	return np.concatenate(
@@ -141,7 +141,7 @@ def pieces( P, n, tol, k=8 ):
 	return np.concatenate( out ), np.concatenate( whose ), np.concatenate( part )
 
 # how far from the skin ( m ) the distances to it reach that the hair's cells hold ( `distances` ): the
-# shade of the head on what it stands over ( OwnShade.ts `pastHead` )
+# shade of the head on what it stands over ( person.wgsl `pastHead` )
 WIDE = .06
 
 def nearest( P, Q, cell=.012 ):

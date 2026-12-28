@@ -14,8 +14,8 @@ export interface Drawing {
 	destroy(): void;
 }
 /** `room`: the cells the largest cloud of hair may have; `hung`: the grid that the hair hangs in. */
-export interface Making { room: Triple; hung: { lo: Triple; cell: number; cells: Triple } }
-export type Draws = ( shared: SharedFile, files: readonly PersonFile[], making: Making ) => Drawing;
+export interface Unfinished { room: Triple; hung: { lo: Triple; cell: number; cells: Triple } }
+export type Draws = ( shared: SharedFile, files: readonly PersonFile[], making: Unfinished ) => Drawing;
 
 /** the files, as creator.py packs them, beside what everybody shares */
 const FOLDER = 'create/';

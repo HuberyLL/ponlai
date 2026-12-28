@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass, type RenderState } from '../detail/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../detail/index.ts';
+import type { RenderState } from '../detail/Gpu.ts';
 import bodies from '../light/bodies.wgsl?raw';
 import eyes from './eyes.wgsl?raw';
 import { HIGH, JOINT, OVER, PARTS, REACH, ROUND, SHEETS, SHIN, SIDE, THIGHS, layBelow } from './LowerBody.ts';
 import { strandPoints, type PersonFile, type SharedFile, type Triple } from './PeopleFile.ts';
-import type { Drawing, Making } from './Maker.ts';
+import type { Drawing, Unfinished } from './Maker.ts';
 import person from './person.wgsl?raw';
 import { CloudRoom, FEW, FOLLOWERS, POINTS, ROW, ballsOf, colourSkinRows, eyeRows, hairRows, holdsOf, laySkinRows, layWornRows, lidsOf, piecesOf, skinOf, skinRows, strandsAt, wornOf, type SkinRows, type WornRows } from './Rows.ts';
 import type { Changes } from './Shaping.ts';
@@ -132,7 +133,7 @@ export class DrawnPeople implements Drawing {
 
 	/** `files`: everybody there is, known before anything is made, since each has a place in the shared textures. `making`: they are being made and will change (`change`): the cells of
 	 * the largest cloud their hair may have, and the grid it hangs in. */
-	constructor( private readonly kit: Kit, private readonly host: Host, private readonly shared: SharedFile, private readonly files: readonly PersonFile[], making?: Making ) {
+	constructor( private readonly kit: Kit, private readonly host: Host, private readonly shared: SharedFile, private readonly files: readonly PersonFile[], making?: Unfinished ) {
 
 		const { bones } = shared.numbers, parts = bones.names.length + bones.helpers.length + bones.knots, many = Math.max( files.length, 1 );
 		if ( many > 255 ) throw new Error( `people: more of them than one set holds (${ many })` );

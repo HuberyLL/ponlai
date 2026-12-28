@@ -1,12 +1,11 @@
 // People on the ground of the world ( packages/world/guests/People.ts ), to look at them in its light: `world.html?people=p05,p08`. They stand side by side before the eye that first sees them and
-// look at it. `stand=x,z`: where the middle of them stands instead; `face=degrees`: which way they look, 0 north, clockwise. `moves`: they stand as people stand ( packages/motion ), not as their
+// look at it. `people=p05:sit`: in a posture ( render/people/Poses.ts ). `stand=x,z`: where the middle of them stands instead; `face=degrees`: which way they look, 0 north, clockwise. `moves`: they stand as people stand ( packages/motion ), not as their
 // files have them; `moves=walk`, or another of the library's ways to go: each goes round in a ring from there.
 import * as THREE from 'three/webgpu';
-import { rigOf } from '../../packages/figure/Body.ts';
-import { loadMotions } from '../../packages/figure/Motions.ts';
+import { loadMotions, rigOf } from '../../packages/figure/index.ts';
 import { Performer, type Intent, type MotionChoice, type Rig } from '../../packages/motion/index.ts';
 import type { Kit } from '../../packages/render/detail/index.ts';
-import { readPerson, readShared, type PersonFile, type SharedFile } from '../../packages/render/people/PeopleFile.ts';
+import { pose, posed, readPerson, readShared, type PersonFile, type Pose, type SharedFile } from '../../packages/render/index.ts';
 import { People, type Guest, type Moment, type OpenWorld } from '../../packages/world/index.ts';
 
 /** how far before the eye they stand, how far apart, and how wide the ring is that they go, metres */
@@ -23,10 +22,16 @@ class Folk extends People {
 	private from: { x: number; z: number; turn: number }[] = [];
 
 	/** `motions`: what each moves by */
-	constructor( kit: Kit, private readonly world: OpenWorld, shared: SharedFile, files: readonly PersonFile[], private readonly asked: Asked, motions: readonly MotionChoice[] ) {
+	constructor( kit: Kit, private readonly world: OpenWorld, shared: SharedFile, files: readonly PersonFile[], private readonly asked: Asked, motions: readonly MotionChoice[], poses: readonly Pose[] ) {
 
 		super( kit, world, shared, files );
-		const bodies = files.map( ( _, k ) => this.person( k ) );
+		const bodies = files.map( ( file, k ) => {
+
+			const body = this.person( k );
+			pose( body, poses[ k ], file.numbers.height );
+			return body;
+
+		} );
 		this.movers = motions.map( ( motion, k ) => {
 
 			const rig = rigOf( bodies[ k ], shared, files[ k ] ), performer = new Performer( motion, rig.body ), way = asked.moves;
@@ -95,8 +100,8 @@ class Folk extends People {
 
 export async function folk( kit: Kit, world: OpenWorld, query: URLSearchParams ): Promise<Guest> {
 
-	const [ shared, ...files ] = await Promise.all( [ readShared(), ...query.get( 'people' )!.split( ',' ).map( readPerson ) ] ), face = query.get( 'face' ), moves = query.get( 'moves' );
+	const who = query.get( 'people' )!.split( ',' ).map( posed ), [ shared, ...files ] = await Promise.all( [ readShared(), ...who.map( ( one ) => readPerson( one.who ) ) ] ), face = query.get( 'face' ), moves = query.get( 'moves' );
 	const motions = moves === null ? [] : await Promise.all( files.map( ( file ) => loadMotions( file.numbers.sex === 'man' ? 'male' : 'female' ) ) );
-	return new Folk( kit, world, shared, files, { at: query.get( 'stand' )?.split( ',' ).map( Number ) ?? null, face: face === null ? null : Number( face ), moves }, motions );
+	return new Folk( kit, world, shared, files, { at: query.get( 'stand' )?.split( ',' ).map( Number ) ?? null, face: face === null ? null : Number( face ), moves }, motions, who.map( ( one ) => one.as ) );
 
 }

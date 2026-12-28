@@ -4,7 +4,7 @@
 // soft on a skin changes: its pigment and blood, the tan, what is redder and what paler, the
 // roots of the hair, the spots of age. So all of these are worked out once, here, at the points, and
 // a person's skin costs no texture. What has a sharp edge (the lips, the lids' edges, freckles,
-// moles, nails) the shader draws from distances and densities (Skin.ts).
+// moles, nails) the shader draws from distances and densities (skin.wgsl).
 //
 // The colours are linear rgb. The pigments follow what they do in a real skin: each dims the light by
 // its own amount of every colour, so more of one deepens the hue as it darkens (Donner and Jensen

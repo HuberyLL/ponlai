@@ -11,7 +11,7 @@
 // - The hair on the skin goes with the point it grows by, clothes with some points of the skin about them,
 //   and no nearer to it than they were.
 //   The long hair hangs in a coarse grid of places, each of which goes with the skin nearest to it: the
-//   strands are bent by that grid as they are drawn (Hair.ts), for there are too many to move here.
+//   strands are bent by that grid as they are drawn (strands.wgsl), for there are too many to move here.
 // - A lid never lies in its eye: where a sum brings it closer to the ball than it was, it is put back.
 //
 // It knows nothing of three.js, so a choice can be worked out anywhere.
@@ -821,7 +821,7 @@ export class Shaper {
 			},
 		} );
 		const mole = this.a.mole;
-		// (nowhere near: Skin.ts draws a mole where the way to its middle is short)
+		// (nowhere near: skin.wgsl draws a mole where the way to its middle is short)
 		this.held.put( 'mole', look.moles ? mole : new Int8Array( mole.length ).map( ( _, k ) => k % 4 < 3 ? 127 : 0 ) );
 
 	}

@@ -1,7 +1,5 @@
-// Types for the parts of meshoptimizer that are used here: the simplifier (world/IslandSimplify.ts of the island,
-// detail/Halve.ts) and the clusterizer (detail/). They are three's copies (examples/jsm/libs): @types/three
-// declares no types for them. They stand in this package, the lowest of those that use them, so that it
-// type-checks by itself (templates/blank).
+// Types for the parts of meshoptimizer that are used here: the simplifier (detail/Halve.ts) and the clusterizer (detail/). They are three's copies (examples/jsm/libs): @types/three
+// declares no types for them. They stand in the package that uses them.
 declare module 'three/examples/jsm/libs/meshopt_simplifier.module.js' {
 
 	type Flag = 'LockBorder' | 'Sparse' | 'ErrorAbsolute' | 'Prune' | 'Regularize' | 'Permissive' | 'RegularizeLight';

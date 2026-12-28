@@ -1,7 +1,6 @@
 // Allows, forbids or reports headed browser runs, which take over the user's screen.
 //
-// A headed run (tools/render/profile-frame.mjs `--display`, any script that opens a visible Chrome
-// window) runs only while the user allows it. When a run may be headed at all, and how many scenes
+// A headed run (a script that opens a visible Chrome window) runs only while the user allows it. When a run may be headed at all, and how many scenes
 // it covers, is the policy in docs/reference/gpu-lock.md; this tool is the switch. Run `status`
 // before a headed run; record a run that is not allowed now as pending instead.
 //
@@ -17,8 +16,7 @@
 //
 // The permission is a file under the user's home, `.ponlai/display-allowed` (the folder is the
 // configuration's `machine.home`), holding the time it ends. Scripts read it through this module:
-// `requireDisplayAllowed( label )` throws unless headed runs are allowed now, and `profile-frame
-// --display` refuses without it. `announceHeadedRun( { label, scenes, minutes } )` posts a desktop
+// `requireDisplayAllowed( label )` throws unless headed runs are allowed now. `announceHeadedRun( { label, scenes, minutes } )` posts a desktop
 // notification (osascript: macOS only) and then waits 10 s before the window opens, without asking
 // for a reply. A notification that fails is logged on stderr and never stops the run.
 //

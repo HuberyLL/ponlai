@@ -10,7 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { startScene, bakeRainCollision, createMovingShadows, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
-import type { Look } from '../../packages/render/setup.ts';
+import type { Look } from '../../packages/render/frame.ts';
 import { BUILT, CameraSystem, GROUND, Hand, SHOTS, THIN, meet, together, travelling, type Shot, type Subject } from '../../packages/camera/index.ts';
 import { HandInput, PAN_KEYS, TURN_KEYS } from '../../packages/camera/browser.ts';
 import { loadFigures, type Figures } from '../../packages/figure/index.ts';

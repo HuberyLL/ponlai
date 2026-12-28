@@ -27,35 +27,8 @@ export default [
 		linterOptions: { reportUnusedDisableDirectives: 'error' },
 		plugins: { ponlai },
 	},
-	// every shader, wherever it is built (`pass-on-graph` keeps its half on draws into a target to
-	// the code outside the frame graph and three's wrappers itself: tools/repo/lint/plugin.mjs)
 	{
 		files: CODE,
-		rules: {
-			'ponlai/tsl-method-order': 'error',
-			'ponlai/tsl-only': 'error',
-			'ponlai/pass-on-graph': 'error',
-			'ponlai/no-dynamic-draw': 'error',
-			'ponlai/vegetation-tag': 'error',
-		},
-	},
-	// the frame graph and three's wrappers are where a texture copy is declared or made
-	{
-		files: CODE,
-		ignores: [ 'packages/render/post/graph/**', 'packages/render/three/**' ],
-		rules: { 'ponlai/history-on-graph': 'error' },
-	},
-	// the timestamps' owner, the profiler that takes them over while it times passes, and three's
-	// wrappers
-	{
-		files: CODE,
-		ignores: [ 'packages/render/post/GpuFrameTimer.ts', 'packages/render/debug/FrameProfiler.ts', 'packages/render/three/**' ],
-		rules: { 'ponlai/timestamp-owner': 'error' },
-	},
-	// everything but the diagnostics and the profiling, which measure the wall clock on purpose
-	{
-		files: CODE,
-		ignores: [ 'packages/render/debug/**' ],
-		rules: { 'ponlai/scene-clock': 'error' },
+		rules: { 'ponlai/tsl-method-order': 'error', 'ponlai/scene-clock': 'error' },
 	},
 ];

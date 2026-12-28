@@ -1,4 +1,4 @@
-"""What each part of a person goes with when their bones turn ( packages/render/people/Bones.ts ). add()
+"""What each part of a person goes with when their bones turn ( packages/render/people/Skeleton.ts ). add()
 gives a person's file `joints`, `wornHolds` and `hairHolds`; add_shared() gives the shared one its bones
 and the skin's `holds`.
 """

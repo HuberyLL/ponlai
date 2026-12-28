@@ -1,18 +1,12 @@
 // The quality tiers' names: the one list every table, option, menu and check takes them from.
 //
 // The tiers are the settings menu's presets. The names are written here and nowhere else
-// (tools/render/verify-graphics-options.mjs checks that no other code lists them): Settings.ts
-// takes the `quality` option's values from here, and Quality.ts, which imports Settings.ts, passes
-// them on, so this module imports nothing.
+// (tools/render/verify-graphics-options.mjs checks that no other code lists them).
 
 export const QUALITY_TIERS = [ 'low', 'medium', 'high', 'ultra' ] as const;
 export type QualityTier = typeof QUALITY_TIERS[ number ];
-// the reference tier: what a page without `quality` loads where nothing else chooses, and every tool's default
+/** The reference tier: what is taken where nobody chose. */
 export const DEFAULT_QUALITY: QualityTier = 'ultra';
-/** Tiers out of the default choice, a panel and the menu; still loaded by name. */
-export const PARKED_QUALITY: ReadonlyArray<QualityTier> = [];
-export const isParkedQuality = ( tier: string ): boolean => ( PARKED_QUALITY as readonly string[] ).includes( tier );
-export const ACTIVE_QUALITY: ReadonlyArray<QualityTier> = QUALITY_TIERS.filter( ( tier ) => ! isParkedQuality( tier ) );
 
 export function isQualityTier( value: unknown ): value is QualityTier {
 

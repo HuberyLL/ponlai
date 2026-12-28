@@ -14,7 +14,7 @@ const fingers = ( side: 'left' | 'right' ) => [ [ 'ThumbMetacarpal', 'ThumbProxi
 
 const NAMES: RigNames = { bones: Object.fromEntries( Object.keys( J ).map( ( joint ) => [ joint, joint ] ) ), fingers: { left: fingers( 'left' ), right: fingers( 'right' ) } };
 
-/** a point's four numbers: which bone, and over it how much of the point goes with it (packages/render/people/Bones.ts) */
+/** a point's four numbers: which bone, and over it how much of the point goes with it (packages/render/people/Skeleton.ts) */
 const SHARES = 1024;
 
 /** A person's skin as they stand in their file: its points (m), and each point's four bones and shares. */

@@ -90,7 +90,7 @@ export interface SharedNumbers {
 	corners: number;
 	/** how many indices draw a body whose trunk is under a child's dress */
 	child: number;
-	/** the joints, each after the one it hangs from (-1: none), and the helpers beside them (Bones.ts):
+	/** the joints, each after the one it hangs from (-1: none), and the helpers beside them (Skeleton.ts):
 	 * a helper turns as the joint `on` does, and by a `share` of how far the joint `by` rolls about the
 	 * line from `on` to `to`; and how many knots a person's hanging cloth has (Hanging.ts) */
 	bones: { names: string[]; parents: number[]; helpers: [ on: number, by: number, to: number, share: number ][]; knots: number };
