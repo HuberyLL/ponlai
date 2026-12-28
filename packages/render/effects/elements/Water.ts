@@ -5,7 +5,7 @@
 // Where it lies on something, half of its ropes are a film all over that, which takes its shape from what the picture shows there.
 import { BUFFER, type Bindings, type GpuBuffer, type GpuSampler, type RenderPass } from '../../detail/Gpu.ts';
 import type { Vec } from '../../light/Directions.ts';
-import { SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
+import { SUNWARD, shareOf, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
 import type { Shape } from '../Shape.ts';
 import { overBy } from '../Course.ts';
@@ -154,31 +154,42 @@ export const waterOn: Fits<typeof water> = {
 	],
 };
 
-/** The most strands, drops and energies at a time, as waterknots.wgsl has them; the numbers of a knot, of a piece and of an energy, and the pixels to a tile. */
-const STRANDS = 768, KNOTS = 24, DROPS = 4096, MISTS = 12288, ENERGIES = 32, KNOT = 16, PIECE = 28, NUMBERS = 36, TILE = 8;
+/** The most strands (but for what is their body, which none does without), drops, droplets and energies at a time; the numbers of a knot, of a piece and of an energy; and the pixels to a tile. */
+const STRANDS = 3072, KNOTS = 24, DROPS = 16384, MISTS = 49152, ENERGIES = 128, KNOT = 16, PIECE = 28, NUMBERS = 39, TILE = 8;
+/** The most sorts of water at a time, by how much colour they have and how much light they give (waterover.wgsl `tint`). */
+const SORTS = 32;
 /** Links in all tiles' lists together, for each tile. */
 const LINKS = 64;
 /** So many places on each shape say round what a shade is looked for. */
 const PLACES = 24;
-const PIECES = STRANDS * ( KNOTS - 2 ) + DROPS;
 const FINDS = [ common, shape, curled, power, speck, knotsCode, strandsCode ], BINS = [ common, knotsCode, field, bins ], TRACES = [ common, knotsCode, metCode, field, steep, trace ], CASTS = [ common, castmap, castown, knotsCode, castCode ], OVER = [ curled, behind, seenpast, knotsCode, metCode, overCode ];
 /** What a metre of it takes of the light, red, green and blue: three or four times as much as clear water does (Pope and Fry, Absorption Spectrum of Pure Water, 1997). */
 const TAKES = [ 1.1, 0.24, 0.17 ];
 /** The colour of the light that it gives. */
 const GLOWS = [ 0.14, 0.62, 0.74 ];
 
+/** How many an energy asks for: strands of its body, its other ropes, veils, threads, drops, and droplets of mist. */
+function asks( { bodies, parts, ropes, veils, threads, drops, mists, pours, tears, spills, edges }: typeof water, much: number ): readonly number[] {
+
+	const more = Math.min( Math.sqrt( much ), 2 );
+	return [ bodies * parts, ropes + tears + pours + edges, veils * more, threads * more, ( drops + spills ) * more, mists * more ];
+
+}
+
 export class Water implements Drawer {
 
 	private all: readonly Own[] = [];
-	private glows: readonly number[] = [ 0, 0, 0 ];
-	private dyes = 0;
+	/** of each sort of water there is the light that it gives, and how much colour it has */
+	private readonly sorts = new Float32Array( SORTS * 4 );
+	private strands = 0;
+	private drops = 0;
 	private time = 0;
 	private size = '';
 	private readonly now: GpuBuffer;
 	private readonly tint: GpuBuffer;
 	private readonly poured: GpuBuffer;
-	private readonly knots: GpuBuffer;
-	private readonly pieces: GpuBuffer;
+	private knots: GpuBuffer;
+	private pieces: GpuBuffer;
 	private heads: GpuBuffer | null = null;
 	private links: GpuBuffer | null = null;
 	private met: GpuBuffer | null = null;
@@ -188,41 +199,43 @@ export class Water implements Drawer {
 	constructor( private readonly lent: Lent ) {
 
 		const { kit } = lent, numbers = ( label: string, many = 4 ) => kit.uniform( `${ label }, for water`, new Float32Array( many ) );
-		this.now = numbers( 'now' );
-		this.tint = numbers( 'tint', 12 );
+		this.now = numbers( 'now', 8 );
+		this.tint = numbers( 'tint', 8 + SORTS * 4 );
 		this.poured = kit.buffer( 'water poured', ENERGIES * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.knots = kit.buffer( 'knots of water', ( STRANDS * KNOTS + DROPS * 3 ) * KNOT * 4, BUFFER.STORAGE );
-		this.pieces = kit.buffer( 'pieces of water', PIECES * PIECE * 4, BUFFER.STORAGE );
-		this.mist = new Specks( kit, MISTS );
+		this.knots = kit.buffer( 'knots of water', KNOT * 4, BUFFER.STORAGE );
+		this.pieces = kit.buffer( 'pieces of water', PIECE * 4, BUFFER.STORAGE );
+		this.mist = new Specks( kit );
 		this.softly = kit.sampler( 'softly', true );
 
 	}
 
 	hold( all: readonly Own[] ): void {
 
-		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer );
+		const { lent: { kit } } = this, numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer ), sorts = new Map<string, number>();
 		this.all = all.slice( 0, ENERGIES );
-		// (they are drawn as one: it shines as the one does that shines the most)
-		const glows = Math.max( 0, ...this.all.map( ( { one } ) => ( one.held.what as typeof water ).glows ) );
-		this.glows = GLOWS.map( ( c ) => c * glows );
-		this.dyes = Math.max( 0, ...this.all.map( ( { one } ) => ( one.held.what as typeof water ).dyes ) );
-		// (where there is no room for so many, all have fewer of them)
-		const asked = this.all.map( ( { one: { held: { what }, much } } ) => { const { bodies, parts, ropes, veils, threads, drops, mists, pours, tears, spills, edges } = what as typeof water, more = Math.min( Math.sqrt( much ), 2 ); return [ ropes + tears + pours + edges, veils * more, threads * more, ( drops + spills ) * more, mists * more, bodies * parts ]; } );
-		const fits = Math.min( 1, STRANDS / asked.reduce( ( n, [ a, b, c,,, d ] ) => n + a + b + c + d, 0 ) ), fit = [ DROPS, MISTS ].map( ( room, k ) => Math.min( 1, room / asked.reduce( ( n, each ) => n + each[ 3 + k ], 0 ) ) );
+		const asked = this.all.map( ( { one: { held: { what }, much } } ) => asks( what as typeof water, much ) ), share = ( of: readonly number[], room: number ) => shareOf( asked.map( ( each ) => of.reduce( ( n, k ) => n + each[ k ], 0 ) ), room ), fits = share( [ 0, 1, 2, 3 ], STRANDS ), fit = [ 1, fits, fits, fits, share( [ 4 ], DROPS ), share( [ 5 ], MISTS ) ];
 		let first = 0, drop = 0, mist = 0;
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { bodies, parts, thick, core, wide, broad, fine, span, deep, level, sways, eddy, twists, weighs, keeps, froths, winds, ripples, crowns, swells, airs, drops: steady, pours, tears, spills, lands, edges, along } = one.held.what as typeof water, { size } = one, [ ropes, veils, threads ] = asked[ i ].map( ( n ) => Math.floor( n * fits ) ), [ drops, mists ] = fit.map( ( f, k ) => Math.floor( asked[ i ][ 3 + k ] * f ) );
+			const { bodies, parts, thick, core, wide, broad, fine, span, deep, level, sways, eddy, twists, weighs, keeps, froths, winds, ripples, crowns, swells, airs, drops: steady, pours, tears, spills, lands, edges, along, glows, dyes } = one.held.what as typeof water, { size, of: { kind: { holds = [] } }, held } = one, [ body, ropes, veils, threads, drops, mists ] = asked[ i ].map( ( n, k ) => Math.floor( n * fit[ k ] ) );
+			const before = holds.slice( 0, holds.indexOf( held ) ).filter( ( { what } ) => what.of === held.what.of ).map( ( { what, much = 1 } ) => asks( what as typeof water, one.much * much / ( held.much ?? 1 ) ) ), sort = `${ glows } ${ dyes }`;
+			if ( ! sorts.has( sort ) && sorts.size < SORTS ) { this.sorts.set( [ ...GLOWS.map( ( c ) => c * glows ), dyes ], sorts.size * 4 ); sorts.set( sort, sorts.size ); }
 			whole.set( [ form, first, bodies, parts, ropes, veils, threads, drop, drops ], i * NUMBERS );
 			numbers.set( [ level, thick * size, wide * size, broad * size, fine * Math.sqrt( size ), span * size, core, deep * size, sways * size, eddy * size, twists / size, weighs, froths, keeps, winds, ripples, crowns, swells, airs ], i * NUMBERS + 9 );
 			whole.set( [ mist, mists, Math.floor( tears * fits ), Math.floor( drops * spills / Math.max( steady + spills, 1 ) ), pours, edges ], i * NUMBERS + 28 );
 			numbers.set( [ lands, along ], i * NUMBERS + 34 );
-			first += bodies * parts + ropes + veils + threads;
+			whole.set( [ before.reduce( ( n, [ a, b, c, d ] ) => n + a + Math.floor( b ) + Math.floor( c ) + Math.floor( d ), 0 ), before.reduce( ( n, each ) => n + Math.floor( each[ 4 ] ), 0 ), sorts.get( sort ) ?? 0 ], i * NUMBERS + 36 );
+			first += body + ropes + veils + threads;
 			drop += drops;
 			mist += mists;
 
 		} );
-		this.lent.kit.device.queue.writeBuffer( this.poured, 0, numbers );
+		this.strands = first;
+		this.drops = drop;
+		this.knots = kit.roomy( this.knots, ( first * KNOTS + drop * 3 ) * KNOT * 4 );
+		this.pieces = kit.roomy( this.pieces, ( first * ( KNOTS - 2 ) + drop ) * PIECE * 4 );
+		this.mist.hold( mist );
+		kit.device.queue.writeBuffer( this.poured, 0, numbers );
 
 	}
 
@@ -234,12 +247,14 @@ export class Water implements Drawer {
 		const { lent: { kit, told }, now, poured, knots } = this, bindings = { ...told(), now, poured, knots, mist: this.mist.all };
 		this.time = time;
 		if ( ! this.there ) return;
-		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, long, 0 ) );
+		const says = Float32Array.of( time, long, 0, 0, 0 );
+		new Uint32Array( says.buffer ).set( [ this.all.length, this.strands, this.drops ], 2 );
+		kit.device.queue.writeBuffer( now, 0, says );
 		kit.computing( 'strands of water', ( pass ) => {
 
-			kit.compute( 'strands of water', FINDS ).run( pass, bindings, STRANDS * KNOTS / 64 );
-			kit.compute( 'drops of water', FINDS, 'dropping' ).run( pass, bindings, DROPS / 64 );
-			kit.compute( 'mist of water', FINDS, 'misting' ).run( pass, bindings, MISTS / 64 );
+			kit.compute( 'strands of water', FINDS ).run( pass, bindings, Math.ceil( this.strands * KNOTS / 64 ) );
+			kit.compute( 'drops of water', FINDS, 'dropping' ).run( pass, bindings, Math.ceil( this.drops / 64 ) );
+			kit.compute( 'mist of water', FINDS, 'misting' ).run( pass, bindings, Math.ceil( this.mist.count / 64 ) );
 
 		} );
 
@@ -256,7 +271,7 @@ export class Water implements Drawer {
 
 		if ( ! this.there ) return;
 		this.lent.kit.render( 'water as the sun sees it', CASTS, { vertex: 'sunward', fragment: 'through', targets: [], depth: SUNWARD, primitive: { topology: 'triangle-strip' } } ).set( pass, { ...sun, knots: this.knots } );
-		pass.draw( 4, STRANDS * ( KNOTS - 2 ) );
+		pass.draw( 4, this.strands * ( KNOTS - 2 ) );
 
 	}
 
@@ -283,9 +298,9 @@ export class Water implements Drawer {
 		if ( ! this.there ) return;
 		this.sized( width, height );
 		const heads = this.heads!, links = this.links!, met = this.met!, across = Math.ceil( width / TILE ), down = Math.ceil( height / TILE );
-		kit.device.queue.writeBuffer( tint, 0, Float32Array.of( ...TAKES.map( ( c ) => c * this.dyes ), turn, ...this.glows, this.dyes, this.time ) );
+		kit.device.queue.writeBuffer( tint, 0, Float32Array.of( ...TAKES, turn, this.time, 0, 0, 0, ...this.sorts ) );
 		kit.submit( 'no water', ( encoder ) => encoder.clearBuffer( heads ) );
-		kit.computing( 'water in tiles', ( pass ) => kit.compute( 'water in tiles', BINS ).run( pass, { eye, knots, pieces, heads, links }, Math.ceil( PIECES / 64 ) ) );
+		kit.computing( 'water in tiles', ( pass ) => kit.compute( 'water in tiles', BINS ).run( pass, { eye, knots, pieces, heads, links, now }, Math.ceil( ( this.strands * ( KNOTS - 2 ) + this.drops ) / 64 ) ) );
 		kit.computing( 'where water is met', ( pass ) => kit.compute( 'where water is met', [ ...TRACES, still, seen.reader?.faces ?? faces, seen.reader?.shown ?? shown ] ).run( pass, { ...seen.told, eye, pieces, heads, links, met, now, scene: seen.depth }, across, down ) );
 		light.air( this.mist, seen, turn );
 		for ( const layer of [ 1, 0 ] ) light.looking( 'water over the frame', [ ...OVER, `const LAYER = ${ layer }u;` ], 'main', seen, { eye, met, scene: seen.depth, frame, tint, behindIt: over.behind(), softly: this.softly }, across, down );

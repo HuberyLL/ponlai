@@ -6,6 +6,7 @@
 @group( 0 ) @binding( 3 ) var<storage, read_write> links: array<vec2u>;            // a piece, and the link before it
 
 @group( 0 ) @binding( 4 ) var<storage, read_write> pieces: array<Piece>;
+@group( 0 ) @binding( 5 ) var<uniform> now: Now;
 
 /** Pixels to a tile, each way. */
 const TILE = 8u;
@@ -29,7 +30,7 @@ fn opened_( a: Knot, b: Knot, c: Knot, strand: u32 ) -> Piece {
 	let middle = 0.5 * ( begins + ends );
 	// (one that is thinner than a pixel is drawn as wide as one, and fainter)
 	let least = 0.55 * 2 * length( eye.up.xyz ) / eye.up.w * length( middle );
-	let shown = max( vec3f( 0.5 * ( a.wide + b.wide ), b.wide, 0.5 * ( b.wide + c.wide ) ), vec3f( select( 0.0, least, b.wide > 0 && b.rim < 1.5 ) ) );
+	let shown = max( vec3f( 0.5 * ( a.wide + b.wide ), b.wide, 0.5 * ( b.wide + c.wide ) ), vec3f( select( 0.0, least, b.wide > 0 && b.made != FILM ) ) );
 	var out: Piece;
 	out.a = begins;
 	out.b = 2 * ( knot - begins );
@@ -45,10 +46,10 @@ fn opened_( a: Knot, b: Knot, c: Knot, strand: u32 ) -> Piece {
 	out.far = 0.5 * distance( begins, ends ) + 0.5 * distance( knot, middle ) + reachOf( a, b, c, max( max( shown.x, shown.y ), shown.z ) );
 	out.beadsA = 0.5 * ( a.beads + b.beads );
 	out.beadsB = 0.5 * ( b.beads + c.beads );
-	out.parted = pack4x8unorm( vec4f( 0.5 * ( a.parted + b.parted ), 0.5 * ( b.parted + c.parted ), 0.5 * b.ripples, b.mass ) );
+	out.parted = pack4x8unorm( vec4f( 0.5 * ( a.parted + b.parted ), 0.5 * ( b.parted + c.parted ), 0.5 * b.ripples, 0 ) ) | ( ( b.own >> 16 ) << 24 );
 	out.long = distance( begins, ends ) + 0.3 * distance( knot, middle );
-	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0.5 * b.rim ) );
-	out.strand = strand;
+	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0 ) ) | ( b.made << 24 );
+	out.strand = strand | ( b.own << 16 );
 	out.onA = 0.5 * ( a.on + b.on );
 	out.onB = 0.5 * ( b.on + c.on );
 	return out;
@@ -83,9 +84,10 @@ fn apartOn( strand: u32 ) -> vec2u {
 
 @compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	let of_ = knotOf( id.x );
+	if ( id.x >= now.strands * PIECES + now.drops ) { return; }
+	let of_ = knotOf( id.x, now.strands );
 	var on = vec3u( of_.x, of_.x + 1, of_.x + 2 );
-	if ( of_.y < STRANDS ) {
+	if ( of_.y < now.strands ) {
 
 		let told_ = apartOn( of_.y );
 		let first = of_.y * KNOTS + id.x % PIECES * told_.x;
@@ -93,7 +95,7 @@ fn apartOn( strand: u32 ) -> vec2u {
 		if ( first + told_.x >= last ) { return; }
 		on = vec3u( first, first + told_.x, min( first + 2 * told_.x, last ) );
 
-	} else if ( on.z >= arrayLength( &knots ) ) { return; }
+	}
 	let a = knots[ on.x ];
 	let b = knots[ on.y ];
 	let c = knots[ on.z ];

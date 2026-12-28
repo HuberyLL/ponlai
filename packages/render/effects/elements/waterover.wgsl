@@ -6,7 +6,8 @@
 @group( 0 ) @binding( 1 ) var<storage, read> met: array<Met>;
 @group( 0 ) @binding( 2 ) var scene: texture_depth_2d;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
-@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 3>;          // what a metre of it takes of the light; w: any number, another for each frame; the light that it gives where it is thick; w: how much colour it has; and the second
+/** What a metre of water takes of the light; w: any number, another for each frame. The second. And of each sort of water the light that it gives where it is thick; w: how much colour it has. */
+@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 34>;
 // LAYER: 0: the first water that a ray meets, 1: what lies behind that
 
 /** How much slower light is in water. */
@@ -23,7 +24,7 @@ const GATHERS = 0.075;
 fn gathered( p: vec3f ) -> f32 {
 
 	let across = ( p - mist.toward * ( 0.85 * dot( p, mist.toward ) ) ) / GATHERS;
-	let n = curled( across + vec3f( 0.23, 0.31, - 0.17 ) * tint[ 2 ].x );
+	let n = curled( across + vec3f( 0.23, 0.31, - 0.17 ) * tint[ 1 ].x );
 	return 0.55 + 2.4 * pow( max( 1 - abs( n.x ), 0 ), 6 ) + 0.5 * pow( max( 1 - abs( n.y ), 0 ), 6 );
 
 }
@@ -99,7 +100,8 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let k = id.y * size.x + id.x;
 	let m = met[ 2 * k + LAYER ];
 	if ( m.in_ <= 0 ) { return; }
-	let skin = unpack4x8unorm( m.skin );
+	let skin = likeOf( m.skin );
+	let sort = tint[ 2 + sortOf( m.skin ) ];
 	let ray = rayOf( eye, id.xy );
 	let d = normalize( ray );
 	let behind = length( ray ) * eye.at.w / max( textureLoad( scene, id.xy, 0 ), 1e-5 );
@@ -136,7 +138,7 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 		if ( dot( goes, goes ) < 0.5 ) { goes = reflect( inside, far ); left = 0.92; } else { left = 1 - mirrors( SLOWS, max( dot( goes, far ), 0.02 ) ); }
 
 	}
-	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * deep );
+	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * sort.w * deep );
 	let blur = clamp( 0.5 * spread, 0.01, 0.3 );
 	var light = vec3f( 0 );
 	if ( lies ) { light = seenIn( p, d, inside, deep ) * through; } else { light = seenThrough( q, goes, blur ) * through; }
@@ -154,12 +156,12 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let thick = select( ( 1 - exp( - 14 * deep ) ) * smoothstep( 0.01, 0.06, deep ), 0.0, lies );
 	// (only what is a mass has room for lines of light)
 	let lines = mix( 1, gathered( p + inside * ( 0.4 * deep ) ), smoothstep( 0.12, 0.22, deep ) );
-	light += about * SENDS * ( lines * tint[ 1 ].w * thick * ( 1 - shine.taken ) * veil.left );
+	light += about * SENDS * ( lines * sort.w * thick * ( 1 - shine.taken ) * veil.left );
 	let airy = 1 - exp( - 60 * skin.z * deep );
 	light = mix( light, ( about * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
 
 	// what shines in it, more where there is air to be lit by it
-	light += tint[ 1 ].rgb * ( ( 0.4 * thick + airy ) * ( 1 - shine.taken ) * veil.left );
+	light += sort.rgb * ( ( 0.4 * thick + airy ) * ( 1 - shine.taken ) * veil.left );
 
 	// what it mirrors: near its edge what is right behind it, which the picture shows; else what is round about
 	let up = reflect( d, n );

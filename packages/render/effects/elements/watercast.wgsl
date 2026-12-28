@@ -7,7 +7,7 @@ struct Cast_ { @builtin( position ) at: vec4f, @location( 0 ) aside: vec2f, @loc
 
 @vertex fn sunward( @builtin( vertex_index ) corner: u32, @builtin( instance_index ) piece: u32 ) -> Cast_ {
 
-	let first = knotOf( piece ).x;
+	let first = piece / PIECES * KNOTS + piece % PIECES;
 	let b = knots[ first + 1 ];
 	let ends = array( 0.5 * ( knots[ first ].at + b.at ), 0.5 * ( b.at + knots[ first + 2 ].at ) );
 	let wide = array( 0.5 * ( knots[ first ].wide + b.wide ), 0.5 * ( b.wide + knots[ first + 2 ].wide ) );

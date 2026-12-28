@@ -8,12 +8,15 @@ struct Piece {
 	middle: vec3f, far: f32,      // a ball that holds all of it, with what it may run together with
 	broadA: f32, broadB: f32, beadsA: f32, beadsB: f32,
 	onA: f32, onB: f32,           // how far along it is, as the water counts
-	long: f32, parted: u32,       // how long it is; how far it has parted at both ends, half of how steep its small waves are, and whether it is a `mass`
+	long: f32, parted: u32,       // how long it is; how far it has parted at both ends, half of how steep its small waves are, and which sort of water it is
 	acrossA: u32, acrossB: u32,   // the way in which it lies flat at both (`foldedAs`)
-	skin: u32, strand: u32,       // how much of its skin is foam, how much of a pixel it fills, how much air is in it, and what it is where it is flat (`rimOf`); which strand it is of
+	skin: u32, strand: u32,       // how much of its skin is foam, how much of a pixel it fills, how much air is in it, and what it is where it goes to its sides (`madeAs`); which strand it is of, and from the 16th bit on which of its own event's
 }
-/** What a piece is where it is flat, as the last byte of `skin` has it (waterknots.wgsl `rim`), over what 2 would be. */
-fn rimOf( skin: u32 ) -> f32 { return 2 * unpack4x8unorm( skin ).w; }
+/** What a piece is where it goes to its sides (waterknots.wgsl `made`), and which sort of water. */
+fn madeAs( i: u32 ) -> u32 { return pieces[ i ].skin >> 24; }
+fn sortAt( i: u32 ) -> u32 { return pieces[ i ].parted >> 24; }
+/** Any number, its own. */
+fn lotOf( i: u32 ) -> f32 { return f32( pieces[ i ].strand >> 16 ); }
 
 /** The way in which a piece lies flat, so far along it, square to the way it goes there. */
 fn acrossAt( i: u32, t: f32, goes: vec3f ) -> vec3f {
@@ -60,7 +63,7 @@ fn offPiece( i: u32, p: vec3f ) -> Near {
 
 	let from_ = p - pieces[ i ].a;
 	let ends = unpack4x8unorm( pieces[ i ].parted );
-	if ( ends.w > 0.5 ) {
+	if ( madeAs( i ) == LUMP ) {
 
 		let far = max( length( from_ ), 1e-6 );
 		let one = facesAs( pieces[ i ].acrossA );
@@ -84,7 +87,7 @@ fn offPiece( i: u32, p: vec3f ) -> Near {
 		let bead = mix( pieces[ i ].beadsA, pieces[ i ].beadsB, t );
 		let apart = pieces[ i ].long / max( pieces[ i ].beadsB - pieces[ i ].beadsA, 1e-4 );
 		// (no two of them are alike)
-		let lot = fract( ( round( bead ) + 7.3 * f32( pieces[ i ].strand ) ) * 0.618034 );
+		let lot = fract( ( round( bead ) + 7.3 * lotOf( i ) ) * 0.618034 );
 		let along = ( bead - round( bead ) + 0.3 * ( lot - 0.5 ) * parted ) * apart + z;
 		let round_ = length( off - goes * z );
 		let ball = wide * mix( 1.0, 1.2 + 1.0 * fract( 7.7 * lot ), parted );
@@ -104,7 +107,7 @@ fn offPiece( i: u32, p: vec3f ) -> Near {
 	let flat_ = smoothstep( 0.2, 2.5, broad / max( wide, 1e-6 ) );
 	let r = max( length( vec2f( x, y ) ), 1e-6 );
 	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( ( 1 - flat_ ) * 2 * ends.z );
-	let rim = min( rimOf( pieces[ i ].skin ), 1 );
+	let rim = select( 1.0, 0.0, madeAs( i ) == DOMED );
 	let bent = 0.3 * flat_ * rim * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
 	let k = min( abs( x ) / max( broad, 1e-5 ), 1 );
 	let thick = wide * ( 1 + ribs ) * ( 1 - flat_ * mix( 0.9 * k * k, 0.78 * smoothstep( 1.0, 0.5, k ), rim ) );

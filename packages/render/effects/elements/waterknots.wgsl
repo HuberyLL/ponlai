@@ -12,21 +12,31 @@ struct Knot {
 	airy: f32,        // how much air is in it, as fine bubbles
 	on: f32,          // how far along it this is, metres, as the water itself counts, which moves
 	ripples: f32,     // how steep the small waves on it are, over what they are on running water
-	mass: f32,        // 1: a mass that is all but round (`bulged`): `across` of the first two and of the last of its three knots are two ways that turn with it, `broad` how far its bulges stand out, and of the last that, taken off twice how deep its hollow is
-	rim: f32,         // where it is flat: 1: thin between two rims, as a veil in the air is, 0: domed; 2: it is no body but a film on what is there, `wide` thick in its middle and gone `broad` off that
+	own: u32,         // which of all strands of its event it is, whatever else there is: for what is by chance; and from the 16th bit on which sort of water (waterover.wgsl `tint`)
+	made: u32,        // what it is where it goes to its sides: one of these
 }
+/** It is domed. */
+const DOMED = 0u;
+/** It is thin between two rims, as a veil in the air is. */
+const RIMMED = 1u;
+/** It is no body but a film on what is there, `wide` thick in its middle and gone `broad` off that. */
+const FILM = 2u;
+/** It is a mass that is all but round (`bulged`): `across` of the first two and of the last of its three knots are two ways that turn with it, `broad` how far its bulges stand out, and of the last that, taken off twice how deep its hollow is. */
+const LUMP = 3u;
+
+/** What is so in a frame: the second; how long it is open, seconds; how many energies there are, and strands and drops of all of them. */
+struct Now { time: f32, long: f32, energies: u32, strands: u32, drops: u32 }
+
 /** Knots to a strand and to a drop. The curve goes smoothly past them, from the middle between two to the next middle (a quadratic spline). */
 const KNOTS = 24u;
 const PIECES = KNOTS - 2;
-/** The most strands at a time; behind them lie the drops. */
-const STRANDS = 768u;
 
-/** The first of the three knots of a piece, and which strand or drop it is of. */
-fn knotOf( piece: u32 ) -> vec2u {
+/** The first of the three knots of a piece, and which strand or drop it is of: behind all strands lie the drops. */
+fn knotOf( piece: u32, strands: u32 ) -> vec2u {
 
-	let all = STRANDS * PIECES;
+	let all = strands * PIECES;
 	if ( piece < all ) { return vec2u( piece / PIECES * KNOTS + piece % PIECES, piece / PIECES ); }
-	return vec2u( STRANDS * KNOTS + ( piece - all ) * 3, STRANDS + piece - all );
+	return vec2u( strands * KNOTS + ( piece - all ) * 3, strands + piece - all );
 
 }
 

@@ -8,7 +8,7 @@
 @group( 0 ) @binding( 10 ) var<storage, read> links: array<vec2u>;
 @group( 0 ) @binding( 11 ) var<storage, read_write> met: array<Met>;                   // two for each pixel
 @group( 0 ) @binding( 12 ) var scene: texture_depth_2d;
-@group( 0 ) @binding( 13 ) var<uniform> now: vec4f;                    // x: the second
+@group( 0 ) @binding( 13 ) var<uniform> now: Now;
 
 const TILE = 8u;
 /** The most pieces that one tile looks at: of more it takes the nearest. */
@@ -88,14 +88,14 @@ struct Counted { at: vec3f, goes: vec3f, across: vec3f, third: vec3f }
 fn countedOn( i: u32, p: vec3f ) -> Counted {
 
 	// (waves go over a mass every way alike, and do not turn with it)
-	if ( unpack4x8unorm( pieces[ i ].parted ).w > 0.5 ) { return Counted( ( p - pieces[ i ].a ) / vec3f( LONGER, 1, 1 ), vec3f( 1 / LONGER, 0, 0 ), vec3f( 0, 1, 0 ), vec3f( 0, 0, 1 ) ); }
+	if ( madeAs( i ) == LUMP ) { return Counted( ( p - pieces[ i ].a ) / vec3f( LONGER, 1, 1 ), vec3f( 1 / LONGER, 0, 0 ), vec3f( 0, 1, 0 ), vec3f( 0, 0, 1 ) ); }
 	let t = nearestOn( i, p );
 	let goes = normalize( pieces[ i ].b + 2 * t * pieces[ i ].c + vec3f( 0, 1e-9, 0 ) );
 	let across = acrossAt( i, t, goes );
 	let third = cross( goes, across );
 	let off = p - pieces[ i ].a - ( pieces[ i ].c * t + pieces[ i ].b ) * t;
 	let on = mix( pieces[ i ].onA, pieces[ i ].onB, t );
-	return Counted( vec3f( on, dot( off, across ), dot( off, third ) + 1.7 * f32( pieces[ i ].strand ) ), goes, across, third );
+	return Counted( vec3f( on, dot( off, across ), dot( off, third ) + 1.7 * lotOf( i ) ), goes, across, third );
 
 }
 
@@ -104,7 +104,7 @@ fn wavesOn( i: u32, p: vec3f, pixel: f32 ) -> vec4f {
 
 	let own = countedOn( i, p );
 	let ripples = 2 * unpack4x8unorm( pieces[ i ].parted ).z;
-	let at = own.at * vec3f( LONGER, 1, 1 ) + vec3f( 0.05, 0.03, - 0.02 ) * now.x;
+	let at = own.at * vec3f( LONGER, 1, 1 ) + vec3f( 0.05, 0.03, - 0.02 ) * now.time;
 	var lean = vec3f( 0 );
 	var lost = 0.0;
 	var fine = 12.0;
@@ -134,11 +134,12 @@ fn foamOn( i: u32, p: vec3f, much: f32, pixel: f32 ) -> f32 {
 }
 
 /** What the skin is like at a place on it: how much of it is foam, how much of a pixel it fills, how much air is under it, and how uneven it is beyond what is seen; how it leans with its waves; and whether it is of something so small that a pixel holds all of it: what all that is near has a part in. `slant`: how the picture shortens it there. */
-struct Skin { like_: vec4f, lean: vec3f, tiny: f32 }
+struct Skin { like_: vec4f, lean: vec3f, tiny: f32, sort: u32 }
 fn skinOf( p: vec3f, pixel: f32, slant: f32 ) -> Skin {
 
-	var out = Skin( vec4f( 0 ), vec3f( 0 ), 0 );
+	var out = Skin( vec4f( 0 ), vec3f( 0 ), 0, 0 );
 	var sum = 1e-9;
+	var most = 0.0;
 	for ( var w = 0u; w < words; w ++ ) {
 
 		var bits = asked[ w ];
@@ -156,11 +157,12 @@ fn skinOf( p: vec3f, pixel: f32, slant: f32 ) -> Skin {
 			out.lean += much * waves.xyz;
 			out.tiny += much * smoothstep( 1.5, 0.6, ( own.wide + pieces[ i ].broadA ) / pixel );
 			sum += much;
+			if ( much > most ) { most = much; out.sort = sortAt( i ); }
 
 		}
 
 	}
-	return Skin( out.like_ / sum, out.lean / sum, out.tiny / sum );
+	return Skin( out.like_ / sum, out.lean / sum, out.tiny / sum, out.sort );
 
 }
 
@@ -168,7 +170,7 @@ fn skinOf( p: vec3f, pixel: f32, slant: f32 ) -> Skin {
 fn waved( n: vec3f, lean: vec3f ) -> vec3f { return normalize( n - WAVES * ( lean - n * dot( lean, n ) ) ); }
 
 /** Water that lies on what is there as a film: how thick it is at a place on that, which way its skin faces, and how uneven it is beyond what is seen. */
-struct Film { thick: f32, faces: vec3f, lost: f32 }
+struct Film { thick: f32, faces: vec3f, lost: f32, sort: u32 }
 fn filmAt( n: u32, p: vec3f, faces: vec3f, pixel: f32 ) -> Film {
 
 	/** the most there is of it, metres */
@@ -177,10 +179,12 @@ fn filmAt( n: u32, p: vec3f, faces: vec3f, pixel: f32 ) -> Film {
 	var steep = vec3f( 0 );
 	var lean = vec3f( 0 );
 	var lost = 0.0;
+	var most = 0.0;
+	var sort = 0u;
 	for ( var o = 0u; o < n; o ++ ) {
 
 		let i = tiled[ o ];
-		if ( rimOf( pieces[ i ].skin ) < 1.5 ) { continue; }
+		if ( madeAs( i ) != FILM ) { continue; }
 		let m = p - pieces[ i ].middle;
 		if ( dot( m, m ) > pieces[ i ].far * pieces[ i ].far ) { continue; }
 		let t = nearestOn( i, p );
@@ -195,13 +199,14 @@ fn filmAt( n: u32, p: vec3f, faces: vec3f, pixel: f32 ) -> Film {
 		steep -= off * ( 4 * own / ( wide * wide ) );
 		lean += waves.xyz * own;
 		lost += waves.w * own;
+		if ( own > most ) { most = own; sort = sortAt( i ); }
 
 	}
 	// (much of it is even in the end)
 	let left = exp( - thick / MOST_ );
 	let sum = max( thick, 1e-6 );
 	let all = steep * left + lean * ( WAVES * min( sum / 0.002, 1 ) / sum );
-	return Film( MOST_ * ( 1 - left ), normalize( faces - ( all - faces * dot( all, faces ) ) ), lost / sum );
+	return Film( MOST_ * ( 1 - left ), normalize( faces - ( all - faces * dot( all, faces ) ) ), lost / sum, sort );
 
 }
 
@@ -246,7 +251,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 	for ( var o = 0u; o < n; o ++ ) {
 
 		let i = tiled[ o ];
-		if ( rimOf( pieces[ i ].skin ) > 1.5 ) { films = true; continue; }
+		if ( madeAs( i ) == FILM ) { films = true; continue; }
 
 		let m = pieces[ i ].middle;
 		let far = pieces[ i ].far;
@@ -285,7 +290,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 		let skin = skinOf( d * t, pixel * t, clamp( - dot( faces, d ), 0.15, 1 ) );
 		// (what is no larger than a pixel sends to it what comes from everywhere round it, and no glint fills that: it is as air is, and faces the eye)
 		let whole = mix( waved( faces, skin.lean ), - d, 0.95 * skin.tiny );
-		var one = Met( t, 0, foldedAs( normalize( whole ) ), 0, pack4x8unorm( vec4f( skin.like_.xy, max( skin.like_.z, 0.12 * skin.tiny ), 0.4 * skin.like_.w ) ) );
+		var one = Met( t, 0, foldedAs( normalize( whole ) ), 0, skinAs( vec4f( skin.like_.xy, max( skin.like_.z, 0.12 * skin.tiny ), 0.4 * skin.like_.w ), skin.sort ) );
 		t += max( 2 * e, 0.3 * pixel * t );
 		for ( var i = 0; i < 32 && t < to; i ++ ) {
 
@@ -307,7 +312,7 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 		let faces = shownAt( id.xy ).normal;
 		let slant = clamp( - dot( faces, d ), 0.15, 1 );
 		let film = filmAt( n, d * behind, faces, pixel * behind / slant );
-		if ( film.thick > 2e-4 ) { met[ k + layer ] = Met( behind - film.thick / slant, behind, foldedAs( film.faces ), LIES, pack4x8unorm( vec4f( 0, smoothstep( 2e-4, 1.2e-3, film.thick ), 0, 0.4 * film.lost ) ) ); }
+		if ( film.thick > 2e-4 ) { met[ k + layer ] = Met( behind - film.thick / slant, behind, foldedAs( film.faces ), LIES, skinAs( vec4f( 0, smoothstep( 2e-4, 1.2e-3, film.thick ), 0, 0.4 * film.lost ), film.sort ) ); }
 
 	}
 
