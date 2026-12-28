@@ -48,7 +48,7 @@ try {
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );
 	page.on( 'pageerror', ( e ) => console.log( '[page]', e.stack ?? e.message ) );
-	await page.goto( url, { waitUntil: 'domcontentloaded' } );
+	await page.goto( url, { waitUntil: 'domcontentloaded', timeout: 120000 } );
 	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 90000 } );
 	let into = out;
 	await page.exposeFunction( '__TAKE__', ( name, png ) => { const file = path.join( into, `${ name }.png` ); mkdirSync( path.dirname( file ), { recursive: true } ); writeFileSync( file, Buffer.from( png, 'base64' ) ); } );
