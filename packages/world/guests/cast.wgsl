@@ -43,8 +43,6 @@ fn leftBy( p: vec3f, toward: vec3f ) -> f32 {
 		let st = vec2f( at.x + 1, 1 - at.y ) * 0.5 * texels;
 		// ( the fine one is asked as far as its edge, and there the wide one takes over )
 		if ( any( st < vec2f( 24 ) ) || any( st > vec2f( texels - 24 ) ) || at.z <= 0 ) { continue; }
-		// ( what lies deeper than all of them is before nothing that the map is empty of )
-		let deep = min( at.z, 1 );
 		let turn = castChance( p, k );
 		// how far off is what stands before it, on the whole: the farther, the softer its shade
 		var sum = 0.0;
