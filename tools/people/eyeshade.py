@@ -1,5 +1,5 @@
 """How much light the lids, the lashes, the brow and the nose leave to each place of an eyeball. The balls
-are one mesh for everybody ( `ball`, the same as in Eyes.ts ), set in each head and at rest in it: the
+are one mesh for everybody ( `ball`, the same as in Rows.ts ), set in each head and at rest in it: the
 iris moves over them.
 
 Each point gets `stands`, as a point of the skin does: up to what height the body hides the light, in 16
@@ -61,7 +61,7 @@ def axes( ahead, up ):
 LIMB, APEX = .50, 1.10
 RISE = APEX - ( 1 - LIMB * LIMB ) ** .5
 DOME = ( LIMB * LIMB + RISE * RISE ) / ( 2 * RISE )
-# the cornea, as in Eyes.ts: its edge, how far its top stands; its own radius and middle
+# the cornea, as in eyes.wgsl: its edge, how far its top stands; its own radius and middle
 MIDDLE = APEX - DOME
 
 def bulge( D, look ):

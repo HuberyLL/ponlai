@@ -18,6 +18,12 @@ fn litBy( i: u32, t: Thing, thin: bool ) -> Lit {
 	let shed = lampSheds( i, t.place, t.normal, t.kind );
 	let c = dot( t.normal, shed.toward );
 	var lit = Lit( shed.front, shed.back, shed.front * ( t.shine.sent / PI ) );
+	if ( ( t.kind & BODY ) > 0 ) {
+
+		lit.gloss += bodySends( t, shed.toward, shed.light * leftAfter( shed.far ), lampWide( i ) / shed.far, true );
+		return lit;
+
+	}
 	if ( c <= 0 && ! thin ) { return lit; }
 	let light = shed.light * leftAfter( shed.far );
 	lit.front += light * max( c, 0 );

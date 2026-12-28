@@ -152,8 +152,8 @@ the two equal).
 | `place` | text | none | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `motion` | text | free | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
 | `motionThing` | text |  | the thing the figure holds on `motions.html`, one of `demos/motions/things.ts` (none: what the way of moving is shown with) |
-| `motionSex` | `male`, `female` | male | the sex of the figure on `motions.html` |
-| `motionAge` | a number, 2 to 100 | 30 | the age of the figure on `motions.html` (years) |
+| `motionWho` | text | p10 | who moves on `motions.html`, by the name of their file |
+| `motionWith` | text | p03, or p10 beside a woman | who does with them there what two do together |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | the side `motions.html` looks at the figure from |
 | `joints` | named (its value unread) | off | shows the figure's joints on `motions.html` |
 | `shot` | text | none | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |

@@ -7,6 +7,8 @@
 // place after the head, its shape and how it `lies`) and the arrays. Lengths are metres, x to the
 // person's left, y up from the ground, z ahead of the face.
 
+import { fetchAsset } from '../FetchAsset.ts';
+
 export type Triple = [ number, number, number ];
 export type Kinds = { uint8: Uint8Array; int8: Int8Array; uint16: Uint16Array; int16: Int16Array; uint32: Uint32Array; float32: Float32Array };
 export type Kind = keyof Kinds;
@@ -88,7 +90,7 @@ export interface SharedNumbers {
 	corners: number;
 	/** how many indices draw a body whose trunk is under a child's dress */
 	child: number;
-	/** the joints, each after the one it hangs from (-1: none), and the helpers beside them (Bones.ts):
+	/** the joints, each after the one it hangs from (-1: none), and the helpers beside them (Skeleton.ts):
 	 * a helper turns as the joint `on` does, and by a `share` of how far the joint `by` rolls about the
 	 * line from `on` to `to`; and how many knots a person's hanging cloth has (Hanging.ts) */
 	bones: { names: string[]; parents: number[]; helpers: [ on: number, by: number, to: number, share: number ][]; knots: number };
@@ -220,3 +222,22 @@ export function strandPoints( person: Pick<PersonFile, 'has' | 'array'> & { numb
 	return out;
 
 }
+
+/** Reads a file of people by its name. */
+export async function read<Numbers>( name: string ): Promise<PeopleFile<Numbers>> {
+
+	const response = await fetchAsset( `people/${ name }.bin` );
+	if ( ! response.ok || ! response.body ) throw new Error( `people: no file of ${ name } (${ response.status })` );
+	// (a dev server answers for a missing file with its page, which does not unpack)
+	const unpacked = new Response( response.body.pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer();
+	return new PeopleFile<Numbers>( await unpacked.catch( () => {
+
+		throw new Error( `people: ${ name } is not a people file` );
+
+	} ), name );
+
+}
+
+/** What everybody shares, and one person's own file; one that is not there is an error that names it. */
+export const readShared = (): Promise<SharedFile> => read<SharedNumbers>( 'shared' );
+export const readPerson = ( who: string ): Promise<PersonFile> => read<PersonNumbers>( who );

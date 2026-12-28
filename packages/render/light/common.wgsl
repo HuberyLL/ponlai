@@ -117,6 +117,11 @@ const SMALL = 32u;    // as small as the gaps round it, like a tree's leaves and
 const FIRM = 64u;     // no wind moves it
 const GLOWS = 128u;   // glows all over: its own light on itself is in what is seen of it, not in what falls on it
 const CARPET = 65536u;      // and grows as a carpet, of which all counts as one thing
+const SKIN = 131072u;       // of a living body: how these answer light is their own ( bodysends.wgsl )
+const EYE = 262144u;
+const HAIR = 524288u;
+const WORN = 1048576u;
+const BODY = SKIN | EYE | HAIR | WORN;
 
 /** How far the surface of a small thing goes on, metres: a leaf of moss, a blade of grass. It is told in halves of a
  * millimetre; what does not tell it is as wide as can be. */

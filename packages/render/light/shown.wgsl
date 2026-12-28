@@ -17,6 +17,9 @@ fn shownAt( pixel: vec2u ) -> Shown {
 
 }
 
+/** What a living body tells of itself besides ( bodies.wgsl ): none stands in such a picture. */
+fn wordsAt( pixel: vec2u, kind: u32 ) -> vec4u { return vec4u( 0 ); }
+
 /** Where it lies when nothing moves. */
 fn restAt( pixel: vec2u, place: vec3f, faces: vec3f, kind: u32 ) -> Swayed { return rested( place, faces, kind ); }
 

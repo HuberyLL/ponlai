@@ -15,7 +15,7 @@ fn kindAt( pixel: vec2u ) -> vec4u {
 	if ( far * REACHES_TO < eye.at.w ) { return vec4u( 0 ); }
 	let what = whats[ u32( textureLoad( moves, pixel, 0 ).w + 0.5 ) ];
 	let kind = u32( what.x );
-	return vec4u( ( kind & 255 ) + 1, u32( what.y * 255 + 0.5 ), ( kind >> 8 ) & 255, 0 );
+	return vec4u( ( ( kind & 255 ) | ( kind & BODY ) ) + 1, u32( what.y * 255 + 0.5 ), ( kind >> 8 ) & 255, 0 );
 
 }
 /** The way its own triangle faces: that of the ground, of grass and of a far tree is not told apart from how its surface does. */

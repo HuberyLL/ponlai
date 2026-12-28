@@ -12,7 +12,7 @@ import { People, plainWorld } from '../../packages/world/index.ts';
 import { AGES, BEARDS, DYES, EYES, FACES, HAIRS, HUES, INKS, LIPS, PALETTE, WEARS, codeOf, dealtLook, firstLook, lookOfCode } from '../../game/content/index.ts';
 import { MAKING, MakingInterface, SLIDERS, type Making, type MakingPage } from '../../game/interface/index.ts';
 import { settings } from '../AppSettings.ts';
-import { openPage } from '../stage/page.ts';
+import { failed, openPage } from '../stage/page.ts';
 import { Cover } from './Cover.ts';
 import { Portrait } from './Portrait.ts';
 
@@ -68,8 +68,8 @@ class Bench implements Making {
 export async function startCreatePage(): Promise<void> {
 
 	const asked = settings.get( 'person' ), first = ( asked ? lookOfCode( asked ) : lookOfCode( localStorage.getItem( KEPT ) ?? '' ) ) ?? firstLook( 'woman' );
-	const files = PersonMaker.read( first ).catch( ( e: Error ) => { throw new Error( `${ e.message }: tools/people/creator.py makes the files of this page` ); } );
-	const { stage: { kit, canvas, format }, world, look, run, shows } = await openPage( { hour: HOUR, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: LEVEL }, sky, upscaler ) );
+	const files = PersonMaker.read( first ).catch( ( e: Error ) => failed( new Error( `${ e.message }: tools/people/creator.py makes the files of this page` ) ) );
+	const { stage: { kit, canvas, format }, world, look, shows } = await openPage( { hour: HOUR, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: LEVEL }, sky, upscaler ) );
 	let people!: People;
 	const maker = new PersonMaker( await files, PALETTE, first, ( ...all ) => people = new People( kit, world, ...all ) ), stand = new THREE.Group(), portrait = new Portrait( look, stand, FROM );
 	world.guests.push( people );
@@ -95,7 +95,7 @@ export async function startCreatePage(): Promise<void> {
 		maker.look( portrait.gaze( new THREE.Vector3( ...a ).add( new THREE.Vector3( ...b ) ).multiplyScalar( 0.5 ), ahead ) );
 
 	};
-	const cover = new Cover( kit.device as InterfaceDevice, format, canvas ), pages = new MakingInterface( cover.ui, bench );
+	const cover = new Cover( kit.device as object as InterfaceDevice, format, canvas ), pages = new MakingInterface( cover.ui, bench );
 	bench.told = ( id ) => pages.told( id );
 	cover.pen.clear( 1600, 900 );
 	await pages.rehearse( cover.pen );

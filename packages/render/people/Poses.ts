@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 
 // A few postures, for the pages that show people without a library of motions: what the joints of a
-// person's group (Bones.ts) turn by. They show whether the skin, the hair and what is worn go with the
+// person's group (Skeleton.ts) turn by. They show whether the skin, the hair and what is worn go with the
 // bones; how people move is not this file's business.
 
 /** How far a joint turns (degrees) about the axes of the person as they stand, x to their left, y up,

@@ -1,6 +1,6 @@
 """The small round flesh in the inner corner of an eye ( traits.corner ), and what lies round it.
 
-The renderer colours the ball there as the flesh is ( Eyes.ts, from `eye.corner`, the way to it from the
+The renderer colours the ball there as the flesh is ( eyes.wgsl, from `eye.corner`, the way to it from the
 ball's middle, and `eye.flesh`, its colour ), so that it fills the corner as it does in life. The piece
 swells out of the ball: at its edge it faces as the ball does and has the ball's light, or it looked like
 a bead that lies on the eye. It takes nothing from the ball's light either: export.py measures that

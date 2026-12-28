@@ -368,16 +368,13 @@ export async function openFigures() {
 		return { format: 'module', shortCircuit: true, source: outputText.replaceAll( 'import.meta.env', `globalThis.${ BUILT }` ) };
 
 	} } ), page = ( file ) => import( pathToFileURL( path.join( ROOT, file ) ) );
-	// (the settings before any module that reads them)
-	const { installSettings, parseSettings } = await page( 'packages/render/Settings.ts' );
-	installSettings( parseSettings( '' ) );
 	const { bareBody, heldBy, skinOf } = await page( 'packages/figure/Body.ts' ), { loadMotions } = await page( 'packages/figure/Motions.ts' ), { readPerson, readShared } = await page( 'packages/render/index.ts' ), shared = await readShared();
 	return {
 		/** One as the motion preview shows them (demos/motions/MotionPage.ts), by the name of their file. */
 		async load( name ) {
 
 			const person = await readPerson( name ), { sex: is, age, height } = person.numbers, sex = is === 'man' ? 'male' : 'female';
-			return new Figured( bareBody( shared, person ), { ...skinOf( shared, person ), heldBy }, shared.numbers, { sex, age, height }, await loadMotions( sex ), await loadMotions( sex, true ) );
+			return new Figured( bareBody( shared, person ), { ...skinOf( shared, person ), heldBy }, shared.numbers, { sex, age, height }, await loadMotions( sex ), await loadMotions( sex, 'all' ) );
 
 		},
 		async close() {

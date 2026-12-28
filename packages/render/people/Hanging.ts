@@ -6,7 +6,7 @@ import type { PersonFile, PersonNumbers } from './PeopleFile.ts';
 // Such cloth is no part of the body. A thigh that is raised lifts what lies on it, and the rest falls.
 // So the cloth goes with bones of its own, which nobody poses: the knots of a coarse ring round the
 // legs, rows of them from the belt down to the hem. The points of the cloth, with every fold it was made
-// with, go with the four knots round them as the skin goes with the joints (Bones.ts): no shader knows a
+// with, go with the four knots round them as the skin goes with the joints (Skeleton.ts): no shader knows a
 // difference.
 //
 // Where the body alone would have a knot, as if the cloth were skin, is always a place it can be in: it
@@ -43,7 +43,7 @@ const JUMP = 0.25;
 /** a cloth no knot of which goes further than this in a step is at rest */
 const STILL = 1e-6;
 
-/** The numbers of a bone's row: how it carries a point of the standing body (Bones.ts). */
+/** The numbers of a bone's row: how it carries a point of the standing body (Skeleton.ts). */
 const ROW = 12;
 
 export class Hanging {
