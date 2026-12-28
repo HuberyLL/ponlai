@@ -75,13 +75,15 @@ export interface Hewn extends Broken {
 	dusted: number;
 	/** how bright it is deep in its joints, in the colour of `hot`: a white thing in the sun is 1; and how bright the dust is that hangs about it, over that. By day nothing is seen of either */
 	shines: number;
+	/** in how much brighter a night than a plain one with a great moon it is told to shine so (brighter.ts) */
+	nights: number;
 	veiled: number;
 }
 
 export const earth = element<Hewn>( 'earth', {
 	wide: 0.12, least: 0.011, drawn: 1.15, coarse: 0, over: 9, tapers: 0, scaled: 0, laps: 0, filled: 0, deep: 0.3, proud: 0.02, slants: 0, packed: 0, vents: 0, struck: 0, covers: 1, up: 1, mixed: 0.15, motley: 0.2, nests: 10, whole: 0, loose: 1, often: 1, heaves: 0, apart: 0, turns: 0,
 	many: 700, lump: 0.02, hangs: 0.35, about: 0.05, pours: 30, dusty: 1, sands: 24576, drives: 12288, hazes: 6144, motes: 1,
-	fresh: [ 0.66, 0.53, 0.37 ], old: [ 0.26, 0.18, 0.11 ], bands: 0.6, beds: 0.011, moss: 0.3, damp: 0.8, dusted: 0.9, hot: nightly( [ 1, 0.56, 0 ] ), shines: 0.005, veiled: 1,
+	fresh: [ 0.66, 0.53, 0.37 ], old: [ 0.26, 0.18, 0.11 ], bands: 0.6, beds: 0.011, moss: 0.3, damp: 0.8, dusted: 0.9, hot: nightly( [ 1, 0.56, 0 ] ), shines: 0.005, nights: 1, veiled: 1,
 	arrives: 0.9, reach: 1.1, lives: 1.3, throws: 0.35,
 } );
 
@@ -284,7 +286,7 @@ export class Earth implements Drawer {
 		if ( ! this.there ) return;
 		queue.writeBuffer( this.now, 0, Float32Array.of( time, this.all.length, this.stoneCount, long ) );
 		queue.writeBuffer( this.blows, 0, Float32Array.of( ...drift, 0 ) );
-		queue.writeBuffer( this.places, 0, Float32Array.from( this.all.flatMap( ( { one } ) => { const m = standsAt( one, 0, time - one.begins ); return [ m[ 3 ], m[ 7 ], m[ 11 ], 0 ]; } ) ) );
+		queue.writeBuffer( this.places, 0, Float32Array.from( this.all.flatMap( ( { one } ) => { const m = standsAt( one, 0, time - one.begins ); return [ m[ 3 ], m[ 7 ], m[ 11 ], ( one.held.what as typeof earth ).nights ]; } ) ) );
 		kit.computing( 'earth', ( pass ) => {
 
 			kit.compute( 'how dark it is about earths', AROUND ).run( pass, { ...light.mist, places: this.places, around: this.around }, this.all.length );

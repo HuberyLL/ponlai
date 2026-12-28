@@ -7,7 +7,7 @@ import type { Kind, Release, Stuff } from './Happening.ts';
 
 /** What each element says its own light by, beside `gives` (elements/). */
 const SHINES: Readonly<Record<string, readonly string[]>> = {
-	blaze: [ 'bright' ], thunder: [ 'bright' ], metal: [ 'edge', 'trail' ], wood: [ 'sap', 'lights' ], water: [ 'glows' ], earth: [ 'shines' ], wind: [ 'glows' ], ice: [ 'glows' ], poison: [ 'glow', 'smoulders' ],
+	blaze: [ 'bright' ], thunder: [ 'bright' ], metal: [ 'edge', 'trail' ], wood: [ 'sap', 'lights' ], water: [ 'glows' ], earth: [ 'shines', 'nights' ], wind: [ 'glows' ], ice: [ 'glows' ], poison: [ 'glow', 'smoulders' ],
 };
 
 /** `by`: so many times as bright. */
