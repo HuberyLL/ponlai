@@ -25,80 +25,180 @@ function placesOf( { at, off, long, moments = 1 }: Shape, apart: number ): Place
 
 	// (a shape that moves is asked in the middle of its time: a wing is open by then)
 	const lines = at.length / 3 / long / moments, first = Math.floor( moments / 2 ) * lines * long * 3, runs = Array.from( { length: lines }, ( _, n ) => { const a = first + n * long * 3; return Math.hypot( at[ a + 3 ] - at[ a ], at[ a + 4 ] - at[ a + 1 ], at[ a + 5 ] - at[ a + 2 ] ) * ( long - 1 ); } );
-	const whole = runs.reduce( ( a, b ) => a + b, 0 ), step = Math.max( apart, whole / PLACES ), out: number[][] = [ [], [], [], [], [] ];
+	const whole = runs.reduce( ( a, b ) => a + b, 0 ), step = Math.max( apart, whole / PLACES ), many = runs.map( ( run ) => Math.max( Math.round( run / step ), 1 ) ), most = many.reduce( ( a, b ) => a + b, 0 );
+	const out: Places = { count: 0, line: new Float32Array( most ), along: new Float32Array( most ), at: new Float32Array( most * 3 ), ahead: new Float32Array( most * 3 ), off: new Float32Array( most * 3 ) };
 	for ( let n = 0; n < lines; n ++ ) {
 
-		const many = Math.max( Math.round( runs[ n ] / step ), 1 ), a = first + n * long * 3, leans = ( k: number ) => { const p = a + k * 3; return dot( unit( [ 0, 1, 2 ].map( ( c ) => at[ p + 3 + c ] - at[ p + c ] ) as unknown as Vec ), at3( off, p / 3 + 1 ) ); };
+		const a = first + n * long * 3, leans = ( k: number ) => { const p = a + k * 3; return dot( unit( [ at[ p + 3 ] - at[ p ], at[ p + 4 ] - at[ p + 1 ], at[ p + 5 ] - at[ p + 2 ] ] ), at3( off, p / 3 + 1 ) ); };
 		let last = long - 2;
 		if ( leans( last ) > STEEP ) while ( last > 0 && leans( last - 1 ) > LIFTS ) last --;
-		for ( let j = 0; j < many; j ++ ) {
+		for ( let j = 0; j < many[ n ]; j ++ ) {
 
 			// (each line begins a little farther on than the one before: places on neighbours do not all lie side by side)
-			const along = ( j + ( n * 0.618034 ) % 1 ) / many, k = Math.min( Math.floor( along * ( long - 1 ) ), long - 2 ), t = along * ( long - 1 ) - k, p = a + k * 3;
-			const mixed = ( all: Float32Array ): Vec => [ 0, 1, 2 ].map( ( c ) => all[ p + c ] + ( all[ p + 3 + c ] - all[ p + c ] ) * t ) as unknown as Vec;
-			const ahead = unit( [ 0, 1, 2 ].map( ( c ) => at[ p + 3 + c ] - at[ p + c ] ) as unknown as Vec ), o = unit( mixed( off ) ), up = dot( ahead, o );
+			const along = ( j + ( n * 0.618034 ) % 1 ) / many[ n ], k = Math.min( Math.floor( along * ( long - 1 ) ), long - 2 ), t = along * ( long - 1 ) - k, p = a + k * 3, o = out.count * 3;
 			if ( k >= last && last < long - 2 ) break;
-			out[ 0 ].push( n );
-			out[ 1 ].push( along );
-			out[ 2 ].push( ...mixed( at ) );
-			out[ 3 ].push( ...ahead );
-			out[ 4 ].push( ...unit( o.map( ( v, c ) => v - ahead[ c ] * up ) as unknown as Vec ) );
+			const x = at[ p + 3 ] - at[ p ], y = at[ p + 4 ] - at[ p + 1 ], z = at[ p + 5 ] - at[ p + 2 ], l = Math.sqrt( x * x + y * y + z * z );
+			const u = off[ p ] + ( off[ p + 3 ] - off[ p ] ) * t, v = off[ p + 1 ] + ( off[ p + 4 ] - off[ p + 1 ] ) * t, w = off[ p + 2 ] + ( off[ p + 5 ] - off[ p + 2 ] ) * t, up = ( u * x + v * y + w * z ) / ( l * l );
+			const a_ = u - x * up, b_ = v - y * up, c_ = w - z * up, m = Math.sqrt( a_ * a_ + b_ * b_ + c_ * c_ );
+			out.line[ out.count ] = n;
+			out.along[ out.count ++ ] = along;
+			out.at[ o ] = at[ p ] + x * t;
+			out.at[ o + 1 ] = at[ p + 1 ] + y * t;
+			out.at[ o + 2 ] = at[ p + 2 ] + z * t;
+			out.ahead[ o ] = x / l;
+			out.ahead[ o + 1 ] = y / l;
+			out.ahead[ o + 2 ] = z / l;
+			out.off[ o ] = a_ / m;
+			out.off[ o + 1 ] = b_ / m;
+			out.off[ o + 2 ] = c_ / m;
 
 		}
 
 	}
-	const [ line, along, at_, ahead, off_ ] = out.map( ( l ) => Float32Array.from( l ) );
-	return { count: line.length, line, along, at: at_, ahead, off: off_ };
+	return out;
 
 }
 
-/** Finds what lies near a place among many. */
+/** Finds what lies near a place among many. They are in boxes, each a chain from one to the next; no more boxes than so many. */
+const BOXES = 1 << 18;
 class Near {
 
-	private readonly cells = new Map<number, number[]>();
-	constructor( private readonly at: Float32Array, private readonly wide: number, count = 0 ) { for ( let i = 0; i < count; i ++ ) this.add( i ); }
+	/** those it has found last, and how far off each is, times itself */
+	readonly found: Int32Array;
+	readonly offs: Float64Array;
+	private readonly low = [ Infinity, Infinity, Infinity ];
+	private readonly many: number[];
+	private readonly first: Int32Array;
+	private readonly next: Int32Array;
 
-	private key( x: number, y: number, z: number ): number { return ( ( x + 512 ) * 1024 + y + 512 ) * 1024 + z + 512; }
-	private cell( i: number, a: number ): number { return Math.floor( this.at[ i * 3 + a ] / this.wide ); }
+	constructor( private readonly at: Float32Array, private readonly count: number, private wide: number ) {
 
-	add( i: number ): void {
+		const high = [ - Infinity, - Infinity, - Infinity ];
+		for ( let i = 0; i < 3 * count; i ++ ) {
 
-		const key = this.key( this.cell( i, 0 ), this.cell( i, 1 ), this.cell( i, 2 ) ), own = this.cells.get( key );
-		if ( own ) own.push( i ); else this.cells.set( key, [ i ] );
+			if ( at[ i ] < this.low[ i % 3 ] ) this.low[ i % 3 ] = at[ i ];
+			if ( at[ i ] > high[ i % 3 ] ) high[ i % 3 ] = at[ i ];
+
+		}
+		const boxes = () => high.map( ( h, a ) => Math.floor( ( h - this.low[ a ] ) / this.wide ) + 1 );
+		while ( boxes().reduce( ( a, b ) => a * b ) > BOXES ) this.wide *= 1.3;
+		this.many = boxes();
+		this.first = new Int32Array( this.many.reduce( ( a, b ) => a * b ) ).fill( - 1 );
+		this.next = new Int32Array( count );
+		this.found = new Int32Array( count + 1 );
+		this.offs = new Float64Array( count + 1 );
 
 	}
 
-	/** Asks each that is no farther than `far` from a place, until one says that it is enough. */
-	each( [ x, y, z ]: Vec, far: number, ask: ( i: number, off: number ) => boolean | void ): void {
+	add( i: number ): void {
 
-		const [ lo, hi ] = [ - far, far ].map( ( f ) => [ x, y, z ].map( ( v ) => Math.floor( ( v + f ) / this.wide ) ) );
-		for ( let a = lo[ 0 ]; a <= hi[ 0 ]; a ++ ) for ( let b = lo[ 1 ]; b <= hi[ 1 ]; b ++ ) for ( let c = lo[ 2 ]; c <= hi[ 2 ]; c ++ ) for ( const i of this.cells.get( this.key( a, b, c ) ) ?? [] ) {
+		const { at, low, many, wide } = this, box = ( Math.floor( ( at[ i * 3 ] - low[ 0 ] ) / wide ) * many[ 1 ] + Math.floor( ( at[ i * 3 + 1 ] - low[ 1 ] ) / wide ) ) * many[ 2 ] + Math.floor( ( at[ i * 3 + 2 ] - low[ 2 ] ) / wide );
+		this.next[ i ] = this.first[ box ];
+		this.first[ box ] = i;
 
-			const off = Math.hypot( this.at[ i * 3 ] - x, this.at[ i * 3 + 1 ] - y, this.at[ i * 3 + 2 ] - z );
-			if ( off <= far && ask( i, off ) ) return;
+	}
+
+	/** All of them (the first is found first). */
+	filled(): this {
+
+		for ( let i = this.count - 1; i >= 0; i -- ) this.add( i );
+		return this;
+
+	}
+
+	/** How many are no farther than `far` from a place. */
+	find( x: number, y: number, z: number, far: number ): number {
+
+		const { at, low, many, wide, first, next, found, offs } = this, u0 = ( x - low[ 0 ] ) / wide, v0 = ( y - low[ 1 ] ) / wide, w0 = ( z - low[ 2 ] ) / wide, r = far / wide, most = far * far;
+		const a1 = Math.min( Math.floor( u0 + r ), many[ 0 ] - 1 ), b1 = Math.min( Math.floor( v0 + r ), many[ 1 ] - 1 );
+		let n = 0;
+		for ( let a = Math.max( Math.floor( u0 - r ), 0 ); a <= a1; a ++ ) for ( let b = Math.max( Math.floor( v0 - r ), 0 ); b <= b1; b ++ ) {
+
+			// (of each row of boxes only those that a ball round the place reaches)
+			const u = Math.max( a - u0, u0 - a - 1, 0 ), v = Math.max( b - v0, v0 - b - 1, 0 ), h = Math.sqrt( Math.max( r * r - u * u - v * v, 0 ) ), row = ( a * many[ 1 ] + b ) * many[ 2 ], last = row + Math.min( Math.floor( w0 + h ), many[ 2 ] - 1 );
+			for ( let box = row + Math.max( Math.floor( w0 - h ), 0 ); box <= last; box ++ ) for ( let i = first[ box ]; i >= 0; i = next[ i ] ) {
+
+				const u = at[ i * 3 ] - x, v = at[ i * 3 + 1 ] - y, w = at[ i * 3 + 2 ] - z, off = u * u + v * v + w * w;
+				// (without a branch: which of them are near enough nobody can guess, and a processor that guesses wrong waits)
+				found[ n ] = i;
+				offs[ n ] = off;
+				n += + ( off <= most );
+
+			}
 
 		}
+		return n;
 
 	}
 
 }
 
 /** The way that the fewest of some places lie apart, and how flat they lie: 1 on a plane or a strip of one, 0 as in a ball or a rod; and how broad that plane is. */
-function flatness( sum: readonly number[] ): { way: Vec; flat: number; broad: number } {
+const PAIRS = [ [ 0, 1 ], [ 0, 2 ], [ 1, 2 ] ] as const, M = new Float64Array( 9 ), V = new Float64Array( 9 );
+function flatness( xx: number, xy: number, xz: number, yy: number, yz: number, zz: number ): { way: Vec; flat: number; broad: number } {
 
 	// (Jacobi's way with a symmetric matrix of three rows)
-	const m = [ [ sum[ 0 ], sum[ 1 ], sum[ 2 ] ], [ sum[ 1 ], sum[ 3 ], sum[ 4 ] ], [ sum[ 2 ], sum[ 4 ], sum[ 5 ] ] ], v = [ [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ] ];
-	for ( let turn = 0; turn < 8; turn ++ ) for ( const [ p, q ] of [ [ 0, 1 ], [ 0, 2 ], [ 1, 2 ] ] ) {
+	M.set( [ xx, xy, xz, xy, yy, yz, xz, yz, zz ] );
+	V.set( [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ] );
+	const turned = ( m: Float64Array, p: number, q: number, c: number, s: number ) => { const a = m[ p ], b = m[ q ]; m[ p ] = c * a - s * b; m[ q ] = s * a + c * b; };
+	for ( let turn = 0; turn < 8; turn ++ ) for ( const [ p, q ] of PAIRS ) {
 
-		if ( Math.abs( m[ p ][ q ] ) < 1e-14 ) continue;
-		const a = 0.5 * Math.atan2( 2 * m[ p ][ q ], m[ q ][ q ] - m[ p ][ p ] ), c = Math.cos( a ), s = Math.sin( a );
-		for ( let k = 0; k < 3; k ++ ) [ m[ k ][ p ], m[ k ][ q ] ] = [ c * m[ k ][ p ] - s * m[ k ][ q ], s * m[ k ][ p ] + c * m[ k ][ q ] ];
-		for ( let k = 0; k < 3; k ++ ) [ m[ p ][ k ], m[ q ][ k ] ] = [ c * m[ p ][ k ] - s * m[ q ][ k ], s * m[ p ][ k ] + c * m[ q ][ k ] ];
-		for ( let k = 0; k < 3; k ++ ) [ v[ k ][ p ], v[ k ][ q ] ] = [ c * v[ k ][ p ] - s * v[ k ][ q ], s * v[ k ][ p ] + c * v[ k ][ q ] ];
+		if ( Math.abs( M[ p * 3 + q ] ) < 1e-14 ) continue;
+		const a = 0.5 * Math.atan2( 2 * M[ p * 3 + q ], M[ q * 4 ] - M[ p * 4 ] ), c = Math.cos( a ), s = Math.sin( a );
+		for ( let k = 0; k < 3; k ++ ) turned( M, k * 3 + p, k * 3 + q, c, s );
+		for ( let k = 0; k < 3; k ++ ) turned( M, p * 3 + k, q * 3 + k, c, s );
+		for ( let k = 0; k < 3; k ++ ) turned( V, k * 3 + p, k * 3 + q, c, s );
 
 	}
-	const [ least, next ] = [ 0, 1, 2 ].sort( ( a, b ) => m[ a ][ a ] - m[ b ][ b ] );
-	return { way: [ v[ 0 ][ least ], v[ 1 ][ least ], v[ 2 ][ least ] ], flat: ( m[ next ][ next ] - m[ least ][ least ] ) / Math.max( m[ next ][ next ], 1e-12 ), broad: Math.sqrt( Math.max( m[ next ][ next ], 0 ) ) };
+	const [ least, next ] = [ 0, 1, 2 ].sort( ( a, b ) => M[ a * 4 ] - M[ b * 4 ] );
+	return { way: [ V[ least ], V[ 3 + least ], V[ 6 + least ] ], flat: ( M[ next * 4 ] - M[ least * 4 ] ) / Math.max( M[ next * 4 ], 1e-12 ), broad: Math.sqrt( Math.max( M[ next * 4 ], 0 ) ) };
+
+}
+
+/** What the places round one come to, those that `near` has found last: how far off they are, and that by itself; which way ahead; and which way ahead those that face as it does, and how many these are. */
+const SUMS = new Float64Array( 16 );
+function gather( { at, ahead, off }: Places, { found }: Near, n: number, i: number ): void {
+
+	const px = at[ i * 3 ], py = at[ i * 3 + 1 ], pz = at[ i * 3 + 2 ], ox = off[ i * 3 ], oy = off[ i * 3 + 1 ], oz = off[ i * 3 + 2 ];
+	let mx = 0, my = 0, mz = 0, xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0, ex = 0, ey = 0, ez = 0, wx = 0, wy = 0, wz = 0, same = 0;
+	for ( let k = 0; k < n; k ++ ) {
+
+		const j = 3 * found[ k ], u = at[ j ] - px, v = at[ j + 1 ] - py, w = at[ j + 2 ] - pz, a = ahead[ j ], b = ahead[ j + 1 ], c = ahead[ j + 2 ], facing = off[ j ] * ox + off[ j + 1 ] * oy + off[ j + 2 ] * oz;
+		mx += u;
+		my += v;
+		mz += w;
+		xx += u * u;
+		xy += u * v;
+		xz += u * w;
+		yy += v * v;
+		yz += v * w;
+		zz += w * w;
+		ex += a;
+		ey += b;
+		ez += c;
+		if ( facing < 0.2 ) continue;
+		same ++;
+		wx += a;
+		wy += b;
+		wz += c;
+
+	}
+	SUMS.set( [ mx, my, mz, xx, xy, xz, yy, yz, zz, ex, ey, ez, wx, wy, wz, same ] );
+
+}
+
+/** How fast a shape bends away from a place, summed over those that face as it does and are farther off than `least`. */
+function bends( { off }: Places, { found, offs }: Near, n: number, i: number, least: number ): number {
+
+	const ox = off[ i * 3 ], oy = off[ i * 3 + 1 ], oz = off[ i * 3 + 2 ];
+	let sum = 0;
+	for ( let k = 0; k < n; k ++ ) {
+
+		const j = 3 * found[ k ], facing = off[ j ] * ox + off[ j + 1 ] * oy + off[ j + 2 ] * oz;
+		if ( facing >= 0.2 && offs[ k ] > least * least ) sum += Math.acos( Math.min( facing, 1 ) ) / Math.sqrt( offs[ k ] );
+
+	}
+	return sum / 1.3;
 
 }
 
@@ -118,93 +218,137 @@ const BENDS = 0.8, SMALLEST = 0.3;
 /** Nearer than this to one another, over how far apart they are to be, no two lie. */
 const CLOSE = 0.76;
 
-/** A smooth value from about - 1 to 1 that is another every few times `far`. */
-export function patches( [ x, y, z ]: Vec, far: number ): number {
+/** Most places are taken, and it need not be asked how a piece would lie there to know it: how one lies near by tells it too, if the place is so much nearer to a piece than two may be. `SURE`: when that is for any place; `GROWS`: before the next piece is laid beside another, which may be nearer; `BESIDE`: as a place knows it that is no farther off than `ROUND` times `wide`. (A little more of any, and some are held for taken that are not.) */
+const SURE = 0.7, GROWS = 0.3, BESIDE = 0.75, ROUND = 0.5;
 
-	const [ a, b, c ] = [ x, y, z ].map( ( v ) => 2 * Math.PI * v / far );
+/** A smooth value from about - 1 to 1 that is another every few times `far`. */
+export function patches( x: number, y: number, z: number, far: number ): number {
+
+	const by = 2 * Math.PI / far, a = x * by, b = y * by, c = z * by;
 	return ( Math.sin( a + 1.3 * Math.sin( 0.83 * b + 1 ) ) + Math.sin( 1.1 * b + 1.7 * Math.sin( 0.9 * c ) + 2 ) + Math.sin( 0.93 * c + 1.5 * Math.sin( 1.07 * a + 3 ) + 4 ) ) / 2.2;
 
 }
 
+/** How a piece would lie at a place: which way is across it, which ahead and which off; how much smaller it is than the largest; and whether the lines go every way there. */
+interface Lies { x: Vec; y: Vec; z: Vec; size: number; swirls: number }
+
 /** Lays pieces over a shape. */
 export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: Lattice ): Laid {
 
-	const places = placesOf( shape, 0.22 * Math.min( wide, long ) ), { count, line, along, at, off } = places, reach = Math.max( wide, long ), near = new Near( at, reach, count );
+	const places = placesOf( shape, 0.22 * Math.min( wide, long ) ), { count, line, along, at, ahead, off } = places, reach = Math.max( wide, long );
 	if ( count === 0 ) return { pieces: new Float32Array( 0 ), count: 0 };
-	const middle = [ 0, 1, 2 ].map( ( a ) => { let sum = 0; for ( let i = 0; i < count; i ++ ) sum += at[ i * 3 + a ]; return sum / count; } ) as unknown as Vec;
+	const near = new Near( at, count, 0.5 * reach ).filled(), middle = [ 0, 0, 0 ], flows = [ 0, 0, 0 ];
+	for ( let i = 0; i < 3 * count; i ++ ) {
 
-	// How a piece would lie at a place: which way ahead, which way off, and how much smaller it is than the largest. Asked once.
-	const known = new Map<number, { x: Vec; y: Vec; z: Vec; size: number; swirls: number; fits: number }>();
-	const lies = ( i: number ) => {
+		middle[ i % 3 ] += at[ i ] / count;
+		flows[ i % 3 ] += ahead[ i ];
 
-		const there = known.get( i );
+	}
+
+	// (Each place has hundreds of others round it: there it goes by plain numbers, and no place is asked twice.)
+	const known: ( Lies | undefined )[] = new Array( count );
+	const lies = ( i: number ): Lies => {
+
+		const there = known[ i ];
 		if ( there ) return there;
-		const p = at3( at, i ), own = at3( off, i ), way = [ 0, 0, 0 ], every = [ 0, 0, 0 ], sum = [ 0, 0, 0, 0, 0, 0 ], mean = [ 0, 0, 0 ];
-		let n = 0, bends = 0, same = 0;
-		near.each( p, reach, ( j, far ) => {
-
-			const q = at3( at, j ), o = at3( off, j ), a = at3( places.ahead, j ), facing = dot( o, own );
-			n ++;
-			for ( let c = 0; c < 3; c ++ ) mean[ c ] += q[ c ] - p[ c ];
-			for ( let r = 0, k = 0; r < 3; r ++ ) for ( let c = r; c < 3; c ++, k ++ ) sum[ k ] += ( q[ r ] - p[ r ] ) * ( q[ c ] - p[ c ] );
-			for ( let c = 0; c < 3; c ++ ) every[ c ] += a[ c ];
-			if ( facing < 0.2 ) return;
-			same ++;
-			for ( let c = 0; c < 3; c ++ ) way[ c ] += a[ c ];
-			if ( far > 0.2 * reach ) bends += Math.acos( Math.min( facing, 1 ) ) / far / 1.3;
-
-		} );
-		for ( let r = 0, k = 0; r < 3; r ++ ) for ( let c = r; c < 3; c ++, k ++ ) sum[ k ] = sum[ k ] / n - mean[ r ] * mean[ c ] / n / n;
-		const { way: thin, flat: flat_, broad } = flatness( sum ), facing = dot( thin, own ), flat = broad > 0.12 * wide ? flat_ : 0;
+		const p = at3( at, i ), own = at3( off, i ), [ px, py, pz ] = p, n = near.find( px, py, pz, reach );
+		gather( places, near, n, i );
+		let [ mx, my, mz, xx, xy, xz, yy, yz, zz, ex, ey, ez, wx, wy, wz, same ] = SUMS;
+		mx /= n;
+		my /= n;
+		mz /= n;
+		const { way: thin, flat: flat_, broad } = flatness( xx / n - mx * mx, xy / n - mx * my, xz / n - mx * mz, yy / n - my * my, yz / n - my * mz, zz / n - mz * mz ), flat = broad > 0.12 * wide ? flat_ : 0;
 		// (places on one line alone tell of no plane; and on the edge of something thin a piece does not lie across it: it stands on it, and is the edge)
-		const edge = flat > 0.6 && Math.abs( facing ) < 0.4, z = edge ? thin : own;
-		const agree = Math.hypot( ...way ) / Math.max( same, 1 ), t = Math.min( Math.max( ( agree - TOGETHER[ 0 ] ) / ( TOGETHER[ 1 ] - TOGETHER[ 0 ] ), 0 ), 1 ), swirls = 1 - t * t * ( 3 - 2 * t );
-		const round = cross( [ 0.12, 1, 0.3 ], p.map( ( v, c ) => v - middle[ c ] ) as unknown as Vec ), ahead = way.map( ( v, c ) => ( flat > 0.6 ? every[ c ] / n : v / Math.max( same, 1 ) ) * ( 1 - swirls ) + unit( round.map( ( r ) => r + 1e-9 ) as unknown as Vec )[ c ] * swirls );
-		const y = unit( ahead.map( ( v, c ) => v - z[ c ] * dot( ahead as unknown as Vec, z ) ) as unknown as Vec ), x = cross( y, z );
-		const least = edge || swirls > 0.5 ? 1 : BENDS / Math.max( bends / Math.max( same, 1 ) * wide, 1e-6 ), size = Math.min( Math.max( least, SMALLEST ), 1 ) * 2 ** ( varied * patches( p, 9 * wide ) );
-		// How wide the shape itself is there. (Where its lines are merely far apart, there are others farther off, and it is not narrow.)
-		const across = ( far: number ): number => {
+		const edge = flat > 0.6 && Math.abs( dot( thin, own ) ) < 0.4, z = edge ? thin : own;
+		same = Math.max( same, 1 );
+		const agree = Math.hypot( wx, wy, wz ) / same, t = Math.min( Math.max( ( agree - TOGETHER[ 0 ] ) / ( TOGETHER[ 1 ] - TOGETHER[ 0 ] ), 0 ), 1 ), swirls = 1 - t * t * ( 3 - 2 * t );
+		const round = cross( [ 0.12, 1, 0.3 ], [ px - middle[ 0 ], py - middle[ 1 ], pz - middle[ 2 ] ] ), about = unit( [ round[ 0 ] + 1e-9, round[ 1 ] + 1e-9, round[ 2 ] + 1e-9 ] ), all: Vec = flat > 0.6 ? [ ex / n, ey / n, ez / n ] : [ wx / same, wy / same, wz / same ];
+		const goes: Vec = [ all[ 0 ] * ( 1 - swirls ) + about[ 0 ] * swirls, all[ 1 ] * ( 1 - swirls ) + about[ 1 ] * swirls, all[ 2 ] * ( 1 - swirls ) + about[ 2 ] * swirls ], up = dot( goes, z );
+		const y = unit( [ goes[ 0 ] - z[ 0 ] * up, goes[ 1 ] - z[ 1 ] * up, goes[ 2 ] - z[ 2 ] * up ] ), x = cross( y, z );
+		const least = edge || swirls > 0.5 ? 1 : BENDS / Math.max( bends( places, near, n, i, 0.2 * reach ) / same * wide, 1e-6 ), size = Math.min( Math.max( least, SMALLEST ), 1 ) * 2 ** ( varied * patches( px, py, pz, 9 * wide ) );
+		return known[ i ] = { x, y, z, swirls, size };
 
+	};
+
+	/** How much narrower a piece has to be, where the shape itself is narrow. (Where its lines are merely far apart, there are others farther off, and it is not.) */
+	const fitting = ( i: number ): number => {
+
+		const { x, y, size } = lies( i ), px = at[ i * 3 ], py = at[ i * 3 + 1 ], pz = at[ i * 3 + 2 ];
+		const across = ( far: number, enough: number ): number => {
+
+			const n = near.find( px, py, pz, far ), { found } = near;
 			let extent = 0;
-			near.each( p, far, ( j ) => { const d = at3( at, j ).map( ( v, c ) => v - p[ c ] ) as unknown as Vec; if ( Math.abs( dot( d, y ) ) < long ) extent = Math.max( extent, Math.abs( dot( d, x ) ) ); } );
+			for ( let k = 0; k < n && extent < enough; k ++ ) {
+
+				const j = 3 * found[ k ], u = at[ j ] - px, v = at[ j + 1 ] - py, w = at[ j + 2 ] - pz;
+				if ( Math.abs( u * y[ 0 ] + v * y[ 1 ] + w * y[ 2 ] ) < long ) extent = Math.max( extent, Math.abs( u * x[ 0 ] + v * x[ 1 ] + w * x[ 2 ] ) );
+
+			}
 			return extent;
 
 		};
-		const extent = across( reach ), narrow = 1.8 * extent < wide * size && across( 2.2 * reach ) < 1.2 * extent, how = { x, y, z, swirls, size, fits: narrow ? 1.8 * extent / ( wide * size ) : 1 };
-		known.set( i, how );
-		return how;
+		const extent = across( reach, wide * size / 1.8 ), fits = 1.8 * extent / ( wide * size );
+		return fits < 1 && across( 2.2 * reach, 1.2 * extent ) < 1.2 * extent ? fits : 1;
+
+	};
+
+	/** How far a place is from a piece as that lies, over how far apart two are to be. */
+	const apartIn = ( x: Vec, y: Vec, z: Vec, u: number, v: number, w: number ): number => {
+
+		const a = ( u * x[ 0 ] + v * x[ 1 ] + w * x[ 2 ] ) / wide, b = ( u * y[ 0 ] + v * y[ 1 ] + w * y[ 2 ] ) * 0.866 / long, c = ( u * z[ 0 ] + v * z[ 1 ] + w * z[ 2 ] ) / ( 0.6 * wide );
+		return Math.sqrt( a * a + b * b + c * c );
 
 	};
 
 	// It grows from one piece to the next.
-	const taken: number[] = [], lie = new Near( at, reach );
+	const taken: number[] = [], fits: number[] = [], lie = new Near( at, count, reach ), nearly = new Float32Array( count ).fill( Infinity );
+	/** Tells the places round `i` how near they are to piece `j`, over how near two may be, if they lie much as `how` does; over how near is sure. */
+	const tell = ( { x, y, z, size }: Lies, j: number, i: number, far: number, sure: number ): void => {
+
+		const n = near.find( at[ i * 3 ], at[ i * 3 + 1 ], at[ i * 3 + 2 ], far ), { found } = near, px = at[ j * 3 ], py = at[ j * 3 + 1 ], pz = at[ j * 3 + 2 ];
+		for ( let k = 0; k < n; k ++ ) {
+
+			const o = found[ k ] * 3;
+			if ( off[ o ] * z[ 0 ] + off[ o + 1 ] * z[ 1 ] + off[ o + 2 ] * z[ 2 ] > 0.5 ) nearly[ found[ k ] ] = Math.min( nearly[ found[ k ] ], apartIn( x, y, z, at[ o ] - px, at[ o + 1 ] - py, at[ o + 2 ] - pz ) / size / sure );
+
+		}
+
+	};
+	/** Whether a piece can lie at a place, no nearer than `close` to any other. */
 	const free = ( i: number, close: number ): boolean => {
 
-		const p = at3( at, i ), own = lies( i );
-		let yes = true;
-		lie.each( p, 1.1 * reach * 2 ** varied, ( j ) => {
+		const own = lies( i ), { x, y, z } = own, px = at[ i * 3 ], py = at[ i * 3 + 1 ], pz = at[ i * 3 + 2 ], n = lie.find( px, py, pz, 1.1 * reach * 2 ** varied );
+		for ( let k = 0; k < n; k ++ ) {
 
-			const its = lies( j ), d = at3( at, j ).map( ( v, c ) => v - p[ c ] ) as unknown as Vec, size = 0.5 * ( own.size + its.size );
-			if ( dot( own.z, its.z ) < - 0.3 && Math.abs( dot( d, own.z ) ) > 0.15 * wide ) return false;
-			const apart = Math.hypot( dot( d, own.x ) / wide, dot( d, own.y ) * 0.866 / long, dot( d, own.z ) / ( 0.6 * wide ) ) / size;
-			yes = apart >= close;
-			return ! yes;
+			const j = lie.found[ k ], its = lies( j ), a = at[ j * 3 ] - px, b = at[ j * 3 + 1 ] - py, c = at[ j * 3 + 2 ] - pz;
+			if ( dot( z, its.z ) < - 0.3 && Math.abs( a * z[ 0 ] + b * z[ 1 ] + c * z[ 2 ] ) > 0.15 * wide ) continue;
+			// (where a shape has no way ahead or off at all, this is no number: nothing lies there)
+			if ( apartIn( x, y, z, a, b, c ) >= close * 0.5 * ( own.size + its.size ) ) continue;
+			tell( own, j, i, ROUND * wide, BESIDE );
+			return false;
 
-		} );
-		return yes;
+		}
+		return true;
 
 	};
-	const lay = ( i: number, queue: number[] ) => {
+	const lay = ( i: number ) => {
 
 		taken.push( i );
+		fits.push( fitting( i ) );
 		lie.add( i );
-		queue.push( i );
+		tell( lies( i ), i, i, SURE * lies( i ).size * Math.max( wide, long / 0.866 ), SURE );
 
 	};
-	const nearest = ( wanted: Vec, within: number ): number => {
+	const nearest = ( x: number, y: number, z: number, within: number ): number => {
 
-		let best = - 1, least = within;
-		near.each( wanted, least, ( j, far ) => { if ( far < least ) { best = j; least = far; } } );
+		const n = near.find( x, y, z, within );
+		let best = - 1, least = within * within;
+		for ( let k = 0; k < n; k ++ ) if ( near.offs[ k ] < least ) {
+
+			best = near.found[ k ];
+			least = near.offs[ k ];
+
+		}
 		return best;
 
 	};
@@ -213,12 +357,17 @@ export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: 
 
 		for ( let turn = 0; turn < 6; turn ++ ) {
 
-			const p = at3( at, i ), mean = [ 0, 0, 0 ];
-			let n = 0;
-			near.each( p, 0.7 * reach, ( j ) => { n ++; for ( let c = 0; c < 3; c ++ ) mean[ c ] += at[ j * 3 + c ]; } );
-			const there = mean.map( ( v ) => v / n ) as unknown as Vec, off_ = Math.hypot( ...there.map( ( v, c ) => v - p[ c ] ) );
-			if ( off_ < 0.12 * wide ) break;
-			const next = nearest( there, off_ );
+			const [ px, py, pz ] = at3( at, i ), n = near.find( px, py, pz, 0.7 * reach );
+			let x = 0, y = 0, z = 0;
+			for ( let k = 0; k < n; k ++ ) {
+
+				const j = near.found[ k ] * 3;
+				x += at[ j ] / n;
+				y += at[ j + 1 ] / n;
+				z += at[ j + 2 ] / n;
+
+			}
+			const far = Math.hypot( x - px, y - py, z - pz ), next = far < 0.12 * wide ? - 1 : nearest( x, y, z, far );
 			if ( next < 0 ) break;
 			i = next;
 
@@ -228,25 +377,24 @@ export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: 
 	};
 	for ( let first = 0; first < count && taken.length < most; first ++ ) {
 
-		if ( ! free( first, 1 ) ) continue;
+		if ( nearly[ first ] < 1 || ! free( first, 1 ) ) continue;
 		const begins = amid( first );
 		if ( ! free( begins, 1 ) ) continue;
-		const queue: number[] = [];
-		lay( begins, queue );
-		for ( let head = 0; head < queue.length && taken.length < most; head ++ ) {
+		lay( begins );
+		for ( let k = taken.length - 1; k < taken.length && taken.length < most; k ++ ) {
 
-			const p = at3( at, queue[ head ] ), { x, y, size, fits } = lies( queue[ head ] );
+			const [ px, py, pz ] = at3( at, taken[ k ] ), { x, y, size } = lies( taken[ k ] );
 			const beside = ( a: number, b: number ): boolean => {
 
-				const next = nearest( p.map( ( v, c ) => v + ( x[ c ] * a * wide + y[ c ] * b * long ) * size ) as unknown as Vec, 0.45 * wide * size );
-				if ( next >= 0 && free( next, CLOSE ) ) lay( next, queue );
+				const u = a * wide * size, v = b * long * size, next = nearest( px + x[ 0 ] * u + y[ 0 ] * v, py + x[ 1 ] * u + y[ 1 ] * v, pz + x[ 2 ] * u + y[ 2 ] * v, 0.45 * wide * size );
+				if ( next >= 0 && nearly[ next ] > GROWS / SURE && free( next, CLOSE ) ) lay( next );
 				return next >= 0;
 
 			};
 			beside( 1, 0 );
 			beside( - 1, 0 );
 			// (each row lies in the gaps of the one before it; where the shape is as narrow as one piece, straight behind it)
-			for ( const b of [ 1, - 1 ] ) if ( fits < 0.75 || ! [ beside( 0.5, b ), beside( - 0.5, b ) ].includes( true ) ) beside( 0, b );
+			for ( const b of [ 1, - 1 ] ) if ( fits[ k ] < 0.75 || ! [ beside( 0.5, b ), beside( - 0.5, b ) ].includes( true ) ) beside( 0, b );
 
 		}
 
@@ -255,19 +403,29 @@ export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: 
 	// How far on each is: along the lines where these lie side by side, else round the axis they go about; and where neither says it, along the way the lines go on the whole.
 	const swirling = taken.reduce( ( n, i ) => n + lies( i ).swirls, 0 ) / taken.length > 0.5;
 	let apart = 0, pairs = 0;
-	for ( let k = 0; k < taken.length; k += Math.ceil( taken.length / 200 ) ) near.each( at3( at, taken[ k ] ), 0.7 * wide, ( j ) => { if ( line[ j ] !== line[ taken[ k ] ] ) { apart += Math.abs( along[ j ] - along[ taken[ k ] ] ); pairs ++; } } );
-	const flows = [ 0, 0, 0 ];
-	for ( let i = 0; i < count; i ++ ) for ( let c = 0; c < 3; c ++ ) flows[ c ] += places.ahead[ i * 3 + c ];
-	const flow = unit( flows.map( ( v, c ) => v + ( c === 1 ? 1e-6 : 0 ) ) as unknown as Vec ), far = taken.map( ( i ) => dot( at3( at, i ), flow ) ), lowest = far.reduce( ( a, b ) => Math.min( a, b ) ), highest = far.reduce( ( a, b ) => Math.max( a, b ) );
+	for ( let k = 0; k < taken.length; k += Math.ceil( taken.length / 200 ) ) {
+
+		const i = taken[ k ], n = near.find( at[ i * 3 ], at[ i * 3 + 1 ], at[ i * 3 + 2 ], 0.7 * wide );
+		for ( let m = 0; m < n; m ++ ) {
+
+			const j = near.found[ m ];
+			if ( line[ j ] === line[ i ] ) continue;
+			apart += Math.abs( along[ j ] - along[ i ] );
+			pairs ++;
+
+		}
+
+	}
+	const flow = unit( [ flows[ 0 ], flows[ 1 ] + 1e-6, flows[ 2 ] ] ), far = taken.map( ( i ) => dot( at3( at, i ), flow ) ), lowest = far.reduce( ( a, b ) => Math.min( a, b ) ), highest = far.reduce( ( a, b ) => Math.max( a, b ) );
 	const pieces = new Float32Array( taken.length * PIECE );
 	let laid_ = 0;
 	taken.forEach( ( i, k ) => {
 
-		const { x, y, z, size, fits } = lies( i ), ahead = at3( places.ahead, i ), own = at3( off, i ), side = cross( ahead, own ), within = ( v: Vec ): Vec => [ dot( v, side ), dot( v, ahead ), dot( v, own ) ];
-		const [ px, , pz ] = at3( at, i ), on = swirling ? Math.atan2( pz - middle[ 2 ], px - middle[ 0 ] ) / ( 2 * Math.PI ) + 0.5 : apart / Math.max( pairs, 1 ) < 0.08 ? along[ i ] : ( far[ k ] - lowest ) / Math.max( highest - lowest, 1e-6 );
+		const { x, y, z, size } = lies( i ), way = at3( ahead, i ), own = at3( off, i ), side = cross( way, own ), within = ( v: Vec ): Vec => [ dot( v, side ), dot( v, way ), dot( v, own ) ];
+		const [ px, py, pz ] = at3( at, i ), on = swirling ? Math.atan2( pz - middle[ 2 ], px - middle[ 0 ] ) / ( 2 * Math.PI ) + 0.5 : apart / Math.max( pairs, 1 ) < 0.08 ? along[ i ] : ( far[ k ] - lowest ) / Math.max( highest - lowest, 1e-6 );
 		// (its end is ragged)
-		if ( upTo < 1 && on > upTo + 0.05 * patches( at3( at, i ), 5 * wide ) ) return;
-		pieces.set( [ line[ i ], along[ i ], ...turnOf( within( x ), within( y ), within( z ) ), size, on, fits ], laid_ * PIECE );
+		if ( upTo < 1 && on > upTo + 0.05 * patches( px, py, pz, 5 * wide ) ) return;
+		pieces.set( [ line[ i ], along[ i ], ...turnOf( within( x ), within( y ), within( z ) ), size, on, fits[ k ] ], laid_ * PIECE );
 		laid_ ++;
 
 	} );

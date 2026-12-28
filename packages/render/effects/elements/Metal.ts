@@ -168,7 +168,7 @@ export class Metal implements Drawer {
 			const put = ( { pieces: own, count }: Laid, many: number, together = 0 ): number => {
 
 				// (of more than are asked for some are taken here and there, always the same ones; `together`: how much rather those that lie near one another)
-				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( [ own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0 ], 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
+				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0, 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
 				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
 
 					if ( this.count >= MOST ) return this.count - begins;
