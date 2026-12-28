@@ -175,7 +175,7 @@ export class Around implements Stuff<Found>, Stands {
 		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
 		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
 		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
-		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, breadth: kit.uniform( 'light, breadth', Float32Array.of( half, 0, 0, 0 ) ), terrain: land } };
+		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, breadth: kit.uniform( 'light, breadth', Float32Array.of( half, told.kinds.some( ( kind ) => kind !== 'firm' ) ? 1 : 0, 0, 0 ) ), terrain: land } };
 		this.veil = { code: veil, bindings: { veiling: this.veiling, veils: this.veils, softly_: kit.sampler( 'veils', true ) } };
 		this.fine = new ByDetail( kit, this );
 		this.light = new Light( kit, this );
