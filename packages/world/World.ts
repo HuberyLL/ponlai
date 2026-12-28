@@ -262,7 +262,7 @@ export class OpenWorld {
 		const { way: sun, half: sunWide } = sky.lamp;
 		this.tiles.choose( look.eye );
 		this.things.gather( look.eye, view.focal );
-		const turns = this.squares.turn( still, sun, n, ! last ), { shown: squares } = this.squares;
+		const turns = this.squares.turn( still, sun, this.tiles.turn, n, ! last ), { shown: squares } = this.squares;
 		const numbers = [
 			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, sunWide, 0, 0, 0, sky.gain, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
 			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, 0, 0, last ? 1 : 0, ...BLOWS, blows, look.mist, ...squares.flatMap( ( s ) => [ ...s.matrix ] ), ...squares.flatMap( ( s ) => [ 2 * SQUARES[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), last?.time ?? look.time, this.mean.count, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
@@ -301,7 +301,7 @@ export class OpenWorld {
 		if ( ! last || this.told.dry < DRY || ! water.shallows.ready ) {
 
 			water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 );
-			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing );
+			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing, this.told.nearest );
 
 		} else water.rest();
 		kit.submit( 'eye', ( encoder ) => {
@@ -352,7 +352,7 @@ export class OpenWorld {
 
 		} );
 		sky.looks( t.front, view.near );
-		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted, nearest: this.told.nears }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted, bodies: t.bodies ?? this.nobody, hidden: this.hides.draw( guests, look.eye, uniform, t ) }, wide / width, n, look.mist, this.rain.wets ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, 0, 0, 0 ) );
 		// ( without the light round the eye nothing of theirs can be lit but what stands )

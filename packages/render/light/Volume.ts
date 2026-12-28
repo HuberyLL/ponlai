@@ -60,6 +60,8 @@ const together = ( levels: number ) => levels - Math.min( FLATS, Math.max( 0, le
 /** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
 const PART: Vec = [ 64, 64, 16 ];
 export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
+/** And so many slices to a part, for a picture that has time for no more. */
+export const SLICES_OF_A_PART = 4;
 /** Numbers to a cell: what is counted of it at a time (splat, skin, send), and its light and its faces packed (volume.wgsl). */
 const SENT = 27, COVERS = 19, FACES = 9, LIGHT_WORDS = 4, FACE_WORDS = 2;
 /** The most of its cells that light goes on in at a time: a part, or a slab that has just come in (`STEP`). */
@@ -430,13 +432,12 @@ export class Volume {
 
 	}
 
-	/** Which cells of a level its i-th part has, or that part's first or second half, by their numbers in the world. */
-	part( level: number, i: number, half: 0 | 1 | null = null ): Box {
+	/** Which cells of a level its i-th part has, or one slice of that, by their numbers in the world. */
+	part( level: number, i: number, slice: number | null = null ): Box {
 
 		const { low, size } = this.windows[ level ], [ x, y ] = CELLS.map( ( c, a ) => c / PART[ a ] ), at = [ i % x, Math.floor( i / x ) % y, Math.floor( i / x / y ) ];
-		const from = low.map( ( l, a ) => l + at[ a ] * PART[ a ] ), to = low.map( ( l, a ) => l + Math.min( size[ a ], ( at[ a ] + 1 ) * PART[ a ] ) ), middle = from[ 2 ] + PART[ 2 ] / 2;
-		if ( half === 0 ) to[ 2 ] = middle;
-		if ( half === 1 ) from[ 2 ] = middle;
+		const from = low.map( ( l, a ) => l + at[ a ] * PART[ a ] ), to = low.map( ( l, a ) => l + Math.min( size[ a ], ( at[ a ] + 1 ) * PART[ a ] ) );
+		if ( slice !== null ) to[ 2 ] = ( from[ 2 ] += slice * PART[ 2 ] / SLICES_OF_A_PART ) + PART[ 2 ] / SLICES_OF_A_PART;
 		return { from: from as unknown as Vec, to: to as unknown as Vec };
 
 	}

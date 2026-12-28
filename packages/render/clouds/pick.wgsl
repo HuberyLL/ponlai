@@ -1,5 +1,5 @@
 // pick.wgsl: where a picture has only just come into sight, one look at a tile is too few: it says which tiles get more in this frame, and
-// which get none, since what stands before the sky covers them. Those seen through gaps between leaves take turns.
+// which get none, since what stands before the sky covers them. All others take turns, those seen through gaps between leaves the longest.
 //!use common.wgsl
 //!use sea.wgsl
 //!use sight.wgsl
@@ -14,7 +14,7 @@ struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// m, under w
 override COVERED: bool = false;														// whether anything stands before the sky
 
 const KNOWN = 1.2;
-const GAPS = vec2f( 0.6, 0.25 );														// where less than so much round a tile is open sky it is looked at in every second frame, or in every fourth
+const GAPS = 0.25;																	// where less than so much round a tile is open sky it is looked at only in every fourth frame
 
 // Whether something stands before the sky all over a tile and round it, and no cloud before that: none hangs so low.
 fn hidden( tile: vec2u ) -> bool {
@@ -38,14 +38,14 @@ fn hidden( tile: vec2u ) -> bool {
 
 }
 
-// In every how many frames a tile is looked at, by how much of what lies round it is open sky.
+// In every how many frames a tile of which enough is known is looked at, by how much of what lies round it is open sky.
 fn turns_of( tile: vec2u ) -> u32 {
 
 	let n = vec2i( ( E.size + 7u ) / 8u );
 	let mid = vec2i( tile / 2u );
 	var open = 0.0;
 	for ( var k = 0; k < 9; k ++ ) { let q = clamp( mid + vec2i( k % 3, k / 3 ) - 1, vec2i( 0 ), n - 1 ); open += covers[ u32( q.y * n.x + q.x ) ].y / 9.0; }
-	return select( select( 1u, 2u, open < GAPS.x ), 4u, open < GAPS.y );
+	return select( 2u, 4u, open < GAPS );
 
 }
 

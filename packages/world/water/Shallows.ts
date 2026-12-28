@@ -78,8 +78,8 @@ const FRAME = 'struct Frame { eye: vec4f, lens: vec4f, world: vec4f };\n@group( 
 const even = ( beat: number ): number => beat - beat % 2;
 const bare = ( code: string ): string => code.replace( /\/\*[\s\S]*?\*\//g, '' );
 
-/** `stirs`: how much its water is stirred, now and a beat ago ( stirs.wgsl ), and `white`: its fronts and what of it whitens by being stirred, null where no river is seen in it; `front`: what tells the foam where its water whitens; `beds`: draws its ground; `part`: how much of it is shown, 0 to 1; `laid`: in how many of its turns its ground is looked at again; `from`: where the eye was when it was laid with all known that lies near, else null. */
-interface Window { kind: WindowKind; shore: Shore; stirs: [ GpuBuffer, GpuBuffer ] | null; white: GpuBuffer | null; front: GpuBuffer; lies: GpuTexture; layer: number; beds: Beds; live: boolean; part: number; laid: number; from: readonly [ number, number ] | null }
+/** `stands`: none of its water has been in sight for a while, and it stands as it was; `stood`: it has done so until now; `stirs`: how much its water is stirred, now and a beat ago ( stirs.wgsl ), and `white`: its fronts and what of it whitens by being stirred, null where no river is seen in it; `front`: what tells the foam where its water whitens; `beds`: draws its ground; `part`: how much of it is shown, 0 to 1; `laid`: in how many of its turns its ground is looked at again; `from`: where the eye was when it was laid with all known that lies near, else null. */
+interface Window { kind: WindowKind; shore: Shore; stirs: [ GpuBuffer, GpuBuffer ] | null; white: GpuBuffer | null; front: GpuBuffer; lies: GpuTexture; layer: number; beds: Beds; live: boolean; stands: boolean; stood: boolean; part: number; laid: number; from: readonly [ number, number ] | null }
 /** Whether there is sea near a place; and how high the nearest river stands there, null where none is. */
 interface Near { sea: boolean; river: number | null }
 export interface Grounds { /** what sea.wgsl reads ( Water.ts ) */ lies: Readonly<Record<string, GpuBuffer | GpuTexture | GpuSampler>>; heights: Float32Array; size: number; level: number; rivers: Rivers }
@@ -134,7 +134,7 @@ export class Shallows {
 				outside: ( work, outer, first, time ) => this.meet( work, layer, wider, outer, first, time ),
 			} );
 			const stirs: Window[ 'stirs' ] = kind.over === 'sea' ? null : [ kit.buffer( 'stirs', SIDE * SIDE * 4 ), kit.buffer( 'stirs before', SIDE * SIDE * 4 ) ], white = stirs && kit.buffer( 'white water', SIDE * SIDE * 8 );
-			return { kind, shore, stirs, white, front: shore.front, lies, layer, beds: new Beds( kit, this.kernels, things, SIDE, grounds.level, tops ), live: false, part: 0, laid: 0, from: null };
+			return { kind, shore, stirs, white, front: shore.front, lies, layer, beds: new Beds( kit, this.kernels, things, SIDE, grounds.level, tops ), live: false, stands: false, stood: false, part: 0, laid: 0, from: null };
 
 		} );
 		this.squares = this.squared( grounds );
@@ -184,8 +184,8 @@ export class Shallows {
 
 	}
 
-	/** On to a second, for an eye at x, y, z; `gone`: the seconds since the last picture; `known`: whether all of the ground there has come. After the swell has moved. */
-	go( [ x, y, z ]: readonly number[], time: number, gone: number, known: boolean ): void {
+	/** On to a second, for an eye at x, y, z; `gone`: the seconds since the last picture; `known`: whether all of the ground there has come; `nearest`: no water is in sight that lies nearer, metres over the ground. After the swell has moved. */
+	go( [ x, y, z ]: readonly number[], time: number, gone: number, known: boolean, nearest = 0 ): void {
 
 		// ( the ground is laid a picture later than it is known )
 		if ( known ) this.knows ++;
@@ -197,6 +197,10 @@ export class Shallows {
 			return kind.over !== 'river' && near.sea && y - level < kind.above || kind.over !== 'sea' && near.river !== null && y - near.river < Math.min( kind.above, FLOWS );
 
 		} );
+		// ( where nobody sees it the water stands; that it goes on again comes a few pictures late )
+		for ( const w of windows ) w.stands = this.ready && nearest > SIDE / 2 * w.kind.cell * Math.SQRT2;
+		if ( ! this.leapt && windows.every( ( w ) => w.stands ) ) return;
+		const stand = (): boolean => windows.some( ( w ) => w.live ) && windows.every( ( w ) => ! w.live || w.stands );
 		numbers[ 14 ] = river ?? level;
 		if ( this.leapt ) {
 
@@ -219,7 +223,7 @@ export class Shallows {
 			const work = this.kernels.work( 'shallows' );
 			this.pulse( work, x, - z, wanted, settled, about );
 			// ( an odd beat is the last of all windows' steps: they have all come to the same second )
-			if ( this.rider && this.beat % FOAM_BEATS === 0 && ( settled || this.owes - k <= FOAMS / BEAT ) ) {
+			if ( this.rider && ! stand() && this.beat % FOAM_BEATS === 0 && ( settled || this.owes - k <= FOAMS / BEAT ) ) {
 
 				const finest = windows.find( ( w ) => w.live );
 				if ( finest ) finest.shore.level( work, finest.kind.on );
@@ -233,6 +237,8 @@ export class Shallows {
 		const work = this.kernels.work( 'shallows shown' );
 		for ( const w of windows ) {
 
+			// ( and is found where it was shown last, wherever its window has gone )
+			if ( w.live && w.stands ) continue;
 			w.part = w.live ? settled ? Math.min( 1, w.part + gone / COMES ) : 1 : 0;
 			numbers.set( [ ...w.shore.corner, w.kind.cell, w.part ], w.layer * 4 );
 			if ( ! w.live ) continue;
@@ -246,7 +252,7 @@ export class Shallows {
 		numbers[ 13 ] = windows.length;
 		numbers[ 15 ] = gone;
 		this.kit.device.queue.writeBuffer( this.given.shallows, 0, numbers );
-		this.rider?.show( time, gone, COMES, settled, windows );
+		if ( ! stand() ) this.rider?.show( time, gone, COMES, settled, windows );
 		this.ready = this.owes === 0;
 		this.rivers = river !== null && windows.some( ( w ) => w.live && w.kind.cell <= RIVERS );
 
@@ -265,6 +271,14 @@ export class Shallows {
 			if ( ! wanted[ w.layer ] ) { w.live = false; continue; }
 			if ( now % Math.max( 1, kind.beats * kind.hold / kind.steps ) === 0 ) this.follow( work, w, x, y, now, settled );
 			if ( ! w.live || now % kind.beats !== 0 ) continue;
+			if ( w.stands ) { w.stood = true; continue; }
+			if ( w.stood ) {
+
+				if ( now % 2 ) continue;
+				w.stood = false;
+				shore.begin( now * BEAT );
+
+			}
 			shore.step( work, kind.steps, sea ? {} : kind.river );
 			w.front = shore.front;
 			if ( w.stirs && w.white && river !== null ) {

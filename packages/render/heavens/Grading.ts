@@ -58,7 +58,7 @@ export class Grading {
 	async bright( shot: Shot ): Promise<number> {
 
 		const { kit } = this, [ x, y ] = shot.view.size.map( ( n ) => Math.ceil( n / SQUARE ) ), parts = kit.buffer( 'grade, parts', x * y * 16 );
-		kit.computing( 'grade, measure', ( pass ) => kit.compute( 'grade, measure', this.code, 'measure' ).run( pass, { D: this.numbers( shot, null ), picture: shot.light, keeps: this.glare.keeps, edge: this.edge, parts }, x, y ) );
+		kit.computing( 'grade, measure', ( pass ) => kit.compute( 'grade, measure', this.code, 'measure' ).run( pass, { D: this.numbers( shot, null ), picture: shot.light, keeps: this.glare.keeps, edge: this.edge, parts }, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
 		const sums = new Float32Array( await kit.read( parts ) ), all = [ 0, 0, 0, 0 ].map( ( _, c ) => sums.reduce( ( s, v, i ) => i % 4 === c ? s + v : s, 0 ) );
 		parts.destroy();
 		return ( 0.2126 * all[ 0 ] + 0.7152 * all[ 1 ] + 0.0722 * all[ 2 ] ) / Math.max( all[ 3 ], 1 );

@@ -17,7 +17,7 @@ import { Moonlight } from './Moonlight.ts';
 import { sharedOut, type Panorama } from './Sky.ts';
 import { Skylight } from './Skylight.ts';
 import { Sunlight, type Beam, type Beams } from './Sunlight.ts';
-import { PARTS_OF_A_LEVEL, Volume, type Mist, type Near, type Stuff } from './Volume.ts';
+import { PARTS_OF_A_LEVEL, SLICES_OF_A_PART, Volume, type Mist, type Near, type Stuff } from './Volume.ts';
 import type { Box } from './Window.ts';
 import common from './common.wgsl?raw';
 import volumeCode from './volume.wgsl?raw';
@@ -168,7 +168,7 @@ export class Light {
 	private begun: { map: number; first: number; drawn: number } | null = null;
 	/** where the middle was for the last picture */
 	private passed: Vec = [ 0, 0, 0 ];
-	/** how many parts of the volume yet are to go on, each in its turn, since something has changed, and how many of them soon; which turn was the last; how many parts of each level have had theirs; and the half that is left of the last one */
+	/** how many parts of the volume yet are to go on, each in its turn, since something has changed, and how many of them soon; which turn was the last; how many parts of each level have had theirs; and the slice of the last one that is next */
 	private unsettled = 0;
 	private hurried = 0;
 	private left: Due | null = null;
@@ -312,21 +312,26 @@ export class Light {
 	}
 
 	/** The part of a level whose light is to go on with this picture: each has its turn until all have had enough, and none while nothing changes.
-	 * While it changes only as the sky does by itself, half of a part is enough for a picture. */
+	 * While it changes only as the sky does by itself, a slice of a part is enough for a picture. */
 	private due(): Due | null {
 
 		// (what glows waxes and wanes all the time)
 		if ( this.glows.any ) this.hurried = this.unsettled = SETTLED * this.parts;
 		const { left } = this;
 		this.left = null;
-		if ( left && this.hurried === 0 ) return left;
+		if ( left && this.hurried === 0 ) {
+
+			if ( left.slice! < SLICES_OF_A_PART - 1 ) this.left = { ...left, slice: left.slice! + 1 };
+			return left;
+
+		}
 		if ( this.unsettled === 0 ) return null;
 		this.turned = ( this.turned + 1 ) % this.turns.length;
 		const level = this.turns[ this.turned ], part = this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL, calm = this.hurried === 0;
 		this.unsettled --;
 		if ( ! calm ) this.hurried --;
-		else this.left = { level, part, half: 1 };
-		return { level, part, half: calm ? 0 : null };
+		else this.left = { level, part, slice: 1 };
+		return { level, part, slice: calm ? 0 : null };
 
 	}
 
@@ -446,7 +451,7 @@ export class Light {
 			if ( came ) volume.pass( came.level, came.box );
 			volume.known();
 			const due = came && this.hurried === 0 ? null : this.due();
-			if ( due ) volume.pass( due.level, volume.part( due.level, due.part, due.half ) );
+			if ( due ) volume.pass( due.level, volume.part( due.level, due.part, due.slice ) );
 
 		} );
 		return pieces;
@@ -612,8 +617,8 @@ export class Light {
 
 }
 
-/** Some of a level's cells, by the part they are in, and which half of it, if not all. */
-interface Due { level: number; part: number; half: 0 | 1 | null }
+/** Some of a level's cells, by the part they are in, and which slice of it, if not all. */
+interface Due { level: number; part: number; slice: number | null }
 
 /** How many groups of eight by eight ask for one pixel in two by two. */
 const quarter = ( { width, height }: Seen ) => [ Math.ceil( width / 16 ), Math.ceil( height / 16 ) ] as const;

@@ -72,10 +72,11 @@ fn expose( @builtin( global_invocation_id ) g: vec3u ) {
 }
 
 // How bright the sky is, for the exposure: no place counts for more than a white card in the open and a half.
-@compute @workgroup_size( 1 )
+@compute @workgroup_size( 8, 8 )
 fn measure( @builtin( global_invocation_id ) g: vec3u ) {
 
 	let across = ( D.size.x + SQUARE - 1u ) / SQUARE;
+	if ( any( g.xy * SQUARE >= D.size ) ) { return; }
 	var sum = vec4f( 0.0 );
 	for ( var j = 0u; j < SQUARE; j ++ ) { for ( var i = 0u; i < SQUARE; i ++ ) {
 
