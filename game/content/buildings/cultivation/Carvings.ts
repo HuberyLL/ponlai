@@ -62,7 +62,7 @@ const chained = ( size: number, n: Guardian, link: number, rings: ReadonlyArray<
 		forged( joined( sizedAs( shackles( { ...collar, at: [ collar.at[ 0 ], collar.at[ 1 ] + 0.98 * foot, collar.at[ 2 ] ] }, rings.map( ( [ x, z ] ): Vec => [ x, 0.05, z ] ), { thick: link / size, seed: n.seed } ), size ) ), { ...IRON, fine: Math.max( 0.006, 0.21 * link ) } ) );
 
 };
-const remains = ( n: Remains ): Thing => { const { bones, skull } = skeletonOf( n ), fine = 0.014 * n.girth, look = ( f: number ): Look => hewn( BONE, 6 * n.girth, f, { courses: false, lichen: 0.12, dark: 0.3 } ); return thing( n.girth, { ...look( fine ), form: joined( bones ) }, { ...look( 0.7 * fine ), form: joined( skull ) } ); };
+const remains = ( n: Remains ): Thing => { const { bones, skull } = skeletonOf( n ), fine = 0.014 * n.girth, look = ( f: number ): Look => hewn( BONE, 6 * n.girth, f, { courses: false, lichen: 0.12, dark: 0.3 } ); return thing( Math.max( ...n.line.map( ( [ , y ] ) => y ) ) + 0.75 * n.girth, { ...look( fine ), form: joined( bones ) }, { ...look( 0.7 * fine ), form: joined( skull ) } ); };
 /** A hand `size` metres long that reaches out of the ground to the wrist and a sleeve's length more. */
 const reaching = ( size: number, look: Look = GREY ): Thing => {
 
@@ -95,7 +95,7 @@ export const CARVINGS = {
 	smallBones: remains( { line: [ [ - 2.6, 0, 0.8 ], [ - 1.7, 0.18, 0.1 ], [ - 0.7, 0.42, - 0.2 ], [ 0.3, 0.45, 0 ], [ 1.0, 0.24, 0.5 ] ], girth: 0.46, skull: { long: 0.75, looks: 1.1, rolled: 0.3, horns: 'ram', open: 0.12 }, lost: 0.3, seed: 9 } ),
 	hand: reaching( 4.6 ),
 	/** a bank of clouds in stone, half a ring five metres across: at the foot of a dial, of a throne */
-	clouds: thing( 1.7, { ...hewn( PALE, 6, 0.012, { courses: false } ), form: joined( grouped( bankOf( Array.from( { length: 17 }, ( _, k ): Vec => { const a = ( k / 16 - 0.5 ) * Math.PI * 1.1; return [ 2.3 * Math.sin( a ), - 0.1, 2.3 * Math.cos( a ) - 1.6 ]; } ), { high: 1.5, size: 0.46, looks: ( [ x, , z ] ) => [ x, 0, z + 1.6 ], seed: 2 } ), 5, 0.02 ) ) } ),
+	clouds: thing( 1.42, { ...hewn( PALE, 6, 0.012, { courses: false } ), form: joined( grouped( bankOf( Array.from( { length: 17 }, ( _, k ): Vec => { const a = ( k / 16 - 0.5 ) * Math.PI * 1.1; return [ 2.3 * Math.sin( a ), - 0.1, 2.3 * Math.cos( a ) - 1.6 ]; } ), { high: 1.5, size: 0.46, looks: ( [ x, , z ] ) => [ x, 0, z + 1.6 ], seed: 2 } ), 5, 0.02 ) ) } ),
 	/** someone 1.7 m high, to stand beside them */
 	someone: thing( 1.7, { ...GREY, surface: 'clay', face: {}, chips: undefined, marks: [], fine: 0.007, skin: plainSkin( [ [ 0.33, 0.07, 0.045 ] ], { roughness: [ 0.8, 0.3 ] } ), form: joined( sizedAs( person( STANCES.greeting, { head: 'knot', skirt: 1, wide: true } ), 1.7 ) ) } ),
 } as const satisfies Record<string, Thing>;
