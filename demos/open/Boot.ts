@@ -4,12 +4,13 @@
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, type Surfaced, Swell } from '../../packages/world/index.ts';
+import { type Asked, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, type Sight, Sky, type Surfaced, Swell } from '../../packages/world/index.ts';
 import type { SkyName } from '../../packages/render/heavens/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
 import { Clock } from '../scenes/Clock.ts';
 import { Beat } from './Beat.ts';
 import { Ruler } from './Ruler.ts';
+import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
@@ -89,6 +90,15 @@ async function start(): Promise<void> {
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
 	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...JSON.parse( new TextDecoder().decode( await file( 'points.json', {}, near ) ) ) as Omit<Surfaced, 'points' | 'soil'>, points: await file( 'points.bin', {}, near ), soil: { ...JSON.parse( new TextDecoder().decode( await file( 'soil.json', {}, near ) ) ) as Omit<Surfaced[ 'soil' ], 'colours'>, colours: await file( 'soil.bin', {}, near ) } };
 	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `${ cooked.name }.bin`, {}, 'artifacts/world/tides/' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
+	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Asked` has it, one or a list of them )
+	const asked = query.get( 'happens' );
+	if ( asked !== null && world.around ) {
+
+		const happens = new Happens( kit, world, await flameFile() );
+		happens.happen( /^[[{]/.test( asked ) ? [ JSON.parse( asked ) as Asked | Asked[] ].flat() : [ { kind: asked } ] );
+		world.guests.push( happens );
+
+	}
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
@@ -362,6 +372,8 @@ async function start(): Promise<void> {
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
+	const tries = new Tries( kit, world );
+	addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyF' && ! e.repeat ) void tries.on( look.time ); } );
 	// ( the game's interface over it )
 	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name: query.get( 'world' ) ?? 'coast', look, held: walker.held } ) : null;
 	let before = 0;
@@ -398,7 +410,7 @@ async function start(): Promise<void> {
 			return;
 
 		}
-		says.textContent = over ? '' : walker.says( look, missing );
+		says.textContent = over ? '' : walker.says( look, missing, tries.name );
 
 	};
 	requestAnimationFrame( loop );
