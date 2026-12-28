@@ -28,8 +28,14 @@ const BEFORE = 5;
 const BLOWS = [ 0.86, 0.51 ] as const, AMONG = 0.33;
 /** how long a picture is open, seconds */
 const OPEN = 1 / 60;
-/** how high over the ground it is held: an element by its shape, a spell by its name; the rest is on the ground */
-const HELD: Readonly<Record<string, number>> = { ball: 1.3, blade: 0.95, ring: 0.75, gate: 1.3 };
+/**
+ * What holds where nobody says otherwise, for an element by its shape and for the rest by its name. `held`: how high over the ground it is; without, it is on the
+ * ground. `goes`: a gate opens toward the eye that first sees it, chips fly to who strikes, and sand goes with the wind; without, up. `hard`: sand springs from sand.
+ */
+const USUAL: Readonly<Record<string, { held?: number; goes?: 'eye' | 'wind'; hard?: number }>> = {
+	ball: { held: 1.3 }, blade: { held: 0.95 }, ring: { held: 0.75 }, gate: { held: 1.3, goes: 'eye' }, axeBlow: { held: 0.9, goes: 'eye' }, drifting: { goes: 'wind', hard: 1 },
+};
+const usual = ( { kind }: Wanted ): typeof USUAL[ string ] => ( typeof kind === 'string' ? USUAL[ kind.split( '@' ).pop()! ] : undefined ) ?? {};
 /** What smoke and sparks are told of the haze: next to none, for the world has its own. */
 const MIST = { thick: 1e-8, ahead: 0.8 };
 /** so high over the ground its flame begins, metres: the wood lies under it */
@@ -117,11 +123,17 @@ export class Happens implements Guest {
 		const lies = this.asked.map( ( { at = before } ) => tiles.highAt( at[ 0 ], at[ at.length - 1 ] ) );
 		if ( ! lies.every( ( high ) => high !== null ) || ( this.settled && lies.every( ( high, k ) => Math.abs( high - this.lain[ k ] ) < SAME ) ) ) return;
 		this.lain = lies;
-		// ( where nobody said where, it stays before the eye that first saw it )
-		this.asked = this.asked.map( ( one ) => ( { ...one, at: one.at ?? before } ) );
+		// ( where nobody said where, or which way, it stays as the eye had it that first saw it )
+		this.asked = this.asked.map( ( one ) => {
+
+			const { at = before } = one, { goes, hard } = usual( one ), x = eye[ 0 ] - at[ 0 ], z = eye[ 2 ] - at[ at.length - 1 ], far = Math.hypot( x, z );
+			const toward: Vec | undefined = goes === 'wind' ? [ BLOWS[ 0 ], 0, BLOWS[ 1 ] ] : goes === 'eye' && far > 0 ? [ x / far, 0, z / far ] : undefined;
+			return { ...one, at, toward: one.toward ?? toward, hard: one.hard ?? hard };
+
+		} );
 		const fires: Happening[] = [], happenings = this.asked.map( ( { kind, with: other, at = before, when, seed = 1, light, bright = 1, ...more } ): Happening => {
 
-			const name = typeof kind === 'string' ? kind : '', x = at[ 0 ], z = at[ at.length - 1 ], held = HELD[ name.split( '@' ).pop()! ] ?? 0, where: Vec = [ x, at.length === 3 ? at[ 1 ] : this.highAt( x, z ) + held, z ];
+			const name = typeof kind === 'string' ? kind : '', x = at[ 0 ], z = at[ at.length - 1 ], held = usual( { kind } ).held ?? 0, where: Vec = [ x, at.length === 3 ? at[ 1 ] : this.highAt( x, z ) + held, z ];
 			// ( places on the ground, unless they say how high )
 			if ( more.places ) more.places = more.places.map( ( p ) => ( p.at.length === 3 ? p : { ...p, at: [ p.at[ 0 ], this.highAt( p.at[ 0 ], p.at[ 1 ] ) + 0.02, p.at[ 1 ] ] as Vec } ) );
 			const all = { at: where, seed, ground: around!.earthAt( x, z ), ...more };
