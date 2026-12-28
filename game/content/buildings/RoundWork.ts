@@ -6,7 +6,7 @@
 // the pieces, their joints and where the drawing is cut by them follow. A work stands on the foot of a post of a skeleton
 // and its line is that post's: upright for a floor, level for a wheel, leaning for the hoops of a sphere that shows the
 // heavens. It is drawn in its own metres and set as large as the post is long, like a thing ( Put.ts ).
-import { type Carved, type Carving, type DrawnStroke as Stroke, type Point, type Round, type Structure, type MadeVec as Vec, bentRound, laid, roundOf } from '../../../packages/render/making.ts';
+import { type Carved, type Carving, type DrawnStroke as Stroke, type Point, type DrawnRound as Round, type Structure, type MadeVec as Vec, bentRound, laid, roundOf } from '../../../packages/render/making.ts';
 import type { Post } from '../../../packages/render/building.ts';
 import { X, carved, from, jog } from './Laying.ts';
 import { type Motif, patterned } from './Patterns.ts';

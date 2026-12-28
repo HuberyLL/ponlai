@@ -6,7 +6,7 @@
 // of written signs ( making/Bronze.ts, Motifs.ts, Script.ts ): on a cup they are as fine as a hair, on a gate a
 // line is as broad as a hand, and they are the same drawings. A face that has a border and several fields one over the
 // other is a layout ( `spread` ).
-import { type DrawnStroke as Stroke, type Hand, type Point, arc, blades, curl, disc, doubled, flower, fret, grains, hooks, laid, lobedPetal, mask, scroll, signOf, thunder, wisps } from '../../../packages/render/making.ts';
+import { type DrawnStroke as Stroke, type ScriptHand as Hand, type Point, arc, blades, curl, disc, doubled, flower, fret, grains, hooks, laid, lobedPetal, mask, scroll, signOf, thunder, wisps } from '../../../packages/render/making.ts';
 
 export interface Motif {
 	as: 'wisps' | 'hooks' | 'beast' | 'blades' | 'thunder' | 'grains' | 'fret' | 'mask' | 'petals' | 'coil' | 'signs' | 'waves' | 'lines' | 'beads' | 'flowers';
