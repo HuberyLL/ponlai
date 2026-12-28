@@ -30,6 +30,10 @@ struct Brew {
 	stands: f32,      // how far the tip of a stroke stands off the shape at most, metres
 	gauze: f32,       // what part of its sheets are veils
 	clear: f32,       // how far one still sees into it where most of it lies
+	high: f32,        // how high the front of a flood stands, metres
+	tongues: f32,     // how far some places of that run ahead of the others, over how far it has come
+	heads: f32,       // how many round heads it has
+	enters: f32,      // how far its front runs while a film of the common size enters a head, metres
 }
 /** One of its sheets, bubbles, drops or strokes, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }
@@ -40,10 +44,21 @@ const DROP = 2u;
 const WELL = 3u;
 /** A stroke of a brush along one line of the shape: what a feather is in a painting. */
 const STROKE = 4u;
+/** A film of a flood: it rolls over the front of a shape that runs out over the ground. */
+const FLOOD = 5u;
+/** Films of a flood whose own number is this or more are all but clear, and carry the light: they go over every head one after the other. */
+const LIT = 4096u;
+/** How much longer the way over a head is than the ground it goes over. */
+const OVER_ = 1.6;
 /** So many rows of a drop are the thread it hangs from. */
 const THREAD = 18u;
 /** Where a corner is, and how much ink a sheet has there, as it was let go: less than 0 on one that hangs open, whose first and last corners round it are its edges. */
 struct Corner { at: vec3f, ink: f32 }
+/** A film of a flood keeps two things in its ink: how much there is, up to `FULL`, and in how many fifteenths its lip glows there. */
+const FULL = 3.9;
+fn told_( ink: f32, glows: f32 ) -> f32 { return clamp( ink, 1e-6, FULL ) + 4 * round( 15 * saturate( glows ) ); }
+fn inkOf( told: f32 ) -> f32 { return abs( told ) - 4 * floor( abs( told ) / 4 ); }
+fn glowOf( told: f32 ) -> f32 { return floor( abs( told ) / 4 ) / 15; }
 /** The way it faces there, and how much it stops face on. */
 struct Skin { faces: u32, thick: f32 }
 /** The cells in which it shades itself: their low corner, and how wide one is, metres. */

@@ -25,7 +25,7 @@ struct Shown {
 	@location( 4 ) even: vec3f,        // the light it turns toward the eye, were it white
 	@location( 5 ) beam: vec3f,
 	@location( 6 ) @interpolate( flat ) which: vec3u,
-	@location( 7 ) fresh: f32,         // how much of its ink is still there, however far it has been drawn out
+	@location( 7 ) fresh: f32,         // how much of its ink is still there, however far it has been drawn out; of a flood, how its lip glows there
 	@location( 8 ) hides: f32,         // how much of the light from all round is left there
 	@location( 9 ) @interpolate( flat ) gleams: vec3f,        // the way its skin has to face for its edges to glow
 	@location( 10 ) @interpolate( flat ) long: f32,           // how long a stroke is, metres
@@ -42,7 +42,7 @@ fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELL
 	out.at = corners[ n ].at;
 	out.faces = unfolded( unpack2x16snorm( skins[ n ].faces ) );
 	out.thick = skins[ n ].thick;
-	out.fresh = smoothstep( 0.05, 0.6, abs( corners[ n ].ink ) );
+	out.fresh = select( smoothstep( 0.05, 0.6, abs( corners[ n ].ink ) ), glowOf( corners[ n ].ink ), sheets[ sheet ].what == FLOOD );
 	out.spot = vec2f( f32( i ) / f32( ROUND ), f32( j ) / f32( ALONG - 1 ) );
 	let along = clamp( ( f32( j ) - f32( ASKS_FROM ) ) / f32( ASKS_EACH ), 0, f32( ASKS - 1 ) );
 	let a = 2 * ( sheet * ASKS + min( u32( along ), ASKS - 2 ) );
@@ -98,7 +98,8 @@ fn strokeAt( s: Shown, b: Brew ) -> vec3f {
 
 }
 
-fn deepAt( s: Shown ) -> Deep {
+/** `glowing`: whether the light of its edges is asked for as well. */
+fn deepAt( s: Shown, glowing: bool ) -> Deep {
 
 	let b = brews[ s.which.x ];
 	let faces = saturate( abs( dot( normalize( s.faces ), normalize( s.at - eye.at.xyz ) ) ) );
@@ -120,13 +121,28 @@ fn deepAt( s: Shown ) -> Deep {
 	let lane = s.spot.x + step( 1e-3, b.clear ) * 0.5 * sqrt( max( s.spot.y, 0 ) );
 	let lumps = lumpsAt( vec3f( lane * 2, s.spot.y * 0.16, own ) );
 	let wide = fwidth( s.spot.x );
+	let tall = fwidth( s.spot.y );
 	let hair = vec2f( lumpsAt( vec3f( lane * 6 + 0.15 * lumps.y, s.spot.y * 0.3, own + 0.3 ) ).z, lumpsAt( vec3f( lane * 17 + 0.3 * lumps.y, s.spot.y * 0.5, own + 0.7 ) ).w ) * clamp( vec2f( 1.5 - 60 * wide, 1.5 - 170 * wide ), vec2f( 0 ), vec2f( 1 ) );
-	let finest = near * clamp( 1.5 - 480 * wide, 0, 1 ) * lumpsAt( vec3f( lane * 48 + 0.5 * lumps.y, s.spot.y * 1.8, own + 0.1 ) ).x;
+	var finest = 0.0;
+	if ( near > 0 ) { finest = near * clamp( 1.5 - 480 * wide, 0, 1 ) * lumpsAt( vec3f( lane * 48 + 0.5 * lumps.y, s.spot.y * 1.8, own + 0.1 ) ).x; }
 	let threads = lumps.x + 0.8 * hair.x + 0.6 * hair.y + 0.55 * finest * ( 0.4 + 0.9 * smoothstep( - 0.4, 0.4, lumps.y ) );
 	let thick = s.thick * exp( 2.4 * b.fine * threads ) * mix( smoothstep( - 0.5, 0.6, threads ), 1, smoothstep( 0.1, 1.0, s.thick ) );
 	let l = log( max( s.thick, 1e-5 ) / b.tears ) + 0.9 * b.fine * lumps.x;
 	// (a line no thinner than a pixel, and as much the fainter as it is wider than it should be)
 	let line_ = max( 1.2 * fwidth( l ), 0.1 );
+	// (told here, before all that a flood has none of: it covers more of the picture than anything else of ink)
+	if ( s.which.z == FLOOD ) {
+
+		let side = smoothstep( 0.0, 0.3, min( s.spot.x, 31.0 / 32 - s.spot.x ) + 0.05 * hair.x + 0.03 * hair.y );
+		// Light comes through at its lip, where it is thinnest: brightest at the very edge and gone two fingers farther in, here
+		// and there along it. All else is dark, and smooth: only toward its sides does it come apart in threads.
+		if ( ! glowing ) { return Deep( thick * side / c, 0 ); }
+		let in_ = max( 1 - s.spot.y, 0 ) * b.enters * OVER_;
+		let lip = exp( - in_ / 0.03 ) * smoothstep( 0.0, 1.5 * tall * b.enters * OVER_ + 0.006, in_ );
+		let here = 0.08 + 0.92 * smoothstep( - 0.05, 0.4, lumpsAt( vec3f( s.spot.x * 1.6, 0.12 * toward.w, own + 0.45 ) ).y );
+		return Deep( thick * side / c, lip * here * side * s.fresh );
+
+	}
 	let torn = pow( max( 1 - abs( l ) / line_, 0 ), 2 ) * min( 0.2 / line_, 1 );
 	// Every fold's outline is a closed line, and all of it alight would look drawn round. So each glows only where it faces one
 	// way, a short part of its outline, that wanders and is gone as the sheet turns; and there it comes and goes.
@@ -173,7 +189,7 @@ fn deepAt( s: Shown ) -> Deep {
 		let rolled = exp( - inward / wider ) * smoothstep( 0.0, 0.15, faces ) * sqrt( 0.006 / wider ) * ( 1 - exp( - 3 * lies_ ) ) * exp( - mix( 0.4, 0.5, b.keen ) * lies_ ) * mix( 0.05, 1, arc );
 		let line = smoothstep( mix( 0.05, - 0.05, b.keen ), mix( 0.6, 0.25, b.keen ), lumpsAt( vec3f( s.spot.x * 0.5, s.spot.y * mix( 0.7, 1.7, b.keen ) - 0.1 * toward.w, own + 0.45 ) ).y );
 		// (a blade is seen by its black edge: light comes through only where the ink is thin, in short pieces)
-		return Deep( lies_ / max( faces, 0.25 ), mix( 1, line, b.keen ) * 0.8 * rolled * comes + 0.35 * line * mix( ink.y, 1.2 * pow( ink.y, 3 ), b.keen ) );
+		return Deep( lies_ / max( faces, 0.25 ), mix( 1, line, b.keen ) * 0.8 * rolled * comes + 0.35 * mix( line, 0.55 + 0.45 * line, b.keen ) * mix( ink.y, 1.2 * pow( ink.y, 3 ), b.keen ) );
 
 	}
 	// (what it wells up in comes apart in streaks, and is not only fainter and fainter)
@@ -203,7 +219,7 @@ struct Told { @location( 0 ) nearer: vec4f, @location( 1 ) farther: vec4f }
 /** Of each how much of it lies before the end of every slice. */
 @fragment fn summed( s: Shown ) -> Told {
 
-	let deep = deepAt( s ).deep;
+	let deep = deepAt( s, false ).deep;
 	if ( s.thick < NONE ) { discard; }
 	let at = sliceOf( s, textureLoad( ranges, vec2u( s.clip.xy ), 0 ).xy );
 	return Told( deep * clamp( vec4f( 1, 2, 3, 4 ) - at, vec4f( 0 ), vec4f( 1 ) ), deep * clamp( vec4f( 5, 6, 7, 8 ) - at, vec4f( 0 ), vec4f( 1 ) ) );
@@ -240,7 +256,7 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 
 	let b = brews[ s.which.x ];
 	let pixel = vec2u( s.clip.xy );
-	let ink = deepAt( s );
+	let ink = deepAt( s, true );
 	if ( s.thick < NONE ) { discard; }
 	let deep = ink.deep;
 	let at = sliceOf( s, textureLoad( ranges, pixel, 0 ).xy );
@@ -256,10 +272,17 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	// little a grey breath, and only between the two does it show its colour.
 	let grey = dot( b.body, vec3f( 0.35 ) ) * vec3f( 0.95, 0.88, 1.1 );
 	// And however much there is, a little comes back from its skin, brown as dried blood, so that one sees how deep it is.
-	let hue = mix( mix( grey, b.body, smoothstep( 0.1, 0.9, deep ) ) * exp( - 0.5 * deep ), b.body * select( vec3f( 0.32, 0.26, 0.24 ), vec3f( 0.5, 0.42, 0.3 ), s.which.z == STROKE ), smoothstep( 1.0, 4.0, deep ) * ( 0.55 + 0.45 * lumpsAt( vec3f( s.spot.x * 6, s.spot.y * 0.6, f32( s.which.y ) * 0.23 ) ).x ) );
+	let hue = mix( mix( grey, b.body, smoothstep( select( 0.1, - 0.4, s.which.z == FLOOD ), select( 0.9, 0.5, s.which.z == FLOOD ), deep ) ) * exp( - 0.5 * deep ), b.body * select( vec3f( 0.32, 0.26, 0.24 ), vec3f( 0.5, 0.42, 0.3 ), s.which.z == STROKE ), smoothstep( 1.0, 4.0, deep ) * ( 0.55 + select( 0.45, 0.12, s.which.z == FLOOD ) * lumpsAt( vec3f( s.spot.x * 6, s.spot.y * 0.6, f32( s.which.y ) * 0.23 ) ).x ) );
 	// (what is turned to the eye is open to the light from there, however much lies behind it)
-	let sends = hue * ( s.even * ( ( 0.25 + 0.75 * s.hides ) / max( s.hides, 0.02 ) ) + s.beam ) + b.core * exp( - 0.35 * deep );
 	let d = normalize( s.at - eye.at.xyz );
+	// (the heads of a flood are large and smooth: they are seen to be round by which side of them the light is on)
+	let n = normalize( s.faces ) * select( - 1.0, 1.0, dot( s.faces, d ) < 0 );
+	let sun = select( 1.0, 0.1 + 2.2 * max( dot( n, toward.xyz ), 0 ), s.which.z == FLOOD );
+	let sky = select( 1.0, 0.7 + 0.6 * n.y, s.which.z == FLOOD );
+	// (and in the dark by what smoulders in them: most where they face up or the light and along the edge of each film, and nothing
+	// in the clefts)
+	let smoulder = ( 0.06 + 1.1 * max( dot( n, toward.xyz ), 0 ) + 0.75 * max( n.y, 0 ) + 0.8 * exp( - max( 1 - s.spot.y, 0 ) * b.enters * OVER_ / 0.09 ) ) * mix( 0.25, 1, sqrt( saturate( s.hides ) ) );
+	let sends = hue * ( s.even * ( sky * ( 0.25 + 0.75 * s.hides ) / max( s.hides, 0.02 ) ) + s.beam * sun ) + b.core * exp( - 0.35 * deep ) * select( 1.0, smoulder, s.which.z == FLOOD );
 	let small = s.which.z == BUBBLE || s.which.z == DROP || s.which.z == WELL;
 	// (a thread is too thin to mirror anything one could see)
 	let thread = s.which.z == DROP && s.spot.y < f32( THREAD ) / f32( ALONG );

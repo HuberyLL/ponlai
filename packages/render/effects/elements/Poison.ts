@@ -9,6 +9,7 @@ import type { Lamp } from '../../light/Lamps.ts';
 import { Specks } from '../../light/Specks.ts';
 import { BEHIND_THINGS, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
+import { going, outward, ring } from '../Shape.ts';
 import { lampFor, placesOn } from '../Held.ts';
 import type { Fits } from '../trials.ts';
 import { nightly } from '../energies.ts';
@@ -50,6 +51,11 @@ export interface Brewed {
 	gauze: number;
 	/** how far one still sees into it where most of it lies: 0, it is black there; 1, fold behind fold */
 	clear: number;
+	/** how many films roll over the front of a shape that runs out over the ground, a flood of ink; how high that stands, metres; how many round heads it has; and how far some of them run ahead of the others, over how far it has come */
+	floods: number;
+	high: number;
+	heads: number;
+	tongues: number;
 	/** how strongly the caps come apart into smaller ones */
 	parts: number;
 	/** on how much of each line of a shape it is let go, from where the line begins (a body's lines run on into the air above it, as flames do, and ink does not), or, less than 0, from where it ends */
@@ -88,7 +94,7 @@ export interface Brewed {
 }
 
 export const poison = element<Brewed>( 'poison', {
-	many: 140, thick: 2.6, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, gauze: 0.35, clear: 0, parts: 1, among: 1, strokes: 0, apart: 1, reach: 1, loads: 0, keen: 0, stands: 0, pen: 0.05, wells: 3, tears: 0.06, glow: 0.024, smoulders: 0.0002, fine: 0.6, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
+	many: 140, thick: 2.6, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, gauze: 0.35, clear: 0, floods: 0, high: 0.5, heads: 7, tongues: 0.15, parts: 1, among: 1, strokes: 0, apart: 1, reach: 1, loads: 0, keen: 0, stands: 0, pen: 0.05, wells: 3, tears: 0.06, glow: 0.024, smoulders: 0.0002, fine: 0.6, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
 	sheen: 0.9, bubbles: 8, drops: 5, blisters: 0.07,
 	broad: 0.05, lifts: 0.12, runs: 0.1, long: 1, lives: 2.2, clings: 3, curls: 0.4, frays: 0.28,
 	hot: nightly( [ 0.5, 0.95, 0.05 ] ), cool: nightly( [ 0.3, 0.03, 0.42 ] ), gives: 0.00012,
@@ -104,8 +110,9 @@ export const poisonOn: Fits<typeof poison> = {
 	// (a circle drawn at one go: the brush comes down full and leaves off dry, and does not quite close it)
 	ring: [ { what: { strokes: 11, apart: 7, reach: 0.93, loads: 1, stands: 0.12, pen: 0.075, thick: 1.7, glow: 0.05, smoulders: 0.0005, many: 160, hearts: 0, drops: 8, wells: 0 } } ],
 	// (and the same stroke straight: down at the hilt, off at the point, sharp on one side; and a lesser one across it, so that it is not a line from anywhere)
-	blade: [ { what: { strokes: 2, apart: 3, loads: 1, keen: 1, pen: 0.06, thick: 1.9, glow: 0.034, smoulders: 0.0005, many: 90, broad: 0.022, hearts: 0, wells: 0 } } ],
-	wave: [ { what: { many: 760, broad: 0.2, thick: 4, rolls: 20, glow: 0.09, smoulders: 0.0005, pools: 1, bubbles: 0, drops: 0, rides: 1, hearts: 0, long: 0.4, lives: 1.2, wells: 0 } } ],
+	blade: [ { what: { strokes: 2, apart: 3, loads: 1, keen: 1, pen: 0.06, thick: 1.9, glow: 0.08, smoulders: 0.0014, many: 90, broad: 0.022, hearts: 0, wells: 0 } } ],
+	// (a flood: it rolls over itself, falls down in front, and what it has run over stays covered until it has soaked away)
+	wave: [ { where: going( ring( 0.34, 0.03 ), outward( 0.87 ) ), how: { points: [ [ 0, 1 ], [ 0.85, 1 ], [ 1.85, 0 ] ] }, what: { many: 0, floods: 380, high: 0.55, heads: 9, tongues: 0.2, broad: 0.4, thick: 5, fine: 0.06, veils: 0.15, sheen: 0.2, body: [ 0.2, 0.066, 0.26 ], glow: 0.042, smoulders: 0.0017, bubbles: 0, drops: 0, wells: 0, hearts: 0, long: 0.4, lives: 0.4 } } ],
 	// (each feather is one stroke, and only its tip lets anything go)
 	phoenix: [
 		{ what: { strokes: 55, apart: 3, pen: 0.072, thick: 2, glow: 0.05, smoulders: 0.0008, many: 90, broad: 0.032, among: - 0.12, hearts: 0, veils: 0, bubbles: 0, drops: 12, wells: 0 } },
@@ -114,8 +121,13 @@ export const poisonOn: Fits<typeof poison> = {
 	],
 };
 
+/** How far the front of a flood runs while one of its films enters a head, metres, for one of the common size. */
+const ENTERS = 0.45;
+/** From which number on its films carry its light, and how many of those go over every head (poison.wgsl). */
+const LIT = 4096, CRESTS = 8;
+
 /** The most sheets and energies at a time; corners to a sheet, places on it at which light is asked for, numbers of an energy, and cells each way in which it shades itself (poison.wgsl). */
-const SHEETS = 3072, ENERGIES = 128, ROUND = 32, ALONG = 48, ASKS = 4, NUMBERS = 36, CELLS = 48;
+const SHEETS = 3072, ENERGIES = 128, ROUND = 32, ALONG = 48, ASKS = 4, NUMBERS = 40, CELLS = 48;
 const CORNERS = ROUND * ALONG;
 /** The corners of every square of a sheet, two triangles each; as it is drawn a sheet has one corner more round it (poison.wgsl `cornerOf`). */
 const SQUARES = Uint16Array.from( Array.from( { length: ( ALONG - 1 ) * ROUND }, ( _, n ) => { const a = Math.floor( n / ROUND ) * ( ROUND + 1 ) + n % ROUND, b = a + ROUND + 1; return [ a, a + 1, b + 1, a, b + 1, b ]; } ).flat() );
@@ -172,13 +184,15 @@ export class Poison implements Drawer {
 
 		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer ), sheets: number[] = [], { kit, kit: { device: { queue } } } = this.lent;
 		this.all = all.slice( 0, ENERGIES );
-		const wanted = this.all.map( ( { one } ) => Math.round( ( one.held.what as typeof poison ).many * Math.min( Math.sqrt( one.much ), 2 ) ) ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops, wells, strokes } = one.held.what as typeof poison; return n + bubbles + drops + wells + strokes; }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
+		// (the films of a flood are as many as the sheets of anything else, and share the room with them)
+		const wanted = this.all.map( ( { one } ) => { const { many, floods } = one.held.what as typeof poison; return Math.round( ( many + floods ) * Math.min( Math.sqrt( one.much ), 2 ) ); } ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops, wells, strokes, floods, heads } = one.held.what as typeof poison; return n + bubbles + drops + wells + strokes + ( floods > 0 ? CRESTS * heads : 0 ); }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, gauze, clear, parts, among, apart, reach, loads, keen, stands, pen, wells, strokes, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
+			const { many, hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, gauze, clear, floods, high, heads, tongues, parts, among, apart, reach, loads, keen, stands, pen, wells, strokes, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits ), rolling = Math.round( count * floods / Math.max( many + floods, 1 ) );
 			whole.set( [ form, count ], i * NUMBERS );
-			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts, apart, pen * one.size, wells, reach, loads, keen, stands * one.size, gauze, clear ], i * NUMBERS + 2 );
-			[ count, bubbles, drops, wells, strokes ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
+			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts, apart, pen * one.size, wells, reach, loads, keen, stands * one.size, gauze, clear, high * one.size, tongues, heads, ENTERS * one.size ], i * NUMBERS + 2 );
+			[ count - rolling, bubbles, drops, wells, strokes, rolling ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
+			if ( floods > 0 ) for ( let own = 0; own < CRESTS * heads; own ++ ) sheets.push( i, LIT + own, 5, 0 );
 
 		} );
 		this.count = sheets.length / 4;

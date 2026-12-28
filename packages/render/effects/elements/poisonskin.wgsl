@@ -42,13 +42,15 @@ const WHOLE_ = 4096.0;
 	let c1 = laid[ rows[ 2 ] + i ].at;
 	let c2 = laid[ rows[ 2 ] + r ].at;
 	corners[ id.x ] = c;
-	if ( own.what == SHEET ) { corners[ id.x ].at = ( 4 * c.at + 2 * ( a1 + b0 + b2 + c1 ) + a0 + a2 + c0 + c2 ) / 16; }
+	let film = own.what == SHEET || own.what == FLOOD;
+	if ( film ) { corners[ id.x ].at = ( 4 * c.at + 2 * ( a1 + b0 + b2 + c1 ) + a0 + a2 + c0 + c2 ) / 16; }
 	let faces = cross( 0.25 * ( a2 - a0 + c2 - c0 ) + 0.5 * ( b2 - b0 ), 0.25 * ( c0 - a0 + c2 - a2 ) + 0.5 * ( c1 - a1 ) );
 	let area = 0.25 * length( faces );
 	// (as it was let go: a ring's worth round it, and as far along it as it went on the way)
-	let whole = ( 2 * PI * 0.7 * 0.4 * e.broad / f32( ROUND ) ) * ( 0.5 * ( b.sinks + 2 * b.rolls * e.broad ) * e.long / f32( ALONG ) );
+	let whole = select( ( 2 * PI * 0.7 * 0.4 * e.broad / f32( ROUND ) ) * ( 0.5 * ( b.sinks + 2 * b.rolls * e.broad ) * e.long / f32( ALONG ) ), 2 * e.broad / f32( ROUND - 1 ) * b.enters * OVER_ / f32( ALONG - 1 ), own.what == FLOOD );
 	// (the others say themselves how much there is of them)
-	let thick = select( select( 1.0, b.thick, own.what == STROKE ) * abs( c.ink ), b.thick * abs( c.ink ) * min( whole / max( area, 1e-9 ), 3.5 ), own.what == SHEET );
+	let ink = select( abs( c.ink ), inkOf( c.ink ), own.what == FLOOD );
+	let thick = select( select( 1.0, b.thick, own.what == STROKE ) * ink, b.thick * ink * min( whole / max( area, 1e-9 ), 3.5 ), film );
 	skins[ id.x ] = Skin( pack2x16snorm( folded( normalize( faces + vec3f( 0, 1e-12, 0 ) ) ) ), thick );
 	if ( thick <= 0 || own.what == BUBBLE || own.what == DROP ) { return; }
 	let q = vec3i( floor( ( c.at - box.low ) / box.cell ) );
@@ -98,10 +100,10 @@ fn between_( p: vec3f, d: vec3f, steps: u32 ) -> f32 {
 
 			let c = corners[ row + k * ROUND / 4 ];
 			at += 0.25 * c.at;
-			there += abs( c.ink );
+			there += select( abs( c.ink ), inkOf( c.ink ), sheets[ sheet ].what == FLOOD );
 
 		}
-		s = Speck( at, 1e-3, at, select( 0.0, 1.0, there > 0 ), vec3f( 0 ), 1, AHEAD, 1, id.x, 0 );
+		s = Speck( at, 1e-3, at, select( 0.0, 1.0, there > select( 0.0, 1e-5, sheets[ sheet ].what == FLOOD ) ), vec3f( 0 ), 1, AHEAD, 1, id.x, 0 );
 
 	}
 	asked[ id.x ] = s;
