@@ -85,6 +85,18 @@ middle of a frame, which shows as a stutter.
 
 Check: none; judgement.
 
+### The queue keeps its order while a pipeline is built
+
+A submit begins all its new pipelines together and goes to the card once they are there; every write,
+submit, read-back and `destroy` behind it waits in its place (`packages/render/detail/Order.ts`). So:
+
+- encode through `kit.submit`, `kit.computing` or `kit.encoded`; a step given an encoder of the device's
+  own builds its pipeline at once, and all others stand still meanwhile;
+- draw on the canvas with `kit.show`, and only while `kit.waits` is false: the canvas's texture is gone
+  with the task, so that submit cannot wait.
+
+Check: `tools/render/verify-order.mjs`.
+
 ### Formats a shader may write to
 
 Without the device feature `texture-formats-tier1` a shader cannot write to `r8unorm`, `rg8unorm`,

@@ -6,6 +6,8 @@
 // a record of resources by the names the shader gives them. A name the shader declares and the caller
 // leaves out is an error with that name in it, where WebGPU would report a layout that does not match.
 // A file may hold several entry points: each asks only for what it reaches.
+// A pipeline is built when a submit first asks for it, together with all others in that submit, which waits for them ( Order.ts ).
+import { Order, Taken, type Coming } from './Order.ts';
 
 export interface GpuBuffer { readonly size: number; readonly usage: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
@@ -34,6 +36,7 @@ export interface Device {
 	createBuffer( d: object ): GpuBuffer; createQuerySet( d: object ): QuerySet; createTexture( d: object ): GpuTexture; createSampler( d?: object ): GpuSampler; createShaderModule( d: object ): { getCompilationInfo(): Promise<{ messages: { type: string; message: string; lineNum: number }[] }> };
 	createBindGroupLayout( d: object ): object; createPipelineLayout( d: object ): object; createBindGroup( d: object ): BindGroup;
 	createComputePipeline( d: object ): Pipeline; createRenderPipeline( d: object ): Pipeline; createCommandEncoder( d?: object ): Encoder;
+	createComputePipelineAsync( d: object ): Promise<Pipeline>; createRenderPipelineAsync( d: object ): Promise<Pipeline>;
 	pushErrorScope( filter: string ): void; popErrorScope(): Promise<{ message: string } | null>;
 	addEventListener( name: string, listener: ( event: { error: { message: string } } ) => void ): void;
 }
@@ -113,31 +116,35 @@ function layoutEntry( d: Declared, resource: Resource, stages: number, filterabl
 
 }
 
-class Step {
+class Step implements Coming {
 
 	/** what it binds, group by group */
 	private readonly groups: Declared[][];
 	private layouts: object[] | null = null;
-	private pipeline: Pipeline | null = null;
+	/** its pipeline, once it is there; and when that is, where a submit waits for it */
+	built: Pipeline | null = null;
+	comes: Promise<void> | null = null;
 	/** what was bound to each group last, and as what: most of it is the same from one picture to the next */
 	private readonly bound: { resources: readonly Resource[]; group: BindGroup }[] = [];
 	private readonly device: Device;
 	readonly label: string;
 	private readonly stages: number;
-	private readonly build: ( layout: object ) => Pipeline;
+	private readonly kind: 'Compute' | 'Render';
+	private readonly how: ( layout: object ) => object;
 
-	constructor( device: Device, label: string, code: string, entries: readonly string[], stages: number, build: ( layout: object ) => Pipeline ) {
+	constructor( device: Device, label: string, code: string, entries: readonly string[], kind: 'Compute' | 'Render', how: ( layout: object ) => object ) {
 
 		this.device = device;
 		this.label = label;
-		this.stages = stages;
-		this.build = build;
+		this.stages = kind === 'Compute' ? STAGE.compute : STAGE.vertex | STAGE.fragment;
+		this.kind = kind;
+		this.how = how;
 		const all = reached( code, entries );
 		this.groups = Array.from( { length: Math.max( - 1, ...all.map( ( d ) => d.group ) ) + 1 }, ( _, g ) => all.filter( ( d ) => d.group === g ) );
 
 	}
 
-	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is built on its first use, from what is bound. */
+	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is begun on its first use, from what is bound. */
 	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
 
 		const { device, label, groups, bound } = this;
@@ -148,14 +155,15 @@ class Step {
 			return r;
 
 		};
-		if ( ! this.pipeline ) {
+		const later = pass instanceof Taken;
+		if ( ! this.built && ! ( later && this.comes ) ) {
 
 			const filterable = device.features.has( 'float32-filterable' );
-			this.layouts = groups.map( ( own, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: own.map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
-			this.pipeline = this.build( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts } ) );
+			this.layouts ??= groups.map( ( own, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: own.map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
+			this.begin( later );
 
 		}
-		pass.setPipeline( this.pipeline );
+		pass.setPipeline( later ? this : this.built! );
 		groups.forEach( ( own, g ) => {
 
 			const resources = own.map( given ), had = bound[ g ];
@@ -163,6 +171,16 @@ class Step {
 			pass.setBindGroup( g, bound[ g ].group );
 
 		} );
+
+	}
+
+	/** `later`: whoever asks can wait for it, and others are begun meanwhile. */
+	private begin( later: boolean ): void {
+
+		const { device, label, kind } = this, how = this.how( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts! } ) ), now = (): void => { this.built ??= device[ `create${ kind }Pipeline` ]( how ); };
+		if ( ! later ) return now();
+		// ( what is wrong with a shader is told as all errors of the card are when it is asked for at once )
+		this.comes = device[ `create${ kind }PipelineAsync` ]( how ).then( ( built ) => { this.built ??= built; }, now );
 
 	}
 
@@ -212,6 +230,7 @@ interface Shelf extends Map<string | typeof STEP, Shelf | Step> {}
 export class Kit {
 
 	readonly device: Device;
+	private readonly order: Order;
 	/** stands between what is encoded and the encoder, to time the passes; `what` is what was submitted */
 	watch: ( ( encoder: Encoder, what: string ) => Encoder ) | null = null;
 	/** by how they are made, then by each part of their code in turn: a part is found at once, being the same string each time */
@@ -220,6 +239,7 @@ export class Kit {
 	constructor( device: Device ) {
 
 		this.device = device;
+		this.order = Order.of( device );
 
 	}
 
@@ -301,30 +321,52 @@ export class Kit {
 	compute( label: string, code: Code, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
 
 		const { device } = this;
-		return this.once( `${ label } ${ entryPoint } ${ JSON.stringify( constants ) }`, code, ( code ) => new ComputeStep( device, label, code, [ entryPoint ], STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
+		return this.once( `${ label } ${ entryPoint } ${ JSON.stringify( constants ) }`, code, ( code ) => new ComputeStep( device, label, code, [ entryPoint ], 'Compute', ( layout ) => ( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
 
 	}
 
 	render( label: string, code: Code, state: RenderState ): RenderStep {
 
 		const { device } = this;
-		return this.once( `${ label } ${ JSON.stringify( state ) }`, code, ( code ) => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], STAGE.vertex | STAGE.fragment, ( layout ) => {
+		return this.once( `${ label } ${ JSON.stringify( state ) }`, code, ( code ) => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], 'Render', ( layout ) => {
 
 			const module = device.createShaderModule( { label, code } );
-			return device.createRenderPipeline( {
+			return {
 				label, layout, vertex: { module, entryPoint: state.vertex ?? 'vs', buffers: state.buffers ?? [], constants: state.constants ?? {} }, primitive: { topology: 'triangle-list', ...state.primitive },
 				...( state.fragment === null ? {} : { fragment: { module, entryPoint: state.fragment ?? 'fs', targets: state.targets ?? [], constants: state.constants ?? {} } } ), ...( state.depth ? { depthStencil: state.depth } : {} ),
-			} );
+			};
 
 		} ) );
 
 	}
 
+	/** Whether what was submitted waits for its shaders, and all behind it. */
+	get waits(): boolean { return this.order.waits; }
+
 	/** Encodes and submits one piece of work. */
 	submit( label: string, encode: ( encoder: Encoder ) => void ): void {
 
+		const { encoder, send } = this.encoded( label );
+		encode( encoder );
+		send();
+
+	}
+
+	/** One piece of work that is encoded bit by bit, and submitted by `send`. */
+	encoded( label: string ): { encoder: Encoder; send: () => void } {
+
+		const taken = new Taken(), { watch } = this;
+		return { encoder: taken as unknown as Encoder, send: () => this.order.put( () => this.sent( label, watch, ( encoder ) => taken.ask( encoder ) ), taken.needs ) };
+
+	}
+
+	/** The same for what is drawn on the canvas, whose texture is another one by the next task: it waits for nothing, so nothing may wait before it ( `waits` ). */
+	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.sent( label, this.watch, encode ); }
+
+	private sent( label: string, watch: Kit[ 'watch' ], encode: ( encoder: Encoder ) => void ): void {
+
 		const encoder = this.device.createCommandEncoder( { label } );
-		encode( this.watch?.( encoder, label ) ?? encoder );
+		encode( watch?.( encoder, label ) ?? encoder );
 		this.device.queue.submit( [ encoder.finish() ] );
 
 	}

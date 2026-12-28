@@ -118,12 +118,12 @@ export class Loop {
 			// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 			// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
 			this.beat.every = this.page.rate ? 0 : this.page.picture?.().frameDivisor ?? 0;
-			if ( ! this.beat.due( ms ) || this.ahead >= BEHIND ) return;
+			if ( ! this.beat.due( ms ) || this.ahead >= BEHIND || this.stage.kit.waits ) return;
 			this.beat.hear( this.world.told.time );
 			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;
 			this.last = this.now = ms;
 			this.begun ||= ms;
-			if ( this.picture( this.paused || this.waits ? 0 : dt, dt ) && ! this.shown && ! this.waits ) this.comes( ms );
+			if ( this.picture( this.paused || this.waits ? 0 : dt, dt ) && ! this.shown && ! this.waits && ! this.stage.kit.waits ) this.comes( ms );
 
 		};
 		this.asked = requestAnimationFrame( turn );
@@ -151,7 +151,12 @@ export class Loop {
 		if ( ! world.ready( look, width, height, scale ) ) return false;
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; this.still = 0; }
 		world.draw( look, width, height, scale );
-		if ( page.over ) page.over( stage.context.getCurrentTexture(), went ); else stage.present( world.shown );
+		// ( where it waits for a shader that nothing has asked for before, the last picture stands until the next )
+		if ( ! stage.kit.waits ) {
+
+			if ( page.over ) page.over( stage.context.getCurrentTexture(), went ); else stage.present( world.shown );
+
+		}
 		this.ahead ++;
 		void stage.device.queue.onSubmittedWorkDone().then( () => this.ahead -- );
 		this.frame ++;

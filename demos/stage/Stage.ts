@@ -95,7 +95,7 @@ export class Stage {
 	present( shown: GpuTexture ): void {
 
 		const { kit, context, format } = this;
-		kit.submit( 'show', ( encoder ) => {
+		kit.show( 'show', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { colorAttachments: [ { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 1 ] } ] } );
 			kit.render( 'show', show, { targets: [ { format } ] } ).set( pass, { smoothly: this.smoothly ??= kit.sampler( 'show', true ), shown } );
@@ -109,7 +109,7 @@ export class Stage {
 	/** Begins anew at a place, with its sky and its light all there. */
 	async anew( world: OpenWorld, look: Sight, width: number, height: number, scale: number ): Promise<void> {
 
-		while ( ! world.ready( look, width, height, scale ) ) await tick();
+		while ( this.kit.waits || ! world.ready( look, width, height, scale ) ) await tick();
 		world.jump();
 		for ( let k = 0; ! world.lit; k ++ ) {
 

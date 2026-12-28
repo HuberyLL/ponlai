@@ -115,7 +115,7 @@ const all = [
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
 	...byFiles( 'motion', 'moves', 'holds' ),
 	...checks( 'render', 'graphics-options', 'shaders' ),
-	...byFiles( 'render', 'detail' ),
+	...byFiles( 'render', 'detail', 'order' ),
 	...byFiles( 'camera', 'camera' ),
 	...byFiles( 'state', 'state' ),
 	...byFiles( 'game/tools/items', 'items' ),
