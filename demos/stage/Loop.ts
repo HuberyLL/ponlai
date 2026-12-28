@@ -49,6 +49,8 @@ export class Loop {
 	time: number;
 	paused: boolean;
 	running = false;
+	/** Its page is not whole yet: the world comes all the same, unseen, and no time goes by. */
+	waits = false;
 	/** when this picture's refresh is, as the browser tells time, milliseconds: what is read of a hand goes by it */
 	now = 0;
 	/** how many pictures there have been */
@@ -75,6 +77,15 @@ export class Loop {
 
 	/** From now on this is what is laid over the picture. */
 	lays( over: NonNullable<Running[ 'over' ]> ): void { this.page.over = over; }
+
+	/** Its page is whole: from now on it is run and shown. */
+	begins(): void {
+
+		this.waits = false;
+		this.begun = 0;
+		this.leapt();
+
+	}
 
 	/** What is seen has leapt, and is no way on from the last picture. */
 	leapt(): void {
@@ -108,7 +119,7 @@ export class Loop {
 			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;
 			this.last = this.now = ms;
 			this.begun ||= ms;
-			if ( this.picture( this.paused ? 0 : dt ) && ! this.shown ) this.comes( ms );
+			if ( this.picture( this.paused || this.waits ? 0 : dt ) && ! this.shown && ! this.waits ) this.comes( ms );
 
 		};
 		this.asked = requestAnimationFrame( turn );

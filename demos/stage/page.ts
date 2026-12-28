@@ -34,7 +34,10 @@ export async function openPage( { hour, weather }: { hour: number; weather: SkyN
 			step: ( dt ) => own.step( dt ), tells: () => own.tells?.() ?? {}, time: number( settings.get( 't' ) ) ?? 0, paused: settings.has( 'paused' ), ...( out ? { out } : {} ),
 			loading( there ) { if ( there === null ) cover?.classList.add( 'done' ); else if ( cover?.firstElementChild ) cover.firstElementChild.textContent = `Loading ${ Math.round( there * 100 ) } %`; },
 		} );
-		return { stage, world, look, run, shows( given ) { own = given; if ( given.over ) run.lays( given.over ); run.handles( given.handles ?? {} ); run.start(); } };
+		// ( the sky, the tiles and the shaders come while the page still reads who is in it )
+		run.waits = true;
+		run.start();
+		return { stage, world, look, run, shows( given ) { own = given; if ( given.over ) run.lays( given.over ); run.handles( given.handles ?? {} ); run.begins(); } };
 
 	} catch ( error ) {
 

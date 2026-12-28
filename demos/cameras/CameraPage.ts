@@ -265,8 +265,9 @@ export async function startCameraPage(): Promise<void> {
 
 	} );
 	if ( asked in shots ) still( asked, at, run.time ); else play( 'tactical' );
+	let begun = false;
 	shows( {
-		step: ( dt ) => { if ( dt > 0 || ! run.frame ) step( dt, run.now ); },
+		step: ( dt ) => { if ( dt > 0 || ! begun ) step( dt, run.now ); begun = true; },
 		tells: () => ( { view: shown } ),
 		handles: { cameraPage: { camera, hand, shots, options, choose, still, player, friend } },
 	} );
