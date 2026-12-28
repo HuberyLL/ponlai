@@ -39,8 +39,9 @@ fn kept( g: vec2u ) -> f32 {
 	let d = normalize( D.ahead.xyz + q.x * D.right.xyz - q.y * D.up.xyz );
 	let high = degrees( asin( clamp( d.z, - 1.0, 1.0 ) ) );
 	let off = abs( atan2( D.sun.x * d.y - D.sun.y * d.x, D.sun.x * d.x + D.sun.y * d.y ) );
-	// the sea gives back what is held back over it
-	return textureSampleLevel( keeps, edge, vec2f( ( off * 60.0 / PI + 0.5 ) / 61.0, select( high, 2.0 - high, high < 0.0 ) / 45.0 ), 0.0 ).x;
+	// the sea gives back what is held back over it. ( evenly past the horizon, and no lower than two degrees over it, where the air is dimmer
+	// again: whatever stands before the horizon, a person or smoke, would show a line there )
+	return textureSampleLevel( keeps, edge, vec2f( ( off * 60.0 / PI + 0.5 ) / 61.0, length( vec2f( high, 2.0 ) ) / 45.0 ), 0.0 ).x;
 
 }
 
