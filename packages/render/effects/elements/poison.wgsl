@@ -28,6 +28,8 @@ struct Brew {
 	loads: f32,       // how much more ink the brush had at first than at last; less than 0: the other way about
 	keen: f32,        // how sharp a stroke is on one side; it runs out on the other
 	stands: f32,      // how far the tip of a stroke stands off the shape at most, metres
+	gauze: f32,       // what part of its sheets are veils
+	clear: f32,       // how far one still sees into it where most of it lies
 }
 /** One of its sheets, bubbles, drops or strokes, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }

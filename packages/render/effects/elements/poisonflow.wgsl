@@ -122,7 +122,7 @@ fn welled( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 	let r = e.broad * mix( 1.2, 1.9, l.z ) * swells * bulges;
 	let sinks = b.sinks * 0.7 * max( t - 0.3, 0 );
 	let at = p.at - p.off * deep + ( l - 0.5 ) * vec3f( 1.4, 0.7, 1.4 ) * e.broad * swells + way * vec3f( 1.12, 1, 1.12 ) * r - vec3f( 0, 0.4 * e.broad + sinks, 0 );
-	return Corner( at, 4 * smoothstep( 1.4, 0.5, t ) * step( 1e-3, t ) * min( muchAt( f, t ).x * 4, 1 ) );
+	return Corner( at, mix( 4.0, 0.8, b.clear ) * smoothstep( mix( 1.4, 1.05, b.clear ), 0.45, t ) * step( 1e-3, t ) * min( muchAt( f, t ).x * 4, 1 ) );
 
 }
 
@@ -144,13 +144,24 @@ fn stroked( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 	let from_start = select( clamp( mix( - 0.2, 0.2 + free, lot.z ), 0, free ), select( lot.z, 0.025 * lot.z, b.reach > 0.7 ), f.round > 0 ) + x * b.reach;
 	// (each runs from where the shape has more ink to where it has less: a dragon's back from its head)
 	let on_line = select( from_start, 1 - from_start, b.loads < 0 );
-	let p = spotOf( f, line_, on_line, 0, copy, second );
+	var p = spotOf( f, line_, on_line, 0, copy, second );
 	let side = normalize( cross( select( p.along, - p.along, b.loads < 0 ), p.off ) + vec3f( 0, 0, 1e-5 ) );
 	// (where the lines lie close together, at the root of a wing or round a neck, so do the strokes)
 	let next = spotOf( f, ( line_ + apart ) % f.lines, on_line, 0, copy, second ).at;
 	// (a brush that is full comes down broad)
 	let bold = saturate( b.loads );
-	let wide = clamp( max( 1.5 * distance( p.at, next ), b.keen * b.pen ), 0.22 * b.pen, b.pen * mix( 0.85, 1.15, lot.x ) ) * mix( mix( 0.35, 0.75, bold ), 1, smoothstep( 0.0, mix( 0.35, 0.05, bold ), x ) ) * pow( max( 1 - x * x * x * x, 0 ), 0.8 ) + 1e-4;
+	// (and a circle is drawn by a hand: it bears down at first and lifts toward the end, the hairs of its brush hold more ink or
+	// less, and a few of them stray)
+	let circles = select( 0, bold, f.round > 0 );
+	let hand = chances( vec3u( 82, 7, e.seed ), 0 );
+	let presses = 1.5 - 1.2 * smoothstep( 0.05, 0.95, x ) + 0.18 * sin( 5.3 * x + 6.3 * hand.x ) + 0.1 * sin( 13 * x + 6.3 * hand.y );
+	let opposite = spotOf( f, ( line_ + f.lines / 2 ) % f.lines, on_line, 0, copy, second ).at;
+	let strays = pow( max( sin( 9 * x + 6.3 * lot.x ), 0 ), 2 ) * 2 * max( lot.z - 0.6, 0 ) * b.pen;
+	p.at += circles * ( 0.5 * ( p.at - opposite ) * ( presses - 1 ) + strays * p.off );
+	let holds = mix( 1, 0.12 + 1.5 * lot.y * lot.y, circles );
+	// (of the two strokes of a blade one leads, and the other is only seen where that one is thin: they never make a cross)
+	let lesser = 1 - 0.5 * b.keen * f32( own.own % 2 );
+	let wide = clamp( max( 1.5 * distance( p.at, next ), b.keen * b.pen ), 0.22 * b.pen, b.pen * mix( 0.85, 1.15, lot.x ) ) * mix( mix( 0.35, 0.75, bold ), 1, smoothstep( 0.0, mix( 0.35, 0.05, bold ), x ) ) * mix( 1, 0.4 + 0.8 * lot.y, circles ) * lesser * pow( max( 1 - x * x * x * x, 0 ), 0.8 ) + 1e-4;
 	let curl = 0.02 + 2.8 * smoothstep( 0.2, 0.95, sin( 8 * x + 6.3 * lot.y + 2.1 * sign( a ) - 0.7 * now.x ) ) * smoothstep( 0.05, 0.4, x ) * select( 1, 1 - b.keen, a > 0 );
 	let turn = curl * max( abs( a ) - 0.62, 0 ) / 0.38;
 	let r = 0.38 * wide / curl;
@@ -166,9 +177,12 @@ fn stroked( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 	// it is painted from its root to its tip
 	let painted = select( smoothstep( 0.85 * x, 0.85 * x + 0.15, much ), pow( much, 0.7 ), since > f.until );
 	let left = exp( 1.6 * b.loads * ( 0.5 - select( on_line, x, f.round > 0 ) ) );
-	return Corner( at, - max( painted * mix( 1.15, 0.7, x ) * left, 1e-6 ) );
+	return Corner( at, - max( painted * mix( 1.15, 0.7, x ) * left * holds * lesser, 1e-6 ) );
 
 }
+
+/** How far to the side a thread hangs, so far along it (0 to 1), over how long it is. */
+fn swayed( turns: vec2f, x: f32 ) -> vec3f { return 0.1 * vec3f( sin( 3.4 * x + turns.x ) - sin( turns.x ), 0, sin( 2.7 * x + turns.y ) - sin( turns.y ) ); }
 
 /** A bubble that swells on it and bursts; or a drop that hangs from it by a thread, tears off and falls. */
 fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
@@ -205,18 +219,26 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	let r = 0.4 * b.blisters * mix( 0.35, 1, l.x * l.x ) * smoothstep( 0.0, 0.25, part );
 	let tears = 0.55;
 	let hangs = min( part, tears ) * period;
-	// (it is drawn out slowly at first, and faster the longer its thread: honey's way)
-	let long = r * ( exp( 3.4 * hangs / ( tears * period ) ) - 1 );
+	// (it is drawn out slowly at first, and faster the longer its thread, honey's way; and that never hangs quite straight)
+	let long = 1.4 * b.blisters * mix( 0.7, 1.3, l.y ) * ( exp( 2.5 * hangs / ( tears * period ) ) - 1 ) / ( exp( 2.5 ) - 1 );
 	let falls = max( part - tears, 0 ) * period;
-	let end = p.at - vec3f( 0, 0.3 * e.broad + long + 1.1 * falls + 0.35 * ( exp( - 3 * falls ) - 1 ), 0 );
+	let sways = vec2f( 6.3 * a.x + hangs, 6.3 * l.z - 0.8 * hangs );
+	let end = p.at - vec3f( 0, 0.3 * e.broad + long + 1.1 * falls + 0.35 * ( exp( - 3 * falls ) - 1 ), 0 ) + swayed( sways, 1 ) * long;
 	let torn = smoothstep( 0.0, 0.12, falls );
 	let fades = there * smoothstep( 1.0, 0.9, part ) * step( floorAt( end ), end.y );
 	if ( j < THREAD ) {
 
-		// its thread: thick where it leaves, thinnest above the drop, and drawn back up when it has torn
-		let x = f32( j ) / f32( THREAD - 1 ) * mix( 1, 0.12, torn );
-		let thin = r * ( 0.9 * exp( - 7 * x ) + 0.18 * exp( - 2.6 * hangs / ( tears * period ) ) * ( 1 - torn ) );
-		return Corner( p.at - vec3f( 0, 0.3 * e.broad + ( long - 0.8 * r ) * x, 0 ) + vec3f( cos( round ), 0, sin( round ) ) * thin, 3 * fades * ( 1 - smoothstep( 0.1, 0.25, falls ) ) );
+		// its thread: thick where it leaves, thinnest above the drop. When it tears it draws together into two small drops, as
+		// every thread of water does, and these fall after the large one
+		let x = f32( j ) / f32( THREAD - 1 );
+		let k = j / ( THREAD / 2 );
+		let small = r * mix( 0.28, 0.42, chances( who, 2 + k ).x );
+		let u = PI * f32( j % ( THREAD / 2 ) ) / f32( THREAD / 2 - 1 );
+		let middle = p.at.y - 0.3 * e.broad - long * mix( 0.28, 0.68, f32( k ) ) - 1.1 * falls - 0.35 * ( exp( - 3 * falls ) - 1 );
+		// (its root is round: nothing hides it where the ink has moved on)
+		let thin = r * ( 0.6 * exp( - 3.5 * x ) + 0.18 * exp( - 2 * hangs / ( tears * period ) ) ) * sqrt( min( x / 0.12, 1 ) );
+		let high = mix( p.at.y - 0.3 * e.broad - ( long - 0.8 * r ) * x, middle + small * cos( u ), torn );
+		return Corner( vec3f( p.at.x, high, p.at.z ) + swayed( sways, mix( x, mix( 0.28, 0.68, f32( k ) ), torn ) ) * long + vec3f( cos( round ), 0, sin( round ) ) * mix( thin, small * sin( u ), torn ), 3 * there * smoothstep( 1.0, 0.9, part ) * step( floorAt( vec3f( p.at.x, middle, p.at.z ) ), middle ) );
 
 	}
 	let tip = PI * f32( j - THREAD ) / f32( ALONG - 1 - THREAD );
@@ -277,7 +299,7 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	let line_ = min( u32( a.x * f32( f.lines ) ), f.lines - 1 );
 	let copy = min( u32( a.z * f32( f.copies ) ), f.copies - 1 );
 	// (a few are large and most are small, five times from one end to the other: small ones hang under large ones)
-	var wide = e.broad * select( exp( mix( - 1.25, 0.35, pow( l.z, 1.5 ) ) ), mix( 0.7, 1.4, l.z ), heart );
+	var wide = e.broad * select( exp( mix( - 1.25, 0.35 + 0.2 * b.clear, pow( l.z, 1.5 + b.clear ) ) ), mix( 0.7, 1.4, l.z ), heart );
 	let x = pow( f32( j ) / f32( ALONG - 1 ), 1.25 );
 	let round = 2 * PI * f32( i ) / f32( ROUND );
 	let across = 2 * f32( i ) / f32( ROUND - 1 ) - 1;
@@ -360,8 +382,10 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	var foot: vec3f;
 	// (wide ones that turn fast let go more; and what comes last is less and less, so that no stem ends as a pipe does)
 	var ink = wide / e.broad * ( b.sinks + 2 * c.turns ) / ( b.sinks + 2 * b.rolls * e.broad ) * smoothstep( 1.0, select( 0.8, 0.3, heart ), x );
-	// (one in three is a veil, through which the next is seen)
-	ink *= select( select( 0.7 + 0.8 * g.x, 0.3, g.x < 0.35 ), 4.0, heart );
+	// (some are veils, through which the next is seen)
+	ink *= select( select( 0.7 + 0.8 * g.x, 0.3, g.x < b.gauze ), mix( 4.0, 1.5, b.clear ), heart );
+	// (and none of it is there at once: where it is let go it only begins to be seen, else the end of each would be cut off flat)
+	ink *= smoothstep( 0.0, select( 0.12, 0.4, heart ), age );
 	if ( open ) {
 
 		foot = c.u * ( across * 2.2 * wide ) + c.v * ( 0.6 * wide * sin( 2.6 * across + 6 * n.z ) ) + c.axis * ( 0.3 * wide * sin( 3.7 * across + 6 * n.y ) );
@@ -373,8 +397,10 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 		// so that it hangs bent; and before long there is only a wisp that comes and goes, and then none.
 		let cap = min( x / 0.2, 1 );
 		let stem = smoothstep( 0.15, 0.6, x );
+		// (where one sees into it, one sees each cap by itself: notched from the first, that it is no shell)
+		let rough = step( 1e-3, b.clear );
 		let far = sqrt( 1 - ( 1 - cap ) * ( 1 - cap ) ) * mix( 1, mix( 0.2, 0.75, trails ) * ( 1 + mix( 0.55, 0.2, trails ) * sin( 11 * x + 6 * n.y ) ), stem );
-		foot = ( c.u * cos( round ) + c.v * sin( round ) ) * ( FOOT * wide * far * ( 1 + 0.14 * sin( 2 * round + 6 * n.y ) + 0.09 * sin( 3 * round + 6 * n.z ) ) );
+		foot = ( c.u * cos( round ) + c.v * sin( round ) ) * ( FOOT * wide * far * ( 1 + 0.14 * sin( 2 * round + 6 * n.y ) + 0.09 * sin( 3 * round + 6 * n.z ) + rough * ( 0.12 * sin( 4 * round + 6 * l.y ) + 0.1 * sin( 7 * round + 6 * m.x ) ) ) );
 		foot += ( c.u * sin( 6 * x + 6 * n.z ) + c.v * sin( 4.7 * x + 6 * m.z ) - c.u * sin( 6 * n.z ) - c.v * sin( 6 * m.z ) ) * ( 0.45 * wide * x );
 		ink *= mix( 1, smoothstep( 1.0, 0.6, x ) * smoothstep( - 0.7, 0.3, sin( 17 * x + 6 * n.y ) + 1.6 * ( 0.7 - x ) + 2 * trails ) * mix( 1, 0.4, trails ), stem );
 		if ( heart ) { ink *= 1 - smoothstep( 0.12, 0.45, x ); }

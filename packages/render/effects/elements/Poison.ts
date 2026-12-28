@@ -46,6 +46,10 @@ export interface Brewed {
 	rides: number;
 	/** what part of it hardly goes anywhere and lies thick in the middle of the shape, so that nothing is seen through it */
 	hearts: number;
+	/** what part of the sheets are veils, a third as thick as the others */
+	gauze: number;
+	/** how far one still sees into it where most of it lies: 0, it is black there; 1, fold behind fold */
+	clear: number;
 	/** how strongly the caps come apart into smaller ones */
 	parts: number;
 	/** on how much of each line of a shape it is let go, from where the line begins (a body's lines run on into the air above it, as flames do, and ink does not), or, less than 0, from where it ends */
@@ -84,7 +88,7 @@ export interface Brewed {
 }
 
 export const poison = element<Brewed>( 'poison', {
-	many: 140, thick: 2.6, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, parts: 1, among: 1, strokes: 0, apart: 1, reach: 1, loads: 0, keen: 0, stands: 0, pen: 0.05, wells: 3, tears: 0.06, glow: 0.024, smoulders: 0.0002, fine: 0.6, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
+	many: 140, thick: 2.6, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, gauze: 0.35, clear: 0, parts: 1, among: 1, strokes: 0, apart: 1, reach: 1, loads: 0, keen: 0, stands: 0, pen: 0.05, wells: 3, tears: 0.06, glow: 0.024, smoulders: 0.0002, fine: 0.6, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
 	sheen: 0.9, bubbles: 8, drops: 5, blisters: 0.07,
 	broad: 0.05, lifts: 0.12, runs: 0.1, long: 1, lives: 2.2, clings: 3, curls: 0.4, frays: 0.28,
 	hot: nightly( [ 0.5, 0.95, 0.05 ] ), cool: nightly( [ 0.3, 0.03, 0.42 ] ), gives: 0.00012,
@@ -92,14 +96,16 @@ export const poison = element<Brewed>( 'poison', {
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const poisonOn: Fits<typeof poison> = {
+	// (seen from nearest: a crowd of thin sheets from the first, no thick drop, and none of them dark by itself)
+	ball: [ { what: { many: 260, broad: 0.045, thick: 2.2, gauze: 0.4, hearts: 0.12, clear: 0.35, wells: 0, curls: 0.45, frays: 0.35, glow: 0.024 } } ],
 	// (its body is strokes that lie along it, full at the head and faint at the tail, and what comes off them hangs down)
-	stream: [ { what: { strokes: 54, apart: 5, reach: 0.38, loads: - 1.2, stands: 0.16, pen: 0.05, thick: 1.6, glow: 0.038, smoulders: 0.0005, many: 420, broad: 0.055, frays: 0.5, lifts: 0.1, sinks: 0.2, veils: 0.2, lives: 1.8, hearts: 0, rides: 0.15, bubbles: 10, drops: 14, wells: 0 } } ],
+	stream: [ { what: { strokes: 54, apart: 5, reach: 0.38, loads: - 1.2, stands: 0.16, pen: 0.05, thick: 1.6, glow: 0.045, smoulders: 0.0005, many: 420, broad: 0.055, frays: 0.5, lifts: 0.1, sinks: 0.2, veils: 0.2, lives: 1.8, hearts: 0, rides: 0.15, bubbles: 10, drops: 14, wells: 0 } } ],
 	person: [ { what: { many: 640, thick: 1.6, frays: 0.5, broad: 0.045, runs: 0.3, lifts: 0.05, sinks: 0.17, pools: 0.22, hearts: 0, among: 0.12, bubbles: 24, drops: 6, wells: 0 } } ],
 	// (a circle drawn at one go: the brush comes down full and leaves off dry, and does not quite close it)
-	ring: [ { what: { strokes: 11, apart: 7, reach: 0.93, loads: 0.8, pen: 0.075, thick: 2.2, glow: 0.05, smoulders: 0.0005, many: 160, hearts: 0, wells: 0 } } ],
-	// (and a cut at one more: sharp on one side, run out on the other; twice, so that it is as broad from wherever one looks)
-	blade: [ { what: { strokes: 2, apart: 3, loads: 0.5, keen: 1, pen: 0.095, thick: 3, glow: 0.05, smoulders: 0.0005, many: 110, broad: 0.024, hearts: 0, wells: 0 } } ],
-	wave: [ { what: { many: 720, broad: 0.22, thick: 4, rolls: 20, glow: 0.1, smoulders: 0.0005, pools: 1, bubbles: 0, drops: 0, rides: 1, hearts: 0, long: 0.4, lives: 1.2, wells: 0 } } ],
+	ring: [ { what: { strokes: 11, apart: 7, reach: 0.93, loads: 1, stands: 0.12, pen: 0.075, thick: 1.7, glow: 0.05, smoulders: 0.0005, many: 160, hearts: 0, drops: 8, wells: 0 } } ],
+	// (and the same stroke straight: down at the hilt, off at the point, sharp on one side; and a lesser one across it, so that it is not a line from anywhere)
+	blade: [ { what: { strokes: 2, apart: 3, loads: 1, keen: 1, pen: 0.06, thick: 1.9, glow: 0.034, smoulders: 0.0005, many: 90, broad: 0.022, hearts: 0, wells: 0 } } ],
+	wave: [ { what: { many: 760, broad: 0.2, thick: 4, rolls: 20, glow: 0.09, smoulders: 0.0005, pools: 1, bubbles: 0, drops: 0, rides: 1, hearts: 0, long: 0.4, lives: 1.2, wells: 0 } } ],
 	// (each feather is one stroke, and only its tip lets anything go)
 	phoenix: [
 		{ what: { strokes: 55, apart: 3, pen: 0.072, thick: 2, glow: 0.05, smoulders: 0.0008, many: 90, broad: 0.032, among: - 0.12, hearts: 0, veils: 0, bubbles: 0, drops: 12, wells: 0 } },
@@ -169,9 +175,9 @@ export class Poison implements Drawer {
 		const wanted = this.all.map( ( { one } ) => Math.round( ( one.held.what as typeof poison ).many * Math.min( Math.sqrt( one.much ), 2 ) ) ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops, wells, strokes } = one.held.what as typeof poison; return n + bubbles + drops + wells + strokes; }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, parts, among, apart, reach, loads, keen, stands, pen, wells, strokes, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
+			const { hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, gauze, clear, parts, among, apart, reach, loads, keen, stands, pen, wells, strokes, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
 			whole.set( [ form, count ], i * NUMBERS );
-			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts, apart, pen * one.size, wells, reach, loads, keen, stands * one.size ], i * NUMBERS + 2 );
+			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts, apart, pen * one.size, wells, reach, loads, keen, stands * one.size, gauze, clear ], i * NUMBERS + 2 );
 			[ count, bubbles, drops, wells, strokes ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
 
 		} );
