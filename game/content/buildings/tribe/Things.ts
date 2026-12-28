@@ -3,13 +3,10 @@
 //
 // Each is drawn in its own metres and set where a post of a skeleton stands, as large as that post is high.
 import type { Carved, Form, Placed, Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Thing, thing } from '../Put.ts';
 import { ASH, BONE, COBBLE, EMBER, FLAG, GREY_POT, HEWN, IVORY, POT, SKIN_OF_FISH } from './Stuffs.ts';
 
-/** `high`: how high it is as it is drawn, or how long where it runs from its foot to its head. `climbs`: it does, its upper side away from what it leans on. */
-export interface Thing { as: 'thing'; of: readonly Carved[]; high: number; climbs?: boolean; variants?: number; /** its thinnest wall, metres: it keeps that however far away it is seen from */ thin?: number }
-
 const joined = ( ...of: Placed[] ): Form => ( { kind: 'joined', soft: 0.006, of } ), upright = ( line: Point[], at: Vec = [ 0, 0, 0 ], less = false ): Placed => ( { form: { kind: 'turned', line }, at, turn: [ 0, 0, Math.PI / 2 ], less } ), limb = ( ...line: Array<readonly [ number, number, number, number ]> ): Placed => ( { form: { kind: 'limb', line } } ), ball = ( size: Vec, at: Vec, less = false ): Placed => ( { form: { kind: 'ball', size }, at, less } ), box = ( size: Vec, at: Vec, less = false, turn?: Vec ): Placed => ( { form: { kind: 'box', size }, at, less, turn } );
-const thing = ( high: number, ...of: Carved[] ): Thing => ( { as: 'thing', of, high } );
 /** A pot from its outline: heights and radii from its foot up, as thick as said. */
 const pot = ( look: Omit<Carved, 'form'>, line: readonly Point[], thick = 0.012 ): Carved => ( { ...look, form: joined( upright( [ [ line[ 0 ][ 0 ], 0 ], ...line, ...[ ...line ].reverse().map( ( [ y, r ] ): Point => [ Math.max( y - ( y === line[ line.length - 1 ][ 0 ] ? 0 : - 0.2 * thick ), line[ 0 ][ 0 ] + thick ), Math.max( 0.001, r - thick ) ] ), [ line[ 0 ][ 0 ] + thick, 0 ] ] ) ) } );
 const JAR = pot( POT, [ [ 0, 0.09 ], [ 0.06, 0.15 ], [ 0.17, 0.2 ], [ 0.28, 0.19 ], [ 0.35, 0.13 ], [ 0.39, 0.105 ], [ 0.42, 0.13 ] ] ), COOKING = pot( GREY_POT, [ [ 0, 0.03 ], [ 0.03, 0.12 ], [ 0.1, 0.175 ], [ 0.17, 0.17 ], [ 0.21, 0.145 ], [ 0.24, 0.17 ] ] ), POINTED = pot( POT, [ [ 0, 0.012 ], [ 0.12, 0.07 ], [ 0.28, 0.125 ], [ 0.4, 0.125 ], [ 0.5, 0.06 ], [ 0.54, 0.045 ], [ 0.57, 0.06 ] ] );

@@ -7,14 +7,13 @@
 // what touches is tied ( Ties.ts ).
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Hole, type Post, type Roof, type Side, type Skeleton, type Wall, bones, moved, roofsMeeting, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import { put } from '../Put.ts';
 
 export const DEG = Math.PI / 180;
 /** Something round that stands or leans: a post, a pile, a prop. */
 export const upright = ( foot: Vec, head: Vec, radius: number, of = 'post' ): Post => ( { of, foot, head, radius, corner: false } );
 /** Something round that lies: `bow`, how far its middle is bent up, or toward `off`. */
 export const lying = ( a: Vec, b: Vec, radius: number, of = 'pole', more: Partial<Bar> = {} ): Bar => ( { as: 'beam', of, from: a, to: b, high: 2 * radius, wide: 2 * radius, round: true, ...more } );
-/** A thing set down: what it is, where, how high it is there, which way its front looks, radians from x toward - z. */
-export const put = ( of: string, [ x, y, z ]: Vec, high: number, turn = 0, lean: readonly [ number, number ] = [ 0, 0 ] ): Post => ( { of, foot: [ x, y, z ], head: [ x + lean[ 0 ] * high, y + high, z + lean[ 1 ] * high ], radius: 0.1, corner: false, way: [ Math.cos( turn ), 0, - Math.sin( turn ) ] } );
 /** So many places from one to another, its ends among them, no further apart than said. */
 export const every = ( a: number, b: number, apart: number ): number[] => { const n = Math.max( 1, Math.ceil( ( b - a ) / apart - 0.05 ) ); return Array.from( { length: n + 1 }, ( _, k ) => a + ( b - a ) * k / n ); };
 /** The same things in several places, each turned as said. */

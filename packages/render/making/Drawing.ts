@@ -22,6 +22,8 @@ export interface Stroke {
 	straight?: boolean;
 	/** its line closed and what lies within it filled: a petal, a disc */
 	filled?: boolean;
+	/** what is left open in a filled shape, each a closed line: the eye of a letter */
+	holes?: readonly ( readonly Point[] )[];
 	/** half its width: one for all of it, or one at each of its points. A filled shape is so much larger than its line */
 	wide?: number | readonly number[];
 	/** how far its middle stands out, or with `cut` how deep it goes in */
@@ -112,10 +114,10 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 	const off = new Float32Array( all ), half = new Float32Array( all ), seen = new Int32Array( all ).fill( - 1 );
 	strokes.forEach( ( stroke, s ) => {
 
-		const line = lineOf( stroke, step ), { filled, swell = 'round', cut, lift = 0, on, round, paint: bands } = stroke, broad = line.reduce( ( w, q ) => Math.max( w, q[ 2 ] ), 0 ), deep = filled ? Math.max( stroke.over ?? 0, bands ? bands.slice( 0, - 1 ).reduce( ( w, b ) => w + b[ 1 ], 0 ) : 0, 2 * step - Math.min( 0, typeof stroke.wide === 'number' ? stroke.wide : 0 ) ) : 0, margin = Math.max( round?.wide ?? 0, 2 * step );
+		const { filled, swell = 'round', cut, lift = 0, on, round, paint: bands } = stroke, lines = [ stroke.line, ...filled ? stroke.holes ?? [] : [] ].map( ( line ) => lineOf( { ...stroke, line }, step ) ), broad = lines[ 0 ].reduce( ( w, q ) => Math.max( w, q[ 2 ] ), 0 ), deep = filled ? Math.max( stroke.over ?? 0, bands ? bands.slice( 0, - 1 ).reduce( ( w, b ) => w + b[ 1 ], 0 ) : 0, 2 * step - Math.min( 0, typeof stroke.wide === 'number' ? stroke.wide : 0 ) ) : 0, margin = Math.max( round?.wide ?? 0, 2 * step );
 		let x0 = nx, x1 = - 1, y0 = ny, y1 = - 1;
 		const reach = ( filled ? deep : broad ) + margin;
-		for ( let i = 0; i + 1 < line.length; i ++ ) {
+		for ( const line of lines ) for ( let i = 0; i + 1 < line.length; i ++ ) {
 
 			const [ ax, ay, aw ] = line[ i ], [ bx, by, bw ] = line[ i + 1 ], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-12;
 			const i0 = Math.max( 0, Math.floor( ( Math.min( ax, bx ) - reach - low[ 0 ] ) / step ) ), i1 = Math.min( nx - 1, Math.ceil( ( Math.max( ax, bx ) + reach - low[ 0 ] ) / step ) ), j0 = Math.max( 0, Math.floor( ( Math.min( ay, by ) - reach - low[ 1 ] ) / step ) ), j1 = Math.min( ny - 1, Math.ceil( ( Math.max( ay, by ) + reach - low[ 1 ] ) / step ) );
@@ -143,7 +145,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 			for ( let j = Math.max( 0, y0 ); j <= y1; j ++ ) {
 
 				const y = low[ 1 ] + j * step, at: number[] = [];
-				for ( let i = 0; i + 1 < line.length; i ++ ) {
+				for ( const line of lines ) for ( let i = 0; i + 1 < line.length; i ++ ) {
 
 					const [ ax, ay ] = line[ i ], [ bx, by ] = line[ i + 1 ];
 					if ( ay > y !== by > y ) at.push( ax + ( y - ay ) / ( by - ay ) * ( bx - ax ) );
@@ -218,8 +220,9 @@ export function outlineOf( line: readonly Point[], step: number, straight = fals
 export function laid( strokes: readonly Stroke[], { at = [ 0, 0 ], turn = 0, size = 1, flip = false }: { at?: Point; turn?: number; size?: number; flip?: boolean } ): Stroke[] {
 
 	const c = Math.cos( turn ) * size, s = Math.sin( turn ) * size;
+	const to = ( [ x, y ]: Point ): Point => { const X = flip ? - x : x; return [ at[ 0 ] + X * c - y * s, at[ 1 ] + X * s + y * c ]; };
 	return strokes.map( ( k ) => ( {
-		...k, line: k.line.map( ( [ x, y ] ): Point => { const X = flip ? - x : x; return [ at[ 0 ] + X * c - y * s, at[ 1 ] + X * s + y * c ]; } ),
+		...k, line: k.line.map( to ), ...k.holes && { holes: k.holes.map( ( h ) => h.map( to ) ) },
 		...k.wide !== undefined && { wide: typeof k.wide === 'number' ? k.wide * size : k.wide.map( ( w ) => w * size ) }, high: k.high * size,
 		...k.over !== undefined && { over: k.over * size }, ...k.round && { round: { deep: k.round.deep * size, wide: k.round.wide * size } }, ...k.paint && { paint: k.paint.map( ( [ colour, wide ] ) => [ colour, wide * size ] as const ) },
 	} ) );
