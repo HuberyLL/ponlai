@@ -103,7 +103,7 @@ export const blazeOn: Fits<typeof blaze> = {
 };
 
 /** The most tongues at a time, and the numbers of one (blazetold.wgsl); rings to a tongue and places to a ring; the bytes of a place and of its skin; the most energies, and the numbers of one; threads that each tongue is drawn out into, and the places on one; the most flecks, and the places on the way of one (blazeflecks.wgsl); and the most tongues of smoke. */
-const MOST = 3072, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 32, BURNING = 20, STRANDS = 4, DRAWN = 24, FLECKS = 4096, BENDS = 8, SMOKES = 512;
+const MOST = 6144, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 128, BURNING = 20, STRANDS = 4, DRAWN = 24, FLECKS = 16384, BENDS = 8, SMOKES = 1024;
 /** From so near, metres, the threads of a skin are told apart and are drawn as curves, in so many steps from place to place. */
 const NEAR = 2, STEPS = 4;
 /** How many times smaller the picture of the hot air is than the frame. */
@@ -122,17 +122,17 @@ export class Blaze implements Drawer {
 	private count = 0;
 	private flying = 0;
 	private readonly now: GpuBuffer;
-	private readonly tongues: GpuBuffer;
+	private tongues: GpuBuffer;
 	private readonly burnings: GpuBuffer;
-	private readonly flecks: GpuBuffer;
-	private readonly trails: GpuBuffer;
+	private flecks: GpuBuffer;
+	private trails: GpuBuffer;
 	/** which of the tongues are smoke, and the light on each of those */
 	private readonly smokes: GpuBuffer;
 	private readonly airs: Specks;
 	private smoking = 0;
-	private places: GpuBuffer | null = null;
-	private skins: GpuBuffer | null = null;
-	private strands: GpuBuffer | null = null;
+	private places: GpuBuffer;
+	private skins: GpuBuffer;
+	private strands: GpuBuffer;
 	private pictures: Pictures | null = null;
 	private readonly silk: Threads;
 	/** how much brighter than by night it is drawn, one number (blazearound.wgsl) */
@@ -143,11 +143,14 @@ export class Blaze implements Drawer {
 		const { kit } = lent;
 		this.silk = new Threads( kit, {}, () => lent.told().forms );
 		this.now = kit.uniform( 'now, for a blaze', new Float32Array( 4 ) );
-		this.tongues = kit.buffer( 'tongues', MOST * TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.flecks = kit.buffer( 'flecks', FLECKS * TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.trails = kit.buffer( 'the ways of flecks', FLECKS * BENDS * 16, BUFFER.STORAGE );
+		this.tongues = kit.buffer( 'tongues', TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.places = kit.buffer( 'places on tongues', PLACE, BUFFER.STORAGE );
+		this.skins = kit.buffer( 'skins of tongues', SKIN, BUFFER.STORAGE );
+		this.strands = kit.buffer( 'threads of tongues', 16, BUFFER.STORAGE );
+		this.flecks = kit.buffer( 'flecks', TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.trails = kit.buffer( 'the ways of flecks', BENDS * 16, BUFFER.STORAGE );
 		this.smokes = kit.uniform( 'which tongues are smoke', new Float32Array( 4 ) );
-		this.airs = new Specks( kit, SMOKES );
+		this.airs = new Specks( kit );
 		this.around = kit.buffer( 'how bright it is about a blaze', 4, BUFFER.STORAGE );
 		this.burnings = kit.buffer( 'what a blaze is like', ENERGIES * BURNING * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 
@@ -176,35 +179,31 @@ export class Blaze implements Drawer {
 	find( { time, drift, light }: Moment ): void {
 
 		this.silk.find( time, drift );
-		const { lent: { kit, told }, now, tongues } = this, { queue } = kit.device, flames = tonguesAt( this.all, time, MOST - SMOKES, this.lent.ground, ( { skeins = 200 } ) => skeins ), flecks = tonguesAt( this.all, time, FLECKS, this.lent.ground, ( { flecks } ) => flecks ), smoke = tonguesAt( this.all, time, SMOKES, this.lent.ground, ( { smokes } ) => smokes, true );
+		const { lent: { kit, told }, now } = this, { queue } = kit.device, flames = tonguesAt( this.all, time, MOST - SMOKES, this.lent.ground, ( { skeins = 200 } ) => skeins ), flecks = tonguesAt( this.all, time, FLECKS, this.lent.ground, ( { flecks } ) => flecks ), smoke = tonguesAt( this.all, time, SMOKES, this.lent.ground, ( { smokes } ) => smokes, true );
 		this.smoking = smoke.length / TONGUE;
 		this.count = flames.length / TONGUE + this.smoking;
 		this.flying = flecks.length / TONGUE;
 		if ( this.count === 0 ) return;
 		const each = this.count * LONG * ROUND;
-		if ( ! this.places || this.places.size < each * PLACE ) {
-
-			const room = Math.min( Math.ceil( this.count * 1.25 / 64 ) * 64, MOST ) * LONG * ROUND;
-			this.places?.destroy();
-			this.skins?.destroy();
-			this.strands?.destroy();
-			this.places = kit.buffer( 'places on tongues', room * PLACE, BUFFER.STORAGE );
-			this.skins = kit.buffer( 'skins of tongues', room * SKIN, BUFFER.STORAGE );
-			this.strands = kit.buffer( 'threads of tongues', room / LONG / ROUND * STRANDS * DRAWN * 16, BUFFER.STORAGE );
-
-		}
-		queue.writeBuffer( tongues, 0, flames );
-		queue.writeBuffer( tongues, flames.byteLength, smoke );
+		this.tongues = kit.roomy( this.tongues, this.count * TONGUE * 4 );
+		this.places = kit.roomy( this.places, each * PLACE );
+		this.skins = kit.roomy( this.skins, each * SKIN );
+		this.strands = kit.roomy( this.strands, this.count * STRANDS * DRAWN * 16 );
+		this.flecks = kit.roomy( this.flecks, flecks.byteLength );
+		this.trails = kit.roomy( this.trails, this.flying * BENDS * 16 );
+		this.airs.hold( this.smoking );
+		queue.writeBuffer( this.tongues, 0, flames );
+		queue.writeBuffer( this.tongues, flames.byteLength, smoke );
 		queue.writeBuffer( this.smokes, 0, Float32Array.of( this.count - this.smoking, this.smoking, 0, 0 ) );
 		queue.writeBuffer( this.flecks, 0, flecks );
 		queue.writeBuffer( now, 0, Float32Array.of( time, ...drift ) );
-		const bindings = { ...told(), ...light.ground, now, tongues, places: this.places, skins: this.skins!, smokes: this.smokes, airs: this.airs.all, burnings: this.burnings, drawnOut: this.strands! };
+		const bindings = { ...told(), ...light.ground, now, tongues: this.tongues, places: this.places, skins: this.skins, smokes: this.smokes, airs: this.airs.all, burnings: this.burnings, drawnOut: this.strands };
 		kit.computing( 'tongues', ( pass ) => {
 
 			kit.compute( 'tongues', FINDS ).run( pass, bindings, Math.ceil( each / 64 ) );
 			kit.compute( 'skins', FINDS, 'faced' ).run( pass, bindings, Math.ceil( each / 64 ) );
 			kit.compute( 'threads of tongues', FINDS, 'strands' ).run( pass, bindings, Math.ceil( ( this.count - this.smoking ) * STRANDS * DRAWN / 64 ) );
-			if ( this.smoking > 0 ) kit.compute( 'the light on smoke', FINDS, 'asks' ).run( pass, bindings, SMOKES / 64 );
+			if ( this.smoking > 0 ) kit.compute( 'the light on smoke', FINDS, 'asks' ).run( pass, bindings, Math.ceil( this.smoking / 64 ) );
 			if ( this.flying > 0 ) kit.compute( 'flecks', FLIES ).run( pass, { ...bindings, flecks: this.flecks, trails: this.trails }, Math.ceil( this.flying * BENDS / 64 ) );
 
 		} );

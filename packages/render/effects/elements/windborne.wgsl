@@ -88,9 +88,10 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		let many = u32( blowings[ i ].leaves );
 		if ( k >= many ) { k -= many; continue; }
 		let one = borne( k, many, 91, i, 0.5, 0 );
+		let seed = powers[ blowings[ i ].form ].seed;
 		if ( one.there <= 0 ) { return; }
-		let lot = chances( vec3u( k, 92, i ), 0 );
-		let more = chances( vec3u( k, 92, i ), 1 );
+		let lot = chances( vec3u( k, 92, seed ), 0 );
+		let more = chances( vec3u( k, 92, seed ), 1 );
 		// it turns over about its long axis, and slowly about another one
 		let fast = 9 * mix( 0.5, 1.6, lot.x );
 		let a = 2 * PI * lot.y + fast * one.age;
@@ -118,7 +119,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		let many = u32( blowings[ i ].dust );
 		if ( k >= many ) { k -= many; continue; }
 		let one = borne( k, many, 95, i, 0.1, now.z );
-		let lot = chances( vec3u( k, 96, i ), 0 );
+		let lot = chances( vec3u( k, 96, powers[ blowings[ i ].form ].seed ), 0 );
 		let large = lot.x * lot.x * lot.x;
 		if ( one.there > 0 ) { out = Speck( one.was, mix( 2.5e-4, blowings[ i ].grit, large ), one.at, one.there, vec3f( 0 ), 0.5, 0.6, 0.9, id.x, pack4x8unorm( vec4f( mix( mix( vec3f( 0.95, 0.9, 0.8 ), vec3f( 0.7, 0.6, 0.45 ), lot.y ), vec3f( 0.3, 0.23, 0.14 ), smoothstep( 1e-3, 4e-3, blowings[ i ].grit * large ) ), 1 ) ) ); }
 		break;

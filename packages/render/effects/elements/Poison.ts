@@ -115,7 +115,7 @@ export const poisonOn: Fits<typeof poison> = {
 };
 
 /** The most sheets and energies at a time; corners to a sheet, places on it at which light is asked for, numbers of an energy, and cells each way in which it shades itself (poison.wgsl). */
-const SHEETS = 1024, ENERGIES = 32, ROUND = 32, ALONG = 48, ASKS = 4, NUMBERS = 36, CELLS = 48;
+const SHEETS = 3072, ENERGIES = 128, ROUND = 32, ALONG = 48, ASKS = 4, NUMBERS = 36, CELLS = 48;
 const CORNERS = ROUND * ALONG;
 /** The corners of every square of a sheet, two triangles each; as it is drawn a sheet has one corner more round it (poison.wgsl `cornerOf`). */
 const SQUARES = Uint16Array.from( Array.from( { length: ( ALONG - 1 ) * ROUND }, ( _, n ) => { const a = Math.floor( n / ROUND ) * ( ROUND + 1 ) + n % ROUND, b = a + ROUND + 1; return [ a, a + 1, b + 1, a, b + 1, b ]; } ).flat() );
@@ -135,12 +135,12 @@ export class Poison implements Drawer {
 	private readonly takes: GpuBuffer;
 	private readonly airy: GpuBuffer;
 	private readonly brews: GpuBuffer;
-	private readonly sheets: GpuBuffer;
-	private readonly laid: GpuBuffer;
-	private readonly corners: GpuBuffer;
-	private readonly skins: GpuBuffer;
+	private sheets: GpuBuffer;
+	private laid: GpuBuffer;
+	private corners: GpuBuffer;
+	private skins: GpuBuffer;
 	private readonly summed: GpuBuffer;
-	private readonly lights: GpuBuffer;
+	private lights: GpuBuffer;
 	private readonly shade: GpuTexture;
 	private readonly squares: GpuBuffer;
 	private readonly asked: Specks;
@@ -155,22 +155,22 @@ export class Poison implements Drawer {
 		this.takes = kit.uniform( 'what ink takes', new Float32Array( 4 ) );
 		this.airy = kit.uniform( 'which frame, for ink', new Uint32Array( 4 ) );
 		this.brews = kit.buffer( 'brews', ENERGIES * NUMBERS * 4, STORAGE | COPY_DST );
-		this.sheets = kit.buffer( 'sheets of ink', SHEETS * 16, STORAGE | COPY_DST );
-		this.laid = kit.buffer( 'corners of ink as they flow', SHEETS * CORNERS * 16, STORAGE );
-		this.corners = kit.buffer( 'corners of ink', SHEETS * CORNERS * 16, STORAGE );
-		this.skins = kit.buffer( 'skins of ink', SHEETS * CORNERS * 8, STORAGE );
+		this.sheets = kit.buffer( 'sheets of ink', 16, STORAGE | COPY_DST );
+		this.laid = kit.buffer( 'corners of ink as they flow', 16, STORAGE );
+		this.corners = kit.buffer( 'corners of ink', 16, STORAGE );
+		this.skins = kit.buffer( 'skins of ink', 8, STORAGE );
 		this.summed = kit.buffer( 'cells of ink', CELLS ** 3 * 4, STORAGE | COPY_DST );
-		this.lights = kit.buffer( 'light on ink', SHEETS * ASKS * 32, STORAGE );
+		this.lights = kit.buffer( 'light on ink', 32, STORAGE );
 		this.shade = kit.texture( 'ink in its own shade', 'rgba16float', [ CELLS, CELLS, CELLS ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
 		this.squares = kit.buffer( 'squares of ink', SQUARES.byteLength, INDEX | COPY_DST );
 		kit.device.queue.writeBuffer( this.squares, 0, SQUARES );
-		this.asked = new Specks( kit, SHEETS * ASKS );
+		this.asked = new Specks( kit );
 
 	}
 
 	hold( all: readonly Own[] ): void {
 
-		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer ), sheets: number[] = [], { queue } = this.lent.kit.device;
+		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer ), sheets: number[] = [], { kit, kit: { device: { queue } } } = this.lent;
 		this.all = all.slice( 0, ENERGIES );
 		const wanted = this.all.map( ( { one } ) => Math.round( ( one.held.what as typeof poison ).many * Math.min( Math.sqrt( one.much ), 2 ) ) ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops, wells, strokes } = one.held.what as typeof poison; return n + bubbles + drops + wells + strokes; }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
 		this.all.forEach( ( { form, one }, i ) => {
@@ -184,6 +184,12 @@ export class Poison implements Drawer {
 		this.count = sheets.length / 4;
 		queue.writeBuffer( this.brews, 0, numbers );
 		if ( this.count === 0 ) return;
+		this.sheets = kit.roomy( this.sheets, this.count * 16 );
+		this.laid = kit.roomy( this.laid, this.count * CORNERS * 16 );
+		this.corners = kit.roomy( this.corners, this.count * CORNERS * 16 );
+		this.skins = kit.roomy( this.skins, this.count * CORNERS * 8 );
+		this.lights = kit.roomy( this.lights, this.count * ASKS * 32 );
+		this.asked.hold( this.count * ASKS );
 		queue.writeBuffer( this.sheets, 0, Uint32Array.from( sheets ) );
 		queue.writeBuffer( this.takes, 0, Float32Array.of( ...( this.all[ 0 ].one.held.what as typeof poison ).takes, 0 ) );
 
@@ -227,7 +233,7 @@ export class Poison implements Drawer {
 		kit.computing( 'skin of ink', ( pass ) => {
 
 			kit.compute( 'skin of ink', SKINS ).run( pass, bindings, groups );
-			kit.compute( 'where ink asks', SKINS, 'asks' ).run( pass, bindings, SHEETS * ASKS / 64 );
+			kit.compute( 'where ink asks', SKINS, 'asks' ).run( pass, bindings, Math.ceil( this.asked.count / 64 ) );
 
 		} );
 		kit.computing( 'ink in its own shade', ( pass ) => kit.compute( 'ink in its own shade', SKINS, 'shades' ).run( pass, bindings, CELLS / 4, CELLS / 4, CELLS / 4 ) );
@@ -292,7 +298,7 @@ export class Poison implements Drawer {
 		if ( this.there.length === 0 || this.count === 0 ) return;
 		light.air( asked, seen, turn );
 		kit.device.queue.writeBuffer( airy, 0, Uint32Array.of( turn, 0, 0, 0 ) );
-		light.looking( 'light on ink', OVER, 'parted', seen, { eye, asked: asked.all, lights, airy }, SHEETS * ASKS / 64, 1 );
+		light.looking( 'light on ink', OVER, 'parted', seen, { eye, asked: asked.all, lights, airy }, Math.ceil( asked.count / 64 ), 1 );
 		const [ ranges, nearer, farther, sent ] = this.sized( seen ), softly = kit.sampler( 'softly', true ), bindings = { ...uneven, eye, brews, sheets, corners, skins, lights, box, shade, softly, ranges, nearer, farther, toward };
 		const draws = ( label: string, fragment: string, into: readonly GpuTexture[], blend: object, clear: number ) => kit.submit( label, ( encoder ) => {
 

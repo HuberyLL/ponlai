@@ -6,10 +6,10 @@ import type { Vec } from '../../light/Directions.ts';
 import type { Lamp } from '../../light/Lamps.ts';
 import type { Light } from '../../light/Light.ts';
 import { Specks } from '../../light/Specks.ts';
-import { GREATER, SUNWARD, BEHIND_THINGS, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
+import { GREATER, SUNWARD, BEHIND_THINGS, shareOf, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
 import { nightly } from '../energies.ts';
-import { placesOn } from '../Held.ts';
+import { placesOn, type Holding } from '../Held.ts';
 import type { Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { sparks } from '../stuffs.ts';
@@ -97,8 +97,8 @@ export const metalOn: Fits<typeof metal> = {
 	],
 };
 
-/** The most pieces and metals at a time; how many numbers one is told in, and a piece that is found; and the corners of a piece (metaldrawn.wgsl). */
-const MOST = 20480, METALS = 32, NUMBERS = 36, FOUND = 24, CORNERS = 2 * 2 * 5 * 6, FILINGS = 49152, TRAIL = 6;
+/** The most pieces over one shape; and the most of all, metals and filings at a time; how many numbers a metal is told in, a piece, and one that is found; the corners of a piece (metaldrawn.wgsl); and what the light behind a blade is made of. */
+const LAID = 20480, MOST = 81920, METALS = 128, FILINGS = 196608, NUMBERS = 36, TOLD = 8, FOUND = 24, CORNERS = 2 * 2 * 5 * 6, TRAIL = 6;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 24;
 const FINDS = [ common, shape, power ];
@@ -109,9 +109,22 @@ const drawnWith = ( writes: Writes ) => [ common, volume, mist, writes.code, cas
 const kept = new WeakMap<Float32Array, Map<string, Laid>>();
 function laidOn( where: Shape, wide: number, long: number, varied = 0, upTo = 1 ): Laid {
 
-	const own = kept.get( where.at ) ?? new Map<string, Laid>(), key = `${ wide } ${ long } ${ varied } ${ upTo }`, there = own.get( key ) ?? laid( where, { wide, long, most: MOST, varied, upTo } );
+	const own = kept.get( where.at ) ?? new Map<string, Laid>(), key = `${ wide } ${ long } ${ varied } ${ upTo }`, there = own.get( key ) ?? laid( where, { wide, long, most: LAID, varied, upTo } );
 	kept.set( where.at, own.set( key, there ) );
 	return there;
+
+}
+
+/** What an energy wears, as the shader has it (metal.wgsl `Piece`) but for which of all metals it is; how far on the last of its scales is on the way that all go, where they lock; and how long that way is. */
+interface Worn { scales: Float32Array<ArrayBuffer>; blades: Float32Array<ArrayBuffer>; last: number; way: number }
+
+/** As many of some pieces as there is room for: where that is not all, some are left out here and there. */
+function some( pieces: Float32Array<ArrayBuffer>, room: number ): Float32Array<ArrayBuffer> {
+
+	if ( room === 1 ) return pieces;
+	const out = new Float32Array( Math.floor( pieces.length / TOLD * room ) * TOLD );
+	for ( let n = 0; n < out.length; n += TOLD ) { const from = Math.floor( n / TOLD / room ) * TOLD; out.set( pieces.subarray( from, from + TOLD ), n ); }
+	return out;
 
 }
 
@@ -130,15 +143,15 @@ const packed = ( a: number, b: number ): number => ( ( Math.round( a * 32767 ) &
 export class Metal implements Drawer {
 
 	private all: readonly Own[] = [];
+	private readonly wears = new WeakMap<Holding, Worn>();
 	private count = 0;
-	private fine = 0;
 	private time = 0;
 	private light: Light | null = null;
 	private readonly now: GpuBuffer;
 	private readonly edges: GpuBuffer;
 	private readonly keen: GpuBuffer;
-	private readonly pieces: GpuBuffer;
-	private readonly found: GpuBuffer;
+	private pieces: GpuBuffer;
+	private found: GpuBuffer;
 	private readonly filings: Specks;
 	private picture: GpuTexture | null = null;
 
@@ -148,55 +161,77 @@ export class Metal implements Drawer {
 		this.now = kit.uniform( 'now, for metal', new Float32Array( 12 ) );
 		this.edges = kit.uniform( 'the light on an edge', Float32Array.from( [ ...WHITE, 0, ...GOLD, 0 ] ) );
 		this.keen = kit.buffer( 'metals', METALS * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.pieces = kit.buffer( 'pieces of metal', MOST * 32, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.found = kit.buffer( 'pieces of metal, found', MOST * FOUND * 4, BUFFER.STORAGE );
-		this.filings = new Specks( kit, FILINGS );
+		this.pieces = kit.buffer( 'pieces of metal', TOLD * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.found = kit.buffer( 'pieces of metal, found', FOUND * 4, BUFFER.STORAGE );
+		this.filings = new Specks( kit );
+
+	}
+
+	/** What an energy wears never changes: it is worked out once. */
+	private worn( one: Holding ): Worn {
+
+		const there = this.wears.get( one );
+		if ( there ) return there;
+		const { held: { what }, shape: where, size, much } = one, w = what as typeof metal, copies = where.ways?.length ?? 1, scales = laidOn( where, w.scale, w.row, w.varied, w.upTo ), blades = w.blades > 0 ? laidOn( where, 0.22 * w.blade, 0.55 * w.blade, 0, w.upTo ) : null;
+		// (what locks has a last piece, and that ends in a point)
+		const last = w.locks ? scales.pieces.reduce( ( most, v, k ) => k % PIECE === 7 ? Math.max( most, v ) : most, 0 ) : 1;
+		let lot = 0;
+		const put = ( { pieces: own, count }: Laid, many: number, together: number, blade = 0 ): Float32Array<ArrayBuffer> => {
+
+			// (of more than are asked for some are taken here and there, always the same ones; `together`: how much rather those that lie near one another)
+			const picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0, 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
+			const pieces = new Float32Array( copies * picked.length * TOLD ), bits = new Uint32Array( pieces.buffer );
+			for ( let copy = 0, o = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
+
+				const [ line, along, x, y, z, turn, large, on, fits ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
+				bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, ( copy << 8 | Math.round( 255 * ( w.locks ? own[ PIECE - 1 ] : fits ) ) << 24 ) >>> 0, ( lot | blade << 31 ) >>> 0 ], o );
+				pieces[ o + 1 ] = along;
+				pieces.set( [ large, on / last ], o + 4 );
+				o += TOLD;
+				lot ++;
+
+			}
+			return pieces;
+
+		};
+		const worn = { scales: put( scales, scales.count * Math.min( much * w.fills, 1 ), w.fills < 1 ? 1.5 : 0 ), blades: blades ? put( blades, Math.min( w.blades * much, blades.count ), 0.45, 1 ) : new Float32Array(), last, way: last * lengthOf( where ) * size };
+		this.wears.set( one, worn );
+		return worn;
 
 	}
 
 	hold( all: readonly Own[] ): void {
 
-		const { device: { queue } } = this.lent.kit, numbers = new Float32Array( METALS * NUMBERS ), whole = new Uint32Array( numbers.buffer ), pieces = new Float32Array( MOST * 8 ), bits = new Uint32Array( pieces.buffer );
+		const { kit } = this.lent, numbers = new Float32Array( METALS * NUMBERS ), whole = new Uint32Array( numbers.buffer );
 		this.all = all.slice( 0, METALS );
-		this.count = 0;
+		const each = this.all.map( ( { one } ) => this.worn( one ) ), grains = this.all.map( ( { one: { held: { what }, much } } ) => Math.round( ( what as typeof metal ).filings * much ) );
+		const room = shareOf( each.map( ( { scales, blades } ) => ( scales.length + blades.length ) / TOLD ), MOST ), finer = shareOf( grains, FILINGS );
+		const worn = each.map( ( { scales, blades } ) => ( { scales: some( scales, room ), blades: some( blades, room ) } ) ), pieces = new Float32Array( worn.reduce( ( sum, { scales, blades } ) => sum + scales.length + blades.length, 0 ) ), bits = new Uint32Array( pieces.buffer );
 		let filings = 0;
-		this.all.forEach( ( { form, one: { held: { what }, shape: where, size, much } }, i ) => {
+		this.count = 0;
+		this.all.forEach( ( { form, one: { held: { what }, shape: where, size } }, i ) => {
 
-			const w = what as typeof metal, root = Math.sqrt( size ), copies = where.ways?.length ?? 1, first = this.count, scales = laidOn( where, w.scale, w.row, w.varied, w.upTo ), blades = w.blades > 0 ? laidOn( where, 0.22 * w.blade, 0.55 * w.blade, 0, w.upTo ) : null;
-			// (what locks has a last piece, and that ends in a point)
-			const last = w.locks ? scales.pieces.reduce( ( most, v, k ) => k % PIECE === 7 ? Math.max( most, v ) : most, 0 ) : 1;
-			const put = ( { pieces: own, count }: Laid, many: number, together = 0 ): number => {
-
-				// (of more than are asked for some are taken here and there, always the same ones; `together`: how much rather those that lie near one another)
-				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 + together * patches( own[ n * PIECE + 7 ], own[ n * PIECE ] / 64, 0, 0.23 ) } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
-				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
-
-					if ( this.count >= MOST ) return this.count - begins;
-					const o = this.count * 8, [ line, along, x, y, z, turn, large, on, fits ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
-					bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, ( i | copy << 8 | Math.round( 255 * ( w.locks ? own[ PIECE - 1 ] : fits ) ) << 24 ) >>> 0, this.count - first ], o );
-					pieces[ o + 1 ] = along;
-					pieces.set( [ large, on / last ], o + 4 );
-					this.count ++;
-
-				}
-				return this.count - begins;
-
-			};
-			const laidScales = put( scales, scales.count * Math.min( much * w.fills, 1 ), w.fills < 1 ? 1.5 : 0 ), laidBlades = blades ? put( blades, Math.min( w.blades * much, blades.count ), 0.45 ) : 0, fine = Math.min( Math.round( w.filings * much ), FILINGS - filings );
-			whole.set( [ form, first, laidScales, laidBlades ], i * NUMBERS );
+			const w = what as typeof metal, root = Math.sqrt( size ), { scales, blades } = worn[ i ], first = this.count, fine = Math.floor( grains[ i ] * finer );
+			pieces.set( scales, first * TOLD );
+			pieces.set( blades, first * TOLD + scales.length );
+			this.count += ( scales.length + blades.length ) / TOLD;
+			for ( let n = first; n < this.count; n ++ ) bits[ n * TOLD + 6 ] |= i;
+			whole.set( [ form, first, scales.length / TOLD, blades.length / TOLD ], i * NUMBERS );
 			numbers.set( [
 				w.heads, w.scale * size, w.row * size, w.blade * size, w.away * size, w.opens, w.swells, w.waves, w.pace / root, w.turns / root, w.runs * root,
 				( w.reach ?? 1 ) * size, ( w.arrives ?? 0.5 ) * root, ( w.throws ?? 3 ) * root, w.lives * root, w.edge,
 			], i * NUMBERS + 4 );
 			whole.set( [ filings, fine ], i * NUMBERS + 20 );
-			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts, w.locks, w.frays, last * lengthOf( where ) * size, w.dark, w.sweeps * root, w.upTo ], i * NUMBERS + 22 );
+			numbers.set( [ w.spreads * size, where.size * size, w.trail, w.sharp, w.darts, w.locks, w.frays, each[ i ].way, w.dark, w.sweeps * root, w.upTo ], i * NUMBERS + 22 );
 			// (behind them the light that its blades draw)
-			filings = Math.min( filings + fine + laidBlades * TRAIL, FILINGS );
+			filings += fine + blades.length / TOLD * TRAIL;
 
 		} );
-		this.fine = filings;
-		queue.writeBuffer( this.keen, 0, numbers );
-		queue.writeBuffer( this.pieces, 0, pieces, 0, this.count * 8 );
+		this.pieces = kit.roomy( this.pieces, pieces.byteLength );
+		this.found = kit.roomy( this.found, this.count * FOUND * 4 );
+		this.filings.hold( filings );
+		kit.device.queue.writeBuffer( this.keen, 0, numbers );
+		kit.device.queue.writeBuffer( this.pieces, 0, pieces );
 
 	}
 
@@ -205,7 +240,7 @@ export class Metal implements Drawer {
 
 	find( { time, light, eye }: Moment ): void {
 
-		const { lent: { kit, told, uneven }, now, keen, pieces, found, filings, edges } = this, bindings = { ...told(), now, keen, pieces };
+		const { lent: { kit, told, uneven }, now, keen, pieces, found, filings, edges } = this, fine = Math.ceil( filings.count / 64 ), bindings = { ...told(), now, keen, pieces };
 		this.time = time;
 		this.light = light;
 		if ( ! this.there ) return;
@@ -214,8 +249,8 @@ export class Metal implements Drawer {
 
 			const finds = [ ...FINDS, lumps, speck, metalCode, foundCode ];
 			kit.compute( 'metal', finds ).run( pass, { ...bindings, ...uneven, found }, Math.ceil( this.count / 64 ) );
-			kit.compute( 'filings', [ ...FINDS, curled, speck, metalCode, filingsCode ] ).run( pass, { ...bindings, filings: filings.all }, Math.ceil( this.fine / 64 ) );
-			kit.compute( 'light behind blades', finds, 'trails' ).run( pass, { ...bindings, ...uneven, filings: filings.all, edges }, Math.ceil( this.fine / 64 ) );
+			kit.compute( 'filings', [ ...FINDS, curled, speck, metalCode, filingsCode ] ).run( pass, { ...bindings, filings: filings.all }, fine );
+			kit.compute( 'light behind blades', finds, 'trails' ).run( pass, { ...bindings, ...uneven, filings: filings.all, edges }, fine );
 
 		} );
 
@@ -257,13 +292,13 @@ export class Metal implements Drawer {
 
 		}
 		const picture = this.picture, over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-		light.air( { all: filings.all, count: this.fine }, seen, turn );
+		light.air( filings, seen, turn );
 		const step = kit.render( 'filings', [ common, volume, levels, mist, speck, needles ], { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: over, alpha: over } } ], depth: BEHIND_THINGS } );
 		kit.submit( 'filings', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'filings', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
 			step.set( pass, { eye: seen.eye, filings: filings.all, ...light.mist } );
-			pass.draw( 4, this.fine );
+			pass.draw( 4, filings.count );
 			pass.end();
 
 		} );

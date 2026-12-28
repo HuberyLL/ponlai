@@ -2,7 +2,7 @@
 // Where every scale and every blade is at a second. Those that lie on the shape open and shut as a wave goes by, one after
 // the other; blades fly beside it, and roll as a shoal does when it turns. A piece comes in on an arc, faster and faster, and stops dead;
 // one that is let go flies on with what speed the shape had, and falls. Behind each blade hangs what light it has just drawn.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, swept: f32, more_: vec2f }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, swept: f32, own: u32, more_: f32 }
 
 @group( 0 ) @binding( 0 ) var<uniform> now: Now;
 @group( 0 ) @binding( 1 ) var<storage, read> keen: array<Keen>;
@@ -53,7 +53,7 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 	// (all that lie side by side turn by the same wave, each a few degrees after the one before it and hardly any on its own: so what light they turn back is one band that goes over them)
 	let rolls = sin( 2 * PI * 0.7 * phase );
 	// (where a crest goes by a few scrape on one another, each time others: their edges are hot, and soon cold again)
-	let scrapes = chances( vec3u( p.lot, 83, u32( floor( phase ) + 64 ) ), 0 ).x;
+	let scrapes = chances( vec3u( ownOf( p ), 83, u32( floor( phase ) + 64 ) ), 0 ).x;
 	let heat = select( 0.0, exp( - 9 * fract( phase ) / max( k.pace, 0.05 ) ), scrapes < mix( 0.08, 0.03, k.darts ) );
 	var ahead = l.y * k.heads;
 	var side = l.x * k.heads;
@@ -105,8 +105,8 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 	var none: Found;
 	let f = formOf( k.form );
 	let e = powers[ k.form ];
-	let blade = p.lot >= k.scales;
-	let who = vec3u( p.lot, 81, e.seed );
+	let blade = isBlade( p );
+	let who = vec3u( ownOf( p ), 81, e.seed );
 	let a = chances( who, 0 );
 	let b = chances( who, 1 );
 	let c = chances( who, 2 );
@@ -184,7 +184,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 	var bend = select( 0.3 * ( b.z - 0.5 ), ( p.on * k.way - 0.5 * long ) / BAND - since * k.pace, k.locks > 0 );
 	let swept = k.sweeps > 0 && ! blade && k.locks == 0;
 	if ( swept ) { bend = p.on / k.upTo + 0.05 * ( b.z - 0.5 ) - since / k.sweeps; }
-	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, bend, k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ), smoothstep( 0.0, 0.2, k.dark - fract( a.z * 13.7 ) ), select( 0.0, 1.0, swept ), vec2f( 0 ) );
+	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, bend, k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.99 ), smoothstep( 0.0, 0.2, k.dark - fract( a.z * 13.7 ) ), select( 0.0, 1.0, swept ), ownOf( p ), 0 );
 
 }
 

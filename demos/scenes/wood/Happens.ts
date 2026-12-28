@@ -78,11 +78,11 @@ export class Happens {
 
 	}
 
-	/** What shines by a second: what does in the wood itself, and what happens there. */
+	/** What shines by a second, for as long as a game's frame is open: what does in the wood itself, and what happens there. */
 	lit( shining: Shining, time: number ): Shining {
 
 		this.tell();
-		const lamps = this.effects.lamps( time );
+		const lamps = this.effects.lamps( { from: time - 1 / 120, long: 1 / 60 } );
 		return lamps.length > 0 ? { ...shining, lamps: [ ...( shining.lamps ?? [] ), ...lamps ] } : shining;
 
 	}

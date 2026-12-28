@@ -2,7 +2,7 @@
 // Scales and blades: thin steel, folded hard along a ridge down the middle of each side and ground to an edge all round. The
 // outline goes straight from corner to corner, so each side is a few planes with a sharp fold between them: that one of
 // two planes side by side is bright and the other dark is what makes it steel, and not the bend of anything.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, swept: f32, more_: vec2f }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32, dark: f32, swept: f32, own: u32, more_: f32 }
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> found: array<Found>;
 @group( 0 ) @binding( 2 ) var<uniform> edges: array<vec4f, 2>;     // the light on an edge: cold, and where it has just been scraped
@@ -135,7 +135,7 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let fine = select( 4e-4, 7e-4, blade || locks );
 	let shown = 1 - smoothstep( 0.25, 1.0, pixel / fine );
 	let coarse = 1 - smoothstep( 0.25, 1.0, pixel / ( 4 * fine ) );
-	let own = i.which.x * 7 + 3;
+	let own = p.own * 7 + 3;
 	let marks = grain( across / fine, own ) * shown + 1.2 * grain( across / ( 4 * fine ) + 0.6 * grain( v * p.long / 0.05, own + 4 ), own + 1 ) * coarse;
 	let cuts = grain( ( v * p.long + 0.4 * abs( across ) ) / fine, own + 2 ) * ground_;
 	// (what is locked is held in a hand, that is never still: it turns a little, and its light runs from end to end)

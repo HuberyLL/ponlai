@@ -3,7 +3,7 @@
 // rain sinks off them. The white ones are things of the scene; through the clear ones one sees what is behind, on the way
 // that light takes inside them (iceinner.wgsl).
 import { BUFFER, type Bindings, type GpuBuffer, type RenderPass } from '../../detail/Gpu.ts';
-import { GREATER, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
+import { GREATER, SUNWARD, shareOf, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { Specks } from '../../light/Specks.ts';
 import { element } from '../Energy.ts';
 import type { Release } from '../Happening.ts';
@@ -122,7 +122,7 @@ export const iceOn: Fits<typeof ice> = {
 };
 
 /** The most crystals and energies at a time; the numbers of a crystal and of an energy; the corners of one (ice.wgsl); and the same of ferns (icefern.wgsl). */
-const MOST = 12288, ENERGIES = 16, CRYSTAL = 128, NUMBERS = 72, CORNERS = 54, FERNS = 6144, FERN = 16, FROND = 144, MOTES = 2048;
+const MOST = 49152, ENERGIES = 128, CRYSTAL = 128, NUMBERS = 72, CORNERS = 54, FERNS = 24576, FERN = 16, FROND = 144, MOTES = 8192;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 12;
 const GROWS = [ common, floor, shape, power, lumps, speck, crystal, fern, placed, grown, frosts ], OVER = [ faces, shown, behind, seenpast, lumps, crystal, inner, overCode ];
@@ -138,8 +138,8 @@ export class Ice implements Drawer {
 	private readonly now: GpuBuffer;
 	private readonly asked: GpuBuffer;
 	private readonly rimed: GpuBuffer;
-	private readonly ice: GpuBuffer;
-	private readonly ferns: GpuBuffer;
+	private ice: GpuBuffer;
+	private ferns: GpuBuffer;
 	private readonly motes: Specks;
 	private readonly layer: Layer;
 
@@ -149,9 +149,9 @@ export class Ice implements Drawer {
 		this.now = kit.uniform( 'now, for ice', new Float32Array( 4 ) );
 		this.asked = kit.uniform( 'which frame, for ice', new Uint32Array( 4 ) );
 		this.rimed = kit.buffer( 'what is iced over', ENERGIES * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.ice = kit.buffer( 'ice', MOST * CRYSTAL * 4, BUFFER.STORAGE );
-		this.ferns = kit.buffer( 'frost', FERNS * FERN * 4, BUFFER.STORAGE );
-		this.motes = new Specks( kit, MOTES );
+		this.ice = kit.buffer( 'ice', CRYSTAL * 4, BUFFER.STORAGE );
+		this.ferns = kit.buffer( 'frost', FERN * 4, BUFFER.STORAGE );
+		this.motes = new Specks( kit );
 		this.layer = new Layer( kit, 'clear ice' );
 
 	}
@@ -160,9 +160,7 @@ export class Ice implements Drawer {
 
 		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer );
 		this.all = all.slice( 0, ENERGIES );
-		// (where there is no room for so many, every shape has fewer)
-		const wanted = this.all.reduce( ( n, { one: { held: { what }, much } } ) => { const { spires, druse, crust } = what as typeof ice; return n + ( spires + druse + crust ) * much; }, 0 ), fits = Math.min( MOST / Math.max( wanted, 1 ), 1 );
-		const frosted = this.all.reduce( ( n, { one: { held: { what }, much } } ) => n + ( what as typeof ice ).frost * much, 0 ), room = Math.min( FERNS / Math.max( frosted, 1 ), 1 );
+		const fits = shareOf( this.all.map( ( { one: { held: { what }, much } } ) => { const { spires, druse, crust } = what as typeof ice; return ( spires + druse + crust ) * much; } ), MOST ), room = shareOf( this.all.map( ( { one: { held: { what }, much } } ) => ( what as typeof ice ).frost * much ), FERNS );
 		let grains = 0;
 		this.count = this.fronds = 0;
 		this.all.forEach( ( { form, one: { held: { what }, size, much } }, i ) => {
@@ -181,7 +179,11 @@ export class Ice implements Drawer {
 			this.count += many.reduce( ( a, b ) => a + b, 0 );
 
 		} );
-		this.lent.kit.device.queue.writeBuffer( this.rimed, 0, numbers );
+		const { kit } = this.lent;
+		this.ice = kit.roomy( this.ice, this.count * CRYSTAL * 4 );
+		this.ferns = kit.roomy( this.ferns, this.fronds * FERN * 4 );
+		this.motes.hold( grains );
+		kit.device.queue.writeBuffer( this.rimed, 0, numbers );
 
 	}
 
@@ -197,9 +199,9 @@ export class Ice implements Drawer {
 		const all = { ...told(), ...uneven, ...light.ground, now, rimed, ice: this.ice, ferns: this.ferns, motes: this.motes.all };
 		kit.computing( 'ice grows', ( pass ) => {
 
-			kit.compute( 'ice grows', GROWS ).run( pass, all, MOST / 64 );
-			kit.compute( 'frost creeps', GROWS, 'frosted' ).run( pass, all, FERNS / 64 );
-			kit.compute( 'dust of ice', GROWS, 'dusty' ).run( pass, all, MOTES / 64 );
+			kit.compute( 'ice grows', GROWS ).run( pass, all, Math.ceil( this.count / 64 ) );
+			kit.compute( 'frost creeps', GROWS, 'frosted' ).run( pass, all, Math.ceil( this.fronds / 64 ) );
+			kit.compute( 'dust of ice', GROWS, 'dusty' ).run( pass, all, Math.ceil( this.motes.count / 64 ) );
 
 		} );
 

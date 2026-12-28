@@ -38,8 +38,10 @@ struct Keen {
 	spare: f32,
 	more: vec2f,
 }
-/** Where a piece belongs: a line and how far along that, how it is turned there, how large it is over the others of its kind, how far on it is on the way that all go; `of`: which metal it is, from the ninth bit on which copy of the shape, and in the last eight how much narrower it is than its length says. */
+/** Where a piece belongs: a line and how far along that, how it is turned there, how large it is over the others of its kind, how far on it is on the way that all go; `of`: which metal it is, from the ninth bit on which copy of the shape, and in the last eight how much narrower it is than its length says; `lot`: which of its metal's own it is, and in the last bit whether that is a blade. */
 struct Piece { line_: u32, along: f32, turn: vec2u, size: f32, on: f32, of_: u32, lot: u32 }
+fn ownOf( p: Piece ) -> u32 { return p.lot & 0x7fffffff; }
+fn isBlade( p: Piece ) -> bool { return p.lot >> 31 == 1; }
 
 /** Now: the second, how many metals there are; the way toward the sun or the moon, and the eye. */
 struct Now { time: f32, metals: f32, spare: vec2f, toward: vec4f, eye: vec4f }

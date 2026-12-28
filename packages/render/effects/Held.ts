@@ -3,11 +3,11 @@
 import { cross, unit, type Vec } from '../light/Directions.ts';
 import type { Lamp } from '../light/Lamps.ts';
 import { PARTS, followed, overBy, shinesAt, type Followed } from './Course.ts';
-import type { Happening, Held } from './Happening.ts';
+import { overAt, type Happening, type Held } from './Happening.ts';
 import { DRAWN, type Shape } from './Shape.ts';
 
-/** One energy of an event, worked out: from which second until which there is something of it to be seen. */
-export interface Holding { of: Happening; held: Held; shape: Shape; course: Followed; begins: number; from: number; over: number; size: number; much: number }
+/** One energy of an event, worked out: from which second until which there is something of it to be seen, and until when of all its event, what that has thrown about among it. */
+export interface Holding { of: Happening; held: Held; shape: Shape; course: Followed; begins: number; from: number; over: number; gone: number; size: number; much: number }
 
 /** Threads to a skein and bits to a thread (power.wgsl), numbers to a skein and to an energy, and rows of four to a shape (shape.wgsl). */
 export const THREADS = 32, BITS = DRAWN, SKEIN = 8, POWER = 32, FORM = 6;
@@ -44,7 +44,7 @@ export function holdings( happenings: readonly Happening[], bodies: Readonly<Rec
 			const { what, where, how, after = 0 } = held, shape = typeof where === 'string' ? bodies[ where ] : where;
 			if ( ! shape ) throw new Error( `effects: no body is called '${ String( where ) }'` );
 			const begins = when + after * root, course = followed( how, until - begins );
-			return { of, held, shape, course, begins, size, much: much * ( held.much ?? 1 ), from: begins - ( course.comes.whole > 0 && what.torn === undefined ? ( what.arrives ?? 0.6 ) * root : 0 ), over: begins + overBy( course ) + 2.6 * what.lives * root };
+			return { of, held, shape, course, begins, size, much: much * ( held.much ?? 1 ), from: begins - ( course.comes.whole > 0 && what.torn === undefined ? ( what.arrives ?? 0.6 ) * root : 0 ), over: begins + overBy( course ) + 2.6 * what.lives * root, gone: overAt( of ) };
 
 		} );
 		known.set( of, all );

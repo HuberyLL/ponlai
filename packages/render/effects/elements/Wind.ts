@@ -55,7 +55,7 @@ export const windOn: Fits<typeof wind> = {
 };
 
 /** The most films, and those of them that are not of a wing's arms, energies, leaves and grains at a time; the numbers of an energy, of a film and of a leaf; lines of a film, places along each and places where light is asked for (windflow.wgsl); corners of a leaf (windleaf.wgsl), and places on a shape that tell how far they may be. */
-const MOST = 448, ROOM = 384, ENERGIES = 32, LEAVES = 128, MOTES = 2048, NUMBERS = 29, FILM = 44, LEAF = 16, ROWS = 44, ALONG = 193, ASKED = 16, CORNERS = 8 * 4 * 6, PLACES = 12;
+const MOST = 896, ROOM = 768, ENERGIES = 128, LEAVES = 512, MOTES = 8192, NUMBERS = 29, FILM = 44, LEAF = 16, ROWS = 44, ALONG = 193, ASKED = 16, CORNERS = 8 * 4 * 6, PLACES = 12;
 const FINDS = [ common, volume, shape, power, curled, lumps, speck, flow, finds ];
 const BORNE = [ common, shape, power, curled, lumps, speck, flow, borne ];
 const leafWith = ( writes: Writes ) => [ common, volume, writes.code, castmap, castown, leaf ];
@@ -94,11 +94,10 @@ export class Wind implements Drawer {
 	private time = 0;
 	private readonly now: GpuBuffer;
 	private readonly blowings: GpuBuffer;
-	private readonly films: GpuBuffer;
-	private places?: GpuBuffer;
-	private room = 0;
+	private films: GpuBuffer;
+	private places: GpuBuffer;
 	private readonly asked: Specks;
-	private readonly leaves: GpuBuffer;
+	private leaves: GpuBuffer;
 	private readonly motes: Specks;
 	private leafy = 0;
 	private pictures: GpuTexture[] = [];
@@ -108,10 +107,11 @@ export class Wind implements Drawer {
 		const { kit } = lent;
 		this.now = kit.uniform( 'now, for wind', new Float32Array( 4 ) );
 		this.blowings = kit.buffer( 'winds', ENERGIES * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.films = kit.buffer( 'films', MOST * FILM * 4, BUFFER.STORAGE );
-		this.asked = new Specks( kit, MOST * ASKED );
-		this.leaves = kit.buffer( 'leaves in the wind', LEAVES * LEAF * 4, BUFFER.STORAGE );
-		this.motes = new Specks( kit, MOTES );
+		this.films = kit.buffer( 'films', FILM * 4, BUFFER.STORAGE );
+		this.places = kit.buffer( 'places of films', 16, BUFFER.STORAGE );
+		this.asked = new Specks( kit );
+		this.leaves = kit.buffer( 'leaves in the wind', LEAF * 4, BUFFER.STORAGE );
+		this.motes = new Specks( kit );
 
 	}
 
@@ -122,21 +122,25 @@ export class Wind implements Drawer {
 		// (what stays comes before what is flung off; when there is too much of it, each has its share)
 		const fitted = ( wanted: readonly number[], room: number ) => { const over = Math.min( room / Math.max( sum( wanted ), 1 ), 1 ); return wanted.map( ( n ) => Math.floor( n * over ) ); };
 		const stay = fitted( this.all.map( ( { one } ) => ( one.held.what as typeof wind ).films * Math.min( Math.sqrt( one.much ), 2 ) ), ROOM ), flies = fitted( this.all.map( ( { one }, i ) => stay[ i ] * 0.8 * one.course.goes.whole ), ROOM - sum( stay ) );
+		let dusty = 0;
 		this.count = this.leafy = 0;
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { rolls, turns, thick, gauze, flat, orbits, climbs, streams, mains, bones, leaves, leaf: long, dust, grit, rolled, airs, lies, tips, edge, trails, least, path, glows } = one.held.what as typeof wind, leafs = Math.min( leaves, LEAVES - this.leafy ), many = stay[ i ], flung = flies[ i ], bears = Math.min( bones, MOST - this.count - many - flung ), [ low, tall ] = orbits > 0 ? standsOf( one.shape ) : [ 0, 0 ];
+			const { rolls, turns, thick, gauze, flat, orbits, climbs, streams, mains, bones, leaves, leaf: long, dust, grit, rolled, airs, lies, tips, edge, trails, least, path, glows } = one.held.what as typeof wind, leafs = Math.min( leaves, LEAVES - this.leafy ), motes = Math.min( dust, MOTES - dusty ), many = stay[ i ], flung = flies[ i ], bears = Math.min( bones, MOST - this.count - many - flung ), [ low, tall ] = orbits > 0 ? standsOf( one.shape ) : [ 0, 0 ];
 			whole.set( [ form, this.count, many, flung ], i * NUMBERS );
-			numbers.set( [ Math.min( rolls, 0.2 * one.shape.size ) * one.size, turns, thick, gauze, flat, astray( one.shape ) ? 1 : orbits, climbs, leafs, long, dust, grit, rolled, trails, glows, streams, mains, airs, lies * one.size, tips, edge, low * one.size, tall * one.size, least, bears, path ], i * NUMBERS + 4 );
+			numbers.set( [ Math.min( rolls, 0.2 * one.shape.size ) * one.size, turns, thick, gauze, flat, astray( one.shape ) ? 1 : orbits, climbs, leafs, long, motes, grit, rolled, trails, glows, streams, mains, airs, lies * one.size, tips, edge, low * one.size, tall * one.size, least, bears, path ], i * NUMBERS + 4 );
 			this.count += many + flung + bears;
 			this.leafy += leafs;
+			dusty += motes;
 
 		} );
-		this.lent.kit.device.queue.writeBuffer( this.blowings, 0, numbers );
-		if ( this.count <= this.room ) return;
-		this.places?.destroy();
-		this.room = Math.min( Math.ceil( this.count / 64 ) * 64, MOST );
-		this.places = this.lent.kit.buffer( 'places of films', this.room * ROWS * ALONG * 16, BUFFER.STORAGE );
+		const { kit } = this.lent;
+		kit.device.queue.writeBuffer( this.blowings, 0, numbers );
+		this.films = kit.roomy( this.films, this.count * FILM * 4 );
+		this.places = kit.roomy( this.places, this.count * ROWS * ALONG * 16 );
+		this.leaves = kit.roomy( this.leaves, this.leafy * LEAF * 4 );
+		this.asked.hold( this.count * ASKED );
+		this.motes.hold( dusty );
 
 	}
 
@@ -147,17 +151,17 @@ export class Wind implements Drawer {
 
 		const { lent: { kit, told, uneven }, now, blowings, films, places, asked, count, leaves, motes } = this;
 		this.time = time;
-		if ( ! this.there || ! places ) return;
+		if ( ! this.there ) return;
 		const bindings = { ...told(), ...uneven, now, blowings, films, places, asked: asked.all, leaves, motes: motes.all };
 		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, long, 0 ) );
 		const groups = Math.ceil( count * ROWS * ALONG / 64 );
 		kit.computing( 'wind', ( pass ) => {
 
-			kit.compute( 'films of wind', FINDS, 'begins' ).run( pass, bindings, MOST / 64 );
+			kit.compute( 'films of wind', FINDS, 'begins' ).run( pass, bindings, Math.ceil( count / 64 ) );
 			kit.compute( 'where they are', FINDS, 'spreads' ).run( pass, bindings, groups );
-			kit.compute( 'the light on them', FINDS, 'asks' ).run( pass, bindings, MOST * ASKED / 64 );
-			kit.compute( 'leaves in the wind', BORNE, 'leafs' ).run( pass, bindings, LEAVES / 64 );
-			kit.compute( 'dust in the wind', BORNE, 'dusts' ).run( pass, bindings, MOTES / 64 );
+			kit.compute( 'the light on them', FINDS, 'asks' ).run( pass, bindings, Math.ceil( asked.count / 64 ) );
+			kit.compute( 'leaves in the wind', BORNE, 'leafs' ).run( pass, bindings, Math.ceil( this.leafy / 64 ) );
+			kit.compute( 'dust in the wind', BORNE, 'dusts' ).run( pass, bindings, Math.ceil( motes.count / 64 ) );
 
 		} );
 
@@ -192,7 +196,7 @@ export class Wind implements Drawer {
 	lay( over: Over ): void {
 
 		const { lent: { kit, told }, films, places, asked, motes, count } = this, { light, seen, frame, turn, sees: eye } = over, { width, height } = seen;
-		if ( ! this.there || ! places ) return;
+		if ( ! this.there ) return;
 		if ( this.pictures[ 0 ]?.width !== width || this.pictures[ 0 ].height !== height ) {
 
 			for ( const picture of this.pictures ) picture.destroy();
@@ -215,6 +219,6 @@ export class Wind implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.blowings, this.films, this.places, this.asked, this.leaves, this.motes, ...this.pictures ] ) one?.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.blowings, this.films, this.places, this.asked, this.leaves, this.motes, ...this.pictures ] ) one.destroy(); }
 
 }

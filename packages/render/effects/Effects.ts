@@ -94,6 +94,9 @@ export class Effects {
 	/** whether the sun sees anything that is not among the scene's own things */
 	private casting = false;
 	private held: Holding[] = [];
+	/** those of them of whose events something is left, and for which seconds that is so: only these are told on */
+	private told: readonly Holding[] = [];
+	private span = { from: Infinity, to: - Infinity };
 	/** and what each event that was told comes to */
 	private readonly known = new WeakMap<Happening, Holding[]>();
 	private burning: readonly Happening[] = [];
@@ -134,12 +137,14 @@ export class Effects {
 
 	private get drift(): Vec { return this.around.drift?.() ?? [ 0, 0, 0 ]; }
 
-	/** The light that all of it gives to the things round it at a second. */
-	lamps( time: number ): Lamp[] {
+	/** The light that all of it gives to the things round it while a frame is open: the same that `find` is told of. */
+	lamps( { from, long }: { from: number; long: number } ): Lamp[] {
 
+		const time = from + long / 2;
+		this.tell( time );
 		const { around: { ground }, drift } = this, there = this.happenings.filter( ( h ) => time >= h.when && time < overAt( h ) );
 		const { drawers } = this, own = ( { held: { what: { of } } }: Holding ) => of !== undefined && drawers.get( of )?.lamps !== undefined;
-		return [ ...there.map( ( h ) => lampOf( h, time, drift, ground ) ), ...[ ...drawers.values() ].flatMap( ( drawer ) => drawer.lamps?.( time ) ?? [] ), ...this.held.flatMap( ( one ) => [ own( one ) ? null : lampFor( one, time, ground ), one.held.opens && this.around.views?.[ one.held.opens ] ? windowFor( one, time, this.around.views[ one.held.opens ].light ) : null ] ) ].filter( ( lamp ) => lamp !== null );
+		return [ ...there.map( ( h ) => lampOf( h, time, drift, ground ) ), ...[ ...drawers.values() ].flatMap( ( drawer ) => drawer.lamps?.( time, long ) ?? [] ), ...this.told.flatMap( ( one ) => [ own( one ) ? null : lampFor( one, time, ground ), one.held.opens && this.around.views?.[ one.held.opens ] ? windowFor( one, time, this.around.views[ one.held.opens ].light ) : null ] ) ].filter( ( lamp ) => lamp !== null );
 
 	}
 
@@ -148,9 +153,19 @@ export class Effects {
 
 		this.happenings = happenings;
 		this.held = holdings( happenings, this.around.bodies, this.known );
-		this.threads.hold( this.held );
-		const each = new Map<string, Own[]>();
-		this.held.forEach( ( one, form ) => { const { of } = one.held.what; if ( of !== undefined ) each.set( of, [ ...( each.get( of ) ?? [] ), { form, one } ] ); } );
+		this.span = { from: Infinity, to: - Infinity };
+
+	}
+
+	/** Tells the drawers of all that is not over by a second: what is over takes no room from the rest. */
+	private tell( time: number ): void {
+
+		if ( time >= this.span.from && time < this.span.to ) return;
+		const ends = this.held.flatMap( ( { over, gone } ) => [ over, gone ] ), each = new Map<string, Own[]>();
+		this.span = { from: ends.reduce( ( last, t ) => t <= time ? Math.max( last, t ) : last, - Infinity ), to: ends.reduce( ( next, t ) => t > time ? Math.min( next, t ) : next, Infinity ) };
+		this.told = this.held.filter( ( { gone } ) => time < gone );
+		this.threads.hold( this.told );
+		this.told.forEach( ( one, form ) => { const { over, held: { what: { of } } } = one; if ( of !== undefined && time < over ) each.set( of, [ ...( each.get( of ) ?? [] ), { form, one } ] ); } );
 		for ( const of of each.keys() ) if ( ! this.drawers.has( of ) ) this.drawers.set( of, this.drawerOf( of ) );
 		for ( const [ of, drawer ] of this.drawers ) drawer.hold( each.get( of ) ?? [] );
 
@@ -181,7 +196,7 @@ export class Effects {
 
 		const rows: number[] = [], draws: Copies[ 'draws' ] = [], pieces = BLOCKS.chips * BLOCK;
 		this.whereabouts = [];
-		for ( const one of this.held ) {
+		for ( const one of this.told ) {
 
 			const { shape: { thing, ways, size }, begins, course } = one, meshes = thing === undefined ? undefined : this.around.things?.[ thing ], since = time - begins;
 			if ( ! meshes || ! ways || since < 0 || since > overBy( course ) || rows.length / 12 + ways.length > THINGS ) continue;
@@ -204,11 +219,12 @@ export class Effects {
 	find( light: Light, eye: GpuBuffer, { from, long }: { from: number; long: number }, ahead: ( off: number ) => Vec, beside?: Beside ): void {
 
 		const { kit, around, blocks, fine } = this, { queue } = kit.device, time = from + long / 2, there = this.happenings.filter( ( h ) => time >= h.when && time < overAt( h ) );
+		this.tell( time );
 		this.moment = time;
 		this.long = long;
 		this.beside = beside;
 		this.burning = there.filter( ( { kind } ) => kind.plays && this.fires.has( kind.plays.fire ) );
-		const { releases, stirs, places, blocks: whose, all, first, clouds: shown } = written( there, fine, ahead, ( h ) => Math.max( this.held.findIndex( ( one ) => one.of === h ), 0 ) ), now = Float32Array.from( [ time, long, 0, 0 ] );
+		const { releases, stirs, places, blocks: whose, all, first, clouds: shown } = written( there, fine, ahead, ( h ) => Math.max( this.told.findIndex( ( one ) => one.of === h ), 0 ) ), now = Float32Array.from( [ time, long, 0, 0 ] );
 		new Uint32Array( now.buffer )[ 2 ] = stirs.length / 16;
 		all.forEach( ( { as, stuff }, i ) => releases.set( as === 'chips' ? around.shapes?.[ stuff.shape ?? '' ]?.half ?? [] : [], i * WORDS + HALF ) );
 		queue.writeBuffer( this.now, 0, now );
@@ -249,7 +265,7 @@ export class Effects {
 		const pieces = ( r: Release ): boolean => r.of.shape !== undefined || ( r.then?.some( pieces ) ?? false ), round = ( at: Vec, size = 1 ) => ( { at, far: 2.8 * size } );
 		const from = [
 			...there.filter( ( { kind } ) => kind.lets?.some( pieces ) ).map( ( { at, size } ) => round( at, size ) ),
-			...this.held.filter( ( { of, begins, held: { what: { sparks = [] }, lets = [] } } ) => this.moment >= begins && there.includes( of ) && [ ...sparks, ...lets ].some( pieces ) ).flatMap( ( one ) => [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( k ) => placesOn( one, one.begins + k * ( this.moment - one.begins ), 4 ).map( ( at ) => round( at, one.size ) ) ) ),
+			...this.told.filter( ( { of, begins, held: { what: { sparks = [] }, lets = [] } } ) => this.moment >= begins && there.includes( of ) && [ ...sparks, ...lets ].some( pieces ) ).flatMap( ( one ) => [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( k ) => placesOn( one, one.begins + k * ( this.moment - one.begins ), 4 ).map( ( at ) => round( at, one.size ) ) ) ),
 			...this.whereabouts, ...( beside?.round ?? [] ), ...rounds,
 		];
 		this.casting = from.length > 0 && ( ( draws !== undefined && all.length > 0 ) || rounds.length > 0 );
