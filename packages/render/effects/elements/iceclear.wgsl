@@ -3,7 +3,7 @@
 // itself, which nobody reads there (Layer.ts). What is seen through it is added once that is lit (iceover.wgsl).
 @fragment fn clear( i: Corner ) -> Thing {
 
-	var thing = stands( iced( i, vec3f( 0 ) ) );
+	var thing = written( iced( i, vec3f( 0 ) ) );
 	thing.glow = ( i.which + 1 ) | ( u32( 255 * hidden ) << 24 );
 	return thing;
 

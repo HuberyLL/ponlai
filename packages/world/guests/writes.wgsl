@@ -37,7 +37,7 @@ fn folded( n: vec3f ) -> vec2f {
 }
 fn asByte( v: f32 ) -> u32 { return u32( round( clamp( v, 0, 1 ) * 255 ) ); }
 
-fn stands( s: Solid ) -> Thing {
+fn written( s: Solid ) -> Thing {
 
 	let past = vec3u( round( sqrt( clamp( s.through, vec3f( 0 ), vec3f( 1 ) ) ) * vec3f( 31, 63, 31 ) ) );
 	return Thing(

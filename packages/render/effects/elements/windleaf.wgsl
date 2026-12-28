@@ -51,7 +51,7 @@ fn stood( l: Leaf, p: vec3f ) -> vec3f { let q = vec4f( p, 1 ); return vec3f( do
 	let vein = smoothstep( 0.75, 1.0, cos( 2 * PI * ( i.own.y * 7 - abs( i.own.x ) * 1.6 ) ) ) * 0.35;
 	let old = l.spare.x;
 	let colour = mix( mix( vec3f( 0.13, 0.2, 0.05 ), vec3f( 0.36, 0.28, 0.13 ), smoothstep( 0.25, 0.6, old ) ), vec3f( 0.2, 0.11, 0.045 ), smoothstep( 0.7, 0.9, old ) ) * mix( 1.0, 1.5, max( rib, vein ) );
-	return stands( Solid( colour, 0.5, colour * vec3f( 1.25, 1.2, 0.7 ) * ( 1 - 0.6 * rib ), 0.5, n, flat_, LEAF | FIRM, 0.6, vec3f( 0 ) ) );
+	return written( Solid( colour, 0.5, colour * vec3f( 1.25, 1.2, 0.7 ) * ( 1 - 0.6 * rib ), 0.5, n, flat_, LEAF | FIRM, 0.6, vec3f( 0 ) ) );
 
 }
 

@@ -31,7 +31,7 @@ struct Solid {
 	glow: vec3f,      // the light it gives of itself
 }
 
-fn stands( s: Solid ) -> Thing {
+fn written( s: Solid ) -> Thing {
 
 	return Thing( vec4f( s.front, s.rough ), vec4f( s.through, s.shine ), vec4f( folded( s.normal ), folded( s.flat_ ) ), vec4u( ( s.kind & 255 ) + 1, u32( round( clamp( s.waxy, 0, 1 ) * 255 ) ), ( s.kind >> 8 ) & 255, 0 ), squeezed( s.glow ) );
 

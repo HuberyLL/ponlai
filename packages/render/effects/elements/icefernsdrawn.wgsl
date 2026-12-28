@@ -57,6 +57,6 @@ fn stemAt( f: Fern, s: f32 ) -> vec3f { return f.at + ( f.ahead * s + f.off * ( 
 
 	let back = dot( i.n, i.at - eye.at.xyz ) > 0;
 	let n = select( i.n, - i.n, back );
-	return stands( Solid( vec3f( 0.52, 0.56, 0.59 ), 0.3, vec3f( 0.36, 0.4, 0.43 ), 0.4, n, n, LEAF | FIRM | ( 4u << 8 ), 1, vec3f( 0 ) ) );
+	return written( Solid( vec3f( 0.52, 0.56, 0.59 ), 0.3, vec3f( 0.36, 0.4, 0.43 ), 0.4, n, n, LEAF | FIRM | ( 4u << 8 ), 1, vec3f( 0 ) ) );
 
 }

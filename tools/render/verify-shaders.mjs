@@ -8,7 +8,8 @@
 // - a name that nothing declares;
 // - an entry point that is called;
 // - brackets that do not close.
-// It is no compiler: types it does not check. A shader whose parts are only known as the page runs is left out and counted.
+// It is no compiler: types it does not check. Of a shader with a part that is only known as the page runs it looks at the
+// other parts together, for names that are declared twice: the rest it cannot tell, and such a shader is counted.
 // It then plants each of those faults in a shader of its own and fails unless it finds them.
 //
 // Usage:
@@ -37,6 +38,8 @@ const args = process.argv.slice( 2 ), into = args.includes( '--texts' ) ? args.s
 const SKY = [ 'packages/render/clouds/shaders.ts', 'packages/render/heavens/shaders.ts' ].map( ( f ) => path.join( root, f ) );
 /** What only the running page knows. */
 class Unknown extends Error {}
+/** Whether a list is taken without those of its parts that only the running page knows. */
+let partly = false;
 
 // ---- what an expression of the source comes to, where the source alone tells it: texts, lists, tables
 
@@ -56,7 +59,11 @@ function valueOf( node, file ) {
 	if ( ts.isNumericLiteral( node ) ) return Number( node.text );
 	if ( ts.isParenthesizedExpression( node ) || ts.isAsExpression( node ) || ts.isSatisfiesExpression( node ) || ts.isNonNullExpression( node ) ) return valueOf( node.expression, file );
 	if ( ts.isIdentifier( node ) ) return named( node.text, file, node );
-	if ( ts.isArrayLiteralExpression( node ) ) return node.elements.flatMap( ( e ) => ts.isSpreadElement( e ) ? valueOf( e.expression, file ) : [ valueOf( e, file ) ] );
+	if ( ts.isArrayLiteralExpression( node ) ) return node.elements.flatMap( ( e ) => {
+
+		try { return ts.isSpreadElement( e ) ? valueOf( e.expression, file ) : [ valueOf( e, file ) ]; } catch ( error ) { if ( ! partly || ! ( error instanceof Unknown ) ) throw error; return []; }
+
+	} );
 	if ( ts.isConditionalExpression( node ) ) return either( node.whenTrue, node.whenFalse, file );
 	if ( ts.isBinaryExpression( node ) ) {
 
@@ -203,9 +210,11 @@ function outermost( code ) {
 
 }
 
+const bare = ( text ) => text.replace( /\/\*[\s\S]*?\*\//g, ' ' ).replace( /\/\/[^\n]*/g, '' );
+
 export function faultsOf( text, entries ) {
 
-	const { all, wrong } = outermost( text.replace( /\/\*[\s\S]*?\*\//g, ' ' ).replace( /\/\/[^\n]*/g, '' ) );
+	const { all, wrong } = outermost( bare( text ) );
 	for ( const entry of entries ) {
 
 		if ( ! all.has( entry ) ) { if ( wrong.length === 0 ) wrong.push( `there is no ${ entry }` ); continue; }
@@ -231,6 +240,9 @@ export function faultsOf( text, entries ) {
 	return wrong;
 
 }
+
+/** The names alone that are declared twice, of a text with parts missing. */
+const doublesOf = ( text ) => outermost( bare( text ) ).wrong.filter( ( w ) => w.endsWith( 'twice' ) );
 
 // ---- the calls that put one together
 
@@ -262,20 +274,45 @@ function shaderOf( call, file ) {
 
 }
 
+/** What is wrong with those parts of a shader that the source tells, where it does not tell all. */
+function faultsOfParts( call, file ) {
+
+	partly = true;
+	try {
+
+		const shader = shaderOf( call, file );
+		return shader ? doublesOf( shader.text ) : [];
+
+	} catch ( e ) { if ( ! ( e instanceof Unknown ) ) throw e; return []; } finally { partly = false; }
+
+}
+
 let count = 0, faulty = 0;
 const left = [], texts = new Map();
 for ( const file of [ 'packages', 'demos', 'game' ].flatMap( ( f ) => filesIn( path.join( root, f ) ) ) ) {
 
 	if ( ! /\.(compute|render)\(/.test( readFileSync( file, 'utf8' ) ) ) continue;
-	const where = path.relative( root, file ), visit = ( node ) => {
+	const where = path.relative( root, file ), tell = ( node, wrong ) => {
+
+		if ( wrong.length === 0 ) return;
+		faulty ++;
+		console.error( `${ where } ${ node.arguments[ 0 ].getText() }\n  ${ [ ...new Set( wrong ) ].slice( 0, 12 ).join( '\n  ' ) }` );
+
+	}, visit = ( node ) => {
 
 		if ( ts.isCallExpression( node ) ) try {
 
 			const shader = shaderOf( node, file ), wrong = shader ? faultsOf( shader.text, shader.entries ) : [];
 			if ( shader ) { count ++; texts.set( shader.text, `${ where } ${ node.arguments[ 0 ].getText() }` ); }
-			if ( wrong.length ) { faulty ++; console.error( `${ where } ${ node.arguments[ 0 ].getText() }\n  ${ [ ...new Set( wrong ) ].slice( 0, 12 ).join( '\n  ' ) }` ); }
+			tell( node, wrong );
 
-		} catch ( e ) { if ( ! ( e instanceof Unknown ) ) throw e; left.push( `${ where } ${ node.arguments[ 0 ].getText().slice( 0, 60 ) }: ${ e.message }` ); }
+		} catch ( e ) {
+
+			if ( ! ( e instanceof Unknown ) ) throw e;
+			left.push( `${ where } ${ node.arguments[ 0 ].getText().slice( 0, 60 ) }: ${ e.message }` );
+			tell( node, faultsOfParts( node, file ) );
+
+		}
 		ts.forEachChild( node, visit );
 
 	};
@@ -301,6 +338,10 @@ for ( const [ text, other, says ] of [
 	[ 'fn main', 'fn mine', /no main/ ],
 	[ 'let c =', 'main( vec3u() ); let c =', /other calls main, an entry point/ ],
 ] ) assert.match( faultsOf( SOUND.replace( text, other ), [ 'main', 'other' ] ).join( '; ' ), says, `planted and not found: ${ other }` );
+// ( and a name declared twice beside a part that only the page knows )
+const PLANT = 'planted.ts';
+sources.set( PLANT, ts.createSourceFile( PLANT, `const a = '@compute @workgroup_size( 8 ) fn main() {} fn same() {}', b = 'fn same() {}'; kit.compute( 'planted', [ a, page.tells, b ] );`, ts.ScriptTarget.Latest, true ) );
+assert.deepEqual( faultsOfParts( sourceOf( PLANT ).statements[ 1 ].expression, PLANT ), [ 'same is declared twice' ], 'planted and not found: a name declared twice beside an unknown part' );
 
 if ( into ) writeFileSync( into, JSON.stringify( [ ...texts ].map( ( [ text, where ] ) => ( { where, text } ) ) ) );
 if ( args.includes( '--left' ) ) console.log( left.join( '\n' ) );

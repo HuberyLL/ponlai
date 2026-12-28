@@ -202,7 +202,7 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	// (of one that is only a few pixels wide a pixel sees many ways at once: the light on all of them is one band, not a dot on each)
 	let rough = mix( select( 0.18, 0.24, blade || locks ) + 0.08 * temper, 0.1, ground_ ) + 0.04 * ( 1 - shown ) + 0.16 * smoothstep( 0.06, 0.5, pixel / p.wide );
 	let wide = clamp( u32( round( 4000 * p.wide ) ), 1, 255 ) << 8;
-	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( ( line_ + 0.17 * lip * smoothstep( 0.0, 0.5, sunny ) ) * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright + mist.light * ( OUTLINE * outline ) + through ) );
+	return written( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( ( line_ + 0.17 * lip * smoothstep( 0.0, 0.5, sunny ) ) * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright + mist.light * ( OUTLINE * outline ) + through ) );
 
 }
 

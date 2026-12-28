@@ -145,7 +145,7 @@ fn line_( d: f32, wide: f32, pixel: f32 ) -> f32 { return ( 1 - smoothstep( 0.5 
 	let sap = l.sap * smoothstep( 1.0, 0.0, t ) * max( main, 0.6 * sides );
 	let glow = sapOf( i.which ) * sap;
 	let faces = select( - 1.0, 1.0, upper );
-	return stands( Solid( front, select( 0.6, mix( 0.36, 0.5, veins ), upper ) + 0.3 * dries, through, select( 0.25, 0.55, upper ) * ( 1 - 0.6 * dries ), n0 * faces, up * faces, LEAF | FIRM | ( 60u << 8 ), 1, glow ) );
+	return written( Solid( front, select( 0.6, mix( 0.36, 0.5, veins ), upper ) + 0.3 * dries, through, select( 0.25, 0.55, upper ) * ( 1 - 0.6 * dries ), n0 * faces, up * faces, LEAF | FIRM | ( 60u << 8 ), 1, glow ) );
 
 }
 
@@ -203,6 +203,6 @@ fn blooming( v: u32, which: u32 ) -> Bloom {
 	let lines = 0.9 + 0.1 * cos( i.on.y * 22 );
 	let front = mix( mix( vec3f( 0.8, 0.79, 0.7 ) * lines, vec3f( 0.75, 0.6, 0.12 ), throat ), vec3f( 0.4, 0.28, 0.14 ), l.dry );
 	let glow = sapOf( i.which ) * ( 0.025 * l.open * ( 1 - l.dry ) * throat * throat );
-	return stands( Solid( front, 0.55, vec3f( 0.42, 0.42, 0.3 ) * ( 1 - 0.7 * l.dry ), 0.3, up * upper, up * upper, LEAF | FIRM | ( 40u << 8 ), 1, glow ) );
+	return written( Solid( front, 0.55, vec3f( 0.42, 0.42, 0.3 ) * ( 1 - 0.7 * l.dry ), 0.3, up * upper, up * upper, LEAF | FIRM | ( 40u << 8 ), 1, glow ) );
 
 }

@@ -124,6 +124,6 @@ fn barkAt( q: vec3f ) -> vec2f {
 	front = mix( front, vec3f( 0.15, 0.1, 0.062 ) * ( 1 + 0.45 * crumbs.x ), soil );
 	n = normalize( n + 0.8 * soil * crumbs.xyz );
 	let kind = FIRM | ( clamp( u32( 4000 * length( i.skin.xy ) ), 1, 255 ) << 8 ) | select( 0u, LEAF, old < 0.5 );
-	return stands( Solid( front, mix( 0.42, 0.85, max( max( old, dry ), soil ) ), through * ( 1 - soil ), mix( 0.55, 0.15, max( old, dry ) ), n, normalize( i.off ), kind, 1, glow ) );
+	return written( Solid( front, mix( 0.42, 0.85, max( max( old, dry ), soil ) ), through * ( 1 - soil ), mix( 0.55, 0.15, max( old, dry ) ), n, normalize( i.off ), kind, 1, glow ) );
 
 }

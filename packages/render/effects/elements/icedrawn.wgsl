@@ -96,7 +96,7 @@ fn iced( i: Corner, past: vec3f ) -> Solid {
 
 }
 
-@fragment fn fs( i: Corner ) -> Thing { return stands( iced( i, DEEP ) ); }
+@fragment fn fs( i: Corner ) -> Thing { return written( iced( i, DEEP ) ); }
 
 @vertex fn sunward( @builtin( vertex_index ) v: u32, @builtin( instance_index ) which: u32 ) -> @builtin( position ) vec4f {
 

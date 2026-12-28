@@ -341,6 +341,6 @@ fn glintAt( q: vec3f, pixel: f32 ) -> vec4f {
 	let wide = clamp( u32( round( 4000 * s.wide ) ), 1, 255 ) << 8;
 	let at = placed( s, p );
 	let clip = eye.toClip * vec4f( at, 1 );
-	return carved( stands( Solid( colour * mix( 1.0, 0.8, damp ), mix( mix( mix( 0.75, 0.9, told.old ), 0.34, rubbed ), 0.22, mica ), vec3f( 0.22, 0.13, 0.06 ) * ( thin * ( 1 - told.old ) ), max( mix( 0.3 * ( 1 - moss ), 0.9, rubbed ) * mix( stained, 1.0, edge ), mica ) * told.open, normalize( bump * turn ), normalize( n * turn ), FIRM | THICK | wide, 1, heat ) ), clip.z / clip.w );
+	return carved( written( Solid( colour * mix( 1.0, 0.8, damp ), mix( mix( mix( 0.75, 0.9, told.old ), 0.34, rubbed ), 0.22, mica ), vec3f( 0.22, 0.13, 0.06 ) * ( thin * ( 1 - told.old ) ), max( mix( 0.3 * ( 1 - moss ), 0.9, rubbed ) * mix( stained, 1.0, edge ), mica ) * told.open, normalize( bump * turn ), normalize( n * turn ), FIRM | THICK | wide, 1, heat ) ), clip.z / clip.w );
 
 }

@@ -137,7 +137,7 @@ fn unevenAt( p: vec3f ) -> f32 {
 		}
 
 	}
-	var told = stands( s );
+	var told = written( s );
 	// ( the wood of a fire stays where it is )
 	if ( i.what.x == 6 || i.what.x == 7 || i.what.x == 9 ) { told.moves.w = SAYS; }
 	return told;
