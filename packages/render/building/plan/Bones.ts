@@ -41,7 +41,7 @@ export function skullOf( { horns = 'back', open = 0.3, seed = 1 }: Skull = {} ):
 			hole( [ e * 0.155, 0.215, 0.335 ], [ 0.13, 0.115, 0.15 ], [ 0, 0.45 * e, 0 ] ), hole( [ e * 0.15, 0.24, 0.1 ], [ 0.12, 0.1, 0.17 ] ), hole( [ e * 0.105, 0.11, 0.52 ], [ 0.06, 0.05, 0.13 ] ), hole( [ e * 0.04, 0.155, 0.88 ], [ 0.045, 0.06, 0.12 ] ),
 			// the brow, the arch of the cheek
 			limb( [ [ e * 0.055, 0.235, 0.46, 0.02 ], [ e * 0.13, 0.27, 0.38, 0.034 ], [ e * 0.17, 0.262, 0.27, 0.036 ], [ e * 0.16, 0.21, 0.17, 0.026 ] ], 0.035 ), limb( [ [ e * 0.1, 0.07, 0.52, 0.026 ], [ e * 0.172, 0.095, 0.36, 0.03 ], [ e * 0.2, 0.105, 0.19, 0.024 ], [ e * 0.14, 0.12, 0.02, 0.034 ] ], 0.03, 0.8 ),
-			...Array.from( { length: 9 }, ( _, k ): Placed => { const z = 0.93 - 0.06 * k + odd( 0.008 ), fang = k === 1, l = ( fang ? 0.115 : 0.052 - 0.002 * k ) + odd( 0.014 ), x = e * ( broad( z ) - 0.004 ); return limb( [ [ x, 0.035, z, fang ? 0.027 : 0.021 ], [ x * 1.03, - 0.4 * l, z + 0.004, fang ? 0.021 : 0.0135 ], [ x * 0.99, - l, z - 0.022, 0.003 ] ], 0.004 ); } ),
+			...Array.from( { length: 9 }, ( _, k ): Placed => { const z = 0.93 - 0.06 * k + odd( 0.008 ), fang = k === 1, l = ( fang ? 0.115 : 0.052 - 0.002 * k ) + odd( 0.014 ), x = e * ( broad( z ) - 0.004 ); return limb( [ [ x, 0.035, z, fang ? 0.027 : 0.021 ], [ x * 1.03, - 0.4 * l, z + 0.004, fang ? 0.0195 : 0.0125 ], [ x * 0.99, - l, z - 0.022, 0.003 ] ], 0.004 ); } ),
 			// the lower jaw: a bar on either side, deep behind
 			{ form: { kind: 'lofted', side: [ 1, 0, 0 ], ends: [ 'round', 'round' ], line: [ [ ...jaw( e * 0.155, 0.05, 0.04 ), 0.022, 0.05, 0.05 ], [ ...jaw( e * 0.16, - 0.03, 0.16 ), 0.02, 0.07, 0.07 ], [ ...jaw( e * 0.13, - 0.055, 0.42 ), 0.02, 0.042, 0.042 ], [ ...jaw( e * 0.075, - 0.05, 0.78 ), 0.02, 0.034, 0.034 ], [ ...jaw( e * 0.02, - 0.045, 0.92 ), 0.026, 0.034, 0.034 ] ] }, soft: 0.01 },
 			...Array.from( { length: 8 }, ( _, k ): Placed => { const z = 0.87 - 0.064 * k + odd( 0.008 ), fang = k === 0, l = ( fang ? 0.1 : 0.045 ) + odd( 0.012 ), x = e * ( fang ? 0.05 : broad( z ) - 0.012 ); return limb( [ [ ...jaw( x, - 0.03, z ), fang ? 0.018 : 0.014 ], [ ...jaw( x, 0.5 * l, z + 0.004 ), fang ? 0.015 : 0.011 ], [ ...jaw( x, l, z - 0.01 ), 0.003 ] ], 0.004 ); } ),
@@ -68,10 +68,10 @@ export function skeletonOf( { line, girth: G, chest = [ 0.45, 0.82 ], deep = 1.7
 		const t = s / long, c = 0.135 * G * ( 0.16 + 0.84 * smoothstep( 0, chest[ 0 ], t ) ) * ( 1 - 0.38 * smoothstep( chest[ 1 ] - 0.08, 1, t ) ), pitch = 2.15 * c, { p, l } = place( Math.min( long, s + pitch / 2 ) ), tip = odd( 0.06 ), over = unit( cross( UP, l ) ), side = unit( plus( over, [ tip, UP ] ) ), up = unit( cross( l, side ) ), one: Placed[] = [];
 		s += pitch;
 		// the body of the bone is drawn in at its waist; on it a spine that leans to the rear, on its sides two short wings
-		const h = G * spines * ( 0.12 + 0.88 * smoothstep( 0.1, 0.5, t ) * ( 1 - 0.7 * smoothstep( 0.72, 1, t ) ) ) * ( 1 + odd( 0.07 ) );
+		const h = G * spines * ( 0.12 + 0.88 * smoothstep( 0.1, 0.5, t ) * ( 1 - 0.7 * smoothstep( 0.72, 1, t ) ) ) * ( 1 + odd( 0.1 ) ) * ( rng() < 0.8 * lost ? 0.35 + 0.4 * rng() : 1 ), falls = 0.42 + odd( 0.13 ), aside = odd( 0.1 ) * h;
 		one.push(
 			{ form: { kind: 'lofted', side, ends: [ 'cut', 'cut' ], line: [ [ ...plus( p, [ - 0.46 * pitch, l ] ), 1.02 * c, c ], [ ...plus( p, [ - 0.33 * pitch, l ] ), 0.97 * c, 0.95 * c ], [ ...p, 0.68 * c, 0.68 * c ], [ ...plus( p, [ 0.33 * pitch, l ] ), 0.97 * c, 0.95 * c ], [ ...plus( p, [ 0.46 * pitch, l ] ), 1.02 * c, c ] ] }, soft: 0.12 * c },
-			{ form: { kind: 'lofted', side, ends: [ 'round', 'round' ], line: [ [ ...plus( p, [ 0.6 * c, up ] ), 0.4 * c, 0.62 * c ], [ ...plus( p, [ 0.9 * c + 0.4 * h, up ], [ - 0.2 * h, l ] ), 0.16 * c, 0.42 * c ], [ ...plus( p, [ 0.9 * c + h, up ], [ - 0.42 * h, l ] ), 0.22 * c, 0.4 * c ] ] }, soft: 0.12 * c },
+			{ form: { kind: 'lofted', side, ends: [ 'round', 'round' ], line: [ [ ...plus( p, [ 0.6 * c, up ] ), 0.4 * c, 0.62 * c ], [ ...plus( p, [ 0.9 * c + 0.4 * h, up ], [ - 0.45 * falls * h, l ], [ 0.4 * aside, side ] ), 0.16 * c, 0.42 * c ], [ ...plus( p, [ 0.9 * c + h, up ], [ - falls * h, l ], [ aside, side ] ), 0.2 * c, 0.34 * c ] ] }, soft: 0.12 * c },
 			...[ 1, - 1 ].map( ( e ) => limb( [ [ ...plus( p, [ 0.5 * e * c, side ], [ 0.35 * c, up ] ), 0.36 * c ], [ ...plus( p, [ 1.75 * e * c, side ], [ 0.62 * c, up ], [ - 0.35 * c, l ] ), 0.2 * c ] ], 0.12 * c, 0.7 ) ),
 		);
 		// a rib to either side: out from the back, round, and in again below
@@ -88,6 +88,6 @@ export function skeletonOf( { line, girth: G, chest = [ 0.45, 0.82 ], deep = 1.7
 
 	}
 	const end = place( long - 0.001 * long );
-	return { bones: grouped( out, 4 ), skull: skull ? sized( skullOf( { horns: skull.horns, open: skull.open, seed } ), skull.long, skull.at ?? plus( end.p, [ 0.04 * skull.long, end.l ], [ - 0.19 * skull.long, UP ] ), [ 0, skull.looks ?? Math.atan2( end.l[ 0 ], end.l[ 2 ] ), skull.rolled ?? 0 ] ) : [] };
+	return { bones: grouped( out, 4 ), skull: skull ? sized( skullOf( { horns: skull.horns, open: skull.open, seed } ), skull.long, skull.at ?? plus( end.p, [ 0.04 * skull.long, end.l ], [ - 0.13 * skull.long, UP ] ), [ 0, skull.looks ?? Math.atan2( end.l[ 0 ], end.l[ 2 ] ), skull.rolled ?? 0 ] ) : [] };
 
 }

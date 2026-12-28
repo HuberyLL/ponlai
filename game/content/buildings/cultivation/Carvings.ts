@@ -16,11 +16,11 @@ const joined = ( of: readonly Placed[], soft = 0 ): Form => ( { kind: 'joined', 
 
 // ---- the stone. What rain has done to it goes by the size of the thing: streaks as long as a man, patches as broad as a door
 /** `size`: how large the figure is, metres; `fine`: metres between two points of its mesh. */
-const hewn = ( look: Look, size: number, fine: number, { courses, lichen = 0.16, dark = 0.34 }: { courses?: Partial<Coursed> | false; lichen?: number; dark?: number } = {} ): Look => {
+const hewn = ( look: Look, size: number, fine: number, { courses, lichen = 0.16, dark = 0.42 }: { courses?: Partial<Coursed> | false; lichen?: number; dark?: number } = {} ): Look => {
 
 	const k = Math.max( 0.42, Math.min( 1, size / 20 ) );
 	return {
-		...look, fine, edge: 1.1 * fine, wears: 0.6 * k, marks: [], cracks: undefined, warped: { length: 0.9 * k, high: 0.35 * fine }, chips: { per: 0.5 / k, deep: [ 0.6 * fine, 2.6 * fine ], long: [ 2, 6 ] },
+		...look, fine, edge: 1.1 * fine, wears: 0.6 * k, marks: [], cracks: undefined, fresh: { ...look.fresh, share: 0.08 }, warped: { length: 0.9 * k, high: 0.35 * fine }, chips: { per: 0.5 / k, deep: [ 0.6 * fine, 2.6 * fine ], long: [ 2, 6 ] },
 		face: { grain: { length: 0.35 * k, high: 0.22 * fine, fall: 0.75, least: 2.2 * fine } }, torn: { grain: { length: 0.2 * k, high: 0.4 * fine, fall: 0.7, least: 2 * fine } },
 		skin: {
 			...look.skin, band: 2.2 * k, differ: 0.03, drift: [ 2.4 * k, 0.11 ], mottle: [ [ 0.3 * k, 0.07 ], [ 0.07 * k, 0.06 ] ], iron: look.skin.iron && { ...look.skin.iron, share: 0.16, length: 0.8 * k }, grime: { ...look.skin.grime, most: 0.55, from: 0.06 }, edge: 0.13, top: 0.07,
@@ -47,18 +47,18 @@ const plinth = ( wide: number, deep: number, high: number, fine: number, look: L
 const giant = ( size: number, robes: Robes, look: Look = GREY ): Thing => {
 
 	const { cloth, flesh, high } = robed( robes ), foot = 0.075 * size, sits = robes.stance === 'seated', fine = size / 500, wide = sits ? 0.72 : 0.47, deep = sits ? 0.6 : 0.47;
-	return thing( foot + high * size, plinth( wide * size, deep * size, foot, fine, look, size ), { ...hewn( look, size, fine ), form: joined( sizedAs( cloth, size, [ 0, foot, sits ? - 0.03 * size : 0 ] ) ) }, { ...hewn( look, size, 0.42 * fine, { courses: false, dark: 0.26 } ), form: joined( sizedAs( flesh, size, [ 0, foot, sits ? - 0.03 * size : 0 ] ) ) } );
+	return thing( foot + high * size, plinth( wide * size, deep * size, foot, fine, look, size ), { ...hewn( look, size, fine ), form: joined( sizedAs( cloth, size, [ 0, foot, sits ? - 0.03 * size : 0 ] ) ) }, { ...hewn( look, size, 0.42 * fine, { courses: false, dark: 0.36 } ), form: joined( sizedAs( flesh, size, [ 0, foot, sits ? - 0.03 * size : 0 ] ) ) } );
 
 };
 /** A column in one stone with its beast. */
-const column = ( n: Coils, look: Look = GREY ): Thing => { const { column: shaft, beast, stout, high } = coiled( n ), fine = Math.max( 0.004, 0.045 * stout ), size = 9 * n.radius; return thing( high, { ...hewn( look, size, 1.5 * fine, { courses: false } ), form: joined( shaft ) }, { ...hewn( look, size, fine, { courses: false, dark: 0.24 } ), form: joined( beast ) } ); };
+const column = ( n: Coils, look: Look = GREY ): Thing => { const { column: shaft, beast, stout, high } = coiled( n ), fine = Math.max( 0.004, 0.045 * stout ), size = 9 * n.radius; return thing( high, { ...hewn( look, size, 1.5 * fine, { courses: false } ), form: joined( shaft ) }, { ...hewn( look, size, fine, { courses: false, dark: 0.34 } ), form: joined( beast ) } ); };
 /** A beast `size` metres high as it lies, and the iron that holds it, a link's bar so thick. The rings are let into blocks in the ground. */
 const chained = ( size: number, n: Guardian, link: number, rings: ReadonlyArray<readonly [ x: number, z: number ]>, look: Look = GREY ): Thing => {
 
 	const { stone, collar, high } = guardian( n ), fine = size / 230, foot = 0.13, top = foot * size, rears = n.stance === 'rearing', [ wide, deep, back ] = rears ? [ 0.78, 0.95, - 0.13 ] : [ 0.92, 1.95, - 0.12 ], block: Vec = [ 0.34 * size, 0.24 * size, 0.34 * size ];
 	const base = plinth( wide * size, deep * size, top, 1.4 * fine, look, size );
 	return thing( ( foot + high ) * size, { ...base, form: joined( [ { form: base.form, at: [ 0, 0, back * size ] }, ...rings.map( ( [ x, z ] ): Placed => ( { form: { kind: 'box', size: block }, at: [ x * size, - 0.07 * size, z * size ], turn: [ 0, 0.3 * x - 0.2 * z, 0 ] } ) ) ] ) },
-		{ ...hewn( look, size, fine, { courses: false, dark: 0.26 } ), form: joined( sizedAs( stone, size, [ 0, 0.98 * top, 0 ] ) ) },
+		{ ...hewn( look, size, fine, { courses: false, dark: 0.36 } ), form: joined( sizedAs( stone, size, [ 0, 0.98 * top, 0 ] ) ) },
 		forged( joined( sizedAs( shackles( { ...collar, at: [ collar.at[ 0 ], collar.at[ 1 ] + 0.98 * foot, collar.at[ 2 ] ] }, rings.map( ( [ x, z ] ): Vec => [ x, 0.05, z ] ), { thick: link / size, seed: n.seed } ), size ) ), { ...IRON, fine: Math.max( 0.006, 0.21 * link ) } ) );
 
 };
@@ -97,7 +97,7 @@ export const CARVINGS = {
 	/** a bank of clouds in stone, half a ring five metres across: at the foot of a dial, of a throne */
 	clouds: thing( 1.7, { ...hewn( PALE, 6, 0.012, { courses: false } ), form: joined( grouped( bankOf( Array.from( { length: 17 }, ( _, k ): Vec => { const a = ( k / 16 - 0.5 ) * Math.PI * 1.1; return [ 2.3 * Math.sin( a ), - 0.1, 2.3 * Math.cos( a ) - 1.6 ]; } ), { high: 1.5, size: 0.46, looks: ( [ x, , z ] ) => [ x, 0, z + 1.6 ], seed: 2 } ), 5, 0.02 ) ) } ),
 	/** someone 1.7 m high, to stand beside them */
-	someone: thing( 1.7, { ...GREY, surface: 'clay', face: {}, marks: [], fine: 0.007, skin: plainSkin( [ [ 0.33, 0.07, 0.045 ] ], { roughness: [ 0.8, 0.3 ] } ), form: joined( sizedAs( person( STANCES.greeting, { head: 'knot', skirt: 1, wide: true } ), 1.7 ) ) } ),
+	someone: thing( 1.7, { ...GREY, surface: 'clay', face: {}, chips: undefined, marks: [], fine: 0.007, skin: plainSkin( [ [ 0.33, 0.07, 0.045 ] ], { roughness: [ 0.8, 0.3 ] } ), form: joined( sizedAs( person( STANCES.greeting, { head: 'knot', skirt: 1, wide: true } ), 1.7 ) ) } ),
 } as const satisfies Record<string, Thing>;
 
 type Put = readonly [ of: keyof typeof CARVINGS, x: number, z: number, turn?: number ];

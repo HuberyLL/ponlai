@@ -19,7 +19,7 @@ export const toward = ( [ x, y, z ]: Vec, roll = 0 ): Vec => {
 };
 
 /** The scroll on a curl's face, for a radius of `r`; `way` 1 winds to the left. */
-const wound = ( r: number, way: 1 | - 1, start: number ): Carving[] => [ { on: 'front', step: r / 60, of: [ { line: scroll( 0, 0, 0.86 * r, 0.1 * r, start, way * 1.75 ), wide: 0.075 * r, high: 0.2 * r, cut: true, swell: 'crest' } ] } ];
+const wound = ( r: number, way: 1 | - 1, start: number ): Carving[] => [ { on: 'front', step: r / 60, of: [ { line: scroll( 0, 0, 0.86 * r, 0.1 * r, start, way * 1.75 ), wide: 0.105 * r, high: 0.24 * r, cut: true, swell: 'crest' } ] } ];
 
 /** One curl: a boss `r` across from its middle that looks along `n`. */
 export const curlOf = ( at: Vec, n: Vec, r: number, way: 1 | - 1 = 1, { deep = 0.55, start = 0.5, soft = 0.06 }: { deep?: number; start?: number; soft?: number } = {} ): Placed => ( { form: { kind: 'ball', size: [ 2 * r, 2 * r, 2 * deep * r ] }, at, turn: toward( n ), soft: soft * r, carved: wound( r, way, start ) } );

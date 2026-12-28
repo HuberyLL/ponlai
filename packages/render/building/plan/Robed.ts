@@ -11,6 +11,7 @@ import { mulberry32 } from '../../util/noise.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import type { Form, Placed } from '../../making/Form.ts';
 import { type Fold, type Lofted, type Spot2, type Station, type Worked, bows, loftedOf, pleats } from '../../making/Lofted.ts';
+import { toward } from './Clouds.ts';
 import { type Grip, handOf } from './Hands.ts';
 import { mirrored, sized } from './Rounded.ts';
 
@@ -203,9 +204,9 @@ export function robed( { stance, beard = 'none', dress = 'crown', holds, woman =
 	if ( seated ) cloth.push( ...lap( B, own ) );
 	else {
 
-		// the skirt under the robe, in fine even folds, and the tips of two shoes, broad and rolled up as clouds are
+		// the skirt under the robe, in fine even folds, and the tips of two shoes
 		cloth.push( of( { kind: 'lofted', side: DOWN, square: 2.1, line: [ [ 0, 0.5, 0, 0.12 * B, 0.085, 0.07 ], [ 0, 0.3, 0, 0.145 * B, 0.107, 0.09 ], [ 0, 0.12, 0, 0.17 * B, 0.13, 0.12 ], [ 0, 0.045, 0, 0.184 * B, 0.142, 0.146 ], [ 0, 0, 0, 0.197 * B, 0.155, 0.163 ] ], worked: { folds: pleats( { left: - 0.5, right: 0.5, count: 44, from: 0.05, sets: 0.1, wide: 0.0125, high: 0.009, bunched: 0.2, seed: own + 3 } ) } }, 0.003 ) );
-		cloth.push( ...both( ( e ) => [ of( { kind: 'lofted', side: [ 1, 0, 0 ], square: 2.8, ends: [ 'round', 'round' ], line: [ [ e * 0.056 * B, 0.013, 0.08, 0.034, 0.017 ], [ e * 0.06 * B, 0.014, 0.165, 0.036, 0.017 ], [ e * 0.063 * B, 0.017, 0.198, 0.037, 0.013 ], [ e * 0.065 * B, 0.03, 0.216, 0.037, 0.0085 ], [ e * 0.066 * B, 0.047, 0.219, 0.034, 0.0065 ], [ e * 0.066 * B, 0.058, 0.211, 0.026, 0.0055 ] ] }, 0.003 ) ] ) );
+		cloth.push( ...both( ( e ) => [ of( { kind: 'lofted', side: [ 1, 0, 0 ], square: 2.8, ends: [ 'round', 'round' ], line: [ [ e * 0.056 * B, 0.011, 0.08, 0.032, 0.017 ], [ e * 0.06 * B, 0.011, 0.165, 0.033, 0.017 ], [ e * 0.063 * B, 0.012, 0.19, 0.029, 0.0145 ], [ e * 0.064 * B, 0.016, 0.204, 0.021, 0.0095 ] ] }, 0.003 ) ] ) );
 		const hem = woman ? 0.12 : 0.2 + 0.06 * rng(), knots = stance === 'sword' ? 0.03 : 0;
 		cloth.push( ...both( ( e ) => [ laidOn( far, [ [ e * 0.006 + knots, 0.6 ], [ e * 0.015 + knots, 0.5 ], [ e * 0.021 + knots, 0.36 ], [ e * 0.026 + knots, hem + 0.02 * e ] ], 0.0135, 0.011, { folds: [ { line: [ [ - 0.09, 0.02 ], [ - 0.07, 1 ] ], wide: 0.003, high: - 0.004, as: 'groove' }, { line: [ [ - 0.4, 0.94 ], [ 0.4, 0.94 ] ], wide: 0.002, high: - 0.003, as: 'groove' } ] } ) ] ) );
 		cloth.push( ball( [ knots, belt, before( far, knots, belt ) + 0.015 ], [ 0.052, 0.05, 0.04 ], 0.006 ), ...both( ( e ) => [ ball( [ e * 0.034 + knots, belt + 0.006, before( far, knots, belt ) + 0.012 ], [ 0.056, 0.034, 0.028 ], 0.005, { turn: [ 0, 0, e * 0.35 ] } ) ] ) );
@@ -255,7 +256,7 @@ export function robed( { stance, beard = 'none', dress = 'crown', holds, woman =
 		const E: Vec = [ 0.195 * B, 0.18, 0.03 ], W: Vec = [ 0.07, 0.142, 0.165 ];
 		for ( const k of [ 0, 1 ] ) { const one = sleeve( S, E, W, { falls: [ 0.13, 0.14, 0.1, 0.08 ], mouth: true, drift: [ 0.02, 0.02 ], seed: own + 11 + 5 * k, cuff: 0.9, count: 3 } ); cloth.push( ...k ? right( one ) : one ); }
 		// one hand lies in the other, the thumbs touch
-		flesh.push( ...hand( 'offering', 0.118, [ 0.066, 0.122, 0.178 ], [ - 0.1, - 1.3, 0 ] ), ...right( hand( 'offering', 0.118, [ 0.066, 0.14, 0.18 ], [ - 0.1, - 1.3, 0 ] ) ) );
+		flesh.push( ...hand( 'cupped', 0.13, [ 0.07, 0.124, 0.172 ], toward( [ - 0.96, 0.02, 0.28 ], - 0.75 ) ), ...right( hand( 'cupped', 0.13, [ 0.066, 0.139, 0.176 ], toward( [ - 0.96, 0.06, 0.28 ], - 0.65 ) ) ) );
 		if ( holds === 'pearl' ) flesh.push( ball( [ 0, 0.187, 0.185 ], [ 0.058, 0.058, 0.058 ], 0.001 ) );
 		high = 0.555;
 

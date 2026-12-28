@@ -14,6 +14,8 @@ export interface Bent { fingers: ReadonlyArray<readonly [ number, number, number
 export const GRIPS = {
 	/** open and a little hollow, as one offers something on it */
 	offering: { fingers: [ [ 0.2, 0.22, 0.12 ], [ 0.16, 0.2, 0.12 ], [ 0.22, 0.24, 0.14 ], [ 0.3, 0.3, 0.16 ] ], spread: 0.08, thumb: [ 0.75, 0.45, 0.25 ] },
+	/** one of two that lie in each other in the lap, the fingers side by side */
+	cupped: { fingers: [ [ 0.3, 0.3, 0.2 ], [ 0.3, 0.3, 0.2 ], [ 0.32, 0.3, 0.2 ], [ 0.36, 0.32, 0.2 ] ], spread: 0, thumb: [ 0.3, 0.75, 0.35 ] },
 	/** closed round something as thick as a scroll */
 	fist: { fingers: [ [ 1.1, 1.45, 0.8 ], [ 1.2, 1.5, 0.8 ], [ 1.25, 1.5, 0.85 ], [ 1.3, 1.5, 0.9 ] ], spread: 0, thumb: [ 0.35, 1.05, 0.75 ] },
 	/** its palm on something round, the fingers bent down over it */
