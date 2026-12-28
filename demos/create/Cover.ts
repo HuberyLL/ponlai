@@ -1,12 +1,11 @@
-// The interface on a card of its own over a finished picture: its canvas, its letters and pen, and the
-// mouse and the keys, which it hears before the page does.
+// The interface over a finished picture: its letters and pen, and the mouse and the keys, which it hears
+// before the page does.
 import { Interface, InterfaceSheet, Letters, Pen, type InterfaceDevice } from '../../packages/ui/index.ts';
 import { lookOf } from '../../game/interface/index.ts';
 import { Settings } from '../../game/interface/data.ts';
 import 'lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css';
 import '@fontsource/ma-shan-zheng/400.css';
-import { DEFAULT_QUALITY } from '../../packages/render/setup.ts';
-import { GRAPHICS } from '../Graphics.ts';
+import { DEFAULT_QUALITY, PICTURE_GRAPHICS, createGraphics } from '../../packages/render/setup.ts';
 
 type Target = Parameters<InterfaceSheet[ 'draw' ]>[ 0 ];
 /** how many units high the picture is to the interface */
@@ -16,46 +15,30 @@ export interface Hands { key( code: string, down: boolean ): void; /** a drag be
 
 export class Cover {
 
-	readonly ui = new Interface( lookOf( new Settings( GRAPHICS, DEFAULT_QUALITY ) ) );
+	readonly ui = new Interface( lookOf( new Settings( createGraphics( [ PICTURE_GRAPHICS ] ), DEFAULT_QUALITY ) ) );
 	readonly pen: Pen;
 	private readonly letters = new Letters( document.fonts );
-	private readonly canvas = document.createElement( 'canvas' );
-	private readonly under: HTMLCanvasElement;
-	private readonly context: { configure( d: object ): void; getCurrentTexture(): Target };
 	private readonly sheet: InterfaceSheet;
 	private lived = 0;
 
-	/** `under`: the canvas the picture is drawn on, by the same card. */
-	constructor( device: InterfaceDevice, under: HTMLCanvasElement ) {
+	/** `canvas`: where the picture and this are shown, by the same card, in this `format`. */
+	constructor( device: InterfaceDevice, format: string, private readonly canvas: HTMLCanvasElement ) {
 
-		const { canvas } = this, format = ( navigator as unknown as { gpu: { getPreferredCanvasFormat(): string } } ).gpu.getPreferredCanvasFormat();
-		this.under = under;
-		under.after( canvas );
-		this.context = canvas.getContext( 'webgpu' ) as unknown as Cover[ 'context' ];
-		this.context.configure( { device, format, alphaMode: 'opaque' } );
 		this.sheet = new InterfaceSheet( device, format );
 		this.pen = new Pen( this.letters );
-		this.fit();
 
 	}
 
-	private fit(): void {
+	/** Draws the finished picture and the interface over it. */
+	draw( picture: object, to: object, dt: number ): void {
 
-		const { canvas, under } = this;
-		if ( canvas.width !== under.width || canvas.height !== under.height ) Object.assign( canvas, { width: under.width, height: under.height } );
-
-	}
-
-	/** Draws the interface over the picture that has just been drawn. */
-	draw( dt: number ): void {
-
-		this.fit();
+		const { canvas, pen, letters, ui, sheet } = this;
 		this.lived += dt;
-		this.letters.turn();
-		this.pen.clear( this.canvas.width, this.canvas.height, this.ui.size );
-		this.ui.frame( dt, this.pen );
-		this.sheet.lay( this.under );
-		this.sheet.draw( this.context.getCurrentTexture(), this.pen, this.letters, this.lived );
+		letters.turn();
+		pen.clear( canvas.width, canvas.height, ui.size );
+		ui.frame( dt, pen );
+		sheet.over( picture as Parameters<InterfaceSheet[ 'over' ]>[ 0 ] );
+		sheet.draw( to as Target, pen, letters, this.lived );
 
 	}
 

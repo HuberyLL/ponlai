@@ -11,7 +11,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { plainWorld, Ruled } from '../../packages/world/index.ts';
 import { settings } from '../AppSettings.ts';
-import { Folk } from '../stage/Folk.ts';
+import { Folk, MAN } from '../stage/Folk.ts';
 import { openPage } from '../stage/page.ts';
 import { lookBy } from '../stage/seen.ts';
 import { Joints } from './Joints.ts';
@@ -42,7 +42,7 @@ const thingOf = ( name: string | null | undefined ): MotionPlayer[ 'holds' ] => 
 export async function startMotionPage(): Promise<void> {
 
 	const { stage: { kit, canvas }, world, look, run, shows } = await openPage( { hour: 10, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: GROUND }, sky, upscaler ) );
-	const folk = await Folk.open( kit, world, 'all' ), stage = new THREE.Group(), root = new THREE.Group(), camera = new THREE.PerspectiveCamera( FOV, 1, 0.1, 1000 );
+	const folk = await Folk.open( kit, world, settings.get( 'motionWho' ) ?? MAN, settings.get( 'motionWith' ), 'all' ), stage = new THREE.Group(), root = new THREE.Group(), camera = new THREE.PerspectiveCamera( FOV, 1, 0.1, 1000 );
 	world.guests.push( new Ruled( kit, GROUND, LINES ) );
 	stage.position.y = GROUND;
 	root.name = 'figure';

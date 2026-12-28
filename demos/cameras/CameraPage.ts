@@ -12,7 +12,7 @@ import { BUILT, CameraSystem, GROUND, Hand, SHOTS, THIN, meet, together, travell
 import { HandInput, PAN_KEYS, TURN_KEYS } from '../../packages/camera/browser.ts';
 import { Lens, plainWorld } from '../../packages/world/index.ts';
 import { settings } from '../AppSettings.ts';
-import { Folk } from '../stage/Folk.ts';
+import { Folk, MAN } from '../stage/Folk.ts';
 import { openPage } from '../stage/page.ts';
 import { lookBy } from '../stage/seen.ts';
 import { CameraPanel, type Choice } from './CameraPanel.ts';
@@ -52,7 +52,7 @@ const BODIES = GROUND | BUILT | THIN;
 export async function startCameraPage(): Promise<void> {
 
 	const solids = yardSolids(), { stage, world, look, run, shows } = await openPage( { hour: 9.5, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: LEVEL, reach: REACH, high: ground, solids }, sky, upscaler ) );
-	const { kit, canvas } = stage, folk = await Folk.open( kit, world, 'own' ), view = new YardView( kit, world, solids ), lens = new Lens( kit );
+	const { kit, canvas } = stage, folk = await Folk.open( kit, world, MAN, null, 'own' ), view = new YardView( kit, world, solids ), lens = new Lens( kit );
 	world.guests.push( lens );
 	const options = { mouseLook: false, round: false, unrest: 1, turnRate: 2.4 };
 	// the shots as this page has them: the sliders change these
@@ -157,7 +157,7 @@ export async function startCameraPage(): Promise<void> {
 		if ( ( talking || shown === 'rackFocus' ) && ! friend.goal ) friend.turnTo( angleTo( friend.at, player.at ), dt );
 		player.show( dt );
 		friend.show( dt );
-		folk.show( dt );
+		folk.show();
 
 	}
 
@@ -192,7 +192,7 @@ export async function startCameraPage(): Promise<void> {
 		if ( v.cut ) view.settle( v.position, v.anchor, v.through ); else view.open( v.position, v.anchor, v.through, dt );
 		// (a camera inside someone does not see them)
 		for ( const w of [ player, friend ] ) folk.see( w.figure, ! camera.within( w.pose, w.pose.height, 0.35 ) );
-		folk.show( 0 );
+		folk.show();
 		if ( v.cut ) run.leapt();
 
 	}

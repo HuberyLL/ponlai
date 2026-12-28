@@ -215,13 +215,12 @@ export class MotionPlayer {
 			play.steps = 0;
 
 		}
-		const from = play.steps;
 		while ( play.steps < n ) play.step();
 		const { shown } = play.performer, { partner, people } = this;
 		pose( root, this.figure, shown );
 		if ( play instanceof Two ) pose( partner.root, partner.figure, play.other.shown );
 		people.see( partner.figure, play instanceof Two );
-		people.show( ( n - from ) * STEP );
+		people.show();
 		if ( ! this.seen ) return;
 		const [ thing ] = this.seen.shown;
 		if ( play instanceof Two ) this.thing.position.fromArray( play.at ); else this.thing.position.fromArray( shown.at );
