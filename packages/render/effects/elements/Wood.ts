@@ -101,17 +101,17 @@ const LIGHT = nightly( [ 1, 0.88, 0.62 ] );
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const woodOn: Fits<typeof wood> = {
 	// (on its skin: the lines of a ball lie at any depth, and whether it is full or hollow was up to the seed)
-	ball: [ { what: { ropes: 13, keeps: 1.3, thick: 0.017, least: 0.25, pitch: 0.2, reaches: 0.75, lifts: 0.08, strays: 0.014, high: 0, deep: 0.075, crook: 0.11, opens: 0.5, every: 0.07, leaf: 0.12, runs: 0.95, blooms: 9, within: 0.065, lights: 0.0005 }, where: shell( 0.135 ) } ],
-	stream: [ { what: { clings: 0, sets: 0.88, ropes: 7, thick: 0.027, least: 0.3, deep: 0.13, winds: 0.45, lags: 0.25, strays: 0.03, pitch: 0.6, crook: 0.2, opens: 0.4, every: 0.12, bare: 0.42, leaf: 0.17, within: 0.05, lights: 0.001 } } ],
-	person: [ { what: { ropes: 25, twines: 1, keeps: 1.3, thick: 0.02, least: 0.3, climbs: 0.42, clear: 0.13, reaches: 1.5, pitch: 0.2, lifts: 0.05, strays: 0.008, high: 0.022, crook: 0.075, every: 0.048, bare: 0.15, leaf: 0.135, lies: 0.75, runs: 1.4, lives: 6, blooms: 17, tendrils: 7 } } ],
-	ring: [ { what: { ropes: 7, thick: 0.026, keeps: 0.6, reaches: 3.8, runs: 4.5, opens: 0.5, winds: 0.8, deep: 0.06, every: 0.09, leaf: 0.17, blooms: 13, lights: 0.0009 } } ],
-	blade: [ { what: { ropes: 1, twines: 4, thick: 0.022, loose: 0.8, heart: true, pitch: 0.2, reaches: 1.2, lifts: 0, rolls: 0, sets: 0, strays: 0.003, high: 0, crook: 0.03, tapers: 1.1, every: 0.1, bare: 0.2, leafy: 0.45, leaf: 0.12, lies: 0.6, runs: 2, opens: 0.24, lives: 6, blooms: 0, tendrils: 9, lights: 0.0016 } } ],
+	ball: [ { what: { ropes: 13, keeps: 1.3, thick: 0.017, least: 0.25, pitch: 0.2, reaches: 0.75, lifts: 0.08, strays: 0.014, high: 0, deep: 0.075, crook: 0.11, opens: 0.5, every: 0.07, leaf: 0.12, runs: 0.95, blooms: 9, within: 0.065, lights: 0.0009 }, where: shell( 0.135 ) } ],
+	stream: [ { what: { clings: 0, sets: 0.88, ropes: 7, thick: 0.027, least: 0.3, deep: 0.13, winds: 0.45, lags: 0.25, strays: 0.03, pitch: 0.6, crook: 0.2, opens: 0.4, every: 0.12, bare: 0.42, leaf: 0.17, within: 0.05, lights: 0.0032 } } ],
+	person: [ { what: { ropes: 25, twines: 1, keeps: 1.3, thick: 0.02, least: 0.3, climbs: 0.42, clear: 0.13, reaches: 1.5, pitch: 0.2, lifts: 0.05, strays: 0.008, high: 0.022, crook: 0.075, every: 0.048, bare: 0.15, leaf: 0.135, lies: 0.75, runs: 1.4, lives: 6, blooms: 17, tendrils: 7, lights: 0.0015 } } ],
+	ring: [ { what: { ropes: 7, thick: 0.026, keeps: 0.6, reaches: 3.8, runs: 4.5, opens: 0.5, winds: 0.8, deep: 0.06, every: 0.09, leaf: 0.17, blooms: 13, lights: 0.0022 } } ],
+	blade: [ { what: { ropes: 1, twines: 4, thick: 0.022, loose: 0.8, heart: true, pitch: 0.2, reaches: 1.2, lifts: 0, rolls: 0, sets: 0, strays: 0.003, high: 0, crook: 0.03, tapers: 1.1, every: 0.1, bare: 0.2, leafy: 0.45, leaf: 0.12, lies: 0.6, runs: 2, opens: 0.24, lives: 6, blooms: 0, tendrils: 9, lights: 0.007 } } ],
 	// (it runs out through the ground: roots that arch out of it one behind the other)
 	wave: [ { what: { ropes: 31, great: 9, twines: 1, keeps: 0, thick: 0.06, least: 0.4, leaps: 0.69, bounds: 1, tapers: 0.2, reaches: 4, lifts: 0, rolls: 0, strays: 0.012, high: 0, pitch: 0.28, crook: 0.06, opens: 0.12, every: 0.04, bare: 0.2, leaf: 0.13, tendrils: 5, runs: 31, lives: 1.6, lights: 0.002 }, where: going( disc( 1.8, 0.15 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 1 ], [ 1.1, 1 ], [ 1.9, 0 ] ] } } ],
 	phoenix: [
-		{ what: { ropes: 166, twines: 1, runners: 0, keeps: 0.3, thick: 0.008, least: 0.8, reaches: 1.3, lifts: 0, sets: 0, strays: 0.004, high: 0, crook: 0.05, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0012, lies: 1, runs: 1.6, lives: 6, blooms: 0, tendrils: 0 } },
-		{ what: { ropes: 38, twines: 1, runners: 0, keeps: 0, thick: 0.012, least: 0.8, reaches: 1.6, lifts: 0, sets: 0, strays: 0.006, high: 0, crook: 0.03, every: 0.035, bare: 0.3, leaf: 0.07, lights: 0.0012, lies: 0.9, runs: 2.2, lives: 6, blooms: 0, tendrils: 0 } },
-		{ what: { ropes: 45, twines: 1, runners: 0, keeps: 0.3, thick: 0.009, least: 0.7, reaches: 2.2, lifts: 0, sets: 0, strays: 0.012, high: 0, crook: 0.08, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0012, lies: 1, runs: 2.2, lives: 6, blooms: 31, tendrils: 9 } },
+		{ what: { ropes: 166, twines: 1, runners: 0, keeps: 0.3, thick: 0.008, least: 0.8, reaches: 1.3, lifts: 0, sets: 0, strays: 0.004, high: 0, crook: 0.05, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0038, lies: 1, runs: 1.6, lives: 6, blooms: 0, tendrils: 0 } },
+		{ what: { ropes: 38, twines: 1, runners: 0, keeps: 0, thick: 0.012, least: 0.8, reaches: 1.6, lifts: 0, sets: 0, strays: 0.006, high: 0, crook: 0.03, every: 0.035, bare: 0.3, leaf: 0.07, lights: 0.0038, lies: 0.9, runs: 2.2, lives: 6, blooms: 0, tendrils: 0 } },
+		{ what: { ropes: 45, twines: 1, runners: 0, keeps: 0.3, thick: 0.009, least: 0.7, reaches: 2.2, lifts: 0, sets: 0, strays: 0.012, high: 0, crook: 0.08, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0038, lies: 1, runs: 2.2, lives: 6, blooms: 31, tendrils: 9 } },
 	],
 };
 
