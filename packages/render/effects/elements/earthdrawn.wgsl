@@ -99,7 +99,7 @@ fn rockAt( p: vec3f, s: Set, beds: f32 ) -> f32 {
 
 		let side = sides[ few[ k ] ];
 		let off = offSide( side, p, s.size );
-		if ( side.kind == SKIN ) { out = rounded( out, off + u.worn, chips + 0.05 * s.wide ); } else { out = rounded( out, off + side.sign * u.breaks + JOINT, chips ); }
+		if ( side.kind == STONE_SKIN ) { out = rounded( out, off + u.worn, chips + 0.05 * s.wide ); } else { out = rounded( out, off + side.sign * u.breaks + JOINT, chips ); }
 
 	}
 	return out;
@@ -120,7 +120,7 @@ fn toldAt( p: vec3f, n: vec3f, s: Set, beds: f32 ) -> Told {
 
 		let side = sides[ k ];
 		let off = offSide( side, p, s.size );
-		if ( side.kind == SKIN ) { if ( off + u.worn > skin ) { skin = off + u.worn; on = k; } continue; }
+		if ( side.kind == STONE_SKIN ) { if ( off + u.worn > skin ) { skin = off + u.worn; on = k; } continue; }
 		// (of its breaks the one it lies on, by the way it faces too)
 		let at = off + side.sign * u.breaks - 0.02 * s.wide * ( 1 - select( dot( n, side.faces ), 1.0, side.kind == FLAKE ) );
 		if ( at > broke ) { next_ = broke; broke = at; with_ = k; } else { next_ = max( next_, at ); }

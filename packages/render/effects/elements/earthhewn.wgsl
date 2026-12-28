@@ -6,7 +6,7 @@
 // flakes were struck off it.
 struct Side { faces: vec3f, off: f32, kind: f32, other: f32, sign: f32, spare: f32 }
 
-const SKIN = 0.0;
+const STONE_SKIN = 0.0;
 const BREAK = 1.0;
 /** The scar of a flake that was struck off: a rod with round ends is taken out of the stone. `faces` is its middle, `off` how wide it is, and its last three numbers are the way from there to its inner end. */
 const FLAKE = 3.0;
