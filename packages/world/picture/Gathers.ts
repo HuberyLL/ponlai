@@ -1,32 +1,32 @@
 // How the pictures, each shifted by a part of a pixel, become one that is steady and has no steps: by the upscaler, or for a tool by the
 // plain mean that the upscaler is measured against. Both take the same of a drawn picture: its light, its depth, and how far what is there has gone.
 import { TEXTURE, type Bindings, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { halton, type Vec } from '../maths.ts';
+import { halton } from '../maths.ts';
 import back from './back.wgsl?raw';
 import frame from './frame.wgsl?raw';
 import soft from './soft.wgsl?raw';
 import truth from './truth.wgsl?raw';
 import went from './went.wgsl?raw';
 
-/** An upscaler that makes its passes itself ( render/post/fsr3/Alone.ts ): `inputs` are written before it runs, `output` holds what comes of them. */
+/** An upscaler that makes its passes itself ( render/upscale/Upscaler.ts ): `inputs` are written before it runs, `output` holds what comes of them. */
 export interface Upscales {
 	/** ( both are others after `resize` ) */
 	readonly inputs: { colour: object; depth: object; moved: object };
 	readonly output: object;
 	/** Hands back how far to shift the next picture, in its own pixels, right and up. */
-	begin( view: { eye: readonly number[]; target: readonly number[]; fov: number; near: number }, time: number, step: number ): [ x: number, y: number ];
+	begin( view: { fov: number; near: number }, step: number ): [ x: number, y: number ];
 	reset(): void;
 	run(): void;
 	/** Takes other sizes, and forgets the pictures before. */
 	resize( drawn: Size, shown: Size ): void;
 }
 interface Size { width: number; height: number }
-interface Seen { eye: Vec; toward: Vec; angle: number; near: number }
+interface Seen { angle: number; near: number }
 export type MakesUpscaler = ( drawn: Size, shown: Size ) => Upscales;
 
 export interface Gathers {
 	/** Before a picture is drawn: how far to shift it, in parts of it. */
-	begin( drawn: Size, shown: Size, seen: Seen, time: number, step: number ): [ number, number ];
+	begin( drawn: Size, shown: Size, seen: Seen, step: number ): [ number, number ];
 	/** Gathers what was drawn into `gathered`, as large as it is shown. */
 	run( lies: Bindings, gathered: GpuTexture ): void;
 	/** All that was gathered is forgotten. */
@@ -41,7 +41,7 @@ export class Upscaled implements Gathers {
 
 	constructor( private readonly kit: Kit, private readonly make: MakesUpscaler ) {}
 
-	begin( drawn: Size, shown: Size, { eye, toward, angle, near }: Seen, time: number, step: number ): [ number, number ] {
+	begin( drawn: Size, shown: Size, { angle, near }: Seen, step: number ): [ number, number ] {
 
 		if ( ! this.one || ! same( this.one.drawn, drawn ) || ! same( this.one.shown, shown ) ) {
 
@@ -50,7 +50,7 @@ export class Upscaled implements Gathers {
 			this.one = { by: by ?? this.make( drawn, shown ), drawn, shown };
 
 		}
-		const [ x, y ] = this.one.by.begin( { eye, target: eye.map( ( v, k ) => v + toward[ k ] ), fov: angle, near }, time, step );
+		const [ x, y ] = this.one.by.begin( { fov: angle, near }, step );
 		return [ x / drawn.width, y / drawn.height ];
 
 	}

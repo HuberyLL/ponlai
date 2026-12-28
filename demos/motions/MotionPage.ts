@@ -15,7 +15,7 @@ import { abs, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, ve
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startScene, bakeRainCollision, createMovingShadows, declareSceneEvents, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
-import type { Look } from '../../packages/render/setup.ts';
+import type { Look } from '../../packages/render/frame.ts';
 import { figureLook, loadFigure, loadMotions } from '../../packages/figure/index.ts';
 import { settings } from '../AppSettings.ts';
 import { groundDisc, surface } from '../scenes/TestScene.ts';

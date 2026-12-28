@@ -5,9 +5,7 @@
 // As a game's menu does, every option a preset sets has one choice per tier, named by it (`levels`:
 // low, medium, high, ultra), whose fields are that tier's row of its layer's table: a preset is the
 // same level of every such option, and the values have one home, the table. An option that was a
-// switch has four levels too, low's off. The menu shows what a game's does, the sea's reflections
-// and the haze among them even where a level saves little, and an option may set several fields
-// that make one thing (the clouds' view, dome, march and shadow; the sky's light and its cadences).
+// switch has four levels too, low's off, and an option may set several fields that make one thing.
 // What is not the profile's (the controls, the interface, the brightness) is the
 // app's own.
 //
@@ -38,11 +36,19 @@
 //   profile, every tier row is one choice of every option, every option sets runtime settings only,
 //   and no two layers declare one name.
 //
-// This module imports types, the table and the settings' reader only, so the CPU-only tools read it
-// under plain node.
-import { QUALITY, RUNTIME_PARTS, RUNTIME_READ, profileOf, type QualityProfile, type QualityTable, type RuntimeParts } from './Quality.ts';
+// This module imports the tiers' names and the settings' reader only, so the CPU-only tools read it
+// under plain node. The tables are Picture.ts (what the player's interface offers) and Quality.ts with
+// assemble/PipelineGraphics.ts (the frame graph's).
 import { QUALITY_TIERS, isQualityTier, type QualityTier } from './QualityTiers.ts';
 import { settings } from './Settings.ts';
+
+/** A layer's profile per tier. */
+export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
+
+/** A layer's runtime parts: each part of the scene that applies runtime settings, by name, with the
+ * paths of the settings it applies, in the order the parts apply. The stage that builds a part
+ * registers its function (QualityParts.ts). */
+export type RuntimeParts = Readonly<Record<string, readonly string[]>>;
 
 /** Where the menu shows an option: the display page, or a section of the graphics page. */
 export type GraphicsGroup = 'display' | 'image' | 'shadows' | 'lighting' | 'world' | 'effects';
@@ -80,6 +86,37 @@ export interface QualityLayer<P extends object = object, Parts extends RuntimePa
 	readonly options: readonly GraphicsOption[];
 }
 
+/**
+ * A layer's profile at a tier with `tier.<setting path>=<value>` overrides over it, for A/B
+ * captures of one setting (`tier.post.hazeGrid.width=128`, `tier.water.mirrorScale=0.75`) and for
+ * the player's graphics options, applied in order, so a later one wins. An override whose first
+ * name is not a field of this table is another layer's and is skipped (`unknownOverrides`
+ * checks those); one that names a field of this table must name an existing
+ * setting under it. Numbers, booleans and comma lists are parsed, and a value that opens with `{`
+ * or `[` is JSON that replaces the whole setting (`tier.cloudView={"render":0.5}`).
+ */
+export function profileOf<P extends object>( table: QualityTable<P>, tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> ): P {
+
+	// a JSON copy, not structuredClone: that keeps the table's shared objects shared (the tiers'
+	// `taa` copies share TAA's nested arrays), so an override of one setting would change its siblings too
+	const profile = JSON.parse( JSON.stringify( table[ tier ] ) ) as P;
+	for ( const [ key, raw ] of overrides ) {
+
+		const path = key.slice( 5 ).split( '.' );
+		if ( ! ( path[ 0 ] in profile ) ) continue;
+		let node = profile as unknown as Record<string, unknown>;
+		for ( const name of path.slice( 0, - 1 ) ) node = node?.[ name ] as Record<string, unknown>;
+		const last = path[ path.length - 1 ];
+		if ( ! node || typeof node !== 'object' || ! ( last in node ) ) throw new RangeError( `Unknown quality setting: ${ key }` );
+		const parse = ( v: string ): unknown => v === 'true' ? true : v === 'false' ? false : v !== '' && Number.isFinite( Number( v ) ) ? Number( v ) : v;
+		if ( raw.startsWith( '{' ) || raw.startsWith( '[' ) ) node[ last ] = JSON.parse( raw ) as unknown;
+		else node[ last ] = Array.isArray( node[ last ] ) ? raw.split( ',' ).map( parse ) : parse( raw );
+
+	}
+	return profile;
+
+}
+
 /** Undefined where the path (`water.mirrorScale`) names no field. */
 export function profileAt( profile: object, path: string ): unknown {
 
@@ -115,67 +152,6 @@ export function option( id: string, group: GraphicsGroup, fields: readonly strin
 
 }
 
-const CLOUDS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows' ];
-const WATER = [ 'refractedSun', 'swimmerShadows' ];
-const MIRROR = [ 'water.mirrorScale', 'water.mirrorContent' ];
-// the rain's drops and its veil's and ripples' shading
-const PARTICLES = [ 'rainDrops', 'rainShading' ];
-const GI = [ 'environmentSource', 'skyUpdateInterval', 'environmentEvery' ];
-
-/** In the menu's order; an option's choices from the least to the most. */
-const RENDER_OPTIONS: readonly GraphicsOption[] = [
-	// the output's height in device pixels, its width by the view's aspect
-	option( 'resolution', 'display', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ), { preset: false } ),
-	option( 'dynamic', 'display', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ), { preset: false } ),
-	// the pacer's rate: auto, the tier's (`frameRate`), or every n-th refresh of the
-	// player's display, so each choice is a rate the display holds evenly (a menu offers those at 30 fps
-	// or above, FramePacer `choices()`, and names each by its rate: 120, 60, 40 and 30 at 120 Hz)
-	option( 'frameRate', 'display', [ 'frameDivisor' ], choices( 'frameDivisor', [ [ 'auto', 0 ], [ '1', 1 ], [ '2', 2 ], [ '3', 3 ], [ '4', 4 ] ] ), { preset: false } ),
-	// No anti-aliasing option: the game runs its TAA, the tier's `aa`. The resolution over the
-	// render per axis, the upscalers' ratios (FSR's and DLSS's): the presets take native to
-	// performance; ultra performance is the player's own
-	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'native', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultraPerformance', 3 ] ] ), { preset: true } ),
-	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: false } ),
-	option( 'filtering', 'image', [ 'textureFiltering' ], levels( QUALITY, [ 'textureFiltering' ] ), { preset: true } ),
-	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], levels( QUALITY, [ 'sunShadowMap' ] ), { preset: true } ),
-	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
-	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], levels( QUALITY, [ 'meadowShadows' ] ), { preset: true } ),
-	// those shadows over the whole scene: at a culm's foot, in a rock's seams
-	option( 'contactShadows', 'shadows', [ 'contactShadows' ], levels( QUALITY, [ 'contactShadows' ] ), { preset: true } ),
-	// the sun's soft shadow's samples: its penumbra's grain, not its width
-	option( 'shadowFilter', 'shadows', [ 'shadowFilter' ], levels( QUALITY, [ 'shadowFilter' ] ), { preset: true } ),
-	// the shadows of what moves (the birds, the crabs, the people): their map's size, low's none
-	option( 'movingShadows', 'shadows', [ 'movingShadowMap' ], levels( QUALITY, [ 'movingShadowMap' ] ), { preset: true } ),
-	option( 'ao', 'lighting', [ 'ao', 'aoSteps' ], levels( QUALITY, [ 'ao', 'aoSteps' ] ), { preset: true } ),
-	// the sky's light as the scene takes it: the environment's source, how often the sky is baked
-	// again and the environment filtered from it (a bake's cost comes in one frame every interval)
-	option( 'globalIllumination', 'lighting', GI, levels( QUALITY, GI ), { preset: true } ),
-	// with the share of the clouds' shadow map refreshed a frame
-	option( 'clouds', 'lighting', CLOUDS, levels( QUALITY, CLOUDS ), { preset: true } ),
-	option( 'haze', 'lighting', [ 'post.hazeGrid' ], levels( QUALITY, [ 'post.hazeGrid' ] ), { preset: true } ),
-	// the sun's shafts through the haze: its shadow's samples per cell of its grid
-	option( 'volumetricLight', 'lighting', [ 'hazeShadowSamples' ], levels( QUALITY, [ 'hazeShadowSamples' ] ), { preset: true } ),
-	// the distance at which the plants take their far level and thin out, the meadow's thinning too
-	option( 'detail', 'world', [ 'detailDistance' ], levels( QUALITY, [ 'detailDistance' ] ), { preset: true } ),
-	// the water's own work: how often the sun's map under the water is drawn again as the sun
-	// turns, and whether what swims casts its shadow on the floor
-	option( 'water', 'world', WATER, levels( QUALITY, WATER ), { preset: true } ),
-	// what the sea's mirror draws, and its size over the render's, per axis; low's is the sky alone
-	option( 'reflections', 'world', MIRROR, levels( QUALITY, MIRROR ), { preset: true } ),
-	option( 'particles', 'world', PARTICLES, levels( QUALITY, PARTICLES ), { preset: true } ),
-	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: false } ),
-	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: false } ),
-	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ), { preset: false } ),
-	// post/LensEffects.ts
-	option( 'depthOfField', 'effects', [ 'effects.depthOfField' ], choices( 'effects.depthOfField', [ [ 'off', 0 ], [ 'on', 1 ], [ 'high', 2 ] ] ), { preset: false } ),
-	// under the temporal anti-aliasing only: it reads the velocity
-	option( 'motionBlur', 'effects', [ 'effects.motionBlur' ], choices( 'effects.motionBlur', [ [ 'off', 0 ], [ 'low', 1 ], [ 'high', 2 ] ] ), { preset: false } ),
-	option( 'filmGrain', 'effects', [ 'effects.filmGrain' ], choices( 'effects.filmGrain', [ [ 'off', 0 ], [ 'low', 1 ], [ 'medium', 2 ], [ 'high', 3 ] ] ), { preset: false } ),
-	option( 'chromaticAberration', 'effects', [ 'effects.chromaticAberration' ], on( 'effects.chromaticAberration' ), { preset: false } ),
-];
-
-export const RENDER_GRAPHICS: QualityLayer<QualityProfile, typeof RUNTIME_PARTS> = { name: 'render', table: QUALITY, parts: RUNTIME_PARTS, read: RUNTIME_READ, options: RENDER_OPTIONS };
-
 export type GraphicsPreset = QualityTier | 'custom';
 
 /** What the app stores for the player. */
@@ -188,9 +164,9 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 9;
+export const GRAPHICS_VERSION = 10;
 
-/** A setting's value as a `tier.<path>` override takes it (Quality.ts `profileOf`). */
+/** A setting's value as a `tier.<path>` override takes it (`profileOf`). */
 export function overrideValue( value: unknown ): string {
 
 	return value !== null && typeof value === 'object' ? JSON.stringify( value ) : String( value );

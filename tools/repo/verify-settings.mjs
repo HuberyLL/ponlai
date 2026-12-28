@@ -185,7 +185,7 @@ for ( const [ name, spec ] of [ ...Object.entries( SETTINGS ), ...Object.entries
 }
 
 // the entries' order
-const INSTALLS = [ '../packages/render/setup.ts', './AppSettings.ts', './Graphics.ts' ];
+const INSTALLS = [ '../packages/render/setup.ts', '../packages/render/frame.ts', './AppSettings.ts', './Graphics.ts' ];
 for ( const entry of readdirSync( path.join( ROOT, 'demos' ) ).filter( ( f ) => f.endsWith( 'Boot.ts' ) ) ) {
 
 	const boot = readFileSync( path.join( ROOT, 'demos', entry ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );

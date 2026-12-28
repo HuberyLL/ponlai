@@ -1,5 +1,6 @@
-// The graphics of the pages: the quality settings of every layer they build, and the tier an address asks for.
-import { DEFAULT_QUALITY, RENDER_GRAPHICS, createGraphics, isQualityTier, type QualityTier } from '../packages/render/setup.ts';
+// The graphics of the pages that the frame graph draws: the quality settings of every layer they build, and the tier an address asks for.
+import { RENDER_GRAPHICS } from '../packages/render/frame.ts';
+import { DEFAULT_QUALITY, createGraphics, isQualityTier, type QualityTier } from '../packages/render/setup.ts';
 import type { PageSettingsQuery } from './AppSettings.ts';
 
 export const GRAPHICS = createGraphics( [ RENDER_GRAPHICS ] );

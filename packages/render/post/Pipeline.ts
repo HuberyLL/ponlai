@@ -22,7 +22,7 @@ import { jitter } from './Jitter.ts';
 import { MEADOW_SHADOWS, SS_SHADOW, contactShadowsOn, meadowDepthMaterial, meadowShadows, screenShadeSize, meadowShadowsOn, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
 import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoOn, gtaoProjection, gtaoView } from './GTAO.ts';
 import { Settled, type SettleFrame } from './Settled.ts';
-import type { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
+import type { Fsr3Upscaler } from './Fsr3Upscaler.ts';
 import type { GroundTruth } from './GroundTruth.ts';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph, type ResourceHandle, type SizeClass } from './graph/FrameGraph.ts';
@@ -122,7 +122,7 @@ import { LensEffects } from './LensEffects.ts';
 //
 // The composite writes veilReactive beside hdr (under FSR 3), and the resolve runs after the
 // composite, before the rest of the post chain:
-//   FSR 3 (taa: fsr3/Fsr3Upscaler.ts) ── its compute passes on hdr, the nearest surface's depth,
+//   FSR 3 (taa: Fsr3Upscaler.ts) ── its compute passes on hdr, the nearest surface's depth,
 //     the velocity and veilReactive, into its output: scene radiance at the canvas's size (an
 //     import written through storage); the rest's held copy of the last running output (fsr3Held)
 //     is read instead while the rest's sequence runs

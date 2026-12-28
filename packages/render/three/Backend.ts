@@ -9,6 +9,7 @@
 // The WebGPU types are the few members used (the project builds without @webgpu/types): a caller
 // with its own narrower type of the device names it as the type argument.
 
+export { gpuDevice, gpuTexture } from '../util/ThreeDevice.ts';
 import type { BufferGeometry, Camera, Material, Object3D, RenderTarget, Texture } from 'three/webgpu';
 
 type Callable = ( this: unknown, ...args: unknown[] ) => unknown;
@@ -19,7 +20,6 @@ type Backend = Record<string, unknown> & {
 	trackTimestamp: boolean;
 	timestampQueryPool: Record<string, Pool | null>;
 	hasFeature( name: string ): boolean;
-	get( object: unknown ): { texture?: object };
 };
 type AdapterInfo = { vendor?: string; architecture?: string; device?: string; description?: string };
 type Pool = {
@@ -45,12 +45,6 @@ function through( host: object, own: Callable | null, method: string ): Callable
 export function isWebGPU( renderer: unknown ): boolean {
 
 	return backendOf( renderer ).isWebGPUBackend === true;
-
-}
-
-export function gpuDevice<Device = unknown>( renderer: unknown ): Device {
-
-	return backendOf( renderer ).device as Device;
 
 }
 
@@ -81,13 +75,6 @@ export function canvasExtended( renderer: unknown ): boolean {
 
 	type Context = { getConfiguration?(): { toneMapping?: { mode?: string } } | null } | null;
 	return canvasContext<Context>( renderer )?.getConfiguration?.()?.toneMapping?.mode === 'extended';
-
-}
-
-/** The GPUTexture three made for `texture` (undefined while three has made none). */
-export function gpuTexture<Texture = object>( renderer: unknown, texture: object ): Texture | undefined {
-
-	return backendOf( renderer ).get( texture ).texture as Texture | undefined;
 
 }
 

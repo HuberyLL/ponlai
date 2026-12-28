@@ -4,9 +4,9 @@ import type { Fsr3Bindings } from './Bindings.ts';
 import { ClampLoad } from './Common.ts';
 import type { Neighbourhood } from './PrepareReactivity.ts';
 
-// The game's TAA: FSR 3 specialised for this renderer.
+// FSR 3 specialised for this renderer.
 //
-// Work the stock upscaler does that this renderer can skip or share (Antialiasing.ts: aa=taa). The
+// Work the stock upscaler does that this renderer can skip or share. The
 // port's own files stay as upstream's (their headers list every difference); each specialisation
 // here wraps one pass's body in Passes.ts, or replaces what it reads.
 // A specialisation is judged on moving content too (an animal crossing the meadow, its shadow, a

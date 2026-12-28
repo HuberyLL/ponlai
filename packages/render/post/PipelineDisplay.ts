@@ -19,7 +19,7 @@ import { FSR3, GROUND_TRUTH, TEMPORAL } from './Antialiasing.ts';
 import { onTaaCut } from './Motion.ts';
 import { preExposed, preExposure, sceneUnits } from './PreExposure.ts';
 import { onSceneCut } from './SceneEvents.ts';
-import { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
+import { Fsr3Upscaler } from './Fsr3Upscaler.ts';
 import { GroundTruth } from './GroundTruth.ts';
 import { DEFAULT_QUALITY, QUALITY, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph } from './graph/FrameGraph.ts';
@@ -229,7 +229,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		tHdr = p.fsr3 ? p.fsr3.source( uv() ) : p.groundTruth ? p.groundTruth.source( uv() ) : texture( g.texture( hdr ), uv() );
 
 	}
-	// (FSR's output is sharpened here, not in a pass of FSR's own: fsr3/Specialised.ts, Sharpening)
+	// (FSR's output is sharpened here, not in a pass of FSR's own: upscale/Specialised.ts, Sharpening)
 	const hdrColor: V3 = p.fsr3 ? p.fsr3.sharpened() as unknown as V3 : tHdr ? tHdr.rgb : composited;
 	// without the composite pass the histograms are never taken, and the meter reads none;
 	// `shared.skyMeterLog2` must be set before the pipeline is made

@@ -189,7 +189,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart. It stands on its own, on a page of its own (`demos/scenes/detail/`). |
 | `packages/render/post/` | The frame's passes: the scene's passes, anti-aliasing, upscaling, exposure, bloom, the lens's optional effects and the display chain. |
 | `packages/render/post/graph/` | The frame graph, which declares every pass and its targets and precompiles their pipelines. |
-| `packages/render/post/fsr3/` | The FSR 3 upscaler, and its specialisation for this renderer: its TAA. |
+| `packages/render/upscale/` | The FSR 3 upscaler ([Upscaler.ts](packages/render/upscale/Upscaler.ts)), which brings a picture drawn small to its full size; three.js makes its shaders. |
 | `packages/render/look/` | The look's table types, their readers and the neutral set. |
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |

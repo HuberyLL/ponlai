@@ -1,7 +1,7 @@
 // Checks the graphics menu's options against the layers' quality tables, with no browser and no GPU.
 //
 // It loads the app's merged model (demos/Graphics.ts: the render pipeline's part of the quality,
-// packages/render/GraphicsOptions.ts `RENDER_GRAPHICS`, the one layer today) and, for what needs two,
+// packages/render/assemble/PipelineGraphics.ts `RENDER_GRAPHICS`, the one layer today) and, for what needs two,
 // a small layer of its own beside it. Run it after a change to the options or the tiers' rows; it is
 // part of `npm run check`. It checks:
 // - The layers: no two declare the same field, option or runtime part, and merging two that do
@@ -48,7 +48,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../kit/root.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
-import { GRAPHICS_VERSION, RENDER_GRAPHICS, createGraphics, profileAt } from '../../packages/render/GraphicsOptions.ts';
+import { GRAPHICS_VERSION, createGraphics, profileAt } from '../../packages/render/GraphicsOptions.ts';
+import { RENDER_GRAPHICS } from '../../packages/render/assemble/PipelineGraphics.ts';
 import { qualityProfile } from '../../packages/render/Quality.ts';
 import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
 import { QualityParts } from '../../packages/render/QualityParts.ts';

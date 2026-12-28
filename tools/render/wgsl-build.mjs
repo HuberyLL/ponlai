@@ -23,7 +23,7 @@
 //                read as their modules load: `aa=`, `quality=`, debug flags); default none
 //
 // Entries in tools/render/wgsl-build/ (each file's header says what it stands in):
-//   fsr3               every kernel of packages/render/post/fsr3/, by the page's own `Fsr3Upscaler` in a
+//   fsr3               every kernel of packages/render/upscale/, by the page's own `Fsr3Upscaler` in a
 //                      frame's order, the reactive-mask generator and the debug view included
 //   ambient-relight    the sky's projection, the relight, its readback and the probes' debug view
 //                      (packages/render/lighting/AmbientRelight.ts)

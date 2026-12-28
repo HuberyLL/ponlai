@@ -26,7 +26,7 @@ import type { Look } from './look/Look.ts';
 import { DAY_PRESETS, type DayPreset, DayCycle, sunRising } from './sky/DayCycle.ts';
 import { isParkedWeather, WEATHER_PRESETS, type WeatherName, isWindLevel, type WindLevel, Weather, type TunedField, type WeatherState, cloudedShare, type WindChoice } from './sky/Weather.ts';
 import type { QualityProfile, QualityTier, RUNTIME_PARTS } from './Quality.ts';
-import { RENDER_GRAPHICS } from './GraphicsOptions.ts';
+import { RENDER_GRAPHICS } from './assemble/PipelineGraphics.ts';
 import { QualityParts, type LayerParts } from './QualityParts.ts';
 import { Wind, weatherWind } from './weather/Wind.ts';
 import { Rain, setRainShading } from './weather/Rain.ts';

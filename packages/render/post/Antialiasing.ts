@@ -7,7 +7,7 @@
 //
 // Modes:
 // - `taa`: the game's temporal anti-aliasing and every tier's default: AMD's FSR 3.1 upscaler
-//   specialised to this renderer (post/fsr3/), jittered with FSR's sequence (Jitter.ts), with
+//   specialised to this renderer (upscale/), jittered with FSR's sequence (Jitter.ts), with
 //   motion vectors (Motion.ts), resolved and brought to the canvas's size on the composite's HDR
 //   image, before the bloom and the grade, which run on its output (Pipeline.ts);
 // - `off`: no jitter and no history, the vegetation's dither fixed per pixel, upscaled by FSR 1
