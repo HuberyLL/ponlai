@@ -19,6 +19,7 @@ export { writeMeter } from './lighting/MeterLight.ts';
 export { MovingShadows } from './lighting/MovingShadows.ts';
 export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.ts';
 export { PersonSkeleton } from './people/Bones.ts';
+export { PersonMaker } from './people/Maker.ts';
 export { People, readPerson, readShared } from './people/People.ts';
 export { pose, posed, type Pose } from './people/Poses.ts';
 export type { PersonFile, SharedFile } from './people/PeopleFile.ts';

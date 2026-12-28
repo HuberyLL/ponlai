@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { array, attribute, cameraProjectionMatrix, clamp, cos, cross, dot, exp, float, floor, fract, log, mat3, max, min, mix, modelViewMatrix, normalize, positionGeometry, pow, select, sin, smoothstep, sqrt, varying, vec3, vec4, viewport } from 'three/tsl';
+import { array, attribute, cameraProjectionMatrix, clamp, cos, cross, dot, exp, float, floor, fract, log, mat3, max, min, mix, modelViewMatrix, normalize, positionGeometry, pow, select, sin, smoothstep, sqrt, texture3D, varying, vec3, vec4, viewport } from 'three/tsl';
 import { HairLighting, TO_COLOUR, hairLobe, handedOn, insideFibre, peopleLook, type Fibres } from './PeopleLighting.ts';
 import { stippleThreshold } from '../vegetation/Coverage.ts';
 import { aroundHair, cloudUniforms, heightOverBody, keyLocal, pastBody, takenByHair, type HairClouds } from './OwnShade.ts';
@@ -75,8 +75,9 @@ const DEEP = { over: 0.5, chance: 0.4 };
  * (`into`). Fitted to path-traced heads of black hair, long and short, in the sun from the
  * front, from above and from behind. */
 const SHINE = { most: 0.75, into: 2.2, round: 0.35 };
-/** what a lash mirrors, as a share of what any other short hair does: they stand side by side in one line, and
- * with a hair's shine the sun turns all their roots grey at once, a pale rim round the eye */
+/** what a lash and a hair of a beard mirror, as a share of what any other hair does: they stand side by side in
+ * one line, and with a hair's shine the sun turns them all grey at once, a pale rim round the eye or a white
+ * upper lip */
 const DULL = 0.25;
 /** black hair lets so much more light through than one strand does by itself: some of it comes through
  * several (path-traced heads with the sun behind) */
@@ -125,7 +126,7 @@ export function hairGeometry( person: PersonFile ): THREE.InstancedBufferGeometr
 	const rows = new THREE.InstancedInterleavedBuffer( strandPoints( person ), POINTS * 4, 1 );
 	for ( let k = 0; k < POINTS; k ++ ) g.setAttribute( `p${ k }`, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) );
 	const { box, pieces } = person.numbers.hair, piece = person.array( 'piece', 'uint8' );
-	const stand = person.array( 'stand', 'uint8' ), depth = person.array( 'depth', 'uint8' ), holds = person.array( 'hairHolds', 'uint8' ), row = new Uint8Array( pieces * ROW );
+	const stand = person.array( 'stand', 'uint8' ), depth = person.array( 'depth', 'uint8' ), holds = person.has( 'hairHolds' ) ? person.array( 'hairHolds', 'uint8' ) : new Uint8Array( pieces * 3 ), row = new Uint8Array( pieces * ROW );
 	for ( let i = 0, k = 0; i < pieces; i ++ ) {
 
 		row.set( piece.subarray( i * 6, i * 6 + 6 ), i * ROW );
@@ -260,8 +261,59 @@ export function draws( mesh: THREE.Mesh, person: PersonFile, rows: PersonUniform
 
 }
 
-/** The strands' material. */
-export function hairMaterial( clouds: HairClouds, bones: Bones ): THREE.MeshStandardNodeMaterial {
+/** Writes the first strands of a person's file anew, `count` pieces: those that grow on the skin come first. */
+export function layStrands( g: THREE.BufferGeometry, person: PersonFile, count: number ): void {
+
+	const rows = ( g.getAttribute( 'p0' ) as THREE.InterleavedBufferAttribute ).data as THREE.InstancedInterleavedBuffer, all = strandPoints( person ), length = count * POINTS * 4;
+	if ( rows.array !== all ) ( rows.array as Uint16Array ).set( all.subarray( 0, length ) );
+	rows.clearUpdateRanges();
+	rows.addUpdateRange( 0, length );
+	rows.needsUpdate = true;
+
+}
+
+/** A grid of places the head's hair hangs in, for a person in the making (Shaping.ts): how far each place has gone
+ * from where it was when the hair was made, x first, then y, then z (rows of four, m). */
+export class HairGrid {
+
+	readonly texture: THREE.Data3DTexture;
+	readonly lo: THREE.Vector3;
+	readonly cell: number;
+	private readonly half: Uint16Array<ArrayBuffer>;
+
+	constructor( lo: Triple, cell: number, cells: Triple ) {
+
+		this.lo = new THREE.Vector3( ...lo );
+		this.cell = cell;
+		this.half = new Uint16Array( cells[ 0 ] * cells[ 1 ] * cells[ 2 ] * 4 );
+		const t = this.texture = new THREE.Data3DTexture( this.half, ...cells );
+		t.format = THREE.RGBAFormat;
+		t.type = THREE.HalfFloatType;
+		t.minFilter = t.magFilter = THREE.LinearFilter;
+		t.name = 'the grid the hair hangs in';
+		t.needsUpdate = true;
+
+	}
+
+	set( bends: Float32Array ): void {
+
+		for ( let i = 0; i < bends.length; i ++ ) this.half[ i ] = THREE.DataUtils.toHalfFloat( bends[ i ] );
+		this.texture.needsUpdate = true;
+
+	}
+
+	/** Where a place (m) goes, for the vertex stage. */
+	goes( p: V3 ): V3 {
+
+		const { width, height, depth } = this.texture.image as { width: number; height: number; depth: number };
+		return texture3D( this.texture, p.sub( vec3( this.lo.x, this.lo.y, this.lo.z ) ).div( this.cell ).add( 0.5 ).div( vec3( width, height, depth ) ) ).level( float( 0 ) ).xyz as unknown as V3;
+
+	}
+
+}
+
+/** The strands' material. `hung`: the grid that the head's hair of a person in the making hangs in. */
+export function hairMaterial( clouds: HairClouds, bones: Bones, hung: HairGrid | null = null ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { metalness: 0, side: THREE.DoubleSide } );
 	material.name = 'people hair';
@@ -271,7 +323,16 @@ export function hairMaterial( clouds: HairClouds, bones: Bones ): THREE.MeshStan
 	const piece = of( 'piece' ), part = of( 'part' );
 	const points = array( Array.from( { length: POINTS }, ( _, k ) => attribute<'vec4'>( `p${ k }`, 'vec4' ) ) as unknown as V4[] ).toVar() as unknown as { element( i: THREE.Node ): V4 };
 	const side = positionGeometry.y as unknown as F, seat = min( floor( positionGeometry.x ), POINTS - 2 ), t = positionGeometry.x.sub( seat );
-	const nth = ( by: number ): V4 => points.element( clamp( seat.add( by ), 0, POINTS - 1 ).toInt() ), b = nth( 0 ).toVar();
+	const kept = ( by: number ): V4 => points.element( clamp( seat.add( by ), 0, POINTS - 1 ).toInt() );
+	const ofScalp = hung === null ? null : float( 1 ).sub( smoothstep( 0.25, 0.75, piece.x.mul( 255 ) ) );
+	const nth = ( by: number ): V4 => {
+
+		if ( hung === null ) return kept( by );
+		const p = kept( by ).toVar();
+		return vec4( p.xyz.add( hung.goes( box.xyz.add( p.xyz.mul( size.xyz ) ) as unknown as V3 ).mul( ofScalp! ).div( size.xyz ) ), p.w ) as unknown as V4;
+
+	};
+	const b = nth( 0 ).toVar();
 	const c = nth( 1 ).toVar(), u = nth( - 1 ).toVar(), v = nth( 2 ).toVar();
 	// (past its ends a piece goes on as it bends there)
 	const a = select( seat.lessThan( 0.5 ), b.sub( c ).mul( 3 ).add( v ), u ).toVar();
@@ -354,7 +415,7 @@ export function hairMaterial( clouds: HairClouds, bones: Bones ): THREE.MeshStan
 	const toLight = dot( outward, l ), slanting = wide.div( wide.add( SAME_WAY ) ).div( clamp( toLight.add( 0.25 ).div( 1.25 ), 0.02, 1 ) );
 	const deep = mix( float( 1 ), under( slanting as unknown as F ), buried ), past = exp( taken.x.add( taken.y ).negate() );
 	const onTop = under( float( SHINE.into ).div( clamp( toLight.add( SHINE.round ).div( 1 + SHINE.round ), 0.01, 1 ) ) as unknown as F ).mul( SHINE.most );
-	const dull = select( kind.equal( LASH ), float( DULL ), float( 1 ) );
+	const dull = select( kind.equal( LASH ).or( kind.equal( BEARD ) ), float( DULL ), float( 1 ) );
 	// (off the surface, through the strands, handed on, as far as the hair there: PeopleLighting.ts `shares`)
 	const shares = varying( select( onHead, vec4( past.mul( mix( float( 1 ), onTop, buried ) ), past.mul( deep ), exp( taken.x.mul( mass.w ).add( taken.y ).negate() ).mul( pow( deep, mass.w ) ), past ), vec4( dull.mul( 0.45 ), 1, 1, 1 ) )
 		.mul( select( isHair, float( 1 ), overSkin ) ), 'vShares' ) as unknown as V4;

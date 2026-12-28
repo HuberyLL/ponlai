@@ -2,10 +2,11 @@ import * as THREE from 'three/webgpu';
 import { MovingShadows } from '../lighting/MovingShadows.ts';
 import { HairClouds, type HairCloud } from './OwnShade.ts';
 import { Bones } from './Bones.ts';
-import { eyeballs, eyeMaterial, eyeRows, eyesGeometry } from './Eyes.ts';
-import { draws, hairGeometry, hairMaterial, hairRows } from './Hair.ts';
-import { skinGeometry, skinHolds, skinMaterial, skinRows } from './Skin.ts';
-import { wornGeometry, wornMaterial } from './Worn.ts';
+import { eyeballs, eyeMaterial, eyeRows, eyesGeometry, layEyes } from './Eyes.ts';
+import { draws, hairGeometry, hairMaterial, hairRows, layStrands, type HairGrid } from './Hair.ts';
+import { colourSkin, laySkin, skinGeometry, skinHolds, skinMaterial, skinRows } from './Skin.ts';
+import { layWorn, wornGeometry, wornMaterial } from './Worn.ts';
+import type { Changes } from './Shaping.ts';
 import type { PersonUniforms } from './PeopleMaterial.ts';
 import { PeopleFile, type PersonFile, type PersonNumbers, type SharedFile, type SharedNumbers, type Triple } from './PeopleFile.ts';
 import { fetchAsset } from '../FetchAsset.ts';
@@ -25,7 +26,7 @@ import { fetchAsset } from '../FetchAsset.ts';
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
-async function read<Numbers>( name: string ): Promise<PeopleFile<Numbers>> {
+export async function read<Numbers>( name: string ): Promise<PeopleFile<Numbers>> {
 
 	const response = await fetchAsset( `people/${ name }.bin` );
 	if ( ! response.ok || ! response.body ) throw new Error( `people: no file of ${ name } (${ response.status })` );
@@ -80,6 +81,17 @@ function layers(
 
 }
 
+/** A person's skin, eyes, hair and what they wear (their bones hang in the same group). */
+const meshesOf = ( group: THREE.Group ): THREE.Mesh[] => group.children.filter( ( c ) => c instanceof THREE.Mesh );
+
+/** Gives somebody's meshes the room they may take however they are posed: arms over the head, lying, a leap. */
+function reaches( meshes: THREE.Mesh[], { numbers: { height } }: PersonFile ): void {
+
+	const reach = new THREE.Sphere( new THREE.Vector3( 0, height * 0.55, 0 ), height * 1.1 );
+	for ( const mesh of meshes ) mesh.geometry.boundingSphere = reach;
+
+}
+
 export class People {
 
 	private readonly shared: SharedFile;
@@ -89,17 +101,21 @@ export class People {
 	private readonly bones: Bones;
 	private readonly holds: THREE.BufferAttribute;
 	private readonly materials: Record<'skin' | 'eyes' | 'hair' | 'worn', THREE.MeshStandardNodeMaterial>;
+	/** where a place on each one's standing head is now */
+	private readonly heads: ( ( p: THREE.Vector3, out: THREE.Vector3 ) => THREE.Vector3 )[] = [];
 	private readonly folded: PersonFile[];
 	private readonly inked: PersonFile[];
-	private readonly owned: { dispose(): void }[] = [];
+	private readonly sheets: { folds: THREE.DataArrayTexture; ink: THREE.DataArrayTexture };
+	private readonly owned = new Set<{ dispose(): void }>();
 
 	/** `files`: everybody there is, known before the materials are built, since each has a place in
-	 * the shared textures. */
-	constructor( shared: SharedFile, files: PersonFile[] ) {
+	 * the shared textures. `making`: they are being made and will change (`change`): the cells of the
+	 * largest cloud their hair may have, and the grid it hangs in. */
+	constructor( shared: SharedFile, files: PersonFile[], making?: { room: Triple; hung: HairGrid } ) {
 
 		this.shared = shared;
 		this.files = files;
-		this.clouds = new HairClouds( files );
+		this.clouds = new HairClouds( files, making?.room );
 		this.bones = new Bones( shared, files.length );
 		this.holds = skinHolds( shared );
 		this.folded = files.filter( ( f ) => f.has( 'folds' ) );
@@ -121,14 +137,15 @@ export class People {
 
 		};
 		const folds = sheet( 'folds', this.folded, THREE.RGBAFormat ), ink = sheet( 'ink', this.inked, THREE.RedFormat );
+		this.sheets = { folds, ink };
 		const [ many, high, wide ] = shared.shape( 'figures' ), figured = shared.array( 'figures', 'uint8' );
 		const each = Array.from( { length: many }, ( _, k ) => figured.subarray( k * high * wide, ( k + 1 ) * high * wide ) );
 		const figures = layers( each, wide, high, THREE.RedFormat, 'people figures', THREE.RepeatWrapping );
 		this.materials = {
 			skin: skinMaterial( { relief, soft, spots, folds, ink }, this.clouds, this.bones ), eyes: eyeMaterial( soft, this.clouds, this.bones ),
-			hair: hairMaterial( this.clouds, this.bones ), worn: wornMaterial( { weave, figures, soft }, this.clouds, this.bones ),
+			hair: hairMaterial( this.clouds, this.bones, making?.hung ), worn: wornMaterial( { weave, figures, soft }, this.clouds, this.bones ),
 		};
-		this.owned.push( relief, soft, spots, weave, folds, ink, figures, this.clouds.texture, this.clouds.around, this.bones.sheets, ...Object.values( this.materials ) );
+		for ( const one of [ relief, soft, spots, weave, folds, ink, figures, this.clouds.texture, this.clouds.around, this.bones.sheets, ...Object.values( this.materials ) ] ) this.owned.add( one );
 
 	}
 
@@ -137,11 +154,9 @@ export class People {
 	person( index: number, gaze?: Triple ): THREE.Group {
 
 		const file = this.files[ index ], { name } = file.numbers, cloud: HairCloud = this.clouds.slots[ index ];
-		const rows = { ...skinRows( file, this.folded.indexOf( file ), this.inked.indexOf( file ) ), ...eyeRows( file, gaze ), ...hairRows( file ) };
 		const group = new THREE.Group(), { row, onHead } = this.bones.add( group, file );
-		const person: PersonUniforms = { cloud, rows: { ...rows, bones: row } };
-		// (however they are posed: arms over the head, lying, a leap)
-		const reach = new THREE.Sphere( new THREE.Vector3( 0, file.numbers.height * 0.55, 0 ), file.numbers.height * 1.1 );
+		const person: PersonUniforms = { cloud, rows: { ...this.rows( file, gaze ), bones: row } };
+		this.heads[ index ] = onHead;
 		group.name = name;
 		const add = ( part: string, geometry: THREE.BufferGeometry, material: THREE.Material ): THREE.Mesh => {
 
@@ -152,7 +167,7 @@ export class People {
 			// (their shade is in the map of what moves, never in the sun's own)
 			mesh.castShadow = false;
 			mesh.layers.enable( MovingShadows.LAYER );
-			this.owned.push( geometry );
+			this.owned.add( geometry );
 			group.add( mesh );
 			return mesh;
 
@@ -163,7 +178,7 @@ export class People {
 		add( 'eyes', eyesGeometry( this.eyes, file ), this.materials.eyes ).layers.disable( MovingShadows.LAYER );
 		draws( add( 'hair', hairGeometry( file ), this.materials.hair ), file, person.rows, onHead );
 		if ( worn !== null ) add( 'worn', worn, this.materials.worn );
-		for ( const mesh of group.children ) if ( mesh instanceof THREE.Mesh ) mesh.geometry.boundingSphere = reach;
+		reaches( meshesOf( group ), file );
 		return group;
 
 	}
@@ -173,6 +188,45 @@ export class People {
 	pass( seconds: number ): void {
 
 		this.bones.pass( seconds );
+
+	}
+
+	/** Brings a person's group up to what their file, which is being made, now holds. */
+	change( group: THREE.Group, index: number, what: Changes, gaze?: Triple ): void {
+
+		const file = this.files[ index ], meshes = meshesOf( group ), [ skin, eyes, hair, worn ] = meshes, { rows } = skin.userData.person as PersonUniforms;
+		const anew = ( mesh: THREE.Mesh, geometry: THREE.BufferGeometry ): void => {
+
+			mesh.geometry.dispose();
+			this.owned.delete( mesh.geometry );
+			this.owned.add( mesh.geometry = geometry );
+
+		};
+		if ( what.skin ) laySkin( skin.geometry, this.shared, file );
+		if ( what.colours ) colourSkin( skin.geometry, this.shared, file );
+		if ( what.eyes ) layEyes( eyes.geometry, file );
+		if ( what.cloud ) this.clouds.set( index, file );
+		else this.clouds.place( index, file );
+		if ( what.hair === 'new' ) anew( hair, hairGeometry( file ) );
+		else if ( what.hair === 'moved' ) layStrands( hair.geometry, file, file.numbers.hair.first );
+		if ( what.worn === 'new' ) anew( worn, wornGeometry( file )! );
+		else if ( what.worn === 'moved' ) layWorn( worn.geometry, file );
+		for ( const name of [ 'folds', 'ink' ] as const ) if ( what[ name ] ) {
+
+			const own = file.array( name, 'uint8' );
+			( this.sheets[ name ].image.data as Uint8Array ).set( own, ( name === 'folds' ? this.folded : this.inked ).indexOf( file ) * own.length );
+			this.sheets[ name ].needsUpdate = true;
+
+		}
+		Object.assign( rows, this.rows( file, gaze ) );
+		if ( what.hair === 'new' ) draws( hair, file, rows, this.heads[ index ] );
+		reaches( meshes, file );
+
+	}
+
+	private rows( file: PersonFile, gaze?: Triple ): PersonUniforms[ 'rows' ] {
+
+		return { ...skinRows( file, this.folded.indexOf( file ), this.inked.indexOf( file ) ), ...eyeRows( file, gaze ), ...hairRows( file ) };
 
 	}
 

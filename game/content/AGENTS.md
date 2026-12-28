@@ -29,5 +29,7 @@ follows.
   two parents whose faces it is mixed from. They are JSON because the tools that make people of them are Python
   (`tools/people/make.py`); `game/tools/people/deal.py` deals new ones. A person is never mended by hand: what is
   wrong with one is wrong with a rule of the making or a range of the dice. Whoever is under 18 wears a dress.
+  What a player's own person can be made of (hair, clothes, tattoos, colours) is `create.json`; what is added
+  there `tools/people/creator.py` makes, and the interface needs its word (`game/interface/words.json`).
 - Each folder's `index.ts` lists what it holds by name; `game/tools/<folder>/export.mjs` makes any of
   it into files a modelling program opens, to be looked at.

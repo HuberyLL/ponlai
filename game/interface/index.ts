@@ -3,3 +3,4 @@
 // stand-in for it.
 export { GameInterface } from './GameInterface.ts';
 export { lookOf } from './look.ts';
+export { MAKING, MakingInterface, SLIDERS, type Making, type MakingPage } from './create.ts';

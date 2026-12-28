@@ -162,7 +162,7 @@ export default Object.freeze( {
 		shownSize: '1920x1080@2',
 		ownViews: null,
 		// what has a page of its own, which no view and no scene shows
-		unseen: /^packages\/(ui|camera|motion|figure|world|terrain|state)\/|^game\/|^packages\/render\/(light|effects|sea|clouds|heavens|detail)\/|^demos\/(open|ui|motions|cameras)\//,
+		unseen: /^packages\/(ui|camera|motion|figure|world|terrain|state)\/|^game\/|^packages\/render\/(light|effects|sea|clouds|heavens|detail)\/|^demos\/(open|ui|motions|cameras|create)\//,
 		// the profiler (at 4K), its scenes, and the change of a frame's time (%) a run must be able to see
 		profiler: Object.freeze( [ 'tools/render/profile-frame.mjs', '--w', '1920', '--h', '1080', '--scale', '2' ] ),
 		scenes: Object.freeze( [ 'high-fair-noon', 'front-fair-noon', 'front-night-clear' ] ),

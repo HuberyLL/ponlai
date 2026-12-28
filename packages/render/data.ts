@@ -4,3 +4,5 @@
 // node (tools/repo/verify-entry-points.mjs). A name is in one entry point only: these are not in
 // render/index.ts.
 export { hash3i, mulberry32, noise3, smoothstep } from './util/noise.ts';
+export { greyAt } from './people/Shaping.ts';
+export type { Fold, Look as PersonLook, Palette as PersonPalette, Part, Sex as PersonSex } from './people/Shaping.ts';

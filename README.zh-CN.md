@@ -71,6 +71,7 @@ npm run dev
 | <http://127.0.0.1:5190/> | 页面的列表 |
 | <http://127.0.0.1:5190/scenes.html?scene=sea&weather=fair&preset=sunset> | 渲染管线的测试场景（`ball`、`empty`、`sea` 或 `plants`），日落时分 |
 | <http://127.0.0.1:5190/cameras.html> | 镜头系统：院子里的两个人，以及所有视角和运镜 |
+| <http://127.0.0.1:5190/create.html> | 捏人：脸、身体、皮肤、头发和衣着（要先生成文件） |
 | <http://127.0.0.1:5190/motions.html> | 人物用动作库里的各种方式运动 |
 | <http://127.0.0.1:5190/world.html> | 开放世界，可以在里面走（要先生成地形） |
 

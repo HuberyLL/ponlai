@@ -149,6 +149,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How a part of a building, or a piece of a roof or a wall, of `game/content/buildings/` comes out: grown there and written as raw arrays, to be looked at in Blender | `game/tools/buildings/export.mjs` |
 | How a thing people hold, of `game/content/items/`, comes out, in any of its poses (a box half open, a bow drawn): grown and written as raw arrays, to be looked at in Blender | `game/tools/items/export.mjs` |
 | Whether the things people hold weigh what such things weigh, hang together, can be held where they say and have no face turned inside out | `game/tools/items/verify-items.mjs` |
+| Whether a player's own person can be handed on by its code, and everything the pages that make one offer has a word | `game/tools/people/verify-create.mjs` |
 | Deal new NPCs, strangers or the children of two, as cards with everything thrown by dice; the same names always give the same people | `game/tools/people/deal.py` |
 
 ## NPC: the minds' check (`game/tools/npc/`)
@@ -166,6 +167,7 @@ its header; `looks.py` is where a card's numbers get their meaning.
 | Question | Tool |
 | --- | --- |
 | Make people out of their cards: what everybody is made from, once, then a file for each and the one they share | `tools/people/make.py` |
+| Make what a player shapes a person from: one plain man and woman, and what each face, slider, hair and cloth changes of them | `tools/people/creator.py` |
 | Pack the scanned head and the two sculpted bodies everybody comes from, once, out of their own files | `tools/people/ictpack.py`, `tools/people/basepack.py` (inside Blender) |
 
 ## Motion: the library people move by (`tools/motion/`)

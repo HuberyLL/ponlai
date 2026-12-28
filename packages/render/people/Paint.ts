@@ -12,7 +12,8 @@
 import type { PersonNumbers, SharedFile, Triple } from './PeopleFile.ts';
 
 // a skin without pigment, and what a full measure of melanin and of blood dims it by, by colour
-const WHITE: Triple = [ 0.655, 0.445, 0.345 ], MELANIN: Triple = [ 1.33, 1.66, 2.02 ], BLOOD: Triple = [ 0.06, 0.50, 0.40 ];
+const WHITE: Triple = [ 0.655, 0.445, 0.345 ];
+export const MELANIN: Triple = [ 1.33, 1.66, 2.02 ], BLOOD: Triple = [ 0.06, 0.50, 0.40 ];
 
 const smooth = ( a: number, b: number, x: number ): number => {
 
@@ -90,6 +91,8 @@ export function paintSkin( shared: SharedFile, p: PersonNumbers, mark: Uint8Arra
 			roots *= 1 - clear * Math.exp( - off * off ) * smooth( 7.5, 9.5, y ) * ( p.partend ? smooth( p.partend[ 0 ], p.partend[ 1 ], z ) : 1 );
 
 		}
+		// (white hair has white roots, which darken nothing)
+		roots *= 1 - 0.85 * p.white;
 		multiply( 1 - 0.76 * roots, 1 - 0.82 * roots, 1 - 0.85 * roots );
 		const deep = p.under * roots ** 3;
 		multiply( 1 - 0.80 * deep, 1 - 0.82 * deep, 1 - 0.83 * deep );

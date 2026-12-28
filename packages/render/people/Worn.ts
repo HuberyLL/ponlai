@@ -34,14 +34,11 @@ export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null 
 
 	const { worn } = person.numbers;
 	if ( worn === null ) return null;
-	const from = person.array( 'wornPosition', 'uint16' ), n = from.length / 3, normal = person.array( 'wornNormal', 'int16' );
-	const style = person.array( 'wornStyle', 'uint8' ), open = person.array( 'wornOpen', 'uint8' );
-	const horizon = person.array( 'wornHorizon', 'uint8' ), low = person.array( 'wornLow', 'uint8' );
-	const position = new Float32Array( n * 3 ), bytes = new Uint8Array( n * 20 ), facing = new Int16Array( n * 4 );
+	const style = person.array( 'wornStyle', 'uint8' ), n = style.length / 4, open = person.array( 'wornOpen', 'uint8' );
+	const horizon = person.array( 'wornHorizon', 'uint8' ), low = person.has( 'wornLow' ) ? person.array( 'wornLow', 'uint8' ) : new Uint8Array( n );
+	const bytes = new Uint8Array( n * 20 );
 	for ( let i = 0; i < n; i ++ ) {
 
-		for ( let k = 0; k < 3; k ++ ) position[ i * 3 + k ] = worn.box.lo[ k ] + from[ i * 3 + k ] / 65535 * worn.box.size[ k ];
-		unfold( normal[ i * 2 ] / 32767, normal[ i * 2 + 1 ] / 32767 ).forEach( ( v, k ) => facing[ i * 4 + k ] = Math.round( v * 32767 ) );
 		const first = worn.dyes[ style[ i * 4 + 2 ] ], second = worn.dyes[ style[ i * 4 + 3 ] ], b = i * 20;
 		for ( let k = 0; k < 3; k ++ ) {
 
@@ -59,16 +56,41 @@ export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null 
 	}
 	const g = new THREE.BufferGeometry(), rows = new THREE.InterleavedBuffer( bytes, 20 );
 	const places = new THREE.InterleavedBuffer( person.array( 'wornPlace', 'float32' ), 5 );
-	g.setAttribute( 'position', new THREE.BufferAttribute( position, 3 ) );
-	g.setAttribute( 'normal', new THREE.BufferAttribute( facing, 4, true ) );
+	g.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( n * 3 ), 3 ) );
+	g.setAttribute( 'normal', new THREE.BufferAttribute( new Int16Array( n * 4 ), 4, true ) );
 	[ 'dye', 'second', 'stands0', 'stands1', 'open' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) ) );
 	g.setAttribute( 'place', new THREE.InterleavedBufferAttribute( places, 3, 0 ) );
 	g.setAttribute( 'figure', new THREE.InterleavedBufferAttribute( places, 2, 3 ) );
-	g.setAttribute( 'holds', new THREE.BufferAttribute( person.array( 'wornHolds', 'uint32' ), 4 ) );
-	g.setAttribute( 'below', new THREE.BufferAttribute( person.array( 'wornSkin', 'uint16' ), 4 ) );
-	g.setAttribute( 'over', new THREE.BufferAttribute( person.array( 'wornOut', 'int16' ), 4, true ) );
+	// (what somebody in the making wears goes whole with the first bone, and is kept off nothing: they only stand)
+	const bound = person.has( 'wornHolds' ), whole = ( _: number, k: number ): number => k % 4 === 0 ? 1023 : 0;
+	g.setAttribute( 'holds', new THREE.BufferAttribute( bound ? person.array( 'wornHolds', 'uint32' ) : new Uint32Array( n * 4 ).map( whole ), 4 ) );
+	g.setAttribute( 'below', new THREE.BufferAttribute( bound ? person.array( 'wornSkin', 'uint16' ) : new Uint16Array( n * 4 ).map( whole ), 4 ) );
+	g.setAttribute( 'over', new THREE.BufferAttribute( bound ? person.array( 'wornOut', 'int16' ) : new Int16Array( n * 4 ).map( ( _, k ) => k % 4 < 2 ? 0 : 32767 ), 4, true ) );
 	g.setIndex( new THREE.BufferAttribute( person.array( 'wornIndex', n < 65536 ? 'uint16' : 'uint32' ), 1 ) );
+	layWorn( g, person );
 	return g;
+
+}
+
+/** Writes where the points of what is worn lie and which way they face. */
+export function layWorn( g: THREE.BufferGeometry, person: PersonFile ): void {
+
+	const { lo, size } = person.numbers.worn!.box, from = person.array( 'wornPosition', 'uint16' ), normal = person.array( 'wornNormal', 'int16' );
+	const places = g.getAttribute( 'position' ) as THREE.BufferAttribute, normals = g.getAttribute( 'normal' ) as THREE.BufferAttribute;
+	const position = places.array as Float32Array, facing = normals.array as Int16Array;
+	for ( let i = 0; i < places.count; i ++ ) {
+
+		const way = unfold( normal[ i * 2 ] / 32767, normal[ i * 2 + 1 ] / 32767 );
+		for ( let k = 0; k < 3; k ++ ) {
+
+			position[ i * 3 + k ] = lo[ k ] + from[ i * 3 + k ] / 65535 * size[ k ];
+			facing[ i * 4 + k ] = Math.round( way[ k ] * 32767 );
+
+		}
+
+	}
+	places.needsUpdate = normals.needsUpdate = true;
+	g.computeBoundingSphere();
 
 }
 

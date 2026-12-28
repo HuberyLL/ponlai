@@ -66,7 +66,8 @@ export class PersonSkeleton {
 
 	constructor( numbers: SharedNumbers[ 'bones' ], person: PersonFile ) {
 
-		const places = person.array( 'joints', 'float32' ), { names, parents } = numbers;
+		// (somebody in the making has none: they stand as they are made, wherever a joint would turn)
+		const { names, parents } = numbers, places = person.has( 'joints' ) ? person.array( 'joints', 'float32' ) : new Float32Array( names.length * 3 );
 		this.numbers = numbers;
 		this.rest = names.map( ( _, j ) => new THREE.Vector3().fromArray( places, j * 3 ) );
 		this.now = names.map( () => new THREE.Matrix4() );
@@ -81,7 +82,7 @@ export class PersonSkeleton {
 		} );
 		parents.forEach( ( p, j ) => p >= 0 && this.joints[ p ].add( this.joints[ j ] ) );
 		this.root = this.joints[ 0 ];
-		this.hanging = person.numbers.hangs ? new Hanging( person, names ) : null;
+		this.hanging = person.has( 'ring' ) ? new Hanging( person, names ) : null;
 
 	}
 
@@ -214,7 +215,7 @@ export class Bones {
 		this.skeletons.push( skeleton );
 		group.add( skeleton.root );
 		this.frame = NaN;
-		const { hangs } = person.numbers;
+		const hangs = person.has( 'below' ) ? person.numbers.hangs : undefined;
 		if ( hangs ) {
 
 			const from = person.array( 'below', 'uint8' ), to = this.sheets.image.data as Uint8Array;

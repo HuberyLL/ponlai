@@ -20,6 +20,7 @@ or a check of its own, and the render pipeline with its test scenes. `/` is a pl
 
 - `world.html`: the open world;
 - `cameras.html`: the camera system, in a yard with two people;
+- `create.html`: a person made to one's own choice, from the face to the clothes;
 - `motions.html`: the motion library, on a figure;
 - `scenes.html`: the test scenes (`?scene=<name>`), the wood, the sea, the sky, the people and the
   interfaces among them.
@@ -113,7 +114,8 @@ from `game/`.
   a page. It owns the URL and the browser's storage, installs the settings and picks the look. Its
   pages on the render pipeline build through the pipeline's assembly: the test scenes (`demos/scenes/`)
   on neutral data and the neutral look, the motion preview (`demos/motions/`) and the camera page
-  (`demos/cameras/`) on the same with figures in them. The open world's page (`demos/open/`) has a frame of
+  (`demos/cameras/`) on the same with figures in them, and the page where a person is made
+  (`demos/create/`) with that person. The open world's page (`demos/open/`) has a frame of
   its own.
 
 ### Why the layers are split this way
@@ -165,6 +167,7 @@ The folders, with what each holds. For the files in a folder, run
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
 | `demos/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
+| `demos/create/` | The page where a person is made, `create.html`: the person before the camera, and the interface's pages beside them. |
 | `demos/ui/` | The game's interface on a page: the stand-in it asks, the devices in the player's hands, and `scenes.html?scene=ui`, a scene for each of its parts, played by hand or by a script. |
 | `packages/ui/` | The interface system: the sentences, their layout and what they answer, the letters and strokes, the ink style and the shaders. |
 | `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
@@ -176,7 +179,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, sewn and woven work, what holds pieces together, what use and weather leave; and a thing one holds, put together of those, with its weight, its grips and its moves (`Item.ts`). |
 | `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building and an animal are made from numbers. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
-| `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, the bones that move it, and their skin, eyes, hair and what they wear, each person a file of numbers. |
+| `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, the bones that move it, and their skin, eyes, hair and what they wear, each person a file of numbers; and one who is being made to somebody's choices, added up from what each choice changes (`Shaping.ts`, `Maker.ts`). |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
 | `packages/render/clouds/` | The new clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. They stand on their own, on a page of their own (`demos/scenes/sky/`), until they take the place of the clouds in `sky/`. |
 | `packages/render/heavens/` | The rest of the new sky, beside them until then: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
@@ -208,7 +211,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/buildings/<age>/` | The parts, lists, plans and houses of one age. |
 | `game/content/items/` | The things people hold and use: each its pieces, how they are joined, where it is held and what use has left on it. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
-| `game/content/people/` | The people: a card each, and the library of faces they are mixed from. |
+| `game/content/people/` | The people: a card each, the library of faces they are mixed from, and what a player's own person can be made of (`create.json`, `Create.ts`). |
 | `packages/figure/` | The people as bodies that move by the motion library. |
 | `game/interface/` | The game's interface: what it says, when and where, its keys, its settings, its words, and what it asks of a game (`Play.ts`). |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
