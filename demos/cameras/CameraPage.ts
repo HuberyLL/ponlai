@@ -49,6 +49,10 @@ const WAY = [ [ 34, 5, 6 ], [ 43, 3.6, - 8 ], [ 44, 3.5, - 20 ], [ 43.4, 3.5, - 
 const BESIDE = 1.5, TALKING = 1.15;
 const BODIES = GROUND | BUILT | THIN;
 
+/** how far a person's eyes lie before the joint their head turns about, and within what the sharpness of a lens is on them (m) */
+const EYES = 0.1, NEARLY = 0.5;
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+
 export async function startCameraPage(): Promise<void> {
 
 	const solids = yardSolids(), { stage, world, look, run, shows } = await openPage( { hour: 9.5, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: LEVEL, reach: REACH, high: ground, solids }, sky, upscaler ) );
@@ -187,15 +191,35 @@ export async function startCameraPage(): Promise<void> {
 
 		const v = camera.view;
 		lookBy( look, v.position, v.quaternion, v.fov );
-		lens.focus = v.focus ?? Infinity;
-		lens.opening = v.opening;
 		if ( v.cut ) view.settle( v.position, v.anchor, v.through ); else view.open( v.position, v.anchor, v.through, dt );
 		// (a camera inside someone does not see them)
 		for ( const w of [ player, friend ] ) folk.see( w.figure, ! camera.within( w.pose, w.pose.height, 0.35 ) );
 		folk.show();
+		lens.focus = v.focus === null ? Infinity : v.focus - eyesBefore( v.focus );
+		lens.opening = v.opening;
 		if ( v.cut ) run.leapt();
 
 	}
+
+	/** The camera has the middle of somebody sharp, as it knows no more of them; a lens is drawn to their eyes, which lie so far before it (m). */
+	function eyesBefore( focus: number ): number {
+
+		const [ x, y, z ] = look.eye, ahead = new THREE.Vector3( 0, 0, - 1 ).applyQuaternion( _q.copy( camera.view.quaternion as THREE.Quaternion ) ), depth = ( px: number, py: number, pz: number ) => ( px - x ) * ahead.x + ( py - y ) * ahead.y + ( pz - z ) * ahead.z;
+		let before = 0;
+		for ( const { pose, figure } of [ player, friend ] ) {
+
+			const head = figure.group.getObjectByName( 'head' );
+			if ( ! head ) continue;
+			head.getWorldPosition( _p );
+			// ( one of the two as the sharpness comes to them, and less the farther it still is )
+			const middle = depth( pose.x, _p.y, pose.z ), share = 1 - Math.min( Math.abs( middle - focus ) / NEARLY, 1 );
+			before += share * ( middle - depth( _p.x + Math.sin( pose.facing ) * EYES, _p.y, _p.z + Math.cos( pose.facing ) * EYES ) );
+
+		}
+		return Math.min( before, focus * 0.5 );
+
+	}
+
 	/** Holds a shot `seconds` after it began, with the two at ( x, z ), the player facing `facing` degrees. */
 	function still( name: string, [ x, z, facing = 0 ]: number[], seconds: number ): void {
 
