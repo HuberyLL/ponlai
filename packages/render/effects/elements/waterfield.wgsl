@@ -68,8 +68,10 @@ fn offPiece( i: u32, p: vec3f ) -> Near {
 		let far = max( length( from_ ), 1e-6 );
 		let one = facesAs( pieces[ i ].acrossA );
 		let two = facesAs( pieces[ i ].acrossB );
-		let stands = bulged( from_ / far, one, normalize( two - one * dot( one, two ) ) );
-		return Near( ( far - pieces[ i ].wideB - pieces[ i ].broadA * stands.x + pieces[ i ].broadB * stands.y ) * 0.93, pieces[ i ].wideB );
+		let square = normalize( two - one * dot( one, two ) );
+		let stands = bulged( from_ / far, one, square );
+		let swings = dot( drawnOut( from_ / far, one, square ), vec2f( pieces[ i ].beadsA, pieces[ i ].beadsB ) );
+		return Near( ( far - pieces[ i ].wideB - pieces[ i ].broadA * stands.x + pieces[ i ].broadB * stands.y - swings ) * 0.84, pieces[ i ].wideB );
 
 	}
 	let b = pieces[ i ].b;
@@ -107,10 +109,24 @@ fn offPiece( i: u32, p: vec3f ) -> Near {
 	let flat_ = smoothstep( 0.2, 2.5, broad / max( wide, 1e-6 ) );
 	let r = max( length( vec2f( x, y ) ), 1e-6 );
 	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( ( 1 - flat_ ) * 2 * ends.z );
-	let rim = select( 1.0, 0.0, madeAs( i ) == DOMED );
+	let rim = select( 1.0, 0.0, madeAs( i ) == DOMED || madeAs( i ) == SMEARED );
 	let bent = 0.3 * flat_ * rim * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
 	let k = min( abs( x ) / max( broad, 1e-5 ), 1 );
 	let thick = wide * ( 1 + ribs ) * ( 1 - flat_ * mix( 0.9 * k * k, 0.78 * smoothstep( 1.0, 0.5, k ), rim ) );
+	if ( madeAs( i ) == PIERCED && flat_ > 0.6 ) {
+
+		// (one hole in each stretch of it so long, metres, large or none)
+		const STRETCH = 0.13;
+		let on = mix( pieces[ i ].onA, pieces[ i ].onB, t ) + z;
+		let cell = floor( on / STRETCH );
+		let lot = fract( vec3f( 0.618034, 0.754878, 0.569840 ) * ( cell + 7.3 * lotOf( i ) ) );
+		let round_ = broad * ( mix( - 0.5, 0.62, lot.x ) - 1.5 * ( 1 - flat_ ) );
+		let off_ = length( vec2f( on - ( cell + 0.5 + 0.3 * ( lot.y - 0.5 ) ) * STRETCH, x - 0.7 * broad * ( 2 * lot.z - 1 ) ) ) - round_;
+		let edge = 0.7 * wide;
+		let rimmed = thick + 0.8 * edge * exp( - ( off_ - edge ) * ( off_ - edge ) / ( edge * edge ) ) * smoothstep( 0.0, 0.004, round_ );
+		return Near( max( length( vec3f( max( abs( x ) - broad, 0 ), y - bent, z ) ) - rimmed, - off_ ) * 0.7, thick );
+
+	}
 	return Near( ( length( vec3f( max( abs( x ) - broad, 0 ), y - bent, z ) ) - thick ) * 0.86, thick );
 
 }

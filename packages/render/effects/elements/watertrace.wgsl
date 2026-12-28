@@ -155,7 +155,7 @@ fn skinOf( p: vec3f, pixel: f32, slant: f32 ) -> Skin {
 			let own_ = unpack4x8unorm( pieces[ i ].skin );
 			out.like_ += much * vec4f( foamOn( i, p, own_.x, pixel ), own_.yz, waves.w );
 			out.lean += much * waves.xyz;
-			out.tiny += much * smoothstep( 1.5, 0.6, ( own.wide + pieces[ i ].broadA ) / pixel );
+			out.tiny += much * select( smoothstep( 1.5, 0.6, ( own.wide + pieces[ i ].broadA ) / pixel ), 1.0, madeAs( i ) == SMEARED );
 			sum += much;
 			if ( much > most ) { most = much; out.sort = sortAt( i ); }
 

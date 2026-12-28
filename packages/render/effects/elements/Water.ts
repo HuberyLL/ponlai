@@ -3,6 +3,7 @@
 // them together is nothing (waterfield.wgsl), and each pixel looks for it along its ray (watertrace.wgsl), going in and coming out. So
 // whatever comes close runs together, whatever parts is round, and what is seen through it is bent twice, as water bends it (waterover.wgsl).
 // Where it lies on something, half of its ropes are a film all over that, which takes its shape from what the picture shows there.
+// Round somebody it winds: a few streams go up from the ground, each along a way that is found from the points of the skin (WaterWays.ts, watercoils.wgsl).
 import { BUFFER, type Bindings, type GpuBuffer, type GpuSampler, type RenderPass } from '../../detail/Gpu.ts';
 import type { Vec } from '../../light/Directions.ts';
 import { SUNWARD, shareOf, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
@@ -33,6 +34,8 @@ import overCode from './waterover.wgsl?raw';
 import castmap from '../castmap.wgsl?raw';
 import castown from '../castown.wgsl?raw';
 import castCode from './watercast.wgsl?raw';
+import coils from './watercoils.wgsl?raw';
+import { LONG, ROUND, SLEEVES, sleevesOf } from './WaterWays.ts';
 
 /** What an energy says of it beside what every energy says (Energy.ts): of those `lives` is how long a rope lasts, `runs` how fast it goes along the shape, and `lifts` how fast threads and drops leave it. */
 export interface Poured {
@@ -50,6 +53,10 @@ export interface Poured {
 	tears: number;
 	spills: number;
 	lands: number;
+	/** 1: its body winds round somebody, up from the ground and out along an arm (WaterWays.ts): `bodies` streams, of which the third goes with the first, now beside it and now across from it, and the fourth with the second; between how many such pairs hangs a curtain of water where they are near one another; and how many ropes run down the skin under all that, or lie on it as a film. The shape is a body whose skin its lines run over */
+	coils: number;
+	sheets: number;
+	soaks: number;
 	/** how many lines of water lie still along what of the shape stands out farthest, white with air: 2 for both edges of a blade; and where among the shape's lines its body lies, 0 to 1 of the room that each of `bodies` has there: a wing has the bone that bears it at the end of its lines */
 	edges: number;
 	along: number;
@@ -66,6 +73,9 @@ export interface Poured {
 	level: number;
 	/** 0: it runs along the shape's lines; else, where those go every way as a ball's do, it is wrung: all of it goes round one slanting axis, and climbs so much up that for each metre round */
 	winds: number;
+	/** how far a mass that is wrung swings to two sides and to three, over how thick it is, and never both at once; and how many tongues it puts out, now and then */
+	swings: number;
+	tongues: number;
 	/** 1: its body is a crown, as water stands up all round where something falls into it: `bodies` strands go up the shape's lines, which must stand in a ring; every third is a ridge that goes on past the rim as a finger and throws the drops. Its ropes are the wet strips that it leaves behind on the ground */
 	crowns: number;
 	/** how steep the small waves on it are, over what they are on running water: a ball that hangs still has hardly any */
@@ -90,8 +100,8 @@ export interface Poured {
 }
 
 export const water = element<Poured>( 'water', {
-	bodies: 2, parts: 3, ropes: 44, veils: 24, threads: 110, drops: 320, mists: 1200, pours: 0, tears: 0, spills: 700, lands: 0, edges: 0, along: 0.37, thick: 0.075, wide: 0.034, broad: 0.08, fine: 0.006, span: 1.4, core: 0.5, deep: 0.02, level: 0, sways: 0.03, eddy: 0.4, twists: 0.7,
-	winds: 0, crowns: 0, ripples: 1, swells: 1, weighs: 0.7, keeps: 0.6, froths: 0.5, airs: 0.03, dyes: 1, glows: 0.002, runs: 0.7, lifts: 1.3, lives: 2.4,
+	bodies: 2, parts: 3, ropes: 44, veils: 24, threads: 110, drops: 320, mists: 1200, pours: 0, tears: 0, spills: 700, lands: 0, coils: 0, sheets: 0, soaks: 0, edges: 0, along: 0.37, thick: 0.075, wide: 0.034, broad: 0.08, fine: 0.006, span: 1.4, core: 0.5, deep: 0.02, level: 0, sways: 0.03, eddy: 0.4, twists: 0.7,
+	winds: 0, swings: 0, tongues: 0, crowns: 0, ripples: 1, swells: 1, weighs: 0.7, keeps: 0.6, froths: 0.5, airs: 0.03, dyes: 1, glows: 0.002, runs: 0.7, lifts: 1.3, lives: 2.4,
 } );
 
 /** A wave that runs out over the ground all round: a little water runs ahead of it, then it stands up as a wall that leans outward, and at last lies down that way. Its lines run as the water does, from the ground before it up the wall to its rim.
@@ -142,8 +152,8 @@ const clearing = ( x: number, z: number ): number => - 1.12 + 0.06 * Math.max( z
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const waterOn: Fits<typeof water> = {
-	ball: [ { what: { bodies: 1, parts: 1, ropes: 4, veils: 0, threads: 6, drops: 24, mists: 100, pours: 3, tears: 18, spills: 600, lands: 1.47, thick: 0.15, wide: 0.05, fine: 0.004, span: 0.5, core: 0, deep: 0.007, level: 0, sways: 0.031, eddy: 0.3, twists: 0, winds: 0.35, ripples: 0.3, swells: 0.12, dyes: 0.75, weighs: 1, froths: 0, airs: 0, runs: 0.45, lifts: 0.3, lives: 3 } } ],
-	person: [ { what: { bodies: 0, ropes: 320, veils: 0, threads: 90, drops: 160, mists: 300, spills: 0, wide: 0.015, fine: 0.004, span: 0.5, deep: 0, level: 1, sways: 0.012, eddy: 0.25, froths: 0, runs: - 0.5, lifts: 0.1, lives: 0.8 } } ],
+	ball: [ { what: { bodies: 1, parts: 1, ropes: 6, veils: 0, threads: 6, drops: 24, mists: 100, pours: 3, swings: 0.15, tongues: 2, tears: 18, spills: 600, lands: 1.47, thick: 0.15, wide: 0.065, fine: 0.004, span: 0.5, core: 0, deep: 0.011, level: 0, sways: 0.031, eddy: 0.3, twists: 0, winds: 0.35, ripples: 0.55, swells: 0.12, dyes: 0.75, weighs: 1, froths: 0, airs: 0, runs: 0.45, lifts: 0.3, lives: 3 } } ],
+	person: [ { how: { points: [ [ 0, 0 ], [ 0.85, 1 ], [ 1.15, 0 ] ], holds: 0.85 }, what: { coils: 1, bodies: 3, parts: 8, sheets: 1, soaks: 320, ropes: 60, veils: 12, threads: 170, drops: 700, mists: 900, spills: 900, lands: 0.01, thick: 0.05, wide: 0.015, broad: 0.055, fine: 0.004, span: 1, core: 0, deep: 0.006, sways: 0.018, eddy: 0.6, twists: 0.7, weighs: 1, froths: 0.3, ripples: 0.4, runs: 1.7, lifts: 1, lives: 2 } } ],
 	ring: [ { what: { ropes: 24, veils: 14, thick: 0.055, wide: 0.024, deep: 0.02, sways: 0.02 } } ],
 	blade: [ { what: { bodies: 1, parts: 1, ropes: 16, veils: 4, threads: 40, drops: 100, mists: 300, spills: 200, edges: 2, thick: 0.05, wide: 0.009, broad: 0.025, fine: 0.003, span: 0.8, core: 0, deep: 0.009, level: 0.55, sways: 0.003, eddy: 0.25, swells: 0.2, ripples: 0.6, lifts: 0.3 } } ],
 	wave: [ { where: surge( { ground: clearing } ), how: { points: [ [ 0, 1 ], [ 0.9, 1 ], [ 1.9, 0 ] ] }, what: { bodies: 216, parts: 1, ropes: 44, veils: 0, threads: 0, drops: 3200, mists: 9000, spills: 0, thick: 0.09, fine: 0.006, core: 0, deep: 0, crowns: 1, ripples: 0.6, sways: 0.015, eddy: 0.5, swells: 0.6, weighs: 1, froths: 0.8, dyes: 0.85, runs: 1.6, lifts: 0.7, keeps: 0.7 } } ],
@@ -155,24 +165,24 @@ export const waterOn: Fits<typeof water> = {
 };
 
 /** The most strands (but for what is their body, which none does without), drops, droplets and energies at a time; the numbers of a knot, of a piece and of an energy; and the pixels to a tile. */
-const STRANDS = 3072, KNOTS = 24, DROPS = 16384, MISTS = 49152, ENERGIES = 128, KNOT = 16, PIECE = 28, NUMBERS = 39, TILE = 8;
-/** The most sorts of water at a time, by how much colour they have and how much light they give (waterover.wgsl `tint`). */
+const STRANDS = 3072, KNOTS = 24, DROPS = 16384, MISTS = 49152, ENERGIES = 128, KNOT = 16, PIECE = 28, NUMBERS = 47, TILE = 8;
+/** The most sorts of water at a time, by how much colour they have, how much light they give and whether their edges are soft (waterover.wgsl `tint`). */
 const SORTS = 32;
 /** Links in all tiles' lists together, for each tile. */
 const LINKS = 64;
 /** So many places on each shape say round what a shade is looked for. */
 const PLACES = 24;
-const FINDS = [ common, shape, curled, power, speck, knotsCode, strandsCode ], BINS = [ common, knotsCode, field, bins ], TRACES = [ common, knotsCode, metCode, field, steep, trace ], CASTS = [ common, castmap, castown, knotsCode, castCode ], OVER = [ curled, behind, seenpast, knotsCode, metCode, overCode ];
+const FINDS = [ common, shape, curled, power, speck, knotsCode, strandsCode, coils ], BINS = [ common, knotsCode, field, bins ], TRACES = [ common, knotsCode, metCode, field, steep, trace ], CASTS = [ common, castmap, castown, knotsCode, castCode ], OVER = [ curled, behind, seenpast, knotsCode, metCode, overCode ];
 /** What a metre of it takes of the light, red, green and blue: three or four times as much as clear water does (Pope and Fry, Absorption Spectrum of Pure Water, 1997). */
 const TAKES = [ 1.1, 0.24, 0.17 ];
 /** The colour of the light that it gives. */
 const GLOWS = [ 0.14, 0.62, 0.74 ];
 
 /** How many an energy asks for: strands of its body, its other ropes, veils, threads, drops, and droplets of mist. */
-function asks( { bodies, parts, ropes, veils, threads, drops, mists, pours, tears, spills, edges }: typeof water, much: number ): readonly number[] {
+function asks( { bodies, parts, ropes, veils, threads, drops, mists, pours, tears, spills, edges, sheets, soaks, tongues }: typeof water, much: number ): readonly number[] {
 
 	const more = Math.min( Math.sqrt( much ), 2 );
-	return [ bodies * parts, ropes + tears + pours + edges, veils * more, threads * more, ( drops + spills ) * more, mists * more ];
+	return [ bodies * parts, ropes + tears + pours + edges + tongues + sheets * parts + soaks, veils * more, threads * more, ( drops + spills ) * more, mists * more ];
 
 }
 
@@ -193,6 +203,8 @@ export class Water implements Drawer {
 	private heads: GpuBuffer | null = null;
 	private links: GpuBuffer | null = null;
 	private met: GpuBuffer | null = null;
+	private sleeves: GpuBuffer;
+	private readonly sleeved: Shape[] = [];
 	private readonly mist: Specks;
 	private readonly softly: GpuSampler;
 
@@ -204,6 +216,7 @@ export class Water implements Drawer {
 		this.poured = kit.buffer( 'water poured', ENERGIES * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.knots = kit.buffer( 'knots of water', KNOT * 4, BUFFER.STORAGE );
 		this.pieces = kit.buffer( 'pieces of water', PIECE * 4, BUFFER.STORAGE );
+		this.sleeves = kit.buffer( 'sleeves for water', 16, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.mist = new Specks( kit );
 		this.softly = kit.sampler( 'softly', true );
 
@@ -217,14 +230,18 @@ export class Water implements Drawer {
 		let first = 0, drop = 0, mist = 0;
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { bodies, parts, thick, core, wide, broad, fine, span, deep, level, sways, eddy, twists, weighs, keeps, froths, winds, ripples, crowns, swells, airs, drops: steady, pours, tears, spills, lands, edges, along, glows, dyes } = one.held.what as typeof water, { size, of: { kind: { holds = [] } }, held } = one, [ body, ropes, veils, threads, drops, mists ] = asked[ i ].map( ( n, k ) => Math.floor( n * fit[ k ] ) );
-			const before = holds.slice( 0, holds.indexOf( held ) ).filter( ( { what } ) => what.of === held.what.of ).map( ( { what, much = 1 } ) => asks( what as typeof water, one.much * much / ( held.much ?? 1 ) ) ), sort = `${ glows } ${ dyes }`;
-			if ( ! sorts.has( sort ) && sorts.size < SORTS ) { this.sorts.set( [ ...GLOWS.map( ( c ) => c * glows ), dyes ], sorts.size * 4 ); sorts.set( sort, sorts.size ); }
+			const { bodies, parts, thick, core, wide, broad, fine, span, deep, level, sways, eddy, twists, weighs, keeps, froths, winds, ripples, crowns, swells, airs, drops: steady, pours, tears, spills, lands, edges, along, glows, dyes, coils, sheets, soaks, swings, tongues } = one.held.what as typeof water, { size, of: { kind: { holds = [] } }, held } = one, [ body, ropes, veils, threads, drops, mists ] = asked[ i ].map( ( n, k ) => Math.floor( n * fit[ k ] ) );
+			const before = holds.slice( 0, holds.indexOf( held ) ).filter( ( { what } ) => what.of === held.what.of ).map( ( { what, much = 1 } ) => asks( what as typeof water, one.much * much / ( held.much ?? 1 ) ) ), soft = coils > 0, sort = `${ glows } ${ dyes } ${ soft }`;
+			if ( ! sorts.has( sort ) && sorts.size < SORTS ) { this.sorts.set( [ ...GLOWS.map( ( c ) => c * glows ), soft ? - dyes : dyes ], sorts.size * 4 ); sorts.set( sort, sorts.size ); }
 			whole.set( [ form, first, bodies, parts, ropes, veils, threads, drop, drops ], i * NUMBERS );
 			numbers.set( [ level, thick * size, wide * size, broad * size, fine * Math.sqrt( size ), span * size, core, deep * size, sways * size, eddy * size, twists / size, weighs, froths, keeps, winds, ripples, crowns, swells, airs ], i * NUMBERS + 9 );
 			whole.set( [ mist, mists, Math.floor( tears * fits ), Math.floor( drops * spills / Math.max( steady + spills, 1 ) ), pours, edges ], i * NUMBERS + 28 );
 			numbers.set( [ lands, along ], i * NUMBERS + 34 );
-			whole.set( [ before.reduce( ( n, [ a, b, c, d ] ) => n + a + Math.floor( b ) + Math.floor( c ) + Math.floor( d ), 0 ), before.reduce( ( n, each ) => n + Math.floor( each[ 4 ] ), 0 ), sorts.get( sort ) ?? 0 ], i * NUMBERS + 36 );
+			whole.set( [ before.reduce( ( n, [ a, b, c, d ] ) => n + a + Math.floor( b ) + Math.floor( c ) + Math.floor( d ), 0 ), before.reduce( ( n, each ) => n + Math.floor( each[ 4 ] ), 0 ), sorts.get( sort ) ?? 0, coils, coils > 0 ? this.sleeveOf( one.shape ) : 0 ], i * NUMBERS + 36 );
+			if ( coils > 0 ) numbers.set( sleevesOf( one.shape ).far, i * NUMBERS + 41 );
+			whole.set( [ sheets ], i * NUMBERS + 43 );
+			numbers[ i * NUMBERS + 44 ] = swings;
+			whole.set( [ tongues, soaks ], i * NUMBERS + 45 );
 			first += body + ropes + veils + threads;
 			drop += drops;
 			mist += mists;
@@ -239,22 +256,47 @@ export class Water implements Drawer {
 
 	}
 
+	/** Where the sleeves of a shape begin. They are handed over once, and stay as long as something winds round it. */
+	private sleeveOf( shape: Shape ): number {
+
+		const { lent: { kit }, sleeved } = this, many = SLEEVES * ROUND * LONG + 1, write = ( at: Shape, slot: number ) => kit.device.queue.writeBuffer( this.sleeves, slot * many * 16, sleevesOf( at ).points );
+		let slot = sleeved.findIndex( ( { at } ) => at === shape.at );
+		if ( slot < 0 ) {
+
+			const free = sleeved.findIndex( ( { at } ) => ! this.all.some( ( { one } ) => one.shape.at === at ) );
+			slot = free < 0 ? sleeved.length : free;
+			sleeved[ slot ] = shape;
+			const had = this.sleeves;
+			this.sleeves = kit.roomy( had, sleeved.length * many * 16 );
+			if ( this.sleeves === had ) write( shape, slot ); else sleeved.forEach( write );
+
+		}
+		return slot * many;
+
+	}
+
 	/** Whether there is any of it just now, what falls after it was let go too: what is over, or has not begun, costs nothing. */
 	private get there(): boolean { return this.all.some( ( { one } ) => this.time >= one.begins && this.time <= one.begins + overBy( one.course ) + 1.2 ); }
 
 	find( { time, long }: Moment ): void {
 
-		const { lent: { kit, told }, now, poured, knots } = this, bindings = { ...told(), now, poured, knots, mist: this.mist.all };
+		const { lent: { kit, told }, now, poured, knots } = this, bindings = { ...told(), now, poured, knots, sleeves: this.sleeves, mist: this.mist.all };
 		this.time = time;
 		if ( ! this.there ) return;
 		const says = Float32Array.of( time, long, 0, 0, 0 );
 		new Uint32Array( says.buffer ).set( [ this.all.length, this.strands, this.drops ], 2 );
 		kit.device.queue.writeBuffer( now, 0, says );
+		// (each sort that there is in a run of its own: water.wgsl `COILS`)
+		const winds = this.all.map( ( { one } ) => Number( ( one.held.what as typeof water ).coils > 0 ) );
 		kit.computing( 'strands of water', ( pass ) => {
 
-			kit.compute( 'strands of water', FINDS ).run( pass, bindings, Math.ceil( this.strands * KNOTS / 64 ) );
-			kit.compute( 'drops of water', FINDS, 'dropping' ).run( pass, bindings, Math.ceil( this.drops / 64 ) );
-			kit.compute( 'mist of water', FINDS, 'misting' ).run( pass, bindings, Math.ceil( this.mist.count / 64 ) );
+			for ( const COILS of new Set( winds ) ) {
+
+				kit.compute( 'strands of water', FINDS, 'main', { COILS } ).run( pass, bindings, Math.ceil( this.strands * KNOTS / 64 ) );
+				kit.compute( 'drops of water', FINDS, 'dropping', { COILS } ).run( pass, bindings, Math.ceil( this.drops / 64 ) );
+				kit.compute( 'mist of water', FINDS, 'misting', { COILS } ).run( pass, bindings, Math.ceil( this.mist.count / 64 ) );
+
+			}
 
 		} );
 
@@ -263,7 +305,7 @@ export class Water implements Drawer {
 	round(): { at: Vec; far: number }[] {
 
 		if ( ! this.there ) return [];
-		return this.all.flatMap( ( { one } ) => placesOn( one, this.time, PLACES ).map( ( at ) => ( { at, far: 0.25 * one.shape.size * one.size } ) ) );
+		return this.all.flatMap( ( { one } ) => placesOn( one, this.time, PLACES ).map( ( at ) => ( { at, far: ( ( one.held.what as typeof water ).coils > 0 ? 0.4 : 0.25 ) * one.shape.size * one.size } ) ) );
 
 	}
 
@@ -308,6 +350,6 @@ export class Water implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.tint, this.poured, this.knots, this.pieces, this.heads, this.links, this.met, this.mist ] ) one?.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.tint, this.poured, this.knots, this.pieces, this.sleeves, this.heads, this.links, this.met, this.mist ] ) one?.destroy(); }
 
 }

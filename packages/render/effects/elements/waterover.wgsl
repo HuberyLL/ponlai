@@ -6,7 +6,7 @@
 @group( 0 ) @binding( 1 ) var<storage, read> met: array<Met>;
 @group( 0 ) @binding( 2 ) var scene: texture_depth_2d;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
-/** What a metre of water takes of the light; w: any number, another for each frame. The second. And of each sort of water the light that it gives where it is thick; w: how much colour it has. */
+/** What a metre of water takes of the light; w: any number, another for each frame. The second. And of each sort of water the light that it gives where it is thick; w: how much colour it has, less than nothing: as much, and its edges are soft (watermet.wgsl `spreadOf`). */
 @group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 34>;
 // LAYER: 0: the first water that a ray meets, 1: what lies behind that
 
@@ -108,7 +108,7 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let p = eye.at.xyz + d * m.in_;
 	var n = facesAs( m.faces );
 	n = normalize( n - d * max( dot( n, d ) + 0.02, 0 ) );
-	let spread = spreadOf( id.xy, LAYER, eye );
+	let spread = spreadOf( id.xy, LAYER, eye, sort.w < 0 );
 	let lies = m.back == LIES;
 	let veil = veilBefore( eye, id.xy, m.in_ );
 	let near = p + n * 0.02;
@@ -138,16 +138,17 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 		if ( dot( goes, goes ) < 0.5 ) { goes = reflect( inside, far ); left = 0.92; } else { left = 1 - mirrors( SLOWS, max( dot( goes, far ), 0.02 ) ); }
 
 	}
-	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * sort.w * deep );
+	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * abs( sort.w ) * deep );
 	let blur = clamp( 0.5 * spread, 0.01, 0.3 );
 	var light = vec3f( 0 );
 	if ( lies ) { light = seenIn( p, d, inside, deep ) * through; } else { light = seenThrough( q, goes, blur ) * through; }
 
 	// the sun or the moon, seen through it as through a lens: where it throws them toward the eye
-	let sharp = max( blur, 0.14 );
+	// (at a soft edge it is spread as widely as the edge turns, and what is narrow is no good lens)
+	let sharp = max( select( blur, spread, sort.w < 0 ), 0.14 );
 	let off = distance( goes, mist.toward );
 	let glow = exp( - off * off / ( sharp * sharp ) ) / ( PI * sharp * sharp );
-	if ( glow > 1e-3 && ! lies ) { light += falls * through * ( min( glow, 5 ) * veil.left ); }
+	if ( glow > 1e-3 && ! lies ) { light += falls * through * ( min( glow, 5 ) * select( 1.0, 0.7, sort.w < 0 ) * veil.left ); }
 
 	// what of the light round about it comes back out of it: a little where it is thick, and all where it is full of air
 	let ahead = dot( d, mist.toward );
@@ -156,7 +157,7 @@ fn seenThrough( p: vec3f, d: vec3f, blur: f32 ) -> vec3f {
 	let thick = select( ( 1 - exp( - 14 * deep ) ) * smoothstep( 0.01, 0.06, deep ), 0.0, lies );
 	// (only what is a mass has room for lines of light)
 	let lines = mix( 1, gathered( p + inside * ( 0.4 * deep ) ), smoothstep( 0.12, 0.22, deep ) );
-	light += about * SENDS * ( lines * sort.w * thick * ( 1 - shine.taken ) * veil.left );
+	light += about * SENDS * ( lines * abs( sort.w ) * thick * ( 1 - shine.taken ) * veil.left );
 	let airy = 1 - exp( - 60 * skin.z * deep );
 	light = mix( light, ( about * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
 
