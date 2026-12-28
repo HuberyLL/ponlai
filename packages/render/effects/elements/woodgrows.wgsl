@@ -21,6 +21,15 @@ fn troddenAt( f: Form, n: u32, moment: u32 ) -> Bead {
 
 }
 
+/** How far below its place on such a way a stem still is, over the length of the shape's own metre: an arch of a root lies under the ground until the tip has passed, and then heaves out of it, a little higher than it stays. */
+fn lowAt( s: Stem, x: f32, second: f32 ) -> f32 {
+
+	let over = overAt( s, x );
+	let since = max( second - laidAt( s, x ), 0 );
+	return select( 0.0, ( over - min( over, - 0.1 ) ) * exp( - 13 * since ) * cos( 11 * since ), over < 10 );
+
+}
+
 /** The place on such a way, so far from its beginning. */
 fn trodAt( s: Stem, f: Form, x: f32, second: f32 ) -> Spot {
 
@@ -42,9 +51,19 @@ fn trodAt( s: Stem, f: Form, x: f32, second: f32 ) -> Spot {
 	let u = 0.5 * ( p[ 2 ].at - p[ 0 ].at );
 	let v = 0.5 * ( p[ 3 ].at - p[ 1 ].at );
 	let d = p[ 2 ].at - p[ 1 ].at;
-	let at = p[ 1 ].at + t * ( u + t * ( ( 3 * d - 2 * u - v ) + t * ( u + v - 2 * d ) ) );
+	let at = p[ 1 ].at + t * ( u + t * ( ( 3 * d - 2 * u - v ) + t * ( u + v - 2 * d ) ) ) - vec3f( 0, lowAt( s, x, second ), 0 );
 	let along = u + t * ( 2 * ( 3 * d - 2 * u - v ) + t * 3 * ( u + v - 2 * d ) );
 	return Spot( vec4f( at, 1 ) * now, normalize( vec4f( mix( p[ 1 ].off, p[ 2 ].off, t ), 0 ) * now ), normalize( vec4f( along, 0 ) * now ), at );
+
+}
+
+/** How high over the ground a stem is, so far from its foot, if it goes through that; else a lot. */
+fn overAt( s: Stem, x: f32 ) -> f32 {
+
+	if ( s.trod == 0 ) { return 100.0; }
+	let k = clamp( x * s.along, 0, s.treads - 0.001 );
+	let n = s.trod - 1 + u32( k );
+	return mix( trodden[ n * 2 + 1 ].w, trodden[ n * 2 + 3 ].w, fract( k ) );
 
 }
 
@@ -141,23 +160,64 @@ fn placeAt( s: Stem, f: Form, x: f32, tip: f32, time: f32 ) -> Way_ {
 	n.sap = sapAt( s, n.far, time ) * ( 1 - n.gone );
 	// (green it is a third as thick as it will be, and stays so toward its end; it is drawn out thin at its foot, and ends in a bud)
 	let bud = mix( 1 - 0.96 * n.tip * n.tip, 1 - 0.5 * n.tip + 0.55 * exp( - pow( ( n.tip - 0.93 ) / 0.05, 2.0 ) ), min( s.rolls, 1 ) );
-	let slim = max( n.tip, 0.8 * s.ends * smoothstep( 0.55, 1.0, n.far / s.reaches ) );
-	n.wide = s.thick * mix( 0.3, 1, smoothstep( 0.0, 1.3 * s.opens, n.age ) * ( 1 - 0.85 * slim ) ) * bud * smoothstep( 0.0, 1.0, ( n.far + 0.004 ) / ( 14 * s.thick ) ) * ( 1 - 0.45 * n.gone ) * select( 1.0, 0.25, i == s.many - 1 );
+	let slim = max( n.tip, s.tapers * s.ends * smoothstep( 0.55, 1.0, n.far / s.reaches ) );
+	n.wide = s.thick * mix( 0.3, 1, smoothstep( 0.0, 1.3 * s.opens, n.age ) * ( 1 - 0.85 * slim ) ) * bud * smoothstep( 0.0, 1.0, ( n.far + 0.004 ) / ( mix( 5, 14, min( s.rolls, 1 ) ) * s.thick ) ) * ( 1 - 0.45 * n.gone ) * select( 1.0, 0.25, i == s.many - 1 );
+	// (a root is thickest where it goes into the ground, and has pushed up soil round itself there)
+	let over = overAt( s, n.far ) - lowAt( s, n.far, time );
+	if ( over < 10 && s.thick > 0.01 ) {
+
+		let soil = exp( - over * over / 0.002 ) * smoothstep( 0.0, 0.15, n.age );
+		n.wide *= mix( 1.45, 0.8, smoothstep( 0.0, 0.2, over ) ) + 0.9 * soil;
+		if ( soil > 0.02 ) { n.sap = - soil; }
+
+	}
 	nodes[ id.x ] = n;
 
 }
 
 /** So many nodes tell a tendril. */
 const CURL = 40u;
+/** The stem of a leaf is told with this if that is a flower, and the stem of a tendril if that is a clod of soil. */
+const FLOWER = 65536u;
+
+/** A clod of soil that flies where a root heaves out of the ground, falls back, lies there and crumbles. It is told as a tendril is: a short thick one, with soil all round. */
+fn throws( i: u32, which: u32, s: Stem, f: Form, j: u32, time: f32 ) {
+
+	let who = vec3u( j, 31, s.own );
+	let a = chances( who, 0 );
+	let b = chances( who, 1 );
+	let c = chances( who, 2 );
+	let x = mix( 0.4, 0.92, a.x ) * s.reaches;
+	let high = overAt( s, x );
+	let since = time - laidAt( s, x ) - 0.015;
+	let p = heldAt( s, f, x, time );
+	let up = mix( 2.2, 4.2, a.y ) * sqrt( clamp( high / 0.5, 0, 1.2 ) );
+	let lands = up / 4.9;
+	let flies = clamp( since, 0, lands );
+	let turn = 6.28 * b.x;
+	let wide = mix( 0.018, 0.05, a.z * a.z ) * smoothstep( 0.0, 0.04, since ) * smoothstep( lands + 1.0, lands + 0.4, since ) * step( 0.12, high );
+	let middle = p.at + vec3f( cos( turn ), 0, sin( turn ) ) * ( mix( 0.3, 1.2, b.y ) * flies ) + vec3f( 0, lowAt( s, x, time ) - high + up * flies - 4.9 * flies * flies + 0.3 * wide, 0 );
+	let about = normalize( c - 0.5 + vec3f( 0, 0, 1e-3 ) );
+	let goes = turned( square( vec3f( 0.3, 1, 0.2 ), about ), about, ( 6 + 9 * b.z ) * flies );
+	for ( var k = 0u; k < CURL; k ++ ) {
+
+		let part = f32( k ) / f32( CURL - 1 );
+		let along = 2 * part - 1;
+		nodes[ i * CURL + k ] = Node( middle + goes * ( 1.25 * wide * along ), wide * sqrt( max( 1 - along * along, 0 ) ) * ( 1 + 0.3 * wavering( along * 2.3, who.xz ).x ), about, 1, goes, 0, 0.06 * along, select( 0.0, 1.0, k == CURL - 1 ), which, - 1 );
+
+	}
+
+}
 
 @compute @workgroup_size( 16 ) fn curl( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( id.x >= u32( now.z ) ) { return; }
-	let which = whose[ id.x * 2 ];
+	let which = whose[ id.x * 2 ] & ( FLOWER - 1 );
 	let j = whose[ id.x * 2 + 1 ];
 	let s = stems[ which ];
 	let f = formOf( s.form );
 	let time = now.x;
+	if ( whose[ id.x * 2 ] >= FLOWER ) { throws( id.x, which, s, f, j, time ); return; }
 	let who = vec3u( j, 13, s.own );
 	let a = chances( who, 0 );
 	let b = chances( who, 1 );
@@ -196,9 +256,6 @@ const CURL = 40u;
 
 }
 
-/** A leaf's stem is told with this, if it is a flower. */
-const FLOWER = 65536u;
-
 /** How a leaf comes down once it is loose: where to, and by how much it is turned. */
 fn falls( since: f32, lot: vec3f, at: vec3f, time: f32 ) -> vec4f {
 
@@ -232,16 +289,20 @@ fn falls( since: f32, lot: vec3f, at: vec3f, time: f32 ) -> vec4f {
 	let tip = grownBy( s, then_ );
 	let p = placeAt( s, f, x, tip, then_ );
 	let age = ( time - laidAt( s, x + s.crook ) ) / s.opens - 0.12 * b.y - select( 0.0, 2.5 * c.z * c.z, flower );
-	let opens = smoothstep( 0.0, 1.0, age / mix( 0.75, 1.2, b.z ) );
+	// (on the back of a root they come up in a row, as shoots that are not open yet)
+	let shoots = overAt( s, x ) < 10;
+	let tall = s.great > 0 && ! flower;
+	let opens = smoothstep( 0.0, 1.0, age / mix( 0.75, 1.2, b.z ) ) * select( 1.0, mix( 0.35, 0.8, c.y ), shoots );
 	let grows = smoothstep( - 0.1, 1.0, age / 1.1 );
 	let dry = clamp( fell / 1.1 + 0.6 * smoothstep( loose - 0.5 * s.withers, loose, time ), 0, 1 );
 	// round the stem by the golden angle, but none into the shape; or to both sides, where they are to lie on it
-	let turn = 2.39996 * f32( j ) + 0.5 * ( c.x - 0.5 );
+	let turn = select( 2.39996 * f32( j ), 0.0, shoots ) + 0.5 * ( c.x - 0.5 );
 	let side = cross( p.along, p.off );
 	let free = p.off * cos( turn ) + side * sin( turn );
 	let out = normalize( mix( normalize( free + p.off * ( 0.45 + max( - cos( turn ), 0 ) ) ), side * select( - 1.0, 1.0, ( j & 1 ) == 0 ), s.lies ) + 1e-4 );
 	let slant = mix( 0.3, mix( 0.75, 1.25, c.y ), opens ) * mix( 1, 0.4, s.lies );
 	var goes = normalize( p.along * cos( slant ) + out * sin( slant ) - vec3f( 0, 0.28 * opens * ( 1 - s.lies ) * c.z, 0 ) );
+	if ( tall ) { goes = normalize( vec3f( 0.7 * ( c.x - 0.5 ), 1, 0.7 * ( c.z - 0.5 ) ) + 0.35 * out ); }
 	var face = square( mix( p.off * 0.8 + vec3f( 0, 0.7, 0 ) + 0.5 * ( c - 0.5 ), p.off + 0.35 * ( c - 0.5 ), s.lies ) - 0.3 * p.along + goes * 1e-3, goes );
 	if ( flower ) {
 
@@ -267,6 +328,6 @@ fn falls( since: f32, lot: vec3f, at: vec3f, time: f32 ) -> vec4f {
 	}
 	let size = mix( 0.36, 1, pow( a.y * 7.77 % 1, 1.3 ) ) * mix( 1, 0.55, smoothstep( 0.7, 1.0, x / s.reaches ) * s.ends );
 	let there = smoothstep( 0.0, 0.08, age ) * smoothstep( 1.5, 0.9, fell );
-	leaves_[ id.x ] = Leaf( at, s.long * size * mix( 0.22, 1, grows ) * there * select( 1.0, 0.5, flower ), goes, opens, face, dry, f32( s.form ) + min( b.z, 0.999 ), s.sap * sapAt( s, x, time ) * ( 1 - dry ), age, mix( 0.25, 0.34, c.z ) * mix( 1, 0.68, s.lies * s.lies ) );
+	leaves_[ id.x ] = Leaf( at, s.long * size * mix( 0.22, 1, grows ) * there * select( 1.0, 0.5, flower ), goes, opens, face, dry, f32( s.form ) + min( b.z, 0.999 ), s.sap * sapAt( s, x, time ) * ( 1 - dry ), select( age, - age - 1, tall ), mix( 0.25, 0.34, c.z ) * mix( 1, 0.68, s.lies * s.lies ) );
 
 }

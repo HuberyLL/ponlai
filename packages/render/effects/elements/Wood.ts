@@ -12,10 +12,11 @@ import { element } from '../Energy.ts';
 import { nightly } from '../energies.ts';
 import type { Lamp } from '../../light/Lamps.ts';
 import { lampFor, placesOn, standsAt, type Holding } from '../Held.ts';
+import { disc, going, shell, swells } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
 import { WRITES, type Writes } from '../Writes.ts';
 import { LEAVES, NODES, STEM, STEMS, TENDRILS, growing, isLeft, type Rooted } from './WoodStems.ts';
-import { POINT, heart, windings } from './WoodWays.ts';
+import { POINT, arches, heart, windings } from './WoodWays.ts';
 import common from '../../light/common.wgsl?raw';
 import volume from '../../light/volume.wgsl?raw';
 import speck from '../../light/speck.wgsl?raw';
@@ -50,11 +51,18 @@ export interface Grown {
 	climbs?: number;
 	clear?: number;
 	heart?: boolean;
+	/** how high its last arch is, for roots that run out from the middle of a flat shape in and out of the ground, and how far it is from one arch to the next */
+	leaps?: number;
+	bounds?: number;
+	/** how many of those roots are great ones: they reach as high as that, at the rim; the others are small */
+	great?: number;
 	/** how far off the shape its tips end, how tightly they are rolled up, and at 0 are pointed buds */
 	lifts: number;
 	rolls: number;
 	/** how long a leaf takes to open, seconds; a bit of a stem grows thick in as long, and then its bark comes */
 	opens: number;
+	/** how much thinner it is toward its end; 0.8 if nothing is said */
+	tapers?: number;
 	/** how far it strays from its way, how high over the shape it runs and how deep in it the deepest, and how long its rolled tip is */
 	strays: number;
 	high: number;
@@ -64,9 +72,10 @@ export interface Grown {
 	winds?: number;
 	/** how long the last of them comes behind the first, seconds, where the shape moves on and leaves them */
 	lags?: number;
-	/** how far its leaves are apart, how much of it is bare of them, 0 to 1, how long the largest are, and how much they lie on the shape, 0 to 1 */
+	/** how far its leaves are apart, how much of it is bare of them, 0 to 1, up to what part of its length there are any, how long the largest are, and how much they lie on the shape, 0 to 1 */
 	every: number;
 	bare: number;
+	leafy?: number;
 	leaf: number;
 	lies: number;
 	/** how many leaves there are to a flower, and to a tendril; 0: none */
@@ -91,12 +100,14 @@ const LIGHT = nightly( [ 1, 0.88, 0.62 ] );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const woodOn: Fits<typeof wood> = {
-	ball: [ { what: { ropes: 11, keeps: 1.3, thick: 0.017, least: 0.25, pitch: 0.2, reaches: 0.75, lifts: 0.08, strays: 0.014, high: 0, deep: 0.075, crook: 0.11, opens: 0.5, every: 0.07, leaf: 0.12, runs: 0.95, blooms: 9, within: 0.04, lights: 0.0004 } } ],
-	stream: [ { what: { clings: 0, sets: 0.88, ropes: 7, thick: 0.027, least: 0.3, deep: 0.13, winds: 0.45, lags: 0.25, strays: 0.03, pitch: 0.6, crook: 0.2, opens: 0.4, every: 0.12, bare: 0.42, leaf: 0.17, within: 0.05, lights: 0.0006 } } ],
-	person: [ { what: { ropes: 25, twines: 1, keeps: 1.3, thick: 0.013, least: 0.5, climbs: 0.42, clear: 0.13, reaches: 1.5, pitch: 0.2, lifts: 0.05, strays: 0.008, high: 0.018, crook: 0.075, every: 0.055, bare: 0.25, leaf: 0.11, lies: 0.75, runs: 1.4, lives: 6, blooms: 17, tendrils: 7 } } ],
+	// (on its skin: the lines of a ball lie at any depth, and whether it is full or hollow was up to the seed)
+	ball: [ { what: { ropes: 13, keeps: 1.3, thick: 0.017, least: 0.25, pitch: 0.2, reaches: 0.75, lifts: 0.08, strays: 0.014, high: 0, deep: 0.075, crook: 0.11, opens: 0.5, every: 0.07, leaf: 0.12, runs: 0.95, blooms: 9, within: 0.065, lights: 0.0005 }, where: shell( 0.135 ) } ],
+	stream: [ { what: { clings: 0, sets: 0.88, ropes: 7, thick: 0.027, least: 0.3, deep: 0.13, winds: 0.45, lags: 0.25, strays: 0.03, pitch: 0.6, crook: 0.2, opens: 0.4, every: 0.12, bare: 0.42, leaf: 0.17, within: 0.05, lights: 0.001 } } ],
+	person: [ { what: { ropes: 25, twines: 1, keeps: 1.3, thick: 0.02, least: 0.3, climbs: 0.42, clear: 0.13, reaches: 1.5, pitch: 0.2, lifts: 0.05, strays: 0.008, high: 0.022, crook: 0.075, every: 0.048, bare: 0.15, leaf: 0.135, lies: 0.75, runs: 1.4, lives: 6, blooms: 17, tendrils: 7 } } ],
 	ring: [ { what: { ropes: 7, thick: 0.026, keeps: 0.6, reaches: 3.8, runs: 4.5, opens: 0.5, winds: 0.8, deep: 0.06, every: 0.09, leaf: 0.17, blooms: 13, lights: 0.0009 } } ],
-	blade: [ { what: { ropes: 1, thick: 0.016, heart: true, pitch: 0.3, reaches: 1.2, lifts: 0, rolls: 0, sets: 0, strays: 0.004, high: 0, crook: 0.16, every: 0.026, bare: 0, leaf: 0.17, lies: 1, runs: 1.8, opens: 0.35, lives: 6, blooms: 0, tendrils: 9, lights: 0.0011 } } ],
-	wave: [ { what: { ropes: 60, twines: 1, keeps: 0, thick: 0.026, clings: 0, strays: 0.2, crook: 0.2, opens: 0.12, every: 0.08, leaf: 0.17, lives: 1.2, lights: 0.0005 }, how: { points: [ [ 0, 1 ], [ 0.55, 1 ], [ 1.2, 0 ] ] } } ],
+	blade: [ { what: { ropes: 1, twines: 4, thick: 0.022, loose: 0.8, heart: true, pitch: 0.2, reaches: 1.2, lifts: 0, rolls: 0, sets: 0, strays: 0.003, high: 0, crook: 0.03, tapers: 1.1, every: 0.1, bare: 0.2, leafy: 0.45, leaf: 0.12, lies: 0.6, runs: 2, opens: 0.24, lives: 6, blooms: 0, tendrils: 9, lights: 0.0016 } } ],
+	// (it runs out through the ground: roots that arch out of it one behind the other)
+	wave: [ { what: { ropes: 31, great: 9, twines: 1, keeps: 0, thick: 0.06, least: 0.4, leaps: 0.69, bounds: 1, tapers: 0.2, reaches: 4, lifts: 0, rolls: 0, strays: 0.012, high: 0, pitch: 0.28, crook: 0.06, opens: 0.12, every: 0.04, bare: 0.2, leaf: 0.13, tendrils: 5, runs: 31, lives: 1.6, lights: 0.002 }, where: going( disc( 1.8, 0.15 ), swells( () => 1, [ 0, - 0.88, 0 ] ) ), how: { points: [ [ 0, 1 ], [ 1.1, 1 ], [ 1.9, 0 ] ] } } ],
 	phoenix: [
 		{ what: { ropes: 166, twines: 1, runners: 0, keeps: 0.3, thick: 0.008, least: 0.8, reaches: 1.3, lifts: 0, sets: 0, strays: 0.004, high: 0, crook: 0.05, every: 0.036, bare: 0.1, leaf: 0.1, lights: 0.0012, lies: 1, runs: 1.6, lives: 6, blooms: 0, tendrils: 0 } },
 		{ what: { ropes: 38, twines: 1, runners: 0, keeps: 0, thick: 0.012, least: 0.8, reaches: 1.6, lifts: 0, sets: 0, strays: 0.006, high: 0, crook: 0.03, every: 0.035, bare: 0.3, leaf: 0.07, lights: 0.0012, lies: 0.9, runs: 2.2, lives: 6, blooms: 0, tendrils: 0 } },
@@ -113,20 +124,26 @@ const POLLEN = 512, ENERGIES = 32;
 /** So many places on a shape tell how far all of it reaches; and the most points of ways found beforehand. */
 const PLACES = 16, WAYS = 16384;
 
+/** Where a place of a shape is so long after it began: on one of its lines, so far along that, 0 to 1, and so deep under its skin. */
+function placeOn( one: Holding, line: number, along: number, second: number, deep = 0 ): Vec {
+
+	const { shape: { at, off, long, moments = 1, each = 1 }, size } = one, lines = at.length / 3 / long / moments;
+	const moment = Math.min( Math.max( Math.round( second / each ), 0 ), moments - 1 ), p = ( ( moment * lines + line ) * long + Math.round( along * ( long - 1 ) ) ) * 3, m = standsAt( one, 0, second ), q = [ 0, 1, 2 ].map( ( a ) => at[ p + a ] - off[ p + a ] * deep / size );
+	return [ 0, 4, 8 ].map( ( r ) => m[ r ] * q[ 0 ] + m[ r + 1 ] * q[ 1 ] + m[ r + 2 ] * q[ 2 ] + m[ r + 3 ] ) as unknown as Vec;
+
+}
+
 /** How far a place on a shape goes on the whole while the shape moves, metres a second. */
 function carried( one: Holding, sets: number ): number {
 
-	const { shape: { at, long, moments = 1, each = 1 }, course } = one, lines = at.length / 3 / long / moments, STEPS = 12, lasts = Math.min( course.long + course.until - course.holds, 6 );
-	const place = ( second: number ): Vec => {
-
-		const moment = Math.min( Math.max( Math.round( second / each ), 0 ), moments - 1 ), p = ( moment * lines * long + Math.round( sets * ( long - 1 ) ) ) * 3, m = standsAt( one, 0, second );
-		return [ 0, 4, 8 ].map( ( r ) => m[ r ] * at[ p ] + m[ r + 1 ] * at[ p + 1 ] + m[ r + 2 ] * at[ p + 2 ] + m[ r + 3 ] ) as unknown as Vec;
-
-	};
-	const places = Array.from( { length: STEPS + 1 }, ( _, k ) => place( k / STEPS * lasts ) );
+	const { course } = one, STEPS = 12, lasts = Math.min( course.long + course.until - course.holds, 6 ), places = Array.from( { length: STEPS + 1 }, ( _, k ) => placeOn( one, 0, sets, k / STEPS * lasts ) );
 	return places.slice( 1 ).reduce( ( sum, p, k ) => sum + Math.hypot( ...p.map( ( v, a ) => v - places[ k ][ a ] ) ), 0 ) / lasts;
 
 }
+
+/** How long it is from one light to the next, seconds, on wood that its shape has left behind: there are some all along what still stands. */
+const beatOf = ( { lives, withers }: typeof wood, size: number ): number => Math.sqrt( size ) * ( lives + 0.4 * withers ) / ( PLACES - 2 );
+const smooth = ( t: number ): number => { const x = Math.min( Math.max( t, 0 ), 1 ); return x * x * ( 3 - 2 * x ); };
 
 export class Wood implements Drawer {
 
@@ -172,14 +189,14 @@ export class Wood implements Drawer {
 
 			const what = one.held.what as typeof wood, { shape, size } = one, { at, long, moments = 1 } = shape, middle = placesOn( one, one.begins + 0.5, PLACES );
 			// (twice as many as there are at a time: where one has died another grows elsewhere)
-			const found = what.heart ? heart( shape ) : what.climbs ? windings( shape, { many: 2 * what.ropes, long: 1.15 * what.reaches, climbs: what.climbs, clear: what.clear ?? 0, seed: one.of.seed } ) : null, before = points.length / POINT;
+			const found = what.heart ? heart( shape ) : what.leaps ? arches( shape, { many: what.ropes, great: what.great ?? 0, high: what.leaps, bounds: what.bounds ?? 0.5, seed: one.of.seed, ground: this.over( one ) } ) : what.climbs ? windings( shape, { many: 2 * what.ropes, long: 1.15 * what.reaches, climbs: what.climbs, clear: what.clear ?? 0, seed: one.of.seed } ) : null, before = points.length / POINT;
 			const trails = found && found.points.length + points.length <= WAYS * POINT ? { ...found, first: found.first.map( ( n ) => n + before ) } : null;
 			if ( trails ) for ( const n of trails.points ) points.push( n );
 			// (places are asked for so far off the shape as `size` says: inside it, for one less than nothing)
-			const inside = { ...one, shape: what.within ? { ...shape, size: - 20 * what.within } : shape }, lights = placesOn( inside, one.begins + 1, PLACES );
-			const apart = lights.reduce( ( sum, p, i ) => sum + Math.min( ...lights.map( ( q, j ) => i === j ? 1e6 : Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) ) ), 0 ) / PLACES;
+			const goes = carried( one, what.sets ?? 0 ), inside = { ...one, shape: what.within ? { ...shape, size: - 20 * what.within } : shape }, lights = placesOn( inside, one.begins + 1, PLACES );
+			const apart = isLeft( { what, carried: goes } ) ? goes * beatOf( what, size ) : lights.reduce( ( sum, p, i ) => sum + Math.min( ...lights.map( ( q, j ) => i === j ? 1e6 : Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) ) ), 0 ) / PLACES;
 			return {
-				form, one, what, trails, lines: at.length / 3 / long / moments, carried: carried( one, what.sets ?? 0 ), ground: Math.min( ...middle.map( ( [ x, , z ] ) => this.lent.ground( x, z ) ) ),
+				form, one, what, trails, lines: at.length / 3 / long / moments, carried: goes, ground: Math.min( ...middle.map( ( [ x, , z ] ) => this.lent.ground( x, z ) ) ),
 				far: ( line ) => Math.hypot( ...[ 0, 1, 2 ].map( ( a ) => at[ ( line * long + 1 ) * 3 + a ] - at[ line * long * 3 + a ] ) ) * ( long - 1 ) * size,
 				// (each of its lights falls on what grows between it and the next, so a small shape needs so much less than a large one)
 				lit: { ...inside, held: { ...one.held, what: { ...what, hot: LIGHT, cool: LIGHT, gives: what.lights * PLACES * apart ** 1.4 / size ** 2 } } },
@@ -187,6 +204,14 @@ export class Wood implements Drawer {
 
 		} );
 		if ( points.length > 0 ) this.lent.kit.device.queue.writeBuffer( this.trodden, 0, Float32Array.from( points ) );
+
+	}
+
+	/** How high the ground is over a place of a shape that lies flat, in the shape's own room. */
+	private over( one: Holding ): ( x: number, z: number ) => number {
+
+		const m = standsAt( one, 0, 0.5 );
+		return ( x, z ) => ( this.lent.ground( m[ 0 ] * x + m[ 2 ] * z + m[ 3 ], m[ 8 ] * x + m[ 10 ] * z + m[ 11 ] ) - m[ 4 ] * x - m[ 6 ] * z - m[ 7 ] ) / m[ 5 ];
 
 	}
 
@@ -278,9 +303,32 @@ export class Wood implements Drawer {
 
 		return this.all.flatMap( ( root ) => {
 
+			const { lit, what } = root, lamp = lampFor( lit, time, this.lent.ground ), slow = Math.sqrt( lit.size ), since = time - lit.begins;
+			if ( ! lamp ) return [];
+			if ( isLeft( root ) ) return this.left( root, lamp, since );
 			// (it comes on as they grow)
-			const { lit, what } = root, lamp = lampFor( lit, time, this.lent.ground ), takes = isLeft( root ) ? 0.4 : 0.3 + 0.8 * what.reaches / what.runs, grown = Math.min( Math.max( ( time - lit.begins ) / ( Math.sqrt( lit.size ) * takes ), 0 ), 1 );
-			return lamp ? { ...lamp, light: lamp.light.map( ( c ) => c * grown ** 2 ) as unknown as Vec } : [];
+			const grown = Math.min( Math.max( since / ( slow * ( 0.3 + 0.8 * what.reaches / what.runs ) ), 0 ), 1 );
+			return { ...lamp, light: lamp.light.map( ( c ) => c * grown ** 2 ) as unknown as Vec };
+
+		} );
+
+	}
+
+	/** The lights of wood that its shape has left behind stay with it: each comes on once the wood has grown there and goes out as that withers. (Gone along with the shape, they passed whatever stands beside its way one after another, and that flickered.)
+	 * Two places to a lamp: how near a lamp its light is counted from, and where its shade is seen from, depend on all of its places, and with all of them in one lamp each new one made the light of the others jump */
+	private left( { lit, one: { course }, what, lines }: Rooted, lamp: Lamp, since: number ): Lamp[] {
+
+		const beat = beatOf( what, lit.size ), stands = beat * ( PLACES - 2 ), first = Math.max( Math.ceil( ( since - stands ) / beat / 2 ), 0 ), last = Math.floor( Math.min( since, course.until ) / beat / 2 );
+		return Array.from( { length: Math.max( last - first + 1, 0 ) }, ( _, i ) => {
+
+			const n = ( first + i ) * 2, age = since - n * beat, burns = smooth( age / 0.6 ) * smooth( ( stands - age ) / 0.6 ) * 2 / PLACES;
+			const places = [ n, n + 1 ].map( ( k ) => {
+
+				const [ x, y, z ] = placeOn( lit, Math.floor( k * 0.618034 % 1 * lines ), what.sets ?? 0, k * beat, what.within ?? 0 );
+				return { at: [ x, Math.max( y, this.lent.ground( x, z ) + 0.06 ), z ] as const, share: 0.5 };
+
+			} );
+			return { ...lamp, places, light: lamp.light.map( ( c ) => c * burns ) as unknown as Vec, eyes: 1, size: 256 };
 
 		} );
 

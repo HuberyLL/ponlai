@@ -1,11 +1,13 @@
-// Ways for the stems of wood that the lines of a shape do not give: round its limbs, as a vine winds round what it climbs, or
-// through the middle of it. They are found once, when an energy is held, on the shape as it is first told, and each point of
-// one is kept beside the nearest point of the shape's lines: where that goes, it goes too (woodgrows.wgsl `trodAt`).
+// Ways for the stems of wood that the lines of a shape do not give: round its limbs, as a vine winds round what it climbs,
+// through the middle of it, or in and out of the ground, as roots go. They are found once, when an energy is held, on the
+// shape as it is first told, and each point of one is kept beside the nearest point of the shape's lines: where that goes, it
+// goes too (woodgrows.wgsl `trodAt`).
 import { cross, unit, type Vec } from '../../light/Directions.ts';
 import { lots, type Shape } from '../Shape.ts';
 
-/** Numbers to a point of a way: which of the shape's points it lies beside; where, along that one's line, off it and to the side; the way off the shape there, told the same way. */
+/** Numbers to a point of a way: which of the shape's points it lies beside; where, along that one's line, off it and to the side; the way off the shape there, told the same way; and how high over the ground it is there, for what goes through that, else `ALOFT`. */
 export const POINT = 8;
+const ALOFT = 100;
 
 /** Ways one behind the other: where each begins and how many points it has; and how far one point is from the next, in the shape's own room. */
 export interface Ways { points: number[]; first: number[]; many: number[]; step: number }
@@ -73,10 +75,10 @@ class Skin {
 	}
 
 	/** A point told beside one of the skin's own. */
-	beside( k: number, p: Vec, off: Vec ): number[] {
+	beside( k: number, p: Vec, off: Vec, over = ALOFT ): number[] {
 
 		const along = this.along( k ), up = unit( flat( this.off( k ), along ) ), side = cross( along, up ), d = plus( p, this.at( k ), - 1 );
-		return [ k, dot( d, along ), dot( d, up ), dot( d, side ), dot( off, along ), dot( off, up ), dot( off, side ), 0 ];
+		return [ k, dot( d, along ), dot( d, up ), dot( d, side ), dot( off, along ), dot( off, up ), dot( off, side ), over ];
 
 	}
 
@@ -141,5 +143,46 @@ export function heart( shape: Shape ): Ways {
 	// (the way it goes is no answer: along that nothing reaches at all)
 	const far = sum[ 0 ] + sum[ 3 ] + sum[ 5 ], [ x, y, z ] = goes, off = least( [ sum[ 0 ] + far * x * x, sum[ 1 ] + far * x * y, sum[ 2 ] + far * x * z, sum[ 3 ] + far * y * y, sum[ 4 ] + far * y * z, sum[ 5 ] + far * z * z ], Math.abs( y ) < 0.9 ? [ 0, 1, 0 ] : [ 1, 0, 0 ] );
 	return { points: middles.flatMap( ( p, k ) => skin.beside( Math.min( k, long - 2 ), p, off ) ), first: [ 0 ], many: [ long ], step: Math.hypot( ...plus( middles[ 1 ], middles[ 0 ], - 1 ) ) };
+
+}
+
+/** Ways of roots that run out from the middle of a flat shape, arch out of the ground and dive back into it, each arch higher than the one before; both their ends are in the soil. The first `great` of them reach out to the rim, each with one wide high arch there; the others get smaller one after another, down to a third. None runs straight, so that some go over others. `high`: how high the last arch of the largest is; `bounds`: how far it is from one to the next; `ground`: how high the ground is over a place of the shape. */
+export function arches( shape: Shape, { many, great, high, bounds, seed, ground }: { many: number; great: number; high: number; bounds: number; seed: number; ground: ( x: number, z: number ) => number } ): Ways {
+
+	const DEEP = 0.2, FINE = 400, step = 0.03, skin = new Skin( shape, 0.3 ), own = lots( seed * 6151 + 17 ), ways: Ways = { points: [], first: [], many: [], step };
+	const wide = skin.on.map( ( k ) => { const p = skin.at( k ); return Math.hypot( p[ 0 ], p[ 2 ] ); } ), from = wide.reduce( ( a, b ) => Math.min( a, b ), 1e6 ), to = wide.reduce( ( a, b ) => Math.max( a, b ), 0 );
+	for ( let n = 0; n < many; n ++ ) {
+
+		// (the great ones stand all round, and have one low arch and a wide high one at the rim)
+		const strong = n < great, large = strong ? 1 : ( great > 0 ? 0.52 : 1 ) * ( 1 - 0.67 * ( ( n - great ) / Math.max( many - great - 1, 1 ) ) ** 0.7 );
+		const a = 2 * Math.PI * ( strong ? n / great : n * 0.618034 % 1 ) + ( strong ? 0.35 : 0.2 ) * own(), far = ( to - from ) * ( strong ? 0.92 + 0.08 * own() : ( great > 0 ? 0.6 : 0.8 ) + 0.2 * own() ), bends = ( 0.25 + 0.4 * own() ) * ( own() < 0.5 ? - 1 : 1 ), sways = 6.28 * own(), leans = 0.7 * ( own() - 0.5 );
+		const count = strong ? 2 : Math.max( Math.round( far / ( bounds * ( 0.35 + 0.65 * large ) ) + 0.35 ), 1 ), tall = Array.from( { length: count + 1 }, () => high * large * ( strong ? 0.85 + 0.3 * own() : 0.7 + 0.35 * own() ) );
+		const place = ( k: number ): Vec => {
+
+			// (an arch leans to one side: one of its legs is steeper than the other; and it is longer than the dive to the next)
+			const d = far * k / FINE, on = ( d / far ) ** ( strong ? 0.7 : 1 ) * ( count - 0.28 ), round = 2 * Math.PI * on - 0.5, wave = ( Math.sin( round + leans * Math.sin( round ) ) + 0.35 ) / 1.35, turn = a + bends * ( Math.sin( 2.6 * d / far + sways ) - Math.sin( sways ) ) + 0.05 * Math.sin( 9 * d + 2 * sways ), r = from + d, x = Math.cos( turn ) * r, z = Math.sin( turn ) * r;
+			return [ x, ground( x, z ) - 0.02 + wave * ( wave > 0 ? tall[ Math.floor( on ) ] * ( 0.3 + 0.7 * d / far ) : DEEP ), z ];
+
+		};
+		const first = ways.points.length / POINT;
+		let last = place( 0 ), gone = step;
+		for ( let k = 1; k <= FINE; k ++ ) {
+
+			const p = place( k );
+			gone += Math.hypot( ...plus( p, last, - 1 ) );
+			last = p;
+			if ( gone < step ) continue;
+			gone -= step;
+			// (what is off it is square to it and never looks down)
+			const goes = unit( plus( place( k + 1 ), place( k - 1 ), - 1 ) );
+			let near = 0, nearest = 1e6;
+			skin.round( [ p[ 0 ], 0, p[ 2 ] ], ( j, d ) => { if ( d < nearest ) { nearest = d; near = j; } } );
+			ways.points.push( ...skin.beside( near, p, unit( flat( [ 0, 1, 0 ], goes ) ), p[ 1 ] - ground( p[ 0 ], p[ 2 ] ) ) );
+
+		}
+		ways.first.push( first ); ways.many.push( ways.points.length / POINT - first );
+
+	}
+	return ways;
 
 }

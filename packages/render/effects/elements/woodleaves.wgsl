@@ -125,12 +125,15 @@ fn line_( d: f32, wide: f32, pixel: f32 ) -> f32 { return ( 1 - smoothstep( 0.5 
 	let swell = ( q - round( q ) ) * 2;
 	let n0 = normalize( up - normalize( i.goes ) * ( 0.22 * swell * ( 1 - abs( swell ) ) * 2 ) + side * ( 0.18 * sign( i.on.y ) * sides ) + 0.05 * ( side * net.y + i.goes * net.z ) );
 	// new leaves are bright, and some of them red as they come; old ones deep; none is one colour all over
-	let young = 1 - smoothstep( 0.4, 1.8, l.age );
+	let shoot = l.age <= - 1;
+	let young = select( 1 - smoothstep( 0.4, 1.8, l.age ), 1.0, shoot );
 	let deep = mix( vec3f( 0.026, 0.066, 0.014 ), vec3f( 0.062, 0.115, 0.02 ), clamp( l.lot + 0.5 * uneven.z, 0, 1 ) );
 	var front = mix( deep, vec3f( 0.2, 0.235, 0.04 ), 0.85 * young );
 	front = mix( front, vec3f( 0.23, 0.085, 0.035 ), young * smoothstep( 0.45, 0.95, l.lot ) * 0.6 );
+	// (a shoot out of the ground is pale and yellowish: it has not been in the light yet)
+	if ( shoot ) { front = mix( vec3f( 0.36, 0.42, 0.11 ), vec3f( 0.42, 0.4, 0.13 ), l.lot ); }
 	var through = mix( vec3f( 0.05, 0.115, 0.01 ), vec3f( 0.27, 0.31, 0.035 ), 0.8 * young );
-	through = mix( through, vec3f( 0.42, 0.17, 0.03 ), young * smoothstep( 0.45, 0.95, l.lot ) * 0.5 );
+	through = mix( through, vec3f( 0.42, 0.17, 0.03 ), young * smoothstep( 0.45, 0.95, l.lot ) * 0.5 * select( 1.0, 0.0, shoot ) );
 	let edge = smoothstep( 0.75, 1.0, abs( i.on.z ) );
 	let dries = clamp( 1.5 * l.dry + 0.35 * l.dry * uneven.w + 0.4 * l.dry * edge, 0, 1 );
 	let dead = mix( vec3f( 0.42, 0.3, 0.05 ), vec3f( 0.24, 0.13, 0.055 ), clamp( 1.6 * dries - 0.6 + 0.3 * uneven.x, 0, 1 ) );

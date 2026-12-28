@@ -40,11 +40,13 @@ struct Stem {
 	rolls: f32,       // how tightly its tip is rolled up; 0: that is a pointed bud
 	lifts: f32,       // how far off the shape it ends
 	opens: f32,       // how long a leaf takes to open, seconds; a bit of stem grows thick in as long, and then its bark comes
-	spare: array<u32, 3>,
+	tapers: f32,      // how much thinner it is toward its end
+	great: f32,       // 1: it is a great root, with tall shoots on its back
+	spare: u32,
 }
-/** A place on a stem: where, half how thick; which way is off the shape there; how old it is, seconds; which way it goes on; how far it has withered, 0 to 1; how far it is from the stem's foot, metres, and into the rolled tip, 0 to 1; how much sap shines in it. */
+/** A place on a stem: where, half how thick; which way is off the shape there; how old it is, seconds; which way it goes on; how far it has withered, 0 to 1; how far it is from the stem's foot, metres, and into the rolled tip, 0 to 1; how much sap shines in it, or below 0 how much soil lies round it. */
 struct Node { at: vec3f, wide: f32, off: vec3f, age: f32, goes: vec3f, gone: f32, far: f32, tip: f32, stem: u32, sap: f32 }
-/** A leaf or a flower: where it is fixed, how long it is; which way it points, how far it is open, 0 to 1; which way its face looks, how dry it is; which energy it is of, and its own chance, 0 to 1, how much sap shines in it, how old it is, over how long it took to open, and half how wide it is over how long. */
+/** A leaf or a flower: where it is fixed, how long it is; which way it points, how far it is open, 0 to 1; which way its face looks, how dry it is; which energy it is of, and its own chance, 0 to 1, how much sap shines in it, how old it is, over how long it took to open, or below - 1 if it is a tall shoot, and half how wide it is over how long. */
 struct Leaf { at: vec3f, long: f32, goes: vec3f, open: f32, face: vec3f, dry: f32, lot: f32, sap: f32, age: f32, broad: f32 }
 
 /** So many nodes tell the rolled tip. */
