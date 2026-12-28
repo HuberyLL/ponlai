@@ -21,8 +21,13 @@ const DOMED = 0u;
 const RIMMED = 1u;
 /** It is no body but a film on what is there, `wide` thick in its middle and gone `broad` off that. */
 const FILM = 2u;
-/** It is a mass that is all but round (`bulged`): `across` of the first two and of the last of its three knots are two ways that turn with it, `broad` how far its bulges stand out, and of the last that, taken off twice how deep its hollow is. */
+/** It is a mass that is all but round (`bulged`): `across` of the first two and of the last of its three knots are two ways that turn with it, `broad` how far its bulges stand out, and of the last that, taken off twice how deep its hollow is; and `beads` in the same way how far it is drawn out to two sides, and to three (`drawnOut`). */
 const LUMP = 3u;
+
+/** It is as one that is rimmed, but where it is broad it has torn here and there: there are holes in it, each with a rim. */
+const PIERCED = 4u;
+/** It goes so fast that it is as broad as its way is while the picture is open: domed, and what glints on it is spread over all that. */
+const SMEARED = 5u;
 
 /** What is so in a frame: the second; how long it is open, seconds; how many energies there are, and strands and drops of all of them. */
 struct Now { time: f32, long: f32, energies: u32, strands: u32, drops: u32 }
@@ -61,6 +66,15 @@ fn bulged( toward: vec3f, one: vec3f, two: vec3f ) -> vec2f {
 	const WHERE = mat4x3f( normalize( vec3f( 1, 0, 0.15 ) ), normalize( vec3f( - 0.62, 0.7, - 0.2 ) ), normalize( vec3f( - 0.35, - 0.8, 0.5 ) ), normalize( vec3f( 0.45, - 0.75, - 0.3 ) ) );
 	let near = exp( 4.5 * ( vec3f( dot( toward, one ), dot( toward, two ), dot( toward, cross( one, two ) ) ) * WHERE - 1 ) );
 	return vec2f( near.x + 0.83 * near.y + 0.62 * near.z, near.w );
+
+}
+
+/** How far the skin of such a mass stands out where it is drawn out to two sides, and to three, as one that hangs free swings (Rayleigh, On the Capillary Phenomena of Jets, 1879); both over how far that is at most, seen from its middle. */
+fn drawnOut( toward: vec3f, one: vec3f, two: vec3f ) -> vec2f {
+
+	let x = dot( toward, one );
+	let y = dot( toward, cross( one, two ) );
+	return vec2f( x * x - y * y, x * ( x * x - 3 * y * y ) );
 
 }
 

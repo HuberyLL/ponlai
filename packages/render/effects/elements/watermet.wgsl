@@ -30,8 +30,8 @@ fn sortOf( skin: u32 ) -> u32 { return skin >> 27; }
 const WAVES = 0.09;
 
 /** How widely the skin's own way is spread within a pixel, as the gloss reckons it (`alpha`): by how it turns from one pixel to the next, for what is round and small shows the whole sky
- * in a few pixels and no glint fills one; and by the waves too fine to be seen (Kaplanyan et al., Filtering Distributions of Normals for Shading Antialiasing, 2016). */
-fn spreadOf( pixel: vec2u, layer: u32, eye: Eye ) -> f32 {
+ * in a few pixels and no glint fills one; `edges`: at an edge it turns away within the pixel, so that a glint on something narrow is one line there and no row of dots; and by the waves too fine to be seen (Kaplanyan et al., Filtering Distributions of Normals for Shading Antialiasing, 2016). */
+fn spreadOf( pixel: vec2u, layer: u32, eye: Eye, edges: bool ) -> f32 {
 
 	let size = vec2u( u32( eye.right.w ), u32( eye.up.w ) );
 	let k = pixel.y * size.x + pixel.x;
@@ -44,7 +44,12 @@ fn spreadOf( pixel: vec2u, layer: u32, eye: Eye ) -> f32 {
 		let to = vec2i( pixel ) + select( vec2i( 0, 1 ), vec2i( 1, 0 ), i < 2 ) * select( - 1, 1, ( i & 1 ) == 0 );
 		if ( any( to < vec2i( 0 ) ) || any( to >= vec2i( size ) ) ) { continue; }
 		let other = met[ 2 * ( u32( to.y ) * size.x + u32( to.x ) ) + layer ];
-		if ( other.in_ <= 0 || abs( other.in_ - one.in_ ) > 0.05 ) { continue; }
+		if ( other.in_ <= 0 || abs( other.in_ - one.in_ ) > 0.05 ) {
+
+			if ( edges ) { turns += 1.4; asked += 1; }
+			continue;
+
+		}
 		let by = distance( n, facesAs( other.faces ) );
 		turns += by * by;
 		asked += 1;
