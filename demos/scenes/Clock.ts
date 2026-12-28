@@ -9,6 +9,14 @@ import type { Encoder, Kit } from '../../packages/render/detail/index.ts';
 const MOST = 1024, RESOLVE = 0x200, COPY_SRC = 4;
 interface Queries { resolveQuerySet( set: object, first: number, count: number, to: object, offset: number ): void }
 
+/** The same pass, in which nothing is done. */
+const idle = <T extends object>( pass: T ): T => new Proxy( pass, { get: ( of, name ) => {
+
+	const member = Reflect.get( of, name ) as unknown;
+	return typeof member !== 'function' ? member : /^(dispatch|draw|execute)/.test( String( name ) ) ? () => {} : member.bind( of ) as unknown;
+
+} } );
+
 export class Clock {
 
 	private readonly kit: Kit;
@@ -19,6 +27,19 @@ export class Clock {
 
 		this.kit = kit;
 		this.set = ( kit.device as unknown as { createQuerySet( d: object ): { destroy(): void } } ).createQuerySet( { type: 'timestamp', count: MOST } );
+
+	}
+
+	/** A watch under which the passes whose label begins so do nothing: what they left before stays. It times nothing. */
+	leaves( without: readonly string[] ): NonNullable<Kit[ 'watch' ]> {
+
+		return ( encoder, what ) => new Proxy( encoder, { get: ( of, name ) => {
+
+			const member = Reflect.get( of, name ) as unknown;
+			if ( name === 'beginComputePass' || name === 'beginRenderPass' ) return ( d?: { label?: string } ) => { const pass = ( member as ( d?: object ) => object ).call( of, d ), label = `${ what }: ${ d?.label ?? 'draw' }`; return without.some( ( w ) => label.startsWith( w ) ) ? idle( pass ) : pass; };
+			return typeof member === 'function' ? member.bind( of ) as unknown : member;
+
+		} } );
 
 	}
 
@@ -38,16 +59,11 @@ export class Clock {
 				labels.push( `${ what }: ${ descriptor?.label ?? 'draw' }` );
 				return { ...descriptor, timestampWrites: { querySet: set, beginningOfPassWriteIndex: at, endOfPassWriteIndex: at + 1 } };
 
-			}, idle = <T extends object>( pass: T, d?: { label?: string } ): T => left( `${ what }: ${ d?.label ?? 'draw' }` ) ? new Proxy( pass, { get: ( of, name ) => {
-
-				const member = Reflect.get( of, name ) as unknown;
-				return typeof member !== 'function' ? member : /^(dispatch|draw|execute)/.test( String( name ) ) ? () => {} : member.bind( of ) as unknown;
-
-			} } ) : pass;
+			}, still = <T extends object>( pass: T, d?: { label?: string } ): T => left( `${ what }: ${ d?.label ?? 'draw' }` ) ? idle( pass ) : pass;
 			return new Proxy( encoder, { get: ( of, name ) => {
 
-				if ( name === 'beginComputePass' ) return ( d?: { label?: string } ) => idle( of.beginComputePass( timed( d ) ), d );
-				if ( name === 'beginRenderPass' ) return ( d: { label?: string } ) => idle( of.beginRenderPass( timed( d ) ), d );
+				if ( name === 'beginComputePass' ) return ( d?: { label?: string } ) => still( of.beginComputePass( timed( d ) ), d );
+				if ( name === 'beginRenderPass' ) return ( d: { label?: string } ) => still( of.beginRenderPass( timed( d ) ), d );
 				const member = Reflect.get( of, name ) as unknown;
 				return typeof member === 'function' ? member.bind( of ) as unknown : member;
 

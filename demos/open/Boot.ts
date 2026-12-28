@@ -12,11 +12,11 @@ import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -293,7 +293,136 @@ async function start(): Promise<void> {
 		return out;
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, time, peek, world };
+	/**
+	 * How long the browser's own process works on what a picture asks of the card, before the card begins: milliseconds for each submit, write and
+	 * thing made or thrown away. They are held back till the script is through, and go one after the other, each when the one before is done with.
+	 */
+	async function host( draw: () => void, frames = 12 ): Promise<Record<string, number>> {
+
+		type Any = Record<string, ( ...args: unknown[] ) => unknown>;
+		const { queue } = device, of = device as unknown as Any, q = queue as unknown as Any, own = { submit: q.submit, writeBuffer: q.writeBuffer, writeTexture: q.writeTexture }, made = { createBuffer: of.createBuffer, createTexture: of.createTexture, createCommandEncoder: of.createCommandEncoder };
+		// eslint-disable-next-line ponlai/scene-clock -- how long it took, told to the tool that asked for it
+		const now = (): number => performance.now(), ops: { what: string; run: () => void }[] = [], names = new WeakMap<object, string>(), sums: Record<string, number> = {}, add = ( what: string, much: number ): void => { sums[ what ] = ( sums[ what ] ?? 0 ) + much / frames; };
+		const done = async (): Promise<void> => { device.pushErrorScope( 'validation' ); await device.popErrorScope(); };
+		for ( let f = 0; f < frames; f ++ ) {
+
+			q.submit = ( list ) => { const all = [ ...list as object[] ]; ops.push( { what: `submit ${ all.map( ( c ) => names.get( c ) ?? '?' ).join( '+' ) }`, run: () => { own.submit.call( queue, all ); } } ); };
+			q.writeBuffer = ( buffer, at, data, from = 0, size ) => { const d = data as ArrayBufferView & { BYTES_PER_ELEMENT?: number }, each = d.BYTES_PER_ELEMENT ?? 1, bytes = ArrayBuffer.isView( d ) ? d.buffer.slice( d.byteOffset + ( from as number ) * each, size === undefined ? d.byteOffset + d.byteLength : d.byteOffset + ( from as number + ( size as number ) ) * each ) : ( data as ArrayBuffer ).slice( from as number, size === undefined ? undefined : from as number + ( size as number ) ); add( 'bytes written, MB', bytes.byteLength / 1e6 ); ops.push( { what: `write ${ ( buffer as { label: string } ).label }`, run: () => { own.writeBuffer.call( queue, buffer, at, bytes ); } } ); };
+			for ( const kind of [ 'createBuffer', 'createTexture' ] as const ) of[ kind ] = ( how ) => {
+
+				const one = made[ kind ].call( device, how ) as { destroy: () => void; label: string }, { destroy } = one;
+				add( `made ${ one.label }`, 1 );
+				one.destroy = () => { ops.push( { what: 'thrown away', run: () => destroy.call( one ) } ); };
+				return one;
+
+			};
+			of.createCommandEncoder = ( ...how ) => { const encoder = made.createCommandEncoder.apply( device, how ) as { finish(): object; label: string }, { finish } = encoder; encoder.finish = () => { const list = finish.call( encoder ); names.set( list, encoder.label ); return list; }; return encoder; };
+			await queue.onSubmittedWorkDone();
+			await done();
+			const t0 = now();
+			draw();
+			const t1 = now();
+			await done();
+			add( '= script', t1 - t0 );
+			add( '= encoding, past the script', now() - t1 );
+			Object.assign( queue, own );
+			Object.assign( of, made );
+			for ( const { what, run } of ops.splice( 0 ) ) {
+
+				const from = now();
+				run();
+				await done();
+				add( what, now() - from );
+				add( `= ${ what.split( ' ' )[ 0 ] }`, now() - from );
+
+			}
+
+		}
+		return Object.fromEntries( Object.entries( sums ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, 60 ).map( ( [ k, v ] ) => [ k, Math.round( v * 100 ) / 100 ] ) );
+
+	}
+	/**
+	 * How long a picture takes while one follows on another, as on the page: the script goes on with the next while the card is at the last. A card that
+	 * waits between two pictures, as it does in `time`, works more slowly than it can, and there another part of a picture hides what one costs.
+	 * With `without` what a picture gains where each of these passes is left out: runs with and without in turn.
+	 */
+	async function flows( job: Job ): Promise<Record<string, number>> {
+
+		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, frames = 40, over = 1.7, runs = 5 } = job;
+		// eslint-disable-next-line ponlai/scene-clock -- how long pictures took, told to the tool that asked for it
+		const now = (): number => performance.now(), middle = ( of: number[] ): number => [ ...of ].sort( ( a, b ) => a - b )[ of.length >> 1 ];
+		await anew( look, width, height, scale );
+		for ( let quiet = 0; quiet < 40; ) {
+
+			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
+			look.time += 1 / 60;
+			world.draw( look, width, height, scale );
+			quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0;
+			await device.queue.onSubmittedWorkDone();
+
+		}
+		// ( what the script does for a picture, and in how many parts it goes to the card )
+		const { queue } = device, { submit, writeBuffer } = queue, does = { script: 0, submits: 0, writes: 0, turns: 0 };
+		let wrote = true;
+		queue.submit = ( commands ) => { does.submits ++; does.turns += Number( wrote ); wrote = false; submit.call( queue, commands ); };
+		queue.writeBuffer = ( ...args ) => { does.writes ++; wrote = true; writeBuffer.apply( queue, args ); };
+		const run = async ( without: string | null, many: number ): Promise<number> => {
+
+			const under: Promise<void>[] = [];
+			kit.watch = without ? clock.leaves( without.split( '|' ) ) : null;
+			await device.queue.onSubmittedWorkDone();
+			const t0 = now();
+			for ( let k = 0; k < many; k ++ ) {
+
+				look.time += 1 / 60;
+				if ( job.speed ) onward( look, job, over );
+				const from = now();
+				world.draw( look, width, height, scale );
+				does.script += now() - from;
+				under.push( device.queue.onSubmittedWorkDone() );
+				if ( under.length > 2 ) await under.shift();
+
+			}
+			await Promise.all( under );
+			kit.watch = null;
+			return ( now() - t0 ) / many;
+
+		}, all: number[] = [], less = ( job.without ?? [] ).map( ( w ) => ( { w, gains: [] as number[] } ) );
+		await run( null, frames );
+		if ( job.host ) console.info( 'steady' );
+		Object.assign( does, { script: 0, submits: 0, writes: 0, turns: 0 } );
+		await run( null, frames );
+		const { script, submits, writes, turns } = does, calls: Record<string, number> = {}, back: ( () => void )[] = [];
+		for ( const of of [ 'GPUComputePassEncoder', 'GPURenderPassEncoder', 'GPUCommandEncoder', 'GPUDevice', 'GPUBuffer', 'GPUTexture', 'GPUQueue' ] ) {
+
+			const kind = ( globalThis as unknown as Record<string, { prototype: Record<string, unknown> }> )[ of ].prototype;
+			for ( const name of Object.getOwnPropertyNames( kind ) ) {
+
+				const what = Object.getOwnPropertyDescriptor( kind, name )!;
+				if ( typeof what.value !== 'function' || name === 'constructor' ) continue;
+				const own = what.value as ( ...args: unknown[] ) => unknown;
+				kind[ name ] = function ( ...args: unknown[] ) { calls[ name ] = ( calls[ name ] ?? 0 ) + 1; return own.apply( this, args ); };
+				back.push( () => { kind[ name ] = own; } );
+
+			}
+
+		}
+		await run( null, 12 );
+		for ( const undo of back ) undo();
+		console.info( 'calls', JSON.stringify( Object.fromEntries( Object.entries( calls ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => [ k, Math.round( v / 1.2 ) / 10 ] ) ) ) );
+		Object.assign( queue, { submit, writeBuffer } );
+		if ( job.host ) console.info( 'host', JSON.stringify( await host( () => { look.time += 1 / 60; world.draw( look, width, height, scale ); } ) ) );
+		for ( let r = 0; r < runs; r ++ ) {
+
+			let before = await run( null, frames );
+			all.push( before );
+			for ( const { w, gains } of less ) { const took = await run( w, frames ), after = await run( null, frames ); gains.push( ( before + after ) / 2 - took ); all.push( after ); before = after; }
+
+		}
+		return { script: script / frames, submits: submits / frames, writes: writes / frames, turns: turns / frames, flows: middle( all ), least: Math.min( ...all ), most: Math.max( ...all ), ...Object.fromEntries( less.map( ( { w, gains } ) => [ `adds, ${ w }`, middle( gains ) ] ) ) };
+
+	}
+	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, time, flows, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };

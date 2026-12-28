@@ -12,6 +12,9 @@
 // "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept.
 // "clock": true tells how long the graphics card takes for each pass, by its own clock. Where every job is one, the card is taken alone.
 // With "without": [ "shade: ", "march: |light: fog" ] what each of these adds to a picture too: the passes whose labels begin so are left out of every other picture.
+// "flows": true tells how long a picture takes while one follows on another, as on the page, and with "without" what each part costs there: that is what
+// a page's rate follows. The card works more slowly where it waits between two pictures, as it does under "clock", which tells where the time goes.
+// With "host": true beside it, what the browser's own process spends on each submit and write of a picture, what is made anew for each, and where the script spends its time.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
@@ -25,7 +28,7 @@ import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 19 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 22 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -38,12 +41,12 @@ try {
 	await server.listen();
 	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ given.far === undefined ? '' : '&far' }${ given.with ? `&${ given.with }` : '' }`;
 	await reservePage( { url } );
-	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock ), timeout: 7200 } );
+	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows ), timeout: 7200 } );
 	// ( the place among the open pages is held all the same )
 	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: LAUNCH_ARGS, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url } );
 	const page = browser.page ?? browser.pages()[ 0 ];
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
-	page.on( 'console', ( m ) => { if ( m.type() === 'error' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 1500 ) ); } );
+	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );
 	page.on( 'pageerror', ( e ) => console.log( '[page]', e.stack ?? e.message ) );
 	await page.goto( url, { waitUntil: 'domcontentloaded' } );
 	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 90000 } );
@@ -56,6 +59,18 @@ try {
 
 			const told = Object.entries( await page.evaluate( ( j ) => window.__WORLD__.time( j ), job ) ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
 			console.log( job.name, told.map( ( [ k, v ] ) => `${ k } ${ v.toFixed( 2 ) }` ).join( '; ' ) );
+			continue;
+
+		}
+		if ( job.flows ) {
+
+			const within = job.host ? await page.context().newCDPSession( page ) : null;
+			await within?.send( 'Profiler.enable' );
+			// ( what the world does while it comes is another matter )
+			if ( within ) page.on( 'console', ( m ) => { if ( m.text() === 'steady' ) void within.send( 'Profiler.start' ); } );
+			const { flows, least, most, script, submits, writes, turns, ...adds } = await page.evaluate( ( j ) => window.__WORLD__.flows( j ), job );
+			if ( within ) console.log( busiest( ( await within.send( 'Profiler.stop' ) ).profile ) );
+			console.log( job.name, `flows ${ flows.toFixed( 2 ) } ( ${ least.toFixed( 2 ) } to ${ most.toFixed( 2 ) } ); script ${ script.toFixed( 2 ) }, submits ${ submits.toFixed( 1 ) }, writes ${ writes.toFixed( 1 ) }, turns ${ turns.toFixed( 1 ) }`, Object.entries( adds ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => `; ${ k } ${ v.toFixed( 2 ) }` ).join( '' ) );
 			continue;
 
 		}
@@ -104,5 +119,25 @@ try {
 	releaseGpuLock();
 	await server.close();
 	process.exit( code );
+
+}
+
+/** Where the script spends its time, hundredths of all of it: by itself, and with all that it calls. */
+function busiest( { nodes, samples, timeDeltas } ) {
+
+	const by = new Map( nodes.map( ( n ) => [ n.id, { ...n, own: 0 } ] ) ), above = new Map( nodes.flatMap( ( n ) => ( n.children ?? [] ).map( ( c ) => [ c, n.id ] ) ) ), own = new Map(), all = new Map();
+	const name = ( { callFrame: { functionName, url, lineNumber } } ) => `${ functionName || '-' } ${ url.replace( /.*\//, '' ).replace( /\?.*/, '' ) }:${ lineNumber + 1 }`, add = ( to, k, v ) => to.set( k, ( to.get( k ) ?? 0 ) + v );
+	samples.forEach( ( id, k ) => { by.get( id ).own += timeDeltas[ k ]; } );
+	let sum = 0;
+	for ( const n of by.values() ) if ( n.own && ! /^\((idle|program|root)\)/.test( n.callFrame.functionName ) ) {
+
+		sum += n.own;
+		add( own, name( n ), n.own );
+		const seen = new Set();
+		for ( let id = n.id; id !== undefined; id = above.get( id ) ) { const k = name( by.get( id ) ); if ( ! seen.has( k ) ) add( all, k, n.own ); seen.add( k ); }
+
+	}
+	const told = ( of ) => [ ...of ].sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, 45 ).map( ( [ k, v ] ) => `${ ( v / sum * 100 ).toFixed( 1 ) } ${ k }` ).join( '; ' );
+	return `by itself: ${ told( own ) }\nwith what it calls: ${ told( all ) }`;
 
 }
