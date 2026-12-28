@@ -116,7 +116,7 @@ const all = [
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations', 'library', 'lint' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
 	...byFiles( 'motion', 'moves', 'holds' ),
-	...checks( 'render', 'graphics-options' ),
+	...checks( 'render', 'graphics-options', 'shaders' ),
 	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params', 'detail' ),
 	...byFiles( 'camera', 'camera' ),
 	...byFiles( 'state', 'state' ),
