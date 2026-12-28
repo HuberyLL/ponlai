@@ -153,12 +153,11 @@ export class Wind implements Drawer {
 		this.time = time;
 		if ( ! this.there ) return;
 		const bindings = { ...told(), ...uneven, now, blowings, films, places, asked: asked.all, leaves, motes: motes.all };
-		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, long, 0 ) );
-		const groups = Math.ceil( count * ROWS * ALONG / 64 );
+		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, long, count ) );
 		kit.computing( 'wind', ( pass ) => {
 
 			kit.compute( 'films of wind', FINDS, 'begins' ).run( pass, bindings, Math.ceil( count / 64 ) );
-			kit.compute( 'where they are', FINDS, 'spreads' ).run( pass, bindings, groups );
+			kit.compute( 'where they are', FINDS, 'spreads' ).run( pass, bindings, Math.ceil( count * ROWS * ALONG / 256 ) );
 			kit.compute( 'the light on them', FINDS, 'asks' ).run( pass, bindings, Math.ceil( asked.count / 64 ) );
 			kit.compute( 'leaves in the wind', BORNE, 'leafs' ).run( pass, bindings, Math.ceil( this.leafy / 64 ) );
 			kit.compute( 'dust in the wind', BORNE, 'dusts' ).run( pass, bindings, Math.ceil( motes.count / 64 ) );

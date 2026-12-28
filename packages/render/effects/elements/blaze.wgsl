@@ -221,8 +221,10 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 
 }
 
-@compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+// (in groups of 256: with fewer in each, one bird that is let go needs more groups than WebGPU takes at once)
+@compute @workgroup_size( 256 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
+	if ( id.x >= u32( smokes.x + smokes.y ) * ROUND * LONG ) { return; }
 	let s = tongues[ id.x / ( ROUND * LONG ) ];
 	let k = id.x % ( ROUND * LONG );
 	let x = f32( k / ROUND ) / f32( LONG - 1 );
@@ -285,8 +287,9 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 }
 
 /** Which way the skin faces at each of its places, once all are found. */
-@compute @workgroup_size( 64 ) fn faced( @builtin( global_invocation_id ) id: vec3u ) {
+@compute @workgroup_size( 256 ) fn faced( @builtin( global_invocation_id ) id: vec3u ) {
 
+	if ( id.x >= u32( smokes.x + smokes.y ) * ROUND * LONG ) { return; }
 	let first = id.x / ( ROUND * LONG ) * ( ROUND * LONG );
 	let i = id.x % ROUND;
 	let j = id.x % ( ROUND * LONG ) / ROUND;

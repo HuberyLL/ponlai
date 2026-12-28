@@ -89,7 +89,7 @@ export class Threads {
 		}
 		queue.writeBuffer( this.skeins, 0, skeins );
 		queue.writeBuffer( this.now, 0, Float32Array.of( time, ...drift ) );
-		const groups = this.count * THREADS * BITS / 64;
+		const groups = this.count * THREADS * BITS / 256;
 		kit.computing( 'threads', ( pass ) => kit.compute( 'threads', [ common, shape, curled, volume, power, threads ] ).run( pass, { bits: this.bits!, powers: this.powers, skeins: this.skeins, now: this.now, forms: this.forms }, groups ) );
 
 	}

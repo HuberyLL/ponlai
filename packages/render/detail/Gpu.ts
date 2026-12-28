@@ -250,7 +250,8 @@ export class Kit {
 
 		if ( size <= had.size ) return had;
 		had.destroy();
-		return this.buffer( had.label, 1.25 * size, had.usage );
+		// (what is to spare never makes it larger than a shader may be handed)
+		return this.buffer( had.label, Math.min( 1.25 * size, Math.max( size, this.device.limits.maxStorageBufferBindingSize ) ), had.usage );
 
 	}
 

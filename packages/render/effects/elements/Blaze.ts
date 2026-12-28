@@ -200,8 +200,8 @@ export class Blaze implements Drawer {
 		const bindings = { ...told(), ...light.ground, now, tongues: this.tongues, places: this.places, skins: this.skins, smokes: this.smokes, airs: this.airs.all, burnings: this.burnings, drawnOut: this.strands };
 		kit.computing( 'tongues', ( pass ) => {
 
-			kit.compute( 'tongues', FINDS ).run( pass, bindings, Math.ceil( each / 64 ) );
-			kit.compute( 'skins', FINDS, 'faced' ).run( pass, bindings, Math.ceil( each / 64 ) );
+			kit.compute( 'tongues', FINDS ).run( pass, bindings, Math.ceil( each / 256 ) );
+			kit.compute( 'skins', FINDS, 'faced' ).run( pass, bindings, Math.ceil( each / 256 ) );
 			kit.compute( 'threads of tongues', FINDS, 'strands' ).run( pass, bindings, Math.ceil( ( this.count - this.smoking ) * STRANDS * DRAWN / 64 ) );
 			if ( this.smoking > 0 ) kit.compute( 'the light on smoke', FINDS, 'asks' ).run( pass, bindings, Math.ceil( this.smoking / 64 ) );
 			if ( this.flying > 0 ) kit.compute( 'flecks', FLIES ).run( pass, { ...bindings, flecks: this.flecks, trails: this.trails }, Math.ceil( this.flying * BENDS / 64 ) );

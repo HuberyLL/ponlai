@@ -1,6 +1,6 @@
 // needs: common.wgsl, shape.wgsl, curled.wgsl, lumps.wgsl, power.wgsl, volume.wgsl, speck.wgsl, windflow.wgsl
 // Finds the films of wind as they are at a second: which there are, and where each place of their lines is.
-@group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                      // x: the second; y: how many energies there are; z: how long the frame is open
+@group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                      // x: the second; y: how many energies there are; z: how long the frame is open; w: how many films there are
 @group( 0 ) @binding( 1 ) var<storage, read> blowings: array<Blowing>;
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 3 ) var<storage, read_write> films: array<Film>;
@@ -260,10 +260,11 @@
 }
 
 /** Where each place of their lines is, and how much of the line there is there. */
-@compute @workgroup_size( 64 ) fn spreads( @builtin( global_invocation_id ) id: vec3u ) {
+// (in groups of 256: with fewer in each, two birds need more groups than WebGPU takes at once)
+@compute @workgroup_size( 256 ) fn spreads( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let which = id.x / ( ROWS * ALONG );
-	if ( which >= arrayLength( &films ) ) { return; }
+	if ( which >= u32( now.w ) ) { return; }
 	let film = films[ which ];
 	if ( film.much <= 0 ) { return; }
 	let row = id.x / ALONG % ROWS;
