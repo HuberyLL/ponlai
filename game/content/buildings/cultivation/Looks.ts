@@ -43,7 +43,7 @@ export const crystal = ( phase: Phase, { lit = true, big = false, fine = 0.0006 
 
 };
 /** Light in a groove: the colour of the breath that runs in it. */
-export const LIT: Readonly<Record<Phase | 'pale', Colour>> = { metal: [ 0.95, 0.78, 0.4 ], wood: [ 0.25, 0.9, 0.42 ], water: [ 0.16, 0.6, 1 ], fire: [ 1, 0.26, 0.06 ], earth: [ 0.95, 0.55, 0.14 ], pale: [ 0.55, 0.9, 0.86 ] };
+export const LIT: Readonly<Record<Phase | 'pale', Colour>> = { metal: [ 1, 0.66, 0.24 ], wood: [ 0.25, 0.9, 0.42 ], water: [ 0.16, 0.6, 1 ], fire: [ 1, 0.26, 0.06 ], earth: [ 0.95, 0.55, 0.14 ], pale: [ 0.55, 0.9, 0.86 ] };
 
 /** Bronze a thousand years old, dark and smooth from hands, green where it lay in the ground and nobody has rubbed it since. Where a carving on it is painted with gold, gold wire was hammered into the cut and ground flush. */
 const VERDIGRIS: Look[ 'skin' ] = { ...TARNISH, beds: [ [ 0.07, 0.14, 0.105 ], [ 0.1, 0.19, 0.145 ], [ 0.05, 0.095, 0.075 ] ], mottle: [ [ 0.012, 0.2 ], [ 0.003, 0.2 ] ], coats: [ { colour: [ [ 0.16, 0.3, 0.23 ], [ 0.2, 0.34, 0.27 ] ], share: 0.3, cover: 0.6, length: 0.012, roughness: 0.95 } ], roughness: [ 0.86, 0.3 ] };
@@ -54,6 +54,8 @@ export const OLD_BRONZE: Look = {
 /** The same cast as high as a man and stood in a court for a few hundred years: dull and brown, the dust of the court in all that lies deep, a breath of green where the rain runs down. */
 const RAINED: Look[ 'skin' ] = { ...TARNISH, beds: [ [ 0.27, 0.235, 0.185 ], [ 0.31, 0.27, 0.215 ], [ 0.225, 0.2, 0.165 ] ], band: 0.7, differ: 0.05, drift: [ 0.6, 0.16 ], mottle: [ [ 0.09, 0.1 ], [ 0.02, 0.07 ], [ 0.005, 0.06 ] ], coats: [ { colour: [ [ 0.22, 0.27, 0.225 ], [ 0.26, 0.31, 0.26 ] ], share: 0.3, cover: 0.45, length: 0.25, roughness: 0.8 } ], roughness: [ 0.6, 0.16 ] };
 export const GREAT_BRONZE: Look = { ...OLD_BRONZE, surface: 'courtBronze', skin: { ...RAINED, beds: [ [ 0.13, 0.155, 0.125 ], [ 0.15, 0.175, 0.14 ], [ 0.11, 0.13, 0.105 ] ], roughness: [ 0.85, 0.1 ] }, layers: [ { thick: 0.00005, off: { share: 0.08, flake: 0.02, length: 0.3, ragged: 0.8, rubbed: - 0.9 }, skin: RAINED } ] };
+/** Bronze that somebody still rubs, or that hangs where no rain comes: brown gold on what stands out, dark in what lies deep. */
+export const WARM_BRONZE: Look = { ...OLD_BRONZE, surface: 'courtBronze', skin: { ...RAINED, beds: [ [ 0.16, 0.12, 0.075 ], [ 0.19, 0.145, 0.09 ] ], roughness: [ 0.7, 0.1 ] }, layers: [ { thick: 0.00005, off: { share: 0.14, flake: 0.02, length: 0.3, ragged: 0.8, rubbed: - 0.6 }, skin: { ...RAINED, beds: [ [ 0.47, 0.32, 0.15 ], [ 0.54, 0.375, 0.18 ], [ 0.4, 0.27, 0.13 ] ], roughness: [ 0.42, 0.14 ] } } ] };
 export const GOLD: Colour = [ 0.88, 0.56, 0.2 ];
 /** Strokes on it that are gold: level with the bronze round them. */
 export const wire = ( on: Carving[ 'on' ], of: readonly Stroke[], more: Partial<Carving> = {} ): Carving => ( { on, of: of.map( ( s ) => ( { ...s, high: 0.00005, cut: true, paint: [ [ 0, 1 ] ] as const } ) ), paints: [ { colour: GOLD, gold: true } ], ground: 'bare', ...more } );

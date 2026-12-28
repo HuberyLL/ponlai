@@ -12,6 +12,7 @@ export { type Asked, type Bearing, Build as StructureBuild, type Fate, type Line
 export { type Bundle, growBundle } from './making/Bundle.ts';
 export { type Cane, growCane, sheafOf } from './making/Cane.ts';
 export { type Cloth, hangCloth } from './making/Cloth.ts';
+export { type Crag, growCrag } from './making/Crag.ts';
 export { type Cluster, type Crystal, clusterOf, crystalOf } from './making/Crystal.ts';
 export { type Carved, growCarved } from './making/Carved.ts';
 export { type Coat as PlasterCoat, growCoat } from './making/Coat.ts';
@@ -22,6 +23,7 @@ export { type Paint, type Point, type Stroke as DrawnStroke, doubled, laid, ring
 export { type Blade as ToolBlade, type Carving, type Form, type Limb, type Placed, lieOf } from './making/Form.ts';
 export { Heap } from './making/Heap.ts';
 export { type Nail, type Strap, growHook, growNail, growStrap } from './making/Iron.ts';
+export { type Light as LightSheet, growLight, rimmed } from './making/Light.ts';
 export { type Item as HeldItem, type Spot as ItemSpot, type Stuffs, growItem } from './making/Item.ts';
 export { pinned, tailed } from './making/Joints.ts';
 export { type Lashing, type Standing as StandingLog, evenLog, feel, marksIn, middleOf as middleOfLog, tieBeside, tieCrossing, tieHead } from './making/Lashing.ts';
@@ -38,7 +40,7 @@ export { type StarPlan, insetRing, onGrid, starsOf } from './making/Stars.ts';
 export { type CellPane, growBentPane, growCellPane, growFoil } from './making/Cell.ts';
 export { growSwept } from './making/Swept.ts';
 export { growMolten } from './making/Molten.ts';
-export { type Round, roundOf, sectorOf, socketsOf } from './making/Rounds.ts';
+export { type Round, bentRound, roundOf, sectorOf, socketsOf } from './making/Rounds.ts';
 export { type Hand, type Written, signOf, writtenOut } from './making/Script.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './making/Pipe.ts';
 export { type LaidRope, layRope } from './making/Rope.ts';

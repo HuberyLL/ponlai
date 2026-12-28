@@ -62,6 +62,20 @@ export function sectorOf( n: Round, sector: number, look: Look ): Stroke[] {
 
 }
 
+/** A drawing made along x bent round a middle at ( 0, 0 ): its own middle comes to lie so far up from there. What is straight and long is parted, so that it bends too. */
+export const bentRound = ( strokes: readonly Stroke[], radius: number ): Stroke[] => strokes.map( ( s ) => {
+
+	const to = ( [ x, y ]: Point ): Point => { const q = radius + y, a = x / radius; return [ q * Math.sin( a ), q * Math.cos( a ) ]; }, line: Point[] = [], wide: number[] = [], w = ( i: number ) => typeof s.wide === 'number' || ! s.wide ? 0 : s.wide[ Math.min( i, s.wide.length - 1 ) ];
+	s.line.forEach( ( p, i ) => {
+
+		const q = s.line[ i - 1 ], parts = s.straight && q ? Math.max( 1, Math.ceil( Math.abs( p[ 0 ] - q[ 0 ] ) / radius / 0.05 ) ) : 1;
+		for ( let k = 1; k <= parts; k ++ ) { const t = k / parts; line.push( to( q ? [ q[ 0 ] + ( p[ 0 ] - q[ 0 ] ) * t, q[ 1 ] + ( p[ 1 ] - q[ 1 ] ) * t ] : p ) ); wide.push( q ? w( i - 1 ) + ( w( i ) - w( i - 1 ) ) * t : w( i ) ); }
+
+	} );
+	return { ...s, line, ...typeof s.wide === 'object' && { wide } };
+
+} );
+
 const shifted = ( { count, shift = 0 }: Round, sector: number ) => - ( sector + shift ) * 2 * Math.PI / count;
 
 /** All of it. */

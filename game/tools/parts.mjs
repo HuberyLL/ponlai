@@ -101,7 +101,7 @@ function grained( numbers ) {
 /** The file a painted sheet lies in. */
 const sheetOf = ( paint, kind ) => `${ paint.kind ?? kind }-${ hash( JSON.stringify( paint ), brush ) }.png`;
 /** The sheets a material needs: what each is painted from. */
-const sheetsOf = ( m ) => m.kind === 'glass' ? [] : m.kind === 'wood' ? [ [ m.paint ], [ m.fibre ] ] : [ [ m.paint ?? m.grain, m.kind ] ];
+const sheetsOf = ( m ) => m.kind === 'glass' || m.kind === 'light' ? [] : m.kind === 'wood' ? [ [ m.paint ], [ m.fibre ] ] : [ [ m.paint ?? m.grain, m.kind ] ];
 
 /** Paints into the folder `sheets`. */
 export function painter( sheets ) {
@@ -125,7 +125,7 @@ export function painter( sheets ) {
 		const paints = [ ...new Map( names.flatMap( ( k ) => sheetsOf( made[ k ] ) ).map( ( one ) => [ sheetOf( ...one ), one ] ) ) ].filter( ( [ file ] ) => ! existsSync( join( sheets, file ) ) ).map( ( [ , one ] ) => one );
 		if ( paints.length > 1 ) await helped( paints.length, { paints, of: paints.length } );
 		else painted( paints, new Int32Array( 1 ) );
-		return { materials: each( ( m ) => m.grain ? { ...m, reach: reachOf( m.grain ) } : m ), sheets: each( ( m ) => { const files = sheetsOf( m ).map( ( one ) => sheetOf( ...one ) ); return m.kind === 'glass' ? null : m.kind === 'wood' ? files : files[ 0 ]; } ) };
+		return { materials: each( ( m ) => m.grain ? { ...m, reach: reachOf( m.grain ) } : m ), sheets: each( ( m ) => { const files = sheetsOf( m ).map( ( one ) => sheetOf( ...one ) ); return m.kind === 'glass' || m.kind === 'light' ? null : m.kind === 'wood' ? files : files[ 0 ]; } ) };
 
 	}
 	return { painted, described };

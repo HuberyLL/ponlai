@@ -62,6 +62,9 @@ import { ROME_WHOLE_SAMPLES, ROME_WORKS } from './rome/Wholes.ts';
 import { SPACE_WHOLE_SAMPLES, SPACE_WORKS } from './space/Wholes.ts';
 import { JAPAN } from './japan/Lists.ts';
 import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
+import { CULTIVATION } from './cultivation/Lists.ts';
+import { CULTIVATION_SAMPLES } from './cultivation/Wholes.ts';
+import { CULTIVATION_PARTS, CULTIVATION_PART_SAMPLES } from './cultivation/Makings.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import { OTHERS_WORKS, OTHERS_WORK_SAMPLES } from './others/Works.ts';
@@ -180,6 +183,8 @@ export const TABLES = apart( {
 	chinaHouses: { numbers: HOUSES, samples: HOUSE_SAMPLES },
 	chinaStoreys: { numbers: HOUSES, samples: STOREY_SAMPLES },
 	chinaWholes: { numbers: HOUSES, samples: WHOLE_SAMPLES },
+	cultivationWholes: { numbers: CULTIVATION, samples: CULTIVATION_SAMPLES },
+	cultivationParts: { numbers: CULTIVATION_PARTS, samples: CULTIVATION_PART_SAMPLES },
 	japanWholes: { numbers: JAPAN, samples: JAPAN_WHOLE_SAMPLES },
 	japanParts: { numbers: JAPAN, samples: JAPAN_PART_SAMPLES },
 	chinaJoineries: { numbers: JOINERIES, samples: JOINERY_SAMPLES },
