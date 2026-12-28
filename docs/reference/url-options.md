@@ -148,6 +148,9 @@ the two equal).
 | --- | --- | --- | --- |
 | `paused` | named (its value unread) | running | holds the page still, for a capture |
 | `t` | a number from 0 | 0 | the time that is shown (s) |
+| `hour` | a number | the page's own | the hour of the day |
+| `weather` | `clear`, `fair`, `cloudy`, `overcast`, `rain`, `storm` | clear | the weather; clear without the grown clouds |
+| `dpr` | a number from 0 | the display's ratio | the finished picture's pixels to each of the page's |
 | `scene` | `detail`, `wood`, `cove`, `glade`, `sky`, `ui` | none | the part `scenes.html` shows |
 | `place` | text | none | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `motion` | text | free | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
@@ -158,5 +161,9 @@ the two equal).
 | `joints` | named (its value unread) | off | shows the figure's joints on `motions.html` |
 | `shot` | text | none | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
 | `shotAt` | text | 0,2,0 | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
+| `person` | text | the last one made | the person `create.html` begins with, by the code it hands on |
+| `making` | `face`, `features`, `body`, `skin`, `hair`, `clothes` | face | the page of `create.html` that lies open |
+| `round` | a number, -180 to 180 | the page's own | from where `create.html` looks at the person, round from straight ahead toward their left (degrees) |
+| `afar` | a number, 0 to 1 | the page's own | how much of the person `create.html` shows: 0 their face, 1 all of them |
 
 <!-- every-option:end -->
