@@ -3,7 +3,7 @@ import type { PersonFile, SharedFile } from '../render/index.ts';
 import type { MotionChoice, Rig } from '../motion/index.ts';
 import type { Sex } from './Ages.ts';
 import { rigOf } from './Body.ts';
-import { loadMotions } from './Motions.ts';
+import { loadMotions, type Further } from './Motions.ts';
 
 // People who move: the detailed people (packages/render/people/), each with the rig a performer poses
 // (packages/motion) and the library of motion of their sex.
@@ -28,13 +28,13 @@ export interface FigureBody {
 /** What draws them: gives each once, by their place among the files, as a group with their bones in it. */
 export interface Draws { person( index: number ): THREE.Group }
 
-/** People by their files, each ready to be moved. `further`: with the ways seldom asked for. */
-export const figuresOf = ( drawn: Draws, shared: SharedFile, persons: readonly PersonFile[], further = false ): Promise<FigureBody[]> => Promise.all( persons.map( async ( person, i ) => {
+/** People by their files, each ready to be moved. `further`: which of the ways seldom asked for they are loaded with. */
+export const figuresOf = ( drawn: Draws, shared: SharedFile, persons: readonly PersonFile[], further: Further = 'none' ): Promise<FigureBody[]> => Promise.all( persons.map( async ( person, i ) => {
 
 	const { name, sex: is, age, height } = person.numbers, sex = is === 'man' ? 'male' : 'female';
 	const body = drawn.person( i ), group = new THREE.Group(), rig = rigOf( body, shared, person );
 	group.name = `figure ${ name }`;
 	group.add( body );
-	return { name, group, rig, height, sex, age, motions: await loadMotions( sex ), further: further ? await loadMotions( sex, true ) : null };
+	return { name, group, rig, height, sex, age, motions: await loadMotions( sex ), further: further === 'none' ? null : await loadMotions( sex, further ) };
 
 } ) );

@@ -1,6 +1,6 @@
 // The people of a page: who they are, moved by the motion library, and what the world draws of them.
 import type * as THREE from 'three/webgpu';
-import { standIns, type FigureBody, type StandIn } from '../../packages/figure/index.ts';
+import { standIns, type FigureBody, type Further, type StandIn } from '../../packages/figure/index.ts';
 import type { Kit } from '../../packages/render/detail/index.ts';
 import { Shapes, type OpenWorld } from '../../packages/world/index.ts';
 
@@ -22,7 +22,8 @@ export class Folk {
 
 	}
 
-	static async open( kit: Kit, world: OpenWorld ): Promise<Folk> { return new Folk( kit, world, await standIns( [ 'male', 'female' ], true ) ); }
+	/** `further`: the ways seldom asked for that they are to know. */
+	static async open( kit: Kit, world: OpenWorld, further: Further ): Promise<Folk> { return new Folk( kit, world, await standIns( [ 'male', 'female' ], further ) ); }
 
 	/** Whether one is seen at all. */
 	see( who: FigureBody, seen: boolean ): void { if ( seen ) this.away.delete( who ); else this.away.add( who ); }

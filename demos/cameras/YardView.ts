@@ -90,10 +90,14 @@ function shaped( s: Solid ): Shape {
 
 const ALL: readonly Solid[] = [ ...SOLIDS, ...CROWNS ], opens = ( { of }: Solid ): boolean => of === 'wall' || of === 'roof' || of === 'beam' || of === 'crown';
 
+/** so far under what is seen of the rock lies what the light knows of it, metres: that has fewer corners from afar, and would else shade the seen one in patches where the sun grazes it */
+const UNDER = 0.12;
+const under = ( { places, faces, index }: Shape ): Shape => ( { places: places.map( ( v, i ) => v - faces[ i ] * UNDER ), faces, index } );
+
 /** What stands in the yard, for the light to know ( packages/world/plain ), its shade with it. */
 export function yardSolids(): Lit[] {
 
-	return [ { shape: rockShape(), at: [ 0, 0, 0 ], colour: COLOURS.rock, rough: ROUGH }, ...ALL.map( ( s ): Lit => ( { shape: shaped( s ), at: [ s.at.x, s.at.y, s.at.z ], colour: COLOURS[ s.of ], rough: ROUGH } ) ) ];
+	return [ { shape: under( rockShape() ), at: [ 0, 0, 0 ], colour: COLOURS.rock, rough: ROUGH }, ...ALL.map( ( s ): Lit => ( { shape: shaped( s ), at: [ s.at.x, s.at.y, s.at.z ], colour: COLOURS[ s.of ], rough: ROUGH } ) ) ];
 
 }
 
@@ -107,7 +111,7 @@ export class YardView {
 	/** `solids`: what the world was made with. */
 	constructor( kit: Kit, world: OpenWorld, solids: readonly Lit[] ) {
 
-		const parts: { part: Part; at: Lit[ 'at' ]; solid?: Solid }[] = solids.map( ( { shape, at, colour, rough }, k ) => ( { part: { shape, colour, rough, lines: LINES }, at, ...( k && opens( ALL[ k - 1 ] ) ? { solid: ALL[ k - 1 ] } : {} ) } ) );
+		const parts: { part: Part; at: Lit[ 'at' ]; solid?: Solid }[] = solids.map( ( { shape, at, colour, rough }, k ) => ( { part: { shape: k ? shape : rockShape(), colour, rough, lines: LINES }, at, ...( k && opens( ALL[ k - 1 ] ) ? { solid: ALL[ k - 1 ] } : {} ) } ) );
 		for ( const s of ALL ) {
 
 			if ( s.kind !== 'box' || s.of !== 'wall' || s.at.y - s.size.y / 2 > LEVEL ) continue;

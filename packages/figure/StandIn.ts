@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { J, PARENT, Rig, STANDARD, type RestSkin } from '../motion/index.ts';
 import type { FigureBody } from './Figure.ts';
-import { loadMotions } from './Motions.ts';
+import { loadMotions, type Further } from './Motions.ts';
 import type { Sex } from './Ages.ts';
 
 // A plain body for whoever has none of the people's files, which no release holds: the mean person that the library's
@@ -19,7 +19,7 @@ const place = ( joint: keyof typeof J ): number[] => STANDARD.slice( J[ joint ] 
 const ANKLE = 1 + place( 'leftLowerLeg' )[ 1 ] + place( 'leftFoot' )[ 1 ], SOLE = 0.032;
 const LIMBS: readonly Made[] = [
 	[ 'hips', [ 0, - 0.04, 0 ], [ 0, 0.1, - 0.005 ], [ 0.118, 0.12 ], 1.4, 0.95 ],
-	[ 'spine', [ 0, - 0.02, 0 ], place( 'chest' ), [ 0.12, 0.13 ], 1.25, 0.85 ],
+	[ 'spine', [ 0, - 0.02, 0 ], place( 'chest' ), [ 0.12, 0.112 ], 1.25, 0.85 ],
 	[ 'chest', [ 0, 0, 0 ], [ 0, 0.075, 0 ], [ 0.132, 0.105 ], 1.35, 0.85 ],
 	[ 'neck', [ 0, - 0.03, 0 ], place( 'head' ), [ 0.06, 0.052 ] ],
 	[ 'head', [ 0, 0.035, 0.025 ], [ 0, 0.13, 0.01 ], [ 0.078, 0.1 ], 0.9, 1.1 ],
@@ -63,8 +63,8 @@ function limbOf( bone: THREE.Object3D, [ , a, b, [ thick, thin ], wide = 1, deep
 /** a mean man's and woman's legs, soles to hips, and how tall they are (m) */
 const TALL: Readonly<Record<Sex, readonly [ leg: number, height: number ]>> = { male: [ 0.92, 1.76 ], female: [ 0.86, 1.64 ] };
 
-/** A plain body of each sex asked for. `further`: with the ways seldom asked for. */
-export const standIns = ( sexes: readonly Sex[], further = false ): Promise<StandIn[]> => Promise.all( sexes.map( async ( sex, i ) => {
+/** A plain body of each sex asked for. `further`: which of the ways seldom asked for they are loaded with. */
+export const standIns = ( sexes: readonly Sex[], further: Further = 'none' ): Promise<StandIn[]> => Promise.all( sexes.map( async ( sex, i ) => {
 
 	const [ leg, height ] = TALL[ sex ], group = new THREE.Group(), body = new THREE.Group(), bones = Object.keys( J ).map( ( name, j ) => {
 
@@ -89,6 +89,6 @@ export const standIns = ( sexes: readonly Sex[], further = false ): Promise<Stan
 	const points: number[] = [], by: number[] = [], p = new THREE.Vector3();
 	for ( const { bone, places } of limbs ) for ( let k = 0; k < places.length; k += 3 ) { p.fromArray( places, k ).applyMatrix4( bone.matrixWorld ); points.push( p.x, p.y, p.z ); by.push( bones.indexOf( bone as THREE.Bone ) ); }
 	const skin: RestSkin = { points, by, bones }, rig = new Rig( body, { bones: Object.fromEntries( Object.keys( J ).map( ( joint ) => [ joint, joint ] ) ) }, skin );
-	return { name: group.name, group, rig, height, sex, age: 30, limbs, motions: await loadMotions( sex ), further: further ? await loadMotions( sex, true ) : null };
+	return { name: group.name, group, rig, height, sex, age: 30, limbs, motions: await loadMotions( sex ), further: further === 'none' ? null : await loadMotions( sex, further ) };
 
 } ) );

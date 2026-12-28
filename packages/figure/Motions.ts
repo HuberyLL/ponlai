@@ -20,10 +20,13 @@ const file = ( set: string ) => fetchAsset( `characters/motions/${ set }.motion`
 
 const loaded = new Map<string, Promise<MotionChoice>>();
 
-/** The moments a figure of a sex moves by; `further`: with its further set. */
-export function loadMotions( sex: Sex, further = false ): Promise<MotionChoice> {
+/** Which of the ways seldom asked for are loaded too: none, those of the sex's own further set (running is one), or all there are. They are many times as much to read as the rest. */
+export type Further = 'none' | 'own' | 'all';
 
-	const sets = [ SETS[ sex ], SHARED, ...further ? FURTHER[ sex ] : [] ], key = sets.join();
+/** The moments a figure of a sex moves by. */
+export function loadMotions( sex: Sex, further: Further = 'none' ): Promise<MotionChoice> {
+
+	const sets = [ SETS[ sex ], SHARED, ...FURTHER[ sex ].slice( 0, further === 'none' ? 0 : further === 'own' ? 1 : undefined ) ], key = sets.join();
 	let motions = loaded.get( key );
 	if ( ! motions ) {
 

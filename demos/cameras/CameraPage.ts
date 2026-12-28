@@ -52,13 +52,12 @@ const BODIES = GROUND | BUILT | THIN;
 export async function startCameraPage(): Promise<void> {
 
 	const solids = yardSolids(), { stage, world, look, run, shows } = await openPage( { hour: 9.5, weather: 'clear' }, ( kit, sky, upscaler ) => plainWorld( kit, { level: LEVEL, reach: REACH, high: ground, solids }, sky, upscaler ) );
-	const { kit, canvas } = stage, folk = await Folk.open( kit, world ), view = new YardView( kit, world, solids ), lens = new Lens( kit );
+	const { kit, canvas } = stage, folk = await Folk.open( kit, world, 'own' ), view = new YardView( kit, world, solids ), lens = new Lens( kit );
 	world.guests.push( lens );
 	const options = { mouseLook: false, round: false, unrest: 1, turnRate: 2.4 };
 	// the shots as this page has them: the sliders change these
 	const shots = structuredClone( { ...SHOTS } ) as Record<ShotName, Shot>;
 	const hand = new Hand(), camera = new CameraSystem( yard, hand );
-	// (running is of the further ways)
 	const [ player, friend ] = folk.figures.map( ( figure ) => new Walker( figure ) );
 	// (for the page's own sums: which way a click goes)
 	const eye = new THREE.PerspectiveCamera( 40, 1, 0.1, 1000 );
