@@ -12,6 +12,9 @@ const STRANDS = 4u;
 const DRAWN = 24u;
 const OUTLASTS = 1.25;
 
+/** How much of a tongue such a thread goes along: less where the skin itself is made of threads (`combed`). */
+fn drawnFar( combed: f32 ) -> f32 { return select( 0.4, 0.22, combed > 0 ); }
+
 /** `power`, `flow`, `own` of `many`: as a skein has them (power.wgsl). `eddy`: how wide the largest eddies are that take hold of it, metres. `much`: how much of it is there. `which`: whose numbers of its own (`Burning`). `ground`: how high the ground lies there. */
 struct Tongue { power: u32, flow: u32, own: u32, many: u32, eddy: f32, much: f32, which: u32, ground: f32 }
 
@@ -31,6 +34,10 @@ struct Burning {
 	ages: f32,        // how much older it is where an open line begins than where it ends; less than 0: where it ends
 	hugs: f32,        // more than 0: it burns on the ground and goes up and down with that
 	clears: f32,      // so far before a thing it is thin, metres: the hand that holds it is seen through it
+	combed: f32,      // so far apart lie the threads that a skin is made of, metres (blazedrawn.wgsl `combedAt`); 0: it is a sheet
+	none0: f32,
+	none1: f32,
+	none2: f32,
 }
 
 /** A place on a skin: where it is, and how hot, 0 to 1, and two more for each life its tongue has had before, up to `LIVES`. */
@@ -41,6 +48,9 @@ struct Skin { faces: u32, there: u32 }
 
 /** How brightly soot shines that is so hot, 0 to 1 of the hottest: what is a little cooler shines much less (Wien, 1896). */
 fn shinesAt( heat: f32 ) -> f32 { return ( exp( 4.5 * clamp( heat, 0, 1 ) ) - 1 ) / 89; }
+
+/** A smooth way from `b` to `c`, past `a` before them and `d` behind them (Catmull and Rom, 1974). */
+fn smoothWay( a: vec3f, b: vec3f, c: vec3f, d: vec3f, t: f32 ) -> vec3f { return b + 0.5 * t * ( c - a + t * ( 2 * a - 5 * b + 4 * c - d + t * ( 3 * ( b - c ) + d - a ) ) ); }
 
 fn faceOf( n: vec3f ) -> u32 {
 

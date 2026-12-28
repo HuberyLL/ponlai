@@ -246,7 +246,7 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 	let e = powers[ s.power ];
 	let along = f32( id.x % DRAWN ) / f32( DRAWN - 1 );
 	let first = chances( vec3u( s.own * STRANDS + line_ % STRANDS, 71 + s.flow, e.seed ), 0 );
-	let m = middleOf( e, formOf( e.form ), s, 0.3 * first.x + 0.4 * along );
+	let m = middleOf( e, formOf( e.form ), s, 0.3 * first.x + drawnFar( burnings[ s.which ].combed ) * along );
 	let own = vec2u( s.own * STRANDS + line_ % STRANDS, e.seed + 97 * u32( max( m.turn, 0 ) ) + 7 * s.flow );
 	let lot = chances( vec3u( own, 71 ), 0 );
 	let part = m.part / OUTLASTS;

@@ -59,6 +59,8 @@ export interface Burning {
 	hugs: number;
 	/** so far before a thing it is thin, metres: the hand that holds it is then seen through it */
 	clears: number;
+	/** so far apart lie the threads that a skin is made of, metres: from where a pixel is wider than that it is a sheet, and nearer what is as thin as a feather is made of threads, not of leaves; 0: it is a sheet from everywhere */
+	combed: number;
 	/** how much fire that is drawn as threads (Threads.ts) goes with it, and what that is like: where the lines of a shape are as thin as a barb, a flame is no more than threads */
 	silk: number;
 	threads: Energy;
@@ -70,7 +72,7 @@ const licks = like( flame, { skeins: 1640, broad: 0.045, long: 0.3, lives: 0.36,
 export const blaze = element<Burning>( 'blaze', {
 	hot: nightly( [ 1, 0.68, 0.06 ] ), cool: nightly( [ 1, 0.1, 0.004 ] ), gives: flame.gives, curls: 1.6, frays: 0.6, long: 0.18, lives: 0.42, cools: 0.2, runs: 1.2, lifts: 0.15, rises: 6,
 	broad: 0.055, fine: flame.fine, skeins: 750, arrives: 0.33, reach: 0.5, whirls: 2, throws: 5, clings: 0.12,
-	thick: 0.03, soot: 0.16, bright: 0.3, veins: 0.8, root: [ 0.54, 1.05, 0.5 ], haze: 1, flecks: 120, glow: 1.2, flies: 1.5, smokes: 60, smoke: 0.022, strands: 0.7, ages: 0, hugs: 0, clears: 0.03, silk: 0, threads: licks, sparks: flame.sparks,
+	thick: 0.03, soot: 0.16, bright: 0.3, veins: 0.8, root: [ 0.54, 1.05, 0.5 ], haze: 1, flecks: 120, glow: 1.2, flies: 1.5, smokes: 60, smoke: 0.022, strands: 0.7, ages: 0, hugs: 0, clears: 0.03, combed: 0, silk: 0, threads: licks, sparks: flame.sparks,
 } );
 
 const bird = SPELLS.phoenix.holds!.map( ( { what } ) => ( { threads: like( what, { sparks: [] } ), sparks: what.sparks } ) );
@@ -84,8 +86,8 @@ const front = lined( 0.3, 128, 9, ( line, along ) => {
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const blazeOn: Fits<typeof blaze> = {
 	ball: [ { what: { hot: nightly( [ 1, 0.78, 0.07 ] ), skeins: 260, broad: 0.05, long: 0.18, lives: 0.36, runs: 0.5, rises: 8, bright: 0.23, clears: 0.35, strands: 0.35, silk: 0.1, threads: like( licks, { skeins: 900, broad: 0.03, long: 0.22 } ) } } ],
-	stream: [ { what: { ages: 1, silk: 0.6 } } ],
-	person: [ { what: { skeins: 1900, broad: 0.036, long: 0.12, lives: 0.34, cools: 0.15, bright: 0.24, sparks: [] } } ],
+	stream: [ { what: { ages: 1, combed: 0.005, silk: 0.6 } } ],
+	person: [ { what: { skeins: 1900, broad: 0.036, long: 0.12, lives: 0.34, cools: 0.15, bright: 0.24, combed: 0.008, sparks: [] } } ],
 	blade: [ { what: { skeins: 800, broad: 0.022, lives: 0.32 } } ],
 	// (it grows out of the ground and leans the way it runs; what is left of it is low, then embers and a little smoke)
 	wave: [ {
@@ -94,14 +96,16 @@ export const blazeOn: Fits<typeof blaze> = {
 	} ],
 	// (wings that lick upward, a breast that keeps close to its shape so that the head is read, and a train that is drawn out long)
 	phoenix: [
-		{ what: { skeins: 1500, broad: 0.019, curls: 0.9, long: 0.45, thick: 0.05, soot: 0.6, lives: 0.32, ages: - 0.8, strands: 1, rises: 2, lifts: 0.06, runs: 1.1, clings: 0.13, reach: 0.6, flecks: 0, silk: 0.5, ...bird[ 0 ], threads: like( bird[ 0 ].threads, { hot: nightly( [ 1, 0.27, 0.025 ] ) } ) } },
-		{ what: { skeins: 560, broad: 0.02, curls: 0.4, long: 0.2, strands: 1, thick: 0.06, soot: 0.9, lives: 0.2, cools: 0.16, rises: 1, lifts: 0.05, runs: 0.7, clings: 0.3, reach: 0.5, flecks: 0, smokes: 0, silk: 0.2, ...bird[ 1 ] } },
-		{ what: { skeins: 500, broad: 0.015, curls: 0.7, long: 0.4, thick: 0.05, soot: 0.45, ages: - 0.8, strands: 1, lives: 0.38, cools: 0.24, rises: 1, lifts: 0.04, runs: 1.1, clings: 0.2, reach: 0.6, flecks: 0, silk: 0.6, ...bird[ 2 ], threads: like( bird[ 2 ].threads, { hot: nightly( [ 1, 0.33, 0.04 ] ) } ) } },
+		{ what: { skeins: 1500, broad: 0.019, curls: 0.9, long: 0.45, thick: 0.05, soot: 0.6, lives: 0.32, ages: - 0.8, strands: 1, rises: 2, lifts: 0.06, runs: 1.1, clings: 0.13, reach: 0.6, flecks: 0, combed: 0.0032, silk: 0.5, ...bird[ 0 ], threads: like( bird[ 0 ].threads, { hot: nightly( [ 1, 0.27, 0.025 ] ) } ) } },
+		{ what: { skeins: 560, broad: 0.02, curls: 0.4, long: 0.2, strands: 1, thick: 0.06, soot: 0.9, lives: 0.2, cools: 0.16, rises: 1, lifts: 0.05, runs: 0.7, clings: 0.3, reach: 0.5, flecks: 0, smokes: 0, combed: 0.0032, silk: 0.2, ...bird[ 1 ] } },
+		{ what: { skeins: 500, broad: 0.015, curls: 0.7, long: 0.4, thick: 0.05, soot: 0.45, ages: - 0.8, strands: 1, lives: 0.38, cools: 0.24, rises: 1, lifts: 0.04, runs: 1.1, clings: 0.2, reach: 0.6, flecks: 0, combed: 0.0032, silk: 0.6, ...bird[ 2 ], threads: like( bird[ 2 ].threads, { hot: nightly( [ 1, 0.33, 0.04 ] ) } ) } },
 	],
 };
 
 /** The most tongues at a time, and the numbers of one (blazetold.wgsl); rings to a tongue and places to a ring; the bytes of a place and of its skin; the most energies, and the numbers of one; threads that each tongue is drawn out into, and the places on one; the most flecks, and the places on the way of one (blazeflecks.wgsl); and the most tongues of smoke. */
-const MOST = 3072, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 32, BURNING = 16, STRANDS = 4, DRAWN = 24, FLECKS = 4096, BENDS = 8, SMOKES = 512;
+const MOST = 3072, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 32, BURNING = 20, STRANDS = 4, DRAWN = 24, FLECKS = 4096, BENDS = 8, SMOKES = 512;
+/** From so near, metres, the threads of a skin are told apart and are drawn as curves, in so many steps from place to place. */
+const NEAR = 2, STEPS = 4;
 /** How many times smaller the picture of the hot air is than the frame. */
 const COARSE = 4;
 const FLOWS = { comes: 0, stays: 1, goes: 2, smokes: 4 };
@@ -160,8 +164,8 @@ export class Blaze implements Drawer {
 		} ) );
 		const numbers = Float32Array.from( this.all.flatMap( ( { one: { held, size } } ) => {
 
-			const { thick, soot, bright, veins, root, haze, glow, flies, smoke, strands, ages, hugs, clears } = held.what as typeof blaze;
-			return [ thick, bright, veins, size, ...root, haze, glow, flies, soot, smoke, strands, ages, hugs, clears ];
+			const { thick, soot, bright, veins, root, haze, glow, flies, smoke, strands, ages, hugs, clears, combed } = held.what as typeof blaze;
+			return [ thick, bright, veins, size, ...root, haze, glow, flies, soot, smoke, strands, ages, hugs, clears, combed, 0, 0, 0 ];
 
 		} ) );
 		if ( numbers.length > 0 ) this.lent.kit.device.queue.writeBuffer( this.burnings, 0, numbers );
@@ -240,26 +244,27 @@ export class Blaze implements Drawer {
 		if ( this.smoking > 0 ) light.air( this.airs, seen, turn );
 		light.looking( 'how bright it is about a blaze', [ aroundCode ], 'main', seen, { around: this.around }, 1, 1 );
 		const { ends, hidden0, hidden1, shone, heat } = this.sized( width, height ), blend = { color: MORE, alpha: MORE }, primitive = { topology: 'triangle-strip', cullMode: 'none' };
+		const near = this.all.some( ( { one: { of: { at }, held: { what }, shape, size } } ) => ( what as typeof blaze ).combed > 0 && Math.hypot( ...at.map( ( v, a ) => v - over.eye[ a ] ) ) < NEAR + 0.5 * shape.size * size ), steps = near ? STEPS : 1;
 		const bindings = { ...uneven, eye, places: this.places!, skins: this.skins!, tongues: this.tongues, burnings: this.burnings, powers: told().powers, smokes: this.smokes, airs: this.airs.all, around: this.around, ends_: ends, hidden0, hidden1, scene: seen.depth };
-		const step = ( fragment: string, targets: object[] ) => kit.render( `a blaze ${ fragment }`, DRAWS, { fragment, primitive, targets, depth: BEHIND_THINGS } );
+		const step = ( fragment: string, targets: object[] ) => kit.render( `a blaze ${ fragment }`, DRAWS, { fragment, primitive, targets, depth: BEHIND_THINGS, constants: { STEPS: steps } } );
 		const passes = [
 			{ step: step( 'reach', [ { format: 'rg16float', blend: { color: FARTHEST, alpha: FARTHEST } } ] ), into: [ ends ], clear: [ NOWHERE, NOWHERE, 0, 0 ] },
 			{ step: step( 'hides', [ hidden0, hidden1 ].map( () => ( { format: 'rgba16float', blend } ) ) ), into: [ hidden0, hidden1 ], clear: [ 0, 0, 0, 0 ] },
 			{ step: step( 'shines', [ { format: 'rgba16float', blend } ] ), into: [ shone ], clear: [ 0, 0, 0, 0 ] },
 		];
 		const hazes = kit.render( 'the hot air over a blaze', HAZES, { primitive, targets: [ { format: 'rg16float', blend } ] } ), thin = ( label: string, constants: Record<string, number> ) => kit.render( label, LINES, { primitive, targets: [ { format: 'rgba16float', blend } ], depth: BEHIND_THINGS, constants } );
-		const strands = thin( 'threads of tongues', { PLACES: DRAWN, EACH: STRANDS, FLIES: 0 } ), flies = thin( 'flecks', { PLACES: BENDS, EACH: 1, FLIES: 1 } );
+		const strands = thin( 'threads of tongues', { PLACES: DRAWN, EACH: STRANDS, FLIES: 0, STEPS: steps } ), flies = thin( 'flecks', { PLACES: BENDS, EACH: 1, FLIES: 1, STEPS: 1 } );
 		kit.submit( 'a blaze', ( encoder ) => {
 
 			for ( const { step, into, clear } of passes ) {
 
 				const pass = encoder.beginRenderPass( { label: 'a blaze', colorAttachments: into.map( ( picture ) => ( { view: picture.createView(), loadOp: 'clear', clearValue: clear, storeOp: 'store' } ) ), depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
 				step.set( pass, bindings );
-				pass.draw( 2 * LONG, this.count * ROUND );
+				pass.draw( 2 * ( steps * ( LONG - 1 ) + 1 ), this.count * ROUND );
 				if ( into[ 0 ] === shone ) {
 
 					strands.set( pass, { ...bindings, ...light.mist, lines: this.strands!, owners: this.tongues } );
-					pass.draw( 4, ( this.count - this.smoking ) * STRANDS * ( DRAWN - 1 ) );
+					pass.draw( 2 * ( steps + 1 ), ( this.count - this.smoking ) * STRANDS * ( DRAWN - 1 ) );
 					if ( this.flying > 0 ) {
 
 						flies.set( pass, { ...bindings, ...light.mist, lines: this.trails, owners: this.flecks } );
