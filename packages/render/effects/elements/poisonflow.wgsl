@@ -183,6 +183,118 @@ fn stroked( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 
 }
 
+/** A head of a flood, cut through the way it runs: how far its nose has come, how long it is behind its top and before that, how high it stands, how far it runs while something goes over it, and how high what follows it lies, over that. All metres. */
+struct Head { far: f32, back: f32, front: f32, high: f32, turn: f32, lies: f32 }
+/** Where on that way something is, ahead and up, that began to go over the head so many of its turns ago: behind it, it is carried along; then up its long back, over it, and down its front, which hangs over; and there it stays, and is run over. */
+fn overAt( h: Head, q: f32 ) -> vec2f {
+
+	let top = h.far - h.front;
+	if ( q <= 0 ) { return vec2f( top - h.back + 0.75 * h.turn * q, h.high * h.lies * exp( 0.8 * q ) ); }
+	if ( q >= 1 ) { return vec2f( h.far - ( q - 1 ) * h.turn, 0 ); }
+	let a = PI * q;
+	let up = pow( sin( a ), 0.8 );
+	if ( q < 0.5 ) { return vec2f( top - h.back * cos( a ), h.high * mix( h.lies, 1, up ) ); }
+	return vec2f( top - h.front * cos( a ) + 0.4 * h.front * up * smoothstep( 0.5, 0.85, q ), h.high * up );
+
+}
+
+/** A film of a flood of ink. What is heavier than what it is in runs out over the ground with a head higher than what follows it, and that is never one wall but a few round ones, side by side, some ahead of the others (Simpson, Gravity Currents in the Laboratory, Atmosphere and Ocean, 1982). Each goes round as the track of a digger does: what is on top is faster than it, falls down in front, stays where it falls, and is run over. So how far a film has gone over depends on nothing but how far its head has come, and where that has been the ground is covered. */
+fn flooded( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
+
+	let since = now.x - f.begins;
+	let x = f32( j ) / f32( ALONG - 1 );          // 1 is its lip, which goes over first
+	let a = 2 * f32( i ) / f32( ROUND - 1 ) - 1;
+	// (each lot by a name of its own: the next of the same name is the first and a little more, and where a film goes would say when)
+	var l = chances( vec3u( own.own, 91, e.seed ), 0 );
+	var m = chances( vec3u( own.own, 92, e.seed ), 0 );
+	// (those that carry the light lie on the outside of every head, over all of it)
+	let lit = own.own >= LIT;
+	let turns = floor( f32( own.own - select( own.own, LIT, lit ) ) / b.heads );
+	if ( lit ) { l = vec3f( ( f32( own.own - LIT ) - turns * b.heads + 0.5 ) / b.heads, 1, 1 ); m = vec3f( m.x, 0.25, 0.5 ); }
+	let n = chances( vec3u( own.own, 93, e.seed ), 0 );
+	let copy = min( u32( n.z * f32( f.copies ) ), f.copies - 1 );
+	let line_ = min( u32( n.y * f32( f.lines ) ), f.lines - 1 );
+	// It lies over one of the heads, nearly as wide as that; but for a few that lie low, anywhere, and fill what is between them.
+	let low = own.own % 5 == 4 && ! lit;
+	let which = floor( l.x * b.heads );
+	let g = chances( vec3u( u32( which ), 94, e.seed ), 0 );
+	let r = chances( vec3u( u32( which ), 95, e.seed ), 0 );
+	let half = select( ( 0.46 + 0.26 * g.z ) / b.heads, 0.5 / b.heads, low );
+	let spans = mix( 0.55, 1, l.z );
+	let u = a * spans + ( 1 - spans ) * ( 2 * m.z - 1 );
+	let from_ = select( ( which + 0.5 + 0.5 * ( g.x - 0.5 ) ) / b.heads, l.x, low ) + u * half;
+	let start = spotOf( f, line_, from_, 0, copy, f.begins );
+	let comes = spotOf( f, line_, from_, 0, copy, now.x ).at - start.at;
+	let goes = spotOf( f, line_, from_, 0, copy, f.begins + f.lasts ).at - start.at;
+	let ahead = normalize( vec3f( goes.x, 0, goes.z ) + 1e-4 * vec3f( start.off.x, 0, start.off.z ) + vec3f( 1e-6, 0, 0 ) );
+	let whole = length( goes.xz );
+	let middle = longOf( f, line_, copy, f.begins ) / ( 2 * PI );
+	// (as what drives it wears off a head falls in, and what it was made of runs out in front of it)
+	let much = muchAt( f, since ).x;
+	let stands = smoothstep( 0.12, 0.95, much );
+	let large = select( mix( 0.6, 1.25, g.z ), 0.4, low );
+	let size = b.high * large;
+	// (round from side to side as well: a dome, and not a piece of a wall)
+	let dome = sqrt( max( 1 - 0.94 * u * u, 0.03 ) );
+	let grown = 1 - exp( - ( length( comes.xz ) + 0.06 ) / 0.25 );
+	// (and its nose is as round as it is wide)
+	let far = length( comes.xz ) * ( 1 + b.tongues * select( 2.2 * r.x - 1, - 0.7, low ) ) + 0.45 * size * ( 1 - stands ) - 1.3 * min( size, half * 2 * PI * ( middle + length( comes.xz ) ) ) * grown * ( 1 - dome );
+	// (one lies in the other, and they are not all as large as the head)
+	let within = mix( 0.72, 1, sqrt( l.y ) );
+	let h = Head( far, 1.25 * size * within * grown, 0.6 * size * within * grown, size * within * grown * stands * dome, 1.7 * size, 0.22 );
+	let long = b.enters * mix( 0.8, 1.6, m.y );
+	// (those with the light as far apart as leaves one of them on top, or two)
+	let born = select( whole * mix( - 0.35, 0.95, m.x ), h.turn * ( 0.5 * ( turns + 0.3 * m.x + r.x ) - 0.65 ), lit );
+	let bends = 0.18 * a * a + 0.03 * sin( 3.1 * a + 6.3 * n.x );
+	// Its lip does not lie on the others: it peels off them and rolls up.
+	// (one with the light lies open: rolled up, the light would be inside)
+	let curls = select( 0.09, 0.012, lit ) * size;
+	let most = 4.2;
+	let rolled = min( curls * most / ( OVER_ * long ), 0.35 );
+	let flat_ = min( x, 1 - rolled );
+	let entered = born + ( 1 - flat_ ) * long;
+	var q = ( far - entered ) / h.turn - bends;
+	// (some of it is left behind on top, and sinks after the head has gone by)
+	let veil = n.y < b.veils && ! low && ! lit;
+	let parts = 0.4 + 0.15 * m.z;
+	let left = select( 0, max( q - parts, 0 ) * h.turn, veil );
+	if ( veil ) { q = min( q, parts ); }
+	var at = overAt( h, q );
+	let on = normalize( overAt( h, q + 0.04 ) - overAt( h, q - 0.04 ) + vec2f( 1e-5, 0 ) );
+	let off = vec2f( - on.y, on.x );
+	// (and a head has smaller ones on it, which go over with the ink)
+	let over = smoothstep( 0.0, 0.25, q ) * smoothstep( 1.0, 0.8, q );
+	at += off * ( 0.17 * size * grown * stands * over * dome * sin( 5.5 * u + 6.3 * r.y ) * sin( 6.5 * entered / h.turn + 6.3 * r.z + 1.5 * u ) );
+	at += off * select( 0, 0.03 * over, lit );
+	let turn = most * max( x - flat_, 0 ) / rolled;
+	at += curls * grown * ( 0.3 + 0.7 * stands ) * smoothstep( 1.2, 0.9, q ) * smoothstep( - 0.1, 0.2, q ) * ( on * sin( turn ) + off * ( 1 - cos( turn ) ) );
+	at -= vec2f( 0.72 * left, at.y * ( 1 - exp( - 1.6 * left ) ) );
+	// (nothing goes back over the middle it came from, and there it is low)
+	if ( at.x < 0 ) { at.x = - middle * ( 1 - exp( at.x / middle ) ); }
+	at.y *= mix( smoothstep( - middle, 0.35, at.x ), 1, over );
+	// (what has come down still flows, a hand high, and settles)
+	at.y += 0.09 * m.y * n.x * smoothstep( 0.95, 1.2, q ) * exp( - 0.9 * max( q - 1, 0 ) ) * stands;
+	var p = start.at + ahead * at.x;
+	// (it is as wide behind as in front: narrower toward the middle, all of them together would be a flower)
+	p += normalize( start.along ) * ( u * half * 2 * PI * 0.6 * clamp( far - at.x, 0, 1.2 ) );
+	// The eddies all of it shares bend it, and it hangs in a few wide folds that run the way it goes.
+	let up = at.y / max( b.high, 1e-3 );
+	p += curled( vec3f( p.x, 1.5 * at.y, p.z ) / 0.55 + vec3f( 0.3, - 0.8, 0.2 ) * since ) * ( 0.022 * ( 0.4 + min( up, 1 ) + left ) );
+	let folds = 0.016 * sin( 5 * a + 6.3 * m.x + 2 * q ) + 0.008 * sin( 11 * a + 6.3 * m.z - 3 * q );
+	p.y = floorAt( p ) + max( at.y + folds * smoothstep( 0.0, 0.35, up ), 0 ) + 0.008 + 0.03 * n.x;
+	// It is seen from when it nears the head. Where it has come down it is a veil; and it soaks away here sooner and there later,
+	// and what lies on top last.
+	let spot = 0.5 + 0.25 * ( sin( 5.3 * p.x + 1.7 * sin( 3.1 * p.z ) ) + sin( 4.7 * p.z + 1.3 * sin( 3.7 * p.x ) ) );
+	let late = 0.55 * spot * ( 1 - 0.5 * min( 2 * up, 1 ) ) + 0.1 * n.x;
+	let soaks = smoothstep( late, late + 0.33, much );
+	let ink = spans * ( 0.75 + 0.5 * n.y ) * smoothstep( - 1.5, - 0.4, q ) * smoothstep( 0.0, 0.25, x ) * smoothstep( 1.0, 0.45, abs( a ) ) * mix( 1, 0.3, smoothstep( 0.95, 1.5, q ) ) * soaks * exp( - 1.3 * left );
+	// (its lip glows while it goes over the top, and there alone: down the sides of the head it would be ribs. So it is no longer
+	// than an arm, however wide the head has become)
+	let glows = select( 0, smoothstep( 0.3, 0.45, q ) * smoothstep( 1.0, 0.8, q ) * smoothstep( 0.8, 1.0, stands ) * smoothstep( 0.1, 0.6, far ) * smoothstep( 0.95, 0.35, abs( u ) * half * 2 * PI * ( middle + length( comes.xz ) ) / b.enters ), lit );
+	return Corner( p, - told_( ink * select( 1, 0.04, lit ) * step( 0.0, since ), glows ) );
+
+}
+
 /** How far to the side a thread hangs, so far along it (0 to 1), over how long it is. */
 fn swayed( turns: vec2f, x: f32 ) -> vec3f { return 0.1 * vec3f( sin( 3.4 * x + turns.x ) - sin( turns.x ), 0, sin( 2.7 * x + turns.y ) - sin( turns.y ) ); }
 
@@ -261,7 +373,7 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 		let i = id.x % ROUND;
 		let j = id.x % CORNERS / ROUND;
-		if ( own.what == STROKE ) { laid[ id.x ] = stroked( b, e, f, own, i, j ); } else if ( own.what == WELL ) { laid[ id.x ] = welled( b, e, f, own, i, j ); } else { laid[ id.x ] = blistered( b, e, f, own, i, j ); }
+		if ( own.what == STROKE ) { laid[ id.x ] = stroked( b, e, f, own, i, j ); } else if ( own.what == FLOOD ) { laid[ id.x ] = flooded( b, e, f, own, i, j ); } else if ( own.what == WELL ) { laid[ id.x ] = welled( b, e, f, own, i, j ); } else { laid[ id.x ] = blistered( b, e, f, own, i, j ); }
 		return;
 
 	}
