@@ -361,7 +361,8 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 }
 
-@compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+// (in groups of 256: with fewer in each, all the sheets there may be need more groups than WebGPU takes at once)
+@compute @workgroup_size( 256 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let sheet = id.x / CORNERS;
 	if ( sheet >= u32( now.y ) ) { return; }

@@ -7,7 +7,7 @@ import type { Vec } from '../../light/Directions.ts';
 import type { Seen } from '../../light/Light.ts';
 import type { Lamp } from '../../light/Lamps.ts';
 import { Specks } from '../../light/Specks.ts';
-import { BEHIND_THINGS, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
+import { BEHIND_THINGS, SUNWARD, shareOf, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
 import { going, outward, ring } from '../Shape.ts';
 import { lampFor, placesOn } from '../Held.ts';
@@ -184,15 +184,15 @@ export class Poison implements Drawer {
 
 		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer ), sheets: number[] = [], { kit, kit: { device: { queue } } } = this.lent;
 		this.all = all.slice( 0, ENERGIES );
-		// (the films of a flood are as many as the sheets of anything else, and share the room with them)
-		const wanted = this.all.map( ( { one } ) => { const { many, floods } = one.held.what as typeof poison; return Math.round( ( many + floods ) * Math.min( Math.sqrt( one.much ), 2 ) ); } ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops, wells, strokes, floods, heads } = one.held.what as typeof poison; return n + bubbles + drops + wells + strokes + ( floods > 0 ? CRESTS * heads : 0 ); }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
+		// (the films of a flood are as many as the sheets of anything else; and when there is too much of it, each has its share of every sort)
+		const wanted = this.all.map( ( { one } ) => { const { many, floods, bubbles, drops, wells, strokes, heads } = one.held.what as typeof poison; return [ Math.round( ( many + floods ) * Math.min( Math.sqrt( one.much ), 2 ) ), bubbles, drops, wells, strokes, floods > 0 ? CRESTS * heads : 0 ]; } ), fits = shareOf( wanted.flat(), SHEETS );
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { many, hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, gauze, clear, floods, high, heads, tongues, parts, among, apart, reach, loads, keen, stands, pen, wells, strokes, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits ), rolling = Math.round( count * floods / Math.max( many + floods, 1 ) );
+			const { many, hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, gauze, clear, floods, high, heads, tongues, parts, among, apart, reach, loads, keen, stands, pen, wells, tears, glow, smoulders, fine, body, takes, sheen, blisters } = one.held.what as typeof poison, [ count, bubbles, drops, welling, strokes, crests ] = wanted[ i ].map( ( n ) => Math.floor( n * fits ) ), rolling = Math.round( count * floods / Math.max( many + floods, 1 ) );
 			whole.set( [ form, count ], i * NUMBERS );
 			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts, apart, pen * one.size, wells, reach, loads, keen, stands * one.size, gauze, clear, high * one.size, tongues, heads, ENTERS * one.size ], i * NUMBERS + 2 );
-			[ count - rolling, bubbles, drops, wells, strokes, rolling ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
-			if ( floods > 0 ) for ( let own = 0; own < CRESTS * heads; own ++ ) sheets.push( i, LIT + own, 5, 0 );
+			[ count - rolling, bubbles, drops, welling, strokes, rolling ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
+			for ( let own = 0; own < crests; own ++ ) sheets.push( i, LIT + own, 5, 0 );
 
 		} );
 		this.count = sheets.length / 4;
@@ -241,7 +241,7 @@ export class Poison implements Drawer {
 		queue.writeBuffer( now, 0, Float32Array.of( time, this.count, drift[ 0 ], drift[ 2 ] ) );
 		queue.writeBuffer( toward, 0, Float32Array.of( ...light.toward, time ) );
 		queue.writeBuffer( box, 0, this.around( there ) );
-		const bindings = { ...told(), ...light.ground, now, brews, sheets, laid, corners, skins, box, summed, toward, shade, asked: this.asked.all }, groups = this.count * CORNERS / 64;
+		const bindings = { ...told(), ...light.ground, now, brews, sheets, laid, corners, skins, box, summed, toward, shade, asked: this.asked.all }, groups = this.count * CORNERS / 256;
 		kit.submit( 'no ink', ( encoder ) => encoder.clearBuffer( summed ) );
 		kit.computing( 'ink flows', ( pass ) => kit.compute( 'ink flows', FLOWS ).run( pass, bindings, groups ) );
 		kit.computing( 'skin of ink', ( pass ) => {
