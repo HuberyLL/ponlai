@@ -9,7 +9,8 @@ fn wetFar( at: vec2f ) -> vec2f {
 	let over = groundUnder( at ) - frame.lens.w;
 	if ( over > 2.2 || over < -2 ) { return vec2f( 0, select( 0.0, 1.0, over < 0 ) ); }
 	let c = comesTo( at );
-	let most = min( c.much * tides.high * 1.7, 1.9 );
+	// ( where no swell comes nothing is wet, and no number may be shared by none )
+	let most = max( min( c.much * tides.high * 1.7, 1.9 ), 1e-3 );
 	let ran = washAt( at, frame.eye.w, c ).ran;
 	return vec2f( smoothstep( ran + 0.22, ran + 0.02, over ), max( smoothstep( most, 0.72 * most, over ), smoothstep( 0.05, 0.0, over ) ) );
 

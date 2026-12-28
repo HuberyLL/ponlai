@@ -189,10 +189,13 @@ export class Skies {
 	private readonly over: Roster;
 	private readonly rags: Roster;
 	private readonly aloft: AloftOptions;
+	/** no cloud was grown for this sky: it is clear in every weather */
+	private readonly bare: boolean;
 
 	constructor( private readonly options: SkiesOptions ) {
 
 		const { library, seed, wind = [ 0, 0 ], ahead = 0 } = options, front = this.front(), shared = { library, carried: wind, front, ahead };
+		this.bare = library.size === 0;
 		this.low = new Roster( { ...shared, seed, weather: ( t ) => lowAt( this.kind( t ), options.sun( t ) ) } );
 		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t ) => {
 
@@ -222,6 +225,7 @@ export class Skies {
 	/** The clouds that are up. */
 	up( t: number, still = false ): Up[] {
 
+		if ( this.bare ) return [];
 		const night = moonlit( this.options.sun( t ) ) * ( 1 - shut( this.kind( t ).dark ) );
 		const thinned = ( up: Up ): Up => night > 0 ? { ...up, faint: up.faint * ( 1 - night * ( 1 - beforeMoon( up ) ) ) } : up;
 		return [ ...[ this.low, this.over, this.rags ].flatMap( ( all ) => all.at( t, still ) ).map( thinned ), ...towersAt( this.aloft, t, this.lean(), still ).towers ];
@@ -231,10 +235,10 @@ export class Skies {
 	/** All but the clouds: the weather and its air, the layers over the whole sky, and the rain. */
 	layers( t: number, still = false ): Omit<Above, 'clouds'> {
 
-		const kind = this.kind( t ), high = this.options.sun( t );
+		const { bare } = this, kind = this.kind( t ), high = this.options.sun( t );
 		return {
-			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
-			sheets: [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: [ ...this.showers( t, kind ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
+			kind, under: { high: kind.low.base + 200, share: bare ? 0 : shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
+			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, kind ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
 		};
 
 	}

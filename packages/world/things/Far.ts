@@ -43,7 +43,7 @@ export class Far {
 	constructor( kit: Kit, things: Things ) {
 
 		this.kit = kit;
-		const kinds = [ ...new Set( things.large.map( ( s ) => s.thing ) ) ], numbers = new Float32Array( things.large.length * 8 ), balls = new Float32Array( SHEETS * 4 );
+		const kinds = [ ...new Set( things.large.map( ( s ) => s.thing ) ) ], numbers = new Float32Array( Math.max( 1, things.large.length ) * 8 ), balls = new Float32Array( SHEETS * 4 );
 		if ( kinds.length > SHEETS ) throw new RangeError( `world: ${ kinds.length } kinds of far trees, ${ SHEETS } at most` );
 		this.count = things.large.length;
 		// ( a lot of its own for each, so that no two beside each other are of one green )
