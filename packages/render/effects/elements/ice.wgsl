@@ -23,7 +23,6 @@ struct Crystal {
 
 /** Which corners the faces of its sides and of its tip have: two triangles to a side, one to a face of the tip. */
 const SIDES = 36u;
-const CORNERS = 54u;
 fn cornerOf( v: u32 ) -> u32 {
 
 	if ( v < SIDES ) {

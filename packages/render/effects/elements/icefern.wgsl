@@ -10,7 +10,6 @@ struct Fern {
 	seed: u32,
 	curls: f32,       // how fast it bends away from `off` to both sides of its stem: one over how round that is, a metre
 }
+/** So many barbs on each side, three corners each, and so many parts of the stem, six each: Ice.ts draws them (`FROND`). */
 const BARBS = 20u;
 const STEM = 4u;
-/** Three corners to a barb, six to a part of the stem. */
-const FROND = ( 2 * BARBS + 2 * STEM ) * 3;
