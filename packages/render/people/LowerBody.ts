@@ -36,6 +36,17 @@ export const SIDE = 0.03;
 /** how many numbers say where a place lies to one part */
 const ROW = 12;
 
+/** how broad a person's sheets are in a texture, side by side, each with its first and its last column once more at the other end, for it goes round */
+export const SHEET = ROUND + 2, SHEETS = SHEET * PARTS.length;
+
+/** Lays a person's sheets into a texture of everybody's, one person under the other. */
+export function layBelow( person: PersonFile, to: Uint8Array, slot: number ): void {
+
+	const from = person.array( 'below', 'uint8' );
+	for ( let p = 0; p < PARTS.length; p ++ ) for ( let j = 0; j < HIGH; j ++ ) for ( let i = 0; i < SHEET; i ++ ) to[ ( slot * HIGH + j ) * SHEETS + p * SHEET + i ] = from[ ( p * HIGH + j ) * ROUND + ( i + ROUND - 1 ) % ROUND ];
+
+}
+
 export class LowerBody {
 
 	/** from where on (0 to 1, down the sheet) each counts; a shin counts from the knee on */

@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { array, attribute, cameraProjectionMatrix, clamp, cos, cross, dot, exp, float, floor, fract, log, mat3, max, min, mix, modelViewMatrix, normalize, positionGeometry, pow, select, sin, smoothstep, sqrt, texture3D, varying, vec3, vec4, viewport } from 'three/tsl';
-import { HairLighting, TO_COLOUR, hairLobe, handedOn, insideFibre, peopleLook, type Fibres } from './PeopleLighting.ts';
+import { HairLighting, handedOn, insideFibre, peopleLook, type Fibres } from './PeopleLighting.ts';
 import { stippleThreshold } from '../vegetation/Coverage.ts';
 import { aroundHair, cloudUniforms, heightOverBody, keyLocal, pastBody, takenByHair, type HairClouds } from './OwnShade.ts';
 import { lit, own, type PersonUniforms } from './PeopleMaterial.ts';
 import { placeBy, type Bones } from './Bones.ts';
 import { useSpecular } from '../vegetation/Material.ts';
+import { BEARD, BODY, BROW, FEW, HAIR, LASH, LEAST, PALE, PIGMENT, POINTS, ROW, followers, piecesOf, strandsAt, takesOf } from './Rows.ts';
 import { strandPoints, type PersonFile, type Triple } from './PeopleFile.ts';
 
 // Hair, brows, lashes and beards: strands, drawn as narrow ribbons that face the eye.
@@ -36,28 +37,9 @@ type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-const POINTS = 8;
-/** the kinds of strands in a file */
-const HAIR = 0, BROW = 1, LASH = 2, BODY = 3, BEARD = 4;
-/** strands are left out until those that stay are this broad (pixels), and at least so many stay; in
- * a portrait each hair counts, and few broad ones would look like wires */
-const BREADTH = 0.6, FINE = 0.25, LEAST_SHARE = 0.03;
 /** the hair of the body goes as its pixels grow from the first size to the second (m): it lies so thinly
  * that from farther away the few left to stand for all would show one by one, as dark dots */
 const SPARSE = [ 0.0006, 0.0018 ] as const;
-/** the most strands one kept strand is drawn as */
-const FOLLOWERS = 8;
-/** the points of a piece that are left when its pixels are larger than its bends */
-const FEW = [ 0, 2, 5, 7 ];
-/** pixels smaller than this (m) see the corners between a piece's points: its ribbon then bends once
- * more between them */
-const CORNERS = 0.0005;
-/** a piece's row of bytes: kind, thickness, two numbers of its strand's own; from where to where along
- * the strand it runs, and how deep both ends lie in the hair; then, for the head's hair, how dense it is
- * there, for the rest the way the skin faces there, how open it lies and what stands before it; at last
- * what it goes with: the head's hair with the head, the neck and the back, as far down that chain as the
- * two numbers of its ends say; the rest with two bones of the skin it grows on, by the second's share */
-const ROW = 24;
 /** what the file's bytes for how deep a strand lies and for how dense the hair is there stand for */
 const DEPTH_UNIT = 0.35, DENSEST = 6400;
 
@@ -82,14 +64,8 @@ const DULL = 0.25;
 /** black hair lets so much more light through than one strand does by itself: some of it comes through
  * several (path-traced heads with the sun behind) */
 const ONWARD = 1.9;
-/** No two hairs of a head hold as much pigment: each has its own share of the head's melanin, from so much
- * to so much more, and is paler or darker by as much as another place along the strand (`along`) would be. The
- * palest let the most light through, and hair against the sun glows golden brown by them: strands all alike
- * glow a dull red. */
-const PIGMENT = { least: 0.8, more: 0.4, along: 0.55 };
-
-/** how many strands of the head each kept one stands for */
-const followers = ( person: PersonFile ): number => THREE.MathUtils.clamp( Math.round( person.numbers.hair.wide ), 1, FOLLOWERS );
+/** how fast the light round a head fades on its way into black hair, beside light that comes straight in */
+const FADES = 1.2;
 
 /** The strands of one person. */
 export function hairGeometry( person: PersonFile ): THREE.InstancedBufferGeometry {
@@ -125,104 +101,14 @@ export function hairGeometry( person: PersonFile ): THREE.InstancedBufferGeometr
 	g.setIndex( index );
 	const rows = new THREE.InstancedInterleavedBuffer( strandPoints( person ), POINTS * 4, 1 );
 	for ( let k = 0; k < POINTS; k ++ ) g.setAttribute( `p${ k }`, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) );
-	const { box, pieces } = person.numbers.hair, piece = person.array( 'piece', 'uint8' );
-	const stand = person.array( 'stand', 'uint8' ), depth = person.array( 'depth', 'uint8' ), holds = person.has( 'hairHolds' ) ? person.array( 'hairHolds', 'uint8' ) : new Uint8Array( pieces * 3 ), row = new Uint8Array( pieces * ROW );
-	for ( let i = 0, k = 0; i < pieces; i ++ ) {
-
-		row.set( piece.subarray( i * 6, i * 6 + 6 ), i * ROW );
-		row.set( depth.subarray( i * 3, i * 3 + 3 ), i * ROW + 6 );
-		row.set( holds.subarray( i * 3, i * 3 + 3 ), i * ROW + 20 );
-		if ( piece[ i * 6 ] !== HAIR ) row.set( stand.subarray( k, k += 12 ), i * ROW + 8 );
-
-	}
-	const about = new THREE.InstancedInterleavedBuffer( row, ROW, 1 );
+	const { box, pieces } = person.numbers.hair;
+	const about = new THREE.InstancedInterleavedBuffer( piecesOf( person ), ROW, 1 );
 	[ 'piece', 'part', 'faces', 'stands0', 'stands1', 'holds' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( about, 4, k * 4, true ) ) );
 	const half = new THREE.Vector3( ...box.size ).multiplyScalar( 0.5 );
 	g.instanceCount = pieces;
 	g.boundingSphere = new THREE.Sphere( new THREE.Vector3( ...box.lo ).add( half ), half.length() );
 	g.boundingBox = new THREE.Box3( new THREE.Vector3( ...box.lo ), new THREE.Vector3( ...box.lo ).addScaledVector( half, 2 ) );
 	return g;
-
-}
-
-// What a fibre of so much melanin keeps of the light that passes it, by colour (Chiang et al. 2016, "A
-// Practical and Controllable Hair and Fur Model for Production Path Tracing": the pigments' absorption,
-// and its fit from absorption to the colour of a mass of hair, at a radial roughness of 0.36).
-const EUMELANIN: Triple = [ 0.506, 0.841, 1.653 ], PHEOMELANIN: Triple = [ 0.343, 0.733, 1.924 ];
-/** a hair that lost its colour: its melanin, and how much of that is red. A few thousandths: ten times
- * as much is straw */
-const PALE = [ 0.005, 0 ] as const;
-/** what one unit of pigment takes (per radius), by how much of it is red; and the units that so much melanin is */
-const pigment = ( red: number, k: number ): number => ( 1 - red ) * EUMELANIN[ k ] + red * PHEOMELANIN[ k ];
-const LEAST = 1e-4;
-const absorbs = ( melanin: number, red: number, k: number ): number => - Math.log( Math.max( 1 - melanin, LEAST ) ) * pigment( red, k );
-const takesOf = ( melanin: number, red: number ): Triple => [ 0, 1, 2 ].map( ( k ) => absorbs( melanin, red, k ) ) as Triple;
-const massOf = ( absorption: number ): number => Math.exp( - TO_COLOUR * Math.sqrt( absorption ) );
-
-/** The colour of a mass of hair of which a share is white: light meets both kinds in turn, so what
- * mixes is what is lost at each fibre, and a few black ones darken white hair a lot. */
-function mixedColour( melanin: number, red: number, white: number ): Triple {
-
-	const lost = ( a: number ): number => 0.9 * ( 1 - Math.exp( - 1.6 * a ) );
-	return [ 0, 1, 2 ].map( ( k ) => {
-
-		const mean = ( 1 - white ) * lost( absorbs( melanin, red, k ) ) + white * lost( absorbs( ...PALE, k ) );
-		return massOf( - Math.log( Math.max( 1 - mean / 0.9, 1e-4 ) ) / 1.6 );
-
-	} ) as Triple;
-
-}
-
-/** What the hair on a scalp hands back, where a mass without end would hand back `deep`: some light gets
- * through it to the scalp (Kubelka and Munk 1931's layer over a ground). Only white hair lets enough
- * through for it to show. LAYER is how thick the hair lies, by path-traced heads. */
-const LAYER = 0.32, SCALP: Triple = [ 0.3, 0.21, 0.13 ];
-const overScalp = ( deep: Triple ): Triple => deep.map( ( r, k ) => {
-
-	const a = ( 1 / r + r ) / 2, b = ( 1 / r - r ) / 2, back = b / Math.tanh( b * LAYER );
-	return ( 1 - SCALP[ k ] * ( a - back ) ) / ( a - SCALP[ k ] + back );
-
-} ) as Triple;
-/** What the strands of such a mass keep of the light they take out of its way: the more they hand on, the
- * deeper it gets (diffusion). */
-const keeps = ( deep: number ): number => ( 1 - deep ) / ( 1 + 1.3 * deep );
-/** how fast the light round a head fades on its way into black hair, beside light that comes straight in */
-const FADES = 1.2;
-
-/** Which hair of a head, by its own share of the pigment (0..1), lets as much light through as all of them do
- * on average: one of the paler ones, for what a hair keeps falls off steeply with its pigment. */
-function typical( root: number, tip: number, red: number ): number {
-
-	const THROUGH = 2, STEPS = 64;
-	const kept = ( share: number ): number => {
-
-		const at = THREE.MathUtils.clamp( ( 0.5 + ( share - 0.5 ) * PIGMENT.along - 0.25 ) / 0.8, 0, 1 );
-		return Math.exp( - THROUGH * absorbs( THREE.MathUtils.lerp( root, tip, at ) * ( PIGMENT.least + PIGMENT.more * share ), red, 1 ) );
-
-	};
-	let sum = 0, share = 0;
-	for ( let k = 0; k < STEPS; k ++ ) sum += kept( ( k + 0.5 ) / STEPS );
-	while ( share < 1 && kept( share ) > sum / STEPS ) share += 1 / STEPS;
-	return share;
-
-}
-
-/** A person's rows for their strands. */
-export function hairRows( person: PersonFile ): PersonUniforms[ 'rows' ] {
-
-	const { hair, hue, browhue, white } = person.numbers, deep = mixedColour( hue[ 0 ], hue[ 1 ], white );
-	const colour = ( c: Triple, w: number ): THREE.Vector4 => new THREE.Vector4( ...c, w );
-	return {
-		hairBox: new THREE.Vector4( ...hair.box.lo, hair.radius ), hairSize: new THREE.Vector4( ...hair.box.size, 1 ),
-		hairDrawn: new THREE.Vector4( 1, hair.spread, 1, 1 ),
-		pigment: colour( [ 0, 1, 2 ].map( ( k ) => pigment( hue[ 1 ], k ) ) as Triple, hairLobe( hue[ 3 ] ?? 0.28 ) ),
-		mass: colour( overScalp( deep ), keeps( deep[ 1 ] ) ),
-		// (how dark the strands are at the root and at their ends, which of them stands for all, and how many have
-		// lost their colour)
-		melanin: colour( [ hue[ 0 ], hue[ 2 ] || hue[ 0 ], typical( hue[ 0 ], hue[ 2 ] || hue[ 0 ], hue[ 1 ] ) ], white ),
-		brow: colour( takesOf( browhue[ 0 ], browhue[ 1 ] ), 0.75 * white ),
-		short: colour( takesOf( 0.84, 0.35 ), Math.min( 1.15 * white, 1 ) ),
-	};
 
 }
 
@@ -241,21 +127,13 @@ export function draws( mesh: THREE.Mesh, person: PersonFile, rows: PersonUniform
 		const away = even ? 1 : Math.max( centre.distanceTo( eye.setFromMatrixPosition( camera.matrixWorld ) ), 0.05 );
 		const tall = lens[ 5 ];
 		const target = renderer.getRenderTarget(), pixels = target ? target.height : renderer.getDrawingBufferSize( size ).y;
-		const pixel = 2 * away / ( tall * pixels ), strand = 1.05 * hair.radius;
-		const breadth = THREE.MathUtils.lerp( FINE, BREADTH, THREE.MathUtils.smoothstep( pixel, CORNERS, 3 * CORNERS ) );
-		const needed = strand / ( breadth * pixel ) * hair.wide;
-		const share = THREE.MathUtils.clamp( needed, LEAST_SHARE, 1 ), drawn = THREE.MathUtils.clamp( Math.ceil( needed ), 1, copies );
-		g.instanceCount = hair.first + Math.round( ( hair.pieces - hair.first ) * share );
-		const few = ( FEW.length - 1 ) * 6;
-		if ( needed < 0.5 ) g.setDrawRange( copies * whole, few );
-		else if ( pixel > CORNERS ) g.setDrawRange( 0, drawn * whole );
+		const { pieces, copies: drawn, bends, drawn: told } = strandsAt( person, 2 * away / ( tall * pixels ) ), few = ( FEW.length - 1 ) * 6;
+		g.instanceCount = pieces;
+		if ( bends === 'few' ) g.setDrawRange( copies * whole, few );
+		else if ( bends === 'once' ) g.setDrawRange( 0, drawn * whole );
 		else g.setDrawRange( copies * whole + few, drawn * whole * 2 );
-		// (the strands left out have the ground they covered given to those that stay)
-		rows.hairSize.w = hair.wide / share / drawn;
-		rows.hairDrawn.x = 1 / share;
-		// (the mean of so many hairs varies less than one of them by the root of their number: on the head, elsewhere)
-		rows.hairDrawn.z = 1 / Math.sqrt( Math.max( rows.hairSize.w, 1 ) );
-		rows.hairDrawn.w = Math.sqrt( share );
+		rows.hairSize.w = told[ 1 ];
+		rows.hairDrawn.set( told[ 0 ], hair.spread, told[ 2 ], told[ 3 ] );
 
 	};
 

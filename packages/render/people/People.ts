@@ -2,14 +2,15 @@ import * as THREE from 'three/webgpu';
 import { MovingShadows } from '../lighting/MovingShadows.ts';
 import { HairClouds, type HairCloud } from './OwnShade.ts';
 import { Bones } from './Bones.ts';
-import { eyeballs, eyeMaterial, eyeRows, eyesGeometry, layEyes } from './Eyes.ts';
-import { draws, hairGeometry, hairMaterial, hairRows, layStrands, type HairGrid } from './Hair.ts';
-import { colourSkin, laySkin, skinGeometry, skinHolds, skinMaterial, skinRows } from './Skin.ts';
+import { eyeballs, eyeMaterial, eyesGeometry, layEyes } from './Eyes.ts';
+import { draws, hairGeometry, hairMaterial, layStrands, HairGrid } from './Hair.ts';
+import { colourSkin, laySkin, skinGeometry, skinHolds, skinMaterial } from './Skin.ts';
+import { eyeRows, hairRows, skinRows } from './Rows.ts';
 import { layWorn, wornGeometry, wornMaterial } from './Worn.ts';
+import type { Drawing, Making } from './Maker.ts';
 import type { Changes } from './Shaping.ts';
 import type { PersonUniforms } from './PeopleMaterial.ts';
-import { PeopleFile, type PersonFile, type PersonNumbers, type SharedFile, type SharedNumbers, type Triple } from './PeopleFile.ts';
-import { fetchAsset } from '../FetchAsset.ts';
+import type { PersonFile, SharedFile, Triple } from './PeopleFile.ts';
 
 // People: a set of persons, drawn from the one mesh they all share.
 //
@@ -25,25 +26,6 @@ import { fetchAsset } from '../FetchAsset.ts';
 // those poses the person; the first of them, `hips`, stays within a pace of where the group stands.
 
 type Bytes = Uint8Array<ArrayBuffer>;
-
-export async function read<Numbers>( name: string ): Promise<PeopleFile<Numbers>> {
-
-	const response = await fetchAsset( `people/${ name }.bin` );
-	if ( ! response.ok || ! response.body ) throw new Error( `people: no file of ${ name } (${ response.status })` );
-	// (a dev server answers for a missing file with its page, which does not unpack)
-	const unpacked = new Response( response.body.pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer();
-	return new PeopleFile<Numbers>( await unpacked.catch( () => {
-
-		throw new Error( `people: ${ name } is not a people file` );
-
-	} ), name );
-
-}
-
-/** What everybody shares, and one person's own file; one that is not there is an error that names it. */
-export const readShared = (): Promise<SharedFile> => read<SharedNumbers>( 'shared' );
-export const readPerson = ( who: string ): Promise<PersonFile> => read<PersonNumbers>( who );
-
 function tile( data: Uint8Array, width: number, height: number, name: string ): THREE.DataTexture {
 
 	const t = new THREE.DataTexture( data as Bytes, width, height, THREE.RGBAFormat );
@@ -235,5 +217,27 @@ export class People {
 		for ( const one of this.owned ) one.dispose();
 
 	}
+
+}
+
+/** What a person in the making is drawn by here (Maker.ts). */
+export function inTheMaking( shared: SharedFile, files: readonly PersonFile[], { room, hung }: Making ): Drawing {
+
+	const grid = new HairGrid( hung.lo, hung.cell, hung.cells ), people = new People( shared, [ ...files ], { room, hung: grid } ), groups: THREE.Group[] = [];
+	return {
+		person: ( index, gaze ) => groups[ index ] = people.person( index, gaze ),
+		change: ( index, what, gaze, bends ) => {
+
+			if ( bends ) grid.set( bends );
+			people.change( groups[ index ], index, what, gaze );
+
+		},
+		destroy: () => {
+
+			people.dispose();
+			grid.texture.dispose();
+
+		},
+	};
 
 }

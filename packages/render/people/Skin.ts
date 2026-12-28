@@ -2,10 +2,11 @@ import * as THREE from 'three/webgpu';
 import { abs, atan, attribute, dot, exp, float, floor, mat3, max, min, mix, modelViewMatrix, normalGeometry, positionGeometry, pow, reflect, round, sign, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SkinLighting } from './PeopleLighting.ts';
 import { cloudUniforms, heightOverBody, keyLocal, pastBody, pastHead, throughHair, type HairClouds } from './OwnShade.ts';
-import { gradients, lit, own, pushed, ramp, type PersonUniforms } from './PeopleMaterial.ts';
-import { OIL, PORE, paintSkin, years } from './Paint.ts';
+import { gradients, lit, own, pushed, ramp } from './PeopleMaterial.ts';
+import { OIL, PORE } from './Paint.ts';
+import { PART, SKIN_BYTES, colourSkinRows, holdsOf, laySkinRows, skinOf, type SkinRows } from './Rows.ts';
 import { placeBy, type Bones } from './Bones.ts';
-import { unfold, type PersonFile, type SharedFile } from './PeopleFile.ts';
+import type { PersonFile, SharedFile } from './PeopleFile.ts';
 
 // The skin: one material for everybody, over the mesh everybody shares.
 //
@@ -50,43 +51,18 @@ export interface SkinTextures {
 }
 
 /** Which bones the skin's vertices go with: everybody's, so all their geometries hold this one. */
-export function skinHolds( shared: SharedFile ): THREE.BufferAttribute {
+export const skinHolds = ( shared: SharedFile ): THREE.BufferAttribute => new THREE.BufferAttribute( holdsOf( shared ), 4 );
 
-	const point = shared.array( 'point', 'uint16' ), from = shared.array( 'holds', 'uint16' ), holds = new Uint16Array( point.length * 4 );
-	point.forEach( ( i, c ) => holds.set( from.subarray( i * 4, i * 4 + 4 ), c * 4 ) );
-	return new THREE.BufferAttribute( holds, 4 );
-
-}
-
-/** What the drawn vertices of a skin hold, beside where they lie. */
+/** What the drawn vertices of a skin hold, beside where they lie (Rows.ts). */
 export function skinGeometry( shared: SharedFile, person: PersonFile, holds: THREE.BufferAttribute ): THREE.BufferGeometry {
 
-	const { corners, masks: names, child } = shared.numbers, point = shared.array( 'point', 'uint16' ), g = new THREE.BufferGeometry();
-	const masks = shared.array( 'masks', 'uint8' ), nail = shared.array( 'nail', 'int8' ), metric = shared.array( 'metric', 'float32' );
-	const chart = shared.array( 'chart', 'float32' ), place = shared.array( 'place', 'float32' );
-	// two rows of 16 bit, eight numbers, and ten rows of 8 bit
-	const wide = new Int16Array( corners * 8 ), bytes = new Uint8Array( corners * 40 ), where = new Float32Array( corners * 8 );
-	const mask = [ 'lips', 'lid', 'above', 'below', 'thin', 'deep' ].map( ( name ) => names.indexOf( name ) ), row = names.length;
-	for ( let c = 0; c < corners; c ++ ) {
-
-		const i = point[ c ], b = c * 40;
-		for ( let k = 0; k < 3; k ++ ) where[ c * 8 + k ] = place[ i * 3 + k ];
-		where[ c * 8 + 3 ] = metric[ c * 2 ];
-		where[ c * 8 + 4 ] = metric[ c * 2 + 1 ];
-		// (the way round a limb and along it, for a tattoo's sheet)
-		for ( let k = 0; k < 3; k ++ ) where[ c * 8 + 5 + k ] = chart[ i * 4 + k ];
-		for ( let k = 0; k < 6; k ++ ) bytes[ b + k ] = masks[ i * row + mask[ k ] ];
-		for ( let k = 0; k < 4; k ++ ) bytes[ b + 12 + k ] = nail[ i * 4 + k ] + 128;
-		// (in the fourth, which part of the body a tattoo's sheet shows there, 0 none)
-		bytes[ b + 15 ] = 128 + chart[ i * 4 + 3 ] * PART;
-
-	}
-	g.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( corners * 3 ), 3 ) );
+	const { child } = shared.numbers, g = new THREE.BufferGeometry(), { position, wide, bytes, where } = skinOf( shared, person );
+	g.setAttribute( 'position', new THREE.BufferAttribute( position, 3 ) );
 	const wideRows = new THREE.InterleavedBuffer( wide, 8 ), byteRows = new THREE.InterleavedBuffer( bytes, 40 );
 	const whereRows = new THREE.InterleavedBuffer( where, 8 );
 	g.setAttribute( 'normal', new THREE.InterleavedBufferAttribute( wideRows, 4, 0, true ) );
 	g.setAttribute( 'skin', new THREE.InterleavedBufferAttribute( wideRows, 4, 4, true ) );
-	[ 'edges', 'flesh', 'kind', 'nail', 'mole', 'scar', 'stands0', 'stands1', 'stands2', 'stands3' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( byteRows, 4, k * 4, true ) ) );
+	SKIN_BYTES.forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( byteRows, 4, k * 4, true ) ) );
 	g.setAttribute( 'spot', new THREE.InterleavedBufferAttribute( whereRows, 4, 0 ) );
 	g.setAttribute( 'ways', new THREE.InterleavedBufferAttribute( whereRows, 4, 4 ) );
 	g.setAttribute( 'holds', holds );
@@ -94,35 +70,26 @@ export function skinGeometry( shared: SharedFile, person: PersonFile, holds: THR
 	g.setIndex( new THREE.BufferAttribute( index, 1 ) );
 	// a child's body beneath its dress is never drawn
 	g.setDrawRange( 0, person.numbers.child ? child : index.length );
-	laySkin( g, shared, person );
-	colourSkin( g, shared, person );
+	g.computeBoundingSphere();
 	return g;
+
+}
+
+/** The rows of a skin's geometry, as Rows.ts writes them, and what tells the graphics card that they are others. */
+function rowsOf( g: THREE.BufferGeometry ): { rows: SkinRows; changed(): void } {
+
+	const places = g.getAttribute( 'position' ) as THREE.BufferAttribute, wide = ( g.getAttribute( 'normal' ) as THREE.InterleavedBufferAttribute ).data;
+	const bytes = ( g.getAttribute( 'edges' ) as THREE.InterleavedBufferAttribute ).data, where = ( g.getAttribute( 'spot' ) as THREE.InterleavedBufferAttribute ).data;
+	return { rows: { position: places.array, wide: wide.array, bytes: bytes.array, where: where.array } as SkinRows, changed: () => { places.needsUpdate = wide.needsUpdate = bytes.needsUpdate = true; } };
 
 }
 
 /** Writes where a skin's points lie, which way they face and what stands before them. */
 export function laySkin( g: THREE.BufferGeometry, shared: SharedFile, person: PersonFile ): void {
 
-	const { corners } = shared.numbers, { lo, size } = person.numbers.box, point = shared.array( 'point', 'uint16' );
-	const from = person.array( 'position', 'uint16' ), normal = person.array( 'normal', 'int16' ), open = person.array( 'open', 'uint8' ), horizon = person.array( 'horizon', 'uint8' );
-	const places = g.getAttribute( 'position' ) as THREE.BufferAttribute, position = places.array as Float32Array;
-	const wideRows = ( g.getAttribute( 'normal' ) as THREE.InterleavedBufferAttribute ).data, wide = wideRows.array as Int16Array;
-	const byteRows = ( g.getAttribute( 'edges' ) as THREE.InterleavedBufferAttribute ).data, bytes = byteRows.array as Uint8Array;
-	for ( let c = 0; c < corners; c ++ ) {
-
-		const i = point[ c ], b = c * 40, facing = unfold( normal[ i * 2 ] / 32767, normal[ i * 2 + 1 ] / 32767 );
-		for ( let k = 0; k < 3; k ++ ) {
-
-			position[ c * 3 + k ] = lo[ k ] + from[ i * 3 + k ] / 65535 * size[ k ];
-			wide[ c * 8 + k ] = Math.round( facing[ k ] * 32767 );
-
-		}
-		bytes[ b + 6 ] = open[ i * 2 ];
-		bytes[ b + 7 ] = open[ i * 2 + 1 ];
-		for ( let k = 0; k < 16; k ++ ) bytes[ b + 24 + k ] = horizon[ i * 16 + k ];
-
-	}
-	places.needsUpdate = wideRows.needsUpdate = byteRows.needsUpdate = true;
+	const { rows, changed } = rowsOf( g );
+	laySkinRows( rows, shared, person );
+	changed();
 	g.computeBoundingSphere();
 
 }
@@ -130,44 +97,9 @@ export function laySkin( g: THREE.BufferGeometry, shared: SharedFile, person: Pe
 /** Writes what is painted on a skin: its soft colours, its moles and its scars. */
 export function colourSkin( g: THREE.BufferGeometry, shared: SharedFile, person: PersonFile ): void {
 
-	const { corners } = shared.numbers, point = shared.array( 'point', 'uint16' ), mark = person.array( 'mark', 'uint8' );
-	const { colour, kind } = paintSkin( shared, person.numbers, mark ), mole = person.array( 'mole', 'int8' ), scar = person.array( 'scar', 'int8' );
-	const wideRows = ( g.getAttribute( 'normal' ) as THREE.InterleavedBufferAttribute ).data, wide = wideRows.array as Int16Array;
-	const byteRows = ( g.getAttribute( 'edges' ) as THREE.InterleavedBufferAttribute ).data, bytes = byteRows.array as Uint8Array;
-	for ( let c = 0; c < corners; c ++ ) {
-
-		const i = point[ c ], b = c * 40;
-		for ( let k = 0; k < 4; k ++ ) {
-
-			wide[ c * 8 + 4 + k ] = colour[ i * 4 + k ] >> 1;
-			bytes[ b + 8 + k ] = kind[ i * 4 + k ];
-			bytes[ b + 16 + k ] = mole[ i * 4 + k ] + 128;
-			bytes[ b + 20 + k ] = scar[ i * 4 + k ] + 128;
-
-		}
-		// (in the scars' fourth, what of the light comes through the hair that lies on the skin)
-		bytes[ b + 23 ] = mark[ i * 4 + 2 ];
-
-	}
-	wideRows.needsUpdate = byteRows.needsUpdate = true;
-
-}
-
-/** what the number of a body's part counts in its byte */
-const PART = 20;
-
-/** A person's rows for the skin's material. `folds`, `ink`: their layers, -1 for none. */
-export function skinRows( person: PersonFile, folds: number, ink: number ): PersonUniforms[ 'rows' ] {
-
-	const n = person.numbers, e = years( n.age ), [ line, over, below, , wet = 1, broad = 0.058 ] = n.margin;
-	const shift = ( k: number ): number => ( ( n.seed * 0.7548776662 + k * 0.5698402910 ) % 1 + 1 ) % 1;
-	return {
-		lips: new THREE.Vector4( ...n.lips, n.lipsoft ),
-		lid: new THREE.Vector4( line, over, below, broad ),
-		mouth: new THREE.Vector4( n.uplip, n.gloss, 0.45 * e, wet * n.dim ),
-		surface: new THREE.Vector4( n.shine, n.relief, n.specks, n.dim ),
-		sheets: new THREE.Vector4( folds, ink, shift( 1 ), shift( 2 ) ),
-	};
+	const { rows, changed } = rowsOf( g );
+	colourSkinRows( rows, shared, person );
+	changed();
 
 }
 

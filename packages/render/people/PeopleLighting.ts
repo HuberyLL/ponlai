@@ -183,14 +183,6 @@ export interface HairSurface {
 	faces: V4;
 }
 
-/** How broad (the standard deviation, radians) a fibre so rough (0..1) spreads the light off its surface
- * along its way: Chiang et al. 2016's fit; through it half, round inside it twice as much. */
-export const hairLobe = ( rough: number ): number => 0.726 * rough + 0.812 * rough * rough + 3.7 * rough ** 20;
-
-/** the logarithm of the colour of a mass of hair over this is the root of what its fibres' pigment takes
- * (per radius; Chiang et al. 2016, "A Practical and Controllable Hair and Fur Model for Production Path
- * Tracing", its fit at a radial roughness of 0.36) */
-export const TO_COLOUR = 5.815;
 /** What light keeps on a way of `radii` through such hairs. */
 export const insideFibre = ( { takes, bare, white }: Fibres, radii: F | number ): V3 => {
 

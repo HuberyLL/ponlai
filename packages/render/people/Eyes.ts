@@ -3,10 +3,11 @@ import { abs, atan, attribute, cameraPosition, cameraViewMatrix, clamp, cross, d
 import { PersonLighting } from './PeopleLighting.ts';
 import { placeBy, type Bones } from './Bones.ts';
 import { cloudUniforms, heightOverBody, keyLocal, pastBody, throughHair, type HairClouds } from './OwnShade.ts';
-import { lit, own, ramp, type PersonUniforms } from './PeopleMaterial.ts';
+import { lit, own, ramp } from './PeopleMaterial.ts';
 import { diffuseFresnel } from '../lighting/SurfaceLighting.ts';
 import { useSpecular } from '../vegetation/Material.ts';
-import type { PersonFile, Triple } from './PeopleFile.ts';
+import { ballsOf, lidsOf } from './Rows.ts';
+import type { PersonFile } from './PeopleFile.ts';
 
 // The eyes: one pair of balls for everybody, set in each head from its numbers.
 //
@@ -29,8 +30,6 @@ type V4 = THREE.Node<'vec4'>;
 const LIMB = 0.50, APEX = 1.10, BEHIND = 0.071;
 /** the cornea's own radius, and how far before the ball's middle its middle lies */
 const RISE = APEX - Math.sqrt( 1 - LIMB * LIMB ), DOME = ( LIMB * LIMB + RISE * RISE ) / ( 2 * RISE ), MIDDLE = APEX - DOME;
-/** the rings of the mesh round what lies ahead, how many points each has, and how far round the last lies (radians) */
-const RINGS = 30, SECTORS = 48, REACH = 1.75;
 /** how far (radians) round the lashes' edge their shade grows to its full depth */
 const FAN = 0.12;
 /** how far (radians) behind the lid's edge the key may stand before its glint is gone */
@@ -38,23 +37,11 @@ const GLINT = 0.55;
 /** how far (radians) round its middle the flesh in an eye's corner is all flesh, and where the white begins */
 const CORNER = [ 0.13, 0.25 ] as const;
 
-/** The mesh of both eyes that everybody shares: directions from a ball's middle in the head's axes (x
- * to the person's left, y up, z ahead), and the eye's number. */
+/** The mesh of both eyes that everybody shares (Rows.ts). */
 export function eyeballs(): { position: THREE.BufferAttribute; side: THREE.BufferAttribute; index: THREE.BufferAttribute } {
 
-	const at: number[] = [], sides: number[] = [], index: number[] = [], row = SECTORS + 1;
-	for ( let e = 0; e < 2; e ++ ) for ( let r = 0; r <= RINGS; r ++ ) for ( let s = 0; s <= SECTORS; s ++ ) {
-
-		// (closer rings where the iris is)
-		const t = r / RINGS, a = REACH * ( 0.55 * t + 0.45 * t * t ), b = s / SECTORS * 2 * Math.PI;
-		at.push( Math.sin( a ) * Math.cos( b ), Math.sin( a ) * Math.sin( b ), Math.cos( a ) );
-		sides.push( e );
-		if ( r === RINGS || s === SECTORS ) continue;
-		const i = ( e * ( RINGS + 1 ) + r ) * row + s;
-		index.push( i, i + row, i + row + 1, i, i + row + 1, i + 1 );
-
-	}
-	return { position: new THREE.Float32BufferAttribute( at, 3 ), side: new THREE.Float32BufferAttribute( sides, 1 ), index: new THREE.Uint16BufferAttribute( index, 1 ) };
+	const { position, side, index } = ballsOf();
+	return { position: new THREE.Float32BufferAttribute( position, 3 ), side: new THREE.Float32BufferAttribute( side, 1 ), index: new THREE.Uint16BufferAttribute( index, 1 ) };
 
 }
 
@@ -76,40 +63,12 @@ export function eyesGeometry( balls: ReturnType<typeof eyeballs>, person: Person
 /** Writes what the head leaves each point of the eyes of the light. */
 export function layEyes( g: THREE.BufferGeometry, person: PersonFile ): void {
 
-	const { centre, radius } = person.numbers.eye, rows = ( g.getAttribute( 'open' ) as THREE.InterleavedBufferAttribute ).data, row = rows.array as Uint8Array;
-	const horizon = person.array( 'eyeHorizon', 'uint8' ), fan = person.array( 'eyeFan', 'uint8' ), open = person.array( 'eyeOpen', 'uint8' );
-	for ( let i = 0; i < open.length; i ++ ) {
-
-		row.set( horizon.subarray( i * 16, i * 16 + 16 ), i * 28 );
-		row.set( fan.subarray( i * 8, i * 8 + 8 ), i * 28 + 16 );
-		row[ i * 28 + 24 ] = open[ i ];
-
-	}
+	const { centre, radius } = person.numbers.eye, rows = ( g.getAttribute( 'open' ) as THREE.InterleavedBufferAttribute ).data;
+	lidsOf( person, rows.array as Uint8Array<ArrayBuffer> );
 	rows.needsUpdate = true;
 	// (the vertex stage sets the pair in the head)
 	g.boundingBox = new THREE.Box3().setFromPoints( centre.map( ( c ) => new THREE.Vector3( ...c ) ) ).expandByScalar( radius[ 0 ] * APEX );
 	g.boundingSphere = g.boundingBox.getBoundingSphere( new THREE.Sphere() );
-
-}
-
-/** A person's rows for the eyes. `gaze`: where they look, a direction in the body's space; the head's own when none. */
-export function eyeRows( person: PersonFile, gaze?: Triple ): PersonUniforms[ 'rows' ] {
-
-	const { eye, ahead, up } = person.numbers, look = new THREE.Vector3( ...( gaze ?? ahead ) ).normalize();
-	const top = new THREE.Vector3( ...up ).normalize();
-	// (the axis of a real eye lies some degrees outward of the line it sees along)
-	const axis = ( side: 1 | - 1 ): THREE.Vector3 => look.clone().applyAxisAngle( top, THREE.MathUtils.degToRad( eye.kappa * side ) );
-	const row = ( v: THREE.Vector3, w: number ): THREE.Vector4 => new THREE.Vector4( v.x, v.y, v.z, w );
-	return {
-		eye0: row( new THREE.Vector3( ...eye.centre[ 0 ] ), eye.radius[ 0 ] * 0.995 ),
-		eye1: row( new THREE.Vector3( ...eye.centre[ 1 ] ), eye.radius[ 1 ] * 0.995 ),
-		look0: row( axis( 1 ), eye.lets ), look1: row( axis( - 1 ), eye.lets ),
-		top: row( top, eye.lidtop ), face: row( new THREE.Vector3( ...ahead ).normalize(), eye.limb ),
-		iris: new THREE.Vector4( eye.iris[ 0 ], eye.iris[ 1 ], eye.iris[ 2 ], eye.pupil ),
-		core: new THREE.Vector4( eye.iris[ 3 ], eye.iris[ 4 ], eye.iris[ 5 ], person.numbers.seed % 17 ),
-		sclera: new THREE.Vector4( ...eye.sclera, 0 ), flesh: new THREE.Vector4( ...eye.flesh, 0 ),
-		corner0: new THREE.Vector4( ...eye.corner[ 0 ], 0 ), corner1: new THREE.Vector4( ...eye.corner[ 1 ], 0 ),
-	};
 
 }
 

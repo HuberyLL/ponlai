@@ -4,6 +4,9 @@ import { liftKeyWorld } from '../lighting/KeyLift.ts';
 import { shared } from '../shared.ts';
 import type { PersonFile, Triple } from './PeopleFile.ts';
 import type { PersonUniforms } from './PeopleMaterial.ts';
+import { CloudRoom, type HairCloud } from './Rows.ts';
+
+export type { HairCloud };
 
 // What of the key light reaches a point past its own body and through its hair.
 //
@@ -76,76 +79,35 @@ export function heightOverBody( rows: V4[], n: V3, l: V3 ): F {
 /** The share of the key that passes, from the varying of `heightOverBody`. */
 export const pastBody = ( height: F ): F => smoothstep( - SOFT, SOFT * 0.15, height );
 
-/** The slot a person's cloud has in the volume, its cells there and the size of one (m). */
-export interface HairCloud { lo: THREE.Vector3; cells: THREE.Vector3; at: THREE.Vector3; inverseCell: number; thick: number }
-
-export class HairClouds {
+export class HairClouds extends CloudRoom {
 
 	readonly texture: THREE.Data3DTexture;
-	/** from where the light round it comes to each cell (a direction, the longer the more it comes from
-	 * one side, as rgb), and how open the cell lies */
 	readonly around: THREE.Data3DTexture;
-	readonly slots: HairCloud[];
 
-	/** `room`: the cells the largest cloud has that one of them may be given later (`set`). */
-	constructor( people: PersonFile[], room: Triple = [ 0, 0, 0 ] ) {
+	constructor( people: PersonFile[], room?: Triple ) {
 
-		// side by side along x, each with an empty cell round it
-		const shapes = people.map( ( p ) => p.numbers.hair.cells.map( ( c, k ) => Math.max( c, room[ k ] ) ) ), width = shapes.reduce( ( w, s ) => w + s[ 0 ] + 1, 0 );
-		const height = Math.max( ...shapes.map( ( s ) => s[ 1 ] ) ), depth = Math.max( ...shapes.map( ( s ) => s[ 2 ] ) );
-		const volume = ( name: string, channels: number ): THREE.Data3DTexture => {
+		super( people, room );
+		const volume = ( name: string, data: Uint8Array, format: THREE.PixelFormat ): THREE.Data3DTexture => {
 
-			const t = new THREE.Data3DTexture( new Uint8Array( width * height * depth * channels ), width, height, depth );
-			t.format = channels === 2 ? THREE.RGFormat : THREE.RGBAFormat;
+			const t = new THREE.Data3DTexture( data as Uint8Array<ArrayBuffer>, ...this.size );
+			t.format = format;
 			t.minFilter = t.magFilter = THREE.LinearFilter;
 			t.unpackAlignment = 1;
 			t.name = `the hair as clouds: ${ name }`;
+			t.needsUpdate = true;
 			return t;
 
 		};
-		this.texture = volume( 'cloud', 2 );
-		this.around = volume( 'around', 4 );
-		let x0 = 0;
-		this.slots = shapes.map( ( [ w ] ) => {
-
-			const slot = { lo: new THREE.Vector3(), cells: new THREE.Vector3(), at: new THREE.Vector3( x0, 0, 0 ), inverseCell: 1, thick: 0 };
-			x0 += w + 1;
-			return slot;
-
-		} );
-		people.forEach( ( p, i ) => this.set( i, p ) );
+		this.texture = volume( 'cloud', this.clouds, THREE.RGFormat );
+		this.around = volume( 'around', this.arounds, THREE.RGBAFormat );
 
 	}
 
-	/** Gives the i-th slot a person's cloud. */
-	set( i: number, person: PersonFile ): void {
+	override set( i: number, person: PersonFile ): void {
 
-		const [ w, h, d ] = person.numbers.hair.cells, x0 = this.slots[ i ].at.x;
-		for ( const [ name, texture, channels ] of [ [ 'cloud', this.texture, 2 ], [ 'around', this.around, 4 ] ] as const ) {
-
-			const own = person.array( name, 'uint8' ), { data, width, height } = texture.image as { data: Uint8Array; width: number; height: number };
-			// (the file's cells run along the breadth first, then the height, then the depth)
-			for ( let z = 0; z < d; z ++ ) for ( let y = 0; y < h; y ++ ) {
-
-				const from = ( z * h + y ) * w * channels;
-				data.set( own.subarray( from, from + w * channels ), ( ( z * height + y ) * width + x0 ) * channels );
-
-			}
-			texture.needsUpdate = true;
-
-		}
-		this.place( i, person );
-
-	}
-
-	/** Puts the i-th cloud where the person's head is. */
-	place( i: number, { numbers: { hair } }: PersonFile ): void {
-
-		const slot = this.slots[ i ];
-		slot.lo.set( ...hair.lo );
-		slot.cells.set( ...hair.cells );
-		slot.inverseCell = 1 / hair.cell;
-		slot.thick = hair.thick;
+		super.set( i, person );
+		// (not yet while it is being made)
+		for ( const texture of [ this.texture, this.around ] ) if ( texture ) texture.needsUpdate = true;
 
 	}
 

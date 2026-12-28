@@ -4,10 +4,18 @@
 // clothes); until it is there the person stays as they are, and of several looks asked for meanwhile only
 // the last is made. All that a slider moves is made at once, within the call.
 import type * as THREE from 'three/webgpu';
-import { HairGrid } from './Hair.ts';
-import { People, read } from './People.ts';
-import type { PersonNumbers, SharedFile, Triple } from './PeopleFile.ts';
+import { read, type PersonFile, type PersonNumbers, type SharedFile, type Triple } from './PeopleFile.ts';
 import { Shaper, type BeardFile, type Changes, type HairFile, type InkFile, type Look, type Palette, type Parts, type Sex, type ShapeFile, type ShapeNumbers, type WearFile } from './Shaping.ts';
+
+/** What draws whoever is made. `change`: `bends` are how far each place of the grid has gone that their hair hangs in, when those are others. */
+export interface Drawing {
+	person( index: number, gaze?: Triple ): THREE.Group;
+	change( index: number, what: Changes, gaze?: Triple, bends?: Float32Array ): void;
+	destroy(): void;
+}
+/** `room`: the cells the largest cloud of hair may have; `hung`: the grid that the hair hangs in. */
+export interface Making { room: Triple; hung: { lo: Triple; cell: number; cells: Triple } }
+export type Draws = ( shared: SharedFile, files: readonly PersonFile[], making: Making ) => Drawing;
 
 /** the files, as creator.py packs them, beside what everybody shares */
 const FOLDER = 'create/';
@@ -20,15 +28,14 @@ export class PersonMaker {
 	private readonly palette: Palette;
 	private readonly shapers = new Map<Sex, Shaper>();
 	private readonly files = new Map<string, unknown>();
-	private readonly hung: HairGrid;
-	private readonly people: People;
+	private readonly people: Drawing;
 	private sex: Sex;
 	private wanted: Look | null = null;
 	private busy: Promise<void> | null = null;
 	private gaze: Triple | undefined;
 
-	/** `files`: what has been read for the look (`read`). It builds materials, so it is made while a scene starts. */
-	constructor( files: Map<string, unknown>, palette: Palette, look: Look ) {
+	/** `files`: what has been read for the look (`read`). It builds materials, so it is made while a scene starts. `draws`: makes what draws them. */
+	constructor( files: Map<string, unknown>, palette: Palette, look: Look, draws: Draws ) {
 
 		this.shared = files.get( 'shared' ) as SharedFile;
 		this.palette = palette;
@@ -36,12 +43,11 @@ export class PersonMaker {
 		this.sex = look.sex;
 		const shaper = this.shaper( look.sex ), { grid, room } = this.file( look.sex ).numbers;
 		shaper.set( look, this.parts( look ) );
-		this.hung = new HairGrid( grid.lo, grid.cell, grid.cells );
-		this.hung.set( shaper.bends );
 		// (one place for whoever is being made: the woman's and the man's file change under the same name)
 		const that = this, now = { get numbers() { return that.shapers.get( that.sex )!.person.numbers; }, has: ( name: string ) => this.person.has( name ), shape: ( name: string ) => this.person.shape( name ), array: ( ...a: Parameters<Shaper[ 'person' ][ 'array' ]> ) => this.person.array( ...a ) };
-		this.people = new People( this.shared, [ now as Shaper[ 'person' ] ], { room, hung: this.hung } );
+		this.people = draws( this.shared, [ now as Shaper[ 'person' ] ], { room, hung: grid } );
 		this.group = this.people.person( 0 );
+		this.people.change( 0, NOTHING, undefined, shaper.bends );
 
 	}
 
@@ -77,14 +83,13 @@ export class PersonMaker {
 	look( gaze?: Triple ): void {
 
 		this.gaze = gaze;
-		this.people.change( this.group, 0, NOTHING, gaze );
+		this.people.change( 0, NOTHING, gaze );
 
 	}
 
 	dispose(): void {
 
-		this.people.dispose();
-		this.hung.texture.dispose();
+		this.people.destroy();
 
 	}
 
@@ -111,8 +116,7 @@ export class PersonMaker {
 		const other = look.sex !== this.sex;
 		this.sex = look.sex;
 		const shaper = this.shaper( look.sex ), what = shaper.set( look, this.parts( look ) );
-		if ( what.skin || what.hair === 'new' || other ) this.hung.set( shaper.bends );
-		this.people.change( this.group, 0, other ? ALL : what, this.gaze );
+		this.people.change( 0, other ? ALL : what, this.gaze, what.skin || what.hair === 'new' || other ? shaper.bends : undefined );
 
 	}
 

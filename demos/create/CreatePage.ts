@@ -5,7 +5,7 @@
 // What is made is a look (packages/render/people), a few names and small numbers. The browser keeps the
 // last one, `person` in the address brings one, and the code under the page hands it on.
 import * as THREE from 'three/webgpu';
-import { startScene, bakeRainCollision, createMovingShadows, defaultPlant, neutralFields, neutralLattice, placeVegetation, PersonMaker, Vegetation, type RenderParts, type SceneContent } from '../../packages/render/index.ts';
+import { startScene, bakeRainCollision, createMovingShadows, defaultPlant, neutralFields, neutralLattice, placeVegetation, PersonMaker, inTheMaking, Vegetation, type RenderParts, type SceneContent } from '../../packages/render/index.ts';
 import type { PersonLook, PersonSex as Sex } from '../../packages/render/data.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import { gpuDevice } from '../../packages/render/detail/index.ts';
@@ -114,7 +114,7 @@ export async function startCreatePage( look: Look ): Promise<void> {
 		},
 		async afterGround( { render } ) {
 
-			maker = new PersonMaker( await files, PALETTE, first );
+			maker = new PersonMaker( await files, PALETTE, first, inTheMaking );
 			stand.add( maker.group );
 			world.add( groundDisc( LEVEL, surface( 'ground', SAND ) ), stand );
 			render.scene.add( world );

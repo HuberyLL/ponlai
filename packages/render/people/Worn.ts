@@ -5,7 +5,8 @@ import { PersonLighting } from './PeopleLighting.ts';
 import { keptOver, placeBy, type Bones, type Held } from './Bones.ts';
 import { cloudUniforms, heightOverBody, keyLocal, pastBody, pastHead, throughHair, type HairClouds } from './OwnShade.ts';
 import { gradients, lit, pushed, ramp } from './PeopleMaterial.ts';
-import { unfold, type PersonFile } from './PeopleFile.ts';
+import { BONE, CLOTH, CORD, FLESH, JADE, KINDS, PETAL, SHELL, WOOD, layWornRows, wornOf } from './Rows.ts';
+import type { PersonFile } from './PeopleFile.ts';
 
 // What people wear: cloth of bast thread with figures woven in, twisted cords, jade, shell, bone and
 // wood, flowers, and the flesh in the corners of the eyes, which is as small a thing as they are.
@@ -19,8 +20,6 @@ type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-/** The kinds of things, by the number their points hold. */
-const CLOTH = 0, CORD = 1, JADE = 2, SHELL = 3, BONE = 4, WOOD = 5, FLESH = 6, PETAL = 7, KINDS = 8;
 /** two of the cloths' figures, by their number: waves, which have lines along both edges, and a border,
  * which is woven once, along the hem */
 const WAVES = 3, BORDER = 5;
@@ -32,42 +31,21 @@ const LOW = 0.0255, LOWEST = - 0.0051;
 
 export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null {
 
-	const { worn } = person.numbers;
-	if ( worn === null ) return null;
-	const style = person.array( 'wornStyle', 'uint8' ), n = style.length / 4, open = person.array( 'wornOpen', 'uint8' );
-	const horizon = person.array( 'wornHorizon', 'uint8' ), low = person.has( 'wornLow' ) ? person.array( 'wornLow', 'uint8' ) : new Uint8Array( n );
-	const bytes = new Uint8Array( n * 20 );
-	for ( let i = 0; i < n; i ++ ) {
-
-		const first = worn.dyes[ style[ i * 4 + 2 ] ], second = worn.dyes[ style[ i * 4 + 3 ] ], b = i * 20;
-		for ( let k = 0; k < 3; k ++ ) {
-
-			bytes[ b + k ] = Math.round( Math.sqrt( first[ k ] ) * 255 );
-			bytes[ b + 4 + k ] = Math.round( Math.sqrt( second[ k ] ) * 255 );
-
-		}
-		bytes[ b + 3 ] = Math.round( style[ i * 4 ] / KINDS * 255 );
-		bytes[ b + 7 ] = Math.round( style[ i * 4 + 1 ] / KINDS * 255 );
-		for ( let k = 0; k < 8; k ++ ) bytes[ b + 8 + k ] = horizon[ i * 8 + k ];
-		bytes[ b + 16 ] = open[ i * 2 ];
-		bytes[ b + 17 ] = open[ i * 2 + 1 ];
-		bytes[ b + 18 ] = low[ i ];
-
-	}
+	const own = wornOf( person );
+	if ( own === null ) return null;
+	const { position, normal, bytes, place, holds, below, over, index } = own;
 	const g = new THREE.BufferGeometry(), rows = new THREE.InterleavedBuffer( bytes, 20 );
-	const places = new THREE.InterleavedBuffer( person.array( 'wornPlace', 'float32' ), 5 );
-	g.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( n * 3 ), 3 ) );
-	g.setAttribute( 'normal', new THREE.BufferAttribute( new Int16Array( n * 4 ), 4, true ) );
+	const places = new THREE.InterleavedBuffer( place, 5 );
+	g.setAttribute( 'position', new THREE.BufferAttribute( position, 3 ) );
+	g.setAttribute( 'normal', new THREE.BufferAttribute( normal, 4, true ) );
 	[ 'dye', 'second', 'stands0', 'stands1', 'open' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) ) );
 	g.setAttribute( 'place', new THREE.InterleavedBufferAttribute( places, 3, 0 ) );
 	g.setAttribute( 'figure', new THREE.InterleavedBufferAttribute( places, 2, 3 ) );
-	// (what somebody in the making wears goes whole with the first bone, and is kept off nothing: they only stand)
-	const bound = person.has( 'wornHolds' ), whole = ( _: number, k: number ): number => k % 4 === 0 ? 1023 : 0;
-	g.setAttribute( 'holds', new THREE.BufferAttribute( bound ? person.array( 'wornHolds', 'uint32' ) : new Uint32Array( n * 4 ).map( whole ), 4 ) );
-	g.setAttribute( 'below', new THREE.BufferAttribute( bound ? person.array( 'wornSkin', 'uint16' ) : new Uint16Array( n * 4 ).map( whole ), 4 ) );
-	g.setAttribute( 'over', new THREE.BufferAttribute( bound ? person.array( 'wornOut', 'int16' ) : new Int16Array( n * 4 ).map( ( _, k ) => k % 4 < 2 ? 0 : 32767 ), 4, true ) );
-	g.setIndex( new THREE.BufferAttribute( person.array( 'wornIndex', n < 65536 ? 'uint16' : 'uint32' ), 1 ) );
-	layWorn( g, person );
+	g.setAttribute( 'holds', new THREE.BufferAttribute( holds, 4 ) );
+	g.setAttribute( 'below', new THREE.BufferAttribute( below, 4 ) );
+	g.setAttribute( 'over', new THREE.BufferAttribute( over, 4, true ) );
+	g.setIndex( new THREE.BufferAttribute( index, 1 ) );
+	g.computeBoundingSphere();
 	return g;
 
 }
@@ -75,20 +53,8 @@ export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null 
 /** Writes where the points of what is worn lie and which way they face. */
 export function layWorn( g: THREE.BufferGeometry, person: PersonFile ): void {
 
-	const { lo, size } = person.numbers.worn!.box, from = person.array( 'wornPosition', 'uint16' ), normal = person.array( 'wornNormal', 'int16' );
 	const places = g.getAttribute( 'position' ) as THREE.BufferAttribute, normals = g.getAttribute( 'normal' ) as THREE.BufferAttribute;
-	const position = places.array as Float32Array, facing = normals.array as Int16Array;
-	for ( let i = 0; i < places.count; i ++ ) {
-
-		const way = unfold( normal[ i * 2 ] / 32767, normal[ i * 2 + 1 ] / 32767 );
-		for ( let k = 0; k < 3; k ++ ) {
-
-			position[ i * 3 + k ] = lo[ k ] + from[ i * 3 + k ] / 65535 * size[ k ];
-			facing[ i * 4 + k ] = Math.round( way[ k ] * 32767 );
-
-		}
-
-	}
+	layWornRows( { position: places.array as Float32Array, normal: normals.array as Int16Array }, person );
 	places.needsUpdate = normals.needsUpdate = true;
 	g.computeBoundingSphere();
 
