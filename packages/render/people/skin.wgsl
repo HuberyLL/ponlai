@@ -1,4 +1,4 @@
-// needs: person.wgsl, render/light/bodies.wgsl, what the host makes of a pixel ( `bodyTells` )
+// needs: person.wgsl, render/light/bodies.wgsl, what the host makes of a pixel ( `bodyTells` ) and of the weather ( `wetAt` )
 // The skin: one mesh and one shader for everybody.
 //
 // What is soft on a skin lies at the points already ( Paint.ts ). The pixel adds what is sharp, from numbers that change evenly over the triangles: the lips from the way
@@ -230,7 +230,7 @@ fn bell( x: f32 ) -> f32 { return exp( - x * x ); }
 	c = mix( c, vec3f( 0.120, 0.050, 0.038 ), bell( below / 0.05 ) * lids.z );
 	c = mix( c, vec3f( 0.026, 0.0125, 0.0100 ), line );
 	c = mix( c, vec3f( 0.10, 0.022, 0.018 ), deep );
-	let damp = max( wet * mix( 0.25, mouths.w, upper ), deep );
+	let damp = max( max( wet * mix( 0.25, mouths.w, upper ), deep ), 0.75 * wetAt( i.at, normalize( i.n ), i.clip.xy ).y );
 
 	// --- the relief: slopes over the skin's own map, over the wrinkles' sheet, and what rises by itself
 	let smooth_ = normalize( i.n );

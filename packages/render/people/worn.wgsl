@@ -1,4 +1,4 @@
-// needs: person.wgsl, render/light/bodies.wgsl, what the host makes of a pixel ( `bodyTells` )
+// needs: person.wgsl, render/light/bodies.wgsl, what the host makes of a pixel ( `bodyTells` ) and of the weather ( `wetAt` )
 // What people wear: cloth of bast thread with figures woven in, twisted cords, jade, shell, bone and wood, flowers, and the flesh in the corners of the eyes, which is as small a thing as
 // they are.
 //
@@ -181,6 +181,10 @@ fn clearOf( kind: f32 ) -> f32 { return select( select( 0.0, 0.5, abs( kind - PE
 		rough = 0.48;
 
 	}
+	// ( what is spun drinks the rain and darkens, stone and shell only shine )
+	let rained = wetAt( i.at, smooth_, i.clip.xy );
+	c *= 1 - 0.45 * rained.x * step( kind, CORD + 0.5 );
+	rough = mix( rough, select( 0.14, 0.42, kind < CORD + 0.5 ), rained.y * 0.8 );
 	// --- how the light reaches it: the side that looks at the eye, and what it lies against ( its points were asked what stands before their outer side: the inner one lies in the shade of it )
 	let side = select( -1.0, 1.0, outside );
 	let own = pastBody( i.light.x ) * i.light.y * select( i.light.w * i.light.w, 1.0, outside );

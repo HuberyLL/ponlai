@@ -1,4 +1,4 @@
-// needs: person.wgsl, render/light/bodies.wgsl, what the host makes of a pixel ( `strandTells` )
+// needs: person.wgsl, render/light/bodies.wgsl, what the host makes of a pixel ( `strandTells` ) and of the weather ( `wetAt` )
 // Hair, brows, lashes and beards: strands, drawn as narrow ribbons that face the eye.
 //
 // A strand comes as pieces of eight points, as many pieces as its bends ask for, and a piece is an instance: the vertex stage lays a ribbon over a smooth curve through its points ( Catmull and
@@ -222,7 +222,8 @@ fn strandLooks( piece: u32, at: f32, follower: f32 ) -> Looks {
 	let i = s.who;
 	let stands = standsOf( i );
 	let held = mixedOf( persons[ i ].bones.x, s.bones, s.shares );
-	let toEye = normalize( - carried( stands, carried( held, s.centre ) ) );
+	let toEye_ = - carried( stands, carried( held, s.centre ) );
+	let toEye = normalize( toEye_ );
 	let run = turnedWith( stands, turnedWith( held, s.along ) );
 	let ofHead = s.kind == HEAD_HAIR;
 	let drawn = persons[ i ].drawn[ 0 ];
@@ -252,6 +253,9 @@ fn strandLooks( piece: u32, at: f32, follower: f32 ) -> Looks {
 
 	}
 	let white = mix( lost, select( 0.0, 1.0, s.first < lost ), single );
+	// ( wet hair is darker, for less light leaves the water about it, and shines more sharply )
+	let rained = wetAt( - toEye_, turnedWith( stands, turnedWith( held, normalize( aroundHair( i, s.centre ).xyz + 1e-4 ) ) ), s.centre.xy * 4096 ).x;
+	takes *= 1 + 0.6 * rained;
 	// --- the light
 	let l = turnedFrom( held, lampFor( i ) );
 	let around = aroundHair( i, s.centre );
@@ -290,8 +294,8 @@ fn strandLooks( piece: u32, at: f32, follower: f32 ) -> Looks {
 	o.strand.along = normalize( run + normalize( cross( run, toEye ) ) * ( ( s.second - 0.5 ) * 0.16 ) + toEye * ( ( s.first - 0.5 ) * 0.10 ) );
 	o.strand.takes = takes;
 	o.strand.white = white;
-	o.strand.mass = mass.rgb;
-	o.strand.lobe = persons[ i ].pigment.w;
+	o.strand.mass = mass.rgb * ( 1 - 0.4 * rained );
+	o.strand.lobe = persons[ i ].pigment.w * ( 1 - 0.35 * rained );
 	o.strand.onward = mix( 1, ONWARD, mass.w );
 	o.strand.among = select( 0, buried, onHead );
 	// The light round it. A fibre mirrors a fan of directions about itself, those on the hair's far side dark; the middle of the fan is where the hair faces out, leaned along the strand as a
@@ -309,7 +313,7 @@ fn strandLooks( piece: u32, at: f32, follower: f32 ) -> Looks {
 	o.mirrors = select( alone * dull * 0.5, mix( alone, inMass, buried ), onHead );
 	// ( and what enters the fibre and comes out again; a strand that lies clear of the others lets the light behind it through, which has to pass it once )
 	let clear = select( 0, smoothstep( 0.55, 0.9, open ) * 0.85, onHead );
-	o.hands = min( insideStrand( takes, white, 2.5 ) * ( mass.rgb * 0.8 + 0.065 ) * select( 1, mix( 1, getsIn, buried ), onHead ) + insideStrand( takes, white, 1.6 ) * clear, vec3f( 1 ) );
+	o.hands = min( insideStrand( takes, white, 2.5 ) * ( mass.rgb * 0.8 + 0.065 ) * ( 1 - 0.4 * rained ) * select( 1, mix( 1, getsIn, buried ), onHead ) + insideStrand( takes, white, 1.6 ) * clear, vec3f( 1 ) );
 	// ( what a mass takes of it with its own strands is counted above: here it is what stands before the mass )
 	o.open = select( smoothstep( 0.02, 0.5, faces.w ), min( aroundHair( i, outside ).w * 2, 1 ), ofHead );
 	return o;

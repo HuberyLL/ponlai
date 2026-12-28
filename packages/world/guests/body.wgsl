@@ -1,5 +1,9 @@
-// needs: frame.wgsl, guest.wgsl, render/light/bodies.wgsl
+// needs: frame.wgsl, rained.wgsl, guest.wgsl, render/light/bodies.wgsl
 // What a living body's pixel tells of itself in the world's picture ( render/people/Drawn.ts `Host` ).
+@group( 0 ) @binding( 71 ) var<uniform> frame: Frame;
+
+/** How much rain has soaked into a place that faces this way, and how much of a film stands on it, 0 to 1. `at`: where it is from the eye. */
+fn wetAt( at: vec3f, n: vec3f, pixel: vec2f ) -> vec2f { let much = rainedOn( frame.eye.xyz + at, n, pixel ); return vec2f( soakOf( much ), filmOf( much ) ); }
 
 /** As `tells` ( guest.wgsl ), but that the way it faces without its relief stands where a triangle's would, and `words` beside it ( bodies.wgsl ). */
 fn bodyTells( colour: vec3f, rough: f32, n: vec3f, smooth_: vec3f, open: f32, moved: vec3f, what: f32, words: vec3u ) -> Told {
