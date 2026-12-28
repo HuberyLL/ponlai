@@ -4,7 +4,8 @@ import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type K
 import type { Vec } from '../light/Directions.ts';
 import type { Seen } from '../light/Light.ts';
 import { overBy } from './Course.ts';
-import { BITS, SKEIN, THREADS, muchOf, skeinsAt, told, type Holding } from './Held.ts';
+import { Forms } from './Forms.ts';
+import { BITS, SKEIN, THREADS, muchOf, powersOf, skeinsAt, type Holding } from './Held.ts';
 import common from '../light/common.wgsl?raw';
 import mistCode from '../light/mist.wgsl?raw';
 import volume from '../light/volume.wgsl?raw';
@@ -24,10 +25,9 @@ export interface View { picture: GpuTexture; bright: number; light: Vec }
 
 export class Threads {
 
-	/** all shapes there are, for whoever asks where a place on one is (shape.wgsl) */
-	forms: GpuBuffer;
-	/** and all energies (power.wgsl) */
+	/** all energies there are (power.wgsl) */
 	powers: GpuBuffer;
+	private readonly shapes: Forms | null;
 	private bits: GpuBuffer | null = null;
 	private readonly skeins: GpuBuffer;
 	private readonly now: GpuBuffer;
@@ -37,32 +37,26 @@ export class Threads {
 	private readonly through: readonly GpuBuffer[];
 	private open: { at: GpuBuffer; view: View; long: number }[] = [];
 
-	constructor( private readonly kit: Kit, private readonly views: Readonly<Record<string, View>> = {} ) {
+	/** `lent`: where all shapes are, if another keeps them. */
+	constructor( private readonly kit: Kit, private readonly views: Readonly<Record<string, View>> = {}, private readonly lent?: () => GpuBuffer ) {
 
+		this.shapes = lent ? null : new Forms( kit );
 		this.skeins = kit.buffer( 'skeins', MOST * SKEIN * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.now = kit.uniform( 'now, for threads', new Float32Array( 4 ) );
 		this.through = Array.from( { length: OPEN }, () => kit.uniform( 'an open ring', new Float32Array( 4 ) ) );
-		this.forms = this.filled( 'shapes', told( [] ).forms );
-		this.powers = this.filled( 'energies', told( [] ).powers );
+		this.powers = kit.filled( 'energies', powersOf( [] ) );
 
 	}
 
-	private filled( label: string, data: Float32Array ): GpuBuffer {
+	/** All shapes there are, for whoever asks where a place on one is (shape.wgsl). */
+	get forms(): GpuBuffer { return this.shapes?.block ?? this.lent!(); }
 
-		const buffer = this.kit.buffer( label, data.byteLength, BUFFER.STORAGE | BUFFER.COPY_DST );
-		this.kit.device.queue.writeBuffer( buffer, 0, data );
-		return buffer;
+	/** All energies there ever are; `forms`: which shape holds each, where another keeps those. */
+	hold( all: readonly Holding[], forms?: readonly number[] ): void {
 
-	}
-
-	/** All energies there ever are. */
-	hold( all: readonly Holding[] ): void {
-
-		const { forms, powers } = told( all );
-		this.forms.destroy();
+		this.shapes?.hold( all );
 		this.powers.destroy();
-		this.forms = this.filled( 'shapes', forms );
-		this.powers = this.filled( 'energies', powers );
+		this.powers = this.kit.filled( 'energies', powersOf( all, forms ) );
 		this.all = all;
 
 	}
@@ -136,6 +130,6 @@ export class Threads {
 
 	}
 
-	destroy(): void { for ( const one of [ this.forms, this.powers, this.bits, this.skeins, this.now, this.picture, ...this.through ] ) one?.destroy(); }
+	destroy(): void { for ( const one of [ this.shapes, this.powers, this.bits, this.skeins, this.now, this.picture, ...this.through ] ) one?.destroy(); }
 
 }

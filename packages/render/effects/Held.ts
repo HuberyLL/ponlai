@@ -26,25 +26,38 @@ export function roomOf( { at, toward = [ 0, 1, 0 ], size = 1 }: Happening ): num
 }
 
 /** One stands in the other. */
-const within = ( a: readonly number[], b: readonly number[] ): number[] => [ 0, 1, 2 ].flatMap( ( r ) => [ 0, 1, 2, 3 ].map( ( c ) => a[ r * 4 ] * b[ c ] + a[ r * 4 + 1 ] * b[ 4 + c ] + a[ r * 4 + 2 ] * b[ 8 + c ] + ( c === 3 ? a[ r * 4 + 3 ] : 0 ) ) );
+function within( a: readonly number[], b: readonly number[] ): number[] {
 
-/** Works out all energies of some events; `bodies`: the shapes a scene lends by name. */
-export function holdings( happenings: readonly Happening[], bodies: Readonly<Record<string, Shape>> = {} ): Holding[] {
-
-	return happenings.flatMap( ( of ) => ( of.kind.holds ?? [] ).map( ( held ) => {
-
-		const { size = 1, much = 1, when, until = Infinity } = of, { what, where, how, after = 0 } = held, root = Math.sqrt( size ), shape = typeof where === 'string' ? bodies[ where ] : where;
-		if ( ! shape ) throw new Error( `effects: no body is called '${ String( where ) }'` );
-		const begins = when + after * root, course = followed( how, until - begins );
-		return { of, held, shape, course, begins, size, much: much * ( held.much ?? 1 ), from: begins - ( course.comes.whole > 0 && what.torn === undefined ? ( what.arrives ?? 0.6 ) * root : 0 ), over: begins + overBy( course ) + 2.6 * what.lives * root };
-
-	} ) );
+	const rows: number[] = [];
+	for ( let r = 0; r < 12; r += 4 ) for ( let c = 0; c < 4; c ++ ) rows.push( a[ r ] * b[ c ] + a[ r + 1 ] * b[ 4 + c ] + a[ r + 2 ] * b[ 8 + c ] + ( c === 3 ? a[ r + 3 ] : 0 ) );
+	return rows;
 
 }
 
+/** Works out all energies of some events; `bodies`: the shapes a scene lends by name; `known`: what has been worked out before, for all events are told again whenever another begins. */
+export function holdings( happenings: readonly Happening[], bodies: Readonly<Record<string, Shape>> = {}, known = new WeakMap<Happening, Holding[]>() ): Holding[] {
+
+	return happenings.flatMap( ( of ) => {
+
+		const { kind: { holds = [] }, size = 1, much = 1, when, until = Infinity } = of, root = Math.sqrt( size ), all = known.get( of ) ?? holds.map( ( held ) => {
+
+			const { what, where, how, after = 0 } = held, shape = typeof where === 'string' ? bodies[ where ] : where;
+			if ( ! shape ) throw new Error( `effects: no body is called '${ String( where ) }'` );
+			const begins = when + after * root, course = followed( how, until - begins );
+			return { of, held, shape, course, begins, size, much: much * ( held.much ?? 1 ), from: begins - ( course.comes.whole > 0 && what.torn === undefined ? ( what.arrives ?? 0.6 ) * root : 0 ), over: begins + overBy( course ) + 2.6 * what.lives * root };
+
+		} );
+		known.set( of, all );
+		return all;
+
+	} );
+
+}
+
+/** A way of length one in 32 bits (shape.wgsl `beadOf`). (There are a million to pack for a body that moves, so no lists are made on the way.) */
 const folded = ( x: number, y: number, z: number ): number => {
 
-	const s = Math.max( Math.abs( x ) + Math.abs( y ) + Math.abs( z ), 1e-9 ), side = ( v: number ) => v < 0 ? - 1 : 1, u = x / s, v = y / s, [ a, b ] = z < 0 ? [ ( 1 - Math.abs( v ) ) * side( u ), ( 1 - Math.abs( u ) ) * side( v ) ] : [ u, v ];
+	const s = Math.max( Math.abs( x ) + Math.abs( y ) + Math.abs( z ), 1e-9 ), u = x / s, v = y / s, a = z < 0 ? ( 1 - Math.abs( v ) ) * ( u < 0 ? - 1 : 1 ) : u, b = z < 0 ? ( 1 - Math.abs( u ) ) * ( v < 0 ? - 1 : 1 ) : v;
 	return ( ( Math.round( a * 32767 ) & 0xffff ) | ( Math.round( b * 32767 ) << 16 ) ) >>> 0;
 
 };
@@ -82,87 +95,107 @@ function comingAt( one: Holding, time: number ): number {
 /** How a copy of a shape stands at a second since its energy began, in the world. */
 export const standsAt = ( { of, shape: { ways } }: Holding, copy: number, since: number ): number[] => ways ? within( roomOf( of ), ways[ copy ]( since ) ) : roomOf( of );
 
+const flows = new WeakMap<Float32Array, Vec>();
 /** The way a shape's lines go on the whole. */
 function flowOf( { at, long, moments = 1 }: Shape ): Vec {
 
+	const known = flows.get( at );
+	if ( known ) return known;
 	const lines = at.length / 3 / long / moments, sum = [ 0, 0, 0 ];
 	for ( let n = 0; n < lines; n ++ ) for ( let a = 0; a < 3; a ++ ) sum[ a ] += at[ ( ( n + 1 ) * long - 1 ) * 3 + a ] - at[ n * long * 3 + a ];
-	return Math.hypot( ...sum ) < 1e-6 ? [ 0, 1, 0 ] : unit( sum as unknown as Vec );
+	const flow: Vec = Math.hypot( ...sum ) < 1e-6 ? [ 0, 1, 0 ] : unit( sum as unknown as Vec );
+	flows.set( at, flow );
+	return flow;
 
 }
 
-/** All shapes and courses in one block (shape.wgsl `forms`), and the energies (power.wgsl). */
-export function told( all: readonly Holding[] ): { forms: Float32Array; powers: Float32Array } {
+/** What the shaders read of an energy beside its few numbers: rows of four numbers that are made once (Forms.ts). `of`: what they are made of; all that are made of the same share them. `stays`: they are the shape's own, which may hold another energy later. */
+export interface Part { of: object; stays: boolean; rows: () => Float32Array }
 
-	const parts: Float32Array[] = [], where = new Map<unknown, number>();
-	let end = Math.max( all.length, 1 ) * FORM;
-	/** puts one part behind the others, once for all who share it, and says where it begins */
-	const put = ( key: unknown, make: () => Float32Array ): number => {
+/** The points of its shape; how each copy of that stands; how its course goes; and the lines that the shape draws, if it does. */
+export function partsOf( one: Holding ): Part[] {
 
-		const there = where.get( key );
-		if ( there !== undefined ) return there;
-		const part = make(), begins = end;
-		parts.push( part );
-		where.set( key, begins );
-		end += part.length / 4;
-		return begins;
+	const { shape, shape: { at, drawn }, course } = one, parts: Part[] = [ { of: at, stays: true, rows: () => pointsOf( shape ) }, { of: one, stays: false, rows: () => framesOf( one ) }, { of: course, stays: false, rows: () => curveOf( course ) } ];
+	if ( drawn ) parts.push( { of: drawn, stays: true, rows: () => Float32Array.from( { length: drawn.length / 3 * 4 }, ( _, k ) => k % 4 < 3 ? drawn[ ( k >> 2 ) * 3 + k % 4 ] : 0 ) } );
+	return parts;
 
-	};
-	const heads = new Float32Array( end * 4 ), whole = new Uint32Array( heads.buffer ), powers = new Float32Array( Math.max( all.length, 1 ) * POWER ), counted = new Uint32Array( powers.buffer );
-	all.forEach( ( one, i ) => {
+}
 
-		const { of, held: { what }, shape, course, begins, over, size, much } = one, { at, off, long, moments = 1, each = 0, ways, drawn, round } = shape, root = Math.sqrt( size ), lines = at.length / 3 / long / moments;
-		const points = put( at, () => {
+function pointsOf( { at, off }: Shape ): Float32Array {
 
-			const packed = new Float32Array( at.length / 3 * 4 ), bits = new Uint32Array( packed.buffer );
-			for ( let p = 0; p < at.length / 3; p ++ ) {
+	const rows = new Float32Array( at.length / 3 * 4 ), bits = new Uint32Array( rows.buffer );
+	for ( let p = 0, o = 0; p < at.length; p += 3, o += 4 ) {
 
-				packed.set( at.subarray( p * 3, p * 3 + 3 ), p * 4 );
-				bits[ p * 4 + 3 ] = folded( off[ p * 3 ], off[ p * 3 + 1 ], off[ p * 3 + 2 ] );
-
-			}
-			return packed;
-
-		} );
-		const framed = ways ? Math.ceil( ( Math.min( over - begins, LONGEST ) + 0.1 ) * OFTEN ) + 1 : 1, copies = ways?.length ?? 1;
-		const frames = put( {}, () => Float32Array.from( Array.from( { length: copies * framed }, ( _, k ) => standsAt( one, Math.floor( k / framed ), ( k % framed ) / OFTEN - ( ways ? 0.05 : 0 ) ) ).flat() ) );
-		const curve = put( {}, () => {
-
-			const { comes, goes, much: there, come } = course, table = new Float32Array( ( 2 * PARTS + 1 ) * 4 );
-			for ( let k = 0; k < PARTS; k ++ ) table.set( [ comes.due[ k ], comes.rate[ k ], goes.due[ k ], goes.rate[ k ] ], k * 4 );
-			for ( let k = 0; k <= PARTS; k ++ ) table.set( [ there[ k ], come[ k ] ], ( PARTS + k ) * 4 );
-			return table;
-
-		} );
-		const lined = drawn && put( drawn, () => Float32Array.from( { length: drawn.length / 3 * 4 }, ( _, k ) => k % 4 < 3 ? drawn[ ( k >> 2 ) * 3 + k % 4 ] : 0 ) );
-		const o = i * FORM * 4;
-		whole.set( [ points, lines, long, moments, frames, copies, framed, round ? 1 : 0 ], o );
-		heads.set( [ ways ? begins - 0.05 : begins, 1 / OFTEN, each, shape.size * size, ...flowOf( shape ) ], o + 8 );
-		whole[ o + 15 ] = curve;
-		heads.set( [ course.long, course.holds, course.until, course.goes.whole ], o + 16 );
-		whole.set( [ lined ?? 0, drawn ? drawn.length / 3 / DRAWN : 0 ], o + 20 );
-		heads.set( [ begins, course.comes.whole ], o + 22 );
-		const { hot, cool, curls, torn = 0, long: drawnOut, lives, cools, clings = 1e6, runs, lifts = 0, rises = 0, arrives = 0.6, broad, fine, reach = 2.4, whirls = 0, throws = 4, fling = 0, forks = 1, frays = 0.4 } = what;
-		powers.set( [
-			...hot, curls, ...cool, torn, 0, 0, 0, 0, ...unit( of.toward ?? [ 0, 1, 0 ] ), 0,
-			drawnOut * root, lives * root, cools * root, clings * root, runs * Math.sqrt( shape.size ) * root, lifts * root, rises, arrives * root,
-			Math.min( broad, 0.2 * shape.size ) * size, fine * root, reach * Math.sqrt( shape.size ) * size, whirls / root, throws * root * much ** 0.25, fling, forks, frays,
-		], i * POWER );
-		counted[ i * POWER + 11 ] = of.seed >>> 0;
-		counted[ i * POWER + 15 ] = i;
-
-	} );
-	const forms = new Float32Array( end * 4 );
-	forms.set( heads );
-	let at = heads.length;
-	for ( const part of parts ) {
-
-		// (as bits: some of them are whole numbers, and one of those may be no number at all)
-		new Uint32Array( forms.buffer ).set( new Uint32Array( part.buffer, part.byteOffset, part.length ), at );
-		at += part.length;
+		rows[ o ] = at[ p ];
+		rows[ o + 1 ] = at[ p + 1 ];
+		rows[ o + 2 ] = at[ p + 2 ];
+		bits[ o + 3 ] = folded( off[ p ], off[ p + 1 ], off[ p + 2 ] );
 
 	}
-	return { forms, powers };
+	return rows;
+
+}
+
+/** A shape that goes somewhere is told from a little before its energy begins, for the threads that are there then. */
+const BEFORE = 0.05;
+/** How often it is told how each copy of a shape stands. */
+const framesFor = ( { shape: { ways }, begins, over }: Holding ): number => ways ? Math.ceil( ( Math.min( over - begins, LONGEST ) + 0.1 ) * OFTEN ) + 1 : 1;
+
+function framesOf( one: Holding ): Float32Array {
+
+	const { of, shape: { ways } } = one, room = roomOf( of ), many = framesFor( one );
+	if ( ! ways ) return Float32Array.from( room );
+	const rows = new Float32Array( ways.length * many * 12 );
+	ways.forEach( ( way, copy ) => { for ( let k = 0; k < many; k ++ ) rows.set( within( room, way( k / OFTEN - BEFORE ) ), ( copy * many + k ) * 12 ); } );
+	return rows;
+
+}
+
+function curveOf( { comes, goes, much, come }: Followed ): Float32Array {
+
+	const rows = new Float32Array( ( 2 * PARTS + 1 ) * 4 );
+	for ( let k = 0; k < PARTS; k ++ ) rows.set( [ comes.due[ k ], comes.rate[ k ], goes.due[ k ], goes.rate[ k ] ], k * 4 );
+	for ( let k = 0; k <= PARTS; k ++ ) rows.set( [ much[ k ], come[ k ] ], ( PARTS + k ) * 4 );
+	return rows;
+
+}
+
+/** The few numbers of each energy's shape and course (shape.wgsl `Form`). `begins`: in which row a part of it begins, by what that is made of. */
+export function formsOf( all: readonly Holding[], begins: ( of: object ) => number ): Float32Array {
+
+	const numbers = new Float32Array( Math.max( all.length, 1 ) * FORM * 4 ), whole = new Uint32Array( numbers.buffer );
+	all.forEach( ( one, i ) => {
+
+		const { shape, shape: { at, long, moments = 1, each = 0, ways, drawn, round }, course, begins: from, size } = one, o = i * FORM * 4;
+		whole.set( [ begins( at ), at.length / 3 / long / moments, long, moments, begins( one ), ways?.length ?? 1, framesFor( one ), round ? 1 : 0 ], o );
+		numbers.set( [ ways ? from - BEFORE : from, 1 / OFTEN, each, shape.size * size, ...flowOf( shape ) ], o + 8 );
+		whole[ o + 15 ] = begins( course );
+		numbers.set( [ course.long, course.holds, course.until, course.goes.whole ], o + 16 );
+		whole.set( [ drawn ? begins( drawn ) : 0, drawn ? drawn.length / 3 / DRAWN : 0 ], o + 20 );
+		numbers.set( [ from, course.comes.whole ], o + 22 );
+
+	} );
+	return numbers;
+
+}
+
+/** And of the energies themselves (power.wgsl). `forms`: which shape holds each, among all that are told; without: the one in its own place. */
+export function powersOf( all: readonly Holding[], forms?: readonly number[] ): Float32Array {
+
+	const powers = new Float32Array( Math.max( all.length, 1 ) * POWER ), whole = new Uint32Array( powers.buffer );
+	all.forEach( ( { of, held: { what }, shape, size, much }, i ) => {
+
+		const root = Math.sqrt( size ), { hot, cool, curls, torn = 0, long, lives, cools, clings = 1e6, runs, lifts = 0, rises = 0, arrives = 0.6, broad, fine, reach = 2.4, whirls = 0, throws = 4, fling = 0, forks = 1, frays = 0.4 } = what;
+		powers.set( [
+			...hot, curls, ...cool, torn, 0, 0, 0, 0, ...unit( of.toward ?? [ 0, 1, 0 ] ), 0,
+			long * root, lives * root, cools * root, clings * root, runs * Math.sqrt( shape.size ) * root, lifts * root, rises, arrives * root,
+			Math.min( broad, 0.2 * shape.size ) * size, fine * root, reach * Math.sqrt( shape.size ) * size, whirls / root, throws * root * much ** 0.25, fling, forks, frays,
+		], i * POWER );
+		whole[ i * POWER + 11 ] = of.seed >>> 0;
+		whole[ i * POWER + 15 ] = forms?.[ i ] ?? i;
+
+	} );
+	return powers;
 
 }
 

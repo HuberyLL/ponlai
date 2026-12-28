@@ -5,11 +5,11 @@ import { BEHIND_THINGS, type Drawer, type Lent, type Moment, type Over, type Own
 import { flame, nightly } from '../energies.ts';
 import { Specks } from '../../light/Specks.ts';
 import { element, like, type Energy } from '../Energy.ts';
-import { going, lined, outward, type Shape } from '../Shape.ts';
+import { going, lined, outward } from '../Shape.ts';
 import { SPELLS } from '../spells.ts';
 import { Threads } from '../Threads.ts';
 import type { Vec } from '../../light/Directions.ts';
-import { POWER, lampFor } from '../Held.ts';
+import { lampFor } from '../Held.ts';
 import type { Lamp } from '../../light/Lamps.ts';
 import type { Fits } from '../trials.ts';
 import common from '../../light/common.wgsl?raw';
@@ -106,11 +106,6 @@ export const blazeOn: Fits<typeof blaze> = {
 const MOST = 3072, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 32, BURNING = 20, STRANDS = 4, DRAWN = 24, FLECKS = 4096, BENDS = 8, SMOKES = 512;
 /** From so near, metres, the threads of a skin are told apart and are drawn as curves, in so many steps from place to place. */
 const NEAR = 2, STEPS = 4;
-/** Which number of an energy says what shape holds it (power.wgsl `form`). */
-const FORM_OF = 15;
-/** The same shape without its places: the threads that go with a blaze find those where the scene keeps them already (`told`), for to pack so many anew, whenever something happens, is a stutter. */
-const named = ( shape: Shape ): Shape => ( { ...shape, at: NOWHERE_AT_ALL, off: NOWHERE_AT_ALL, long: 2, moments: 1, ways: undefined } );
-const NOWHERE_AT_ALL = new Float32Array( 6 );
 /** How many times smaller the picture of the hot air is than the frame. */
 const COARSE = 4;
 const FLOWS = { comes: 0, stays: 1, goes: 2, smokes: 4 };
@@ -140,16 +135,13 @@ export class Blaze implements Drawer {
 	private strands: GpuBuffer | null = null;
 	private pictures: Pictures | null = null;
 	private readonly silk: Threads;
-	/** the shapes it was told itself, which are none (`named`) */
-	private own: GpuBuffer;
 	/** how much brighter than by night it is drawn, one number (blazearound.wgsl) */
 	private readonly around: GpuBuffer;
 
 	constructor( private readonly lent: Lent ) {
 
 		const { kit } = lent;
-		this.silk = new Threads( kit );
-		this.own = this.silk.forms;
+		this.silk = new Threads( kit, {}, () => lent.told().forms );
 		this.now = kit.uniform( 'now, for a blaze', new Float32Array( 4 ) );
 		this.tongues = kit.buffer( 'tongues', MOST * TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.flecks = kit.buffer( 'flecks', FLECKS * TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
@@ -164,16 +156,13 @@ export class Blaze implements Drawer {
 	hold( all: readonly Own[] ): void {
 
 		this.all = all.slice( 0, ENERGIES );
-		const { silk } = this, { queue } = this.lent.kit.device, with_ = this.all.filter( ( { one } ) => ( one.held.what as typeof blaze ).silk > 0 );
-		silk.forms = this.own;
-		silk.hold( with_.map( ( { one } ) => {
+		const { queue } = this.lent.kit.device, with_ = this.all.filter( ( { one } ) => ( one.held.what as typeof blaze ).silk > 0 );
+		this.silk.hold( with_.map( ( { one } ) => {
 
 			const { silk, threads } = one.held.what as typeof blaze;
-			return { ...one, shape: named( one.shape ), held: { ...one.held, what: threads }, much: one.much * silk };
+			return { ...one, held: { ...one.held, what: threads }, much: one.much * silk };
 
-		} ) );
-		this.own = silk.forms;
-		with_.forEach( ( { form }, i ) => queue.writeBuffer( silk.powers, ( i * POWER + FORM_OF ) * 4, Uint32Array.of( form ) ) );
+		} ), with_.map( ( { form } ) => form ) );
 		const numbers = Float32Array.from( this.all.flatMap( ( { one: { held, size } } ) => {
 
 			const { thick, soot, bright, veins, root, haze, glow, flies, smoke, strands, ages, hugs, clears, combed } = held.what as typeof blaze;
@@ -186,7 +175,6 @@ export class Blaze implements Drawer {
 
 	find( { time, drift, light }: Moment ): void {
 
-		this.silk.forms = this.lent.told().forms;
 		this.silk.find( time, drift );
 		const { lent: { kit, told }, now, tongues } = this, { queue } = kit.device, flames = tonguesAt( this.all, time, MOST - SMOKES, this.lent.ground, ( { skeins = 200 } ) => skeins ), flecks = tonguesAt( this.all, time, FLECKS, this.lent.ground, ( { flecks } ) => flecks ), smoke = tonguesAt( this.all, time, SMOKES, this.lent.ground, ( { smokes } ) => smokes, true );
 		this.smoking = smoke.length / TONGUE;
@@ -305,7 +293,6 @@ export class Blaze implements Drawer {
 	destroy(): void {
 
 		this.clear();
-		this.silk.forms = this.own;
 		for ( const one of [ this.silk, this.now, this.tongues, this.burnings, this.flecks, this.trails, this.smokes, this.airs, this.around, this.places, this.skins, this.strands ] ) one?.destroy();
 
 	}

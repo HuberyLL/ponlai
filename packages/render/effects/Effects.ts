@@ -94,6 +94,8 @@ export class Effects {
 	/** whether the sun sees anything that is not among the scene's own things */
 	private casting = false;
 	private held: Holding[] = [];
+	/** and what each event that was told comes to */
+	private readonly known = new WeakMap<Happening, Holding[]>();
 	private burning: readonly Happening[] = [];
 	private moment = 0;
 	private happenings: readonly Happening[] = [];
@@ -145,7 +147,7 @@ export class Effects {
 	happen( happenings: readonly Happening[] ): void {
 
 		this.happenings = happenings;
-		this.held = holdings( happenings, this.around.bodies );
+		this.held = holdings( happenings, this.around.bodies, this.known );
 		this.threads.hold( this.held );
 		const each = new Map<string, Own[]>();
 		this.held.forEach( ( one, form ) => { const { of } = one.held.what; if ( of !== undefined ) each.set( of, [ ...( each.get( of ) ?? [] ), { form, one } ] ); } );

@@ -25,7 +25,7 @@ export interface Lent {
 	kit: Kit;
 	/** how the scene writes down what is solid (`stand`) */
 	writes: Writes;
-	/** all shapes and energies there are just now, by the names shape.wgsl and `powers` have for them: they are others after each `hold`, so they are asked for with every frame */
+	/** all shapes and energies there are just now, by the names shape.wgsl and `powers` have for them: they may be others after each `hold`, so they are asked for with every frame */
 	told(): { forms: GpuBuffer; powers: GpuBuffer };
 	/** how the scene's wind blows (breeze.wgsl `breezeAt`) */
 	breeze: { code: string; bindings: Bindings };
@@ -48,7 +48,7 @@ export interface Over extends Moment {
 }
 
 export interface Drawer {
-	/** all of its energies that there ever are, told once and again whenever others happen */
+	/** all of its energies that there ever are, told again whenever another begins, while a frame waits: what it takes long to work out for a shape is kept with that (`Shape.at`), knows nothing of the event's seed, and is there for the next; what it takes for an event, with that (`Holding`) */
 	hold( all: readonly Own[] ): void;
 	find( now: Moment ): void;
 	/** draws into the scene's pictures (writes.wgsl), in a pass that is open; depth is 1 near by, 0 without end (`GREATER`) */

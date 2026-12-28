@@ -9,7 +9,7 @@ import type { Vec } from '../light/Directions.ts';
 export type Way = ( second: number ) => readonly number[];
 
 export interface Shape {
-	/** the points of its lines, one line after the other: where, and which way is off it there */
+	/** the points of its lines, one line after the other: where, and which way is off it there. They never change: what is made of them is kept with them (Forms.ts, elements/) */
 	at: Float32Array;
 	off: Float32Array;
 	/** points to a line, evenly spaced */
