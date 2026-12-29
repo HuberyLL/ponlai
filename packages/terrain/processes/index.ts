@@ -9,6 +9,7 @@ export { drip } from './drip.ts';
 export { erupt } from './erupt.ts';
 export { founder } from './founder.ts';
 export { freeze } from './freeze.ts';
+export { hover } from './hover.ts';
 export { lift } from './lift.ts';
 export { silt } from './silt.ts';
 export { strike } from './strike.ts';

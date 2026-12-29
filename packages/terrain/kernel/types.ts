@@ -59,6 +59,8 @@ export interface Laws {
 	fall: boolean;
 	/** the level of standing water, or null for none */
 	sea: number | null;
+	/** how high snow stays all the year, metres; without it there is none. The ground does not ask: it is for whoever shows it. */
+	snow?: number;
 }
 
 /** Ground worked on as heights over a plane: cell centres lie at ( index + 0.5 ) * cell. */
@@ -212,6 +214,8 @@ export interface Process {
 	at?( set: Setting, spot: Spot, width: number ): number;
 	/** Signed distance to what it has put into the air of an area, metres, asked place by place in the same way. */
 	fills?( ground: Ground, x: number, y: number, z: number, width: number ): number;
+	/** Makes the lowest and highest that the surface can lie near a place, metres, take in what it has put there. What lies within the ground's own needs none. */
+	spans?( ground: Ground, x: number, z: number, reach: number, out: Float64Array ): void;
 }
 
 /** One line of a recipe: which process, and its numbers. */

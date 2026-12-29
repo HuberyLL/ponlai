@@ -11,7 +11,7 @@ struct Frame {
 	size: vec4f,            // the picture's width and height, and one over them
 	shift: vec4f,           // of this picture and of the last, in parts of the picture
 	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
-	world: vec4f,           // half the world's side; the fourth: whether the last picture is worth anything
+	world: vec4f,           // half the world's side; how high snow stays; the fourth: whether the last picture is worth anything
 	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
 	squares: array<mat4x4f, SQUARES>,           // from the world into each of the sun's squares
 	reach: array<vec4f, SQUARES>,               // how wide a square is, metres, how deep, and one over its texels

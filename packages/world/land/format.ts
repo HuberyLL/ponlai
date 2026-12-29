@@ -9,7 +9,7 @@
 // same surface at that moment ( after Losasso and Hoppe, Geometry Clipmaps, 2004, and Strugar, Continuous Distance-Dependent
 // Level of Detail, 2010, for ground that is not a map of heights ).
 
-/** the side of a tile of level 0, metres, its steps, and the level whose tiles are always there */
+/** the side of a tile of level 0, metres, its steps, and the level whose tiles are always there; of a world too wide for that, the widest it has */
 export const SIDE = 32, STEPS = 64, TOP = 5;
 
 export const sideOf = ( level: number ): number => SIDE * 2 ** level;
@@ -21,6 +21,17 @@ export const VERTEX = 6;
 export const ACROSS = 32768, BEFORE = 8192;
 /** heights in the same way, in steps so many times as long */
 export const TALL = 4;
+/** How often those are doubled for a tile that reaches higher than they can tell: one on a cliff of hundreds of metres, or with a rock in the air over it. */
+export function doubled( { level, low, high }: { level: number; low: number; high: number } ): number {
+
+	const most = 60000 * TALL * sideOf( level ) / ACROSS;
+	let k = 0;
+	while ( high - low > most * 2 ** k ) k ++;
+	return k;
+
+}
+/** the length of a tile's upward steps, metres */
+export const riseOf = ( t: { level: number; low: number; high: number } ): number => TALL * sideOf( t.level ) / ACROSS * 2 ** doubled( t );
 
 /** What ends a tile's surface hangs down behind its edge by so many steps, for the few places where the ground of two levels is not joined alike. */
 export const HEM = 1.2;
@@ -53,6 +64,8 @@ export interface Cooked {
 	name: string;
 	size: number;
 	sea: number | null;
+	/** how high snow stays all the year, metres, where there is any */
+	snow?: number;
 	/** how high the ground reaches, metres */
 	low: number;
 	high: number;

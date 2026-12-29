@@ -122,6 +122,18 @@ fn grainOf( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec3f {
 
 }
 
+/** How much of a place snow covers. It begins in patches where the ground is level and holds on ever steeper the higher it is, but for sheer rock; what lies deep in a face, `high` 0 to 1, keeps it longest. */
+fn snowOn( at: vec3f, n: vec3f, high: f32, wide: f32 ) -> f32 {
+
+	let up = at.y - frame.world.y;
+	if ( up < -400 ) { return 0; }
+	let drifts = 170 * wanderSeen( at.xz, 700, wide ) + 90 * wanderSeen( at.xz + 91, 60, wide );
+	let much = ( up + drifts ) / 1500;
+	let holds = mix( 0.9, 0.5, clamp( much, 0.0, 1.0 ) );
+	return smoothstep( -0.04, 0.08, much ) * smoothstep( holds - 0.07, holds + 0.05, n.y + 0.16 * ( 0.5 - high ) );
+
+}
+
 fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, pixel: vec2f ) -> Surface {
 
 	let near = 1 - smoothstep( 9.0, 22.0, far );
@@ -228,6 +240,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	var bump = select( vec3f( slope.x, 0, slope.y ), select( vec3f( slope, 0 ), vec3f( 0, slope.y, slope.x ), along ), aside );
 
 	// ---- bare rock, seen from the side it shows
+	var face = 0.5;
 	if ( bare > 0.005 ) {
 
 		let hard = smoothstep( 0.4, 0.6, what.x );
@@ -283,6 +296,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		let mossy = smoothstep( 0.48, 0.95, n.y + 0.75 * ( 0.42 - rh ) + 0.3 * close + 0.22 * small + 0.35 * ( seen.z - 0.3 ) );
 		rc = mix( rc, vec3f( 0.062, 0.078, 0.022 ) * ( 0.7 + 0.6 * rh ), mossy * 0.8 );
 		// ( where it dips under the loose ground it does so by its height )
+		face = rh;
 		let k = clamp( ( bare * 1.5 - 0.25 ) + ( rh - 0.5 ) * 0.9 * ( 1 - bare ) - top * 2, 0.0, 1.0 );
 		let e = smoothstep( 0.35, 0.65, k );
 		colour = mix( colour, rc, e );
@@ -290,6 +304,18 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		rough = mix( rough, rr, e );
 		open = mix( open, ro, e );
 		through *= 1 - e;
+
+	}
+
+	// ---- and snow over both: it fills what is uneven, and light comes a little way through it
+	let snow = snowOn( at, n, mix( 0.5, face, bare ), wide );
+	if ( snow > 0 ) {
+
+		colour = mix( colour, vec3f( 0.8, 0.84, 0.88 ), snow );
+		bump *= 1 - 0.75 * snow;
+		rough = mix( rough, 0.75, snow );
+		open = mix( open, 1.0, snow );
+		through *= 1 - snow;
 
 	}
 

@@ -32,7 +32,7 @@ export function strike( { at, wide, deep, rim, hill }: StrikeNumbers ): Process 
 				const x = cellX( chart, k ), z = cellZ( chart, k ), dx = x - at[ 0 ], dz = z - at[ 1 ], d2 = dx * dx + dz * dz;
 				if ( d2 > 6 * wide * wide ) continue;
 				// (not quite round, and thrown out in tongues)
-				const r = Math.sqrt( d2 ) / half * ( 1 + 0.13 * layered( x, z, 0.5 * wide, 4, set.seed + 135 ) ), out = r > 1 ? 1 / ( r * r * r ) : 1;
+				const r = Math.sqrt( d2 ) / half * ( 1 + 0.3 * layered( x, z, 0.45 * wide, 5, set.seed + 135 ) ), out = r > 1 ? 1 / ( r * r * r ) : 1;
 				if ( r >= 1 ) { rock[ k ] += rim * out * ( 1 + 0.7 * ( 1 - out ) * layered( x, z, 0.2 * wide, 3, set.seed + 136 ) ); continue; }
 				const wall = ramp( 0.55, 1, r );
 				rock[ k ] = mix( level - deep, rock[ k ] + rim, wall * wall ) + hill * ( 1 - ramp( 0, 0.24, r ) ) * ( 1 + 0.5 * layered( x, z, 0.09 * wide, 3, set.seed + 137 ) );

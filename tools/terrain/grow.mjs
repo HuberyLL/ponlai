@@ -2,12 +2,13 @@
 // ground in whichever worker is free. The parts do not know of each other, so the order is no matter.
 //
 // `growArea( recipe, area, options )` gives { world, parts }; `area` is { x0, z0, x1, z1 } in metres.
-// The first level is kept in artifacts/terrain/cache/ under a hash of the code and of the recipe's part in it.
+// The first level is kept in artifacts/terrain/cache/ under a hash of the code and of the recipe's part in it, and so are the
+// parts of a world that is grown bit by bit, by `partsOf( world )`.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { deserialize, serialize } from 'node:v8';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, threadId, Worker, workerData } from 'node:worker_threads';
 import { growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 
@@ -28,10 +29,11 @@ export function share( v ) {
 
 }
 
-function keyOf( { seed, size, start, rock, lays, laws, levels } ) {
+/** What the first so many levels of a recipe come from: its part in them, and the code but for the processes that only a later level has. */
+function keyOf( { seed, size, start, rock, lays, laws, levels }, many = 1 ) {
 
-	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, levels[ 0 ] ] ) );
-	for ( const d of [ 'kernel', 'processes', 'rocks' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
+	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, ...levels.slice( 0, many ) ] ) ), acts = ( some ) => new Set( some.flatMap( ( l ) => l.eras.flatMap( ( e ) => e.acts.map( ( a ) => `${ a.do }.ts` ) ) ) ), own = acts( levels.slice( 0, many ) ), later = acts( levels.slice( many ) );
+	for ( const d of [ 'kernel', 'processes', 'rocks' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) if ( d !== 'processes' || own.has( f ) || ! later.has( f ) ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
 	return h.digest( 'hex' ).slice( 0, 12 );
 
 }
@@ -51,6 +53,41 @@ export function growFirst( recipe ) {
 	}
 	const { chart, parts } = share( kept );
 	return { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts };
+
+}
+
+/**
+ * The parts of a world, each grown when it is first asked for and kept on the disk beside the first level: for one so large that all
+ * of them at once are too much to hold. Workers may ask side by side; a part comes out the same whoever grows it.
+ */
+export function partsOf( world, most = 48 ) {
+
+	const dir = `${ CACHE }/${ keyOf( world.recipe, 2 ) }`, held = new Map();
+	mkdirSync( dir, { recursive: true } );
+	return ( id ) => {
+
+		let part = held.get( id );
+		if ( part ) held.delete( id );
+		else {
+
+			const file = `${ dir }/${ id }.bin`;
+			if ( existsSync( file ) ) part = deserialize( readFileSync( file ) );
+			else {
+
+				part = growPart( world, id );
+				// ( under its name only once all of it is there )
+				const own = `${ file }.${ process.pid }-${ threadId }`;
+				writeFileSync( own, serialize( part ) );
+				renameSync( own, file );
+
+			}
+
+		}
+		held.set( id, part );
+		if ( held.size > most ) held.delete( held.keys().next().value );
+		return part;
+
+	};
 
 }
 

@@ -557,5 +557,6 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 	}
 	out[ 0 ] = lo - 5;
 	out[ 1 ] = hi + 5;
+	for ( const p of g.close ) p.spans?.( g, x, z, reach, out );
 
 }
