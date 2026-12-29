@@ -27,8 +27,9 @@ export interface SightOptions {
 	more?: number;
 	/** how many work at it at once, 64 looks each */
 	groups?: number;
-	/** it looks only once in so many rounds: what no eye sees may come late */
+	/** a round of its looks takes so many of all the work; and it looks only when so much of one has come together, for each picture costs it something, however few its looks: what no eye sees may come late */
 	every?: number;
+	least?: number;
 	/** other values for the numbers that glance.wgsl may be given, and fuse.wgsl */
 	constants?: Record<string, number>;
 	joins?: Record<string, number>;
@@ -90,11 +91,12 @@ export class Sight {
 	/** whether what its looks found new goes into the whole picture now, and whether it did the last time */
 	private agrees = false;
 	private agreed = true;
-	/** in how many frames it has looked */
+	/** in how many frames it has looked, and how many rounds of looks are through */
 	looked = 0;
+	through = 0;
 	private stroke = 0;
 	/** what went on since it looked last */
-	private owed: { turns: number; seconds: number; gain: number; moved: V3[] } = { turns: 0, seconds: 0, gain: 1, moved: [] };
+	private owed: { share: number; seconds: number; gain: number; moved: V3[] } = { share: 0, seconds: 0, gain: 1, moved: [] };
 	private readonly none: Flashes;
 
 	constructor( private readonly kit: Kit, /** px; another one counts from the next frame on */ public size: readonly [ number, number ], private readonly options: SightOptions = {} ) {
@@ -135,17 +137,17 @@ export class Sight {
 
 	}
 
-	/** The next frame's numbers. `top`: m, over which there is no cloud; `share`: how much of a round of looks this one takes, 0 for none. Tells whether it looks in this one. */
-	set( view: View | Round, { stroke = 0, ...now }: Between, top: number, share = 1 ): boolean {
+	/** The next frame's numbers. `top`: m, over which there is no cloud; `goes`: how much of a round of all the work goes by. Tells whether it looks in this one. */
+	set( view: View | Round, { stroke = 0, ...now }: Between, top: number, goes = 1 ): boolean {
 
-		const { owed, options: { every = 1 } } = this;
-		if ( share > 0 ) owed.turns ++;
+		const { owed, options: { every = 1, least = 0 } } = this;
+		owed.share += goes / every;
 		owed.seconds += now.seconds;
 		owed.gain *= now.gain;
 		owed.moved = now.moved.map( ( m, k ) => m.map( ( v, c ) => v + ( owed.moved[ k ]?.[ c ] ?? 0 ) ) as unknown as V3 );
-		if ( this.before && owed.turns < every ) return false;
-		const { seconds, gain, moved } = owed;
-		this.owed = { turns: 0, seconds: 0, gain: 1, moved: [] };
+		if ( this.before && owed.share < least - 1e-6 ) return false;
+		const { seconds, gain, moved } = owed, share = Math.min( owed.share, 1 );
+		this.owed = { share: 0, seconds: 0, gain: 1, moved: [] };
 
 		this.from = this.here;
 		this.here = this.sized();
@@ -159,10 +161,11 @@ export class Sight {
 		const stays = this.before ? Math.exp( - seconds / lasts ) : 0;
 		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );
 		this.stroke = stroke;
-		const to = this.round + ( share || 1 );
+		const to = this.round + share;
 		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, Math.floor( to ) > Math.floor( this.round ) ];
-		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** ( share || 1 ) ], 72 );
+		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** share ], 72 );
 		u[ 75 ] = ( this.agreed ? 1 : 0 ) | ( this.agrees ? 2 : 0 );
+		if ( this.agrees ) this.through ++;
 		this.round = to % ROUNDS;
 		if ( stroke > 0 ) this.here.flashes ??= this.flashing( size, tiles[ 0 ] * tiles[ 1 ] * FEW, [ ...columns, SLICES ] );
 		this.kit.device.queue.writeBuffer( this.E, 0, numbers );

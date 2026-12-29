@@ -99,7 +99,7 @@ export class LiveSky {
 	private readonly coming = new Set<number>();
 	private taken = - 1;
 	private frames = 0;
-	/** the last picture of the whole sky that others were told of */
+	/** how many rounds of looks at the whole sky others were told of */
 	private heard = 0;
 	private unit = 1;
 	private second: number | null = null;
@@ -116,7 +116,7 @@ export class LiveSky {
 		this.air = new LiveAir( kit, this.clear );
 		this.clouds = new LiveClouds( kit, book, this.air, 25, stock );
 		this.main = new Sight( kit, size, sight );
-		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 0.8, every: 2, ...round } );
+		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 0.8, every: 2, least: 0.25, ...round } );
 		this.skies = skiesBy( told, book.library );
 		this.slicer = new Slicer( told, file, Math.max( told.pace / 2, 2.5 ) );
 		this.dome = kit.texture( 'sky, the whole of it', 'rgba16float', ROUND, both );
@@ -176,14 +176,14 @@ export class LiveSky {
 
 		const of = strokeNext( told.seed, clock_, strikes ? 1 : Math.min( Math.max( weather.kind.drops - 1, 0 ), 1 ), AHEAD ), burns = of ? flares( of, clock_ ) : 0, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit ) as unknown as V3 } : undefined;
 		// ( a sky that is not shown yet, and one that stands still, gets all it can in each frame )
-		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : PACE, ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { looked } = rest;
+		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : PACE, ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { through } = rest;
 		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even }, sheets: weather.sheets, showers: weather.showers, soon: { after, sheets: skies.layers( t + after ).sheets }, winds: skies.winds, seconds: Math.max( seconds, 1 / 240 ), own: goes, share: hurries ? 1 : roundsIn( seconds ), gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does, waits );
 		this.unit = unit;
 		this.second = s;
 		this.frames ++;
-		// ( each picture of the whole sky once, in the frame after it: not all in one frame )
-		if ( burns > 0 || looked > this.heard ) this.tell( view.eye, burns );
-		this.heard = looked;
+		// ( once a round, in the frame after it: not all in one frame )
+		if ( burns > 0 || through > this.heard ) this.tell( view.eye, burns );
+		this.heard = through;
 		return this.last = { day, weather, heaven, lamp, stroke: of && burns > 0 ? { of, burns } : null };
 
 	}
