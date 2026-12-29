@@ -1,6 +1,6 @@
 // Buildings put together out of the general makings on old China's houses: a gate between carved pillars, a tower that
 // hoops turn about, courts high on trunks of masonry with bridges of chain between them, a house whose walls are books, a
-// gatehouse shut with bronze. Each has one or two of the things only such people build and is a house of old China for
+// gatehouse shut with bronze, a gate between giants, a hall on columns with dragons about them. Each has one or two of the things only such people build and is a house of old China for
 // the rest. These are examples and no catalogue: any other mixture is as short to write down.
 import { type Skeleton, bones, frameOf, moved, rectangle, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { put } from '../Put.ts';
@@ -8,6 +8,7 @@ import { memorial } from '../china/Gates.ts';
 import { lifted, pavilion } from '../china/Houses.ts';
 import { roundHall, tower, twoEaves } from '../china/Storeys.ts';
 import { cityGate } from '../china/Works.ts';
+import { CARVINGS } from './Carvings.ts';
 import { chainBridge, leaning, onTerrace, ringed, things } from './Planning.ts';
 import { WORKS } from './Works.ts';
 
@@ -67,5 +68,24 @@ export function bronzeGate(): Skeleton {
 	const face = 5.5, high = 13;
 	return together( cityGate( 30, 2 * face, high, { passages: [ { at: 0, wide: 6, high: 9.4 } ], edge: 'plain', hall: twoEaves( [ 4, 5, 6, 5, 4 ], [ 4, 4 ], { as: 'both', upto: 0.6, over: 0.12 }, { mouth: 0.07 } ) } ),
 		things( put( 'greatLeaves', [ 0, 0.1, face + 0.35 ], 9.6 ), put( 'greatPillar', [ - 4.4, 0, face + 0.9 ], 11.6 ), put( 'greatPillar', [ 4.4, 0, face + 0.9 ], 11.6 ), put( 'greatLintel', [ 0, 9.8, face + 0.5 ], 1.7 ), put( 'floor', [ 0, 0, face + 10 ], FLOOR ), ...[ - 1, 1 ].flatMap( ( e ) => [ put( 'post', [ e * 6.2, 0, face + 7.4 ], 3.4 ), put( 'post', [ e * 6.2, 0, face + 12.6 ], 3.4 ) ] ) ) );
+
+}
+
+/** A gate of three ways on a terrace between two giants of stone who look at whoever comes, and at the foot of its stair two beasts in chains. */
+export function giantsGate(): Skeleton {
+
+	const { elder, scholar, couching } = CARVINGS;
+	return together( onTerrace( rectangle( 24, 8 ), [ { high: 1.2, out: 2.2 }, { high: 1.2, out: 0 } ], [ { side: 0, at: 12, wide: 9 } ], memorial( [ 5, 7.4, 5 ], { high: 12, falls: 2.1, mouth: 0.085, tiers: 7 } ) ),
+		things( put( 'elder', [ - 21, 0, - 1 ], elder.high, 0.14 ), put( 'scholar', [ 21, 0, - 1 ], scholar.high, - 0.14 ), put( 'couching', [ - 10.5, 0, 14 ], couching.high, 0.3 ), put( 'couching', [ 10.5, 0, 14 ], couching.high, - 0.3 ) ) );
+
+}
+
+/** A hall with two eaves whose front stands on columns of stone with dragons about them, on a terrace; behind it, higher than its roof by half, a giant with an arm raised. */
+export function ancestorHall(): Skeleton {
+
+	const hall = twoEaves( [ 4, 5, 6, 5, 4 ], [ 4, 4 ], { as: 'both', upto: 0.6, over: 0.12 }, { mouth: 0.08 } ), front = Math.max( ...hall.posts.map( ( p ) => p.foot[ 2 ] ) );
+	const wide = 2 * Math.max( ...hall.posts.map( ( p ) => p.foot[ 0 ] ) ) + 9, deep = 2 * front + 9;
+	return together( onTerrace( rectangle( wide, deep ), [ { high: 1.3, out: 2.4 }, { high: 1.3, out: 0 } ], [ { side: 0, at: wide / 2, wide: 10 } ], { ...hall, posts: hall.posts.map( ( p ) => p.foot[ 2 ] > front - 0.1 ? { ...p, of: 'roomColumn' } : p ) } ),
+		things( put( 'bearer', [ 0, 0, - deep / 2 - 12 ], 36 ) ) );
 
 }
