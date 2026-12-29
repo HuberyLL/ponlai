@@ -12,7 +12,7 @@
 // through it to a place this far under it, which is where its readers stand on average (sun.wgsl).
 const UNDER = 5.0;     // metres along the light
 
-struct One { level: u32, first: u32, row: u32, size: u32, spread: f32 }     // first: which of its sheets are drawn, four of them; row: the first of those that are drawn now, of `size`; spread: soften.wgsl
+struct One { level: u32, first: u32, row: u32, size: u32, spread: f32, from_: vec2u }     // first: which of its sheets are drawn, four of them; row: the first of those that `drawn` holds, of `size`; from_: with which of its texels it begins; spread: soften.wgsl
 
 @group( 0 ) @binding( 0 ) var<uniform> one: One;
 @group( 0 ) @binding( 1 ) var<storage, read> falls: array<Fall>;
@@ -36,9 +36,10 @@ fn seenFrom( p: vec3f, level: u32, i: u32, directions: u32 ) -> f32 {
 
 }
 
-@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) within: vec3u ) {
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
-	let id = within + vec3u( 0, one.row, 0 );
+	let within = at.xy + one.from_;
+	let id = within + vec2u( 0, one.row );
 	let fall = falls[ one.level ];
 	let q = ( vec2f( id.xy ) + 0.5 ) / f32( one.size ) * 2 - 1;
 	let line = fall.middle.xyz + fall.across.xyz * q.x - fall.up.xyz * q.y;
@@ -58,6 +59,6 @@ fn seenFrom( p: vec3f, level: u32, i: u32, directions: u32 ) -> f32 {
 		}
 
 	}
-	textureStore( drawn, within.xy, open / f32( directions ) );
+	textureStore( drawn, within, open / f32( directions ) );
 
 }

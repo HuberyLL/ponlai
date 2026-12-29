@@ -14,7 +14,6 @@
 override STRUCK: bool = false;	// whether there is one
 const EACH = 2u;				// places in a slice, and where no frame before knew of it
 const FIRST = 8u;
-const NEW = 0.15;				// so much a frame counts beside those before it
 const ASKS = 0.1;				// so many places want the light near the ground under a closed sky: many of them the same
 
 // The way that just passes over the sea's edge, on the side to which a look goes.
@@ -93,8 +92,8 @@ fn veil( @builtin( global_invocation_id ) g: vec3u ) {
 
 			let u = column( uv * vec2f( E.size0 ), vec2f( textureDimensions( veil0 ).xy ), round_ );
 			let z = ( f32( k ) + 0.5 ) / f32( 2u * SLICES );
-			share = mix( textureSampleLevel( veil0, smooth_, vec3f( u, z ), 0.0 ).xyz, share, NEW );
-			light = mix( E.gain * textureSampleLevel( veil0, smooth_, vec3f( u, z + 0.5 ), 0.0 ).xyz, light, NEW );
+			share = mix( textureSampleLevel( veil0, smooth_, vec3f( u, z ), 0.0 ).xyz, share, E.airs );
+			light = mix( E.gain * textureSampleLevel( veil0, smooth_, vec3f( u, z + 0.5 ), 0.0 ).xyz, light, E.airs );
 
 		}
 		textureStore( veil_out, vec3u( g.xy, k ), vec4f( share, 0.0 ) );

@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -12,10 +12,10 @@
 @group( 0 ) @binding( 44 ) var maps: texture_2d<f32>;                  // the world from above: how open to the sky, how deep in the wood, how wet
 @group( 0 ) @binding( 45 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
 @group( 0 ) @binding( 48 ) var sunken: texture_2d<f32>;                // of what lies under water: what of the lamp's light comes down to it, and how deep it lies ( sunken.wgsl )
+@group( 0 ) @binding( 49 ) var moves: texture_2d<f32>;                 // the fourth: what it is ( faces.wgsl )
 @group( 0 ) @binding( 46 ) var<storage, read> near: array<vec4f>;      // what near things send to the eye, as the light round it has worked it out ( Around.ts ); the fourth: 0 where it has not
-@group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown
-/** From here on that light gives way to this one, and to here, metres. */
-const GIVES = vec2f( 280, 390 );
+@group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown; from where on, metres, it gives way to what this file tells, and to where
+@group( 0 ) @binding( 50 ) var<storage, read> calm: vec4f;                // the sky's light on all faces together, the first of `fallen`, as it was when no lightning burned
 
 fn fresnel( c: f32, f0: f32 ) -> f32 { return f0 + ( 1 - f0 ) * pow( 1 - c, 5.0 ); }
 /** light that is thrown back, without its colour ( GGX, Smith's shadowing by Hammon 2017 ) */
@@ -43,10 +43,10 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 	let far = distance( p, frame.eye.xyz );
 	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
 	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
-	let close = select( 0.0, nearer.x * ( 1 - smoothstep( GIVES.x, GIVES.y, far ) ), by_near.w > 0 );
+	let close = select( 0.0, nearer.x * ( 1 - smoothstep( nearer.y, nearer.z, far ) ), by_near.w > 0 );
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
-	c = mix( c, by_near.rgb, close );
+	c = mix( c, by_near.rgb + flash( at.xy, uv, p, sunk ), close );
 	// ( under water, what the air takes and adds is added at the water's face )
 	if ( ! sunk ) {
 
@@ -58,12 +58,25 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 
 }
 
+/** What a stroke of lightning adds to what lies near by, whose light comes from a sky that is asked a few times a second only ( Around.ts ). */
+fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
+
+	if ( heavens.ring.w <= 0 || sunk ) { return vec3f( 0 ); }
+	let kept = textureLoad( colours, at, 0 ).rgb;
+	let more = textureLoad( facing, at, 0 );
+	let n = round8( more.xy );
+	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
+	let open = min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * map.g );
+	let share = max( vec3f( 0 ), 1 - calm.xyz / max( fallen[ 0 ].xyz, vec3f( 1e-9 ) ) );
+	return kept * kept * ( skyLight( n ) + throughOf( more.w ) * skyLight( -n ) ) * share * open / PI;
+
+}
 /** The light of what lies far off, from what is known of the whole world: the sun's by its squares, the sky's by the way a face looks and how open the land lies. */
 fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool ) -> vec3f {
 
 	let kept = textureLoad( colours, at, 0 );
 	let more = textureLoad( facing, at, 0 );
-	let colour = kept.rgb * kept.rgb;
+	var colour = kept.rgb * kept.rgb;
 	let n = round8( more.xy );
 	let v = -way;
 	let sun = frame.sun.xyz;
@@ -79,8 +92,9 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	if ( sunk ) {
 
 		let under = textureLoad( sunken, at, 0 );
-		left = exp( -TAKES * under.a * 1.15 );
+		left = exp( -takesAt( under.a ) * abs( under.a ) * 1.15 );
 		sunny *= under.rgb;
+		if ( under.a < 0 && textureLoad( moves, at, 0 ).w > 2.5 ) { colour = dampOf( colour, PORES_ROCK ); }
 
 	}
 	let leaf = throughOf( more.w );

@@ -203,16 +203,17 @@ export class Drawer {
 /** Many pieces of work in one submit. */
 export class Work {
 
-	private readonly encoder: { now: Encoder };
+	private readonly encoder: Encoder;
+	private readonly send: () => void;
 	private pass: ComputePass | null = null;
 	/** someone times the passes: then each kernel has one of its own, by its own name */
 	private readonly apart: boolean;
 
 	constructor( private readonly kernels: Kernels, private readonly label: string ) {
 
-		const { kit: { device, watch } } = kernels, encoder = device.createCommandEncoder( { label } );
-		this.apart = !! watch;
-		this.encoder = { now: watch?.( encoder, label ) ?? encoder };
+		this.apart = !! kernels.kit.watch;
+		( { encoder: this.encoder, send: this.send } = kernels.kit.encoded( label ) );
+		kernels.open ++;
 
 	}
 
@@ -220,7 +221,7 @@ export class Work {
 	run( kernel: Kernel, given: Given, x: number, y = 1, z = 1 ): this {
 
 		const bindings = kernel.program.bound( given, this.put );
-		this.pass ??= this.encoder.now.beginComputePass( { label: this.apart ? kernel.name : this.label } );
+		this.pass ??= this.encoder.beginComputePass( { label: this.apart ? kernel.name : this.label } );
 		kernel.step.run( this.pass, bindings, Math.ceil( x ), Math.ceil( y ), Math.ceil( z ) );
 		if ( this.apart ) this.shut();
 		return this;
@@ -231,7 +232,7 @@ export class Work {
 	over( kernel: Kernel, given: Given, { list, groups }: Tiles ): this {
 
 		const bindings = kernel.program.bound( { ...given, tiles: list }, this.put );
-		this.pass ??= this.encoder.now.beginComputePass( { label: this.apart ? kernel.name : this.label } );
+		this.pass ??= this.encoder.beginComputePass( { label: this.apart ? kernel.name : this.label } );
 		kernel.step.set( this.pass, bindings );
 		( this.pass as Told ).dispatchWorkgroupsIndirect( groups, 0 );
 		if ( this.apart ) this.shut();
@@ -252,7 +253,7 @@ export class Work {
 
 		// (the numbers go first: a full buffer of them would break the pass off)
 		this.shut();
-		const pass = this.encoder.now.beginRenderPass( { label: name, ...descriptor } );
+		const pass = this.encoder.beginRenderPass( { label: name, ...descriptor } );
 		paint( pass, ( drawer, given ) => drawer.step.set( pass, drawer.program.bound( given, this.put ) ) );
 		pass.end();
 		return this;
@@ -262,7 +263,7 @@ export class Work {
 	copy( from: GpuBuffer, to: GpuBuffer, { size = from.size, at = 0 } = {} ): this {
 
 		this.shut();
-		this.encoder.now.copyBufferToBuffer( from, 0, to, at, size );
+		this.encoder.copyBufferToBuffer( from, 0, to, at, size );
 		return this;
 
 	}
@@ -270,7 +271,7 @@ export class Work {
 	clear( buffer: GpuBuffer ): this {
 
 		this.shut();
-		this.encoder.now.clearBuffer( buffer );
+		this.encoder.clearBuffer( buffer );
 		return this;
 
 	}
@@ -279,7 +280,7 @@ export class Work {
 	also( encode: ( encoder: Encoder ) => void ): this {
 
 		this.shut();
-		encode( this.encoder.now );
+		encode( this.encoder );
 		return this;
 
 	}
@@ -287,7 +288,9 @@ export class Work {
 	go(): void {
 
 		this.shut();
-		this.kernels.send( this.encoder.now );
+		this.kernels.open --;
+		this.kernels.filled();
+		this.send();
 
 	}
 
@@ -339,6 +342,8 @@ export class Kernels {
 	private from = 0;
 	private to = 0;
 	private held = 0;
+	/** so many pieces of work are being encoded */
+	open = 0;
 
 	/** `more`: shaders of other folders that these may name. */
 	constructor( readonly kit: Kit, private readonly more: Readonly<Record<string, string>> = {} ) {
@@ -401,11 +406,13 @@ export class Kernels {
 
 	}
 
-	send( encoder: Encoder ): void {
+	/** Writes the numbers of a submit that is about to go. */
+	filled(): void {
 
 		this.flush();
 		this.held = 0;
-		this.kit.device.queue.submit( [ encoder.finish() ] );
+		// ( the next one has the room from its start again: so what a kernel binds is the same in every picture )
+		if ( this.open === 0 ) this.from = this.to = 0;
 
 	}
 

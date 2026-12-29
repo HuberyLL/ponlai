@@ -7,9 +7,11 @@
 // place after the head, its shape and how it `lies`) and the arrays. Lengths are metres, x to the
 // person's left, y up from the ground, z ahead of the face.
 
+import { fetchAsset } from '../FetchAsset.ts';
+
 export type Triple = [ number, number, number ];
-type Kinds = { uint8: Uint8Array; int8: Int8Array; uint16: Uint16Array; int16: Int16Array; uint32: Uint32Array; float32: Float32Array };
-type Kind = keyof Kinds;
+export type Kinds = { uint8: Uint8Array; int8: Int8Array; uint16: Uint16Array; int16: Int16Array; uint32: Uint32Array; float32: Float32Array };
+export type Kind = keyof Kinds;
 /** `lies`: an array lies row by row, or, where that packs better, as planes (the first number of every
  * row, then the second of every row …), or as planes of steps, each number from the one before it. */
 interface Entry { type: Kind; at: number; shape: number[]; lies?: 'planes' | 'steps' }
@@ -88,6 +90,10 @@ export interface SharedNumbers {
 	corners: number;
 	/** how many indices draw a body whose trunk is under a child's dress */
 	child: number;
+	/** the joints, each after the one it hangs from (-1: none), and the helpers beside them (Skeleton.ts):
+	 * a helper turns as the joint `on` does, and by a `share` of how far the joint `by` rolls about the
+	 * line from `on` to `to`; and how many knots a person's hanging cloth has (Hanging.ts) */
+	bones: { names: string[]; parents: number[]; helpers: [ on: number, by: number, to: number, share: number ][]; knots: number };
 	/** what a full mask stands for */
 	scale: { pale: number; oil: number; pore: number; moles: number; line: number };
 }
@@ -164,11 +170,16 @@ export interface PersonNumbers {
 		thick: number;
 	};
 	worn: { box: Box; dyes: Triple[] } | null;
+	/** what hangs from the belt (Hanging.ts): how many knots its ring has round and down, and by which share of the
+	 * way from knot to knot the cloth is longer in each row, for its folds; and from where on down each part of
+	 * the hips and legs it feels the skin there (LowerBody.ts) */
+	hangs?: { columns: number; rows: number; more: number[]; begins: number[] };
 	height: number;
 }
 
 export type SharedFile = PeopleFile<SharedNumbers>;
-export type PersonFile = PeopleFile<PersonNumbers>;
+/** One person: a file, or one that is being made to a player's choices (Shaping.ts). */
+export type PersonFile = Pick<PeopleFile<PersonNumbers>, 'numbers' | 'has' | 'shape' | 'array'>;
 
 /** A normal from the two numbers a file holds of it: the sphere laid out on a square (Cigolle et al. 2014,
  * "A Survey of Efficient Representations for Independent Unit Vectors", its octahedron). */
@@ -183,8 +194,9 @@ export function unfold( u: number, v: number ): Triple {
 /** The strands' points, eight to a piece: x, y and z in the hair's box and how far followers stray from
  * there, 16 bits each. In the file a piece is where it begins from the end of the one before, its first
  * step, and by how little each next step differs from the last: bytes, which pack to a third. */
-export function strandPoints( person: PersonFile ): Uint16Array {
+export function strandPoints( person: Pick<PersonFile, 'has' | 'array'> & { numbers: { hair: Pick<PersonNumbers[ 'hair' ], 'pieces' | 'bend'> } } ): Uint16Array {
 
+	if ( person.has( 'strand' ) ) return person.array( 'strand', 'uint16' );
 	const { pieces, bend } = person.numbers.hair, begins = person.array( 'begins', 'int16' ), first = person.array( 'first', 'int16' );
 	const bends = person.array( 'bends', 'int8' ), strays = person.array( 'strays', 'uint8' ), out = new Uint16Array( pieces * 32 );
 	for ( let k = 0; k < strays.length; k ++ ) out[ k * 4 + 3 ] = strays[ k ] * 257;
@@ -210,3 +222,22 @@ export function strandPoints( person: PersonFile ): Uint16Array {
 	return out;
 
 }
+
+/** Reads a file of people by its name. */
+export async function read<Numbers>( name: string ): Promise<PeopleFile<Numbers>> {
+
+	const response = await fetchAsset( `people/${ name }.bin` );
+	if ( ! response.ok || ! response.body ) throw new Error( `people: no file of ${ name } (${ response.status })` );
+	// (a dev server answers for a missing file with its page, which does not unpack)
+	const unpacked = new Response( response.body.pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer();
+	return new PeopleFile<Numbers>( await unpacked.catch( () => {
+
+		throw new Error( `people: ${ name } is not a people file` );
+
+	} ), name );
+
+}
+
+/** What everybody shares, and one person's own file; one that is not there is an error that names it. */
+export const readShared = (): Promise<SharedFile> => read<SharedNumbers>( 'shared' );
+export const readPerson = ( who: string ): Promise<PersonFile> => read<PersonNumbers>( who );

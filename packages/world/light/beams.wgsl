@@ -38,7 +38,7 @@ fn reaching( p: vec3f, faces: vec3f, turn: u32 ) -> f32 {
 	let counts = countsAt( far );
 	if ( counts == 0 ) { textureStore( airs, at, vec4f( 0 ) ); return; }
 	let one = u32( asks.x ) + at.x + at.y * 3 + at.z * 5;
-	sparing( one );
+	sparing( 4, one );
 	textureStore( airs, at, vec4f( reaching( eye.at.xyz + way * far, vec3f( 0 ), one ), counts, 0, 0 ) );
 
 }
@@ -54,6 +54,9 @@ fn reaching( p: vec3f, faces: vec3f, turn: u32 ) -> f32 {
 	let p = eye.at.xyz + ray * ( eye.at.w / front );
 	let counts = countsAt( length( ray ) * eye.at.w / front );
 	if ( counts == 0 ) { textureStore( faces_, at.xy, vec4f( 0 ) ); return; }
-	textureStore( faces_, at.xy, vec4f( reaching( p + vec3f( 0, asks.w, 0 ), vec3f( 0, 1, 0 ), at.x + at.y * 2 + u32( asks.x ) ), counts, 0, 0 ) );
+	// ( two by two pixels share the directions over the lamp's disc, and change places with each picture )
+	let one = at.x + at.y * 2 + u32( asks.x );
+	sparing( 4, one );
+	textureStore( faces_, at.xy, vec4f( reaching( p + vec3f( 0, asks.w, 0 ), vec3f( 0, 1, 0 ), one ), counts, 0, 0 ) );
 
 }

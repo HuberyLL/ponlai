@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -11,59 +11,12 @@
 @group( 0 ) @binding( 6 ) var fog: texture_3d<f32>;
 @group( 0 ) @binding( 9 ) var watered: texture_2d<f32>;                   // near by: how much of the lamp's light gets to its face, and how much that counts ( light/beams.wgsl )
 
-fn mirrored( c: f32, rough: f32 ) -> f32 { return 0.02 + 0.98 * pow( 1 - c, 5 * exp( -2.69 * rough ) ) / ( 1 + 22.7 * pow( rough, 1.5 ) ); }
+@group( 0 ) @binding( 60 ) var met: texture_2d<f32>;                      // what stands where one in four pixels mirrors ( mirrors.wgsl )
 
-/** What stands there along a way from the water, as far as the picture shows it; w: how sure that is. */
-fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
-
-	let far = distance( p, frame.eye.xyz );
-	// ( steps grow with the way: what is mirrored near is small )
-	let reach = min( 600.0, far * 1.6 + 25 );
-	var last = 0.0;
-	for ( var k = 0; k < 22; k ++ ) {
-
-		let e = ( f32( k ) + turn ) / 22.0;
-		let s = e * e * reach + 0.05 * far / 10;
-		let q = frame.toClip * vec4f( p + way * s, 1 );
-		if ( q.w <= 0 ) { break; }
-		let o = q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5;
-		if ( any( o < vec2f( 0 ) ) || any( o > vec2f( 1 ) ) ) { break; }
-		let there = textureLoad( depths, vec2i( min( o, vec2f( 0.9999 ) ) * frame.size.xy ), 0 );
-		let own = q.z / q.w;
-		if ( there > own ) {
-
-			// ( how far behind what is seen it has gone; past more than a step it went behind something that stands before it )
-			let behind = frame.lens.x / own - frame.lens.x / there;
-			if ( behind < ( s - last ) * 1.5 + 0.4 + far * 0.01 ) {
-
-				// halve the last step a few times
-				var a = last;
-				var b = s;
-				for ( var i = 0; i < 4; i ++ ) {
-
-					let m = ( a + b ) / 2;
-					let r = frame.toClip * vec4f( p + way * m, 1 );
-					let u = r.xy / r.w * vec2f( 0.5, -0.5 ) + 0.5;
-					if ( textureLoad( depths, vec2i( clamp( u, vec2f( 0 ), vec2f( 0.9999 ) ) * frame.size.xy ), 0 ) > r.z / r.w ) { b = m; } else { a = m; }
-
-				}
-				let r = frame.toClip * vec4f( p + way * b, 1 );
-				let u = clamp( r.xy / r.w * vec2f( 0.5, -0.5 ) + 0.5, vec2f( 0 ), vec2f( 0.9999 ) );
-				let edge = smoothstep( 0.0, 0.06, min( min( u.x, 1 - u.x ), min( u.y, 1 - u.y ) ) );
-				let i = vec2i( u * frame.size.xy );
-				// ( the ground under water is no thing that stands there )
-				if ( textureLoad( fronts, i, 0 ) > textureLoad( depths, i, 0 ) ) { return vec4f( 0 ); }
-				return vec4f( textureLoad( lit, i, 0 ).rgb, edge );
-
-			}
-
-		}
-		last = s;
-
-	}
-	return vec4f( 0 );
-
-}
+/** how much more of the light that comes through water goes on almost straight than is turned any other way, about 30 degrees round the sun */
+const FORWARD = 5.0;
+/** how many of its small faces a pixel draws in a picture for what of the sky it mirrors */
+const OWN_FACES = 4;
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -114,38 +67,88 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	let lamp_ = sunlight( p.y - frame.lens.w );
 	let sunny = lamp_ * shade;
 	let above = skyLight( vec3f( 0, 1, 0 ) );
-	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - mirrored( max( sun.y, 0.0 ), 0.1 ) ) + above * 0.94 ) / PI;
+	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - fresnel( max( sun.y, 0.0 ), WATER ) ) + above * 0.94 ) / PI;
 	// ( light that is on its way down is lost as well as what comes back: about twice the way )
 	let gone = exp( -takes * long );
 	let own = light * select( OWN, RIVER_OWN, river ) * ( 1 - exp( -fills * long ) );
 	var c = select( vec3f( 0 ), textureLoad( lit, spot, 0 ).rgb, ground > 0 ) * gone + own;
-	// where a wave stands thin before the sun its light comes through
-	let through_ = pow( max( 0.0, dot( way, normalize( sun + n * 0.35 ) ) ), 4.0 ) * max( 0.0, 1 - n.y ) * 2.4;
-	c += sunny * vec3f( 0.02, 0.12, 0.1 ) * through_ * select( 1.0, 0.2, river );
+	// where a crest stands before the sun its light comes through: what enters at the back of so much water is scattered on, forward most of all
+	let crest = p.y - frame.lens.w;
+	if ( ! river && crest > 0.05 ) {
 
-	// ---- and what its face mirrors
-	let rough = sqrt( max( face.z, 0.0 ) / 2 );
-	let nv = max( dot( n, v ), 0.0 );
-	let f = mirrored( nv, rough );
-	var back = reflect( way, n );
-	back = normalize( vec3f( back.x, abs( back.y ) + rough * 0.35 + 0.004, back.z ) );
-	var seen = bright( back );
-	let stands = standing( p + vec3f( 0, 0.02, 0 ), back, turn, v );
-	seen = mix( seen, stands.rgb, stands.a );
-	// the sun in many small faces ( Beckmann's; its own width counts as roughness )
+		let level_way = normalize( vec3f( way.x, 0, way.z ) );
+		let back_lit = max( dot( level_way, sun ), 0.0 ) * smoothstep( 0.02, 0.3, dot( n.xz, -level_way.xz ) );
+		let thick = 2 * crest / max( length( n.xz ) / max( n.y, 0.1 ), 0.25 );
+		c += sunny / PI * back_lit * OWN * FORWARD * ( 1 - exp( -FILLS * thick ) ) * exp( -TAKES * thick );
+
+	}
+
+	// ---- what the air in it does: water full of bubbles is milky, and sends the light back before it gets down
+	var froth = vec4f( 0 );
+	if ( far < 900 ) { froth = frothAt( p.xz, far * frame.size.z * 0.5 ); }
+	// ( farther off, and on a river, only how much foam there is is known: where it is close it is thick )
+	froth = max( froth, vec4f( 0, 0, foam, smoothstep( 0.5, 1.0, foam ) * 0.7 ) );
+	let shoal = 1 - smoothstep( 0.08, 0.5, long );
+	if ( froth.y > 0 ) { c = mix( c, select( mix( MILK, OVER_FOAM, shoal ), mix( RIVER_MILK, RIVER_OVER, shoal ), river ) * light, froth.y ); }
+
+	// ---- and what its face mirrors. The sky costs little: a few small faces of its own say how much it sends of that in each picture. What stands
+	// before it is known from those pixels near it that have asked: from the nearest where the water is smooth, and from more of them where its
+	// small faces look far apart, or there would be more grain than the upscaler gathers
+	let r = max( face.z, 2e-5 );
+	let nv = max( dot( n, v ), 1e-3 );
+	var sent = 0.0;
+	var stood = 0.0;
+	var sky = vec3f( 0 );
+	for ( var k = 0; k < OWN_FACES; k ++ ) {
+
+		let one = facetOf( n, v, r, drawn( at.xy, frame.lens.z * f32( OWN_FACES ) + f32( k ) ) );
+		sky += bright( one.back ) * one.sent;
+		sent += one.sent;
+		stood += one.stood + one.inner;
+
+	}
+	sent /= f32( OWN_FACES );
+	stood /= f32( OWN_FACES );
+	sky /= f32( OWN_FACES );
+	var stands = vec4f( 0 );
+	var told = 0.0;
+	let narrow = mix( 0.6, 0.09, smoothstep( 1e-4, 4e-3, r ) );
+	for ( var k = 0; k < 9; k ++ ) {
+
+		let four = vec2i( at.xy / 2 ) + vec2i( k % 3, k / 3 ) - 1;
+		if ( any( four < vec2i( 0 ) ) ) { continue; }
+		let q = askingIn( vec2u( four ), frame.lens.z );
+		if ( any( vec2f( q ) >= frame.size.xy ) ) { continue; }
+		let front_there = textureLoad( fronts, q, 0 );
+		if ( front_there <= textureLoad( depths, q, 0 ) || abs( front_there - front ) > 0.05 * front ) { continue; }
+		let off = vec2f( q ) - vec2f( at.xy );
+		let counts = exp( -narrow * dot( off, off ) );
+		var one = textureLoad( met, four, 0 );
+		if ( one.w < 0 ) { one = vec4f( textureLoad( lit, vec2u( one.xy ), 0 ).rgb, 0 ); }
+		stands += counts * one;
+		told += counts;
+
+	}
+	stands = select( vec4f( 0, 0, 0, 1 ), stands / max( told, 1e-9 ), told > 1e-9 );
+	let seen = stands.rgb * sent + sky * stands.w;
+	// ( the sun is too small to be met so: how many of them send it to the eye is worked out; its own width counts as roughness )
 	let h = normalize( v + sun );
-	let lean = -vec2f( h.x / h.y - n.x / max( n.y, 0.1 ), h.z / h.y - n.z / max( n.y, 0.1 ) );
-	let r2 = max( face.z, 2e-5 ) + frame.sun.w * frame.sun.w * 0.5 + 2.5e-5;
-	let d = exp( -dot( lean, lean ) / r2 ) / ( PI * r2 * pow( max( h.y, 0.1 ), 4.0 ) );
-	let glint = sunny * ( 0.02 + 0.98 * pow( 1 - max( dot( v, h ), 0.0 ), 5.0 ) ) * d / ( 4 * max( nv, 0.08 ) );
-	c = c * ( 1 - f ) + seen * f + min( glint, vec3f( 400.0 ) * lamp_ );
+	let o_ = max( dot( v, h ), 0.05 );
+	let R = r + 0.003 * froth.w + frame.sun.w * frame.sun.w / ( 2 * o_ );
+	let ns = dot( n, sun );
+	var glint = vec3f( 0 );
+	if ( ns > 0 ) { glint = sunny * fresnel( o_, WATER ) * facets( dot( n, h ), R ) / ( 4 * nv * ( 1 + hidden( nv, R ) + hidden( ns, R ) ) ); }
+	let glint_ = min( glint, vec3f( 400.0 ) * lamp_ );
+	c = c * stood + seen + glint_;
 
-	// ---- foam, thick where it is much
+	// ---- foam: thin it lets the water show through its bubbles, thick it is white; one side of it is turned to a low sun; and what tumbles
+	// is white with the air in it and has the shine of water all the same
 	if ( foam > 0 ) {
 
-		// ( thin foam is only half white: the water shows through its bubbles )
-		let white = mix( THIN_FOAM, THICK_FOAM, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
-		c = mix( c, white, foam * 0.92 );
+		let thin = select( mix( THIN_FOAM, OVER_FOAM, shoal ), mix( RIVER_THIN, RIVER_OVER, shoal ), river );
+		let colour = mix( thin, select( THICK_FOAM, RIVER_THICK, river ), max( froth.w, froth.z * 0.6 ) );
+		let given = ( sunny * max( mix( sun.y, dot( n, sun ), 0.7 ), 0.04 ) + mix( above, skyLight( n ), 0.7 ) ) / PI;
+		c = mix( c, colour * given + froth.w * ( seen + glint_ ), foam );
 
 	}
 	// ( no hard edge where the water ends )
@@ -159,7 +162,10 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	if ( far > NEAR_SEA ) {
 
 		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
-		hazed = mix( hazed, held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
+		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c;
+		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl )
+		if ( frame.rain.x > 0 ) { afar = afar * air.a + air.rgb * ( 1 - air.a ); }
+		hazed = mix( hazed, afar, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
 
 	}
 	c = hazed;

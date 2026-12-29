@@ -18,7 +18,7 @@ fn among( level: u32, p: vec3f ) -> vec3f {
 
 }
 
-/** One part's nine terms at a place, blended between the eight probes round it. Those that stand in
+/** The nine terms of WHOLE or of ALL at a place, blended between the eight probes round it. Those that stand in
  * something solid hold nothing: divide by `free`, which is `freeAt` there. */
 fn fieldAt( level: u32, part: u32, p: vec3f, free: f32 ) -> array<vec4f, 9> {
 
@@ -37,26 +37,6 @@ fn fieldAt( level: u32, part: u32, p: vec3f, free: f32 ) -> array<vec4f, 9> {
 fn firstAt( level: u32, part: u32, p: vec3f ) -> vec4f {
 
 	return textureSampleLevel( probes, blend, ( among( level, p ) + vec3f( roomOf( level, part, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
-
-}
-
-/** Where the probes that tell of a place stand, a mean: beside something solid, those within it tell nothing. */
-fn standing( level: u32, p: vec3f ) -> vec3f {
-
-	let own = volume.levels[ level ];
-	let q = clamp( ( p - own.xyz ) / own.w * 0.5 - 0.5, volume.begins[ level ].xyz * 0.5, volume.ends[ level ].xyz * 0.5 - 1.001 );
-	let i = floor( q );
-	let f = q - i;
-	var sum = vec4f( 0 );
-	for ( var c = 0u; c < 8; c ++ ) {
-
-		let o = vec3u( c & 1, ( c >> 1 ) & 1, c >> 2 );
-		let part = mix( 1 - f, f, vec3f( o ) );
-		let place = vec3u( i ) + o;
-		sum += vec4f( vec3f( place ), 1 ) * ( part.x * part.y * part.z * textureLoad( probes, probeTexel( level, SKY, 0, place ), 0 ).w );
-
-	}
-	return select( own.xyz + ( sum.xyz / max( sum.w, 1e-4 ) + 0.5 ) * 2 * own.w, p, sum.w < 0.01 );
 
 }
 

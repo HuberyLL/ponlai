@@ -2,9 +2,10 @@
 //
 // Nothing is remembered from one frame to the next: the same things and the same view give the same picture.
 import type { Packed } from './Pack.ts';
-import { NODE, PLACE } from './Pack.ts';
+import { BLOCK, NODE, PLACE, WORDS } from './Pack.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
 import asked from './asked.wgsl?raw';
+import strayed from './strayed.wgsl?raw';
 import corners from './corners.wgsl?raw';
 import deeps from './deepest.wgsl?raw';
 import draw from './draw.wgsl?raw';
@@ -23,8 +24,10 @@ import walk from './walk.wgsl?raw';
 const VIEWS = 16, VIEW = 60, WALK = 8;
 
 /** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres; `draws`: one in the place of plain.wgsl, which reads the same, or nothing where `code` says that too;
+
+ * `carries`: a function `carried( rest: vec3f, reach: f32, sways: vec2f ) -> vec4f` that tells more nearly than `strays` where a ball is that rests at a place, with all in it (carried.wgsl);
  * `leaves`: a function `leaves( place: vec3f ) -> bool` for a picture that leaves out what is at some places, though it stands before others. */
-export interface Motion { code: string; bindings: Bindings; strays: number; draws?: string; leaves?: string }
+export interface Motion { code: string; bindings: Bindings; strays: number; draws?: string; carries?: string; leaves?: string }
 /** (each function a shader names must be there, even where it is not used) */
 const LEAVES_NOTHING = '\nfn leaves( place: vec3f ) -> bool { return false; }\n';
 export const STILL: Motion = { code: still, bindings: {}, strays: 0 };
@@ -236,6 +239,46 @@ function deepest( { nodes, parts, roots }: Packed ): number {
 
 }
 
+/** How far what lies in each node and in each block is bent by, the least and the most of it, in its own part (the first of a corner's sway). */
+function swaysOf( kit: Kit, { nodes, blocks, parts, corners }: Packed ): { nodeSways: GpuBuffer; blockSways: GpuBuffer } {
+
+	const n = new Uint32Array( nodes ), b = new Uint32Array( blocks ), p = new Uint32Array( parts ), part = new Float32Array( parts ), nodeSways = new Float32Array( n.length / NODE * 2 ), blockSways = new Float32Array( b.length / BLOCK * 2 );
+	const real = ( half: number ): number => { const v = Math.abs( half ), e = v >>> 10, m = v & 1023; return Math.sign( half ) * ( e ? 2 ** ( e - 15 ) * ( 1 + m / 1024 ) : m * 2 ** - 24 ); };
+	for ( let k = 0; k < blockSways.length; k += 2 ) {
+
+		// (halves stand in the order of their bits)
+		let least = 0x7fff, most = - 0x7fff;
+		for ( let w = b[ k / 2 * BLOCK + 9 ] * WORDS + 5, end = w + ( b[ k / 2 * BLOCK + 11 ] >>> 16 ) * WORDS; w < end; w += WORDS ) {
+
+			const own = corners[ w ] & 0xffff, half = own & 0x8000 ? 0x8000 - own : own;
+			if ( half < least ) least = half;
+			if ( half > most ) most = half;
+
+		}
+		blockSways[ k ] = real( least );
+		blockSways[ k + 1 ] = real( most );
+
+	}
+	// (what is under a node was packed before it)
+	for ( let k = 0; k < nodeSways.length; k += 2 ) {
+
+		const o = k / 2 * NODE, kind = n[ o + 6 ] >>> 24, end = n[ o + 5 ] + ( n[ o + 6 ] & 0xffffff );
+		let least = Infinity, most = - Infinity;
+		for ( let i = n[ o + 5 ]; i < end; i ++ ) {
+
+			const a = i * PLACE, of = kind === 1 ? blockSways : nodeSways, at = kind === 2 ? p[ a + 12 ] * 2 : i * 2, size = kind === 2 ? Math.hypot( part[ a ], part[ a + 4 ], part[ a + 8 ] ) : 1, from = kind === 2 ? part[ a + 13 ] : 0;
+			least = Math.min( least, from + size * of[ at ] );
+			most = Math.max( most, from + size * of[ at + 1 ] );
+
+		}
+		nodeSways[ k ] = least;
+		nodeSways[ k + 1 ] = most;
+
+	}
+	return { nodeSways: kit.filled( 'node sways', nodeSways ), blockSways: kit.filled( 'block sways', blockSways ) };
+
+}
+
 export class Detail {
 
 	readonly nodes: GpuBuffer;
@@ -244,11 +287,14 @@ export class Detail {
 	readonly corners: GpuBuffer;
 	readonly triangles: GpuBuffer;
 	readonly sheets: GpuBuffer;
-	readonly packed: Packed;
+	/** ( and nothing else of what was packed: the shapes are the card's from here on, and by far too large to be kept twice ) */
+	private readonly roots: Packed[ 'roots' ];
 	private readonly kit: Kit;
 	private readonly steps: Record<'begin' | 'resume' | 'round' | 'finish' | 'walk' | 'again', ComputeStep>;
 	private readonly drawn = new Map<string, RenderStep>();
 	private readonly nothing: GpuTexture;
+	/** how far what lies in each node and block is bent by (walk.wgsl); without `carries` nobody reads it */
+	private readonly sways: { nodeSways: GpuBuffer; blockSways: GpuBuffer };
 	/** how many rounds the longest way down takes */
 	private readonly rounds: number;
 	private readonly motion: Motion;
@@ -257,7 +303,7 @@ export class Detail {
 
 		this.kit = kit;
 		this.motion = motion;
-		this.packed = packed;
+		this.roots = packed.roots;
 		this.nodes = kit.filled( 'nodes', new Uint8Array( packed.nodes ) );
 		this.blocks = kit.filled( 'blocks', new Uint8Array( packed.blocks ) );
 		this.parts = kit.filled( 'parts', new Uint8Array( packed.parts ) );
@@ -266,17 +312,26 @@ export class Detail {
 		this.sheets = kit.filled( 'sheets', Uint32Array.from( packed.materials, ( m ) => m.sheet ? 1 : 0 ) );
 		this.nothing = kit.texture( 'nothing', 'r32float', [ 1, 1 ], TEXTURE.SAMPLED );
 		this.rounds = deepest( packed );
+		this.sways = motion.carries ? swaysOf( kit, packed ) : { nodeSways: kit.buffer( 'node sways', 8 ), blockSways: kit.buffer( 'block sways', 8 ) };
 		this.steps = {
 			begin: kit.compute( 'begin', format + rounds, 'begin' ), resume: kit.compute( 'resume', format + rounds, 'resume' ), round: kit.compute( 'round', format + rounds, 'again' ), finish: kit.compute( 'finish', format + rounds, 'finish' ),
-			walk: kit.compute( 'walk', format + walk ), again: kit.compute( 'walk again', format + walk, 'again' ),
+			...this.walks( strayed ),
 		};
+
+	}
+
+	/** The steps that go through the nodes, with what tells where things are carried to. */
+	private walks( ...carries: string[] ): Record<'walk' | 'again', ComputeStep> {
+
+		const { kit } = this, code = [ format, ...carries, walk ];
+		return { walk: kit.compute( 'walk', code ), again: kit.compute( 'walk again', code, 'again' ) };
 
 	}
 
 	/** The node that a place of a thing begins with. */
 	nodeOf( root: number ): number {
 
-		return this.packed.roots[ root ].node;
+		return this.roots[ root ].node;
 
 	}
 
@@ -298,8 +353,8 @@ export class Detail {
 
 	/** Finds the blocks that each of `views` needs of what stands there. `go` 1 leaves out what a view's `behind` hides, and 2, once
 	 * that is drawn and `behind` taken anew, finds which of those can be seen after all; 0 asks nothing of what stands before what.
-	 * `strays`: how far things are from where they rest in these views, metres. */
-	pick( encoder: Encoder, to: Picks, things: readonly Standing[] | Crowd, views: readonly Seen[], go: 0 | 1 | 2 = 0, strays = this.motion.strays ): void {
+	 * `strays`: how far things are from where they rest in these views, metres, where that is not as they always move. */
+	pick( encoder: Encoder, to: Picks, things: readonly Standing[] | Crowd, views: readonly Seen[], go: 0 | 1 | 2 = 0, strays?: number ): void {
 
 		const { queue } = this.kit.device, { room } = to, uniform = to.uniforms[ go === 2 ? 1 : 0 ], args = to.args[ go === 2 ? 1 : 0 ], each = Math.floor( room.picks / views.length );
 		if ( views.length > VIEWS ) throw new RangeError( `detail: ${ views.length } views at once, ${ VIEWS } at most` );
@@ -328,7 +383,7 @@ export class Detail {
 		}
 		const data = new ArrayBuffer( ( WALK + views.length * VIEW ) * 4 ), w = new Float32Array( data ), u = new Uint32Array( data );
 		u.set( [ room.queue, each, room.places, room.late, 2 * room.picks, go === 2 ? room.picks : 0, hiding ? go : 0 ] );
-		w[ 7 ] = strays;
+		w[ 7 ] = strays ?? this.motion.strays;
 		views.forEach( ( { planes, eye, focal, limit, near = 0.05, flat = 0, sorts = false, behind, beneath }, v ) => {
 
 			const o = WALK + v * VIEW;
@@ -348,19 +403,19 @@ export class Detail {
 		queue.writeBuffer( uniform, 0, data );
 		// (until a second go is asked for it has nothing to draw)
 		if ( go < 2 ) encoder.clearBuffer( to.args[ 1 ] );
-		const pass = encoder.beginComputePass( { label: 'walk' } ), { steps } = this, around = { most: to.most, counts: to.counts, args };
-		const walking = ( k: number ) => ( { walk: uniform, nodes: this.nodes, blocks: this.blocks, parts: this.parts, places: to.places, waiting: to.queues[ k ], next: to.queues[ 1 - k ], picks: to.picks, counts: to.counts, farthest: hiding?.texture ?? this.nothing, beneath: under ?? this.nothing } );
+		const pass = encoder.beginComputePass( { label: 'walk' } ), { steps, motion } = this, { walk, again } = strays === undefined && motion.carries ? this.walks( motion.code, motion.carries ) : steps, around = { most: to.most, counts: to.counts, args };
+		const walking = ( k: number ) => ( { walk: uniform, nodes: this.nodes, blocks: this.blocks, parts: this.parts, places: to.places, waiting: to.queues[ k ], next: to.queues[ 1 - k ], picks: to.picks, counts: to.counts, farthest: hiding?.texture ?? this.nothing, beneath: under ?? this.nothing, ...this.sways, ...motion.bindings } );
 		if ( go < 2 ) steps.begin.run( pass, around, 1 );
 		else {
 
 			steps.resume.run( pass, around, 1 );
-			steps.again.runAsMany( pass, walking( 1 ), args );
+			again.runAsMany( pass, walking( 1 ), args );
 
 		}
 		for ( let k = 0; k < this.rounds; k ++ ) {
 
 			steps.round.run( pass, around, 1 );
-			steps.walk.runAsMany( pass, walking( k & 1 ), args );
+			walk.runAsMany( pass, walking( k & 1 ), args );
 
 		}
 		steps.finish.run( pass, around, 1 );

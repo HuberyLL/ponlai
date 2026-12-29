@@ -127,6 +127,9 @@ export class Tiles {
 	readonly reaches = new Float32Array( 8 ).fill( 1e9 );
 	/** what is drawn now */
 	shown: Shown[] = [];
+	/** another number each time that this, or how far its levels go, is not what it was in the last picture */
+	turn = 0;
+	private before = '';
 
 	constructor( kit: Kit, list: readonly Tile[], size: number, read: Read ) {
 
@@ -210,6 +213,9 @@ export class Tiles {
 
 		};
 		for ( const g of this.top ) visit( g );
+		const now = `${ reaches.join() } ${ this.shown.map( ( { ground: { tile }, quarters } ) => `${ tile.level },${ tile.i },${ tile.j },${ quarters }` ).join( ' ' ) }`;
+		if ( now !== this.before ) this.turn ++;
+		this.before = now;
 
 	}
 

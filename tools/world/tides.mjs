@@ -2,33 +2,34 @@
 // How the swell reaches a world's coast: node tools/world/tides.mjs <world>
 //
 // Reads how high the ground lies ( maps.bin ) and works out, for every place of the sea, how many seconds the swell takes to get
-// there and how much of it does, and writes both to tides.bin ( MAP x MAP, two numbers each ). A swell runs slower in shallow
-// water, so that lines of the same second turn towards the shore and round headlands ( the eikonal equation, solved by sweeping:
-// Zhao 2005 ). Needs no graphics card.
+// there and how much of it does, and writes both to artifacts/world/tides/<world>.bin ( MAP x MAP, two numbers each ). A swell runs
+// slower in shallow water, so that lines of the same second turn towards the shore and round headlands ( the eikonal equation, solved
+// by sweeping: Zhao 2005 ). No swell crosses land: the seconds of dry places only go on from the shore before them. Needs no graphics card.
 import '../kit/qos.mjs';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), name = process.argv[ 2 ];
 if ( ! name || name === '--help' ) { console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 8 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) ); process.exit( 0 ); }
 const { MAP } = await import( `${ root }/packages/world/land/format.ts` ), dir = path.join( root, 'artifacts/world', name ), { size, sea } = JSON.parse( readFileSync( path.join( dir, 'world.json' ), 'utf8' ) );
 const bytes = readFileSync( path.join( dir, 'maps.bin' ) ), high = new Float32Array( bytes.buffer, bytes.byteOffset, MAP * MAP ), step = size / MAP;
-/** the swell's way, and how fast it runs where it is deep, m/s */
-const WAY = Math.PI * 1.5, DEEP = 11;
-const speed = Float32Array.from( high, ( h ) => { const d = sea - h; return d <= 0 ? 60 : Math.min( DEEP, Math.sqrt( 9.81 * Math.max( 0.25, d ) ) ); } ), wet = Uint8Array.from( high, ( h ) => sea - h > 0 ? 1 : 0 );
+/** the swell's way, how fast it runs where it is deep, m/s, and how fast its last water runs up what is dry */
+const WAY = Math.PI * 1.5, DEEP = 11, UP = 3;
+const speed = Float32Array.from( high, ( h ) => { const d = sea - h; return d <= 0 ? UP : Math.min( DEEP, Math.sqrt( 9.81 * Math.max( 0.25, d ) ) ); } ), wet = Uint8Array.from( high, ( h ) => sea - h > 0 ? 1 : 0 );
 // it comes from outside: where it is deep, a plane wave from the open side; elsewhere, by the shortest way
 const time = new Float32Array( MAP * MAP ).fill( 1e9 ), cx = Math.cos( WAY ), cz = Math.sin( WAY );
 let first = Infinity;
 for ( let k = 0; k < MAP * MAP; k ++ ) { const i = k % MAP, j = ( k - i ) / MAP; if ( ( i === 0 || j === 0 || i === MAP - 1 || j === MAP - 1 ) && sea - high[ k ] > 12 ) { time[ k ] = ( ( i - MAP / 2 ) * cx + ( j - MAP / 2 ) * cz ) * step / DEEP; first = Math.min( first, time[ k ] ); } }
 for ( let k = 0; k < MAP * MAP; k ++ ) if ( time[ k ] < 1e8 ) time[ k ] -= first;
 const at = ( i, j ) => i < 0 || j < 0 || i >= MAP || j >= MAP ? 1e9 : time[ j * MAP + i ];
-for ( let round = 0; round < 3; round ++ ) for ( const [ si, sj ] of [ [ 1, 1 ], [ - 1, 1 ], [ - 1, - 1 ], [ 1, - 1 ] ] ) for ( let b = 0; b < MAP; b ++ ) {
+// ( first the sea alone, round what is dry; then, from what is known there, what is dry )
+for ( let round = 0; round < 6; round ++ ) for ( const [ si, sj ] of [ [ 1, 1 ], [ - 1, 1 ], [ - 1, - 1 ], [ 1, - 1 ] ] ) for ( let b = 0; b < MAP; b ++ ) {
 
 	const j = sj > 0 ? b : MAP - 1 - b;
 	for ( let a = 0; a < MAP; a ++ ) {
 
 		const i = si > 0 ? a : MAP - 1 - a, k = j * MAP + i, x = Math.min( at( i - 1, j ), at( i + 1, j ) ), z = Math.min( at( i, j - 1 ), at( i, j + 1 ) );
-		if ( x > 1e8 && z > 1e8 ) continue;
+		if ( x > 1e8 && z > 1e8 || ( wet[ k ] === 1 ) !== round < 4 ) continue;
 		const f = step / speed[ k ], t = Math.abs( x - z ) >= f ? Math.min( x, z ) + f : ( x + z + Math.sqrt( 2 * f * f - ( x - z ) * ( x - z ) ) ) / 2;
 		if ( t < time[ k ] ) time[ k ] = t;
 
@@ -64,7 +65,9 @@ for ( let j = 0; j < MAP; j ++ ) for ( let i = 0; i < MAP; i ++ ) {
 	out[ k * 2 + 1 ] = time[ k ] > 1e8 ? 0 : ( much[ b * M + a ] * ( 1 - f ) + much[ b * M + a + 1 ] * f ) * ( 1 - g ) + ( much[ ( b + 1 ) * M + a ] * ( 1 - f ) + much[ ( b + 1 ) * M + a + 1 ] * f ) * g;
 
 }
-writeFileSync( path.join( dir, 'tides.bin' ), out );
+const into = path.join( root, 'artifacts/world/tides' );
+mkdirSync( into, { recursive: true } );
+writeFileSync( path.join( into, `${ name }.bin` ), out );
 let wide = 0;
 for ( let k = 0; k < MAP * MAP; k ++ ) if ( wet[ k ] && sea - high[ k ] < 3 ) wide ++;
 console.log( `${ name }: ${ ( wide * step * step / 1e6 ).toFixed( 2 ) } km² of shallow water` );

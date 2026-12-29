@@ -49,8 +49,8 @@ export class Moon {
 	private readonly smooth: GpuSampler;
 	private shares: { key: string; of: readonly number[] } | null = null;
 
-	/** `size`: pixels across its ground's picture. */
-	constructor( private readonly kit: Kit, private readonly seed = 57, private readonly size = 4096 ) {
+	/** `size`: pixels across its ground's picture. It is grown twice as fine: one so large is only seen where the moon fills a picture, and weighs as much as a whole forest. */
+	constructor( private readonly kit: Kit, private readonly seed = 57, private readonly size = 2048 ) {
 
 		this.smooth = kit.sampler( 'moon', true );
 
@@ -59,8 +59,8 @@ export class Moon {
 	/** Grows its ground, a piece at a time. */
 	async grow(): Promise<void> {
 
-		const { kit, size, seed } = this, levels = Math.log2( size / 128 ) + 1, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
-		const face = this.face = kit.device.createTexture( { label: 'moon', size: [ size, size ], format: 'rgba16float', usage, mipLevelCount: levels } ), level = ( k: number ) => ( { texture: face, view: face.createView( { baseMipLevel: k, mipLevelCount: 1 } ) } );
+		const { kit, seed } = this, size = 2 * this.size, levels = Math.log2( size / 128 ) + 1, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
+		const face = kit.texture( 'moon, twice as fine', 'rgba16float', [ size, size ], usage | TEXTURE.COPY_SRC, '2d', levels ), level = ( k: number ) => ( { texture: face, view: face.createView( { baseMipLevel: k, mipLevelCount: 1 } ) } );
 		for ( let y = 0; y < size; y += PIECE ) for ( let x = 0; x < size; x += PIECE ) {
 
 			const numbers = new Float32Array( [ 0, 0, 0, 0, 0, 1, 1, 1 ] );
@@ -72,6 +72,9 @@ export class Moon {
 
 		}
 		for ( let k = 1; k < levels; k ++ ) kit.computing( 'moon, halve', ( pass ) => kit.compute( 'moon, halve', shader( 'moon.wgsl' ), 'halve' ).run( pass, { finer: level( k - 1 ), picture: level( k ) }, Math.ceil( ( size >> k ) / 8 ), Math.ceil( ( size >> k ) / 8 ) ) );
+		const kept = this.face = kit.texture( 'moon', 'rgba16float', [ this.size, this.size ], TEXTURE.SAMPLED | TEXTURE.COPY_DST, '2d', levels - 1 );
+		kit.submit( 'moon, keep', ( encoder ) => { for ( let k = 1; k < levels; k ++ ) encoder.copyTextureToTexture( { texture: face, mipLevel: k }, { texture: kept, mipLevel: k - 1 }, [ size >> k, size >> k ] ); } );
+		face.destroy();
 
 	}
 

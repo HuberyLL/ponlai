@@ -7,13 +7,14 @@
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 3 ) var last: texture_3d<f32>;
 @group( 0 ) @binding( 9 ) var airs: texture_3d<f32>;                   // near by: how much of the lamp's light gets there, and how much that counts ( light/beams.wgsl )
+@group( 0 ) @binding( 120 ) var glows: texture_3d<f32>;                 // near by: what fires and lamps send toward the eye from there, for a metre's worth of mist ( light/glows.wgsl ); a single cell where none burns
 @group( 0 ) @binding( 5 ) var cells: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 7 ) var maps: texture_2d<f32>;                   // the world from above: how open to the sky, how deep in the wood
 @group( 0 ) @binding( 8 ) var grounds: texture_2d<f32>;                // and how high the ground lies
 fn farOf( w: f32 ) -> f32 { return FOG_FINE * ( exp2( w * log2( 1 + FOG_FAR / FOG_FINE ) ) - 1 ); }
 
 /** the mist that lies on the low ground and the water: how much it scatters, a metre */
-fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ); }
+fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ) + select( 0.0, rainVeil( frame.rain.x ), p.y - frame.lens.w < RAINS_FROM ); }
 /** which way it sends light on ( Cornette and Shanks 1992 ) */
 fn sentBy( c: f32 ) -> f32 {
 
@@ -38,7 +39,7 @@ const ROUND = 0.6 / PI;
 	var beams = vec4f( 0 );
 	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
-	var now = vec4f( round_light( placed( p, frame.lens.w ) ) * ( 1 - 0.75 * crowns ), beams.x );
+	var now = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * ( 1 - 0.75 * crowns ), beams.x );
 	if ( frame.world.w > 0 ) {
 
 		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );
@@ -71,7 +72,9 @@ const ROUND = 0.6 / PI;
 		// what the air of this stretch adds: its own light where the lamp shines, grey where not
 		let adds = mix( max( had.left - air.left, vec3f( 0 ) ) * ROUND * s.rgb, max( air.light - had.light, vec3f( 0 ) ), s.a );
 		let part = exp( -mistAt( p ) * ( far - before ) );
-		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + s.rgb * ROUND ) * ( 1 - part ) );
+		var fires = vec3f( 0 );
+		if ( all( vec3u( at.xy, k ) < textureDimensions( glows ) ) ) { fires = textureLoad( glows, vec3u( at.xy, k ), 0 ).rgb; }
+		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + s.rgb * ROUND + fires ) * ( 1 - part ) );
 		gone *= part;
 		// ( the fourth: what the mist alone leaves; the clean air's share is told by its colours elsewhere )
 		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) ) ) );
@@ -85,6 +88,8 @@ const ROUND = 0.6 / PI;
 fn mistOver( way: vec3f, far: f32 ) -> f32 {
 
 	let q = way.y * far / 45;
-	return frame.wind.w * exp( -max( 0.0, frame.eye.y - frame.lens.w ) / 45 ) * far * select( ( 1 - exp( -q ) ) / q, 1 - q / 2, abs( q ) < 1e-3 );
+	let over = RAINS_FROM - ( frame.eye.y - frame.lens.w );
+	let wet = select( clamp( far - over / min( way.y, -1e-4 ), 0.0, far ), min( far, max( over, 0.0 ) / max( way.y, 1e-4 ) ), way.y > 0 );
+	return frame.wind.w * exp( -max( 0.0, frame.eye.y - frame.lens.w ) / 45 ) * far * select( ( 1 - exp( -q ) ) / q, 1 - q / 2, abs( q ) < 1e-3 ) + rainVeil( frame.rain.x ) * select( wet, far, over > 0 && way.y <= 0 );
 
 }

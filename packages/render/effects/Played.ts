@@ -63,7 +63,8 @@ export class Played {
 		const { kit, header, header: { frames, look, flame: { cell, size, origin } }, across } = this, numbers = this.numbers[ n ] ??= kit.uniform( 'a played fire', new Float32Array( 20 ) );
 		const frame = pictureAt( header, wide, seed, time );
 		kit.device.queue.writeBuffer( numbers, 0, Float32Array.from( [ ...at, wide, origin[ 0 ], origin[ 1 ] - BURNER, origin[ 2 ], high, ...size.map( ( s ) => s * cell ), look.opacity * 3 / wide, ...size, frame, ...across, frames, bright ] ) );
-		return { code, bindings: { played: numbers, block: this.block, heat: this.heat, clamps: this.clamps } };
+		// (it turns no light aside, so no lamp is asked for any)
+		return { code, lamplit: true, bindings: { played: numbers, block: this.block, heat: this.heat, clamps: this.clamps } };
 
 	}
 

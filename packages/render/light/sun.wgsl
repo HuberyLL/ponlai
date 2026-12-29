@@ -21,10 +21,13 @@ struct Sun { directions: u32, lowLevels: u32, highLevels: u32, beyond: u32, towa
 /** A place asks one in so many of the directions over the disc, from this one on: all of them, unless it says otherwise. */
 var<private> asksEach = 1u;
 var<private> asksFrom = 0u;
-/** Where many places share one answer, each asks a few. `turn`: any number, another for each. */
-fn sparing( turn: u32 ) {
+/** Which pixel asks: for what stands in for this file and knows its answer already (sunkept.wgsl). */
+fn beamsFor( pixel: vec2u ) {}
 
-	asksEach = 4;
+/** Where many places share one answer, each asks one in so many. `turn`: any number, another for each. */
+fn sparing( each: u32, turn: u32 ) {
+
+	asksEach = each;
 	asksFrom = turn % asksEach;
 
 }

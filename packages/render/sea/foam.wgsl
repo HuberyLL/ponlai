@@ -42,6 +42,8 @@ struct Foam {
 	into_: u32,
 	step: u32,			// this step's number, from 1 on
 	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
+	tile: vec4u,			// in which tile each of those lies
+	other: array<vec4f, 2>,	// what is otherwise in another water ( flows.wgsl ): yields, rise, burst, calm; boil, broad
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Foam;
@@ -93,7 +95,7 @@ fn tile_at( u: vec2f, band: u32 ) -> vec2f {
 	let f = fract( p );
 	let j = ( i + 1u ) % BOILS;
 	let k = i % BOILS;
-	let o = band * BOILS * BOILS;
+	let o = P.tile[ band ] * BOILS * BOILS;
 	return mix( mix( boils[ o + k.y * BOILS + k.x ], boils[ o + k.y * BOILS + j.x ], f.x ), mix( boils[ o + j.y * BOILS + k.x ], boils[ o + j.y * BOILS + j.x ], f.x ), f.y );
 
 }
@@ -114,7 +116,7 @@ fn band_at( y: vec2f, b: u32, h: f32 ) -> vec2f {
 // all by a small one: as the stirring dies the small boils stop first, and the large ones go on to draw the foam into long threads.
 // Small boils ride on the large ones; were they to stand still, foam would pass from one to the next and be shaken to crumbs
 // instead of drawn out. So each is looked up where it was a moment ago, and before that is too long ago another takes over.
-fn boil_at( x: vec2f, h: f32, s: f32 ) -> vec2f {
+fn boil_at( x: vec2f, h: f32, s: f32, broad: f32 ) -> vec2f {
 
 	let along = cis( P.way );
 	let y = vec2f( dot( x, along ), dot( x, vec2f( - along.y, along.x ) ) );
@@ -123,7 +125,7 @@ fn boil_at( x: vec2f, h: f32, s: f32 ) -> vec2f {
 
 	for ( var b = 0u; b < BANDS; b ++ ) {
 
-		let fits = smoothstep( 0.5, 1.5, P.broad * 2.0 * h / P.band[ b ].y );
+		let fits = smoothstep( 0.5, 1.5, broad * 2.0 * h / P.band[ b ].y );
 		let last = b == BANDS - 1u;
 		share[ b ] = P.band[ b ].z * select( fits, max( fits, P.filmy ), last );
 		whole[ b ] = P.band[ b ].z * select( fits, 1.0, last );
@@ -205,7 +207,9 @@ fn sweep( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id )
 
 	let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
 	let h = depth_at( q );
-	let stirred = P.boil * sqrt( max( 0.5 * ( vec2f( own.z ) + vec2f( right.z, up.z ) ), vec2f( 0.0 ) ) );
+	let other = is_other( flow_at( q ).w );
+	let broad = select( P.broad, P.other[ 1 ].y, other );
+	let stirred = select( P.boil, P.other[ 1 ].x, other ) * sqrt( max( 0.5 * ( vec2f( own.z ) + vec2f( right.z, up.z ) ), vec2f( 0.0 ) ) );
 	var u = vec2f( 0.0 );
 
 	// Fast water passes several of the smallest boils in a step, and feels them all: were it moved by the last alone, what it carries
@@ -216,8 +220,8 @@ fn sweep( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id )
 	for ( var k = 0u; k < parts; k ++ ) {
 
 		let y = x - way * f32( k ) / f32( parts );
-		if ( stirred.x > 1e-4 ) { u.x += boil_at( y + vec2f( 0.5 * P.cell, 0.0 ), 0.5 * ( h + depth_at( q + vec2i( 1, 0 ) ) ), stirred.x ).x; }
-		if ( stirred.y > 1e-4 ) { u.y += boil_at( y + vec2f( 0.0, 0.5 * P.cell ), 0.5 * ( h + depth_at( q + vec2i( 0, 1 ) ) ), stirred.y ).y; }
+		if ( stirred.x > 1e-4 ) { u.x += boil_at( y + vec2f( 0.5 * P.cell, 0.0 ), 0.5 * ( h + depth_at( q + vec2i( 1, 0 ) ) ), stirred.x, broad ).x; }
+		if ( stirred.y > 1e-4 ) { u.y += boil_at( y + vec2f( 0.0, 0.5 * P.cell ), 0.5 * ( h + depth_at( q + vec2i( 0, 1 ) ) ), stirred.y, broad ).y; }
 
 	}
 
@@ -439,8 +443,10 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 
 	let q = vec2i( id.xy );
 	let i = id.y * P.cells.x + id.x;
-	let w = flow_at( q );
+	var w = flow_at( q );
 	var s = at( q );
+	let own = select( vec4f( P.yields, P.rise, P.burst, P.calm ), P.other[ 0 ], is_other( w.w ) );
+	w.w = stir_of( w.w );
 
 	// (most of the water has no foam and will get none; what weak spots it would have nobody sees)
 	if ( all( s.xyz <= vec3f( 0.0 ) ) && all( w.zw <= vec2f( 0.0 ) ) ) {
@@ -463,13 +469,13 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 	// (what breaks here goes on giving air all through the step, while that comes up)
 	let old = s.y;
 	s.y = max( s.y, w.z );
-	let fades = 1.0 + 0.5 * P.calm * sqrt( s.z ) * P.dt;
+	let fades = 1.0 + 0.5 * own.w * sqrt( s.z ) * P.dt;
 	s.z = max( s.z / ( fades * fades ), w.w );
 	let h = depth_at( q );
 	s.y = max( s.y, P.drags * h * smoothstep( 0.05, 0.15, s.z / ( G * ( h + FILM ) ) ) );
-	let up = s.y * select( 1.0 - exp( - P.rise * P.dt ), P.rise * P.dt, s.y > old );
+	let up = s.y * select( 1.0 - exp( - own.y * P.dt ), own.y * P.dt, s.y > old );
 	s.y -= min( up, s.y );
-	let made = P.yields * up;
+	let made = own.x * up;
 	s.x += made;
 
 	if ( s.x > 0.0 ) {
@@ -477,14 +483,14 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 		// New foam brings its own weak spots; those of old foam ride along and are slowly made anew.
 		let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
 		let moved = side_at( q ) + vec2f( side_at( q - vec2i( 1, 0 ) ).x, side_at( q - vec2i( 0, 1 ) ).y );
-		let own = weakness( vec2f( q ) - 0.5 * moved * P.dt / P.cell );
+		let weak = weakness( vec2f( q ) - 0.5 * moved * P.dt / P.cell );
 		let fresh = 0.5 + 0.42 * noise2( x / P.grain + 7.3 * P.time, 41u ) + 0.25 * noise2( x / P.grain * 2.1 - 5.1 * P.time, 42u );
-		s.w = mix( own, clamp( fresh, 0.0, 1.0 ), 1.0 - exp( - P.dt * 0.12 - 6.0 * made / P.full ) );
+		s.w = mix( weak, clamp( fresh, 0.0, 1.0 ), 1.0 - exp( - P.dt * 0.12 - 6.0 * made / P.full ) );
 
 		// A layer bursts from the top; where little of it is left, the films between the bubbles have drained.
 		let f = s.x / P.full;
 		let soon = mix( 1.0, 0.25 + P.weak * s.w * s.w * s.w, min( P.weak, 1.0 ) );
-		s.x *= exp( - P.dt * P.burst * soon * ( 1.0 + P.thin / ( 1.0 + 30.0 * f * f ) ) );
+		s.x *= exp( - P.dt * own.z * soon * ( 1.0 + P.thin / ( 1.0 + 30.0 * f * f ) ) );
 
 	}
 

@@ -8,12 +8,16 @@
 // Each map has a middle of its own, and goes after the camera by whole texels: so what stays in it falls on the
 // same texels as before, and no shadow's edge crawls. A map that need not be drawn for every picture may lag
 // behind the others: whoever asks a place asks each map whether it reaches there.
+//
+// Where a map goes on, most of what it shows is what it showed before. So as long as its light comes from where it came
+// from, what it still shows is moved over (slid.wgsl), and only the strips that have come in at its edges are drawn.
 import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuTexture, type Kit, type RenderPass, type RenderStep } from '../detail/Gpu.ts';
 import { dot, frameOf, type Vec } from './Directions.ts';
 import common from './common.wgsl?raw';
 import depth from './depth.wgsl?raw';
 import rest from './restdepth.wgsl?raw';
 import still from './still.wgsl?raw';
+import slid from './slid.wgsl?raw';
 
 /** A half space: a sphere is out of it when a x + b y + c z + d < - radius. */
 export type Plane = readonly [ number, number, number, number ];
@@ -41,7 +45,15 @@ export interface Fine {
 	finish( encoder: Encoder ): void;
 	/** Draws what was found for the k-th of them; `code` says where its corners go (restdepth.wgsl), from its own bindings and `kinds`, what each of its materials is. */
 	draw( pass: RenderPass, k: number, go: 1 | 2, code: string, bindings: Bindings ): void;
+	/** whether it draws what stands round lamps too; where not, all of that is drawn copy by copy */
+	readonly lamps: boolean;
+	/** Finds what stands on some sides of a lamp (Lamps.ts), no more of them than may go together, and draws it for the k-th of them. */
+	round( encoder: Encoder, sides: readonly LampSide[] ): void;
+	side( pass: RenderPass, k: number, code: string, bindings: Bindings ): void;
 }
+
+/** One side of a lamp as `Fine` is told of it: where the lamp is, the half spaces of what it sees there, from the world into the map (column by column), how many texels across that is, and whether it takes what is thick or what is not. */
+export interface LampSide { at: Vec; planes: readonly Plane[]; matrix: readonly number[]; size: number; thick: boolean }
 
 /** What casts shade. */
 export interface Casters<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> {
@@ -93,11 +105,20 @@ export interface MapsOptions {
 	shared?: boolean;
 	/** so far may a map lag behind the camera, over how far it reaches */
 	slack?: number;
+	/** a map that goes on keeps what it still shows, and only what has come in is drawn. Not those beyond: where these begin, not everything has come that is to stand there */
+	slides?: boolean;
 	/** so far from where it is may a surface be drawn, over how wide a texel is */
 	coarse?: number;
 }
 
 const FLOATS = 24, LIGHT = 16, STRIDE = 256, SLACK = 0.02;
+/** A map that slides is drawn anew once it has gone so far, over how far it reaches: the ground that it showed from afar is finer by then. And once it stands so much higher or lower, metres:
+ * it shows as much more under the places that ask it. */
+const ANEW = 0.5, RISES = 1.5;
+/** So many of them slide together: each may have two strips, and no more of those go together than `Fine` takes. */
+const ASIDE = 4;
+/** As many steps does its depth have (depth16unorm). */
+const DEEP = 65535;
 /** Where the corners go of what `fine` draws. */
 const FINELY = common + rest;
 /** What `fine` draws of leaves is not quite where they are, and what lies before its own place would shade it: it is drawn so much further off, over how far it may be astray. */
@@ -132,8 +153,14 @@ export class Maps {
 	private readonly planes: Plane[][] = [];
 	/** in which direction and round which middle each map was drawn last, where they are wanted, and which are to be drawn now */
 	private stands: { d: Vec; c: Vec }[] = [];
+	/** round which middle each was last drawn as a whole, and which now only slide: by how many texels, and how much deeper what they show lies then */
+	private readonly wholes: Vec[] = [];
+	private readonly slid = new Map<number, { by: [ number, number ]; deeper: number }>();
+	/** what those showed that slide together */
+	private aside: GpuTexture | null = null;
 	private wanted: { layer: number; d: Vec; c: Vec; lags: number }[] = [];
 	private light: readonly Vec[] = [];
+	private turns = 0;
 	private due: number[] = [];
 	/** as what each layer of the picture was drawn last (common.wgsl `Map`), and which of them was drawn last of all */
 	private readonly shows: ( readonly number[] )[] = [];
@@ -150,7 +177,7 @@ export class Maps {
 		const { label, size, count, levels, beyond = [] } = options, kept = ( { reach, tall, deep = 0 }: Level, i: number ) => ( { reach, high: tall + deep, deep, i } );
 		this.kept = [ ...levels.flatMap( ( level ) => Array.from( { length: count }, ( _, i ) => kept( level, i ) ) ), ...beyond.map( ( level ) => kept( level, 0 ) ) ];
 		this.layers = this.kept.length;
-		this.depth = kit.texture( label, 'depth16unorm', [ size, size, options.shared ? count : this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+		this.depth = kit.texture( label, 'depth16unorm', [ size, size, options.shared ? count : this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED | ( options.slides ? TEXTURE.COPY_SRC : 0 ) );
 		this.packed = new Float32Array( this.layers * FLOATS );
 		this.spread = new Float32Array( this.layers * STRIDE / 4 );
 		this.numbers = kit.buffer( `${ label } numbers`, this.layers * FLOATS * 4 );
@@ -159,22 +186,30 @@ export class Maps {
 
 	}
 
-	/** Says where the maps are wanted: `light` is what each direction brings to a card that faces it. `only`: one level's alone, the others are not to be asked; `turns`: so far may a direction have turned, radians, where that is more than its texels tell. Hands back how far each lags behind that, over how far it may. */
-	want( directions: readonly Vec[], light: readonly Vec[], middle: Vec, { only, turns = 0 }: { only?: number; turns?: number } = {} ): number[] {
+	/** Says where the maps are wanted: `light` is what each direction brings to a card that faces it. `only`: one level's alone, the others are not to be asked; `some`: from one direction up to another; `turns`: so far may a direction have turned, radians, where that is more than its texels tell. Hands back how far each lags behind that, over how far it may. */
+	want( directions: readonly Vec[], light: readonly Vec[], middle: Vec, { only, some: [ first, end ] = [ 0, Infinity ], turns = 0 }: { only?: number; some?: readonly [ number, number ]; turns?: number } = {} ): number[] {
 
 		const { size, count, slack = SLACK } = this.options, { stands } = this;
 		this.light = light;
+		this.turns = turns;
 		this.wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
 
-			if ( only !== undefined && Math.floor( layer / count ) !== only ) return [];
+			if ( only !== undefined && Math.floor( layer / count ) !== only || i < first || i >= end ) return [];
 			const d = directions[ i ], was = stands[ layer ], { u, v } = frameOf( d ), turned = was ? Math.hypot( ...d.map( ( a, k ) => a - was.d[ k ] ) ) : Infinity;
 			const c = onTexels( [ middle[ 0 ], middle[ 1 ] - deep + high / 2, middle[ 2 ] ], u, v, halfOf( d, reach, high ).map( ( h ) => 2 * h / size ), turned < TURNED ? was.c : undefined );
-			// (1: as far as it may, so that what stands high still throws its shade within a texel of its place)
-			const lags = was ? Math.max( Math.hypot( ...c.map( ( a, k ) => a - was.c[ k ] ) ) / ( slack * reach ), turned / Math.max( 2 * reach / high / size, turns ) ) : Infinity;
+			const lags = was ? Math.max( Math.hypot( ...c.map( ( a, k ) => a - was.c[ k ] ) ) / ( slack * reach ), turned / this.turning( layer ) ) : Infinity;
 			return [ { layer, d, c, lags } ];
 
 		} );
 		return this.wanted.map( ( { lags } ) => lags );
+
+	}
+
+	/** So far may a map's direction turn, radians: what stands high still throws its shade within a texel of its place, or as far as was said. */
+	private turning( layer: number ): number {
+
+		const { reach, high } = this.kept[ layer ];
+		return Math.max( 2 * reach / high / this.options.size, this.turns );
 
 	}
 
@@ -183,7 +218,14 @@ export class Maps {
 
 		const { size, count, levels, over = Infinity, coarse = 1 } = this.options, { lo, hi } = this.casters.bounds, { stands, light, wanted } = this;
 		const due = wanted.filter( ( { lags } ) => lags >= least );
-		for ( const { layer, d, c } of due ) stands[ layer ] = { d, c };
+		this.slid.clear();
+		for ( const { layer, d, c } of due ) {
+
+			if ( this.slide( layer, d, c ) ) continue;
+			stands[ layer ] = { d, c };
+			this.wholes[ layer ] = c;
+
+		}
 		this.due = due.map( ( { layer } ) => layer ).sort( ( a, b ) => a - b );
 		const { packed, spread } = this;
 		for ( const { layer } of wanted ) if ( this.told[ layer ] ) {
@@ -192,11 +234,12 @@ export class Maps {
 			spread.set( light[ this.kept[ layer ].i ], layer * STRIDE / 4 + LIGHT );
 
 		}
-		for ( const { layer, d, c } of due ) {
+		for ( const { layer } of due ) {
 
-			const { reach, high, i } = this.kept[ layer ], { u, v } = frameOf( d ), half = halfOf( d, reach, high ), flat = Math.hypot( d[ 0 ], d[ 2 ] );
+			if ( this.slid.has( layer ) ) continue;
+			const { d, c } = stands[ layer ], { reach, high, i } = this.kept[ layer ], { u, v } = frameOf( d ), half = halfOf( d, reach, high ), flat = Math.hypot( d[ 0 ], d[ 2 ] );
 			const along = [ lo, hi ].flatMap( ( a ) => [ lo, hi ].flatMap( ( b ) => [ lo, hi ].map( ( e ) => dot( d, [ a[ 0 ], b[ 1 ], e[ 2 ] ] ) ) ) );
-			const deepest = reach * flat + high / 2 * d[ 1 ], near = Math.min( Math.max( ...along ) + 0.1, dot( d, c ) + deepest + over ), far = Math.max( Math.min( ...along ), dot( d, c ) - deepest - 1 ), range = near - far;
+			const deepest = reach * flat + high / 2 * d[ 1 ], slides = this.slides( layer ), near = slides ? dot( d, c ) + deepest + over : Math.min( Math.max( ...along ) + 0.1, dot( d, c ) + deepest + over ), far = slides ? dot( d, c ) - deepest - 1 - RISES : Math.max( Math.min( ...along ), dot( d, c ) - deepest - 1 ), range = near - far;
 			// (two surfaces must differ by more than a rough one rises within a texel, or it shades itself. Leaves
 			// are smooth and lie close to one another: little is enough for them, so whatever is rough is drawn
 			// the rest further off)
@@ -209,15 +252,72 @@ export class Maps {
 				...light[ i ], this.casters.fine ? ASTRAY * coarse * 2 * reach / size / range : 0,
 				2 * half[ 0 ] ** 2 / size / range, 2 * half[ 1 ] ** 2 / size / range, apart / range, ( rough - apart ) / range,
 			];
-			this.told[ layer ] = numbers;
-			packed.set( numbers, layer * FLOATS );
-			spread.set( numbers, layer * STRIDE / 4 );
+			this.tell( layer, numbers );
 			this.planes[ layer ] = ( [ [ u, half[ 0 ] ], [ v, half[ 1 ] ] ] as const ).flatMap( ( [ axis, h ] ) => [ 1, - 1 ].map( ( s ): Plane => [ s * axis[ 0 ], s * axis[ 1 ], s * axis[ 2 ], h - s * dot( axis, c ) ] ) );
 
 		}
 		this.kit.device.queue.writeBuffer( this.numbers, 0, packed );
 		this.kit.device.queue.writeBuffer( this.each, 0, spread );
 		return this.due.length;
+
+	}
+
+	/** What the shaders are told of a map from now on. */
+	private tell( layer: number, numbers: readonly number[] ): void {
+
+		this.told[ layer ] = numbers;
+		this.packed.set( numbers, layer * FLOATS );
+		this.spread.set( numbers, layer * STRIDE / 4 );
+
+	}
+
+	/** Whether a map can keep what it still shows. */
+	private slides( layer: number ): boolean {
+
+		const { slides, over, shared, levels, count } = this.options;
+		return slides === true && over !== undefined && ! shared && !! this.casters.fine && layer < levels.length * count;
+
+	}
+
+	/** Lets a map slide to where it is wanted, or says that it cannot: it is another light's by now, or has gone too far since all of it was drawn. */
+	private slide( layer: number, d: Vec, c: Vec ): boolean {
+
+		const was = this.stands[ layer ], told = this.told[ layer ], { reach, high } = this.kept[ layer ], { size } = this.options, whole = this.wholes[ layer ];
+		if ( ! this.slides( layer ) || ! was || ! told || Math.hypot( ...d.map( ( a, k ) => a - was.d[ k ] ) ) > 0.5 * this.turning( layer ) ) return false;
+		if ( Math.abs( c[ 1 ] - whole[ 1 ] ) > RISES || Math.hypot( ...c.map( ( a, k ) => a - whole[ k ] ) ) > ANEW * reach ) return false;
+		// (along its own ways, by whole texels, and toward its light by whole steps of its depth: nothing it shows is rounded again)
+		const { u, v } = frameOf( was.d ), half = halfOf( was.d, reach, high ), go = c.map( ( a, k ) => a - was.c[ k ] ) as unknown as Vec, range = 1 / Math.hypot( told[ 8 ], told[ 9 ], told[ 10 ] );
+		const [ right, up ] = [ u, v ].map( ( axis, i ) => Math.round( dot( axis, go ) / ( 2 * half[ i ] / size ) ) ), nearer = Math.round( dot( was.d, go ) / range * DEEP );
+		const at = was.c.map( ( a, k ) => a + u[ k ] * right * 2 * half[ 0 ] / size + v[ k ] * up * 2 * half[ 1 ] / size + was.d[ k ] * nearer * range / DEEP ) as unknown as Vec, numbers = [ ...told ];
+		numbers[ 3 ] = - dot( u, at ) / half[ 0 ];
+		numbers[ 7 ] = - dot( v, at ) / half[ 1 ];
+		numbers[ 11 ] = told[ 11 ] + nearer / DEEP;
+		numbers.splice( LIGHT, 3, ...this.light[ this.kept[ layer ].i ] );
+		this.slid.set( layer, { by: [ right, - up ], deeper: nearer / DEEP } );
+		this.stands[ layer ] = { d: was.d, c: at };
+		this.tell( layer, numbers );
+		return true;
+
+	}
+
+	/** The strips that have come into a map as it slid: which of its texels, and the half spaces of what is seen there. */
+	private strips( layer: number ): { rect: [ number, number, number, number ]; planes: Plane[] }[] {
+
+		const { size } = this.options, { by: [ right, down ] } = this.slid.get( layer )!, { u, v } = frameOf( this.stands[ layer ].d ), { reach, high } = this.kept[ layer ], half = halfOf( this.stands[ layer ].d, reach, high ), { c } = this.stands[ layer ];
+		const wide = Math.min( Math.abs( right ), size ), tall = Math.min( Math.abs( down ), size ), left = right > 0 ? size - wide : 0, top = down > 0 ? size - tall : 0;
+		// (one over the whole height, and beside it one over the rest of the width)
+		const rects = [ [ left, 0, wide, size ], [ right > 0 ? 0 : wide, top, size - wide, tall ] ] as [ number, number, number, number ][];
+		return rects.filter( ( [ , , w, h ] ) => w > 0 && h > 0 ).map( ( rect ) => {
+
+			const [ x, y, w, h ] = rect, from = [ x / size * 2 - 1, 1 - ( y + h ) / size * 2 ], to = [ ( x + w ) / size * 2 - 1, 1 - y / size * 2 ];
+			return { rect, planes: [ u, v ].flatMap( ( axis, i ) => {
+
+				const at = dot( axis, c );
+				return [ [ ...axis, - ( at + from[ i ] * half[ i ] ) ], [ ...axis.map( ( a ) => - a ), at + to[ i ] * half[ i ] ] ] as unknown as Plane[];
+
+			} ) };
+
+		} );
 
 	}
 
@@ -264,10 +364,13 @@ export class Maps {
 
 		} else {
 
+			const { slid } = this;
+			if ( slid.size ) this.sliding( fine, [ ...slid.keys() ] );
 			// (a layer without an older map goes by the last one drawn, so it waits for that; the first of all has nothing to go by)
-			const old = due.filter( ( layer ) => shows[ this.placeOf( layer ) ] ), some: number[][] = due.filter( ( layer ) => ! shows[ this.placeOf( layer ) ] ).map( ( layer ) => [ layer ] );
+			const whole = due.filter( ( layer ) => ! slid.has( layer ) ), old = whole.filter( ( layer ) => shows[ this.placeOf( layer ) ] ), some: number[][] = whole.filter( ( layer ) => ! shows[ this.placeOf( layer ) ] ).map( ( layer ) => [ layer ] );
 			for ( let n = 0; n < old.length; n += fine.together ) some.push( old.slice( n, n + fine.together ) );
 			for ( const layers of some ) this.finely( fine, layers );
+			slid.clear();
 
 		}
 		this.due = [];
@@ -293,6 +396,55 @@ export class Maps {
 
 	}
 
+	/** Moves over what some maps still show, and draws what has come in. */
+	private sliding( fine: Fine, layers: readonly number[] ): void {
+
+		const { kit, depth, shows, told, options: { which, label, size, coarse = 1 }, casters } = this;
+		const strips = layers.flatMap( ( layer ) => this.strips( layer ).map( ( strip ) => ( { layer, ...strip } ) ) );
+		this.aside ??= kit.texture( `${ label }, as they were`, 'depth16unorm', [ size, size, ASIDE ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+		const step = kit.render( 'maps, slid', slid, { targets: [], depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'always' } } );
+		// (a map's strips go together, and so many maps as there is room for what they showed)
+		for ( let n = 0; n < layers.length; n += ASIDE ) {
+
+			const those = layers.slice( n, n + ASIDE ), own = strips.filter( ( { layer } ) => those.includes( layer ) ), asides = this.aside;
+			const maps = own.map( ( { layer, planes } ): FineMap => ( { planes, toward: this.stands[ layer ].d, flat: coarse * 2 * this.kept[ layer ].reach / size, numbers: told[ layer ], layer, past: null } ) );
+			const lists = own.map( ( { planes } ) => casters.list( planes, which, 'left' ) ), told_ = those.map( ( layer ) => {
+
+				const { by, deeper } = this.slid.get( layer )!, data = new ArrayBuffer( 16 );
+				new Int32Array( data ).set( by );
+				new Float32Array( data )[ 2 ] = deeper;
+				return kit.uniform( 'slid', new Uint8Array( data ) );
+
+			} );
+			kit.submit( label, ( encoder ) => {
+
+				if ( maps.length ) fine.begin( encoder, depth, maps, which );
+				those.forEach( ( layer, k ) => encoder.copyTextureToTexture( { texture: depth, origin: [ 0, 0, layer ] }, { texture: asides, origin: [ 0, 0, k ] }, [ size, size, 1 ] ) );
+				those.forEach( ( layer, k ) => this.pass( encoder, layer, 'clear', null, ( pass, bindings ) => {
+
+					step.set( pass, { slid: told_[ k ], was: { texture: asides, view: asides.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) } } );
+					pass.draw( 3 );
+					own.forEach( ( { layer: of, rect }, i ) => {
+
+						if ( of !== layer ) return;
+						pass.setScissorRect( ...rect );
+						this.step.set( pass, { ...bindings, materials: casters.materials } );
+						casters.draw( pass, lists[ i ] );
+						fine.draw( pass, i, 1, FINELY, bindings );
+
+					} );
+
+				} ) );
+				if ( maps.length ) fine.finish( encoder );
+
+			} );
+			for ( const one of told_ ) one.destroy();
+
+		}
+		for ( const layer of layers ) shows[ layer ] = told[ layer ];
+
+	}
+
 	private pass( encoder: Encoder, layer: number, load: 'clear' | 'load', list: { instances: GpuBuffer } | null, more?: ( pass: RenderPass, bindings: Bindings ) => void ): void {
 
 		const map = { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 };
@@ -311,6 +463,7 @@ export class Maps {
 	destroy(): void {
 
 		this.depth.destroy();
+		this.aside?.destroy();
 		this.numbers.destroy();
 		this.each.destroy();
 

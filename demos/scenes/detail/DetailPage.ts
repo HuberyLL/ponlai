@@ -72,7 +72,7 @@ function copiesOf( ball: readonly number[], copies = { side: 1, apart: 0 } ): { 
 }
 
 interface Side { view: Picks; lights: Picks; /** what its last picture showed */ hiding: Hiding | null }
-interface Shown { file: ThingFile; detail: Detail; sheets: GpuTexture; skins: GpuBuffer }
+interface Shown { file: ThingFile; packed: Packed; detail: Detail; sheets: GpuTexture; skins: GpuBuffer }
 
 export async function startDetail( address: string ): Promise<void> {
 
@@ -113,7 +113,7 @@ export async function startDetail( address: string ): Promise<void> {
 		}
 		const skins = new Float32Array( SKINS * SKIN );
 		file.materials.forEach( ( { surface }, k ) => skins.set( skinOf( surface, k ), k * SKIN ) );
-		return { file, detail: new Detail( kit, packed, motion ), sheets, skins: kit.uniform( 'skins', skins ) };
+		return { file, packed, detail: new Detail( kit, packed, motion ), sheets, skins: kit.uniform( 'skins', skins ) };
 
 	}
 
@@ -144,7 +144,7 @@ export async function startDetail( address: string ): Promise<void> {
 
 		const t0 = now(), { width, height } = job, turns = job.turns ?? 16;
 		if ( ! things.has( job.thing ) ) things.set( job.thing, load( job.thing ) );
-		const { file, detail, sheets, skins } = await things.get( job.thing )!;
+		const { file, packed, detail, sheets, skins } = await things.get( job.thing )!;
 		const most = Math.max( 40000, job.limit === 0 ? Math.ceil( file.finest / 60 ) : 4000000 ), side = sideOf( job.limit === 0 ? `finest ${ job.thing }` : 'ours', { queue: 2 * most, picks: most, places: 1e6, late: 2 * most } );
 		if ( target?.width !== width || target.height !== height ) target = { ...idTarget( kit, width, height ), width, height, light: kit.buffer( 'light', width * height * 16 ), bytes: kit.buffer( 'bytes', width * height * 4 ), depths: new Map() };
 		const { ids, depth, idView, depthView, light, bytes, depths } = target;
@@ -258,10 +258,10 @@ export async function startDetail( address: string ): Promise<void> {
 			seenOf = { pixels: all.length, triangles: once.size };
 			// (by what they are: triangles drawn, those of blocks of which something is seen, those seen, those of the finest)
 			const shownPicks = new Set( Array.from( once, ( id ) => id >>> 7 ) ), room = side.view.room.picks, lists = new Uint32Array( await kit.read( side.view.picks ) ), many = await Promise.all( side.view.args.map( async ( b ) => new Uint32Array( await kit.read( b ) ) ) );
-			const blockU = new Uint32Array( detail.packed.blocks ), blockF = new Float32Array( detail.packed.blocks );
+			const blockU = new Uint32Array( packed.blocks ), blockF = new Float32Array( packed.blocks );
 			for ( const go of [ 0, 1 ] ) for ( const full of [ 0, 1 ] ) for ( let k = 0; k < many[ go ][ 5 + 4 * full ]; k ++ ) {
 
-				const at = go * room + ( full ? room - 1 - k : k ), o = lists[ at * 2 + 1 ] * 16, n = blockU[ o + 11 ] & 0xffff, name = file.materials[ detail.packed.triangles[ blockU[ o + 10 ] ] >>> 24 ].name;
+				const at = go * room + ( full ? room - 1 - k : k ), o = lists[ at * 2 + 1 ] * 16, n = blockU[ o + 11 ] & 0xffff, name = file.materials[ packed.triangles[ blockU[ o + 10 ] ] >>> 24 ].name;
 				[ n, shownPicks.has( at ) ? n : 0, blockF[ o + 8 ] === 0 ? n : 0 ].forEach( ( v, i ) => seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] = ( seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] ?? 0 ) + v );
 
 			}

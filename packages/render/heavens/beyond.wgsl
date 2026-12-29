@@ -1,6 +1,6 @@
 // beyond.wgsl: what stands beyond the air, as the air lets it through to an eye near the sea: the great moon ( ball.wgsl ), the coloured
-// light ( drapes.wgsl ), the Milky Way ( galaxy.wgsl ) and the stars. `view` puts a picture of it together; `all_round` what of it lights
-// the clouds and what the sea mirrors.
+// light ( drapes.wgsl ), the Milky Way ( galaxy.wgsl ) and the stars. `view` puts a picture of it together, `view_past` only where nothing
+// stands before the sky; `all_round` what of it lights the clouds and what the sea mirrors.
 //!use common.wgsl
 //!use ball.wgsl
 //!use drapes.wgsl
@@ -167,17 +167,23 @@ fn shooting( at: vec2f, d: vec3f ) -> vec3f {
 }
 
 @compute @workgroup_size( 8, 8 )
-fn view( @builtin( global_invocation_id ) g: vec3u ) {
+fn view( @builtin( global_invocation_id ) g: vec3u ) { show( g.xy ); }
 
-	if ( any( g.xy >= B.size ) ) { return; }
+@group( 0 ) @binding( 16 ) var fronts: texture_depth_2d;			// 0 where nothing stands
+@compute @workgroup_size( 8, 8 )
+fn view_past( @builtin( global_invocation_id ) g: vec3u ) { if ( textureLoad( fronts, g.xy, 0 ) <= 0.0 ) { show( g.xy ); } else { textureStore( out, g.xy, vec4f( 0.0 ) ); } }
 
-	let at = vec2f( g.xy ) + 0.5;
+fn show( g: vec2u ) {
+
+	if ( any( g >= B.size ) ) { return; }
+
+	let at = vec2f( g ) + 0.5;
 	let q = at / vec2f( B.size ) * 2.0 - 1.0;
 	let d = normalize( B.ahead.xyz + q.x * B.right.xyz - q.y * B.up.xyz );
-	let m = moon_in( g.xy );
+	let m = moon_in( g );
 	let through = cleared( d.z, KEEPS );
 	let l = m.xyz * through + ( curtains( d ) + ( B.airglow.xyz + milky( d ) ) * through + starlight( at, d ) + shooting( at, d ) ) * ( 1.0 - m.w );
-	textureStore( out, g.xy, vec4f( l / B.unit, 1.0 ) );
+	textureStore( out, g, vec4f( l / B.unit, 1.0 ) );
 
 }
 

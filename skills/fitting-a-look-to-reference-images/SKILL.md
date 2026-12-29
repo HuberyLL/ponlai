@@ -113,7 +113,7 @@ If the images are given, skip this step, but check them against it and ask for w
    that carry the lighting (lit against shadowed, sky against ground, distant against near).
 3. Record one measurement per region per view: the view geometry, the region class, the reference's
    values, your values and the gap. Where the renderer offers them, also read your frame's values
-   from the renderer (`tools/kit/probe.mjs`: the exposure, the lights, linear radiance over a box).
+   from the renderer (the exposure, the lights, linear radiance over a box).
    They tell a lighting gap apart from a post-processing gap.
 
 ### 3. Diagnose each gap
@@ -123,8 +123,7 @@ If the images are given, skip this step, but check them against it and ask for w
    white balance). A gap that only shadowed areas show is in the ambient light. A gap that grows
    with distance is in the atmosphere. The table below names the layer to check first for what a
    viewer sees; stop at the first cause you find.
-2. For each gap, name the parameter that can reduce it ([look-parameters.md](look-parameters.md)
-   lists this renderer's), and test that it does: move the parameter once in each direction, render,
+2. For each gap, name the parameter that can reduce it, and test that it does: move the parameter once in each direction, render,
    and check whether the gap changes and nothing else changes more. A parameter that does not change
    the gap is not the cause.
 3. A gap that no lighting, atmosphere or post-processing parameter can change lies in a material's

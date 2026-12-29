@@ -50,8 +50,8 @@ export class LiveAir implements AirTables {
 
 	}
 
-	/** Goes on to the scene's second `s`; `at` tells how things are at any second, a little ahead too. What a frame shows is in `unit`. */
-	frame( encoder: Encoder, s: number, at: ( s: number ) => AirState, state = at( s ) ): void {
+	/** Goes on to the scene's second `s`, `seconds` after the last frame; `at` tells how things are at any second, a little ahead too. What a frame shows is in `unit`. */
+	frame( encoder: Encoder, s: number, seconds: number, at: ( s: number ) => AirState, state = at( s ) ): void {
 
 		this.spent.splice( 0 ).forEach( ( b ) => b.destroy() );
 		if ( ! this.first || ! this.second || s < this.first.at || ( this.third && s > this.third.at ) ) {
@@ -89,8 +89,8 @@ export class LiveAir implements AirTables {
 			this.third = alike( state, this.second.state ) ? { at: next, state, tables: this.second.tables, works: [], spent: [] } : this.moment( next, state, tables );
 
 		}
-		// so many that it is done when it is needed
-		const { first, second, third } = this, left = Math.max( ( second.at - s ) * FRAMES - 2, 1 );
+		// so many that it is done when it is needed, by how fast frames follow one another: were some left over, they would all fall to one
+		const { first, second, third } = this, left = Math.max( ( second.at - s ) / Math.max( seconds, 1 / 240 ) - 2, 1 );
 		this.run( encoder, third, Math.ceil( third.works.length / left ) );
 		this.between( encoder, first, second, ( s - first.at ) / ( second.at - first.at ), state );
 

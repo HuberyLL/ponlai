@@ -24,7 +24,7 @@
 // - `appPolicy( cmd, args )` gives the command line that starts a child with the policy, for a
 //   child that cannot re-execute itself (one with an IPC channel, which an exec closes).
 // - A Python tool that does heavy work re-executes itself the same way with os.execv; a new one
-//   copies those few lines of diff-set.py.
+//   copies those few lines of img.py.
 // - The CLI runs any command with the policy, such as `npm run build`'s tsc and vite.
 // Chrome's helper processes (GPU, renderers, the world's workers) set their own QoS and are not
 // held back; the node side of a capture (decode, compare, PNG writes, while it holds a GPU slot)

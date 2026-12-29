@@ -185,10 +185,15 @@ def frame( sex, c, p ):
 		* ( 1 + .13 * a - .05 * thin + .05 * ( fit - .5 ) - .03 * e + .03 * bone ),
 		slope=p.get( 'slope', 0. ) + .5 * e
 	)
+	if a > 0:
+		# the arms of a stout one hang further from the sides
+		out[ 'stand' ] = dict( p[ 'stand' ] ) | {
+			k: ( p[ 'stand' ][ k ][ 0 ] - 6. * a, ) + tuple( p[ 'stand' ][ k ][ 1: ] ) for k in ( 'arml', 'armr' )
+		}
 	if e > .02:
 		# with the years the back rounds, the head goes forward, the knees do not straighten
 		out[ 'stoop' ] = 9. * e
-		st = dict( p[ 'stand' ] )
+		st = dict( out.get( 'stand', p[ 'stand' ] ) )
 		st[ 'legl' ] = tuple( v + q for v, q in zip( st[ 'legl' ], ( 0, -3 * e, 6 * e, -3 * e, 0 ) ) )
 		st[ 'legr' ] = tuple( v + q for v, q in zip( st[ 'legr' ], ( 0, -3 * e, 6 * e, -3 * e, 0 ) ) )
 		out[ 'stand' ] = st

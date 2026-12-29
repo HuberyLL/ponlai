@@ -94,6 +94,35 @@ def write( path, numbers, arrays ):
 		f.write( z )
 	return len( z ), at + len( j )
 
+def unbent( A, unit ):
+	"""The strands' points again out of `begins`, `first`, `bends` and `strays` ( PeopleFile.ts strandPoints )"""
+	n = len( A[ 'first' ] )
+	first, turns = A[ 'first' ].astype( np.int64 ), A[ 'bends' ].reshape( n, 6, 3 ).astype( np.int64 ) * unit
+	q = np.zeros( ( n, 8, 3 ), np.int64 )
+	q[ :, 1 ] = first
+	for k in range( 2, 8 ):
+		q[ :, k ] = 2 * q[ :, k - 1 ] - q[ :, k - 2 ] + turns[ :, k - 2 ]
+	# ( each piece from the last point of the one before, round the ends of 16 bits )
+	begins = np.cumsum( A[ 'begins' ].astype( np.int64 ) + np.concatenate( [ np.zeros( ( 1, 3 ), np.int64 ), q[ :-1, 7 ] ] ), 0 )
+	p = ( ( begins & 65535 )[ :, None ] + q ).clip( 0, 65535 )
+	return np.concatenate( [ p, A[ 'strays' ].reshape( n, 8, 1 ).astype( np.int64 ) * 257 ], 2 ).reshape( -1, 4 ).astype( np.uint16 )
+
+def read( path ):
+	"""The numbers and the arrays of a finished file, the strands put together again"""
+	b = gzip.decompress( open( path, 'rb' ).read() )
+	assert b[ :4 ] == b'PPL2', path
+	n = struct.unpack( '<I', b[ 4:8 ] )[ 0 ]
+	h, A = json.loads( b[ 8:8 + n ] ), {}
+	for k, a in h[ 'arrays' ].items():
+		v = np.frombuffer( b, a[ 'type' ], int( np.prod( a[ 'shape' ] ) ), 8 + n + a[ 'at' ] )
+		if 'lies' in a:
+			v = v.reshape( a[ 'shape' ][ -1 ], -1 )
+			v = ( np.cumsum( v, 1, dtype=v.dtype ) if a[ 'lies' ] == 'steps' else v ).T
+		A[ k ] = v.reshape( a[ 'shape' ] )
+	if 'bends' in A:
+		A[ 'strand' ] = unbent( A, np.array( h[ 'numbers' ][ 'hair' ][ 'bend' ] ) )
+	return h[ 'numbers' ], A
+
 def save( name, numbers, arrays ):
 	"""One finished file: OUT<name>.bin"""
 	packed, whole = write( f'{OUT}{name}.bin', numbers, arrays )

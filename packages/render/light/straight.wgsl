@@ -14,7 +14,7 @@ const TURNS = 4u;
 	var front = vec3f( 0 );
 	var back = vec3f( 0 );
 	let own = surface( p.faces, m.kind );
-	sparing( ( p.index * 2654435769u ) >> 28 );
+	sparing( 4, ( p.index * 2654435769u ) >> 28 );
 	for ( var i = ( ( p.index * 2654435769u ) >> 30 ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
 		let c = dot( p.faces, beamToward( i ) );

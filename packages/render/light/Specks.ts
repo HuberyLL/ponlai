@@ -6,19 +6,32 @@ import common from './common.wgsl?raw';
 import mistCode from './mist.wgsl?raw';
 import speck from './speck.wgsl?raw';
 import specks from './specks.wgsl?raw';
+import own from './specks-own.wgsl?raw';
+import latest from './specks-late.wgsl?raw';
 import overlay from './overlay.wgsl?raw';
 
 /** Numbers in a speck. */
 const WORDS = 16;
+/** one lies over the other, and only shines where it hides nothing */
+const OVER = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, LAID = { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: OVER, alpha: OVER } } ] };
 
 export class Specks {
 
-	readonly all: GpuBuffer;
+	all: GpuBuffer;
 	private picture: GpuTexture | null = null;
+	private size: GpuBuffer | null = null;
 
-	constructor( private readonly kit: Kit, readonly count: number ) {
+	constructor( private readonly kit: Kit, public count = 0 ) {
 
-		this.all = kit.buffer( 'specks', count * WORDS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.all = kit.buffer( 'specks', Math.max( count, 1 ) * WORDS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+
+	}
+
+	/** From now on there are so many. Where there was no room for them, nothing is left of those there were. */
+	hold( count: number ): void {
+
+		this.count = count;
+		this.all = this.kit.roomy( this.all, count * WORDS * 4 );
 
 	}
 
@@ -32,8 +45,7 @@ export class Specks {
 			this.picture = kit.texture( 'specks', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 
 		}
-		const picture = this.picture, over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-		const step = kit.render( 'specks', [ common, mistCode, speck, specks ], { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: over, alpha: over } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		const picture = this.picture, step = kit.render( 'specks', [ common, mistCode, speck, own, specks ], { ...LAID, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
 		kit.submit( 'specks', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'specks', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
@@ -46,10 +58,27 @@ export class Specks {
 
 	}
 
+	/** Lays them right over a picture of any size, for what is so fine and so fast that no picture tells anything of the next: gathering would leave a haze of it. `seen`: the picture that they stand in. */
+	late( seen: Seen, onto: GpuTexture, mist: Bindings ): void {
+
+		const { kit } = this, step = kit.render( 'specks, late', [ common, mistCode, speck, specks, latest ], { ...LAID, fragment: 'late' } ), size = this.size ??= kit.buffer( 'specks, onto', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		kit.device.queue.writeBuffer( size, 0, Float32Array.of( onto.width, onto.height, 0, 0 ) );
+		kit.submit( 'specks, late', ( encoder ) => {
+
+			const pass = encoder.beginRenderPass( { label: 'specks, late', colorAttachments: [ { view: onto.createView(), loadOp: 'load', storeOp: 'store' } ] } );
+			step.set( pass, { eye: seen.eye, specks: this.all, onto: size, stands: seen.depth, ...mist } );
+			pass.draw( 4, this.count );
+			pass.end();
+
+		} );
+
+	}
+
 	destroy(): void {
 
 		this.all.destroy();
 		this.picture?.destroy();
+		this.size?.destroy();
 
 	}
 

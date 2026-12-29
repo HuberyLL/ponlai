@@ -21,6 +21,10 @@ struct Sight {
 	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does,
 	comes: u32,					// and so many looks go to what will have come into sight by then
 	size0: vec2u,				// the size of the frame before's picture
+	then: f32,					// how many rounds of looks there were up to this frame, one at every tile in each,
+	now: f32,					// and with it
+	airs: f32,					// so much what is found of the air's shade counts beside what was known ( veil.wgsl )
+	news: u32,					// 1: what the looks found new up to the last frame is in the picture; 2: what they did up to this one goes into it now ( fuse.wgsl ); 3: both
 };
 @group( 0 ) @binding( 56 ) var<uniform> E: Sight;
 
@@ -41,14 +45,16 @@ fn way_at( q: vec2f ) -> vec3f {
 
 }
 
-// Where a look falls in the picture, in texels: the n-th at a tile in a frame. Sixteen frames go through all of a tile's texels, any four in a row are far apart.
-fn spot( tile: vec2u, n: u32, frame: u32 ) -> vec2f {
+// Which of a tile's sixteen texels a look falls on, by how many there were at it before.
+fn place_of( tile: vec2u, many: u32 ) -> u32 { return ( many + hash3( vec3u( tile, 5u ) ).x ) & 15u; }
 
-	let own = hash3( vec3u( tile, 5u ) ).x;
-	let i = ( frame + n + own ) & 15u;
+// Where in the picture that is, in texels, for the n-th look at a tile in this frame. place: that of the first one. Sixteen in a row go through all texels, any four are far apart.
+fn spot( tile: vec2u, n: u32, place: u32 ) -> vec2f {
+
+	let i = ( place + n ) & 15u;
 	let b = vec4u( i, i >> 1u, i >> 2u, i >> 3u ) & vec4u( 1u );
 	let p = vec2u( 2u * ( b.x ^ b.y ) + ( b.z ^ b.w ), 2u * b.x + b.z );
-	return vec2f( tile * SIDE + p ) + unit3( vec3u( tile.x | ( n << 16u ), tile.y, frame ) ).xy;
+	return vec2f( tile * SIDE + p ) + unit3( vec3u( tile.x | ( n << 16u ), tile.y, E.frame ) ).xy;
 
 }
 
@@ -73,6 +79,17 @@ fn unpacked( v: vec4u, frame: u32 ) -> Shot {
 	return Shot( vec4f( unpack2x16float( v.x ), unpack2x16float( v.y ) ), k * k, unpack2x16float( v.z ).x, f32( ( v.z >> 16u ) & 0xffu ) / 255.0, ( v.w >> 28u ) & 3u, v.w >> 30u, ( v.z >> 24u ) == ( frame & 0xffu ) );
 
 }
+
+// What stands in the place of a look at a tile that nobody sees ( pick.wgsl ): for fuse.wgsl none of this frame.
+const NO_LOOK = 2u;
+// What pick.wgsl tells of a tile: 1 if it gets more than one look, NO_LOOK if none, as it is covered; and the place of its first ( `spot` ).
+fn dealt( how: u32, place: u32 ) -> u32 { return how | ( place << 4u ); }
+fn how_dealt( v: u32 ) -> u32 { return v & 15u; }
+fn place_dealt( v: u32 ) -> u32 { return v >> 4u; }
+fn no_look( frame: u32 ) -> vec4u { return vec4u( 0u, 0u, ( ( frame + 128u ) & 0xffu ) << 24u, 0xffffffffu ); }
+// And in the place of one that is to come: where it falls.
+fn a_look( place: u32 ) -> vec4u { return vec4u( place, 0u, 0u, 0u ); }
+fn is_no_look( v: vec4u, frame: u32 ) -> bool { return v.w == 0xffffffffu && ( v.z >> 24u ) == ( ( frame + 128u ) & 0xffu ); }
 
 const SKY = 20000.0;		// m: as far off as this counts what has no cloud
 

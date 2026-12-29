@@ -4,18 +4,22 @@
 // The ground is first drawn from right above, near the eye finely and farther off more coarsely, so that a blade can ask how
 // high it stands and how much of the ground there is turf. With the distance there are fewer and wider blades ( sow.wgsl ):
 // each ring round the eye has a grid twice as wide as the last, and of its blades those that are in the last one's, too.
-import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import corner from '../land/corner.wgsl?raw';
 import shares from '../land/shares.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
 import { planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
+import rained from '../rain/rained.wgsl?raw';
+import behind from '../things/behind.wgsl?raw';
 import blade from './blade.wgsl?raw';
 import lay from './lay.wgsl?raw';
 import sow from './sow.wgsl?raw';
 
 /** half the sides of the pictures of the ground, metres ( grass asks the first two, the water all: sea.wgsl ), how many places they have on a side, and how high they reach up and down together */
 const HALVES = [ 40, 200, 1200 ], SIDE = 1024, HIGH = 4000;
+/** when the eye has gone so far, of that half, one is drawn anew; and after so many times as far at once, whatever else is */
+const STEP = 1 / 64, LEAP = 4;
 /** how far the finest places lie from each other ( sow.wgsl ) */
 const PLACE = 0.04;
 /** each ring: how far it goes, in how many pieces its blades bend, and how many there may be */
@@ -35,6 +39,8 @@ export class Lawn {
 	private readonly green: GpuBuffer;
 	private readonly rings: Ring[];
 	private readonly middles: ( [ number, number ] | null )[] = HALVES.map( () => null );
+	/** which ground each of them shows ( Tiles.turn ) */
+	private readonly turns = HALVES.map( () => - 1 );
 	private readonly bare: Record<string, GpuBuffer | GpuTexture | GpuSampler>;
 
 	/** `bare`: what sharesAt reads; `green`: the turf's own colour. */
@@ -53,11 +59,19 @@ export class Lawn {
 
 	}
 
-	/** Draws the ground from above. */
+	/** Draws the ground from above, where the eye has gone on or the ground is another than it was: one picture of it in a frame, the one that is farthest behind. */
 	lay( encoder: Encoder, eye: Vec, tiles: Tiles, ground: Record<string, GpuBuffer | GpuTexture | GpuSampler> ): void {
 
+		const behind = HALVES.map( ( half, k ) => {
+
+			const middle = this.middles[ k ];
+			return middle ? Math.hypot( eye[ 0 ] - middle[ 0 ], eye[ 2 ] - middle[ 1 ] ) / ( half * STEP ) + ( this.turns[ k ] === tiles.turn ? 0 : 1 ) : Infinity;
+
+		} ), next = behind.indexOf( Math.max( 1, ...behind ) );
 		HALVES.forEach( ( half, k ) => {
 
+			if ( k !== next && behind[ k ] < LEAP ) return;
+			this.turns[ k ] = tiles.turn;
 			// ( by whole places, so that each shows the same spot from one picture to the next )
 			const texel = 2 * half / SIDE, middle: [ number, number ] = [ Math.round( eye[ 0 ] / texel ) * texel, Math.round( eye[ 2 ] / texel ) * texel ];
 			this.middles[ k ] = middle;
@@ -79,8 +93,8 @@ export class Lawn {
 
 	}
 
-	/** Finds the blades that are in sight. */
-	sow( encoder: Encoder, uniform: GpuBuffer, view: View ): void {
+	/** Finds the blades that are in sight, and not hidden by what is in the picture `before` them. */
+	sow( encoder: Encoder, uniform: GpuBuffer, view: View, before: Bindings ): void {
 
 		const { kit, middles } = this, { queue } = kit.device, { eye } = view;
 		queue.writeBuffer( this.sown, 0, Float32Array.of( ...planesOf( view.clip ), ...middles[ 0 ]!, ...middles[ 1 ]!, ...HALVES.slice( 0, 2 ), 0, 0 ) );
@@ -92,18 +106,19 @@ export class Lawn {
 			new Int32Array( numbers.buffer )[ 6 ] = k;
 			queue.writeBuffer( ring, 0, numbers );
 			queue.writeBuffer( args, 0, Uint32Array.of( ( r.rows + 1 ) * 2 - 1, 0, 0, 0 ) );
-			kit.compute( 'sow', frame + shares + sow ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
+			kit.compute( 'sow', frame + shares + behind + sow ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare, ...before }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
 
 		} );
 		pass.end();
 
 	}
 
-	draw( pass: RenderPass, uniform: GpuBuffer ): void {
+	/** `roofs`: what keeps the rain off ( rain/Roofs.ts ). */
+	draw( pass: RenderPass, uniform: GpuBuffer, roofs: GpuTexture ): void {
 
 		RINGS.forEach( ( r, k ) => {
 
-			this.kit.render( 'blades', frame + shares + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
+			this.kit.render( 'blades', frame + shares + rained + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
 			pass.drawIndirect( this.rings[ k ].args, 0 );
 
 		} );

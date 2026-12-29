@@ -23,6 +23,7 @@
 @group( 0 ) @binding( 65 ) var struck: texture_3d<f32>;								// as `glow`, the light of a stroke of lightning alone at its full strength
 @group( 0 ) @binding( 66 ) var<storage, read_write> flashes: array<vec2u>;			// what the clouds make of that, for each look, half floats
 
+override COVERED: bool = false;	// whether anything stands before the sky ( pick.wgsl )
 override SHARE: f32 = 0.3;		// of all that a look can lose: after so much the light is worked out anew
 override LONG: f32 = 4.0;		// cells of the nets: or after so far
 override HOPS: u32 = 6u;		// looks towards the lamp through the shapes
@@ -361,16 +362,21 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 			if ( ! alive ) {
 
-				let n = atomicAdd( &rays[ 0 ], 1u );
+				var n = atomicAdd( &rays[ 0 ], 1u );
+				var tile = tile_of( n, across );
+				// ( past those that nobody sees )
+				while ( COVERED && n < plain && all( tile < E.tiles ) && is_no_look( shots[ shot_at( tile, 0u ) ], E.frame ) ) { n = atomicAdd( &rays[ 0 ], 1u ); tile = tile_of( n, across ); }
 				if ( n >= plain + more + E.comes ) { break; }
 				early = n >= plain + more;
-				var tile = tile_of( n, across );
 				var which = 0u;
+				var place = 0u;
+				if ( n < plain && all( tile < E.tiles ) ) { place = shots[ shot_at( tile, 0u ) ].x; }
 				if ( n >= plain && ! early ) {
 
 					let one = atomicLoad( &rays[ 2u + n - plain ] );
 					which = one >> 30u;
-					tile = vec2u( ( one & 0x3fffffffu ) % E.tiles.x, ( one & 0x3fffffffu ) / E.tiles.x );
+					place = ( one >> 24u ) & 15u;
+					tile = vec2u( ( one & 0xffffffu ) % E.tiles.x, ( one & 0xffffffu ) / E.tiles.x );
 
 				}
 				if ( early ) {
@@ -385,7 +391,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 					if ( any( tile >= E.tiles ) ) { continue; }
 					shot = shot_at( tile, which );
-					q = spot( tile, which, E.frame );
+					q = spot( tile, which, place );
 					if ( any( q >= vec2f( E.size ) ) ) { continue; }
 					d = way_at( q );
 

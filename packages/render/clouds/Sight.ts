@@ -8,10 +8,12 @@ import { shader } from './shaders.ts';
 import type { CloudPicture } from './Steady.ts';
 
 type V3 = readonly [ number, number, number ];
-const SIDE = 4, FEW = 4, WORDS = 72;
+const SIDE = 4, FEW = 4, WORDS = 76;
 /** Texels that share one way through the air, and slices of that (veil.wgsl). */
 const PART = 8, SLICES = 32;
 
+/** The share of the looks' news by which the whole picture goes with them, and of what one way through the air finds, each by a round of looks (fuse.wgsl, veil.wgsl). Rounds are counted up to so many. */
+const NEW = 0.15, ROUNDS = 1024;
 /** s: so far ahead of a camera that turns it asks for what will come into sight; and how many looks do that, as a share of the tiles. */
 const AHEAD = 0.75, COMES = 1 / 32;
 
@@ -25,8 +27,9 @@ export interface SightOptions {
 	more?: number;
 	/** how many work at it at once, 64 looks each */
 	groups?: number;
-	/** it looks in one of so many frames: what no eye sees may come a frame late */
+	/** a round of its looks takes so many of all the work; and it looks only when so much of one has come together, for each picture costs it something, however few its looks: what no eye sees may come late */
 	every?: number;
+	least?: number;
 	/** other values for the numbers that glance.wgsl may be given, and fuse.wgsl */
 	constants?: Record<string, number>;
 	joins?: Record<string, number>;
@@ -35,6 +38,8 @@ export interface SightOptions {
 export interface Between { seconds: number; moved: readonly V3[]; gain: number; stroke?: number }
 /** What a stroke of lightning needs beside: for each look the light it brings the clouds, and the pictures of that; and in their place next to nothing while there is none. */
 interface Flashes { looks: GpuBuffer; pictures: readonly GpuTexture[]; gleam: GpuTexture }
+/** What stands before the sky, in a picture of any size: how deep it lies, `near` metres over how far off it is along the way the camera looks, 0 where nothing stands. `foot`: m over the sea, under which there is no cloud. `reach`: beside what is seen of the sky so many squares of eight by eight texels are looked at too: 1 at least. `far`: m, how far off it may hide a cloud: whoever asks the picture what stands before farther things needs it there. */
+export interface Before { depth: GpuTexture; near: number; foot: number; reach: number; far: number }
 /** A picture that tells apart what the clouds' shade leaves of the clear air's own light. */
 export interface Sighted extends CloudPicture { kept: GpuTexture }
 
@@ -57,6 +62,8 @@ interface Sized {
 	shots: GpuBuffer;
 	rays: GpuBuffer;
 	crowded: GpuBuffer;
+	/** how deep what stands before the sky lies in every square of eight by eight, and how much of that is open */
+	covers: GpuBuffer;
 	/** how much more the looks of every tile found than the picture had, and what of that is added to it */
 	news: GpuBuffer;
 	shifts: readonly GpuTexture[];
@@ -64,7 +71,7 @@ interface Sized {
 	flashes: Flashes | null;
 }
 const flashing = ( { looks, gleam, pictures }: Flashes ): ( GpuBuffer | GpuTexture )[] => [ looks, gleam, ...pictures ];
-const allOf = ( { shots, rays, crowded, news, shifts, pictures, veils, flashes }: Sized ): ( GpuBuffer | GpuTexture )[] => [ shots, rays, crowded, news, ...shifts, ...pictures.flatMap( ( p ) => [ p.light, p.far, p.kept ] ), ...veils, ...flashes ? flashing( flashes ) : [] ];
+const allOf = ( { shots, rays, crowded, covers, news, shifts, pictures, veils, flashes }: Sized ): ( GpuBuffer | GpuTexture )[] => [ shots, rays, crowded, covers, news, ...shifts, ...pictures.flatMap( ( p ) => [ p.light, p.far, p.kept ] ), ...veils, ...flashes ? flashing( flashes ) : [] ];
 
 export class Sight {
 
@@ -73,19 +80,29 @@ export class Sight {
 	private here: Sized;
 	private from: Sized;
 	private readonly E: GpuBuffer;
+	private readonly C: GpuBuffer;
+	/** whether anything stood before the sky in this frame */
+	private covered = false;
 	private readonly numbers = new ArrayBuffer( WORDS * 4 );
 	private before: View | Round | null = null;
 	private turn = 0;
-	/** in how many frames it has looked */
+	/** how many rounds of looks it went through, one at every tile in each */
+	private round = 0;
+	/** whether what its looks found new goes into the whole picture now, and whether it did the last time */
+	private agrees = false;
+	private agreed = true;
+	/** in how many frames it has looked, and how many rounds of looks are through */
 	looked = 0;
+	through = 0;
 	private stroke = 0;
 	/** what went on since it looked last */
-	private owed: { frames: number; seconds: number; gain: number; moved: V3[] } = { frames: 0, seconds: 0, gain: 1, moved: [] };
+	private owed: { share: number; seconds: number; gain: number; moved: V3[] } = { share: 0, seconds: 0, gain: 1, moved: [] };
 	private readonly none: Flashes;
 
 	constructor( private readonly kit: Kit, /** px; another one counts from the next frame on */ public size: readonly [ number, number ], private readonly options: SightOptions = {} ) {
 
 		this.E = kit.buffer( 'clouds, sight', WORDS * 4, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.C = kit.buffer( 'clouds, what covers them', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.here = this.from = this.sized();
 		this.none = this.flashing( [ 1, 1 ], 1, [ 1, 1, 1 ] );
 
@@ -104,6 +121,7 @@ export class Sight {
 				shots: kit.buffer( 'clouds, looks', all * FEW * 16 ),
 				rays: kit.buffer( 'clouds, where to look', ( 2 + most ) * 4 ),
 				crowded: kit.buffer( 'clouds, where to look more', all * 4 ),
+				covers: kit.buffer( 'clouds, how deep it lies before them', columns[ 0 ] * columns[ 1 ] * 8 ),
 				news: kit.buffer( 'clouds, what is new', all * 64 ),
 				shifts: [ 0, 1, 2 ].map( () => kit.texture( 'clouds, how that shifts it', 'rgba16float', tiles, TEXTURE.SAMPLED | TEXTURE.STORAGE ) ),
 				veils: [ 0, 1 ].map( () => kit.texture( 'clouds, shade in the air', 'rgba16float', [ ...columns, 2 * SLICES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) ),
@@ -119,17 +137,17 @@ export class Sight {
 
 	}
 
-	/** The next frame's numbers. `top`: m, over which there is no cloud. Tells whether it looks in this one. */
-	set( view: View | Round, { stroke = 0, ...now }: Between, top: number ): boolean {
+	/** The next frame's numbers. `top`: m, over which there is no cloud; `goes`: how much of a round of all the work goes by. Tells whether it looks in this one. */
+	set( view: View | Round, { stroke = 0, ...now }: Between, top: number, goes = 1 ): boolean {
 
-		const { owed, options: { every = 1 } } = this;
-		owed.frames ++;
+		const { owed, options: { every = 1, least = 0 } } = this;
+		owed.share += goes / every;
 		owed.seconds += now.seconds;
 		owed.gain *= now.gain;
 		owed.moved = now.moved.map( ( m, k ) => m.map( ( v, c ) => v + ( owed.moved[ k ]?.[ c ] ?? 0 ) ) as unknown as V3 );
-		if ( this.before && owed.frames < every ) return false;
-		const { seconds, gain, moved } = owed;
-		this.owed = { frames: 0, seconds: 0, gain: 1, moved: [] };
+		if ( this.before && owed.share < least - 1e-6 ) return false;
+		const { seconds, gain, moved } = owed, share = Math.min( owed.share, 1 );
+		this.owed = { share: 0, seconds: 0, gain: 1, moved: [] };
 
 		this.from = this.here;
 		this.here = this.sized();
@@ -138,11 +156,17 @@ export class Sight {
 		u.set( [ ...size, ...tiles, ++ this.looked, most ], 44 );
 		const soon = going( view, last, seconds );
 		if ( soon ) f.set( soon, 56 );
-		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * COMES ) : 0;
+		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * COMES * share ) : 0;
 		u.set( from.size, 70 );
 		const stays = this.before ? Math.exp( - seconds / lasts ) : 0;
 		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );
 		this.stroke = stroke;
+		const to = this.round + share;
+		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, Math.floor( to ) > Math.floor( this.round ) ];
+		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** share ], 72 );
+		u[ 75 ] = ( this.agreed ? 1 : 0 ) | ( this.agrees ? 2 : 0 );
+		if ( this.agrees ) this.through ++;
+		this.round = to % ROUNDS;
 		if ( stroke > 0 ) this.here.flashes ??= this.flashing( size, tiles[ 0 ] * tiles[ 1 ] * FEW, [ ...columns, SLICES ] );
 		this.kit.device.queue.writeBuffer( this.E, 0, numbers );
 		this.before = view;
@@ -166,12 +190,21 @@ export class Sight {
 
 	}
 
-	/** Which texels to look at, and the looks. `around`: all that they need of the clouds. */
-	look( pass: ComputePass, around: Bindings, constants: Record<string, number> ): void {
+	/** Which texels to look at, and the looks. `around`: all that they need of the clouds; `before`: what stands before the sky, where none is needed. */
+	look( pass: ComputePass, around: Bindings, constants: Record<string, number>, before?: Before ): void {
 
-		const { kit, E, here: { rays, crowded, shots, tiles, veils }, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.from.pictures[ this.turn ^ 1 ].far;
-		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick' ).run( pass, { E, rays, crowded, far0 }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
-		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: veils[ this.turn ], gleam: this.now.gleam }, groups );
+		const { kit, E, C, here: { rays, crowded, covers, shots, tiles, columns, veils }, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.from.pictures[ this.turn ^ 1 ].far, COVERED = before ? 1 : 0;
+		this.covered = !! before;
+		if ( before ) {
+
+			const f = new Float32Array( [ before.foot, before.near, 0, before.far ] );
+			new Int32Array( f.buffer )[ 2 ] = before.reach;
+			kit.device.queue.writeBuffer( C, 0, f );
+			kit.compute( 'clouds, covers', shader( 'covers.wgsl' ), 'covers' ).run( pass, { E, depths: before.depth, covers_out: covers }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
+
+		}
+		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED } ).run( pass, { E, C, rays, crowded, shots, covers, far0 }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
+		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, COVERED, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: veils[ this.turn ], gleam: this.now.gleam }, groups );
 
 	}
 
@@ -181,8 +214,8 @@ export class Sight {
 		const { kit, E, here: { crowded, shots, news, shifts, size, tiles, pictures }, from, turn, options: { joins = {} } } = this, was = from.pictures[ turn ^ 1 ], now = pictures[ turn ], { looks: flashes, pictures: lit } = this.now, { pictures: lit0 } = this.flashesOf( from );
 		const held = { E, crowded, shots, smooth_, light0: was.light, far0: was.far, kept0: was.kept }, [ shift, shift_kept, shift_far ] = shifts, across = [ Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) ] as const;
 		kit.compute( 'clouds, compare', shader( 'fuse.wgsl' ), 'compare' ).run( pass, { ...held, news }, ...across );
-		kit.compute( 'clouds, agree', shader( 'fuse.wgsl' ), 'agree' ).run( pass, { E, news, shift_out: shift, shift_kept_out: shift_kept, shift_far_out: shift_far }, ...across );
-		kit.compute( 'clouds, fuse', shader( 'fuse.wgsl' ), 'fuse', { ...this.stroke > 0 ? { STRUCK: 1 } : {}, ...joins } ).run( pass, { ...held, flashes, shift, shift_kept, shift_far, flash0: lit0[ turn ^ 1 ], light_out: now.light, far_out: now.far, kept_out: now.kept, flash_out: lit[ turn ] }, Math.ceil( size[ 0 ] / 8 ), Math.ceil( size[ 1 ] / 8 ) );
+		if ( this.agrees ) kit.compute( 'clouds, agree', shader( 'fuse.wgsl' ), 'agree' ).run( pass, { E, news, shift_out: shift, shift_kept_out: shift_kept, shift_far_out: shift_far }, ...across );
+		kit.compute( 'clouds, fuse', shader( 'fuse.wgsl' ), 'fuse', { COVERED: this.covered ? 1 : 0, ...this.stroke > 0 ? { STRUCK: 1 } : {}, ...joins } ).run( pass, { ...held, flashes, shift, shift_kept, shift_far, flash0: lit0[ turn ^ 1 ], light_out: now.light, far_out: now.far, kept_out: now.kept, flash_out: lit[ turn ] }, Math.ceil( size[ 0 ] / 8 ), Math.ceil( size[ 1 ] / 8 ) );
 
 	}
 
@@ -222,7 +255,7 @@ export class Sight {
 	destroy(): void {
 
 		this.sizes.clear();
-		for ( const one of [ this.E, ...flashing( this.none ) ] ) one.destroy();
+		for ( const one of [ this.E, this.C, ...flashing( this.none ) ] ) one.destroy();
 
 	}
 

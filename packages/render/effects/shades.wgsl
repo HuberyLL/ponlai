@@ -1,13 +1,8 @@
-// needs: common.wgsl, fitted.wgsl, clouds.wgsl, castmap.wgsl
+// needs: common.wgsl, fitted.wgsl, clouds.wgsl, castmap.wgsl, cloudshades.wgsl
 // What pieces that fly about and dust leave of the sun's light, as the light asks for it (render/light/open.wgsl,
-// which this stands in for). The dust that is asked is that of the two nearest clouds.
+// which this stands in for).
 @group( 0 ) @binding( 27 ) var<uniform> cast_: Cast;
 @group( 0 ) @binding( 28 ) var pieces: texture_depth_2d;
-@group( 0 ) @binding( 29 ) var clamps: sampler;
-@group( 0 ) @binding( 30 ) var<uniform> cloudA: Cloud;
-@group( 0 ) @binding( 31 ) var cellsA: texture_3d<f32>;
-@group( 0 ) @binding( 32 ) var<uniform> cloudB: Cloud;
-@group( 0 ) @binding( 33 ) var cellsB: texture_3d<f32>;
 
 /** What part of the sun a piece hides from a place: between the four texels round it. */
 fn hiddenBy( p: vec3f ) -> f32 {
@@ -25,17 +20,4 @@ fn hiddenBy( p: vec3f ) -> f32 {
 
 }
 
-/** How much of a cloud lies between a place and the sun: each of its cells knows that for itself (cloudlit.wgsl), so the first one that a ray meets is asked. */
-fn behind( c: Cloud, cells: texture_3d<f32>, p: vec3f, toward: vec3f ) -> f32 {
-
-	let span = spanOf( c.cells, p, toward, 1e6 );
-	if ( span.x >= span.y ) { return 0; }
-	return textureSampleLevel( cells, clamps, amongCells( c.cells, p + toward * span.x ), 0 ).y;
-
-}
-
-fn leftOf( p: vec3f, toward: vec3f ) -> f32 {
-
-	return ( 1 - hiddenBy( p ) ) * exp( - behind( cloudA, cellsA, p, toward ) - behind( cloudB, cellsB, p, toward ) );
-
-}
+fn leftOf( p: vec3f, toward: vec3f ) -> f32 { return ( 1 - hiddenBy( p ) ) * throughClouds( p, toward ); }

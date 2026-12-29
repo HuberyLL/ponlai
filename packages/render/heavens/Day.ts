@@ -31,12 +31,14 @@ export interface Day {
 }
 
 const RAD = Math.PI / 180;
-/** The latitude of an equinox day whose noon sun stands 52 degrees up (sky/SunPath.ts). */
+/** The latitude of an equinox day whose noon sun stands 52 degrees up. */
 const LATITUDE = 38;
 /** Where the great moon stands, and how wide it is, degrees. */
 export const MOON = { way: - 90, up: 16.5, wide: 30 };
 /** Where the last sunlight leaves clouds ten kilometres up. */
 const LAST = - 3.3;
+/** From this height of the sun down to that one what counts as 1 goes over to what a lens that opens makes of it. Never by a leap: light that is kept from picture to picture (light/Volume.ts) follows a slow change, and would lie in the dark for seconds after a leap. */
+const LESS = [ 16, 5 ] as const;
 /** The coloured light by its strength: a share of it lights the air. */
 const AIR_SHARE = 0.1;
 
@@ -55,7 +57,7 @@ export const nightAt = ( seed: number, t: number ): NightsOwn => ( { curtains: c
 
 export function dayAt( hour: number, { curtains, meteors }: NightsOwn = { curtains: null, meteors: [] } ): Day {
 
-	const sun = sunAt( hour ), high = sun.up, faint = 2 ** - lens( high ), unit = high > - 1 ? 1 : faint, lit = high < LAST, moon = { ...MOON, moon: true }, there = { ...sun, moon: false };
+	const sun = sunAt( hour ), high = sun.up, faint = 2 ** - lens( high ), unit = 2 ** - ( lens( high ) * step( ...LESS, high ) ), lit = high < LAST, moon = { ...MOON, moon: true }, there = { ...sun, moon: false };
 	const shown = moonBy( high ), night = step( - 5, - 11, high );
 	return {
 		sun, unit, lamp: lit ? { way: MOON.way, up: MOON.up, half: MOON.wide / 2 } : { ...sun, half: 0 },

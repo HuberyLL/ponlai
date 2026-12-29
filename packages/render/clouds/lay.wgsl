@@ -30,6 +30,8 @@ fn air( @builtin( global_invocation_id ) g: vec3u ) {
 }
 
 // The light of the sky on level ground, from every fourth place of the round picture. One row for each of the workers, the first adds them up.
+// And the lamp's own light is made fit to use: that of a sun near the horizon is redder than the picture's colours can be, so its blue comes out a
+// little below nothing. No light is, and whoever multiplies it, as the glitter on the sea does, would take blue away.
 var<workgroup> rows: array<vec3f, 64>;
 
 @compute @workgroup_size( 64 )
@@ -45,6 +47,7 @@ fn on_ground( @builtin( local_invocation_index ) k: u32 ) {
 	rows[ k ] = s * sin( e ) * cos( e ) * ( 2.0 * v * 0.5 * PI ) * ( 8.0 / f32( n.y ) ) * ( 8.0 * PI / f32( n.x ) );
 	workgroupBarrier();
 
+	if ( k < 16u ) { total[ k ] = max( total[ k ], vec4f( 0.0 ) ); }
 	if ( k == 0u ) {
 
 		var all_ = vec3f( 0.0 );

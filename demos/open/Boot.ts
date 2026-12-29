@@ -1,141 +1,78 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
-// It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
-import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
+// A tool asks `window.__WORLD__` for pictures.
+import { BUFFER, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
-import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, type Surfaced, Swell } from '../../packages/world/index.ts';
-import type { SkyName } from '../../packages/render/heavens/index.ts';
-import show from '../../packages/world/picture/show.wgsl?raw';
+import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
-import { Beat } from './Beat.ts';
+import { Loop } from '../stage/Loop.ts';
+import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
 import { Ruler } from './Ruler.ts';
+import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[] }>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; halves( job: Job ): Promise<Record<string, number[]>>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; again( job: Job ): Promise<Record<string, string>>; paces( job: Job ): Promise<Record<string, number | string>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
 /** What the ruler found: for each stop but the first the share that has leapt, by STEPS; where the most of it was; the worst two stops one after the other. */
 interface Measured { shares: number[][]; where: string; worst: string[]; at: number; missing: number }
 
-interface Gpu { requestAdapter( o?: object ): Promise<{ limits: Record<string, number>; features: Set<string>; requestDevice( o: object ): Promise<Device> } | null>; getPreferredCanvasFormat(): string }
-interface Canvas { configure( o: object ): void; getCurrentTexture(): GpuTexture }
-
 const says = document.getElementById( 'says' )!, canvas = document.getElementById( 'view' ) as HTMLCanvasElement, query = new URLSearchParams( location.search );
-/** so many pictures may be on their way before the page waits for the graphics card */
-const BEHIND = 8;
-const DEFAULTS = { turn: 0, lift: 0, angle: 50, hour: 9.2, hours: 0, weather: 'fair' as SkyName, time: 0, mist: 0.00012 };
 
-async function start(): Promise<void> {
+/** A cooked world, from what lies on the disk. */
+async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: ReturnType<Stage[ 'sky' ]> ): Promise<OpenWorld> {
 
-	const gpu = ( navigator as unknown as { gpu?: Gpu } ).gpu, adapter = await gpu?.requestAdapter( { powerPreference: 'high-performance' } );
-	if ( ! gpu || ! adapter ) throw new Error( 'This page needs WebGPU.' );
-	const want = ( name: string, most: number ): number => Math.min( adapter.limits[ name ], most );
-	const device = await adapter.requestDevice( {
-		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', 'texture-formats-tier1', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
-		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ), maxTextureArrayLayers: want( 'maxTextureArrayLayers', 2048 ), maxSampledTexturesPerShaderStage: want( 'maxSampledTexturesPerShaderStage', 32 ) },
-	} ), kit = new Kit( device ), errors: string[] = [];
-	// ( a tool may look at what the world has made, by its name )
-	const made = new Map<string, GpuTexture>(), texture = kit.texture.bind( kit );
-	if ( query.has( 'tool' ) ) kit.texture = ( label, format, size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, ...more ) => { const t = texture( label, format, size, usage | TEXTURE.COPY_SRC, ...more ); made.set( label, t ); return t; };
-	device.addEventListener( 'uncapturederror', ( event ) => {
-
-		// ( what follows from an error says nothing new )
-		if ( errors.length && event.error.message.startsWith( '[Invalid' ) ) return;
-		errors.push( event.error.message );
-		console.error( event.error.message );
-
-	} );
-	// ( asked for first, for it comes while the world does )
-	const upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] );
-	const place = `artifacts/world/${ query.get( 'world' ) ?? 'coast' }/`, file = async ( name: string, headers: Record<string, string> = {}, at = place, cache: RequestCache = 'default' ): Promise<ArrayBuffer> => {
-
-		const r = await fetch( at + name, { headers, cache } );
-		if ( ! r.ok ) throw new Error( `world: no ${ name } (${ r.status })` );
-		return r.arrayBuffer();
-
-	};
+	const place = `artifacts/world/${ name }/`;
 	// ( a part of a file; one that comes back short is asked for once more, past what the browser has kept )
 	const some = async ( name: string, from: number, bytes: number ): Promise<ArrayBuffer> => {
 
 		for ( let k = 0; k < 3; k ++ ) {
 
-			const got = await file( name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, place, k === 0 ? 'default' : 'reload' );
+			const got = await file( place + name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, k === 0 ? 'default' : 'reload' );
 			if ( got.byteLength === bytes ) return got;
 
 		}
 		throw new Error( `world: ${ name } does not hold ${ bytes } bytes from ${ from } on` );
 
 	};
-	const [ told, list, heights, above, crowd, rivers ] = await Promise.all( [ file( 'world.json' ), file( 'tiles.list' ), some( 'maps.bin', 0, MAP * MAP * 4 ), file( 'above.bin' ), file( 'things.list' ), file( 'rivers.bin' ) ] );
-	const ground = 'artifacts/world/surfaces/', baked = JSON.parse( new TextDecoder().decode( await file( 'surfaces.json', {}, ground ) ) ) as Baked, surfaces = await surfacesOf( kit, baked, ( name ) => file( name, {}, ground ) );
-	const cooked = JSON.parse( new TextDecoder().decode( told ) ) as Cooked, stands = new Uint32Array( crowd );
-	const kept = 'artifacts/world/things/', built = JSON.parse( new TextDecoder().decode( await file( 'things.json', {}, kept ) ) ) as Built, [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ n }.bin`, {}, kept ) ) );
+	const [ cooked, list, heights, above, crowd, rivers ] = await Promise.all( [ file( `${ place }world.json` ).then( told<Cooked> ), file( `${ place }tiles.list` ), some( 'maps.bin', 0, MAP * MAP * 4 ), file( `${ place }above.bin` ), file( `${ place }things.list` ), file( `${ place }rivers.bin` ) ] );
+	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) );
+	const stands = new Uint32Array( crowd );
+	const kept = 'artifacts/world/things/', built = told<Built>( await file( `${ kept }things.json` ) ), [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ kept }${ n }.bin` ) ) );
 	// ( the first crowd lies in front )
 	let large = 0;
 	for ( let k = 0; k < stands.length; k += ENTRY ) if ( stands[ k + 2 ] === 0 ) large += stands[ k + 4 ];
 	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, await some( 'things.bin', 0, large * ONE * 4 ), ( from, bytes ) => some( 'things.bin', from, bytes ) );
-	// ( the grown clouds of the sky lie beside the worlds: 0.7 GB that no release holds yet )
-	const book = 'artifacts/world/sky/packed/', sky = await Sky.over( kit, JSON.parse( new TextDecoder().decode( await file( 'index.json', {}, book ) ) ) as BookFile, bookAt( new URL( book, location.href ).href ), await file( 'stars.bin', {}, `${ import.meta.env.BASE_URL }sky/` ) );
-	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
-	const [ { WebGPURenderer }, { Alone } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
-	await renderer.init();
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
-	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...JSON.parse( new TextDecoder().decode( await file( 'points.json', {}, near ) ) ) as Omit<Surfaced, 'points' | 'soil'>, points: await file( 'points.bin', {}, near ), soil: { ...JSON.parse( new TextDecoder().decode( await file( 'soil.json', {}, near ) ) ) as Omit<Surfaced[ 'soil' ], 'colours'>, colours: await file( 'soil.bin', {}, near ) } };
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
+	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: { ...told<Omit<Surfaced[ 'soil' ], 'colours'>>( await file( `${ near }soil.json` ) ), colours: await file( `${ near }soil.bin` ) } };
+	return new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `artifacts/world/tides/${ cooked.name }.bin` ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, await coming, await Swell.draw( kit ), await upscaler, surfaced );
 
-	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
-	context.configure( { device, format, alphaMode: 'opaque' } );
-	const present = (): void => kit.submit( 'show', ( encoder ) => {
+}
 
-		const pass = encoder.beginRenderPass( { colorAttachments: [ { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 1 ] } ] } );
-		kit.render( 'show', show, { targets: [ { format } ] } ).set( pass, { smoothly, shown: world.shown } );
-		pass.draw( 3 );
-		pass.end();
+async function start(): Promise<void> {
 
-	} );
-	const tick = (): Promise<number> => new Promise( ( done ) => requestAnimationFrame( done ) );
-	/** Waits for the sky of a job. */
-	const skied = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => { while ( ! world.ready( look, width, height, scale ) ) await tick(); };
-	/** begins anew at a place, with its sky and its light all there */
-	const anew = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => {
+	const name = query.get( 'world' ) ?? 'coast', stage = await Stage.open( canvas, { keeps: query.has( 'tool' ) } ), { kit, device, errors, made, format } = stage;
+	// ( `plain`: the small land made up without a file, which any page may stand on )
+	const plain = name === 'plain', sky = stage.sky( { clouds: ! plain } ), world = plain ? await plainWorld( kit, { level: 2 }, await sky, await stage.upscaler ) : await cookedWorld( stage, name, sky ), { cooked } = world;
+	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
-		await skied( look, width, height, scale );
-		world.jump();
-		for ( let k = 0; ! world.lit; k ++ ) {
+	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );
+	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Wanted` has it, one or a list of them )
+	const asked = query.get( 'happens' );
+	if ( asked !== null && world.around ) {
 
-			if ( k > 400 ) throw new Error( 'The light round the eye does not come.' );
-			world.draw( look, width, height, scale );
-			await device.queue.onSubmittedWorkDone();
-
-		}
-		world.jump( false );
-
-	};
-
-	/** A texture of four bytes a texel as a PNG file, in base 64; `seen`: every texel whole. */
-	async function printed( texture: GpuTexture, layer = 0, level = 0, seen = false ): Promise<string> {
-
-		const width = texture.width >> level, height = texture.height >> level, row = Math.ceil( width * 4 / 256 ) * 256, buffer = kit.buffer( 'printed', row * height );
-		kit.submit( 'copy', ( encoder ) => encoder.copyTextureToBuffer( { texture, origin: [ 0, 0, layer ], mipLevel: level }, { buffer, bytesPerRow: row }, [ width, height, 1 ] ) );
-		const bytes = new Uint8Array( await kit.read( buffer ) ), picture = new ImageData( width, height );
-		buffer.destroy();
-		for ( let j = 0; j < height; j ++ ) picture.data.set( bytes.subarray( j * row, j * row + width * 4 ), j * width * 4 );
-		if ( seen ) for ( let k = 3; k < picture.data.length; k += 4 ) picture.data[ k ] = 255;
-		const paper = new OffscreenCanvas( width, height );
-		paper.getContext( '2d' )!.putImageData( picture, 0, 0 );
-		const u = new Uint8Array( await ( await paper.convertToBlob( { type: 'image/png' } ) ).arrayBuffer() );
-		let s = '';
-		for ( let k = 0; k < u.length; k += 32768 ) s += String.fromCharCode( ...u.subarray( k, k + 32768 ) );
-		return btoa( s );
+		const happens = new Happens( kit, world, await flameFile() );
+		happens.happen( /^[[{]/.test( asked ) ? [ JSON.parse( asked ) as Wanted | Wanted[] ].flat() : [ { kind: asked } ] );
+		world.guests.push( happens );
 
 	}
+	const printed = stage.printed.bind( stage ), anew = stage.anew.bind( stage, world );
 	/** One layer of a texture that the world has made, by its name: of four bytes a texel as a picture, of one number a texel shown from its least to its most. */
 	async function peek( name: string, layer = 0, level = 0 ): Promise<{ png: string; low?: number; high?: number }> {
 
@@ -153,7 +90,7 @@ async function start(): Promise<void> {
 
 	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }> {
 
-		const { width, height, scale = 1, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( x, z ) ?? 0 ) + over;
+		const { width, height, scale = 1, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( ...( job.on ?? [ x, z ] as const ) ) ?? 0 ) + over;
 		world.jump();
 		// (first all of the ground there, then the pictures that make one)
 		for ( let quiet = 0; quiet < 3; ) {
@@ -176,9 +113,7 @@ async function start(): Promise<void> {
 			look.time += 1 / 60;
 			if ( job.speed ) {
 
-				look.eye[ 0 ] += Math.sin( look.turn ) * job.speed / 60;
-				look.eye[ 2 ] -= Math.cos( look.turn ) * job.speed / 60;
-				if ( job.y === undefined ) look.eye[ 1 ] += ( Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( look.eye[ 0 ], look.eye[ 2 ] ) ?? 0 ) + over - look.eye[ 1 ] ) * 0.2;
+				onward( look, job, over );
 				await tick();
 
 			}
@@ -206,10 +141,12 @@ async function start(): Promise<void> {
 		return { ...DEFAULTS, ...job, eye: [ x, y, z ], turn: mid( job.turn ?? 0, to.turn ), lift: mid( job.lift ?? 0, to.lift ) };
 
 	};
-	/** Pictures taken on the way from one view to another, and each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
-	async function film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[] }> {
+	/** Pictures taken on the way from one view to another, each handed over at once, and, but for `stands: false`, each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
+	async function film( job: Job ): Promise<object> {
 
-		const { width, height, scale = 1, frames = 60, keep = 6 } = job, moving: string[] = [], still: string[] = [], told: object[] = [];
+		const { width, height, scale = 1, frames = 60, keep = 6, stands = true } = job;
+		let missing = 0;
+		const take = async ( name: string ): Promise<void> => window.__TAKE__?.( name, await printed( world.shown ) );
 		const at = wayOf( job );
 		const settle = async ( t: number, clock: number ): Promise<void> => {
 
@@ -222,12 +159,15 @@ async function start(): Promise<void> {
 
 			world.draw( { ...at( k / frames ), time: k / 60 }, width, height, scale );
 			await tick();
-			if ( k % keep === 0 ) { moving.push( await printed( world.shown ) ); told.push( { ...await world.things.tell(), missing: world.tiles.missing + world.things.missing } ); }
+			if ( k % keep ) continue;
+			await take( `m${ k / keep - 1 }` );
+			missing = Math.max( missing, world.tiles.missing + world.things.missing );
 
 		}
-		for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k / 60 ); still.push( await printed( world.shown ) ); }
+		const told = { ...await world.things.tell(), missing };
+		if ( stands ) for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k / 60 ); await take( `s${ k / keep - 1 }` ); }
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { moving, still, told };
+		return told;
 
 	}
 	/** The same way gone once with the upscaler and once with the truth it is measured against ( Gathers.ts ), second for second alike, the clouds too. The truth stops at each picture that is kept until it is the mean of enough. */
@@ -266,13 +206,70 @@ async function start(): Promise<void> {
 		return kept;
 
 	}
+	/**
+	 * How good the picture between two is ( packages/world/picture/Between.ts ). The way of a job is gone twice, second for second alike: in steps of 1/30 s with
+	 * a picture made in between, and in steps of 1/60 s, where that very one is drawn. Of each: how far it is off, the mean of all colours and what
+	 * one pixel in a hundred and one in a thousand is off by, of 255; beside it the plain blend of the two pictures, the older of them once more, and `drawn`: how far
+	 * the pictures that both ways have drawn are apart, which is about the least there can be.
+	 */
+	async function halves( job: Job ): Promise<Record<string, number[]>> {
+
+		const { width, height, scale = 1, frames = 24, keep = 8, warm = 40 } = job, at = wayOf( job ), kept = Array.from( { length: Math.floor( frames / keep ) }, ( _, k ) => ( k + 1 ) * keep - 1 ), pictures = new Map<string, Uint8ClampedArray>();
+		for ( const step of [ 2, 1 ] ) {
+
+			const picture = ( k: number ): void => { world.draw( { ...at( Math.max( 0, k ) / frames ), time: ( job.time ?? 10 ) + k / 60 }, width, height, scale ); };
+			world.halfway = step === 2 ? 0.5 : 0;
+			world.sky.again();
+			await anew( at( 0 ), width, height, scale );
+			for ( let quiet = 0; quiet < 20; ) { picture( - warm ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+			// ( the eye gets used to the light, in both ways alike )
+			for ( let n = 0; n < 240; n ++ ) { picture( - warm ); await tick(); }
+			for ( let k = step - warm; k <= frames; k += step ) {
+
+				picture( k );
+				await tick();
+				const near = kept.find( ( n ) => Math.abs( n - k ) <= 1 );
+				if ( near === undefined ) continue;
+				pictures.set( `${ step } ${ k }`, await stage.bytes( world.shown ) );
+				if ( step === 2 && k === near + 1 ) pictures.set( `between ${ near }`, await stage.bytes( world.between! ) );
+
+			}
+
+		}
+		world.halfway = 0;
+		const off = ( a: Uint8ClampedArray, b: Uint8ClampedArray ): number[] => {
+
+			const many = new Uint32Array( 256 );
+			let sum = 0;
+			for ( let k = 0; k < a.length; k += 4 ) {
+
+				const by = [ 0, 1, 2 ].map( ( c ) => Math.abs( a[ k + c ] - b[ k + c ] ) );
+				sum += by[ 0 ] + by[ 1 ] + by[ 2 ];
+				many[ Math.max( ...by ) ] ++;
+
+			}
+			const past = ( share: number ): number => { let left = a.length / 4 * share, k = 255; while ( k > 0 && ( left -= many[ k ] ) > 0 ) k --; return k; };
+			return [ sum / ( a.length / 4 * 3 ), past( 0.01 ), past( 0.001 ) ];
+
+		}, told: Record<string, number[]> = {}, take = async ( n: number, name: string, bytes: Uint8ClampedArray ): Promise<void> => window.__TAKE__?.( `${ String( n ).padStart( 3, '0' ) } ${ name }`, await stage.packed( bytes, width ) );
+		for ( const n of kept ) {
+
+			const of = ( step: number, k: number ): Uint8ClampedArray => pictures.get( `${ step } ${ k }` )!, truth = of( 1, n ), older = of( 2, n - 1 ), newer = of( 2, n + 1 ), between = pictures.get( `between ${ n }` )!, blend = older.map( ( v, k ) => ( v + newer[ k ] + 1 ) >> 1 );
+			for ( const [ name, one, to ] of [ [ 'between', between, truth ], [ 'blend', blend, truth ], [ 'older', older, truth ], [ 'drawn', newer, of( 1, n + 1 ) ] ] as const ) off( one, to ).forEach( ( v, k ) => { ( told[ name ] ??= [ 0, 0, 0 ] )[ k ] += v / kept.length; } );
+			for ( const [ name, one ] of [ [ 'truth', truth ], [ 'between', between ], [ 'blend', blend ], [ 'older', older ], [ 'newer', newer ] ] as const ) await take( n, name, one );
+			await take( n, 'off', between.map( ( v, k ) => k % 4 === 3 ? 255 : 4 * Math.abs( v - truth[ k ] ) ) );
+
+		}
+		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
+		return told;
+
+	}
 	/** How steady the picture is on the way from one view to another ( Ruler.ts ). */
 	async function measure( job: Job ): Promise<Measured> {
 
 		const { width, height, scale = 1, stops = 24, warm = 24, gather = 16, stands = true } = job, ruler = new Ruler( kit, width, height ), shares: number[][] = [], at = wayOf( job );
 		let clock = job.time ?? 20, missing = 0, where = 0;
 		// ( the last picture, this one, and the two of the worst stop: they stay on the card until all is done, for writing one down takes longer than drawing ten )
-		// eslint-disable-next-line ponlai/history-on-graph -- not a pass of a picture: a tool keeps finished ones
 		const [ last, now, ...worst ] = [ 0, 1, 2, 3 ].map( ( k ) => kit.texture( `measured ${ k }`, 'rgba8unorm', [ width, height ], TEXTURE.COPY_SRC | TEXTURE.COPY_DST ) ), copy = ( from: GpuTexture, to: GpuTexture ): void => kit.submit( 'copy', ( encoder ) => encoder.copyTextureToTexture( { texture: from }, { texture: to }, [ width, height, 1 ] ) );
 		const picture = ( t: number ): Sight => {
 
@@ -308,6 +305,14 @@ async function start(): Promise<void> {
 		return { shares, where: map, worst: pictures, at: where, missing };
 
 	}
+	/** One picture's way on for an eye that goes where it looks. */
+	const onward = ( { eye, turn }: Sight, { speed = 0, y }: Job, over: number, step = 1 / 60 ): void => {
+
+		eye[ 0 ] += Math.sin( turn ) * speed * step;
+		eye[ 2 ] -= Math.cos( turn ) * speed * step;
+		if ( y === undefined ) eye[ 1 ] += ( Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( eye[ 0 ], eye[ 2 ] ) ?? 0 ) + over - eye[ 1 ] ) * 0.2;
+
+	};
 	/** How long the graphics card works on each pass of a picture, milliseconds: the middle one of many. */
 	async function time( job: Job ): Promise<Record<string, number>> {
 
@@ -322,60 +327,298 @@ async function start(): Promise<void> {
 			await tick();
 
 		}
-		for ( let k = 0; k < frames; k ++ ) { look.time += 1 / 60; all.push( await clock.time( () => { world.draw( look, width, height, scale ); } ) ); }
+		// ( every other picture is whole, so that what the card does besides falls on those with and those without a pass alike. A round has an odd number of
+		// pictures: some work is done in every second one, and would else always fall on the same ones )
+		const less = ( job.without ?? [] ).map( ( w ) => ( { w, all: [] as number[] } ) ), least = ( of: number[] ): number => of.sort( ( a, b ) => a - b )[ Math.floor( of.length / 4 ) ];
+		for ( let k = 0; k < frames; k ++ ) {
+
+			const next = async ( without: string[] = [] ) => { look.time += 1 / 60; if ( job.speed ) onward( look, job, over ); return clock.time( () => { world.draw( look, width, height, scale ); }, without ); };
+			all.push( await next() );
+			for ( const one of less ) { one.all.push( ( await next( one.w.split( '|' ) ) ).whole ); all.push( await next() ); }
+
+		}
 		const names = [ ...new Set( all.flatMap( ( a ) => Object.keys( a ) ) ) ], out: Record<string, number> = {};
 		// ( what is not in every picture counts as nothing in the others: of each the middle one )
-		for ( const name of names ) out[ name ] = + all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( frames / 2 ) ].toFixed( 3 );
+		// ( what goes only now and then on the way of an eye that walks is told by its mean )
+		for ( const name of names ) out[ name ] = + ( job.speed && name !== 'whole' ? all.reduce( ( sum, a ) => sum + ( a[ name ] ?? 0 ), 0 ) / all.length : all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 2 ) ] ).toFixed( 3 );
 		out.together = names.filter( ( n ) => n !== 'whole' ).reduce( ( a, n ) => a + out[ n ], 0 );
 		// ( others on the card only ever add to it: how long one of the quickest tenth took )
-		out.quick = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( frames / 10 ) ];
+		out.quick = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 10 ) ];
+		// ( and one of the slowest tenth: what a picture may cost where more of the work falls on it )
+		out.slow = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( all.length * 0.9 ) ];
+		const whole = least( all.map( ( a ) => a.whole ) );
+		for ( const { w, all: of } of less ) out[ `adds, ${ w }` ] = + ( whole - least( of ) ).toFixed( 3 );
 		return out;
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, time, peek, world };
+	/**
+	 * How long the browser's own process works on what a picture asks of the card, before the card begins: milliseconds for each submit, write and
+	 * thing made or thrown away. They are held back till the script is through, and go one after the other, each when the one before is done with.
+	 */
+	async function host( draw: () => void, frames = 12 ): Promise<Record<string, number>> {
+
+		type Any = Record<string, ( ...args: unknown[] ) => unknown>;
+		const { queue } = device, of = device as unknown as Any, q = queue as unknown as Any, own = { submit: q.submit, writeBuffer: q.writeBuffer, writeTexture: q.writeTexture }, made = { createBuffer: of.createBuffer, createTexture: of.createTexture, createCommandEncoder: of.createCommandEncoder };
+		// eslint-disable-next-line ponlai/scene-clock -- how long it took, told to the tool that asked for it
+		const now = (): number => performance.now(), ops: { what: string; run: () => void }[] = [], names = new WeakMap<object, string>(), sums: Record<string, number> = {}, add = ( what: string, much: number ): void => { sums[ what ] = ( sums[ what ] ?? 0 ) + much / frames; };
+		const done = async (): Promise<void> => { device.pushErrorScope( 'validation' ); await device.popErrorScope(); };
+		for ( let f = 0; f < frames; f ++ ) {
+
+			q.submit = ( list ) => { const all = [ ...list as object[] ]; ops.push( { what: `submit ${ all.map( ( c ) => names.get( c ) ?? '?' ).join( '+' ) }`, run: () => { own.submit.call( queue, all ); } } ); };
+			q.writeBuffer = ( buffer, at, data, from = 0, size ) => { const d = data as ArrayBufferView & { BYTES_PER_ELEMENT?: number }, each = d.BYTES_PER_ELEMENT ?? 1, bytes = ArrayBuffer.isView( d ) ? d.buffer.slice( d.byteOffset + ( from as number ) * each, size === undefined ? d.byteOffset + d.byteLength : d.byteOffset + ( from as number + ( size as number ) ) * each ) : ( data as ArrayBuffer ).slice( from as number, size === undefined ? undefined : from as number + ( size as number ) ); add( 'bytes written, MB', bytes.byteLength / 1e6 ); ops.push( { what: `write ${ ( buffer as { label: string } ).label }`, run: () => { own.writeBuffer.call( queue, buffer, at, bytes ); } } ); };
+			for ( const kind of [ 'createBuffer', 'createTexture' ] as const ) of[ kind ] = ( how ) => {
+
+				const one = made[ kind ].call( device, how ) as { destroy: () => void; label: string }, { destroy } = one;
+				add( `made ${ one.label }`, 1 );
+				one.destroy = () => { ops.push( { what: 'thrown away', run: () => destroy.call( one ) } ); };
+				return one;
+
+			};
+			of.createCommandEncoder = ( ...how ) => { const encoder = made.createCommandEncoder.apply( device, how ) as { finish(): object; label: string }, { finish } = encoder; encoder.finish = () => { const list = finish.call( encoder ); names.set( list, encoder.label ); return list; }; return encoder; };
+			await queue.onSubmittedWorkDone();
+			await done();
+			const t0 = now();
+			draw();
+			const t1 = now();
+			await done();
+			add( '= script', t1 - t0 );
+			add( '= encoding, past the script', now() - t1 );
+			Object.assign( queue, own );
+			Object.assign( of, made );
+			for ( const { what, run } of ops.splice( 0 ) ) {
+
+				const from = now();
+				run();
+				await done();
+				add( what, now() - from );
+				add( `= ${ what.split( ' ' )[ 0 ] }`, now() - from );
+
+			}
+
+		}
+		return Object.fromEntries( Object.entries( sums ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, 60 ).map( ( [ k, v ] ) => [ k, Math.round( v * 100 ) / 100 ] ) );
+
+	}
+	/**
+	 * How long a picture takes while one follows on another, as on the page: the script goes on with the next while the card is at the last. A card that
+	 * waits between two pictures, as it does in `time`, works more slowly than it can, and there another part of a picture hides what one costs.
+	 * With `without` what a picture gains where each of these passes is left out: runs with and without in turn. The scene goes on by as much as a picture takes, for what goes by the
+	 * second is the more of a picture's work the longer it takes ( packages/render/detail/Rota.ts ).
+	 */
+	async function flows( job: Job ): Promise<Record<string, number>> {
+
+		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, frames = 40, over = 1.7, runs = 5 } = job;
+		// eslint-disable-next-line ponlai/scene-clock -- how long pictures took, told to the tool that asked for it
+		const now = (): number => performance.now(), middle = ( of: number[] ): number => [ ...of ].sort( ( a, b ) => a - b )[ of.length >> 1 ];
+		await anew( look, width, height, scale );
+		for ( let quiet = 0; quiet < 40; ) {
+
+			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
+			look.time += 1 / 60;
+			world.draw( look, width, height, scale );
+			quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0;
+			await device.queue.onSubmittedWorkDone();
+
+		}
+		// ( what the script does for a picture, and in how many parts it goes to the card )
+		const { queue } = device, { submit, writeBuffer } = queue, does = { script: 0, submits: 0, writes: 0, turns: 0 };
+		let wrote = true;
+		// ( seconds from one picture to the next, by what is left out )
+		const steps = new Map<string | null, number>();
+		queue.submit = ( commands ) => { does.submits ++; does.turns += Number( wrote ); wrote = false; submit.call( queue, commands ); };
+		queue.writeBuffer = ( ...args ) => { does.writes ++; wrote = true; writeBuffer.apply( queue, args ); };
+		const run = async ( without: string | null, many: number ): Promise<number> => {
+
+			const under: Promise<void>[] = [], step = Math.min( steps.get( without ) ?? 0.05, 0.1 );
+			kit.watch = without ? clock.leaves( without.split( '|' ) ) : null;
+			await device.queue.onSubmittedWorkDone();
+			const t0 = now();
+			for ( let k = 0; k < many; k ++ ) {
+
+				look.time += step;
+				if ( job.speed ) onward( look, job, over, step );
+				const from = now();
+				world.draw( look, width, height, scale );
+				does.script += now() - from;
+				under.push( device.queue.onSubmittedWorkDone() );
+				if ( under.length > 2 ) await under.shift();
+
+			}
+			await Promise.all( under );
+			kit.watch = null;
+			const took = ( now() - t0 ) / many;
+			steps.set( without, ( step + took / 1000 ) / 2 );
+			return took;
+
+		}, all: number[] = [], less = ( job.without ?? [] ).map( ( w ) => ( { w, gains: [] as number[] } ) );
+		await run( null, frames );
+		if ( job.host ) console.info( 'steady' );
+		Object.assign( does, { script: 0, submits: 0, writes: 0, turns: 0 } );
+		await run( null, frames );
+		const { script, submits, writes, turns } = does, calls: Record<string, number> = {}, back: ( () => void )[] = [];
+		for ( const of of [ 'GPUComputePassEncoder', 'GPURenderPassEncoder', 'GPUCommandEncoder', 'GPUDevice', 'GPUBuffer', 'GPUTexture', 'GPUQueue' ] ) {
+
+			const kind = ( globalThis as unknown as Record<string, { prototype: Record<string, unknown> }> )[ of ].prototype;
+			for ( const name of Object.getOwnPropertyNames( kind ) ) {
+
+				const what = Object.getOwnPropertyDescriptor( kind, name )!;
+				if ( typeof what.value !== 'function' || name === 'constructor' ) continue;
+				const own = what.value as ( ...args: unknown[] ) => unknown;
+				kind[ name ] = function ( ...args: unknown[] ) { calls[ name ] = ( calls[ name ] ?? 0 ) + 1; return own.apply( this, args ); };
+				back.push( () => { kind[ name ] = own; } );
+
+			}
+
+		}
+		await run( null, 12 );
+		for ( const undo of back ) undo();
+		console.info( 'calls', JSON.stringify( Object.fromEntries( Object.entries( calls ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => [ k, Math.round( v / 1.2 ) / 10 ] ) ) ) );
+		Object.assign( queue, { submit, writeBuffer } );
+		if ( job.host ) console.info( 'host', JSON.stringify( await host( () => { look.time += 1 / 60; world.draw( look, width, height, scale ); } ) ) );
+		for ( let r = 0; r < runs; r ++ ) {
+
+			let before = await run( null, frames );
+			all.push( before );
+			for ( const { w, gains } of less ) { const took = await run( w, frames ), after = await run( null, frames ); gains.push( ( before + after ) / 2 - took ); all.push( after ); before = after; }
+
+		}
+		return { script: script / frames, submits: submits / frames, writes: writes / frames, turns: turns / frames, flows: middle( all ), least: Math.min( ...all ), most: Math.max( ...all ), ...Object.fromEntries( less.map( ( { w, gains } ) => [ `adds, ${ w }`, middle( gains ) ] ) ) };
+
+	}
+	/**
+	 * How long one part of a picture takes, by itself: what is submitted under names that begin so ( `again`, more than one with | between ) is taken from a picture and done over and over,
+	 * `times` in a row, `runs` times. Told is the least, which is what it takes while nobody else has the card: so this is to be trusted beside other work too, where how long a whole
+	 * picture takes is not. With `without` the same of a picture that lacks these, or, where the job's script makes something else of it, is made another way: in turn.
+	 */
+	async function again( job: Job ): Promise<Record<string, string>> {
+
+		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, over = 1.7, runs = 30, times = 6, again: names = '' } = job, wanted = names.split( '|' );
+		// eslint-disable-next-line ponlai/scene-clock -- how long it took, told to the tool that asked for it
+		const now = (): number => performance.now(), madeOf = ( way: string | null, only: boolean ) => ( { way, only, does: [] as { label: string; /** or what submits by itself */ encode?( encoder: Encoder ): void; run?(): void }[], took: [] as number[] } ), ways = [ ...[ null, ...( job.without ?? [] ) ].map( ( way ) => madeOf( way, false ) ), ...( job.only ?? [] ).map( ( way ) => madeOf( way, true ) ) ];
+		await anew( look, width, height, scale );
+		const draw = async (): Promise<void> => { look.time += 1 / ( job.rate ?? 20 ); world.draw( look, width, height, scale ); await device.queue.onSubmittedWorkDone(); };
+		for ( let quiet = 0; quiet < 40; ) {
+
+			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
+			await draw();
+			quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0;
+
+		}
+		// ( what a picture throws away is still needed when its work is done again )
+		const { submit, others } = kit, kinds = [ 'GPUBuffer', 'GPUTexture' ].map( ( of ) => ( globalThis as unknown as Record<string, { prototype: { destroy(): void } }> )[ of ].prototype ), destroys = kinds.map( ( kind ) => kind.destroy );
+		for ( const kind of kinds ) kind.destroy = () => {};
+		for ( const { way, only, does } of ways ) {
+
+			if ( way === 'each' ) { ways.push( ...[ ...new Set( ways[ 0 ].does.map( ( { label } ) => label ) ) ].map( ( label ) => ( { ...madeOf( label, true ), does: ways[ 0 ].does.filter( ( one ) => one.label === label ) } ) ) ); continue; }
+			if ( only ) { if ( ! does.length ) does.push( ...ways[ 0 ].does.filter( ( { label } ) => way === 'apart' || way!.split( '|' ).some( ( name ) => label.startsWith( name ) ) ) ); continue; }
+			if ( job.alike && way ) { does.push( ...ways[ 0 ].does ); continue; }
+			kit.watch = way ? clock.leaves( way.split( '|' ) ) : null;
+			// ( the first with new steps may still wait for them )
+			for ( let k = 0; k < 6; k ++ ) {
+
+				does.length = 0;
+				kit.submit = ( label, encode ) => { if ( wanted.some( ( name ) => label.startsWith( name ) ) ) does.push( { label, encode } ); submit.call( kit, label, encode ); };
+				kit.others = ( label, run ) => { if ( wanted.some( ( name ) => label.startsWith( name ) ) ) does.push( { label, run } ); others.call( kit, label, run ); };
+				await draw();
+				while ( kit.waits ) await new Promise( ( done ) => { setTimeout( done, 50 ); } );
+
+			}
+
+		}
+		Object.assign( kit, { submit, others } );
+		// ( with a way for each, all in one piece is left out: such a piece of a wood has brought the card to a stop )
+		for ( let r = 0; r < runs; r ++ ) for ( const { way, only, does, took } of job.only?.includes( 'each' ) ? ways.filter( ( one ) => one.only && one.way !== 'each' ) : ways ) {
+
+			kit.watch = way && ! only ? clock.leaves( way.split( '|' ) ) : null;
+			// ( what goes to the card in one piece, or as a picture sends it )
+			const sends: ( () => void )[] = [];
+			let piece: Encoder | null = null;
+			for ( let k = 0; k < times; k ++ ) for ( const { label, encode, run } of does ) {
+
+				if ( run ) { sends.push( run ); piece = null; continue; }
+				if ( ! piece || only && way === 'apart' ) { const encoder = piece = device.createCommandEncoder(); sends.push( () => device.queue.submit( [ encoder.finish() ] ) ); }
+				encode!( kit.watch?.( piece, label ) ?? piece );
+
+			}
+			const from = now();
+			for ( const send of sends ) send();
+			await device.queue.onSubmittedWorkDone();
+			took.push( ( now() - from ) / times );
+
+		}
+		kit.watch = null;
+		kinds.forEach( ( kind, i ) => { kind.destroy = destroys[ i ]; } );
+		return Object.fromEntries( ways.filter( ( { took } ) => took.length ).map( ( { way, does, took } ) => { took.sort( ( a, b ) => a - b ); return [ way ?? 'as it is', `${ took[ 0 ].toFixed( 2 ) } ( a quarter below ${ took[ took.length >> 2 ].toFixed( 2 ) }, half below ${ took[ took.length >> 1 ].toFixed( 2 ) }; ${ does.length } submits )` ]; } ) );
+
+	}
+	/**
+	 * How evenly the page's own loop ( demos/stage/Loop.ts ) brings pictures on the screen, and how long after they were asked for, with the eye turning to and fro or walking on:
+	 * `seconds` of it, by the card's clock. A picture is seen with the first refresh after the card is through with it. Of all that were shown: how many a second; for how many
+	 * refreshes they stood, in hundredths of them; and how many milliseconds went by from the refresh they were asked for at, the middle one and one in twenty.
+	 */
+	async function paces( job: Job ): Promise<Record<string, number | string>> {
+
+		const look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, over = 1.7, seconds = 6, speed = 0 } = job, MOST = 2048, turn = look.turn, out = width / canvas.clientWidth;
+		// eslint-disable-next-line ponlai/scene-clock -- when pictures were shown, told to the tool that asked for it
+		const now = (): number => performance.now(), set = device.createQuerySet( { type: 'timestamp', count: MOST } ), times = kit.buffer( 'paces', MOST * 8, BUFFER.RESOLVE | BUFFER.COPY_SRC ), read = async ( count: number ): Promise<number[]> => { kit.submit( 'times', ( encoder ) => encoder.resolveQuerySet( set, 0, count, times, 0 ) ); return [ ...new BigUint64Array( await kit.read( times ), 0, count ) ].map( ( t ) => Number( t ) / 1e6 ); };
+		await anew( look, width, height, scale );
+		// ( the two clocks side by side: the soonest that an idle card has begun with what it was given )
+		let apart = Infinity;
+		for ( let k = 0; k < 12; k ++ ) { await device.queue.onSubmittedWorkDone(); const from = now(); kit.submit( 'mark', ( encoder ) => { const pass = encoder.beginComputePass( { timestampWrites: { querySet: set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } ); kit.compute( 'mark', '@compute @workgroup_size( 1 ) fn main() {}' ).run( pass, {}, 1 ); pass.end(); } ); apart = Math.min( apart, ( await read( 2 ) )[ 0 ] - from ); }
+		const seen: { ms: number; taken: number; made: boolean }[] = [];
+		let from = Infinity;
+		const loop = new Loop( stage, world, look, {
+			rate: job.fps, out, drawn: scale * out, between: job.between, loading() {},
+			step( dt ) {
+
+				if ( speed ) onward( look, job, over, dt ); else { look.turn = turn + 0.35 * Math.sin( look.time * 2 ); look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over; }
+
+			},
+			times( ms, taken, made ) {
+
+				if ( ms < from || seen.length * 2 + 2 > MOST ) return {};
+				seen.push( { ms, taken, made } );
+				return { timestampWrites: { querySet: set, beginningOfPassWriteIndex: seen.length * 2 - 2, endOfPassWriteIndex: seen.length * 2 - 1 } };
+
+			},
+		} );
+		if ( job.behind ) loop.behind = job.behind;
+		loop.start();
+		const refreshes: number[] = [];
+		let ms = await tick();
+		while ( ! loop.shown || loop.frame < 90 ) ms = await tick();
+		from = ms + 1;
+		while ( ms < from + seconds * 1000 ) refreshes.push( ms = await tick() );
+		await loop.stop();
+		const t = await read( seen.length * 2 ), period = refreshes.map( ( r, k ) => r - ( refreshes[ k - 1 ] ?? r ) ).sort( ( a, b ) => a - b )[ refreshes.length >> 1 ], done = seen.map( ( s, k ) => ( { ...s, late: t[ 2 * k + 1 ] - apart - s.ms } ) ).map( ( s ) => ( { ...s, at: s.ms + Math.max( 1, Math.ceil( s.late / period ) ) * period } ) );
+		const middle = ( of: number[], share = 0.5 ): number => + ( [ ...of ].sort( ( a, b ) => a - b )[ Math.floor( of.length * share ) ] ?? 0 ).toFixed( 1 ), stood: Record<string, number> = {}, drawn = done.filter( ( s ) => ! s.made );
+		done.forEach( ( s, k ) => { if ( k ) { const n = Math.round( ( s.at - done[ k - 1 ].at ) / period ); stood[ n ] = ( stood[ n ] ?? 0 ) + 1; } } );
+		set.destroy();
+		times.destroy();
+		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
+		return {
+			'shown a second': + ( done.length / seconds ).toFixed( 1 ), 'drawn a second': + ( drawn.length / seconds ).toFixed( 1 ), refresh: + period.toFixed( 2 ), stood: Object.entries( stood ).map( ( [ n, many ] ) => `${ n }: ${ ( many / ( done.length - 1 ) * 100 ).toFixed( 1 ) } %` ).join( ', ' ), card: + world.told.time.toFixed( 1 ),
+			'after the refresh': `${ middle( done.map( ( s ) => s.late ) ) } ${ middle( done.map( ( s ) => s.late ), 0.95 ) }`, 'from asked to seen': `${ middle( drawn.map( ( s ) => s.at - s.taken ) ) } ${ middle( drawn.map( ( s ) => s.at - s.taken ), 0.95 ) }`,
+			...( job.between ? { 'half of it': middle( done.filter( ( s ) => s.made ).map( ( s ) => s.at - s.taken ) ), parts: `${ loop.parts }` } : {} ),
+		};
+
+	}
+	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, halves, time, flows, again, paces, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
+	const tries = new Tries( kit, world );
+	addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyF' && ! e.repeat ) void tries.on( look.time ); } );
 	// ( the game's interface over it )
-	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name: query.get( 'world' ) ?? 'coast', look, held: walker.held } ) : null;
-	let before = 0;
-	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
-	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
-	let ahead = 0, ready = false, most = 1, begun = 0;
-	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) );
-	const loop = ( ms: number ): void => {
-
-		requestAnimationFrame( loop );
-		if ( ! beat.due( ms ) || ahead >= BEHIND ) return;
-		beat.hear( world.told.time );
-		// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
-		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out );
-		walker.step( ms / 1000, look );
-		// ( another hour or weather is another sky, which takes a moment: the last picture stands until then )
-		if ( ! world.ready( look, width, height, scale ) ) { says.textContent = 'The sky comes'; return; }
-		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
-		world.draw( look, width, height, scale );
-		if ( over ) over( context.getCurrentTexture(), before ? ( ms - before ) / 1000 : 0 ); else present();
-		before = ms;
-		ahead ++;
-		void device.queue.onSubmittedWorkDone().then( () => ahead -- );
-		const missing = world.tiles.missing + world.things.missing;
-		if ( ! ready ) {
-
-			// ( nobody watches the world being put together )
-			most = Math.max( most, missing );
-			// ( but not for ever: what comes late comes in sight )
-			begun ||= ms;
-			ready = world.tiles.shown.length > 0 && ( missing === 0 && world.lit || ms - begun > 20000 );
-			canvas.style.opacity = ready ? '1' : '0';
-			says.textContent = `Loading ${ Math.round( 100 * ( 1 - missing / most ) ) } %`;
-			return;
-
-		}
-		says.textContent = over ? '' : walker.says( look, missing );
-
-	};
-	requestAnimationFrame( loop );
+	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name, look, held: walker.held } ) : null;
+	// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
+	const number = ( key: string ): number | undefined => query.has( key ) ? Number( query.get( key ) ) : undefined;
+	const loop: Loop = new Loop( stage, world, look, {
+		rate: number( 'fps' ), between: query.has( 'between' ), out: number( 'out' ), drawn: number( 'scale' ), paused: query.has( 'paused' ), ...over,
+		step() { walker.step( loop.time, look ); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, tries.name ); },
+		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
+	} );
+	loop.start();
 
 }
 start().catch( ( error: Error ) => {

@@ -8,35 +8,65 @@
 @group( 0 ) @binding( 6 ) var leans: texture_storage_3d<rgba8snorm, write>;
 @group( 0 ) @binding( 5 ) var sunMist: texture_3d<f32>;                // how much of the sun the mist round each probe sees (misty.wgsl)
 
-/** Keeps one of a probe's parts (probes.wgsl), once more on the far side of its room where the probe is one of the store's edge (levels.wgsl).
- * `most`: how many times larger than its first term another may be. */
-fn keep( what: u32, id: vec3u, terms: ptr<function, array<vec4f, 9>>, most: vec4f, free: f32 ) {
+/** Where a probe's texels lie on the far side of its room, once more, where it is one of the store's edge (levels.wgsl): `c`, 0 to 7, turns them round
+ * along each axis. False where it is none. */
+fn onceMore( c: u32, id: vec3u, by: ptr<function, vec3i> ) -> bool {
 
 	let own = keptProbe( part.level, id );
 	let first = own == vec3u( 0 );
 	let wide = probesOf( part.level );
-	let edge = first | ( own == wide - 1 );
+	let turned = ( vec3u( c, c >> 1, c >> 2 ) & vec3u( 1 ) ) == vec3u( 1 );
+	*by = select( vec3i( 0 ), select( - vec3i( wide ), vec3i( wide ), first ), turned );
+	return ! any( turned & ! ( first | ( own == wide - 1 ) ) );
+
+}
+
+/** Keeps the first so `many` of the terms of one of a probe's parts (probes.wgsl). `most`: how many times larger than its first term another may be. */
+fn keep( what: u32, id: vec3u, terms: ptr<function, array<vec4f, 9>>, many: u32, most: vec4f, free: f32 ) {
+
 	let whole = max( ( *terms )[ 0 ], vec4f( 0 ) );
 	let over = free / max( whole * most, vec4f( 1e-12 ) );
+	let at = probeTexel( part.level, what, 0, id );
 	for ( var c = 0u; c < 8; c ++ ) {
 
-		let turned = ( vec3u( c, c >> 1, c >> 2 ) & vec3u( 1 ) ) == vec3u( 1 );
-		if ( any( turned & ! edge ) ) { continue; }
-		let at = probeTexel( part.level, what, 0, id );
-		let there = select( at, select( at - wide, at + wide, first ), turned );
+		var by: vec3i;
+		if ( ! onceMore( c, id, &by ) ) { continue; }
+		let there = vec3u( vec3i( at ) + by );
 		textureStore( probes, there, whole * free );
-		for ( var k = 1u; k < 9; k ++ ) { textureStore( leans, there + ROOM * vec3u( 0, 0, k - 1 ), ( *terms )[ k ] * over ); }
+		for ( var k = 1u; k < many; k ++ ) { textureStore( leans, there + ROOM * vec3u( 0, 0, k - 1 ), ( *terms )[ k ] * over ); }
 
 	}
 
 }
 
-/** The same of light that comes from the upper half of the sphere alone, or, turned round, from the lower: `sums` are over its directions. */
+/** The same of light that comes from the upper half of the sphere alone, or, turned round, from the lower: `sums` are over its directions. The terms
+ * that change over twice are kept beside those of others (`keepTwice`). */
 fn keepHalf( what: u32, id: vec3u, sums: ptr<function, array<vec4f, 9>>, free: f32 ) {
 
 	onHalf( sums );
 	for ( var k = 0u; k < 9; k ++ ) { ( *sums )[ k ] *= HALVES[ k ]; }
-	keep( what, id, sums, vec4f( 1 ), free );
+	keep( what, id, sums, 4, vec4f( 1 ), free );
+
+}
+
+/** How bright one of those terms is, and its w, as parts of the first. */
+fn partsOf( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec2f {
+
+	return vec2f( brightness( ( *sums )[ k ].rgb ), ( *sums )[ k ].w ) / max( vec2f( brightness( ( *sums )[ 0 ].rgb ), ( *sums )[ 0 ].w ), vec2f( 1e-12 ) );
+
+}
+
+/** Four numbers of the last five terms of some parts, all that is ever asked together (volume.wgsl `TWICE_`). */
+fn keepTwice( what: u32, id: vec3u, numbers: ptr<function, array<vec4f, 5>>, free: f32 ) {
+
+	let at = probeTexel( part.level, what, 3, id );
+	for ( var c = 0u; c < 8; c ++ ) {
+
+		var by: vec3i;
+		if ( ! onceMore( c, id, &by ) ) { continue; }
+		for ( var k = 0u; k < 5; k ++ ) { textureStore( leans, vec3u( vec3i( at ) + by ) + ROOM * vec3u( 0, 0, k ), ( *numbers )[ k ] * free ); }
+
+	}
 
 }
 
@@ -77,7 +107,7 @@ fn keepHalf( what: u32, id: vec3u, sums: ptr<function, array<vec4f, 9>>, free: f
 				highs[ k ] += met.high * ( piece * terms[ k ] );
 				before[ k ] += vec4f( met.mist * ( piece * terms[ k ] ), 0 );
 
-			} else { below[ k ] += vec4f( met.all.rgb, met.hidden ) * ( piece * round[ k ] ); }
+			} else { below[ k ] += vec4f( met.all.rgb - met.ground, met.hidden ) * ( piece * round[ k ] ); }
 
 		}
 
@@ -89,7 +119,7 @@ fn keepHalf( what: u32, id: vec3u, sums: ptr<function, array<vec4f, 9>>, free: f
 
 		sky[ k ] = skyPast[ index + k ];
 		let left = sky[ k ] - lost[ k ];
-		before[ k ] += vec4f( sky[ k ].rgb, 0 );
+		before[ k ] += vec4f( sky[ k ].rgb + highs[ k ].rgb, 0 );
 		sky[ k ] = left;
 		whole[ k ].w = select( 0, sun, k == 0 );
 
@@ -99,11 +129,22 @@ fn keepHalf( what: u32, id: vec3u, sums: ptr<function, array<vec4f, 9>>, free: f
 	keepHalf( LOW, id, &lows, free );
 	keepHalf( HIGH_, id, &highs, free );
 	keepHalf( BELOW, id, &below, free );
-	keep( WHOLE, id, &whole, vec4f( PART ), free );
+	var others: array<vec4f, 5>;
+	var leaves_: array<vec4f, 5>;
+	for ( var k = 0u; k < 5; k ++ ) {
+
+		let under = partsOf( &below, k + 4 );
+		others[ k ] = vec4f( partsOf( &before, k + 4 ).x, partsOf( &lows, k + 4 ), under.y );
+		leaves_[ k ] = vec4f( partsOf( &highs, k + 4 ), under );
+
+	}
+	keepTwice( TWICE_, id, &others, free );
+	keepTwice( TWICE_TREE, id, &leaves_, free );
+	keep( WHOLE, id, &whole, 9, vec4f( PART ), free );
 	// (how much of the sky is seen is told by the terms of the upper half)
 	var seen = sky;
 	onHalf( &seen );
 	for ( var k = 0u; k < 9; k ++ ) { whole[ k ] = vec4f( whole[ k ].rgb + sky[ k ].rgb, seen[ k ].w * HALVES[ k ] ); }
-	keep( ALL, id, &whole, vec4f( vec3f( PART ), 1 ), free );
+	keep( ALL, id, &whole, 9, vec4f( vec3f( PART ), 1 ), free );
 
 }

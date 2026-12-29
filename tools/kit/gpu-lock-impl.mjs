@@ -15,11 +15,11 @@
 //
 // The module's use:
 //   import { withGpuLock, acquireGpuLock } from './gpu-lock.mjs';
-//   await withGpuLock( 'profile island', async () => { ... } );           // held while fn runs
-//   await acquireGpuLock( 'capture overview' );                           // held until this process exits
-//   await acquireGpuLock( 'probe', { shared: true } );                    // shared with other probes
-//   await leaseGpuLock( 'capture v', { shared: true, budget: 20000 } );   // kept from the last piece of work, or yielded to a waiter
-//   await leaseGpuLock( 'profile', { keepPlace: true } );                 // exclusive: yields to a waiter ranked before it, asks again in its old place
+//   await withGpuLock( 'timing', async () => { ... } );           // held while fn runs
+//   await acquireGpuLock( 'open world' );                           // held until this process exits
+//   await acquireGpuLock( 'soil', { shared: true } );                    // shared with other pages
+//   await leaseGpuLock( 'pictures', { shared: true, budget: 20000 } );   // kept from the last piece of work, or yielded to a waiter
+//   await leaseGpuLock( 'timing', { keepPlace: true } );                 // exclusive: yields to a waiter ranked before it, asks again in its old place
 //   lockState();                                                          // holders and queue in turn, with levels (job.mjs)
 //
 // Output, cost and exit codes: as tools/kit/gpu-lock.mjs's. GPU lock and browser: it is the lock;
@@ -872,8 +872,8 @@ function installRelease() {
 }
 
 /** Held until releaseGpuLock() or until this process exits. `timeout` in seconds (0: wait for ever);
- * `shared: true` for work whose result does not depend on what else runs on the GPU (paused
- * captures, pixel probes). Returns the wait in milliseconds. */
+ * `shared: true` for work whose result does not depend on what else runs on the GPU,
+ * as for pictures and films. Returns the wait in milliseconds. */
 export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?? 'node' ), { timeout = 0, quiet = false, shared = false, place = null, placeStart = null } = {} ) {
 
 	if ( ! shared && playing() ) stopForPlay( label );
@@ -881,7 +881,7 @@ export async function acquireGpuLock( label = path.basename( process.argv[ 1 ] ?
 	if ( depth > 0 || ( ancestor && ! ( shared && ancestor.mode === 'shared' ) ) ) {
 
 		const parentMode = depth > 0 ? heldMode : ancestor.mode;
-		if ( ! shared && parentMode === 'shared' && ! quiet ) console.error( `[gpu-lock] "${ label }" wants the GPU to itself but runs under a shared lock: other probes may render meanwhile` );
+		if ( ! shared && parentMode === 'shared' && ! quiet ) console.error( `[gpu-lock] "${ label }" wants the GPU to itself but runs under a shared lock: other pages may render meanwhile` );
 		depth ++;
 		return 0;
 
@@ -1020,13 +1020,13 @@ function gpuLockWaiter( place = null ) {
 
 }
 
-/** Call it before each piece of work (capture.mjs's views) instead of acquireGpuLock, and
+/** Call it before each piece of work (a set's views) instead of acquireGpuLock, and
  * releaseGpuLock() after the last. This process keeps the hold it already has (same mode) while
  * nobody waits for it (gpuLockWaiter), or while it has held it for less than `budget` ms; otherwise
  * it gives the hold up and queues again. A waiter's extra delay is therefore at most the budget plus
  * the piece in flight when it runs out, however long the series of pieces. Without a hold of its own
  * (or in another mode) it simply acquires.
- * `keepPlace` (exclusive holds: profile-frame's scenes): the hold is ranked, and asked for again,
+ * `keepPlace` (exclusive holds): the hold is ranked, and asked for again,
  * under the ticket number of the request that first took it, so the series keeps its rank within its
  * level. Under a new number it would go behind every request of its level queued since.
  * Returns { waitMs, kept }: the wait for the lock, and whether the hold was kept. */
@@ -1063,8 +1063,7 @@ export async function leaseGpuLock( label, { shared = false, budget = 0, keepPla
 }
 
 /** Frees the shared slot that a `run --shared` above this process still holds, when this process is
- * about to wait for something other than the GPU (a reference another process is capturing:
- * tools/kit/reference.mjs). Returns whether a slot was freed (false: no shared holder above, or its
+ * about to wait for something other than the GPU (a picture another process is taking). Returns whether a slot was freed (false: no shared holder above, or its
  * slot already taken over). */
 export async function yieldAncestorSlot( label = path.basename( process.argv[ 1 ] ?? 'node' ) ) {
 
@@ -1086,37 +1085,20 @@ export { gpuUtilisation, gpuClients, otherGpuShare, sampleGpuUtilisation, waitFo
 
 // ------------------------------------------------------------------ estimated wait
 
-// In ms (p25, median, p90), for kinds the log has too few of. From holds sighted before the log
-// existed (2026-10). A capture hold is one view, or several under capture.mjs's lease (its 20 s
-// budget plus the view in flight); a capture-clip is one clip;
-// profile-frame's exclusive holds are whole runs (--accept is labelled `profile` too and sits at its
-// long end), its shared holds the preload before them; `node` is a script under `run`.
+// In ms (p25, median, p90), for kinds the log has too few of; `node` is a script under `run`.
 const FALLBACK = {
-	'capture shared': [ 6e3, 12e3, 45e3 ],
-	'capture exclusive': [ 10e3, 20e3, 60e3 ],
-	'capture-clip shared': [ 15e3, 30e3, 120e3 ],
-	'probe shared': [ 15e3, 45e3, 120e3 ],
-	'verify shared': [ 60e3, 180e3, 450e3 ],
 	'node shared': [ 30e3, 120e3, 420e3 ],
 	'node exclusive': [ 120e3, 300e3, 900e3 ],
-	'profile-frame shared': [ 10e3, 20e3, 60e3 ],
-	'profile-frame profile exclusive': [ 180e3, 320e3, 600e3 ],
-	'profile-frame compare exclusive': [ 180e3, 450e3, 950e3 ],
-	'profile-frame toggle exclusive': [ 300e3, 500e3, 900e3 ],
-	'profile-frame exclusive': [ 60e3, 200e3, 700e3 ],
 	'shared': [ 10e3, 30e3, 150e3 ],
 	'exclusive': [ 120e3, 300e3, 900e3 ],
 };
 const MIN_LOGGED = 5; // releases of a kind before the log's own holds replace the table
 const LOG_RECENT = 100; // the most recent releases per kind that count
-const PIECE = [ 3e3, 6e3, 20e3 ]; // one piece of leased work (a capture view), until the log has leased holds of the kind
+const PIECE = [ 3e3, 6e3, 20e3 ]; // one piece of leased work, until the log has leased holds of the kind
 
-/** The label without its run-specific tail. The first word names the tool (`capture
- * island-fair-noon` -> `capture`, `capture-clip baseline-...` -> `capture-clip`, `verify-scene-jump
- * fresh` -> `verify-scene-jump`); a script run through node or a shell is named by its file (`node
- * tools/kit/parity/capture-set.mjs ...` -> `node capture-set`); profile-frame keeps its mode
- * (`profile-frame compare-2026-...` -> `profile-frame compare`, a custom --label ->
- * `profile-frame`). Timestamps, hashes and numbers are dropped. */
+/** The label without its run-specific tail. The first word names the tool; a script run through node
+ * or a shell is named by its file (`node tools/world/plant.mjs ...` -> `node plant`). Timestamps,
+ * hashes and numbers are dropped. */
 export function labelKind( label = '' ) {
 
 	const clean = String( label ).replace( /^shared: /, '' ).replace( /\d{4}-\d\d-\d\dT[\d:.-]+Z?/g, '' ).trim();
@@ -1125,12 +1107,6 @@ export function labelKind( label = '' ) {
 
 		const script = rest.find( ( w ) => ! w.startsWith( '-' ) );
 		return script ? `node ${ path.basename( script ).replace( /\.(m?js|sh)$/, '' ) }` : first;
-
-	}
-	if ( first === 'profile-frame' ) {
-
-		const mode = /^(profile|compare|toggle)-?$/.exec( rest[ 0 ] ?? '' );
-		return mode ? `profile-frame ${ mode[ 1 ] }` : 'profile-frame';
 
 	}
 	return first.replace( /\b[0-9a-f]{7,40}\b/g, '' ).replace( /[-_.]*\d+$/, '' ) || '?';

@@ -21,8 +21,7 @@ fn sweep( @builtin( global_invocation_id ) g: vec3u ) {
 
 // If more bricks are too old than a frame can work out, all stand longer, each as many times as long as the others: else those that come last in
 // the list would stand for ever. If the stock is full, looks ask for coarser bricks, and for finer ones as soon as there is room: slowly, since a brick
-// that nobody asks for any more is only free after a while, and what is in a hurry goes too far and leaves the stock half empty. And as many
-// places ask for their light as the list of them holds.
+// that nobody asks for any more is only free after a while, and what is in a hurry goes too far and leaves the stock half empty.
 const SPARE = 0.06;				// how much of the stock is to stay free
 @compute @workgroup_size( 1 )
 fn pace() {
@@ -34,8 +33,15 @@ fn pace() {
 	let left = ( f32( atomicLoad( &free[ 0 ] ) ) - f32( atomicLoad( &asked[ BRICKS ] ) ) ) / f32( S.slots.x * S.slots.y * S.slots.z );
 	atomicStore( &asked[ LEFT ], bitcast<u32>( left ) );
 	atomicStore( &asked[ CROWDED ], bitcast<u32>( clamp( crowded + clamp( 0.02 * ( SPARE - left ), - 0.002, 0.01 ), 0.0, 2.0 ) ) );
-	let eager = bitcast<f32>( atomicLoad( &asked[ EAGER ] ) );
+
+}
+
+// And as many places ask for their light as the list of them holds.
+@compute @workgroup_size( 1 )
+fn eager() {
+
+	let eager_ = bitcast<f32>( atomicLoad( &asked[ EAGER ] ) );
 	let lights = 0.8 * f32( LISTS[ LIGHT + 1u ] - LISTS[ LIGHT ] ) / max( f32( atomicLoad( &asked[ LIGHT ] ) ), 1.0 );
-	atomicStore( &asked[ EAGER ], bitcast<u32>( select( 0.1, clamp( eager * clamp( lights, 0.5, 1.1 ), 0.002, 1.0 ), eager > 0.0 ) ) );
+	atomicStore( &asked[ EAGER ], bitcast<u32>( select( 0.1, clamp( eager_ * clamp( lights, 0.5, 1.1 ), 0.002, 1.0 ), eager_ > 0.0 ) ) );
 
 }

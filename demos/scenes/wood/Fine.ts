@@ -4,9 +4,9 @@
 // A tool outside the repository cuts the place into them (things.json says what is what). They are four, as the light asks
 // for them: the ground, what is firm, what is low and what is high.
 import { Detail, Picks, type GpuBuffer, type Kit, type Standing } from '../../../packages/render/detail/index.ts';
+import type { Packed } from '../../../packages/render/detail/data.ts';
 import { ByDetail, type Which } from '../../../packages/render/light/index.ts';
 
-type Packed = Detail[ 'packed' ];
 interface FineFile { roots: ( Packed[ 'roots' ][ number ] & { kind: Which[ number ] } )[]; materials: ( Packed[ 'materials' ][ number ] & { of: number } )[] }
 
 /** How much room there is for what an eye sees. */

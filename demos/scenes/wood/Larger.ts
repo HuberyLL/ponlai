@@ -1,8 +1,8 @@
 // A picture drawn small and brought to its full size, with what the pictures before it have shown: by the game's own
-// upscaler (packages/render/post/fsr3/), since the light's cost is counted by the pixel.
+// upscaler (packages/render/upscale/), since the light's cost is counted by the pixel.
 import type { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
-import type { Alone } from '../../../packages/render/post/fsr3/Alone.ts';
+import type { Upscaler } from '../../../packages/render/upscale/Upscaler.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import type { Place, PlaceView } from './Place.ts';
 import type { Things } from './Things.ts';
@@ -23,7 +23,7 @@ export class Larger {
 	private step = 0;
 	private light = 0;
 
-	private constructor( private readonly kit: Kit, private readonly place: Place, private readonly things: Things, private readonly fsr: Alone, private readonly width: number, private readonly height: number ) {
+	private constructor( private readonly kit: Kit, private readonly place: Place, private readonly things: Things, private readonly fsr: Upscaler, private readonly width: number, private readonly height: number ) {
 
 		this.sum = kit.buffer( 'the picture at its full size', width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC );
 		this.last = kit.uniform( 'the last picture', new Float32Array( 20 ) );
@@ -34,16 +34,16 @@ export class Larger {
 
 	static async of( renderer: WebGPURenderer, kit: Kit, place: Place, things: Things, width: number, height: number ): Promise<Larger> {
 
-		const { Alone } = await import( '../../../packages/render/post/fsr3/Alone.ts' );
-		return new Larger( kit, place, things, new Alone( renderer, things, { width, height } ), width, height );
+		const { Upscaler } = await import( '../../../packages/render/upscale/Upscaler.ts' );
+		return new Larger( kit, place, things, new Upscaler( renderer, things, { width, height } ), width, height );
 
 	}
 
-	/** Before a picture is drawn: how far to shift it. `time`: its second; `step`: how long after the last one. */
-	begin( view: PlaceView, time: number, step: number ): [ x: number, y: number ] {
+	/** Before a picture is drawn: how far to shift it. `step`: how long after the last one. */
+	begin( { fov }: PlaceView, step: number ): [ x: number, y: number ] {
 
 		this.step = step;
-		return this.fsr.begin( { ...view, near: 0.05 }, time, step );
+		return this.fsr.begin( { fov, near: 0.05 }, step );
 
 	}
 
@@ -71,7 +71,7 @@ export class Larger {
 		this.was = now;
 		kit.computing( 'before', ( pass ) => kit.compute( 'before', [ common, place.sway.code, before ] ).run( pass, { eye, before: this.last, depth, facing, kind, frame, lit: inputs.colour, ahead: inputs.depth, went: inputs.moved, ...place.sway.bindings }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) ) );
 		kit.others( 'larger', () => fsr.run() );
-		kit.computing( 'full', ( pass ) => kit.compute( 'full', full ).run( pass, { bright, larger: output, sum: this.sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		kit.computing( 'full', ( pass ) => kit.compute( 'full', [ fsr.sharpening, full ] ).run( pass, { bright, larger: output, sum: this.sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 
 	}
 

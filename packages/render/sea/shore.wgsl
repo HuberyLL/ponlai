@@ -32,7 +32,9 @@ struct Shore {
 	calms: f32,			// how fast waves too short for one layer die, as a share of the depth squared, 1/s
 	steepest: f32,		// a surface that drops more than so much for each metre drives the water no harder: over a sill it falls, it is not pushed ( what climbs is held back by all of it )
 	squeezed: f32,		// 0 … 1: how much a flow that is squeezed keeps its energy instead of its momentum
+	keeps: f32,			// 1: no cell gives away more water than it has, and the pressure is let go where the bed is too jagged for it. Without that a cliff makes water out of nothing, without end
 	slack: f32,
+	open: vec2f,		// where the still water is deeper than the first of these the outer sea is let in too, all of it from the second on; the same twice: nowhere
 };
 
 const DRY = 0.0005;
@@ -119,7 +121,10 @@ fn depth_across( q: vec2i, d: vec2i, u: f32 ) -> f32 {
 
 	}
 
-	return max( s - sill, 0.0 );
+	let deep = max( s - sill, 0.0 );
+	// ( through none of its four sides more than a quarter of what a cell holds: on a cliff the surface's slope makes of a film a depth of metres )
+	if ( P.keeps > 0.0 && u != 0.0 ) { return min( deep, last[ select( j, i, u > 0.0 ) ].x * 0.25 * P.cell / ( P.dt * abs( u ) ) ); }
+	return deep;
 
 }
 
@@ -327,6 +332,18 @@ fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 
+	// Under a ledge or on a jagged cliff the neighbours weigh far more than the cell itself: the sweeps would then drive the pressure up without end. Water that falls there has none.
+	// ( over any stone in deep water they weigh a little more, which does no harm: but were it taken from single cells there, it would be beaten into a pattern of them )
+	if ( P.keeps > 0.0 && w.x + w.y + w.z + w.w > 1.5 * whole ) {
+
+		weights[ i ] = vec4f( 0.0 );
+		source[ i ] = 0.0;
+		press[ i ] = 0.0;
+		next[ i ].w = lifted( is - 0.5 * h * spread, h );
+		return;
+
+	}
+
 	source[ i ] = - ( spread + 2.0 * ( next[ i ].w - is ) / h ) / ( P.dt * whole );
 	weights[ i ] = w / whole;
 
@@ -359,14 +376,15 @@ fn black( @builtin( global_invocation_id ) id: vec3u ) {
 
 }
 
-// How much of the outer sea is let in here: all of it at an open edge, none past the rim's breadth.
+// How much of the outer sea is let in here: all of it at an open edge, none past the rim's breadth; and all of it out where it is deep.
 fn let_in( q: vec2i ) -> f32 {
 
 	let p = vec2f( q ) + 0.5;
 	let n = vec2f( P.cells );
 	let d = vec4f( p.x, n.x - p.x, p.y, n.y - p.y ) + ( 1.0 - P.sides ) * 1e6;
-	let t = clamp( 1.0 - min( min( d.x, d.y ), min( d.z, d.w ) ) / P.rim, 0.0, 1.0 );
-	return ( exp( pow( t, 3.5 ) ) - 1.0 ) / 1.71828;
+	let edge = clamp( 1.0 - min( min( d.x, d.y ), min( d.z, d.w ) ) / P.rim, 0.0, 1.0 );
+	let deep = select( 0.0, clamp( ( - bed[ index( q ) ].x - P.open.x ) / max( P.open.y - P.open.x, 1e-3 ), 0.0, 1.0 ), P.open.y > P.open.x );
+	return ( exp( pow( max( edge, deep ), 3.5 ) ) - 1.0 ) / 1.71828;
 
 }
 

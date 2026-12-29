@@ -1,11 +1,21 @@
-// needs: frame.wgsl, kinds.wgsl, sea.wgsl
+// needs: frame.wgsl, kinds.wgsl, sea.wgsl, shallows.wgsl
 // What of the lamp's light comes down through the water to each pixel that shows what lies under it, and how deep that is: the same for
 // the light round the eye and for that of what lies far off.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var depths: texture_depth_2d;
 @group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
+@group( 0 ) @binding( 4 ) var faces: texture_2d<f32>;                   // that water's face ( water/surface.wgsl )
 @group( 0 ) @binding( 3 ) var sunken: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 12 ) var<storage, read_write> nearest: atomic<u32>;       // how near the nearest water in sight lies: 1e6 over its metres ( Told.ts )
 
+/** how the moving water leans at a place counted in a window's cells, whose rows go north */
+fn leansIn( q: vec2f, k: i32 ) -> vec2f {
+
+	let e = clamp( vec2i( floor( q ) ), vec2i( 0 ), vec2i( i32( shallows.side.x ) - 2 ) );
+	let f = q - floor( q );
+	return mix( mix( textureLoad( leans, e, k, 0 ).xy, textureLoad( leans, e + vec2i( 1, 0 ), k, 0 ).xy, f.x ), mix( textureLoad( leans, e + vec2i( 0, 1 ), k, 0 ).xy, textureLoad( leans, e + vec2i( 1, 1 ), k, 0 ).xy, f.x ), f.y );
+
+}
 /** The sun's light on the ground under waves: gathered where they are lenses, spread where they are not. */
 fn netted( at: vec2f, deep: f32 ) -> f32 {
 
@@ -23,6 +33,20 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 			textureSampleLevel( slopes, again, turnedBy( at + vec2f( 0, e ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( 0, e ), a ) * own, k, lod ).xy ) / ( 2 * e );
 
 	}
+	// ( and near the eye the water's own waves, which stand steep where it is shallow )
+	if ( deep < 6 ) {
+
+		let shares = sharesOf( at );
+		for ( var k = 0; k < i32( shallows.side.y ); k ++ ) {
+
+			if ( shares[ k ] <= 0 ) { continue; }
+			let w = shallows.place[ k ];
+			let q = ( vec2f( at.x, -at.y ) - w.xy ) / w.z - 0.5;
+			j += shares[ k ] * vec4f( leansIn( q + vec2f( 1, 0 ), k ) - leansIn( q - vec2f( 1, 0 ), k ), leansIn( q - vec2f( 0, 1 ), k ) - leansIn( q + vec2f( 0, 1 ), k ) ) / ( 2 * w.z );
+
+		}
+
+	}
 	let det = ( 1 - d * -j.x ) * ( 1 - d * -j.w ) - d * d * j.y * j.z;
 	return mix( 1.0, min( 5.0, 1 / max( abs( det ), 0.12 ) ), 0.8 * smoothstep( 0.02, 0.3, deep ) * smoothstep( 14.0, 5.0, deep ) );
 
@@ -33,13 +57,17 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
 	let depth = textureLoad( depths, at.xy, 0 );
 	let front = textureLoad( fronts, at.xy, 0 );
-	if ( depth == 0 || front <= depth ) { return; }
+	if ( front <= depth ) { return; }
 	let uv = ( vec2f( at.xy ) + 0.5 ) * frame.size.zw;
+	// ( one pixel in sixteen tells it for all )
+	if ( all( ( at.xy & vec2u( 3 ) ) == vec2u( 0 ) ) ) { atomicMax( &nearest, u32( 1e6 / max( distance( placeOf( &frame, uv, front ).xz, frame.eye.xz ), 1.0 ) ) ); }
+	if ( depth == 0 ) { return; }
 	let p = placeOf( &frame, uv, depth );
 	let deep = max( 0.0, placeOf( &frame, uv, front ).y - p.y );
 	let sun = frame.sun.xyz;
 	let c = sqrt( 1 - ( 1 - sun.y * sun.y ) / 1.796 );
 	let past = 0.02 + 0.98 * pow( 1 - max( sun.y, 0.0 ), 5.0 );
-	textureStore( sunken, at.xy, vec4f( exp( -TAKES * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), deep ) );
+	let told = deepTold( deep, textureLoad( faces, at.xy, 0 ).w >= 1.5 );
+	textureStore( sunken, at.xy, vec4f( exp( -takesAt( told ) * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), told ) );
 
 }

@@ -9,13 +9,12 @@ import { Settings, type Host } from '../../game/interface/data.ts';
 import { GameInterface, lookOf } from '../../game/interface/index.ts';
 import 'lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css';
 import '@fontsource/ma-shan-zheng/400.css';
-import { GRAPHICS } from '../Graphics.ts';
-import { DEFAULT_QUALITY } from '../../packages/render/setup.ts';
+import { DEFAULT_QUALITY, PICTURE_GRAPHICS, createGraphics, type PictureProfile } from '../../packages/render/setup.ts';
 import { pad } from './pad.ts';
 import { StandIn, type Eye } from './StandIn.ts';
 import type { Ground } from './land.ts';
 
-const KEPT = 'ponlai.settings';
+const KEPT = 'ponlai.settings', GRAPHICS = createGraphics( [ PICTURE_GRAPHICS ] );
 type Target = Parameters<InterfaceSheet[ 'draw' ]>[ 0 ];
 
 export class Overlay {
@@ -63,6 +62,9 @@ export class Overlay {
 		this.padded = pad( ( code, down ) => this.key( code, down ), () => this.game.pointing );
 
 	}
+
+	/** What the player has chosen of the picture under it, for the page to draw it by. */
+	get picture(): PictureProfile { return GRAPHICS.graphicsProfile( this.settings.graphics ); }
 
 	private host(): Host {
 

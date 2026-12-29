@@ -1,18 +1,13 @@
 # Binding: verifying rendering changes
 
 This page holds this project's facts for the skill
-[`verifying-rendering-changes`](../../skills/verifying-rendering-changes/SKILL.md). Each section is
-named after the step of the skill that reads it. For a project of your own, copy the section names
-and fill in your own facts.
+[`verifying-rendering-changes`](../../skills/verifying-rendering-changes/SKILL.md). Each section is named
+after the step of the skill that reads it. For a project of your own, copy the section names and
+fill in your own facts.
 
-Each tool's manual is its header (`node <tool> --help`; the index is `docs/reference/tools.md`).
-Every command that renders in a browser runs under the GPU lock, and every wait goes through
-`tools/kit/job.mjs` (`AGENTS.md`; `docs/reference/gpu-lock.md`). The capture, probe and verify tools
-lease a shared slot of the lock themselves (their headers say so). Run a command of your own under
-`node tools/kit/gpu-lock.mjs run --shared -- <command>`. Wrapping a tool this way does no harm: its
-captures take over the wrapper's slot. The default sets cover the clear and fair
-weathers and the ultra tier; the parked weathers and tiers are left out of them
-(`docs/reference/tools.md`, Parked weathers and quality tiers).
+Pictures of the open world come from `tools/world/look.mjs` (its header lists what a job may ask for),
+which starts its own server, waits for its turn on the GPU and takes the lock itself. It needs a cooked
+world in `artifacts/world/` (`tools/world/`). Every other wait goes through `tools/kit/job.mjs`.
 
 Contents:
 
@@ -26,126 +21,63 @@ Contents:
 
 ## Kinds
 
-`tools/kit/finish.mjs` runs the comparison of the views, the merge's checks and the checks
-that render, once the change is done and committed. What to run before that, or beyond it:
+`tools/kit/finish.mjs` runs the merge's checks, compares the views and times them, once the change is done
+and committed. What to run before that, or beyond it:
 
 | Change | Run |
 | --- | --- |
-| Every commit | `npm run check`: types, the code lint and every check that needs no GPU (the list is in `tools/check.mjs`'s header). It renders nothing, so it can run while another session holds the GPU. |
-| Before a merge | `npm run check -- --full`: adds the docs' lint and the builds. |
-| The render pipeline's own code: the lighting, the sky, the day cycle, the exposure and display chain, the frame's passes, the shadows, the ambient light, the vegetation's registry, material and shadows | The test scenes (Views). What stands on a page of its own (the new light, sky, sea, detail system, people, the open world) is looked at on that page. |
-| A shader, a pass or a material's node graph | `node tools/render/wgsl-build.mjs <entry> --out <dir>` in each side's checkout, and a diff of the two folders. It needs no GPU (its header lists the entries). The rules for writing them: `writing-tsl-and-passes` and its binding. |
-| A new scene state, a scene event, a history | A capture after a jump to the state beside one of a fresh load of it (History). |
-| Anything that may build a pipeline after load (a first draw) | `tools/render/verify-first-use.mjs`. |
-| Which objects a pass or system takes (a selection, a filter, a registry) | Before the captures, read the pass's own counts and the objects it took on both builds with `tools/kit/probe.mjs` (for the vegetation prepass, `scene.userData.vegetationPrepass`). |
+| Every commit | `npm run check`: types, the code lint and every check that needs no GPU (the list is in `tools/check.mjs`'s header). |
+| Before a merge | `npm run check -- --full`: adds the docs' lint and the build. |
+| What the open world draws with | Pictures of it where the change shows (Views). |
+| A part with a page of its own (the detail system, the light, the water, the sky, the interface, the people's motion, the cameras) | That page too (`docs/reference/url-options.md`). |
+| What keeps something from picture to picture | A picture after a leap beside one of a fresh page (History). |
 | A change for speed | `measuring-performance-changes` and its binding; the image check is this skill's. |
 
-Some correct changes alter pixels: splitting or merging draws (`docs/reference/three-behaviour.md`,
-Split draws) and changing the order in which materials are first built (Build order).
+Splitting or merging draws alters pixels and is no fault (`docs/reference/gpu-behaviour.md`,
+Derivatives).
 
 ## Views
 
-- The named views: `node tools/render/views.mjs list`, each a view of a test scene under one sky.
-  For views of your own, use `--view "name:query[::js]"`; for a range of
-  values of one parameter, use `--sweep` (`tools/kit/parity/capture-set.mjs`'s header).
-- To get a view that can see the change, switch the changed part off or coarsen it with its URL
-  option (`docs/reference/url-options.md`, Every option; for example `vegPrepass=0`), and check that
-  the view changes.
-- The test scenes (`scenes.html`) are `ball` (an 18 % grey card, with rows of balls that vary albedo
-  and roughness), `empty` (level ground under the sky), `plants` (a patch of the default plant
-  kind), `instances` (plants drawn as instances and culled on the GPU, each at a size a handle sets),
-  `campfire` (a fire and a post it lights) and `sea` (two balls in the open sea). They load in seconds and draw with the render pipeline's
-  neutral look. They show no shore, terrain or grown plants: those have scenes of their own (`wood`,
-  `glade`, `cove`, `sky`, `detail`, `people`), which no check compares.
-- The sea scene's reflected objects stand within a few tens of metres, so a change to the water's
-  reflection range does not show in it.
+- The named views are in `tools/world/views.json`, jobs of `tools/world/look.mjs`: a meadow, the beach by
+  day and night, a river, the meadow from above.
+- To get a view that can see the change, switch the changed part off (`js` in a job) and check that the
+  view changes.
 
 ## Capture
 
-- While a look is still being tried, `tools/kit/look.mjs` shows each trial before beside after. The
-  rest of this section is for the proof of the look that was chosen.
-- The test mode (`docs/reference/test-mode.md`): `paused` in the query loads `aa=off`, and a capture
-  waits for `__THREE_GAME_DIAGNOSTICS__.settled`. Every capture, parity and verify tool loads the
-  page this way.
-- Serve the start commit's production build from its own worktree with
-  `node tools/kit/serve.mjs preview --sha <rev>`. Serve the change with
-  `node tools/kit/serve.mjs preview`.
-- The named views: `node tools/kit/parity/capture-set.mjs <url> <out> --reference
-  <root>/<sha>/<set>` stores a commit's set. `--check <root>/<sha>/<set> --ref-url <start commit's
-  url>` captures the change and compares it, and first makes the reference when it is missing.
-  `--repeat` captures each view twice for its A/A pair. For one view, use `tools/kit/capture.mjs`.
-- The store's root is `artifacts/parity` (git-ignored; the default of `carry.mjs` and
-  `baseline.mjs`), so a set lives at `artifacts/parity/<sha>/<set>`. Both sides use the same
-  `--size`. The default is `1920x1080@1` (`size` in `tools/project.mjs`), for trials and for
-  every comparison of builds; `--size 1920x1080@2` gives the 4K output, for the last look at a
-  change of the picture.
-- The store and its key are described in `tools/kit/reference.mjs`'s header. The key holds the
-  capture tools' sources (listed in `tools/project.mjs` `reference.toolFiles`), the browser build
-  and the options, and a server whose build inputs differ is refused. When to recapture, how to
-  handle a new browser build, and how to take over an earlier commit's ground truth
-  (`tools/kit/parity/carry.mjs`) are in `tools/kit/parity/README.md`.
-- The test scenes: on the start commit's server, run
-  `node tools/render/scenes.mjs <url> <out> --verify --write-ref`. Without `--scenes`, it takes
-  the scenes whose captures are pixel-identical between runs, which excludes `sea`. The references
-  go to `artifacts/scenes/reference/neutral/` (git-ignored), or to `--ref <dir>`, which keeps one
-  comparison's references apart from that default folder.
+- The state before the change is a commit: `node tools/kit/serve.mjs dev --sha <rev>` makes its checkout,
+  and its own `tools/world/look.mjs` takes its pictures. `tools/kit/finish.mjs` does this by itself.
+- While trying, 1280x720 at `scale` 0.625 is enough; the last look is at 4K output.
+- The world's motion goes on from one job of a call to the next: compare the same place of the list.
 
 ## Compare
 
-- The named views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py --temporal`,
-  which passes when no difference is visible; `--diff "--max-px1 0"` asks for identical pixels. Its
-  table, crops and PASS or FAIL land in the test folder.
-- The temporal tolerance, its thresholds and their calibration are in
-  `tools/kit/tolerance.py`. Which frames in this render pipeline are deterministic and which are
-  not: `tools/kit/parity/README.md`.
-- The test scenes: `scenes.mjs <url> <out> --verify --check`. The `sea` scene gives readings, not a
-  pixel check: run `--scenes sea` before and after, and read the two `readings.tsv` files side by
-  side.
-- Stills of your own: `uv run tools/kit/img.py diff|crop|sheet|stats` (counts over thresholds, a
-  heat map, region statistics with `--box`).
-- Different content (another seed, a regenerated land): captures of each side
-  (`tools/kit/capture.mjs`) and region statistics, judged by eye.
-- A disagreement of one build with itself: `diagnosing-nondeterministic-frames` and its binding.
+- `uv run tools/kit/img.py diff|crop|sheet|stats` (counts over thresholds, a heat map, region statistics
+  with `--box`).
+- Two runs of one build differ. Take the state before twice and read the difference of the change beside
+  that; `finish.off` in `tools/project.mjs` holds what `tools/kit/finish.mjs` counts as none.
+- A disagreement of one build with itself beyond that: `diagnosing-nondeterministic-frames`.
 
 ## References
 
-- The test scenes: after a change meant to alter them, read the two runs' `readings.tsv` files,
-  look at the captures that differ, and run `--write-ref` again once the differences are the
-  intended ones.
-- The views' references are kept per commit, so the change's commit gets its own. The report
-  gives its measured difference from the start commit's references, for the owner to accept.
-- Motion: `tools/kit/parity/capture-clip.mjs` captures stepped clips (`--aa gt` for the many-sample
-  ground truth), and `uv run tools/kit/clip-metrics.py` measures them. The anti-aliasing checks'
-  runs against the ground truth and verdicts: `tools/kit/parity/baseline.mjs`, `tools/kit/gates.py`,
-  `tools/kit/table.py`.
+- No picture is kept as a reference: the state before is taken anew from its commit.
+- What moves: a film (`"keep"`), how steady it is (`"stops"`), and the way it is shown beside the plain mean
+  of many pictures (`"by"`).
 
 ## History
 
-A history-dependent effect is, for example, a temporal resolve, exposure adaptation, lighting or fog
-accumulated over frames, vegetation that responds to what passes through it, or a physics
-simulation stepped per frame. Such an effect keeps the test mode's captures comparable this way:
+What keeps something from picture to picture (the gathered picture, the light round the eye, the water that
+really moves, the exposure) has a `jump` that forgets it, called by `OpenWorld.jump`
+(`packages/world/World.ts`). A new one:
 
-1. Register how to clear its history with `packages/render/post/SceneHistory.ts`, next to the code
-   that creates the effect: `onJump` for a scene jump, `onCut` for a cut of the temporal modes'
-   history. `establishScene` (`packages/render/assemble/SceneJump.ts`) walks the table.
-2. Report the effect to `settled` until it has converged on a still scene, or freeze it or turn it
-   off in the test mode. It reports through `settleFrame`'s `pending` list in
-   `packages/render/FrameStages.ts`, through `FrameHost.pending` for the app's own effects, or
-   through the signature of the still-scene temporal accumulation.
-3. Freeze it or turn it off under the test mode's one switch, `packages/render/debug/TestMode.ts`.
-   The effects handled this way are listed in `docs/reference/test-mode.md`.
-4. Add the effect's module to `reference.watch.motion` in `tools/project.mjs` when its paths are
-   not already there. Once frozen or off, the effect no longer shows in the paused set, only in the
-   clips.
-5. Compare its frames outside the test mode (live, or in clips) within the temporal tolerance
-   (`tools/kit/tolerance.py`), unless they are pixel-identical between runs.
+1. gets its `jump` and its call there;
+2. comes to rest while the eye and the world stand still;
+3. reads the scene's time, never the wall clock.
 
-`tools/render/verify-extensions.mjs` checks the effect's declaration on the render pipeline's
-registry (`testMode` in `packages/render/Extensions.ts`).
+Compare a picture after a leap with one of a fresh page at the same place.
 
 ## Checks
 
 - Run `npm run check` before every commit, and `npm run lint:docs` when Markdown changed.
-- The rule for every visual change is in `AGENTS.md`, How a change is made: compare against
-  captures from before the change, crops included, and report the measured differences in the
-  commit body as relative numbers.
+- The rule for every visual change is in `AGENTS.md`, How a change is made; the measured differences go in
+  the commit body as relative numbers.

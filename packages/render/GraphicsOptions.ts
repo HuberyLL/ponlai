@@ -1,51 +1,31 @@
 // The player's graphics options: a settings menu's choices, each mapped onto a layer's quality table.
 //
 // The presets are the quality tiers (QualityTiers.ts). Each option has a few choices, and each
-// choice sets fields of the tier's profile by their paths, the same paths `?tier.<path>` overrides.
-// As a game's menu does, every option a preset sets has one choice per tier, named by it (`levels`:
-// low, medium, high, ultra), whose fields are that tier's row of its layer's table: a preset is the
-// same level of every such option, and the values have one home, the table. An option that was a
-// switch has four levels too, low's off. The menu shows what a game's does, the sea's reflections
-// and the haze among them even where a level saves little, and an option may set several fields
-// that make one thing (the clouds' view, dome, march and shadow; the sky's light and its cadences).
-// What is not the profile's (the controls, the interface, the brightness) is the
-// app's own.
+// choice sets fields of the tier's profile. The rows of a layer's table are the presets: a preset is, of
+// every option it sets, the choice its row holds.
 //
-// Each layer declares its part of the quality as a `QualityLayer`, beside its own code. An app
-// merges the layers it builds (`createGraphics`), and every function of the menu is a member of the
-// merged model.
+// Each layer declares its part of the quality as a `QualityLayer`, beside its own code (Picture.ts is
+// the one there is). An app merges the layers it builds (`createGraphics`), and every function of the
+// menu is a member of the merged model.
 //
-// `resolveGraphics` turns a stored choice into the tier to build and the `tier.*` overrides that
-// carry the player's own choices (the options that differ from its base tier's row); the app
-// installs them with the URL's settings, so every module reads them
-// through its layer's profile as it reads an A/B override, and an override in the URL, given after
-// them, wins. A stored record that is not exactly of this version's shape (another version, an
-// unknown option or choice, a missing one) resolves to nothing: the app drops it. A layer's profile
-// skips the overrides of other layers' fields, so the entry checks that every override names some
-// layer's field (`unknownOverrides`).
+// The app stores the player's choices as a record. `graphicsProfile` turns it into the settings to
+// draw with: its base tier's row with the player's own choices over it. A stored record that is not
+// exactly of this version's shape (another version, an unknown option or choice, a missing one) reads
+// as nothing: the app drops it.
 //
-// - Every option and every preset changes on a running page, through the frame's setters (the
-//   resolution, the pacer) and the runtime parts each layer registers (QualityParts.ts), and
-//   draws what a fresh load with the choice draws. A preset also sets the tier's settings no option
-//   names (the temporal rest's sequence), all runtime ones (`changedSettings`); the tiers share
-//   every load setting.
-// - A preset names the options marked `preset`. The rest are the player's own and are not: the
-//   display page's (the resolution, the dynamic resolution, the frame-rate cap), which belong to
-//   the player's screen, and the tastes (the sharpening, the lens's effects). Choosing a preset
-//   leaves them as they are, and changing one leaves the preset's name.
+// A preset sets the options marked `preset`. The rest are the player's own: the display's (the
+// resolution, the frame rate), which belong to the player's screen. Choosing a preset leaves them as they
+// are, and changing one leaves the preset's name.
 //
-// - tools/render/verify-graphics-options.mjs checks the merged model: every path exists in the
-//   profile, every tier row is one choice of every option, every option sets runtime settings only,
-//   and no two layers declare one name.
-//
-// This module imports types, the table and the settings' reader only, so the CPU-only tools read it
-// under plain node.
-import { QUALITY, RUNTIME_PARTS, RUNTIME_READ, profileOf, type QualityProfile, type QualityTable, type RuntimeParts } from './Quality.ts';
+// tools/render/verify-graphics-options.mjs checks the merged model. This module imports the tiers' names
+// only, so plain node reads it.
 import { QUALITY_TIERS, isQualityTier, type QualityTier } from './QualityTiers.ts';
-import { settings } from './Settings.ts';
+
+/** A layer's profile per tier. */
+export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
 
 /** Where the menu shows an option: the display page, or a section of the graphics page. */
-export type GraphicsGroup = 'display' | 'image' | 'shadows' | 'lighting' | 'world' | 'effects';
+export type GraphicsGroup = 'display' | 'image';
 
 /** The resolution option's heights in device pixels (720p to 4K); a height at or above the display's
  * own renders natively, so the menu offers only those below it besides native. */
@@ -53,7 +33,7 @@ export const RESOLUTION_ROWS: readonly number[] = [ 720, 900, 1080, 1440, 1800, 
 
 export interface GraphicsChoice {
 	readonly id: string;
-	/** the profile's fields this choice sets, by path (a levelled option's come from its tier's row) */
+	/** the profile's fields this choice sets */
 	readonly values: Readonly<Record<string, unknown>>;
 }
 
@@ -70,35 +50,10 @@ export interface GraphicsOption {
 }
 
 /** See the header. */
-export interface QualityLayer<P extends object = object, Parts extends RuntimeParts = RuntimeParts> {
+export interface QualityLayer<P extends object = object> {
 	readonly name: string;
 	readonly table: QualityTable<P>;
-	/** its runtime parts, in the order they apply (their functions: QualityParts.ts) */
-	readonly parts: Parts;
-	/** its runtime settings that no part applies, each with who reads it */
-	readonly read: Readonly<Record<string, string>>;
 	readonly options: readonly GraphicsOption[];
-}
-
-/** Undefined where the path (`water.mirrorScale`) names no field. */
-export function profileAt( profile: object, path: string ): unknown {
-
-	let node: unknown = profile;
-	for ( const name of path.split( '.' ) ) {
-
-		if ( node === null || typeof node !== 'object' || ! ( name in node ) ) return undefined;
-		node = ( node as Record<string, unknown> )[ name ];
-
-	}
-	return node;
-
-}
-
-/** One choice per tier, named by it: its row of `table` at the fields. */
-export function levels<P extends object>( table: QualityTable<P>, fields: readonly string[] ): GraphicsChoice[] {
-
-	return QUALITY_TIERS.map( ( tier ) => ( { id: tier, values: Object.fromEntries( fields.map( ( f ) => [ f, profileAt( table[ tier ], f ) ] ) ) } ) );
-
 }
 
 export function choices( field: string, list: ReadonlyArray<readonly [ string, unknown ]> ): GraphicsChoice[] {
@@ -107,74 +62,11 @@ export function choices( field: string, list: ReadonlyArray<readonly [ string, u
 
 }
 
-export const on = ( field: string ): GraphicsChoice[] => choices( field, [ [ 'off', false ], [ 'on', true ] ] );
-
 export function option( id: string, group: GraphicsGroup, fields: readonly string[], list: GraphicsChoice[], { preset }: { preset: boolean } ): GraphicsOption {
 
 	return { id, group, fields, choices: list, preset };
 
 }
-
-const CLOUDS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows' ];
-const WATER = [ 'refractedSun', 'swimmerShadows' ];
-const MIRROR = [ 'water.mirrorScale', 'water.mirrorContent' ];
-// the rain's drops and its veil's and ripples' shading
-const PARTICLES = [ 'rainDrops', 'rainShading' ];
-const GI = [ 'environmentSource', 'skyUpdateInterval', 'environmentEvery' ];
-
-/** In the menu's order; an option's choices from the least to the most. */
-const RENDER_OPTIONS: readonly GraphicsOption[] = [
-	// the output's height in device pixels, its width by the view's aspect
-	option( 'resolution', 'display', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ), { preset: false } ),
-	option( 'dynamic', 'display', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ), { preset: false } ),
-	// the pacer's rate: auto, the tier's (`frameRate`), or every n-th refresh of the
-	// player's display, so each choice is a rate the display holds evenly (a menu offers those at 30 fps
-	// or above, FramePacer `choices()`, and names each by its rate: 120, 60, 40 and 30 at 120 Hz)
-	option( 'frameRate', 'display', [ 'frameDivisor' ], choices( 'frameDivisor', [ [ 'auto', 0 ], [ '1', 1 ], [ '2', 2 ], [ '3', 3 ], [ '4', 4 ] ] ), { preset: false } ),
-	// No anti-aliasing option: the game runs its TAA, the tier's `aa`. The resolution over the
-	// render per axis, the upscalers' ratios (FSR's and DLSS's): the presets take native to
-	// performance; ultra performance is the player's own
-	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'native', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultraPerformance', 3 ] ] ), { preset: true } ),
-	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: false } ),
-	option( 'filtering', 'image', [ 'textureFiltering' ], levels( QUALITY, [ 'textureFiltering' ] ), { preset: true } ),
-	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], levels( QUALITY, [ 'sunShadowMap' ] ), { preset: true } ),
-	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
-	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], levels( QUALITY, [ 'meadowShadows' ] ), { preset: true } ),
-	// those shadows over the whole scene: at a culm's foot, in a rock's seams
-	option( 'contactShadows', 'shadows', [ 'contactShadows' ], levels( QUALITY, [ 'contactShadows' ] ), { preset: true } ),
-	// the sun's soft shadow's samples: its penumbra's grain, not its width
-	option( 'shadowFilter', 'shadows', [ 'shadowFilter' ], levels( QUALITY, [ 'shadowFilter' ] ), { preset: true } ),
-	// the shadows of what moves (the birds, the crabs, the people): their map's size, low's none
-	option( 'movingShadows', 'shadows', [ 'movingShadowMap' ], levels( QUALITY, [ 'movingShadowMap' ] ), { preset: true } ),
-	option( 'ao', 'lighting', [ 'ao', 'aoSteps' ], levels( QUALITY, [ 'ao', 'aoSteps' ] ), { preset: true } ),
-	// the sky's light as the scene takes it: the environment's source, how often the sky is baked
-	// again and the environment filtered from it (a bake's cost comes in one frame every interval)
-	option( 'globalIllumination', 'lighting', GI, levels( QUALITY, GI ), { preset: true } ),
-	// with the share of the clouds' shadow map refreshed a frame
-	option( 'clouds', 'lighting', CLOUDS, levels( QUALITY, CLOUDS ), { preset: true } ),
-	option( 'haze', 'lighting', [ 'post.hazeGrid' ], levels( QUALITY, [ 'post.hazeGrid' ] ), { preset: true } ),
-	// the sun's shafts through the haze: its shadow's samples per cell of its grid
-	option( 'volumetricLight', 'lighting', [ 'hazeShadowSamples' ], levels( QUALITY, [ 'hazeShadowSamples' ] ), { preset: true } ),
-	// the distance at which the plants take their far level and thin out, the meadow's thinning too
-	option( 'detail', 'world', [ 'detailDistance' ], levels( QUALITY, [ 'detailDistance' ] ), { preset: true } ),
-	// the water's own work: how often the sun's map under the water is drawn again as the sun
-	// turns, and whether what swims casts its shadow on the floor
-	option( 'water', 'world', WATER, levels( QUALITY, WATER ), { preset: true } ),
-	// what the sea's mirror draws, and its size over the render's, per axis; low's is the sky alone
-	option( 'reflections', 'world', MIRROR, levels( QUALITY, MIRROR ), { preset: true } ),
-	option( 'particles', 'world', PARTICLES, levels( QUALITY, PARTICLES ), { preset: true } ),
-	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: false } ),
-	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: false } ),
-	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ), { preset: false } ),
-	// post/LensEffects.ts
-	option( 'depthOfField', 'effects', [ 'effects.depthOfField' ], choices( 'effects.depthOfField', [ [ 'off', 0 ], [ 'on', 1 ], [ 'high', 2 ] ] ), { preset: false } ),
-	// under the temporal anti-aliasing only: it reads the velocity
-	option( 'motionBlur', 'effects', [ 'effects.motionBlur' ], choices( 'effects.motionBlur', [ [ 'off', 0 ], [ 'low', 1 ], [ 'high', 2 ] ] ), { preset: false } ),
-	option( 'filmGrain', 'effects', [ 'effects.filmGrain' ], choices( 'effects.filmGrain', [ [ 'off', 0 ], [ 'low', 1 ], [ 'medium', 2 ], [ 'high', 3 ] ] ), { preset: false } ),
-	option( 'chromaticAberration', 'effects', [ 'effects.chromaticAberration' ], on( 'effects.chromaticAberration' ), { preset: false } ),
-];
-
-export const RENDER_GRAPHICS: QualityLayer<QualityProfile, typeof RUNTIME_PARTS> = { name: 'render', table: QUALITY, parts: RUNTIME_PARTS, read: RUNTIME_READ, options: RENDER_OPTIONS };
 
 export type GraphicsPreset = QualityTier | 'custom';
 
@@ -188,31 +80,17 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 9;
-
-/** A setting's value as a `tier.<path>` override takes it (Quality.ts `profileOf`). */
-export function overrideValue( value: unknown ): string {
-
-	return value !== null && typeof value === 'object' ? JSON.stringify( value ) : String( value );
-
-}
+export const GRAPHICS_VERSION = 11;
 
 // a profile made of the layers' profiles: each layer's profile type, intersected
-type ProfileOf<L> = L extends QualityLayer<infer P, RuntimeParts> ? P : never;
+type ProfileOf<L> = L extends QualityLayer<infer P> ? P : never;
 type Intersection<U> = ( U extends unknown ? ( u: U ) => void : never ) extends ( i: infer I ) => void ? I : never;
 export type MergedProfile<L extends readonly QualityLayer[]> = Intersection<ProfileOf<L[ number ]>> & object;
 
 /** The layers an app builds, merged. */
 export interface GraphicsModel<P extends object = object> {
-	readonly layers: readonly QualityLayer[];
 	readonly table: QualityTable<P>;
-	/** the settings that change on a running page */
-	readonly runtimeSettings: readonly string[];
 	readonly options: readonly GraphicsOption[];
-	/** Every layer's profile at a tier with `tier.*` overrides over it (the installed ones by
-	 * default), merged. Throws a RangeError on an override that names no layer's setting. */
-	profile( tier: QualityTier, overrides?: ReadonlyArray<readonly [ string, string ]> ): P;
-	unknownOverrides( overrides: ReadonlyArray<readonly [ string, string ]> ): string[];
 	findOption( id: string ): GraphicsOption | undefined;
 	/** The choice of `option` a tier's row holds (its own level first). */
 	tierChoice( option: GraphicsOption, tier: QualityTier ): string;
@@ -226,22 +104,11 @@ export interface GraphicsModel<P extends object = object> {
 	withChoice( record: GraphicsRecord, id: string, choice: string ): GraphicsRecord;
 	/** A stored value as a record of this version, or null when it is not exactly one. */
 	readGraphicsRecord( value: unknown ): GraphicsRecord | null;
-	/** What a record builds: its tier and the overrides of the choices that differ from its row
-	 * (`tier.<path>`, value). */
-	resolveGraphics( record: GraphicsRecord ): { tier: QualityTier; overrides: Array<[ string, string ]> };
-	/**
-	 * The profile a fresh load with the record builds, without the URL's own `tier.*` overrides.
-	 */
+	/** What to draw with: the record's base tier with the player's own choices over it. */
 	graphicsProfile( record: GraphicsRecord ): P;
-	/** The runtime settings whose values differ between two profiles: what a change from `a` to `b`
-	 * applies on a running page. */
-	changedSettings( a: Readonly<P>, b: Readonly<P> ): string[];
-	choiceValues( id: string, choice: string ): Readonly<Record<string, unknown>>;
 }
 
-const same = ( a: unknown, b: unknown ): boolean => JSON.stringify( a ) === JSON.stringify( b );
-
-/** Throws when two layers declare the same field, option or runtime part, naming both. */
+/** Throws when two layers declare the same field or option, naming both. */
 export function createGraphics<const L extends readonly QualityLayer[]>( layers: L ): GraphicsModel<MergedProfile<L>> {
 
 	type P = MergedProfile<L>;
@@ -257,46 +124,22 @@ export function createGraphics<const L extends readonly QualityLayer[]>( layers:
 
 		for ( const field of Object.keys( layer.table.high ) ) claim( 'field', field, layer );
 		for ( const o of layer.options ) claim( 'option', o.id, layer );
-		for ( const part of Object.keys( layer.parts ) ) claim( 'part', part, layer );
 
 	}
-	const fields = new Set( layers.flatMap( ( l ) => Object.keys( l.table.high ) ) );
 	const table = Object.fromEntries( QUALITY_TIERS.map( ( tier ) => [ tier, Object.assign( {}, ...layers.map( ( l ) => l.table[ tier ] ) ) ] ) ) as QualityTable<P>;
-	const runtimeSettings = layers.flatMap( ( l ) => [ ...Object.values( l.parts ).flat(), ...Object.keys( l.read ) ] );
 	const options = layers.flatMap( ( l ) => l.options );
 
-	const unknownOverrides = ( overrides: ReadonlyArray<readonly [ string, string ]> ): string[] => overrides.map( ( [ key ] ) => key ).filter( ( key ) => ! fields.has( key.slice( 5 ).split( '.' )[ 0 ] ) );
-	const profile = ( tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> = settings.prefixed( 'tier.' ) ): P => {
-
-		for ( const key of unknownOverrides( overrides ) ) throw new RangeError( `Unknown quality setting: ${ key }` );
-		return Object.assign( {}, ...layers.map( ( l ) => profileOf( l.table, tier, overrides ) ) ) as P;
-
-	};
 	const findOption = ( id: string ) => options.find( ( o ) => o.id === id );
 	const tierChoice = ( option: GraphicsOption, tier: QualityTier ): string => {
 
-		const row = table[ tier ];
-		const matches = option.choices.filter( ( c ) => option.fields.every( ( f ) => same( c.values[ f ], profileAt( row, f ) ) ) );
+		const row = table[ tier ] as Record<string, unknown>;
+		const matches = option.choices.filter( ( c ) => option.fields.every( ( f ) => c.values[ f ] === row[ f ] ) );
 		return ( matches.find( ( c ) => c.id === tier ) ?? matches[ 0 ] )?.id ?? option.choices[ 0 ].id;
 
 	};
 	const presetChoices = ( tier: QualityTier ) => Object.fromEntries( options.map( ( o ) => [ o.id, tierChoice( o, tier ) ] ) );
-	const resolveGraphics = ( record: GraphicsRecord ) => {
-
-		const row = table[ record.base ];
-		const overrides: Array<[ string, string ]> = [];
-		for ( const o of options ) {
-
-			const choice = o.choices.find( ( c ) => c.id === record.options[ o.id ] )!;
-			for ( const f of o.fields ) if ( ! same( choice.values[ f ], profileAt( row, f ) ) ) overrides.push( [ `tier.${ f }`, overrideValue( choice.values[ f ] ) ] );
-
-		}
-		return { tier: record.base, overrides };
-
-	};
-
 	return {
-		layers, table, runtimeSettings, options, profile, unknownOverrides, findOption, tierChoice, presetChoices, resolveGraphics,
+		table, options, findOption, tierChoice, presetChoices,
 		presetRecord: ( tier ) => ( { v: GRAPHICS_VERSION, preset: tier, base: tier, options: presetChoices( tier ) } ),
 		withPreset( record, tier ) {
 
@@ -324,14 +167,7 @@ export function createGraphics<const L extends readonly QualityLayer[]>( layers:
 			return { v: r.v, preset: r.preset, base: r.base, options: { ...stored } };
 
 		},
-		graphicsProfile( record ) {
-
-			const { tier, overrides } = resolveGraphics( record );
-			return profile( tier, overrides );
-
-		},
-		changedSettings: ( a, b ) => runtimeSettings.filter( ( path ) => ! same( profileAt( a, path ), profileAt( b, path ) ) ),
-		choiceValues: ( id, choice ) => findOption( id )?.choices.find( ( c ) => c.id === choice )?.values ?? {},
+		graphicsProfile: ( record ) => Object.assign( {}, table[ record.base ], ...options.map( ( o ) => o.choices.find( ( c ) => c.id === record.options[ o.id ] )!.values ) ) as P,
 	};
 
 }

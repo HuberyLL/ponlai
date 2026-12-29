@@ -206,15 +206,16 @@ export class Feet {
 		let low = 0;
 		for ( let i = 0; i < 2; i ++ ) {
 
-			const ankle = i ? J.rightFoot : J.leftFoot, toes = i ? J.rightToes : J.leftToes, thigh = i ? J.rightUpperLeg : J.leftUpperLeg, target = this.to[ i ], off = this.foot[ i ], stray = this.strays[ i ], at = this.at[ i ], atRate = this.atRate[ i ];
-			// where the figure's foot turns about, its sole as high as the capture's: as far aside as its own hips are wide, and as
-			// much further along the way as its steps are longer
-			const wide = body.offsets[ thigh * 3 ] - STANDARD[ thigh * 3 ];
+			const ankle = i ? J.rightFoot : J.leftFoot, toes = i ? J.rightToes : J.leftToes, target = this.to[ i ], off = this.foot[ i ], stray = this.strays[ i ], at = this.at[ i ], atRate = this.atRate[ i ];
+			// where the figure's foot turns about, its sole as high as the capture's: as far aside as the captured person's was, and as
+			// much further along the way as its steps are longer. (How far aside a person treads goes by his feet, which are to pass each
+			// other. How wide his hips are says nothing of it, least of all as a capture's solver has them: from half to one and a half
+			// times as wide as a figure's.)
 			_v[ 0 ] = 0;
 			_v[ 1 ] = body.ankle?.[ 0 ] ?? 0;
 			_v[ 2 ] = body.ankle?.[ 1 ] ?? 0;
 			turn( _v, 0, turns, ankle * 4, _v, 0 );
-			const ax = _v[ 0 ] + wide, az = _v[ 2 ];
+			const ax = _v[ 0 ], az = _v[ 2 ];
 			const ahead = ( x: number, z: number ) => ( ( x - own.hips[ 0 ] ) * ux + ( z - own.hips[ 2 ] ) * uz ) * up;
 			target[ 0 ] = _own[ ankle * 3 ] + ax;
 			const down = _v[ 1 ] - lowest( turns, ankle );
@@ -293,7 +294,7 @@ export class Feet {
 				if ( air ) {
 
 					// where it is to come down, clear of what is there
-					const further = land ? ahead( land.x, land.z ) * stride : 0, lx = land ? land.x + wide + ux * further : 0, lz = land ? land.z + uz * further : 0;
+					const further = land ? ahead( land.x, land.z ) * stride : 0, lx = land ? land.x + ux * further : 0, lz = land ? land.z + uz * further : 0;
 					_down[ 0 ] = land ? X( lx, lz ) : tx;
 					_down[ 1 ] = land ? Z( lx, lz ) : tz;
 					if ( ! treadsIn( _down[ 0 ], _down[ 1 ] ) ) _out.fill( 0 );

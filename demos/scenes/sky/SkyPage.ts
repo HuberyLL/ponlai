@@ -796,10 +796,10 @@ export async function startSky( address: string, live: URLSearchParams | null = 
 				} );
 
 			}
-			if ( bright > 0 ) {
+			if ( bright > 0 && ! kit.waits ) {
 
 				const shown = grading!.develop( shot, Math.max( open, 0 ), bright );
-				kit.submit( 'live, shown', ( encoder ) => {
+				kit.show( 'live, shown', ( encoder ) => {
 
 					const pass = encoder.beginRenderPass( { colorAttachments: [ { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 1 ] } ] } );
 					kit.render( 'live, shown', screen, { targets: [ { format } ] } ).set( pass, { shown } );

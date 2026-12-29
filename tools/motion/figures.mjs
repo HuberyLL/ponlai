@@ -3,11 +3,11 @@
 //
 // It measures by the skin that is drawn, on the bones as a page poses them (packages/motion Rig.ts), and asks nothing of
 // the package's own idea of how thick a body is (Volume.ts), so that a fault in either shows here. The page's modules load as
-// they are, their files from public/; a figure's textures are left out, since nothing of its shape is in them. No bundler
+// they are, their files from public/; what a person wears and their hair are left out. No bundler
 // is asked, so that a check which uses this is one of its files alone (tools/repo/read-passes.mjs). A module; it is no command
 // of its own:
 //
-//   const figures = await openFigures(), figure = await figures.load( 'male', 30 );
+//   const figures = await openFigures(), figure = await figures.load( 'p10' );
 //   performer.step( … );
 //   figure.pose( performer.shown );
 //   figure.inItself(); // how deep the deepest part is in another, and which: [ 0.03, 'left hand in right thigh' ]
@@ -19,7 +19,7 @@ import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gapTo } from '../../packages/motion/Load.ts';
-import { COUNT, chain } from '../../packages/motion/Skeleton.ts';
+import { COUNT, J, chain } from '../../packages/motion/Skeleton.ts';
 import { seenFrom } from '../../packages/motion/quat.ts';
 import { ROOT } from '../kit/root.mjs';
 
@@ -30,17 +30,20 @@ const PARTS = [
 	...SIDES.flatMap( ( s ) => [ [ 'upper arm', 'UpperArm', 'LowerArm' ], [ 'forearm', 'LowerArm', 'Hand' ], [ 'hand', 'Hand', null ], [ 'thigh', 'UpperLeg', 'LowerLeg' ], [ 'shin', 'LowerLeg', 'Foot' ], [ 'foot', 'Foot', null ] ].map( ( [ name, a, b ] ) => [ `${ s } ${ name }`, s + a, b && s + b ] ) ),
 ];
 const NAMES = PARTS.map( ( [ name ] ) => name ), partOf = ( name ) => NAMES.indexOf( name );
-/** which part's skin is looked for in which part, and in how much of it from its far end (the rest is where the two meet) */
+/** which part's skin is looked for in which part, and in how much of it from its far end (the rest is where the two meet: a strong
+ * upper arm and the breast and flank beside it are one flesh for more than half its length) */
 const PAIRS = SIDES.flatMap( ( s, i ) => {
 
 	const o = SIDES[ 1 - i ], own = ( name ) => `${ s } ${ name }`, other = ( name ) => `${ o } ${ name }`;
 	return [
 		...[ 'hand', 'forearm' ].flatMap( ( a ) => [ ...TRUNK, 'neck', 'head', ...LEG.map( own ), ...LEG.map( other ), ...ARM.map( other ) ].map( ( b ) => [ own( a ), b, 1 ] ) ),
-		...[ 'waist', 'chest' ].flatMap( ( b ) => [ [ own( 'upper arm' ), b, 0.5 ], [ own( 'thigh' ), b, 0.5 ], [ own( 'shin' ), b, 1 ], [ own( 'foot' ), b, 1 ] ] ),
+		...[ 'waist', 'chest' ].flatMap( ( b ) => [ [ own( 'upper arm' ), b, 0.4 ], [ own( 'thigh' ), b, 0.5 ], [ own( 'shin' ), b, 1 ], [ own( 'foot' ), b, 1 ] ] ),
 		...LEG.flatMap( ( a ) => LEG.map( ( b ) => [ own( a ), other( b ), a === 'thigh' ? 0.6 : 1 ] ) ),
 	];
 
 } ).map( ( [ a, b, most ] ) => [ partOf( a ), partOf( b ), 1 - most ] );
+/** how far an arm that hangs is down from straight out (rad) */
+const HANGS = 1.4;
 /** how many of a part's points are looked at, at most; the cells its skin's distance from its middle line is kept by; and the
  * share of its points at either end that is no part of its length */
 const POINTS = 110, AROUND = 24, ALONG = 14, STRAY = 0.005;
@@ -128,59 +131,52 @@ const round = ( a, b ) => ( Math.atan2( b, a ) / Math.PI / 2 + 1 ) % 1 * AROUND;
 /** A figure as a page loads it, whose skin can be asked where it is. */
 class Figured {
 
-	/** `figure`: as loaded (packages/figure/Figure.ts); `names`: which of its bones are which joints; `further`:
-	 * what it moves by with the ways seldom asked for. */
-	constructor( figure, names, further ) {
+	/** `body`: as packages/figure/Body.ts has it, `skin` its points and what they go with, `person` their numbers; `motions`:
+	 * what they move by, and `further` with the ways seldom asked for. */
+	constructor( { group, skeleton, rig }, { points: rest, holds, heldBy }, { bones: { names, helpers } }, person, motions, further ) {
 
-		const { group, rig, motions } = figure, { body } = rig, meshes = [];
-		Object.assign( this, { group, rig, body, motions, further } );
-		// at the T pose
-		const turns = new Float64Array( COUNT * 4 ), places = new Float64Array( COUNT * 3 ), still = new Float64Array( COUNT * 4 );
-		for ( let j = 0; j < COUNT; j ++ ) still[ j * 4 + 3 ] = 1;
-		places[ 1 ] = 1;
-		chain( still, body.offsets, turns, places );
-		rig.pose( { turns, places: places.map( ( x ) => x * body.leg ), bends: new Float64Array( 30 ) } );
-		group.updateMatrixWorld( true );
-		group.traverse( ( o ) => {
+		const { body } = rig;
+		Object.assign( this, { group, skeleton, rig, body, motions, further, person, rows: new Float32Array( ( names.length + helpers.length ) * 12 ) } );
+		// at the T pose, or with the arms let down from there by so much (rad)
+		const stands = ( down ) => {
 
-			if ( o.isSkinnedMesh ) meshes.push( o );
+			const turns = new Float64Array( COUNT * 4 ), places = new Float64Array( COUNT * 3 ), still = new Float64Array( COUNT * 4 );
+			for ( let j = 0; j < COUNT; j ++ ) still[ j * 4 + 3 ] = 1;
+			for ( const [ arm, way ] of [ [ J.leftUpperArm, - 1 ], [ J.rightUpperArm, 1 ] ] ) still[ arm * 4 + 2 ] = way * Math.sin( down / 2 ), still[ arm * 4 + 3 ] = Math.cos( down / 2 );
+			places[ 1 ] = 1;
+			chain( still, body.offsets, turns, places );
+			rig.pose( { turns, places: places.map( ( x ) => x * body.leg ), bends: new Float64Array( 30 ) } );
+			this.#moved();
 
-		} );
+		};
 
 		// each of its skin's points goes with some bones, each as heavily, and is of the part of the heaviest
-		const { bones } = meshes[ 0 ].skeleton, named = new Map( PARTS.map( ( [ , joint ], i ) => [ names.bones[ joint ], i ] ) );
-		const own = bones.map( ( bone ) => {
+		const named = new Map( PARTS.map( ( [ , joint ], i ) => [ joint, i ] ) ), skin = PARTS.map( () => [] ), at = [ 0, 0, 0 ];
+		const own = [ ...names, ...helpers.map( ( [ on ] ) => names[ on ] ) ].map( ( name ) => {
 
-			for ( let up = bone; up; up = up.parent ) if ( named.has( up.name ) ) return named.get( up.name );
+			for ( let up = group.getObjectByName( name ); up; up = up.parent ) if ( named.has( up.name ) ) return named.get( up.name );
 			return - 1;
 
-		} ), skin = PARTS.map( () => [] ), taken = new Set(), at = [ 0, 0, 0 ];
-		for ( const { geometry, skeleton, bindMatrix } of meshes ) {
+		} );
+		for ( let i = 0; i < rest.length / 3; i ++ ) {
 
-			const place = geometry.getAttribute( 'position' ), on = geometry.getAttribute( 'skinIndex' ), heavy = geometry.getAttribute( 'skinWeight' ), seen = skeleton.boneInverses.map( ( back ) => back.clone().multiply( bindMatrix ).elements );
-			for ( let i = 0; i < place.count; i ++ ) {
-
-				const by = [ 0, 1, 2, 3 ].map( ( k ) => ( { bone: on.getComponent( i, k ), weight: heavy.getComponent( i, k ) } ) ).filter( ( { weight } ) => weight > 1e-4 ).sort( ( a, b ) => b.weight - a.weight ), sum = by.reduce( ( all, { weight } ) => all + weight, 0 );
-				const point = by.map( ( { bone, weight } ) => ( { bone, weight: weight / sum, from: bring( seen[ bone ], place.getX( i ), place.getY( i ), place.getZ( i ) ) } ) ), key = point.map( ( { bone, from } ) => [ bone, ...from.map( ( x ) => x.toFixed( 5 ) ) ].join() ).join( ';' );
-				const part = own[ by[ 0 ].bone ];
-				if ( part < 0 || taken.has( key ) ) continue;
-				taken.add( key );
-				skin[ part ].push( point );
-
-			}
+			const by = [ 0, 1, 2, 3 ].map( ( k ) => heldBy( holds[ i * 4 + k ] ) ).filter( ( [ , share ] ) => share ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ), sum = by.reduce( ( all, [ , share ] ) => all + share, 0 ), part = own[ by[ 0 ][ 0 ] ];
+			if ( part >= 0 ) skin[ part ].push( { from: rest.subarray( i * 3, i * 3 + 3 ), by: by.map( ( [ bone, share ] ) => [ bone * 12, share / sum ] ) } );
 
 		}
 
 		// each part's solid, and some of its points
-		const bone = this.bone = PARTS.map( ( [ , joint ] ) => group.getObjectByName( names.bones[ joint ] ) ), where = ( point ) => this.#skinned( point, bones, [ ...at ] );
-		this.bones = bones;
-		this.solids = PARTS.map( ( [ , , end ], p ) => {
+		const bone = this.bone = PARTS.map( ( [ , joint ] ) => group.getObjectByName( joint ) ), where = ( point ) => this.#skinned( point, [ ...at ] );
+		// (the skin under the arms goes with them: a trunk is as an arm beside it finds it)
+		this.solids = PARTS.map( ( [ name, , end ], p ) => {
 
+			stands( TRUNK.includes( name ) ? HANGS : 0 );
 			const e = bone[ p ].matrixWorld.elements, points = skin[ p ].map( ( point ) => back( e, ...where( point ), [ 0, 0, 0 ] ) );
-			const far = end && group.getObjectByName( names.bones[ end ] ).matrixWorld.elements, line = far ? back( e, far[ 12 ], far[ 13 ], far[ 14 ], [ 0, 0, 0 ] ) : [ 0, 1, 2 ].map( ( k ) => points.reduce( ( sum, p ) => sum + p[ k ], 0 ) / points.length );
+			const far = end && group.getObjectByName( end ).matrixWorld.elements, line = far ? back( e, far[ 12 ], far[ 13 ], far[ 14 ], [ 0, 0, 0 ] ) : [ 0, 1, 2 ].map( ( k ) => points.reduce( ( sum, p ) => sum + p[ k ], 0 ) / points.length );
 			return new Solid( points, line );
 
 		} );
+		stands( 0 );
 		this.points = skin.map( ( all, p ) => {
 
 			const every = Math.max( Math.ceil( all.length / POINTS ), 1 ), e = bone[ p ].matrixWorld.elements;
@@ -192,38 +188,43 @@ class Figured {
 
 	}
 
-	#skinned( point, bones, out ) {
+	/** where the bones are now */
+	#moved() {
 
+		this.group.updateMatrixWorld( true );
+		this.skeleton.writeBody( this.rows, 0 );
+
+	}
+
+	#skinned( { from: [ a, b, c ], by: held }, out ) {
+
+		const { rows } = this;
 		let x = 0, y = 0, z = 0;
-		for ( const { bone, weight, from: [ a, b, c ] } of point ) {
+		for ( const [ o, share ] of held ) {
 
-			const e = bones[ bone ].matrixWorld.elements;
-			x += weight * ( e[ 0 ] * a + e[ 4 ] * b + e[ 8 ] * c + e[ 12 ] );
-			y += weight * ( e[ 1 ] * a + e[ 5 ] * b + e[ 9 ] * c + e[ 13 ] );
-			z += weight * ( e[ 2 ] * a + e[ 6 ] * b + e[ 10 ] * c + e[ 14 ] );
+			x += share * ( rows[ o ] * a + rows[ o + 1 ] * b + rows[ o + 2 ] * c + rows[ o + 3 ] );
+			y += share * ( rows[ o + 4 ] * a + rows[ o + 5 ] * b + rows[ o + 6 ] * c + rows[ o + 7 ] );
+			z += share * ( rows[ o + 8 ] * a + rows[ o + 9 ] * b + rows[ o + 10 ] * c + rows[ o + 11 ] );
 
 		}
-		out[ 0 ] = x;
-		out[ 1 ] = y;
-		out[ 2 ] = z;
-		return out;
+		return by( this.group.matrixWorld.elements, x, y, z, out );
 
 	}
 
 	/** Put it where a performer shows it (packages/motion Shown.ts), as the page does. */
 	pose( shown ) {
 
-		const { group, rig, points, middles, wide, bones } = this;
+		const { group, rig, points, middles, wide } = this;
 		rig.pose( shown );
 		group.position.set( shown.place.x, shown.height, shown.place.z );
 		group.rotation.set( 0, shown.place.turn, 0 );
-		group.updateMatrixWorld( true );
+		this.#moved();
 		points.forEach( ( own, p ) => {
 
 			const middle = middles[ p ].fill( 0 );
 			for ( const { point, at } of own ) {
 
-				this.#skinned( point, bones, at );
+				this.#skinned( point, at );
 				for ( let k = 0; k < 3; k ++ ) middle[ k ] += at[ k ] / own.length;
 
 			}
@@ -335,7 +336,7 @@ class Figured {
 	}
 
 }
-const _p = [ 0, 0, 0 ], bring = ( e, x, y, z ) => by( e, x, y, z, [ 0, 0, 0 ] );
+const _p = [ 0, 0, 0 ];
 
 /** The figures' loader; it is to be closed again. Throws where the assets are missing. */
 export async function openFigures() {
@@ -354,30 +355,27 @@ export async function openFigures() {
 		const url = typeof asked === 'string' ? asked : asked.url;
 		if ( url.startsWith( 'data:' ) ) return fetch( url );
 		const file = path.join( ROOT, 'public', decodeURIComponent( url.replace( /^\w+:\/\/[^/]+/, '' ).split( '?' )[ 0 ] ) ), read = readFileSync( file );
-		return new Response( file.endsWith( '.gltf' ) ? JSON.stringify( plain( JSON.parse( read ) ) ) : read );
+		return new Response( read );
 
 	}, [ BUILT ]: { BASE_URL: '/', DEV: false } };
 	Object.assign( globalThis, shims );
-	// (what the bundler does to the page's modules: their types taken out, which node does of the simplest alone, and the
-	// build's values put in)
+	// (what the bundler does to the page's modules: their types taken out, which node does of the simplest alone, the
+	// build's values put in, and a shader's text as the text it is)
 	const { default: ts } = await import( 'typescript' ), hooks = registerHooks( { load( url, context, next ) {
 
+		if ( url.startsWith( 'file:' ) && /\.wgsl(\?raw)?$/.test( url ) ) return { format: 'module', shortCircuit: true, source: `export default ${ JSON.stringify( readFileSync( new URL( url.split( '?' )[ 0 ] ), 'utf8' ) ) }` };
 		if ( ! url.startsWith( 'file:' ) || ! url.endsWith( '.ts' ) || url.includes( '/node_modules/' ) ) return next( url, context );
 		const { outputText } = ts.transpileModule( readFileSync( new URL( url ), 'utf8' ), { compilerOptions: { target: 'ES2023', module: 'ESNext' } } );
 		return { format: 'module', shortCircuit: true, source: outputText.replaceAll( 'import.meta.env', `globalThis.${ BUILT }` ) };
 
 	} } ), page = ( file ) => import( pathToFileURL( path.join( ROOT, file ) ) );
-	// (the settings before any module that reads them, and the shared uniforms before the characters' materials)
-	const { installSettings, parseSettings } = await page( 'packages/render/Settings.ts' );
-	installSettings( parseSettings( '' ) );
-	const { createShared, installShared } = await page( 'packages/render/shared.ts' ), { NEUTRAL_LOOK } = await page( 'packages/render/look/NeutralLook.ts' );
-	installShared( createShared( NEUTRAL_LOOK ) );
-	const [ { loadFigure }, { figureLook }, { KIT_RIG, loadMotions } ] = await Promise.all( [ 'Figure', 'looks', 'Motions' ].map( ( name ) => page( `packages/figure/${ name }.ts` ) ) );
+	const { bareBody, heldBy, skinOf } = await page( 'packages/figure/Body.ts' ), { loadMotions } = await page( 'packages/figure/Motions.ts' ), { readPerson, readShared } = await page( 'packages/render/index.ts' ), shared = await readShared();
 	return {
-		/** One as the motion preview shows it (demos/motions/MotionPage.ts). */
-		async load( sex, age ) {
+		/** One as the motion preview shows them (demos/motions/MotionPage.ts), by the name of their file. */
+		async load( name ) {
 
-			return new Figured( await loadFigure( figureLook( 0 ), { sex, age } ), KIT_RIG, await loadMotions( sex, true ) );
+			const person = await readPerson( name ), { sex: is, age, height } = person.numbers, sex = is === 'man' ? 'male' : 'female';
+			return new Figured( bareBody( shared, person ), { ...skinOf( shared, person ), heldBy }, shared.numbers, { sex, age, height }, await loadMotions( sex ), await loadMotions( sex, 'all' ) );
 
 		},
 		async close() {
@@ -387,14 +385,5 @@ export async function openFigures() {
 
 		},
 	};
-
-}
-
-/** A glTF without its pictures, which node cannot read. */
-function plain( gltf ) {
-
-	for ( const key of [ 'images', 'textures', 'samplers' ] ) delete gltf[ key ];
-	gltf.materials = gltf.materials?.map( ( { name, doubleSided, pbrMetallicRoughness: { baseColorFactor } = {} } ) => ( { name, doubleSided, pbrMetallicRoughness: { baseColorFactor } } ) );
-	return gltf;
 
 }

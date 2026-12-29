@@ -1,14 +1,15 @@
-// WebGPU as the detail system, the light and the new sky use it: the few types they need, and pipelines whose bindings are given by name.
+// WebGPU as all that is drawn here uses it: the few types they need, and pipelines whose bindings are given by name.
 //
-// It runs on the renderer's own device (three/Backend.ts `gpuDevice`) with shaders in .wgsl
-// files. The project builds without @webgpu/types, so the members used are typed here.
+// Shaders are .wgsl files. The project builds without @webgpu/types, so the members used are typed here.
 //
 // A step (one pipeline) reads its bindings from the shader's own declarations: the caller hands over
 // a record of resources by the names the shader gives them. A name the shader declares and the caller
 // leaves out is an error with that name in it, where WebGPU would report a layout that does not match.
 // A file may hold several entry points: each asks only for what it reaches.
+// A pipeline is built when a submit first asks for it, together with all others in that submit, which waits for them ( Order.ts ).
+import { Order, Taken, type Coming } from './Order.ts';
 
-export interface GpuBuffer { readonly size: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
+export interface GpuBuffer { readonly size: number; readonly usage: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
 export interface GpuSampler { readonly label: string }
 export interface QuerySet { readonly type: string; readonly count: number; destroy(): void }
@@ -18,9 +19,9 @@ type Pipeline = object;
 export interface ComputePass { setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void; dispatchWorkgroups( x: number, y?: number, z?: number ): void; dispatchWorkgroupsIndirect( buffer: GpuBuffer, offset: number ): void; end(): void }
 export interface RenderPass {
 	setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void;
-	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void;
+	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void; setScissorRect( x: number, y: number, width: number, height: number ): void;
 	setVertexBuffer( slot: number, buffer: GpuBuffer, offset?: number, size?: number ): void; setIndexBuffer( buffer: GpuBuffer, format: string, offset?: number, size?: number ): void;
-	draw( vertices: number, instances?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
+	draw( vertices: number, instances?: number, first?: number, firstInstance?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
 	beginOcclusionQuery( k: number ): void; endOcclusionQuery(): void; end(): void;
 }
 export interface Encoder {
@@ -35,6 +36,7 @@ export interface Device {
 	createBuffer( d: object ): GpuBuffer; createQuerySet( d: object ): QuerySet; createTexture( d: object ): GpuTexture; createSampler( d?: object ): GpuSampler; createShaderModule( d: object ): { getCompilationInfo(): Promise<{ messages: { type: string; message: string; lineNum: number }[] }> };
 	createBindGroupLayout( d: object ): object; createPipelineLayout( d: object ): object; createBindGroup( d: object ): BindGroup;
 	createComputePipeline( d: object ): Pipeline; createRenderPipeline( d: object ): Pipeline; createCommandEncoder( d?: object ): Encoder;
+	createComputePipelineAsync( d: object ): Promise<Pipeline>; createRenderPipelineAsync( d: object ): Promise<Pipeline>;
 	pushErrorScope( filter: string ): void; popErrorScope(): Promise<{ message: string } | null>;
 	addEventListener( name: string, listener: ( event: { error: { message: string } } ) => void ): void;
 }
@@ -114,31 +116,51 @@ function layoutEntry( d: Declared, resource: Resource, stages: number, filterabl
 
 }
 
-class Step {
+/** so many ways to bind a group are kept */
+const BOUND = 64;
+const names = new WeakMap<object, number>();
+let named = 0;
+
+/** What tells a resource from all others. */
+function nameOf( r: Resource ): string {
+
+	const own = 'view' in r ? r.view : 'buffer' in r ? r.buffer : r;
+	let name = names.get( own );
+	if ( ! name ) names.set( own, name = ++ named );
+	return 'buffer' in r ? `${ name }:${ r.offset ?? 0 }:${ r.size ?? '' } ` : `${ name } `;
+
+}
+
+class Step implements Coming {
 
 	/** what it binds, group by group */
 	private readonly groups: Declared[][];
 	private layouts: object[] | null = null;
-	private pipeline: Pipeline | null = null;
-	/** what was bound to each group last, and as what: most of it is the same from one picture to the next */
-	private readonly bound: { resources: readonly Resource[]; group: BindGroup }[] = [];
+	/** its pipeline, once it is there; and when that is, where a submit waits for it */
+	built: Pipeline | null = null;
+	comes: Promise<void> | null = null;
+	/** what was bound to each group, by what it was: it is the same from one picture to the next, or to the one after that where two are used in turn */
+	private readonly bound: Map<string, BindGroup>[];
 	private readonly device: Device;
 	readonly label: string;
 	private readonly stages: number;
-	private readonly build: ( layout: object ) => Pipeline;
+	private readonly kind: 'Compute' | 'Render';
+	private readonly how: ( layout: object ) => object;
 
-	constructor( device: Device, label: string, code: string, entries: readonly string[], stages: number, build: ( layout: object ) => Pipeline ) {
+	constructor( device: Device, label: string, code: string, entries: readonly string[], kind: 'Compute' | 'Render', how: ( layout: object ) => object ) {
 
 		this.device = device;
 		this.label = label;
-		this.stages = stages;
-		this.build = build;
+		this.stages = kind === 'Compute' ? STAGE.compute : STAGE.vertex | STAGE.fragment;
+		this.kind = kind;
+		this.how = how;
 		const all = reached( code, entries );
 		this.groups = Array.from( { length: Math.max( - 1, ...all.map( ( d ) => d.group ) ) + 1 }, ( _, g ) => all.filter( ( d ) => d.group === g ) );
+		this.bound = this.groups.map( () => new Map() );
 
 	}
 
-	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is built on its first use, from what is bound. */
+	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is begun on its first use, from what is bound. */
 	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
 
 		const { device, label, groups, bound } = this;
@@ -149,21 +171,40 @@ class Step {
 			return r;
 
 		};
-		if ( ! this.pipeline ) {
+		const later = pass instanceof Taken;
+		if ( ! this.built && ! ( later && this.comes ) ) {
 
 			const filterable = device.features.has( 'float32-filterable' );
-			this.layouts = groups.map( ( own, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: own.map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
-			this.pipeline = this.build( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts } ) );
+			this.layouts ??= groups.map( ( own, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: own.map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
+			this.begin( later );
 
 		}
-		pass.setPipeline( this.pipeline );
+		pass.setPipeline( later ? this : this.built! );
 		groups.forEach( ( own, g ) => {
 
-			const resources = own.map( given ), had = bound[ g ];
-			if ( ! had || resources.some( ( r, k ) => r !== had.resources[ k ] ) ) bound[ g ] = { resources, group: device.createBindGroup( { label, layout: this.layouts![ g ], entries: own.map( ( d, k ) => ( { binding: d.binding, resource: resourceOf( resources[ k ], d ) } ) ) } ) };
-			pass.setBindGroup( g, bound[ g ].group );
+			let name = '';
+			for ( const d of own ) name += nameOf( given( d ) );
+			let group = bound[ g ].get( name );
+			if ( ! group ) {
+
+				group = device.createBindGroup( { label, layout: this.layouts![ g ], entries: own.map( ( d ) => ( { binding: d.binding, resource: resourceOf( given( d ), d ) } ) ) } );
+				if ( bound[ g ].size >= BOUND ) bound[ g ].delete( bound[ g ].keys().next().value! );
+				bound[ g ].set( name, group );
+
+			}
+			pass.setBindGroup( g, group );
 
 		} );
+
+	}
+
+	/** `later`: whoever asks can wait for it, and others are begun meanwhile. */
+	private begin( later: boolean ): void {
+
+		const { device, label, kind } = this, how = this.how( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts! } ) ), now = (): void => { this.built ??= device[ `create${ kind }Pipeline` ]( how ); };
+		if ( ! later ) return now();
+		// ( what is wrong with a shader is told as all errors of the card are when it is asked for at once )
+		this.comes = device[ `create${ kind }PipelineAsync` ]( how ).then( ( built ) => { this.built ??= built; }, now );
 
 	}
 
@@ -209,18 +250,59 @@ export type Code = string | readonly string[];
 const STEP = Symbol( 'step' );
 interface Shelf extends Map<string | typeof STEP, Shelf | Step> {}
 
+/** so many asks later nobody has wanted it back */
+const FORGOTTEN = 8192;
+
+/**
+ * Things that a picture needs for itself alone: let go, each waits here for the next who asks for the like, and only one that nobody asks for any more is thrown away.
+ * A new texture is dear beyond its size: before its first use the browser empties it, texel by texel, in its own process and not on the card, and a few as large as the screen take longer than all the rest of a picture.
+ */
+class Idle {
+
+	private readonly all = new Map<string, { one: { destroy(): void }; since: number; end: () => void }[]>();
+	private asks = 0;
+
+	/** What waits under this name, or else a new one. What is in it is left over. */
+	take<T extends { destroy(): void }>( name: string, make: () => T ): T {
+
+		const { all } = this;
+		if ( ++ this.asks % FORGOTTEN === 0 ) for ( const [ key, waiting ] of all ) {
+
+			while ( waiting[ 0 ] && waiting[ 0 ].since < this.asks - FORGOTTEN ) waiting.shift()!.end();
+			if ( ! waiting.length ) all.delete( key );
+
+		}
+		const waiting = all.get( name )?.pop(), one = waiting ? waiting.one as T : make(), end = waiting?.end ?? one.destroy.bind( one );
+		// ( what the card was asked for before it was let go is done before what is asked for with it now )
+		one.destroy = () => {
+
+			one.destroy = () => {};
+			if ( ! all.has( name ) ) all.set( name, [] );
+			all.get( name )!.push( { one, since: this.asks, end } );
+
+		};
+		return one;
+
+	}
+
+}
+
 /** Makes buffers, textures and steps on one device. A shader asked for again in the same way is the same step: its pipeline is built once. */
 export class Kit {
 
 	readonly device: Device;
+	private readonly order: Order;
 	/** stands between what is encoded and the encoder, to time the passes; `what` is what was submitted */
 	watch: ( ( encoder: Encoder, what: string ) => Encoder ) | null = null;
 	/** by how they are made, then by each part of their code in turn: a part is found at once, being the same string each time */
 	private readonly steps: Shelf = new Map();
 
+	private readonly idle = new Idle();
+
 	constructor( device: Device ) {
 
 		this.device = device;
+		this.order = Order.of( device );
 
 	}
 
@@ -245,6 +327,16 @@ export class Kit {
 
 	}
 
+	/** The buffer there is, where it is at least so large; else a larger one in its place, with something to spare, and what was in it is gone. For lists that are as long as what is told in them. */
+	roomy( had: GpuBuffer, size: number ): GpuBuffer {
+
+		if ( size <= had.size ) return had;
+		had.destroy();
+		// (what is to spare never makes it larger than a shader may be handed)
+		return this.buffer( had.label, Math.min( 1.25 * size, Math.max( size, this.device.limits.maxStorageBufferBindingSize ) ), had.usage );
+
+	}
+
 	/** A buffer that holds `data` from the start. */
 	filled( label: string, data: ArrayBufferView, usage: number = BUFFER.STORAGE | BUFFER.COPY_DST ): GpuBuffer {
 
@@ -256,7 +348,9 @@ export class Kit {
 
 	uniform( label: string, data: ArrayBufferView ): GpuBuffer {
 
-		return this.filled( label, data, BUFFER.UNIFORM );
+		const buffer = this.idle.take( `uniform ${ data.byteLength }`, () => this.buffer( label, data.byteLength, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
+		this.device.queue.writeBuffer( buffer, 0, data );
+		return buffer;
 
 	}
 
@@ -264,6 +358,13 @@ export class Kit {
 	texture( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE, dimension: '2d' | '3d' = '2d', levels = 1 ): GpuTexture {
 
 		return this.device.createTexture( { label, format: this.wider && usage & TEXTURE.STORAGE ? WIDER[ format ] ?? format : format, size, usage, dimension, mipLevelCount: levels } );
+
+	}
+
+	/** A texture for one picture alone, let go like any other. It may come with what is left of an earlier one: whoever asks for it writes every texel. */
+	passing( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE ): GpuTexture {
+
+		return this.idle.take( `${ label } ${ format } ${ size.join() } ${ usage }`, () => this.texture( label, format, size, usage ) );
 
 	}
 
@@ -292,30 +393,60 @@ export class Kit {
 	compute( label: string, code: Code, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
 
 		const { device } = this;
-		return this.once( `${ label } ${ entryPoint } ${ JSON.stringify( constants ) }`, code, ( code ) => new ComputeStep( device, label, code, [ entryPoint ], STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
+		return this.once( `${ label } ${ entryPoint } ${ JSON.stringify( constants ) }`, code, ( code ) => new ComputeStep( device, label, code, [ entryPoint ], 'Compute', ( layout ) => ( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
 
 	}
 
 	render( label: string, code: Code, state: RenderState ): RenderStep {
 
 		const { device } = this;
-		return this.once( `${ label } ${ JSON.stringify( state ) }`, code, ( code ) => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], STAGE.vertex | STAGE.fragment, ( layout ) => {
+		return this.once( `${ label } ${ JSON.stringify( state ) }`, code, ( code ) => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], 'Render', ( layout ) => {
 
 			const module = device.createShaderModule( { label, code } );
-			return device.createRenderPipeline( {
+			return {
 				label, layout, vertex: { module, entryPoint: state.vertex ?? 'vs', buffers: state.buffers ?? [], constants: state.constants ?? {} }, primitive: { topology: 'triangle-list', ...state.primitive },
 				...( state.fragment === null ? {} : { fragment: { module, entryPoint: state.fragment ?? 'fs', targets: state.targets ?? [], constants: state.constants ?? {} } } ), ...( state.depth ? { depthStencil: state.depth } : {} ),
-			} );
+			};
 
 		} ) );
 
 	}
 
+	/** Whether what was submitted waits for its shaders, and all behind it. */
+	get waits(): boolean { return this.order.lacks; }
+
+	/** From now on what is submitted goes only as long as `may` says so of the next, by its label; the rest is held back until `lets` lets it go ( Order.ts ). null: all goes. */
+	holds( may: ( ( label: string ) => boolean ) | null ): void { this.order.holds = may; }
+
+	lets( may: ( label: string ) => boolean = () => true ): void { this.order.lets( may ); }
+
+	/** What this asks of the card goes before all that waits or is held back, of which it may need nothing: the canvas's texture is another one by the next task. */
+	ahead( run: () => void ): void { this.order.ahead( run ); }
+
 	/** Encodes and submits one piece of work. */
 	submit( label: string, encode: ( encoder: Encoder ) => void ): void {
 
+		const { encoder, send } = this.encoded( label );
+		encode( encoder );
+		send();
+
+	}
+
+	/** One piece of work that is encoded bit by bit, and submitted by `send`. */
+	encoded( label: string ): { encoder: Encoder; send: () => void } {
+
+		const taken = new Taken(), { watch } = this;
+		return { encoder: taken as unknown as Encoder, send: () => this.order.put( () => this.sent( label, watch, ( encoder ) => taken.ask( encoder ) ), taken.needs, label ) };
+
+	}
+
+	/** The same for what is drawn on the canvas: it waits for nothing. */
+	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.ahead( () => this.sent( label, this.watch, encode ) ); }
+
+	private sent( label: string, watch: Kit[ 'watch' ], encode: ( encoder: Encoder ) => void ): void {
+
 		const encoder = this.device.createCommandEncoder( { label } );
-		encode( this.watch?.( encoder, label ) ?? encoder );
+		encode( watch?.( encoder, label ) ?? encoder );
 		this.device.queue.submit( [ encoder.finish() ] );
 
 	}
@@ -324,7 +455,8 @@ export class Kit {
 	others( label: string, run: () => void ): void {
 
 		const { device, watch } = this, own = Object.getOwnPropertyDescriptor( device, 'createCommandEncoder' ), make = device.createCommandEncoder;
-		if ( ! watch ) return run();
+		this.order.named = label;
+		if ( ! watch ) try { return run(); } finally { this.order.named = 'other'; }
 		device.createCommandEncoder = ( ...how ) => {
 
 			const encoder = watch( make.apply( device, how ), label ), begins = encoder.beginComputePass;
@@ -337,7 +469,7 @@ export class Kit {
 			} } );
 
 		};
-		try { run(); } finally { if ( own ) device.createCommandEncoder = make; else delete ( device as Partial<Device> ).createCommandEncoder; }
+		try { run(); } finally { this.order.named = 'other'; if ( own ) device.createCommandEncoder = make; else delete ( device as Partial<Device> ).createCommandEncoder; }
 
 	}
 
@@ -356,7 +488,7 @@ export class Kit {
 	/** A buffer's content, read back. */
 	async read( buffer: GpuBuffer, offset = 0, size = buffer.size - offset ): Promise<ArrayBuffer> {
 
-		const copy = this.buffer( 'read back', size, BUFFER.MAP_READ | BUFFER.COPY_DST );
+		const copy = this.idle.take( `read back ${ size }`, () => this.buffer( 'read back', size, BUFFER.MAP_READ | BUFFER.COPY_DST ) );
 		this.submit( 'read back', ( encoder ) => encoder.copyBufferToBuffer( buffer, offset, copy, 0, size ) );
 		await copy.mapAsync( 1 );
 		const data = copy.getMappedRange().slice( 0 );

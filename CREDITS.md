@@ -16,42 +16,18 @@ Papers, talks and techniques are credited in a comment where they are used.
 All MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)) but for the last; each adapted file names its source
 and carries the notice.
 
-- [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
-  Solutions LLC. The ocean, the water, the sky, the clouds, the haze and the post-processing, in
-  `packages/render/`, the shore's waves (`packages/render/ocean/ShoreWaves.ts`,
-  `ShoreWaveField.ts`), the beaches' surf (`packages/render/ocean/Surf.ts`) and its foam
-  (`packages/render/ocean/SurfFoam.ts`).
 - [squirrel-view](https://github.com/Zambrini/squirrel-view-opus-5-6), by Zambrini: © 2026 Zambrini.
   The bending of a leaf's sheet and its veins (`packages/render/vegetation/grown/Blade.ts`,
   `Paint.ts`).
 - [threejs-fire-pro](https://github.com/dgreenheck/threejs-fire-pro), by Daniel Greenheck: © 2026
   Daniel Greenheck. The campfire's flame and smoke (`packages/render/fire/`), and the simulation they
   are baked from (`tools/render/bake-campfire.mjs`).
-- [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
-  Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
-- [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.
-  Earthshine (`packages/render/sky/NightSky.ts`).
-- [Hash without Sine](https://www.shadertoy.com/view/4djSRW), by David Hoskins: © 2014 David
-  Hoskins. Hashes in `packages/render/materials/CloudNoise.ts` and `packages/render/ocean/Water.ts`.
-- `LightningStrike.js`, by yomboprime, from the three.js examples as kept in
-  [three-stdlib](https://github.com/pmndrs/three-stdlib): © 2010-2023 three.js authors,
-  © 2021-2023 Poimandres. The lightning channel (`packages/render/weather/LightningStrike.ts`).
 - [VolumetricCloudsCS1](https://github.com/anthonytoumaibrahim/VolumetricCloudsCS1), by Anthony
-  Ibrahim: © 2026 Anthony Ibrahim. Lightning, rain curtains and the rainbow's bake, in
-  `packages/render/sky/`, `packages/render/weather/Lightning.ts` and
-  `tools/render/bake-rainbow-table.mjs`. Its licence's exception covers light halo shaders, which
-  Ponlai does not use.
-- [threejs-conference](https://github.com/ektogamat/threejs-conference), by Anderson Mancini and
-  Sunag: © 2026 Anderson Mancini and Sunag; the same pattern in the three.js example
-  `webgpu_compute_particles_rain.html`, © 2010-2026 three.js authors. Collision rain
-  (`packages/render/weather/RainCollision.ts`, `RainDrops.ts`).
-- AMD FidelityFX Super Resolution 1, through three.js's `FSR1Node`: © 2021 Advanced Micro Devices,
-  Inc., © 2010-2026 three.js authors. `packages/render/post/FSR.ts`.
-- three.js's `PMREMGenerator` and `PMREMUtils`: © 2010-2026 three.js authors. The environment's GGX
-  prefilter (`packages/render/sky/Prefilter.ts`).
+  Ibrahim: © 2026 Anthony Ibrahim. The rainbow's bake (`tools/render/bake-rainbow-table.mjs`). Its
+  licence's exception covers light halo shaders, which Ponlai does not use.
 - [AMD FidelityFX SDK](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) 2.3.0, FSR 3
   upscaler: © 2026 Advanced Micro Devices, Inc. (the MIT section of the SDK's licence).
-  `packages/render/post/fsr3/`.
+  `packages/render/upscale/`.
 - [meshoptimizer](https://github.com/zeux/meshoptimizer), by Arseny Kapoulkine, bundled from three's
   `examples/jsm/libs/meshopt_simplifier.module.js`: © 2016-2026 Arseny Kapoulkine. The detail
   system (`packages/render/detail/`) uses it, with `meshopt_clusterizer.module.js` beside it.
@@ -76,9 +52,6 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   Astronomical Data Center, NASA Goddard Space Flight Center, from the CDS catalogue
   [V/50](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50), no licence stated; the CDS asks for an
   acknowledgement, which this is. `public/sky/stars.bin`.
-- *Ultimate Modular Men Pack*, Quaternius,
-  [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
-  `public/characters/hanming-hips/` is built from it, and Ponlai's changes to it are MIT.
 - *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
   ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/):
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
@@ -99,7 +72,7 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   low-passed, fitted to one skeleton, a round of walking gone on with, and those who sit put together from its pieces.
 - *The 100STYLE Dataset*, Ian Mason, Sebastian Starke and Taku Komura ("Real-Time Style Modelling of Human Locomotion via
   Feature-Wise Transformations and Local Motion Phases", 2022), [doi.org/10.5281/zenodo.8127870](https://doi.org/10.5281/zenodo.8127870),
-  CC-BY-4.0: the manners of walking of `feats.motion`, whose takes `tools/motion/library.json` names; changed: cut, low-passed,
+  CC-BY-4.0: `public/characters/motions/manners.motion`, whose takes `tools/motion/library.json` names; changed: cut, low-passed,
   fitted to one skeleton.
 - *Full Body Motion Capture of Single Individuals Following External Perturbations from Different Directions*, Thomas Chatagnon,
   [doi.org/10.5281/zenodo.10512652](https://doi.org/10.5281/zenodo.10512652), CC-BY-4.0: those who are pushed and catch
@@ -110,6 +83,29 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   `public/characters/motions/work.motion` (the work at the ground of the mastic growers), whose takes
   `tools/motion/library.json` names; changed: cut, low-passed, the hands, the feet and the floor put
   right, and fitted to one skeleton.
+- *Motion Capture footage by Haley Tuffles*, [haleytuffles.com](https://haleytuffles.com/motioncapture), free to use,
+  personally or commercially: `public/characters/motions/blows.motion`, whose takes `tools/motion/library.json` names;
+  changed: cut, low-passed, the feet and the floor put right, fitted to one skeleton.
+- *Mixamo*, Adobe, [mixamo.com](https://www.mixamo.com), under Adobe's terms, which let its animations be used in a game but not be handed on
+  as files of their own, nor be used to train a model: `public/characters/motions/weapons.motion`, whose takes `tools/motion/library.json` names;
+  changed: parts of one movement joined, cut, low-passed, fitted to one skeleton. The file keeps these terms rather than Ponlai's.
+- Some of the spells of `public/characters/motions/blows.motion`: the mage samples of Rapa Motion,
+  [rapamotion.itch.io](https://rapamotion.itch.io/magesamples), royalty free; changed likewise.
+- Those who fight in `public/characters/motions/bouts.motion`, whose takes `tools/motion/library.json` names; changed: read as one
+  skeleton's joints, cut, low-passed, the feet and the floor put right, fitted to one skeleton. *Optical motion capture dataset of
+  selected techniques in beginner and advanced Kyokushin karate athletes*, Agnieszka Szczęsna, Monika Błaszczyszyn and Magdalena
+  Pawlyta (2021), [doi.org/10.1038/s41597-021-00801-5](https://doi.org/10.1038/s41597-021-00801-5), CC0-1.0; and *KickCap*, Joël Singer,
+  [osf.io/pqnw5](https://osf.io/pqnw5), CC-BY-4.0.
+- Those who dance in `public/characters/motions/dances.motion`, changed likewise: *A Multimodal Dataset of Traditional Lanna Dance*,
+  Kitti Puritat, [doi.org/10.5281/zenodo.24150940](https://doi.org/10.5281/zenodo.24150940), CC-BY-4.0; and *EMOKINE*, Julia F.
+  Christensen et al., [doi.org/10.5281/zenodo.7821844](https://doi.org/10.5281/zenodo.7821844), CC-BY-4.0.
+- Some of `public/characters/motions/feats.motion`, changed likewise: *Environment-aware Motion Matching*, Jose Luis Ponton et al.,
+  [doi.org/10.5281/zenodo.17220516](https://doi.org/10.5281/zenodo.17220516), CC-BY-4.0, one who carries a box, ducks,
+  jumps, walks as between others and with something held to the shoulder; *FreeMotionPack1*, JBear Animation, [github.com/J-Beardmore/FreeMotionPack1](https://github.com/J-Beardmore/FreeMotionPack1),
+  CC0-1.0, beckoning, halting and cheering; the mudra samples of Rapa Motion, [rapamotion.itch.io](https://rapamotion.itch.io/mudra-samples),
+  free for personal and commercial work; and an axe swung, of the *Woodcutter Starter Kit*, Back Alley Technology,
+  [backalleytechnology.itch.io](https://backalleytechnology.itch.io/woodcutter-starter-kit), free inside games and films; its own files
+  may not be sold or shared again, so they are not here.
 - *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
   [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
   release: free for all uses, and it may be included in products but not resold directly, even
@@ -125,11 +121,6 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   in `public/people/`.
 - [SFHQ-T2I](https://github.com/SelfishGene/SFHQ-T2I-dataset), synthetic portraits of people who do not exist,
   MIT: the faces of `game/content/people/faces/` were fitted to some of them, as numbers.
-- *A single white feather closeup*, João Estevão Andrade de Freitas,
-  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
-  public domain: `public/characters/hanming-hips/textures/feather-atlas.png`.
-- *Wicker 005*, Lennart Demes, [ambientCG](https://ambientcg.com/view?id=Wicker005), CC0-1.0:
-  `public/characters/hanming-hips/textures/wicker-*`.
 - Cloud shape noise, © 2026 DRG Software Solutions LLC, from
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro

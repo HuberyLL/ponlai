@@ -17,7 +17,7 @@
 		var p = vec3f( q.x, 0, q.y );
 		p.y = floorAt( p );
 		let n = floorNormal( p, 0.1 );
-		sparing( s );
+		sparing( 4, s );
 		for ( var i = s % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) { light += beamLight( i, p, vec4f( n, WIDE ), vec3f( 0 ) ) * ( f32( BEAM_TURNS ) * max( dot( n, beamToward( i ) ), 0 ) ); }
 		// (farther out than the sky's maps go it comes with the light from other things: floorglow.wgsl)
 		for ( var i = s % 4; i < skies.directions && skyMapped( p ); i += 4 ) { light += wides[ i ].light.rgb * ( 4 * max( dot( n, wides[ i ].toward.xyz ), 0 ) * max( skySeen( i, p, vec4f( n, WIDE ) ), 0 ) * leftAfter( wayFrom( p, wides[ i ].toward.xyz ) ) ); }

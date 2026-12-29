@@ -162,7 +162,7 @@ export function play( choice, load, { pick = 0.35, leg = LEG, leftHanded = false
 		let off = 0, faces = 1, touch = 0;
 		for ( const i of holding ) {
 
-			const h = HANDS[ i ], palm = seen.palm( i, one ? hands.tool : undefined, one );
+			const h = HANDS[ i ], palm = seen.palm( i, hands.tool, one );
 			const gap = Math.abs( palm.off - ( one ? hands.apart * leg : 0 ) ), from = Math.acos( Math.min( Math.max( palm.faces, - 1 ), 1 ) );
 			off = Math.max( off, gap );
 			faces = Math.min( faces, palm.faces );
@@ -299,18 +299,18 @@ const FAULTS = [
 	[ 'taking it for a narrower one', 'crate', { told: { half: [ 0.2, 0.2, 0.15 ] } }, /palm off/ ],
 	[ 'not told that it is open', 'cup', { told: { open: false } }, /tilt/ ],
 	[ 'it in the hands at once', 'log', { Body: Snatching }, /jump of its speed/ ],
-	[ 'its arm not making way for the leg', 'bucket', { Body: Through, pick: 0.2 }, /in a leg/ ],
+	[ 'its arm not making way for the leg', 'basket', { who: 'woman', Body: Through }, /in a leg/ ],
 	[ 'going lower for it', 'box', { Body: Stooping }, /lower for it/ ],
 	[ 'a hand turned over', 'stick', { Body: twisted( J.rightHand, 0, () => Math.PI / 2 ) }, /wrung/ ],
 	[ 'let go of in the air', 'pot', { floor: 0.1 }, /off the ground/ ],
 ];
-/** it stands still a step from where it is to begin, as if it were there */
+/** it stands still a step from where it is to begin, as if it were there, and never grows impatient of that */
 class Idle extends Performer {
 
 	travel( ...step ) {
 
 		super.travel( ...step );
-		this.stalled = 0;
+		this.stalled = this.waited = 0;
 
 	}
 
@@ -351,11 +351,11 @@ if ( process.argv[ 1 ] === import.meta.filename ) {
 	assert.equal( broken.join( '\n' ), '', 'every thing is held as the rules say' );
 	if ( first ) assert.equal( play( choices.get( first[ 1 ] ), first[ 0 ], first[ 2 ] ).marks, first[ 3 ], 'the same calls give the same movements' );
 	if ( ! only ) assert.equal( [ 'fingers', 'fist', 'hang', 'palms', 'sides', 'arms', 'shoulder' ].filter( ( hold ) => ! holds.has( hold ) ).join(), '', 'every hold comes up' );
-	if ( args.includes( '--faults' ) ) for ( const [ fault, id, how, message ] of FAULTS ) {
+	if ( args.includes( '--faults' ) ) for ( const [ fault, id, { who, ...how }, message ] of FAULTS ) {
 
-		const said = judge( play( choices.get( 'man' ), { id, ...THINGS[ id ] }, how ) );
+		const { name, set = 'man', ...body } = BODIES.find( ( { name } ) => name === who ) ?? {}, said = judge( play( choices.get( set ), { id, ...THINGS[ id ] }, { ...body, ...how } ) );
 		if ( table ) console.log( `with the ${ id }, ${ fault }: ${ said.join( '; ' ) || 'none' }` );
-		assert.ok( said.some( ( s ) => message.test( s ) ), `a body with the ${ id }, ${ fault }, must break the rule ${ message }, and breaks: ${ said.join( '; ' ) || 'none' }` );
+		assert.ok( said.some( ( s ) => message.test( s ) ), `a ${ name ?? 'body' } with the ${ id }, ${ fault }, must break the rule ${ message }, and breaks: ${ said.join( '; ' ) || 'none' }` );
 
 	}
 	if ( args.includes( '--faults' ) ) {

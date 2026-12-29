@@ -9,7 +9,7 @@
 // They are kept in eight bits, as their root: where hardly any sun comes through, the eye tells the least of it from none
 // (sun.wgsl reads them, `fallenAt`). What lingers would never come to rest there, a step of its way being less than one of these
 // parts: so chance says which way each is rounded.
-struct One { level: u32, share: f32, crowns: f32, spread: f32, turn: u32 }     // how much the new picture counts, 1: there is no last one; how high the crowns stand over the ground; how wide neighbours are blended, in texels; and a number of its own
+struct One { level: u32, share: f32, crowns: f32, spread: f32, turn: u32, from_: vec2u }     // how much the new picture counts, 1: there is no last one; how high the crowns stand over the ground; how wide neighbours are blended, in texels; and a number of its own
 
 @group( 0 ) @binding( 0 ) var<uniform> one: One;
 @group( 0 ) @binding( 1 ) var<storage, read> falls: array<Fall>;
@@ -64,8 +64,9 @@ fn keep( id: vec2u, v: vec4f ) {
 
 }
 
-@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at_: vec3u ) {
 
+	let id = at_.xy + one.from_;
 	let new_ = freshAt( vec2i( id.xy ) );
 	if ( one.share >= 1 ) {
 

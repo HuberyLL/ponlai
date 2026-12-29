@@ -5,16 +5,18 @@
 // some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
 // end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
 // while its picture gains one pixel after the other, so that no tree is ever seen to change.
-import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
+import rained from '../rain/rained.wgsl?raw';
 import settle from './settle.wgsl?raw';
+import { DAMP } from '../water/damp.ts';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
-export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[] }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
+export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
 /** how far a large thing is drawn whole: until it is so many pixels wide, as many as the picture has that then stands for it ( Far.ts ); the least and the most of that, metres; and from which part of it on the picture comes in */
 export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
@@ -28,8 +30,8 @@ const THINS = 1.3;
 const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
 const AT_ONCE = 1200;
-/** how much room there is for what is picked for the eye */
-const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 };
+/** how much room there is for what is picked for the eye: four times what the thickest wood asks for */
+const EYE = { queue: 2e6, picks: 1.6e6, places: 1.2e6, late: 1.2e6 };
 /** in how many pictures what is fetched on the way grows to its size */
 const GROWS = 90;
 
@@ -98,6 +100,7 @@ export class Things {
 	private readonly eyes: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
+	private readonly before: GpuBuffer;
 	private target: Target | null = null;
 	/** one for each size a picture is drawn in */
 	private readonly targets = new Sizes<Target>( ( { ids, depths, own } ) => { ids.destroy(); depths.texture.destroy(); own?.destroy(); } );
@@ -120,7 +123,9 @@ export class Things {
 		this.trunks = new Lying( size );
 		this.byCell = new Lying( size );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.motion = { code: WGSL.wind, bindings: { wind: this.wind }, strays: 0 };
+		this.before = kit.buffer( 'before', 112, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.bare = { before: kit.uniform( 'nothing before', new Float32Array( 28 ) ), farthest: kit.texture( 'no farthest', 'r32float', [ 2, 2, 2 ], TEXTURE.SAMPLED ) };
+		this.motion = { code: WGSL.wind, carries: WGSL.carried, bindings: { wind: this.wind }, strays: 0 };
 		this.detail = new Detail( kit, { ...packed, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
 		this.weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
 		const levels = Math.log2( built.side ) + 1;
@@ -289,7 +294,7 @@ export class Things {
 	private take( lot: Lot, d: number, eye: Vec, per: number, least: number, most: number, pictured: boolean, grown = 1 ): void {
 
 		if ( d >= Math.min( most, Math.max( least, lot.widest * per ) ) ) return;
-		const { near } = this, need = ( near.count + lot.count ) * PLACE;
+		const { near, built: { things } } = this, need = ( near.count + lot.count ) * PLACE;
 		if ( need > near.places.length ) {
 
 			const places = new Float32Array( 2 ** Math.ceil( Math.log2( need ) ) );
@@ -302,7 +307,7 @@ export class Things {
 		for ( let k = 0; k < lot.count; k ++ ) {
 
 			const p = k * PLACE, reach = Math.min( most, Math.max( least, wides[ k ] * per ) ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], far = Math.sqrt( x * x + y * y + z * z );
-			if ( far >= reach ) continue;
+			if ( far >= reach || things[ lot.which[ k ] ].unseen ) continue;
 			const o = near.count * PLACE, gone = Math.max( 0, ( far / reach - BEGINS ) / ( 1 - BEGINS ) ), size = pictured ? 1 : ( 1 - gone ) * grown;
 			for ( let i = 0; i < 12; i ++ ) to[ o + i ] = i % 4 === 3 ? from[ p + i ] : from[ p + i ] * size;
 			words[ o + 12 ] = read[ p + 12 ];
@@ -384,9 +389,21 @@ export class Things {
 		}
 		// ( the last picture says what to draw first in the next )
 		depths.take( encoder, depth );
+		kit.device.queue.writeBuffer( this.before, 0, Float32Array.of( ...view.clip, ...wide, width, height, view.near, 0, 0, 0 ) );
 		this.hiding = things.count ? now : null;
 
 	}
+
+	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, 0xffffffff where it is none and 0xfffffffe where one of those has been drawn since, and what behind.wgsl reads. */
+	get drawn(): { ids: GpuTexture; before: Bindings } {
+
+		if ( ! this.target ) throw new Error( 'things: nothing has been drawn' );
+		return { ids: this.target.ids, before: { before: this.before, farthest: this.target.depths.texture } };
+
+	}
+
+	/** The same where nothing is in the picture yet. */
+	readonly bare: Bindings;
 
 	/** Forgets the last picture: the eye has jumped. */
 	jump(): void {
@@ -398,11 +415,11 @@ export class Things {
 	}
 
 	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture ): void {
+	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture, water: Bindings ): void {
 
 		if ( ! this.near.count || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + rained + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}
