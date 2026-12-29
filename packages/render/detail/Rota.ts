@@ -3,7 +3,7 @@
 // is as new as ever. A picture that comes as late as a round takes, or later, does all of it.
 
 /** Rounds in a second of the scene. */
-const ROUNDS = 10;
+const ROUNDS = 6;
 
 /** How much of a round goes by in so many seconds; all of one where time stands still, for then a picture is only made better. */
 export const roundsIn = ( seconds: number ): number => seconds > 0 ? Math.min( seconds * ROUNDS, 1 ) : 1;
