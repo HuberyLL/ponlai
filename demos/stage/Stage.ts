@@ -111,7 +111,8 @@ export class Stage {
 
 		while ( this.kit.waits || ! world.ready( look, width, height, scale ) ) await tick();
 		world.jump();
-		for ( let k = 0; ! world.lit; k ++ ) {
+		// ( the light is worked out once all that stands there has been brought, however long that takes )
+		for ( let k = 0; ! world.lit; k += Number( world.tiles.settled && ! world.things.missing ) ) {
 
 			if ( k > 400 ) throw new Error( 'The light round the eye does not come.' );
 			world.draw( look, width, height, scale );
