@@ -20,7 +20,7 @@ export class Floor {
 		const relief = highest - lowest;
 		this.maps = new Maps( kit, casters, { label: 'the ground from above', size: SIZE, count: 1, levels: REACHES.map( ( reach ) => { const span = Math.min( relief, 2 * reach ); return { reach, tall: span, deep: span }; } ), which: [ 'ground' ], slack: 0.12 } );
 		this.span = kit.uniform( 'the ground, span', new Float32Array( REACHES.length * 8 + 4 ) );
-		this.bindings = { heights: this.maps.depth, span: this.span };
+		this.bindings = { heights: this.maps.depth, span: this.span, fours: kit.sampler( 'four of the ground\'s heights', false ) };
 
 	}
 

@@ -86,8 +86,13 @@ fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, does: ptr<function,
 			if ( k > 0 ) {
 
 				high *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, HIGH_, k - 1 ) ) ) / size, 0 ) * over;
-				past *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, SKY, k - 1 ) ) ) / size, 0 ).rgb * over;
-				if ( ! tree ) { things *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, LOW, k - 1 ) ) ) / size, 0 ) * over; }
+				// (a tree's leaf asks the sky itself: `around`)
+				if ( ! tree ) {
+
+					past *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, SKY, k - 1 ) ) ) / size, 0 ).rgb * over;
+					things *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, LOW, k - 1 ) ) ) / size, 0 ) * over;
+
+				}
 				under *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, BELOW, k - 1 ) ) ) / size, 0 ) * over;
 
 			}
@@ -245,30 +250,37 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	let rises = select( smoothstep( - 0.5, 0.5, d.y ), 0, keen );
 	let into = vec3f( front[ 0 ], back[ 0 ], 0.282095 ) / 0.282095;
 
-	// from below
-	let ground = underAt( p );
-	let theirs = underAt( fields.at );
+	// from below: how much of what lies there is bare ground, for each of those that anything comes of
+	let bare = tells * vec3f( bareIn( fields.under[ 0 ], into.y ), select( 0, bareIn( fields.under[ 1 ], into.x ), any( t.through > vec3f( 0 ) ) ), select( 0, bareIn( fields.under[ 2 ], 1 ), shine.sent > 0 && ! keen ) );
 	var here = array<vec3f, 3>();
 	var there = array<vec3f, 3>();
-	for ( var j = 0u; j < 8; j ++ ) {
+	if ( any( bare > vec3f( 0 ) ) ) {
 
-		let look = DOWNWARD[ j ];
-		let c = dot( n, look );
-		let own_ = groundFrom( p, ground, - look, DOWN_WIDE ) * ( 2 * PI / 8 );
-		let its = groundFrom( fields.at, theirs, - look, DOWN_WIDE ) * ( 2 * PI / 8 );
-		here[ 0 ] += own_ * onto( - c );
-		here[ 1 ] += own_ * onto( c );
-		there[ 0 ] += its * onto( - c );
-		there[ 1 ] += its * onto( c );
+		let ground = underAt( p );
+		let theirs = underAt( fields.at );
+		for ( var j = 0u; j < 8; j ++ ) {
+
+			let look = DOWNWARD[ j ];
+			let c = dot( n, look );
+			let much = vec2f( onto( - c ), onto( c ) ) * ( 2 * PI / 8 );
+			if ( all( much * bare.xy == vec2f( 0 ) ) ) { continue; }
+			let own_ = groundFrom( p, ground, - look, DOWN_WIDE );
+			let its = groundFrom( fields.at, theirs, - look, DOWN_WIDE );
+			here[ 0 ] += own_ * much.x;
+			here[ 1 ] += own_ * much.y;
+			there[ 0 ] += its * much.x;
+			there[ 1 ] += its * much.y;
+
+		}
+		if ( bare.z > 0 ) {
+
+			here[ 2 ] = groundFrom( p, ground, - below, NARROWEST );
+			there[ 2 ] = groundFrom( fields.at, theirs, - below, NARROWEST );
+
+		}
 
 	}
-	if ( shine.sent > 0 && ! keen ) {
-
-		here[ 2 ] = groundFrom( p, ground, - below, NARROWEST );
-		there[ 2 ] = groundFrom( fields.at, theirs, - below, NARROWEST );
-
-	}
-	out.round = Lit( rising( fields.under[ 0 ], into.y, here[ 0 ], there[ 0 ], tells ), rising( fields.under[ 1 ], into.x, here[ 1 ], there[ 1 ], tells ), rising( fields.under[ 2 ], 1, here[ 2 ], there[ 2 ], tells ) * ( shine.sent * ( 1 - rises ) ) );
+	out.round = Lit( rising( fields.under[ 0 ], bare.x, here[ 0 ], there[ 0 ] ), rising( fields.under[ 1 ], bare.y, here[ 1 ], there[ 1 ] ), rising( fields.under[ 2 ], bare.z, here[ 2 ], there[ 2 ] ) * ( shine.sent * ( 1 - rises ) ) );
 	if ( keen ) { out.round.gloss = vec3f( 0 ); }
 
 	// from what is close by, and from behind it
@@ -323,13 +335,11 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 
 }
 
-/** What comes from below, where nothing but the ground does so: as the probes know it, with the ground as they see it (`there`) taken out and as it is seen from the place itself (`here`) put in; `into`: as for `hiding`. */
-fn rising( under: vec4f, into: f32, here: vec3f, there: vec3f, tells: f32 ) -> vec3f {
+/** How much of what lies below is the ground itself, with nothing before it; `into`: as for `hiding`. */
+fn bareIn( under: vec4f, into: f32 ) -> f32 { return clamp( 1 - under.w / max( into, 1e-3 ), 0, 1 ); }
 
-	let bare = clamp( 1 - under.w / max( into, 1e-3 ), 0, 1 ) * tells;
-	return max( under.rgb - bare * there, vec3f( 0 ) ) + bare * here;
-
-}
+/** What comes from below: as the probes know it, with the ground as they see it (`there`) taken out and as it is seen from the place itself (`here`) put in, where it is bare. */
+fn rising( under: vec4f, bare: f32, here: vec3f, there: vec3f ) -> vec3f { return max( under.rgb - bare * there, vec3f( 0 ) ) + bare * here; }
 
 /** What things that take a part of the view (w) send to one who sees nothing else; `into`: how much light one gets of what is 1 all over. */
 fn hiding( things: vec4f, into: f32 ) -> vec3f { return max( things.rgb, vec3f( 0 ) ) * ( into / max( things.w, 0.2 * max( into, 1e-3 ) ) ); }

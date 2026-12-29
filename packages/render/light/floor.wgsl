@@ -11,6 +11,7 @@ struct Span {
 
 @group( 1 ) @binding( 0 ) var heights: texture_depth_2d_array;     // the ground as it is seen from straight above
 @group( 1 ) @binding( 1 ) var<uniform> span: Span;
+@group( 1 ) @binding( 3 ) var fours: sampler;
 
 fn floorAt( p: vec3f ) -> f32 {
 
@@ -26,11 +27,10 @@ fn floorAt( p: vec3f ) -> f32 {
 
 	}
 	q = clamp( q, vec2f( 0 ), most );
-	let i = vec2i( q );
 	let f = fract( q );
-	let seen_ = vec4f( textureLoad( heights, i, level, 0 ), textureLoad( heights, i + vec2i( 1, 0 ), level, 0 ), textureLoad( heights, i + vec2i( 0, 1 ), level, 0 ), textureLoad( heights, i + vec2i( 1, 1 ), level, 0 ) );
-	let four = ( span.tells[ level ].x - seen_ ) / span.tells[ level ].y;
-	return mix( mix( four.x, four.y, f.x ), mix( four.z, four.w, f.x ), f.y );
+	// (one read brings all four: it is asked some twenty times for every pixel)
+	let four = ( span.tells[ level ].x - textureGather( heights, fours, ( floor( q ) + 1 ) / size, level ) ) / span.tells[ level ].y;
+	return blended( four, f );
 
 }
 
