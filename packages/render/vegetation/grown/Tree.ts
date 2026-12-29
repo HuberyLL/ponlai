@@ -23,6 +23,8 @@ export interface Branched {
 	/** the stems from one foot, and how far they lean apart, radians */
 	stems?: number;
 	apart?: number;
+	/** one that wind, snow or a cliff has bent: how far its stem leans, how far it swings from one side to the other on its way up (radians), and how often; its crown stands over its head, not over its foot */
+	crook?: { lean: number; swing: number; turns: number };
 	crown: {
 		radius: number;
 		/** from its top to its lowest leaves, metres */
@@ -73,20 +75,23 @@ export interface Branched {
 	/** the bark's own shape on the stems and the great limbs: its ridges, how many on a metre of the girth, and the metres from one vertex to the next */
 	relief?: Omit<Cords, 'count'> & { across: number; fine: number };
 	/** the leafy twigs: how many different ones, and where a limb is thin enough to bear them, metres */
-	spray: { shoot: Shoot; variants: number; size: Span; below: number; /** share of the places used, and how many stand on each (1) */ share: number; per?: number; /** how far they turn to the outside and to the sky */ out: number; sky: number; age: Span };
+	spray: { shoot: Shoot; variants: number; size: Span; below: number; /** share of the places used, and how many stand on each (1) */ share: number; per?: number; /** how far they turn to the outside and to the sky */ out: number; sky: number; age: Span; /** how much one tree and one twig differ in warmth, against what leaves do (1): a pale flower turned as far would be of another colour */ hue?: number };
 	/** how many sprays over one it takes to shade it off */
 	shade: number;
+	/** the height under which none stands, metres: 0.8 of the fork by itself; a spruce, whose stem goes to its very top, has its lowest far below that */
+	clear?: number;
 	dress?: Dress[];
 	/** what its foot stands on, over the ground */
 	roots?: Roots[];
 }
 
 interface Dome { c: Vec; r: number }
-interface Skeleton { p: Vec[]; parent: number[]; domes: Dome[] }
+/** `over`: where the crown's middle stands, off the foot */
+interface Skeleton { p: Vec[]; parent: number[]; domes: Dome[]; over: readonly [ number, number ] }
 
 function colonise( plant: Branched, rng: Rng ): Skeleton {
 
-	const { crown, step, limbs } = plant, light: Vec[] = [], domes: Dome[] = [], size = () => crown.radius * mix( crown.lobe[ 0 ], crown.lobe[ 1 ], rng() );
+	const { crown, step, limbs, crook } = plant, light: Vec[] = [], domes: Dome[] = [], size = () => crown.radius * mix( crown.lobe[ 0 ], crown.lobe[ 1 ], rng() );
 	const lit = ( { c, r }: Dome ) => {
 
 		for ( let i = 0; i < plant.light; i ++ ) {
@@ -98,14 +103,7 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		}
 
 	};
-	if ( ! limbs ) for ( let k = 0; k < crown.lobes; k ++ ) {
-
-		const a = k * GOLDEN + gauss( rng ) * 0.3, d = crown.radius * Math.sqrt( ( k + 0.3 ) / crown.lobes ) * 0.8, r = size();
-		domes.push( { c: [ d * Math.cos( a ), plant.height - r * crown.flat - ( crown.depth - r * crown.flat * 1.5 ) * ( d / crown.radius ) ** 1.8 + gauss( rng ) * crown.uneven, d * Math.sin( a ) ], r } );
-		lit( domes[ k ] );
-
-	}
-	const p: Vec[] = [ [ 0, 0, 0 ] ], parent = [ - 1 ], stems = plant.stems ?? 1, spin = rng() * 6.283;
+	const p: Vec[] = [ [ 0, 0, 0 ] ], parent = [ - 1 ];
 	const grow = ( from: number, d: Vec ) => {
 
 		p.push( along( p[ from ], d, step ) );
@@ -113,6 +111,28 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		return p.length - 1;
 
 	};
+	let head = 0, cx = 0, cz = 0;
+	if ( crook ) {
+
+		// (it leans most at its foot and rights itself, as wood grows to the sky; the swings go across the lean and along it, out of step)
+		const way = rng() * 6.283, first = rng() * 6.283, second = rng() * 6.283, c = Math.cos( way ), s = Math.sin( way );
+		while ( p[ head ][ 1 ] < plant.fork ) {
+
+			const t = p.length * step / plant.fork, turn = t * crook.turns * 6.283, a = crook.lean * ( 1.25 - 0.5 * t ) + crook.swing * 0.6 * Math.sin( turn + first ), b = crook.swing * Math.sin( turn * 0.8 + second );
+			head = grow( head, unit( [ Math.sin( a ) * c - Math.sin( b ) * s, Math.max( 0.25, Math.cos( a ) * Math.cos( b ) ), Math.sin( a ) * s + Math.sin( b ) * c ] ) );
+
+		}
+		cx = p[ head ][ 0 ];
+		cz = p[ head ][ 2 ];
+
+	}
+	if ( ! limbs ) for ( let k = 0; k < crown.lobes; k ++ ) {
+
+		const a = k * GOLDEN + gauss( rng ) * 0.3, d = crown.radius * Math.sqrt( ( k + 0.3 ) / crown.lobes ) * 0.8, r = size();
+		domes.push( { c: [ cx + d * Math.cos( a ), plant.height - r * crown.flat - ( crown.depth - r * crown.flat * 1.5 ) * ( d / crown.radius ) ** 1.8 + gauss( rng ) * crown.uneven, cz + d * Math.sin( a ) ], r } );
+		lit( domes[ k ] );
+
+	}
 	/** a limb out to the crown's edge, with its side limbs; `room` is how much of the crown it may fill */
 	const limb = ( from: number, toward: Vec, order: number, room: number ) => {
 
@@ -120,7 +140,7 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		let d = toward, at = from, run = order === 0 ? - bare * vary( rng, 0.25 ) : 0, next = gap * vary( rng, 0.3 ), side = rng() < 0.5 ? 1 : - 1, long = 0;
 		for ( ;; ) {
 
-			const [ x, y, z ] = p[ at ], out = Math.hypot( x, z ) / crown.radius, up = Math.max( 0, y - base ) / crown.depth;
+			const [ x, y, z ] = p[ at ], out = Math.hypot( x - cx, z - cz ) / crown.radius, up = Math.max( 0, y - base ) / crown.depth;
 			if ( out * out + up * up > room || long > crown.radius * ( order === 0 ? 1.6 : reach / order ) ) break;
 			d = unit( [ d[ 0 ] + gauss( rng ) * plant.waver * 0.3, d[ 1 ] + gauss( rng ) * plant.waver * 0.3 + rise * step * ( 1 + 6 * Math.max( 0, 1 - y / base ) ), d[ 2 ] + gauss( rng ) * plant.waver * 0.3 ] );
 			// (one that comes down to the ground, in the shade of all the others, grows no further and makes no dome: it bears no leaf, and dies)
@@ -143,10 +163,11 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		lit( domes[ domes.length - 1 ] );
 
 	};
+	const stems = plant.stems ?? 1, spin = rng() * 6.283;
 	for ( let k = 0; k < stems; k ++ ) {
 
 		const a = spin + k / stems * 6.283 + gauss( rng ) * 0.25, lean = stems > 1 ? ( plant.apart ?? 0.4 ) * vary( rng, 0.2 ) : 0;
-		let from = 0, d = unit( [ Math.sin( lean ) * Math.cos( a ) + gauss( rng ) * 0.05, Math.cos( lean ), Math.sin( lean ) * Math.sin( a ) + gauss( rng ) * 0.05 ] );
+		let from = head, d = unit( [ Math.sin( lean ) * Math.cos( a ) + gauss( rng ) * 0.05, Math.cos( lean ), Math.sin( lean ) * Math.sin( a ) + gauss( rng ) * 0.05 ] );
 		while ( p[ from ][ 1 ] < plant.fork * ( stems > 1 ? 0.75 + 0.2 * k : 1 ) ) {
 
 			d = unit( [ d[ 0 ] + gauss( rng ) * 0.06, d[ 1 ] + 0.04, d[ 2 ] + gauss( rng ) * 0.06 ] );
@@ -209,13 +230,13 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		}
 
 	}
-	return { p, parent, domes };
+	return { p, parent, domes, over: [ cx, cz ] };
 
 }
 
 export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void {
 
-	const rng = mulberry32( seed ), { p, parent, domes } = colonise( plant, rng ), n = p.length, kids: number[][] = p.map( () => [] );
+	const rng = mulberry32( seed ), { p, parent, domes, over } = colonise( plant, rng ), n = p.length, kids: number[][] = p.map( () => [] );
 	for ( let i = 1; i < n; i ++ ) kids[ parent[ i ] ].push( i );
 	// the pipe rule: a limb's cross-section carries all its living twigs'
 	const area = new Float64Array( n ), radius = new Float64Array( n ), alive = new Uint8Array( n ).fill( 1 );
@@ -248,20 +269,20 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 	}
 	// the leafy twigs: on every tip and along the thin wood, out and to the sky
 	// (one tree is greener, browner or paler than the next)
-	const { spray } = plant, kinds: number[] = [], lightness = vary( rng, 0.16 ), warmth = gauss( rng ) * 0.55, older = gauss( rng ) * 0.05;
+	const { spray } = plant, kinds: number[] = [], lightness = vary( rng, 0.16 ), hue = spray.hue ?? 1, warmth = gauss( rng ) * 0.55 * hue, older = gauss( rng ) * 0.05;
 	for ( let k = 0; k < spray.variants; k ++ ) {
 
 		const kind = new GrownMesh(), own = mulberry32( ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 11, 0x27D4EB2F ) ) >>> 0 );
-		addShoot( kind, spray.shoot, [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], { age: mix( spray.age[ 0 ], spray.age[ 1 ], own() ) + older, lightness: lightness * vary( own, 0.12 ), warmth: warmth + gauss( own ) * 0.3, reach: 0, phase: own(), size: 1, broad: 1 }, own );
+		addShoot( kind, spray.shoot, [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], { age: mix( spray.age[ 0 ], spray.age[ 1 ], own() ) + older, lightness: lightness * vary( own, 0.12 ), warmth: warmth + gauss( own ) * 0.3 * hue, reach: 0, phase: own(), size: 1, broad: 1 }, own );
 		kinds.push( mesh.repeats.add( kind ) );
 
 	}
-	const places: Array<{ on: number; at: Vec; dir: Vec; face: Vec; size: number; reach: number }> = [], middle: Vec = [ 0, plant.height - plant.crown.depth * 1.05, 0 ], far = new Float64Array( n );
+	const places: Array<{ on: number; at: Vec; dir: Vec; face: Vec; size: number; reach: number }> = [], middle: Vec = [ over[ 0 ], plant.height - plant.crown.depth * 1.05, over[ 1 ] ], far = new Float64Array( n );
 	for ( let i = 1; i < n; i ++ ) {
 
 		const q = p[ parent[ i ] ];
 		far[ i ] = far[ parent[ i ] ] + Math.hypot( p[ i ][ 0 ] - q[ 0 ], p[ i ][ 1 ] - q[ 1 ], p[ i ][ 2 ] - q[ 2 ] );
-		if ( radius[ i ] > spray.below || p[ i ][ 1 ] < plant.fork * 0.8 ) continue;
+		if ( radius[ i ] > spray.below || p[ i ][ 1 ] < ( plant.clear ?? plant.fork * 0.8 ) ) continue;
 		if ( kids[ i ].length > 0 && rng() > spray.share ) continue;
 		// (away from the middle of its own dome, or of the crown)
 		let own = middle;

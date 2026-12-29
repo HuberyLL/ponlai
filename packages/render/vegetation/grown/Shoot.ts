@@ -7,6 +7,7 @@
 import { mulberry32, type Rng } from '../../util/noise.ts';
 import { type Bend, type Vec, GOLDEN, UP, along, axisAt, cross, dot, gauss, growAxis, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
+import { type Cane, caned } from './Cane.ts';
 import type { GrownMesh } from './GrownMesh.ts';
 import { type Joined, joined } from './Joined.ts';
 import { type Few, placeOneOf } from './Repeat.ts';
@@ -32,6 +33,8 @@ export interface Shoot {
 	groove?: number;
 	/** the rings its fallen leaves left round it, or a cane's joints: how far apart, metres, and how far it stands out over each, as a share of the radius */
 	joints?: { every: number; depth: number };
+	/** it is a bamboo's cane: its members stand on the joints over its bare foot, one on each (`count` is not read) */
+	cane?: Cane;
 	bend?: Bend;
 	/** the share of its length without members, from the foot */
 	bare: number;
@@ -109,6 +112,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	const radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
 	const own = rng(), age = bearing.age, aged = shoot.aged ?? 0;
 	const groove = shoot.groove ?? 0, { joints } = shoot;
+	const cane = shoot.cane && caned( shoot.cane, length, radius, mulberry32( Math.floor( own * 4294967296 ) ^ 0x5bd1 ) );
 	/** how far past the last joint a place is, 0 to 1: they stand a little askew, and no two as far apart */
 	const past = ( u: number, a: number ) => {
 
@@ -117,14 +121,14 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 
 	};
 	const look: StemLook = {
-		tone: ( u ) => [ Math.max( 0, Math.min( 1, age + ( shoot.woody ?? 0 ) * ( 1 - u ) ** 2 + ( joints ? 0.3 * Math.exp( - past( u, 0 ) / 0.07 ) : 0 ) ) ), bearing.lightness, bearing.warmth, own ],
-		shape: groove > 0 || joints ? ( a, u ) => {
+		tone: ( u ) => [ cane ? cane.aged( age, u ) : Math.max( 0, Math.min( 1, age + ( shoot.woody ?? 0 ) * ( 1 - u ) ** 2 + ( joints ? 0.3 * Math.exp( - past( u, 0 ) / 0.07 ) : 0 ) ) ), bearing.lightness, bearing.warmth, own ],
+		shape: cane ? cane.shape : groove > 0 || joints ? ( a, u ) => {
 
 			const f = joints ? past( u, a ) : 0;
 			return 1 - groove * Math.exp( - ( ( ( a > Math.PI ? a - 2 * Math.PI : a ) / 0.55 ) ** 2 ) ) + ( joints ? joints.depth * ( ( f < 0.05 ? f / 0.05 : 1 - ( f - 0.05 ) / 0.95 ) ** 2.6 - 0.25 ) : 0 );
 
 		} : undefined,
-		tile: shoot.tile ?? 0.05, rows: joints ? Math.max( shoot.steps, Math.round( length / joints.every * 14 ) ) : undefined, loose: shoot.loose, reach: bearing.reach, phase: bearing.phase,
+		tile: shoot.tile ?? 0.05, rows: cane ? cane.rows : joints ? Math.max( shoot.steps, Math.round( length / joints.every * 14 ) ) : undefined, spaced: cane?.spaced, loose: shoot.loose, reach: bearing.reach, phase: bearing.phase,
 	}, { source } = mesh;
 	if ( shoot.grown && source ) {
 
@@ -142,7 +146,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 
 	}
 
-	const crowd = shoot.crowd ?? 1, { member } = shoot, count = shoot.count === 0 || ! member ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
+	const crowd = shoot.crowd ?? 1, { member } = shoot, on = cane?.joints.filter( ( u ) => u >= shoot.bare ), count = ! member ? 0 : on ? on.length : shoot.count === 0 ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
 	const spin = rng() * 6.283, unrest = shoot.unrest ?? 0, swing = Array.from( { length: 8 }, () => rng() * 6.283 );
 	const gaps = Array.from( { length: shoot.harm ? Math.floor( - Math.log( 1 - rng() * 0.999 ) * shoot.harm + rng() * 0.5 ) : 0 }, () => ( { at: rng(), half: 0.015 + 0.07 * rng() ** 2, side: rng() < 0.5 ? 0 : 1, left: rng() < 0.6 ? 0 : 0.25 + 0.5 * rng() } ) );
 	/** a slow wave along each rank */
@@ -152,7 +156,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 		const both = shoot.rank === 'pairs' || shoot.rank === 'crossed' ? 2 : 1;
 		for ( let k = 0; k < both; k ++ ) {
 
-			const q = ( i + 0.5 + ( rng() - 0.5 ) * v ) / count, at01 = 1 - ( 1 - Math.min( q, 1 ) ) ** crowd, u = mix( shoot.bare, 1, at01 );
+			const q = ( i + 0.5 + ( rng() - 0.5 ) * v ) / count, at01 = on ? ( on[ i ] - shoot.bare ) / ( 1 - shoot.bare ) : 1 - ( 1 - Math.min( q, 1 ) ) ** crowd, u = on ? on[ i ] : mix( shoot.bare, 1, at01 );
 			const rank = ( both === 2 ? k : i ) % 2, hole = gaps.find( ( g ) => g.side === rank && Math.abs( at01 - g.at ) < g.half );
 			const at = axisAt( axis, u ), s = outline( shoot.outline, at01 ) * vary( rng, v * 0.6 ) * ( hole ? hole.left * vary( rng, 0.3 ) : 1 );
 			const lost = rng() < ( shoot.missing ?? 0 ) || hole?.left === 0;
