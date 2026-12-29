@@ -18,7 +18,7 @@
 // root of its colour, and how rough it is ), `facing` ( which way it faces, how open it lies and how much light comes through:
 // frame.wgsl `flat8`, `toldOf` ), `depth`, and in `moves` how far it has gone in the world since the last picture, in metres: 0 where
 // it stands still; its fourth number says what it is ( light/faces.wgsl ). What moves and does not say so there leaves a trail when the pictures are gathered.
-import { BUFFER, Sizes, TEXTURE, WGSL, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../render/detail/index.ts';
+import { BUFFER, Sizes, TEXTURE, WGSL, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit } from '../render/detail/index.ts';
 import fog from './air/fog.wgsl?raw';
 import heaven from './air/heaven.wgsl?raw';
 import { ALOFT, RIMS, type Sky, type Weather } from './air/Sky.ts';
@@ -286,7 +286,7 @@ export class OpenWorld {
 
 			for ( const { k, matrix, planes } of turns ) {
 
-				far.find( encoder, name( k ), matrix, still, true );
+				far.find( encoder, name( k ), matrix, still, true, things.bare );
 				const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
 				kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
 				this.tiles.draw( pass, planes );
@@ -306,25 +306,24 @@ export class OpenWorld {
 		} else water.rest();
 		kit.submit( 'eye', ( encoder ) => {
 
-			far.find( encoder, 'eye', still.clip, still, false );
 			lawn.lay( encoder, look.eye, this.tiles, { frame: uniform, vertices, slots } );
-			lawn.sow( encoder, uniform, still );
-			const into = ( label: string, colour: 'none' | 'clear' | 'load' ): RenderPass => encoder.beginRenderPass( {
-				label, colorAttachments: colour === 'none' ? [] : [ t.colours, t.facing, t.moves ].map( ( c ) => ( { view: c.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: colour, storeOp: 'store' } ) ),
-				depthStencilAttachment: { view: t.depth.createView(), depthClearValue: 0, depthLoadOp: colour === 'none' ? 'clear' : 'load', depthStoreOp: 'store' },
-			} );
 			// ( the ground first shows only how deep it lies: what it is like is asked last, where nothing stands before it )
-			const under = into( 'ground depth', 'none' ), code = frame + corner + shares + DAMP + rained + ground + land, inside = planesOf( still.clip ), facing = { cullMode: 'back', frontFace: 'ccw' };
+			const deep = { view: t.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' }, under = encoder.beginRenderPass( { label: 'ground depth', colorAttachments: [], depthStencilAttachment: deep } ), code = frame + corner + shares + DAMP + rained + ground + land, inside = planesOf( still.clip ), facing = { cullMode: 'back', frontFace: 'ccw' };
 			kit.render( 'ground depth', code, { fragment: null, primitive: facing, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( under, lies );
 			quads = this.tiles.draw( under, inside, look.eye );
 			under.end();
-			const green = into( 'grass and far trees', 'clear' );
-			far.draw( green, 'eye', uniform, smoothly );
-			lawn.draw( green, uniform, lies.roofs );
-			green.end();
 			things.draw( encoder, view, t.depth, this.fine );
-			const over = into( 'ground', 'load' );
-			kit.render( 'ground', code, { targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: facing, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' } } ).set( over, lies );
+			// ( grass and far trees come after the things: of most of them nothing is seen behind those, and what is hidden is not even asked where its corners are )
+			const { ids, before } = things.drawn;
+			far.find( encoder, 'eye', still.clip, still, false, before );
+			lawn.sow( encoder, uniform, still, before );
+			const over = encoder.beginRenderPass( {
+				label: 'ground', colorAttachments: [ ...[ t.colours, t.facing, t.moves ].map( ( c ) => ( { view: c.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ) ), { view: ids.createView(), loadOp: 'load', storeOp: 'store' } ],
+				depthStencilAttachment: { ...deep, depthLoadOp: 'load' },
+			} );
+			lawn.draw( over, uniform, lies.roofs );
+			far.draw( over, 'eye', uniform, smoothly );
+			kit.render( 'ground', code, { targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint', writeMask: 0 } ], primitive: facing, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' } } ).set( over, lies );
 			this.tiles.draw( over, inside, look.eye );
 			over.end();
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, { ...water.lies, roofs: lies.roofs } );

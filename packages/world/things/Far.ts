@@ -4,10 +4,11 @@
 // tree is put together from the four taken from nearest to where the eye is, so that it goes over from
 // one to the next as one walks past ( Brucks, Octahedral Impostors, 2018 ). Which of all of them are in sight is found on
 // the graphics card. The sun's widest squares are drawn from the same pictures.
-import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import rained from '../rain/rained.wgsl?raw';
+import behind from './behind.wgsl?raw';
 import far from './far.wgsl?raw';
 import halve from './halve.wgsl?raw';
 import portray from './portray.wgsl?raw';
@@ -111,14 +112,14 @@ export class Far {
 
 	}
 
-	/** Finds those in sight of a matrix; `whole`: also those that are drawn whole for the eye. */
-	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean ): void {
+	/** Finds those in sight of a matrix, and not hidden by what is in the picture `before` them; `whole`: also those that are drawn whole for the eye. */
+	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean, before: Bindings ): void {
 
-		const c = this.crowd( name ), { kit, trees, balls } = this, all = { sift: c.sift, trees, balls, seen: c.seen, args: c.args };
+		const c = this.crowd( name ), { kit, trees, balls } = this, all = { sift: c.sift, trees, balls, seen: c.seen, args: c.args, ...before };
 		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / PICTURED, view.focal, LEAST, this.count, whole ? 1 : 0 ) );
 		const pass = encoder.beginComputePass( { label: 'sift' } );
-		kit.compute( 'sift clear', sift, 'clear' ).run( pass, all, 1 );
-		kit.compute( 'sift', sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.ceil( this.count / 64 ) );
+		kit.compute( 'sift clear', behind + sift, 'clear' ).run( pass, all, 1 );
+		kit.compute( 'sift', behind + sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.ceil( this.count / 64 ) );
 		pass.end();
 
 	}
@@ -126,7 +127,7 @@ export class Far {
 	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
 		const { kit, trees, balls, colours, faces } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { PICTURED, NEAREST, FARTHEST, BEGINS, SIDE, LEVELS };
-		const step = square < 0 ? kit.render( 'far trees', frame + ways + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
+		const step = square < 0 ? kit.render( 'far trees', frame + ways + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
 		step.set( pass, { frame: uniform, trees, balls, seen: c.seen, colours, faces, smoothly } );
 		pass.drawIndirect( c.args, 0 );
 

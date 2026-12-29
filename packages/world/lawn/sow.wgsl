@@ -1,4 +1,4 @@
-// needs: frame.wgsl, shares.wgsl
+// needs: frame.wgsl, shares.wgsl, behind.wgsl ( of the things )
 // Sows grass round the eye: every place of a grid in the world has one blade with lots of its own, and those that are in sight
 // are written down. With the distance there are ever fewer and ever wider ones: of four places that lie together one is drawn
 // that stays, and the others shrink away, each at a distance of its own. So a blade is the same from wherever it is seen, and
@@ -63,13 +63,17 @@ fn kept( over: vec2i, level: i32 ) -> vec2i { let q = u32( lots( over + level * 
 	let patches = wander( xz + 40, 7.0 );
 	let meadow = smoothstep( -0.15, 0.6, wander( xz - 70, 46.0 ) + 0.3 * patches );
 	let tall = ( 0.15 + 0.07 * patches + 0.07 * tuft.x + meadow * ( 0.2 + 0.16 * tuft.x * tuft.y ) ) * ( 1 - 0.45 * l.w ) * mix( 0.55, 1.15, b.y ) * mix( 0.35, 1.0, smoothstep( 0.05, 0.75, l.x + 0.25 * ( tuft.z - 0.5 ) ) );
+	let high = tall * grown;
+	let wide = WIDE * exp2( f32( ring.level ) + log( max( far, begins ) / begins ) / log( ring.to / begins ) ) * mix( 0.7, 1.25, a.z ) * min( 1.0, grown * 2 );
+	// ( however it is bent, it is in the ball round its middle )
+	if ( hidden( at + vec3f( 0, 0.5 * high, 0 ), 0.65 * high + wide + 0.012 ) ) { return; }
 	let i = atomicAdd( &args.many, 1 );
 	if ( i >= u32( abs( ring.most ) ) ) { atomicSub( &args.many, 1 ); return; }
 	var o: Blade;
 	o.at = at - vec3f( 0, 0.012, 0 );
 	o.turn = ( tuft.y * 0.55 + b.z * 0.45 ) * 12.566;
-	o.high = tall * grown;
-	o.wide = WIDE * exp2( f32( ring.level ) + log( max( far, begins ) / begins ) / log( ring.to / begins ) ) * mix( 0.7, 1.25, a.z ) * min( 1.0, grown * 2 );
+	o.high = high;
+	o.wide = wide;
 	o.bend = mix( 0.25, 1.05, tuft.z * 0.5 + a.x * 0.5 );
 	o.tint = pack4x8unorm( vec4f( b.x, clamp( 0.5 + 0.5 * wander( xz, 90.0 ), 0, 1 ), clamp( 0.5 + 0.5 * wander( xz + 300, 11.0 ), 0, 1 ), l.y ) );
 	blades[ i ] = o;

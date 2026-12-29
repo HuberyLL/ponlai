@@ -4,13 +4,14 @@
 // The ground is first drawn from right above, near the eye finely and farther off more coarsely, so that a blade can ask how
 // high it stands and how much of the ground there is turf. With the distance there are fewer and wider blades ( sow.wgsl ):
 // each ring round the eye has a grid twice as wide as the last, and of its blades those that are in the last one's, too.
-import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import corner from '../land/corner.wgsl?raw';
 import shares from '../land/shares.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
 import { planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import rained from '../rain/rained.wgsl?raw';
+import behind from '../things/behind.wgsl?raw';
 import blade from './blade.wgsl?raw';
 import lay from './lay.wgsl?raw';
 import sow from './sow.wgsl?raw';
@@ -92,8 +93,8 @@ export class Lawn {
 
 	}
 
-	/** Finds the blades that are in sight. */
-	sow( encoder: Encoder, uniform: GpuBuffer, view: View ): void {
+	/** Finds the blades that are in sight, and not hidden by what is in the picture `before` them. */
+	sow( encoder: Encoder, uniform: GpuBuffer, view: View, before: Bindings ): void {
 
 		const { kit, middles } = this, { queue } = kit.device, { eye } = view;
 		queue.writeBuffer( this.sown, 0, Float32Array.of( ...planesOf( view.clip ), ...middles[ 0 ]!, ...middles[ 1 ]!, ...HALVES.slice( 0, 2 ), 0, 0 ) );
@@ -105,7 +106,7 @@ export class Lawn {
 			new Int32Array( numbers.buffer )[ 6 ] = k;
 			queue.writeBuffer( ring, 0, numbers );
 			queue.writeBuffer( args, 0, Uint32Array.of( ( r.rows + 1 ) * 2 - 1, 0, 0, 0 ) );
-			kit.compute( 'sow', frame + shares + sow ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
+			kit.compute( 'sow', frame + shares + behind + sow ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare, ...before }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
 
 		} );
 		pass.end();
@@ -117,7 +118,7 @@ export class Lawn {
 
 		RINGS.forEach( ( r, k ) => {
 
-			this.kit.render( 'blades', frame + shares + rained + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
+			this.kit.render( 'blades', frame + shares + rained + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
 			pass.drawIndirect( this.rings[ k ].args, 0 );
 
 		} );
