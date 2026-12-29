@@ -30,6 +30,8 @@ export interface Rock {
 	floor( x: number, y: number, z: number ): number;
 	/** 0 for the softest bed, 1 for the hardest */
 	hardness( bed: number ): number;
+	/** how high there is rock at a place that would stand there alone if all the softer round it were gone, metres; - Infinity where there is none. Of what is so wide, half its width at the foot from `least` to `most`. A rock that has none leaves this out */
+	firm?( x: number, z: number, least: number, most: number ): number;
 }
 
 /** Two families of upright cracks: the lines k and k + 1 of each family bound a block. */
@@ -218,7 +220,8 @@ export interface Act { do: string; [ number: string ]: unknown }
 /** What the ground is made of: which kind of rock, and its numbers. */
 export interface Kind { of: string; [ number: string ]: unknown }
 
-export interface Era { years: number; steps: number; acts: Act[] }
+/** `cell` is for an early era of the first level, whose work is broad: it goes on in wider cells, a whole number of times as wide as the level's own, and what it leaves is handed on to the next. */
+export interface Era { years: number; steps: number; cell?: number; acts: Act[] }
 
 /** `cell` 0 is the last level: its processes answer at single places and are worked out only when asked. */
 export interface Level { cell: number; eras: Era[] }

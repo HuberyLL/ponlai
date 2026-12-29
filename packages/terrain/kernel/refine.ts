@@ -70,16 +70,35 @@ function layBlocks( chart: Chart, above: Chart, set: Setting, parts: Int32Array,
 
 }
 
+const bounds = new WeakMap<Int32Array, Map<number, [ number, number, number, number ]>>();
+
+/** The first and last column and row of each part. A large world has tens of thousands of them, so they are all found in one pass. */
+function boundsOf( above: Chart, parts: Int32Array ): Map<number, [ number, number, number, number ]> {
+
+	let all = bounds.get( parts );
+	if ( all ) return all;
+	bounds.set( parts, all = new Map() );
+	for ( let j = 0, k = 0; j < above.h; j ++ ) for ( let i = 0; i < above.w; i ++, k ++ ) {
+
+		const b = all.get( parts[ k ] );
+		if ( ! b ) all.set( parts[ k ], [ i, j, i, j ] );
+		else {
+
+			if ( i < b[ 0 ] ) b[ 0 ] = i;
+			if ( i > b[ 2 ] ) b[ 2 ] = i;
+			b[ 3 ] = j;
+
+		}
+
+	}
+	return all;
+
+}
+
 /** A finer chart over one part of a coarse one and at least `halo` metres round it, ready for its first era. */
 export function chartOfPart( above: Chart, parts: Int32Array, id: number, cell: number, set: Setting, halo: number ): Chart {
 
-	let x0 = Infinity, x1 = - Infinity, z0 = Infinity, z1 = - Infinity;
-	for ( let k = 0; k < parts.length; k ++ ) if ( parts[ k ] === id ) {
-
-		const x = cellX( above, k ), z = cellZ( above, k );
-		x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); z0 = Math.min( z0, z ); z1 = Math.max( z1, z );
-
-	}
+	const [ a0, b0, a1, b1 ] = boundsOf( above, parts ).get( id )!, x0 = ( above.i0 + a0 + 0.5 ) * above.cell, z0 = ( above.j0 + b0 + 0.5 ) * above.cell, x1 = ( above.i0 + a1 + 0.5 ) * above.cell, z1 = ( above.j0 + b1 + 0.5 ) * above.cell;
 	const pad = Math.max( halo, 1.6 * above.cell ), i0 = Math.floor( ( x0 - pad ) / cell ), j0 = Math.floor( ( z0 - pad ) / cell );
 	const chart = newChart( cell, i0, j0, Math.ceil( ( x1 + pad ) / cell ) - i0, Math.ceil( ( z1 + pad ) / cell ) - j0 );
 	const mid = new Float64Array( 2 ), byBlock = cracked( set.rock, cell ), loose = looseOn( above );

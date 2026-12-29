@@ -1,11 +1,23 @@
-// Where something happens, drawn as lines and areas: the hand that steers a recipe.
+// Where something happens, drawn as lines, areas and scattered spots: the hand that steers a recipe.
 //
 // A sketch is data ( points in metres and widths ) and becomes a weight from 0 to 1 over the plane.
-import { layered, ramp } from './maths.ts';
+import { hash, layered, mix, ramp } from './maths.ts';
 
 export type Sketch =
 	| { line: [ number, number ][]; width: number; rough?: number }
-	| { area: [ number, number ][]; edge: number; rough?: number };
+	| { area: [ number, number ][]; edge: number; rough?: number }
+	| { spots: Spots; within?: Sketch; rough?: number };
+
+/** Many round places, large and small. */
+export interface Spots {
+	/** about one to a square so wide, metres, in so great a share of the squares: towards the edge of the sketch they are within fewer and smaller */
+	apart: number;
+	share: number;
+	/** from the middle to the edge, metres: few come near the larger number, and what is small weighs less */
+	wide: [ number, number ];
+	/** so great a share of them is a ring round an empty middle */
+	rings?: number;
+}
 
 function toSegment( x: number, z: number, a: [ number, number ], b: [ number, number ] ): number {
 
@@ -17,10 +29,49 @@ function toSegment( x: number, z: number, a: [ number, number ], b: [ number, nu
 
 }
 
+function spotted( { apart, share, wide, rings }: Spots, within: Sketch | undefined, x: number, z: number, seed: number ): number {
+
+	const far = Math.ceil( wide[ 1 ] / apart ), i = Math.floor( x / apart ), j = Math.floor( z / apart ), k = 10 * Math.round( apart );
+	let most = 0;
+	for ( let b = j - far; b <= j + far; b ++ ) for ( let a = i - far; a <= i + far; a ++ ) {
+
+		const mx = ( a + 0.1 + 0.8 * hash( a, b, k, seed ) ) * apart, mz = ( b + 0.1 + 0.8 * hash( a, b, k + 1, seed ) ) * apart, dx = x - mx, dz = z - mz, d2 = dx * dx + dz * dz;
+		if ( d2 > wide[ 1 ] * wide[ 1 ] ) continue;
+		const here = within ? weigh( within, mx, mz, seed ) : 1;
+		if ( hash( a, b, k + 2, seed ) >= share * here ) continue;
+		const size = hash( a, b, k + 3, seed ) * hash( a, b, k + 4, seed ) * here, w = mix( ...wide, size ), d = Math.sqrt( d2 ) / w;
+		if ( d >= 1 ) continue;
+		const y = hash( a, b, k + 5, seed ) < ( rings ?? 0 ) ? ramp( 0.25, 0.62, d ) * ( 1 - ramp( 0.62, 1, d ) ) : 1 - ramp( 0, 1, d );
+		most = Math.max( most, y * ( 0.25 + 0.75 * Math.sqrt( w / wide[ 1 ] ) ) );
+
+	}
+	return most;
+
+}
+
+const boxes = new WeakMap<object, [ number, number, number, number ]>();
+
+/** Whether a place is so far outside the box round a sketch's points that no noise brings it in: most places are, and need no closer look. */
+function beyond( points: [ number, number ][], more: number, x: number, z: number ): boolean {
+
+	let b = boxes.get( points );
+	if ( ! b ) {
+
+		b = [ Infinity, Infinity, - Infinity, - Infinity ];
+		for ( const [ u, v ] of points ) b = [ Math.min( b[ 0 ], u ), Math.min( b[ 1 ], v ), Math.max( b[ 2 ], u ), Math.max( b[ 3 ], v ) ];
+		boxes.set( points, b );
+
+	}
+	return x < b[ 0 ] - more || z < b[ 1 ] - more || x > b[ 2 ] + more || z > b[ 3 ] + more;
+
+}
+
 /** the weight of a sketch at a place; `rough` metres of noise keep its edge from looking drawn */
 export function weigh( s: Sketch, x: number, z: number, seed: number ): number {
 
 	const r = s.rough ?? 0;
+	if ( 'spots' in s ) return spotted( s.spots, s.within, x + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 13 ), z + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 14 ), seed );
+	if ( 'line' in s ? beyond( s.line, s.width + 1.5 * r, x, z ) : beyond( s.area, 1.5 * r, x, z ) ) return 0;
 	const px = x + r * layered( x, z, 1400, 4, seed + 11 ), pz = z + r * layered( x, z, 1400, 4, seed + 12 );
 	let d = Infinity;
 	if ( 'line' in s ) {

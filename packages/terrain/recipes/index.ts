@@ -8,4 +8,5 @@ export { floating } from './floating.ts';
 export { glaciers } from './glaciers.ts';
 export { mountains } from './mountains.ts';
 export { pillars } from './pillars.ts';
+export { realm } from './realm.ts';
 export { volcano } from './volcano.ts';

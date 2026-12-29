@@ -7,7 +7,7 @@
 //
 // Which processes and which kinds of rock there are is told from outside; nothing here knows any of them.
 import type { Act, Area, Chart, Ground, Heap, Kind, Level, Makers, Process, Recipe, Rock, Setting } from './types.ts';
-import { cellX, cellZ, newChart } from './chart.ts';
+import { cellX, cellZ, newChart, smoothAt } from './chart.ts';
 import { join, layHeap, seam, spread } from './ground.ts';
 import { withLaid } from './laid.ts';
 import { coneOf, layered } from './maths.ts';
@@ -60,15 +60,34 @@ function run( level: Level, chart: Chart, set: Setting, above: Chart | null, mak
 
 }
 
+/** The ground of the first level's early eras in cells of another width, with the unevenness that goes with those. */
+function handOn( above: Chart, cell: number, seed: number ): Chart {
+
+	if ( above.laid.length || above.hollows.length ) throw new Error( 'an era in wider cells may lay nothing and hollow nothing out: a finer chart would not know of it' );
+	const chart = newChart( cell, above.i0 * above.cell / cell, above.j0 * above.cell / cell, above.w * above.cell / cell, above.h * above.cell / cell );
+	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = smoothAt( above, above.rock, cellX( chart, k ), cellZ( chart, k ) ) + 0.3 * cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * cell, 3, seed + 90 );
+	return chart;
+
+}
+
 /** The first level: the whole world, once. */
 export function growWorld( recipe: Recipe, makers: Makers ): World {
 
-	const level = recipe.levels[ 0 ], n = Math.round( recipe.size / level.cell );
-	const chart = newChart( level.cell, - n / 2, - n / 2, n, n ), set = settingOf( recipe, makers, chart );
+	const level = recipe.levels[ 0 ], widths = [ ...level.eras.map( ( e ) => e.cell ?? level.cell ), level.cell ], n = Math.round( recipe.size / widths[ 0 ] );
+	let chart = newChart( widths[ 0 ], - n / 2, - n / 2, n, n ), set = settingOf( recipe, makers, chart );
 	// ground is never quite level, and water finds its way by the little there is
-	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * level.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * level.cell, 3, recipe.seed + 90 );
+	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * chart.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * chart.cell, 3, recipe.seed + 90 );
+	const all: Process[] = [];
+	level.eras.forEach( ( era, q ) => {
+
+		all.push( ...run( { cell: widths[ q ], eras: [ era ] }, chart, set, null, makers ) );
+		if ( widths[ q + 1 ] === widths[ q ] ) return;
+		chart = handOn( chart, widths[ q + 1 ], recipe.seed );
+		set = settingOf( recipe, makers, chart );
+
+	} );
 	// (what came last knows what still passes over it)
-	const divider = run( level, chart, set, null, makers ).filter( ( p ) => p.divide ).at( - 1 );
+	const divider = all.filter( ( p ) => p.divide ).at( - 1 );
 	// (and others may have cut into what lies loose since it was laid there)
 	const loose = chart.laid.filter( ( l ) => l.loose ).at( - 1 );
 	if ( loose ) for ( let k = 0; k < chart.rock.length; k ++ ) chart.loose[ k ] = Math.max( 0, Math.min( chart.loose[ k ], chart.rock[ k ] - loose.floor[ k ] ) );

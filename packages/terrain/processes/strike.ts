@@ -1,0 +1,45 @@
+// Striking: what fell from the sky, or was hurled down, has blown a bowl into the ground.
+//
+// The ground is thrown out over the rim and lies the thinner the further off, the floor is level, and in the middle of a
+// large one it has sprung back up to a hill.
+import type { Process } from '../kernel/types.ts';
+import { cellAt, cellX, cellZ } from '../kernel/chart.ts';
+import { layered, mix, ramp } from '../kernel/maths.ts';
+
+export interface StrikeNumbers {
+	/** the middle: x and z, metres */
+	at: [ number, number ];
+	/** from rim to rim, how far the floor lies under the ground that was there, and how high the rim and the hill in the middle stand over the one and the other, metres */
+	wide: number;
+	deep: number;
+	rim: number;
+	hill: number;
+}
+
+export function strike( { at, wide, deep, rim, hill }: StrikeNumbers ): Process {
+
+	return {
+		name: 'strike',
+		begin( chart, set, above ) {
+
+			// (the finer levels have it from the first)
+			if ( above ) return;
+			const { rock } = chart, half = 0.5 * wide;
+			let level = 0;
+			for ( let d = 0; d < 8; d ++ ) level += rock[ cellAt( chart, at[ 0 ] + ( d % 4 < 2 ? 1 : - 1 ) * ( d < 4 ? 0.92 : 0.38 ) * half, at[ 1 ] + ( d % 2 ? 1 : - 1 ) * ( d < 4 ? 0.38 : 0.92 ) * half ) ] / 8;
+			for ( let k = 0; k < rock.length; k ++ ) {
+
+				const x = cellX( chart, k ), z = cellZ( chart, k ), dx = x - at[ 0 ], dz = z - at[ 1 ], d2 = dx * dx + dz * dz;
+				if ( d2 > 6 * wide * wide ) continue;
+				// (not quite round, and thrown out in tongues)
+				const r = Math.sqrt( d2 ) / half * ( 1 + 0.13 * layered( x, z, 0.5 * wide, 4, set.seed + 135 ) ), out = r > 1 ? 1 / ( r * r * r ) : 1;
+				if ( r >= 1 ) { rock[ k ] += rim * out * ( 1 + 0.7 * ( 1 - out ) * layered( x, z, 0.2 * wide, 3, set.seed + 136 ) ); continue; }
+				const wall = ramp( 0.55, 1, r );
+				rock[ k ] = mix( level - deep, rock[ k ] + rim, wall * wall ) + hill * ( 1 - ramp( 0, 0.24, r ) ) * ( 1 + 0.5 * layered( x, z, 0.09 * wide, 3, set.seed + 137 ) );
+
+			}
+
+		},
+	};
+
+}

@@ -135,6 +135,7 @@ export function withLaid( first: Chart, base: Rock, kinds: Record<string, Rock>,
 		wear: asked( 'wear' ), stands: asked( 'stands' ), rests: asked( 'rests' ),
 		clears: base.clears,
 		cracks: base.cracks,
+		firm: base.firm,
 		bed( x, y, z ) {
 
 			find( x, y, z );
