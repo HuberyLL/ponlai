@@ -15,58 +15,101 @@ struct Layer { wide: f32, high: f32, middle: f32, grain: f32, mean: vec3f, sheer
 
 struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32 }     // the last: how deep rain stands there, metres
 struct Taken { colour: vec3f, high: f32, slope: vec2f, rough: f32, open: f32 }
+/** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place. */
+struct Laid { at: array<vec3f, 3>, w: vec3f, whole: f32 }
 
-fn takeOne( layer: u32, uv: vec2f, dx: vec2f, dy: vec2f, turn: f32 ) -> Taken {
+fn laidAt( layer: u32, uv: vec2f, du: vec2f, dv: vec2f ) -> Laid {
 
-	let c = cos( turn );
-	let s = sin( turn );
-	let m = mat2x2f( c, s, -s, c );
-	let p = m * uv;
-	let colour = textureSampleGrad( layerColours, repeating, p, layer, m * dx, m * dy );
-	let shape = textureSampleGrad( layerShapes, repeating, p, layer, m * dx, m * dy );
-	let n = shape.xy * 2 - 1;
-	let up = sqrt( max( 0.04, 1 - dot( n, n ) ) );
-	return Taken( colour.rgb * colour.rgb, colour.a, ( -n / up ) * m, shape.z, shape.w );
-
-}
-/** One surface where it is laid at `at`, metres. */
-fn takeLayer( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> Taken {
-
-	let l = layers[ layer ];
-	let uv = at / l.wide;
-	let du = dx / l.wide;
-	let dv = dy / l.wide;
+	var out: Laid;
 	// ( where a pixel is as wide as a quarter of the square, one look at it is all of it; it goes over into that little by little )
-	let whole = smoothstep( 0.03, 0.0625, max( dot( du, du ), dot( dv, dv ) ) );
-	var all: Taken;
-	if ( whole > 0 ) { all = takeOne( layer, uv, du, dv, 0 ); if ( whole >= 1 ) { return all; } }
-	// ( the three pieces that meet here )
+	out.whole = smoothstep( 0.03, 0.0625, max( dot( du, du ), dot( dv, dv ) ) );
+	if ( out.whole >= 1 ) { return out; }
 	let k = uv * 1.6;
 	let skew = vec2f( k.x - k.y * 0.57735027, k.y * 1.15470054 );
 	let base = floor( skew );
 	let f = skew - base;
 	let upper = f.x + f.y > 1;
 	let bary = select( vec3f( 1 - f.x - f.y, f.x, f.y ), vec3f( f.x + f.y - 1, 1 - f.y, 1 - f.x ), upper );
-	let a = vec2i( base ) + select( vec2i( 0 ), vec2i( 1 ), upper );
-	let b = vec2i( base ) + select( vec2i( 1, 0 ), vec2i( 1, 0 ), upper );
-	let c = vec2i( base ) + vec2i( 0, 1 );
-	let la = lots( a );
-	let lb = lots( b );
-	let lc = lots( c );
-	var ta = takeOne( layer, uv + la.xy, du, dv, la.z * 6.2831853 * l.sheer );
-	var w = pow( bary, vec3f( 5 ) );
-	w /= w.x + w.y + w.z;
-	var tb = ta;
-	var tc = ta;
-	if ( w.y > 0.02 ) { tb = takeOne( layer, uv + lb.xy, du, dv, lb.z * 6.2831853 * l.sheer ); }
-	if ( w.z > 0.02 ) { tc = takeOne( layer, uv + lc.xy, du, dv, lc.z * 6.2831853 * l.sheer ); }
-	if ( w.x <= 0.02 ) { ta = tb; }
-	// ( what is higher there is seen the more )
-	w *= vec3f( ta.high, tb.high, tc.high ) + 0.12;
-	w /= w.x + w.y + w.z;
-	let own = Taken( ta.colour * w.x + tb.colour * w.y + tc.colour * w.z, ta.high * w.x + tb.high * w.y + tc.high * w.z, ta.slope * w.x + tb.slope * w.y + tc.slope * w.z, ta.rough * w.x + tb.rough * w.y + tc.rough * w.z, ta.open * w.x + tb.open * w.y + tc.open * w.z );
-	if ( whole == 0 ) { return own; }
-	return Taken( mix( own.colour, all.colour, whole ), mix( own.high, all.high, whole ), mix( own.slope, all.slope, whole ), mix( own.rough, all.rough, whole ), mix( own.open, all.open, whole ) );
+	let a = vec2i( base );
+	let sheer = vec3f( 1, 1, 6.2831853 * layers[ layer ].sheer );
+	out.at[ 0 ] = lots( a + select( vec2i( 0 ), vec2i( 1 ), upper ) ) * sheer;
+	out.at[ 1 ] = lots( a + vec2i( 1, 0 ) ) * sheer;
+	out.at[ 2 ] = lots( a + vec2i( 0, 1 ) ) * sheer;
+	let w = pow( bary, vec3f( 5 ) );
+	out.w = w / ( w.x + w.y + w.z );
+	return out;
+
+}
+fn turning( turn: f32 ) -> mat2x2f {
+
+	let c = cos( turn );
+	let s = sin( turn );
+	return mat2x2f( c, s, -s, c );
+
+}
+/** So little of a piece is not looked at. */
+const HARDLY = 0.02;
+
+/** The colour of one surface where it is laid, and how high it stands; of `l` it leaves how much each piece is seen: what is higher there is seen the more. */
+fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid> ) -> vec4f {
+
+	var all = vec4f( 0 );
+	if ( ( *l ).whole > 0 ) {
+
+		let c = textureSampleGrad( layerColours, repeating, uv, layer, du, dv );
+		all = vec4f( c.rgb * c.rgb, c.a );
+		if ( ( *l ).whole >= 1 ) { return all; }
+
+	}
+	var sum = vec4f( 0 );
+	var counts = vec3f( 0 );
+	for ( var k = 0; k < 3; k ++ ) {
+
+		if ( ( *l ).w[ k ] <= HARDLY ) { continue; }
+		let m = turning( ( *l ).at[ k ].z );
+		let c = textureSampleGrad( layerColours, repeating, m * ( uv + ( *l ).at[ k ].xy ), layer, m * du, m * dv );
+		counts[ k ] = ( *l ).w[ k ] * ( c.a + 0.12 );
+		sum += vec4f( c.rgb * c.rgb, c.a ) * counts[ k ];
+
+	}
+	let much = counts.x + counts.y + counts.z;
+	( *l ).w = counts / much;
+	return mix( sum / much, all, ( *l ).whole );
+
+}
+/** Its relief there: its slope, how rough it is and how open to the light. */
+fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
+
+	var all = vec4f( 0 );
+	if ( l.whole > 0 ) { all = reliefOne( layer, uv, du, dv, 0 ); if ( l.whole >= 1 ) { return all; } }
+	var sum = vec4f( 0 );
+	var much = 0.0;
+	for ( var k = 0; k < 3; k ++ ) {
+
+		if ( l.w[ k ] <= HARDLY ) { continue; }
+		sum += reliefOne( layer, uv + l.at[ k ].xy, du, dv, l.at[ k ].z ) * l.w[ k ];
+		much += l.w[ k ];
+
+	}
+	return mix( sum / much, all, l.whole );
+
+}
+fn reliefOne( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, turn: f32 ) -> vec4f {
+
+	let m = turning( turn );
+	let shape = textureSampleGrad( layerShapes, repeating, m * uv, layer, m * du, m * dv );
+	let n = shape.xy * 2 - 1;
+	return vec4f( ( -n / sqrt( max( 0.04, 1 - dot( n, n ) ) ) ) * m, shape.zw );
+
+}
+/** One surface where it is laid at `at`, metres. */
+fn takeLayer( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> Taken {
+
+	let g = 1 / layers[ layer ].wide;
+	var l = laidAt( layer, at * g, dx * g, dy * g );
+	let colour = colourOf( layer, at * g, dx * g, dy * g, &l );
+	let relief = reliefOf( layer, at * g, dx * g, dy * g, l );
+	return Taken( colour.rgb, colour.a, relief.xy, relief.z, relief.w );
 
 }
 /** The finest relief of it, for the nearest: its slope and its tone. */
@@ -114,12 +157,15 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	var through = 0.0;
 	var most = -1e9;
 	var top = 0.0;
-	var got: array<Taken, 3>;
+	var got: array<vec4f, 3>;
+	var laids: array<Laid, 3>;
 	var which: array<u32, 3>;
 	var stands: array<f32, 3>;
 	var many = 0u;
 	if ( bare < 0.995 ) {
 
+		// ( sand passes into the sand of the sea's floor without an edge )
+		let blends = select( 0.022, 0.2, over < 0.3 );
 		// ( the three there is most of )
 		for ( var k = 0u; k < 3; k ++ ) {
 
@@ -128,21 +174,27 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 			for ( var i = 0u; i < LAYERS; i ++ ) { if ( share[ i ] > best ) { best = share[ i ]; one = i; } }
 			if ( one == LAYERS ) { break; }
 			share[ one ] = 0;
-			which[ k ] = one;
-			got[ k ] = takeLayer( one, laid, lx, ly );
-			// ( as high as it lies in metres, and lifted by how much of it there is )
-			stands[ k ] = ( got[ k ].high - layers[ one ].middle ) * min( layers[ one ].high, 0.12 ) + ( best - 1 ) * 0.16;
-			most = max( most, stands[ k ] );
+			// ( as high as it lies in metres, and lifted by how much of it there is: what lies under the others with its highest stones is not looked at )
+			let own = layers[ one ];
+			let lifted = ( best - 1 ) * 0.16 - own.middle * min( own.high, 0.12 );
+			if ( lifted + min( own.high, 0.12 ) <= most - blends ) { continue; }
+			let g = 1 / own.wide;
+			laids[ many ] = laidAt( one, laid * g, lx * g, ly * g );
+			got[ many ] = colourOf( one, laid * g, lx * g, ly * g, &laids[ many ] );
+			which[ many ] = one;
+			stands[ many ] = lifted + got[ many ].a * min( own.high, 0.12 );
+			most = max( most, stands[ many ] );
 			many ++;
 
 		}
 		var sum = 0.0;
 		for ( var k = 0u; k < many; k ++ ) {
 
-			// ( sand passes into the sand of the sea's floor without an edge )
-			let w = max( stands[ k ] - most + select( 0.022, 0.2, over < 0.3 ), 0.0 );
+			let w = max( stands[ k ] - most + blends, 0.0 );
 			if ( w <= 0 ) { continue; }
-			var t = got[ k ];
+			let g = 1 / layers[ which[ k ] ].wide;
+			let relief = reliefOf( which[ k ], laid * g, lx * g, ly * g, laids[ k ] );
+			var t = Taken( got[ k ].rgb, got[ k ].a, relief.xy, relief.z, relief.w );
 			if ( near > 0 ) {
 
 				let g = grainOf( which[ k ], laid, lx, ly );
