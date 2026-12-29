@@ -157,13 +157,13 @@ guard.unref();
 writeFileSync( GUARD, String( guard.pid ) );
 for ( const signal of [ 'SIGINT', 'SIGTERM', 'SIGHUP' ] ) process.on( signal, () => process.exit( 130 ) );
 
-/** Runs a command to its end as a job with a log of its own: { code, text, log }. */
-function run( name, command ) {
+/** Runs a command to its end, in the checkout `cwd`, as a job with a log of its own: { code, text, log }. */
+function run( name, command, cwd = ROOT ) {
 
 	const log = path.join( out, 'logs', `${ name }.log` );
 	return new Promise( ( resolve ) => {
 
-		const child = spawn( process.execPath, [ JOB, 'run', '--log', log, '--', ...command ], { cwd: ROOT, stdio: 'ignore' } );
+		const child = spawn( process.execPath, [ JOB, 'run', '--log', log, '--', ...command ], { cwd, stdio: 'ignore' } );
 		child.on( 'close', ( code ) => resolve( { code: code ?? 1, text: existsSync( log ) ? readFileSync( log, 'utf8' ) : '', log } ) );
 
 	} );
@@ -268,7 +268,8 @@ function pictures( name, { dir }, jobs, to ) {
 	}
 	const file = path.join( out, `${ name }.json` );
 	writeFileSync( file, JSON.stringify( jobs ) );
-	return run( name, node( path.join( dir, FINISH.pictures ), `--out=${ to }`, `@${ file }` ) );
+	// (its dev server gives out only what lies in the checkout it is started in)
+	return run( name, node( path.join( dir, FINISH.pictures ), `--out=${ to }`, `@${ file }` ), dir );
 
 }
 
