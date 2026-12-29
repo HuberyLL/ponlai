@@ -37,7 +37,7 @@ export interface SightOptions {
 export interface Between { seconds: number; moved: readonly V3[]; gain: number; stroke?: number }
 /** What a stroke of lightning needs beside: for each look the light it brings the clouds, and the pictures of that; and in their place next to nothing while there is none. */
 interface Flashes { looks: GpuBuffer; pictures: readonly GpuTexture[]; gleam: GpuTexture }
-/** What stands before the sky, as large as the picture: how deep it lies, `near` metres over how far off it is along the way the camera looks, 0 where nothing stands. `foot`: m over the sea, under which there is no cloud. `reach`: beside what is seen of the sky so many squares of eight by eight texels are looked at too: 1 at least. `far`: m, how far off it may hide a cloud: whoever asks the picture what stands before farther things needs it there. */
+/** What stands before the sky, in a picture of any size: how deep it lies, `near` metres over how far off it is along the way the camera looks, 0 where nothing stands. `foot`: m over the sea, under which there is no cloud. `reach`: beside what is seen of the sky so many squares of eight by eight texels are looked at too: 1 at least. `far`: m, how far off it may hide a cloud: whoever asks the picture what stands before farther things needs it there. */
 export interface Before { depth: GpuTexture; near: number; foot: number; reach: number; far: number }
 /** A picture that tells apart what the clouds' shade leaves of the clear air's own light. */
 export interface Sighted extends CloudPicture { kept: GpuTexture }
@@ -190,15 +190,14 @@ export class Sight {
 	/** Which texels to look at, and the looks. `around`: all that they need of the clouds; `before`: what stands before the sky, where none is needed. */
 	look( pass: ComputePass, around: Bindings, constants: Record<string, number>, before?: Before ): void {
 
-		const { kit, E, C, here: { size, rays, crowded, covers, shots, tiles, columns, veils }, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.from.pictures[ this.turn ^ 1 ].far, COVERED = before ? 1 : 0;
+		const { kit, E, C, here: { rays, crowded, covers, shots, tiles, columns, veils }, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.from.pictures[ this.turn ^ 1 ].far, COVERED = before ? 1 : 0;
 		this.covered = !! before;
 		if ( before ) {
 
-			if ( before.depth.width !== size[ 0 ] || before.depth.height !== size[ 1 ] ) throw new Error( 'clouds: what stands before them has another size than their picture' );
 			const f = new Float32Array( [ before.foot, before.near, 0, before.far ] );
 			new Int32Array( f.buffer )[ 2 ] = before.reach;
 			kit.device.queue.writeBuffer( C, 0, f );
-			kit.compute( 'clouds, covers', shader( 'covers.wgsl' ), 'covers' ).run( pass, { depths: before.depth, covers_out: covers }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
+			kit.compute( 'clouds, covers', shader( 'covers.wgsl' ), 'covers' ).run( pass, { E, depths: before.depth, covers_out: covers }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
 
 		}
 		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED } ).run( pass, { E, C, rays, crowded, shots, covers, far0 }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );

@@ -38,6 +38,10 @@ const DARKER = 0.3, DEEPER = 0.6;
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
+/** The clouds are drawn so many times as wide and as high as what stands before them, but in no fewer lines than so many, or as many as the picture has: with fewer the small ones blur. And their looks take steps so many times as long as for the finest picture ( Sight.ts ). */
+const CLOUDS = 0.5, LINES = 600, STEPS = 2;
+const cloudsIn = ( size: readonly [ number, number ] ): [ number, number ] => { const by = Math.min( 1, Math.max( CLOUDS, LINES / size[ 1 ] ) ); return [ Math.round( size[ 0 ] * by ), Math.round( size[ 1 ] * by ) ]; };
+
 const up = ( [ x, y, z ]: Vec, by = 1 ): Vec => [ x * by, - z * by, y * by ], down = ( [ x, y, z ]: readonly number[] ): Vec => [ x, z, - y ];
 
 /** How far the lamp reaches the ground where the sky is so open: 0 under a closed one, 1 under a broken one. */
@@ -119,7 +123,7 @@ export class Sky {
 			return false;
 
 		}
-		if ( this.size[ 0 ] !== size[ 0 ] || this.size[ 1 ] !== size[ 1 ] ) live.resize( this.size = size );
+		if ( this.size[ 0 ] !== size[ 0 ] || this.size[ 1 ] !== size[ 1 ] ) live.resize( cloudsIn( this.size = size ) );
 		if ( live.shown && this.heard && this.calms <= 0 ) return true;
 		if ( ! live.ready( this.s ) ) return false;
 		this.look( view, sea );
@@ -150,7 +154,7 @@ export class Sky {
 		try {
 
 			await this.beyond.moon.lamp( { ...dayAt( told.hour ).heaven.moon, way: [ 0, 1, 0 ] }, PLAIN_AIR );
-			this.live = new LiveSky( { kit: this.kit, told, file: this.file, book: this.book, beyond: this.beyond, size } );
+			this.live = new LiveSky( { kit: this.kit, told, file: this.file, book: this.book, beyond: this.beyond, size: cloudsIn( size ), sight: { fine: STEPS } } );
 			this.told = told;
 			this.size = size;
 			this.s = 0;
@@ -208,11 +212,11 @@ export class Sky {
 
 	}
 
-	/** The clouds as the camera sees them, past what stands before them: `depth`, as large as the picture, 1 at `near` metres. */
+	/** The clouds as the camera sees them, past what stands before them: `depth`, 1 at `near` metres. */
 	looks( depth: GpuTexture, near: number ): void {
 
 		// ( the ring round the moon asks the clouds a degree round a place: heaven.wgsl )
-		const { rings } = this.live!.now.day, reach = rings[ 0 ] > 0 ? 1 + Math.ceil( Math.tan( Math.PI / 180 ) / ( 2 * Math.hypot( ...this.view!.up ) ) * depth.height / 8 ) : 1;
+		const { rings } = this.live!.now.day, reach = rings[ 0 ] > 0 ? 1 + Math.ceil( Math.tan( Math.PI / 180 ) / ( 2 * Math.hypot( ...this.view!.up ) ) * cloudsIn( this.size )[ 1 ] / 8 ) : 1;
 		this.live!.looks( { depth, near, reach, far: NEAR_SEA } );
 
 	}
