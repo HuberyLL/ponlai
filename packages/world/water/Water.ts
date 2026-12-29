@@ -6,10 +6,12 @@
 import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderStep } from '../../render/detail/index.ts';
 import { MAP } from '../land/format.ts';
 import frame from '../picture/frame.wgsl?raw';
+import type { Matrix, Vec } from '../maths.ts';
 import type { Things } from '../things/Things.ts';
 import { Foams } from './Foams.ts';
 import foam from './foams.wgsl?raw';
 import { lacework } from './Lace.ts';
+import { Nets, PATCHES } from './Nets.ts';
 import { Rivers } from './Rivers.ts';
 import rivering from './rivers.wgsl?raw';
 import sea from './sea.wgsl?raw';
@@ -21,8 +23,8 @@ import { Swell } from './Swell.ts';
 
 /** at the coast: seconds from one to the next, and how high they come in */
 const PERIOD = 8.5, HIGH = 0.85;
-/** quads along a ring's side ( a multiple of 4 ), and while none is seen, to find when some is; how many rings ( surface.wgsl ), and over a river that really moves */
-const NET = 192, ASKING = 48, RINGS = 13, FLOWS = 3;
+/** quads along a ring's side ( a multiple of 4 and of PATCHES ), and while none is seen, to find when some is */
+const NET = 192, ASKING = 48;
 
 /** What tides.mjs works out. */
 export type Tides = Float32Array;
@@ -34,7 +36,9 @@ export class Water {
 	private readonly kit: Kit;
 	private readonly swell: Swell;
 	private readonly nears: GpuBuffer;
-	private readonly nets: Map<number, GpuBuffer>;
+	/** one patch of a net, by how fine that is */
+	private readonly quads: Map<number, GpuBuffer>;
+	private readonly nets: Nets;
 	private readonly lace: GpuTexture;
 	/** the rivers for any place ( rivers.wgsl ) */
 	readonly rivers: Rivers;
@@ -49,7 +53,7 @@ export class Water {
 		this.swell = swell;
 		this.sea = !! tides;
 		this.nears = kit.buffer( 'nears', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.nets = new Map( [ NET, ASKING ].map( ( n ) => [ n, kit.filled( `net ${ n }`, Uint32Array.from( { length: n * n * 6 }, ( _, k ) => { const quad = Math.floor( k / 6 ), [ x, y ] = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 0 ], [ 1, 1 ], [ 0, 1 ] ][ k % 6 ]; return ( Math.floor( quad / n ) + y ) * ( n + 1 ) + quad % n + x; } ), BUFFER.INDEX ) ] ) );
+		this.quads = new Map( [ NET, ASKING ].map( ( net ) => [ net, net / PATCHES ] ).map( ( [ net, n ] ) => [ net, kit.filled( `net ${ net }`, Uint32Array.from( { length: n * n * 6 }, ( _, k ) => { const quad = Math.floor( k / 6 ), [ x, y ] = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 0 ], [ 1, 1 ], [ 0, 1 ] ][ k % 6 ]; return ( Math.floor( quad / n ) + y ) * ( n + 1 ) + quad % n + x; } ), BUFFER.INDEX ) ] ) );
 		this.lace = lacework( kit );
 		const coast = kit.texture( 'coast', 'rg32float', [ MAP, MAP ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		if ( tides ) kit.device.queue.writeTexture( { texture: coast }, tides, { bytesPerRow: MAP * 8 }, [ MAP, MAP, 1 ] );
@@ -58,6 +62,7 @@ export class Water {
 			again: swell.again, evenly: kit.sampler( 'smooth', true ),
 		};
 		this.rivers = new Rivers( kit, rivers, side / 2, level );
+		this.nets = new Nets( kit, height, side, level, this.rivers );
 		// ( made now: a step made on the way stands in the way )
 		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'river', 'flow' ] ) this.faces( vertex, net );
 		this.shallows = new Shallows( kit, swell, things, { lies: this.lies, heights: height, size: side, level, rivers: this.rivers } );
@@ -81,21 +86,21 @@ export class Water {
 
 	}
 
-	/** Draws what is seen of it; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is; `dry`: there has been none for a while. */
-	draw( encoder: Encoder, uniform: GpuBuffer, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: boolean ): void {
+	/** Draws what is seen of it through `clip`; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is; `dry`: there has been none for a while. */
+	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: boolean ): void {
 
-		const net = dry ? ASKING : NET, pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
+		const net = dry ? ASKING : NET, { sea, river, flow } = this.nets.find( clip, eye, net, this.sea, this.shallows.rivers ? this.shallows.stands : null ), pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
 		pass.beginOcclusionQuery( 0 );
-		for ( const vertex of [ 'sea', 'river', 'flow' ] ) {
+		for ( const [ vertex, { first, count } ] of Object.entries( { sea, river, flow } ) ) {
 
-			if ( vertex === 'sea' ? ! this.sea : vertex === 'river' ? ! this.rivers.count : ! this.shallows.rivers ) continue;
-			this.faces( vertex, net ).set( pass, { ...this.lies, waves: this.swell.now, waves_before: this.swell.before, frame: uniform, ...this.rivers.lies, lace: this.lace } );
+			if ( ! count ) continue;
+			this.faces( vertex, net ).set( pass, { ...this.lies, waves: this.swell.now, waves_before: this.swell.before, frame: uniform, ...this.rivers.lies, patches: this.nets.patches, lace: this.lace } );
 			if ( vertex !== 'river' ) {
 
-				pass.setIndexBuffer( this.nets.get( net )!, 'uint32' );
-				pass.drawIndexed( net * net * 6, vertex === 'sea' ? RINGS : FLOWS );
+				pass.setIndexBuffer( this.quads.get( net )!, 'uint32' );
+				pass.drawIndexed( ( net / PATCHES ) ** 2 * 6, count, 0, 0, first );
 
-			} else pass.draw( 8 * 6, this.rivers.count );
+			} else pass.draw( 8 * 6, count, 0, first );
 
 		}
 		pass.endOcclusionQuery();

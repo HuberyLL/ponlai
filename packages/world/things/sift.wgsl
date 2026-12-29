@@ -1,3 +1,4 @@
+// needs: behind.wgsl
 // Which of all the trees are far away and in sight, for the eye and for the sun's widest squares: those get a picture each.
 override NEAREST = 0.0;      // the least and the most of how far a tree is drawn whole, metres
 override FARTHEST = 0.0;
@@ -23,6 +24,8 @@ struct Args { corners: u32, many: atomic<u32>, first: u32, base: u32 }
 	if ( far < BEGINS * clamp( more.z * sift.eye.w, NEAREST, FARTHEST ) && sift.how.w == 0 ) { return; }
 	if ( r * sift.how.x < sift.how.y * far ) { return; }
 	for ( var k = 0u; k < 6; k ++ ) { if ( dot( sift.planes[ k ], vec4f( middle, 1 ) ) < -r ) { return; } }
+	// ( what a look meets of it may lie as far out as its picture's corners )
+	if ( hidden( middle, 1.42 * r ) ) { return; }
 	seen[ atomicAdd( &args.many, 1 ) ] = id.x;
 
 }

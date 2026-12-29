@@ -100,6 +100,7 @@ export class Things {
 	private readonly eyes: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
+	private readonly before: GpuBuffer;
 	private target: Target | null = null;
 	/** one for each size a picture is drawn in */
 	private readonly targets = new Sizes<Target>( ( { ids, depths, own } ) => { ids.destroy(); depths.texture.destroy(); own?.destroy(); } );
@@ -122,7 +123,9 @@ export class Things {
 		this.trunks = new Lying( size );
 		this.byCell = new Lying( size );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.motion = { code: WGSL.wind, bindings: { wind: this.wind }, strays: 0 };
+		this.before = kit.buffer( 'before', 112, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.bare = { before: kit.uniform( 'nothing before', new Float32Array( 28 ) ), farthest: kit.texture( 'no farthest', 'r32float', [ 2, 2, 2 ], TEXTURE.SAMPLED ) };
+		this.motion = { code: WGSL.wind, carries: WGSL.carried, bindings: { wind: this.wind }, strays: 0 };
 		this.detail = new Detail( kit, { ...packed, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
 		this.weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
 		const levels = Math.log2( built.side ) + 1;
@@ -386,9 +389,21 @@ export class Things {
 		}
 		// ( the last picture says what to draw first in the next )
 		depths.take( encoder, depth );
+		kit.device.queue.writeBuffer( this.before, 0, Float32Array.of( ...view.clip, ...wide, width, height, view.near, 0, 0, 0 ) );
 		this.hiding = things.count ? now : null;
 
 	}
+
+	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, and what behind.wgsl reads. */
+	get drawn(): { ids: GpuTexture; before: Bindings } {
+
+		if ( ! this.target ) throw new Error( 'things: nothing has been drawn' );
+		return { ids: this.target.ids, before: { before: this.before, farthest: this.target.depths.texture } };
+
+	}
+
+	/** The same where nothing is in the picture yet. */
+	readonly bare: Bindings;
 
 	/** Forgets the last picture: the eye has jumped. */
 	jump(): void {

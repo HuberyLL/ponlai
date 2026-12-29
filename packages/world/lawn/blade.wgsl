@@ -52,7 +52,7 @@ fn bentAt( b: Blade, t: f32, time: f32 ) -> array<vec3f, 3> {
 	return o;
 
 }
-struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @location( 2 ) moves: vec4f }
+struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @location( 2 ) moves: vec4f, @location( 3 ) id: u32 }      // id: no thing's triangle is seen there any more ( Things.ts )
 @fragment fn fs( i: Out ) -> Kept {
 
 	let t = i.up.x;
@@ -65,6 +65,6 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @locati
 	c *= 1 - 0.25 * ( 1 - smoothstep( 0.0, 0.25, abs( i.up.y ) ) );
 	let n = normalize( mix( normalize( i.faces ), vec3f( 0, 1, 0 ), 0.5 ) );
 	c = soaking( c, 0.2 * soakOf( i.tint.w ) );
-	return Kept( vec4f( sqrt( c ), mix( 0.55, 0.26, filmOf( i.tint.w ) ) ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 1 ) );
+	return Kept( vec4f( sqrt( c ), mix( 0.55, 0.26, filmOf( i.tint.w ) ) ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 1 ), 0xffffffff );
 
 }
