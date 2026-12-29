@@ -2,7 +2,7 @@
 // Cooks a world: grows all of a recipe's ground and cuts it into tiles of every fineness, for a page to load as one walks.
 //
 //   node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder]
-//     [--least=n] [--fine=x0,z0,x1,z1;...]     tiles no finer than of level n, but in these areas
+//     [--least=n] [--fine=x0,z0,x1,z1[,m];...]     tiles no finer than of level n, but in these areas, down to m or 0
 //
 // Writes artifacts/world/<recipe>/: world.json, tiles.bin with tiles.list ( packages/world/land/format.ts ),
 // maps.bin ( what is told of the world from above ) and rivers.bin. Needs no graphics card.
@@ -255,7 +255,7 @@ if ( ! isMainThread && workerData?.cook ) {
 			if ( ! tile ) return;
 			out.push( tile );
 			if ( alone || l === ( level > JOB ? JOB + 1 : 0 ) ) return;
-			if ( l <= least ) { const s = sideOf( l ), x = a * s - half, z = b * s - half; if ( ! fine.some( ( [ x0, z0, x1, z1 ] ) => x < x1 && x + s > x0 && z < z1 && z + s > z0 ) ) return; }
+			if ( l <= least ) { const s = sideOf( l ), x = a * s - half, z = b * s - half; if ( ! fine.some( ( [ x0, z0, x1, z1, to = 0 ] ) => l > to && x < x1 && x + s > x0 && z < z1 && z + s > z0 ) ) return; }
 			const depth = sea - tile.high;
 			if ( l <= 3 && depth > DEEP[ 3 - l ] ) return;
 			if ( l <= 2 && tile.error < FAR[ l ] ) return;
@@ -293,7 +293,7 @@ if ( isMainThread ) {
 	const [ name, ...rest ] = process.argv.slice( 2 ), given = Object.fromEntries( rest.map( ( a ) => a.replace( /^--/, '' ).split( '=' ) ) );
 	if ( ! recipes[ name ] || given.help !== undefined ) {
 
-		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder] [--least=n] [--fine=x0,z0,x1,z1;...]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
+		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder] [--least=n] [--fine=x0,z0,x1,z1[,m];...]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
 		process.exit( name === '--help' ? 0 : 1 );
 
 	}

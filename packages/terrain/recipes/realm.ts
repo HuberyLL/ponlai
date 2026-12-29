@@ -69,7 +69,7 @@ export const realm: Recipe = {
 			// what is left of a tableland in the desert
 			{ rock: { of: 'strata', clears: 0.8, tilt: [ 0.004, - 0.003 ], kinds: [ { thick: [ 60, 110 ], wear: 1.2, stands: 60, rests: 0.9 }, { thick: [ 60, 160 ], wear: 0.2, stands: 700, rests: 2 } ] }, foot: 20, wide: [ 90, 1500 ], tall: [ 180, 860 ], blunt: [ 0.55, 0.85 ], round: [ 0.6, 2 ], long: [ 1, 2.6 ], rough: 0.5, parts: { wide: 0.45, hold: 0.5, differ: 0.12, cleft: 0.3 }, apart: 1700, share: 0.75, where: { area: WASTE, edge: 1500, rough: 1200 } },
 			// a mountain that fire came out of, in the sea
-			{ rock: { of: 'bedded', wear: 0.3, stands: 60, rests: 1.1, clears: 0.3, beds: { thick: 9, differ: 0.7, tilt: [ 0, 0 ] } }, foot: - 160, wide: [ 0, 3300 ], tall: [ 0, 2700 ], blunt: [ 0, 0 ], round: [ - 0.8, - 0.8 ], long: [ 1.1, 1.1 ], mouth: 0.2, rough: 0.3, at: [ - 20000, - 20000 ] },
+			{ rock: { of: 'bedded', wear: 0.05, stands: 260, rests: 1.5, clears: 0.3, beds: { thick: 9, differ: 0.7, tilt: [ 0, 0 ] } }, foot: - 160, wide: [ 0, 3300 ], tall: [ 0, 4600 ], blunt: [ 0, 0 ], round: [ - 0.8, - 0.8 ], long: [ 1.1, 1.1 ], mouth: 0.26, rough: 0.35, parts: { wide: 0.4, hold: 0.12, differ: 0.3, cleft: 0.2 }, at: [ - 20000, - 20000 ] },
 			// here and there one alone, in the plains and in the sea
 			{ rock: sound( 0.05, 900, 3.2, 22 ), foot: - 40, wide: [ 160, 900 ], tall: [ 300, 2500 ], blunt: [ 0.05, 0.4 ], round: [ 0.2, 1.4 ], long: [ 1, 1.9 ], rough: 0.42, parts: WHOLE, apart: 4300, share: 0.55, where: WITHIN },
 			{ rock: sound( 0.06, 700, 3.4, 18 ), foot: - 60, wide: [ 60, 480 ], tall: [ 110, 1000 ], blunt: [ 0.1, 0.5 ], round: [ 0.4, 1.7 ], long: [ 1, 2.4 ], rough: 0.4, parts: WHOLE, apart: 1500, share: 0.5, where: { area: ISLES, edge: 2000, rough: 1200 } },
@@ -97,7 +97,7 @@ export const realm: Recipe = {
 				rise( 90, 0.5, { ...LAND, edge: 5000 } ),
 				rise( 300, 0.8, { spots: { apart: 1900, share: 0.5, wide: [ 500, 2300 ] }, within: { ...LAND, edge: 4000 }, rough: 1200 } ),
 				rise( - 240, 0.3, { area: LAKE, edge: 1300, rough: 1600 } ),
-				...[ UPPER, LOWER, WINDING ].map( ( line ) => rise( - 150, 0.3, { line, width: 2400, rough: 900 } ) ),
+				...[ UPPER, LOWER, WINDING ].map( ( line ) => rise( - 80, 0.3, { line, width: 2400, rough: 900 } ) ),
 				{ do: 'bare', least: 450 },
 				{ do: 'water', cut: 3e-6 },
 				{ do: 'collapse' },

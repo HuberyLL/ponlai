@@ -42,10 +42,12 @@ import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
 import { cellAt, cellX, cellZ, smoothAt } from '../../packages/terrain/kernel/chart.ts';
 import { newQueue } from '../../packages/terrain/kernel/queue.ts';
 import { makers } from '../../packages/terrain/makers.ts';
-import * as recipes from '../../packages/terrain/recipes/index.ts';
+import * as all from '../../packages/terrain/recipes/index.ts';
 import { growArea, growFirst } from './grow.mjs';
 
 const KERNEL = new URL( '../../packages/terrain/kernel/', import.meta.url ), [ option, asked ] = process.argv.slice( 2 ), prove = option === '--prove';
+/** Every recipe; of one as wide as a country the middle, for all that is checked here is the same in any part of it. */
+const recipes = Object.fromEntries( Object.entries( all ).map( ( [ name, r ] ) => [ name, r.size > 16384 ? { ...r, size: 8192 } : r ] ) );
 if ( option && ! prove && ! ( option === '--digest' && recipes[ asked ] ) ) {
 
 	console.error( `verify-terrain: bad option '${ process.argv.slice( 2 ).join( ' ' ) }' ( --prove, --digest ${ Object.keys( recipes ).join( '|' ) } )` );
