@@ -15,6 +15,7 @@
 // "flows": true tells how long a picture takes while one follows on another, as on the page, and with "without" what each part costs there: that is what
 // a page's rate follows. The card works more slowly where it waits between two pictures, as it does under "clock", which tells where the time goes.
 // With "host": true beside it, what the browser's own process spends on each submit and write of a picture, what is made anew for each, and where the script spends its time.
+// "held": true tells what the world holds of the card's memory once the picture is there, by the names of its buffers and textures; a number: only so many of the largest.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
@@ -28,7 +29,7 @@ import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 22 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 23 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -48,6 +49,7 @@ try {
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );
 	page.on( 'pageerror', ( e ) => console.log( '[page]', e.stack ?? e.message ) );
+	if ( jobs.some( ( j ) => j.held ) ) await page.addInitScript( counts );
 	await page.goto( url, { waitUntil: 'domcontentloaded', timeout: 240000 } );
 	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 240000 } );
 	let into = out;
@@ -71,6 +73,14 @@ try {
 			const { flows, least, most, script, submits, writes, turns, ...adds } = await page.evaluate( ( j ) => window.__WORLD__.flows( j ), job );
 			if ( within ) console.log( busiest( ( await within.send( 'Profiler.stop' ) ).profile ) );
 			console.log( job.name, `flows ${ flows.toFixed( 2 ) } ( ${ least.toFixed( 2 ) } to ${ most.toFixed( 2 ) } ); script ${ script.toFixed( 2 ) }, submits ${ submits.toFixed( 1 ) }, writes ${ writes.toFixed( 1 ) }, turns ${ turns.toFixed( 1 ) }`, Object.entries( adds ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => `; ${ k } ${ v.toFixed( 2 ) }` ).join( '' ) );
+			continue;
+
+		}
+		if ( job.held ) {
+
+			await page.evaluate( ( j ) => window.__WORLD__.shoot( j ).then( () => 0 ), job );
+			const held = await page.evaluate( () => window.__HELD__() ), all = held.reduce( ( a, [ , n ] ) => a + n, 0 );
+			console.log( job.name, `holds ${ ( all / 1e6 ).toFixed( 0 ) } MB of the card's memory:`, held.sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, job.held === true ? 60 : job.held ).map( ( [ k, n, many ] ) => `${ k } ${ ( n / 1e6 ).toFixed( 1 ) }${ many > 1 ? ` (${ many })` : '' }` ).join( '; ' ) );
 			continue;
 
 		}
@@ -120,6 +130,45 @@ try {
 	releaseGpuLock();
 	void server.close();
 	process.exit( code );
+
+}
+
+/** Runs in the page before all else: adds up by their names what buffers and textures take, for as long as they are there. */
+function counts() {
+
+	const held = new Map(), { requestDevice } = GPUAdapter.prototype;
+	const each = { r8: 1, rg8: 2, rgba8: 4, bgra8: 4, r16: 2, rg16: 4, rgba16: 8, r32: 4, rg32: 8, rgba32: 16, rgb10a2: 4, rg11b10u: 4, rgb9e5u: 4, depth16: 2, depth24: 4, depth32: 4, stencil8: 1 };
+	const sizeOf = ( t ) => {
+
+		const blocks = /^(bc|etc|eac|astc)/.test( t.format ), one = blocks ? ( /^bc[14]|^eac-r11|^etc2-rgb8(un|a1)/.test( t.format ) ? 8 : 16 ) : each[ /^[a-z]+\d+(?:[a-z]\d*)*?(?=unorm|snorm|uint|sint|float|plus|fl|un|$|-)/.exec( t.format )?.[ 0 ] ] ?? 4;
+		let sum = 0;
+		for ( let l = 0; l < t.mipLevelCount; l ++ ) {
+
+			const w = Math.max( t.width >> l, 1 ), h = Math.max( t.height >> l, 1 ), d = t.dimension === '3d' ? Math.max( t.depthOrArrayLayers >> l, 1 ) : t.depthOrArrayLayers;
+			sum += ( blocks ? Math.ceil( w / 4 ) * Math.ceil( h / 4 ) : w * h ) * d * one * t.sampleCount;
+
+		}
+		return sum;
+
+	};
+	const watch = ( made, n ) => {
+
+		const name = made.label || 'nameless', add = ( by, many ) => { const [ a, b ] = held.get( name ) ?? [ 0, 0 ]; held.set( name, [ a + by, b + many ] ); }, { destroy } = made;
+		let there = true;
+		add( n, 1 );
+		made.destroy = () => { if ( there ) add( - n, - 1 ); there = false; destroy.call( made ); };
+		return made;
+
+	};
+	GPUAdapter.prototype.requestDevice = async function ( how ) {
+
+		const device = await requestDevice.call( this, how ), { createBuffer, createTexture } = device;
+		device.createBuffer = ( d ) => watch( createBuffer.call( device, d ), d.size );
+		device.createTexture = ( d ) => { const t = createTexture.call( device, d ); return watch( t, sizeOf( t ) ); };
+		return device;
+
+	};
+	window.__HELD__ = () => [ ...held ].map( ( [ k, [ n, many ] ] ) => [ k, n, many ] );
 
 }
 
