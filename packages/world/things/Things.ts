@@ -30,8 +30,8 @@ const THINS = 1.3;
 const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
 const AT_ONCE = 1200;
-/** how much room there is for what is picked for the eye */
-const EYE = { queue: 6e6, picks: 1.6e6, places: 2.4e6, late: 1.2e6 };
+/** how much room there is for what is picked for the eye: four times what the thickest wood asks for */
+const EYE = { queue: 2e6, picks: 1.6e6, places: 1.2e6, late: 1.2e6 };
 /** in how many pictures what is fetched on the way grows to its size */
 const GROWS = 90;
 

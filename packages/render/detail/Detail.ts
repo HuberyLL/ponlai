@@ -244,7 +244,8 @@ export class Detail {
 	readonly corners: GpuBuffer;
 	readonly triangles: GpuBuffer;
 	readonly sheets: GpuBuffer;
-	readonly packed: Packed;
+	/** ( and nothing else of what was packed: the shapes are the card's from here on, and by far too large to be kept twice ) */
+	private readonly roots: Packed[ 'roots' ];
 	private readonly kit: Kit;
 	private readonly steps: Record<'begin' | 'resume' | 'round' | 'finish' | 'walk' | 'again', ComputeStep>;
 	private readonly drawn = new Map<string, RenderStep>();
@@ -257,7 +258,7 @@ export class Detail {
 
 		this.kit = kit;
 		this.motion = motion;
-		this.packed = packed;
+		this.roots = packed.roots;
 		this.nodes = kit.filled( 'nodes', new Uint8Array( packed.nodes ) );
 		this.blocks = kit.filled( 'blocks', new Uint8Array( packed.blocks ) );
 		this.parts = kit.filled( 'parts', new Uint8Array( packed.parts ) );
@@ -276,7 +277,7 @@ export class Detail {
 	/** The node that a place of a thing begins with. */
 	nodeOf( root: number ): number {
 
-		return this.packed.roots[ root ].node;
+		return this.roots[ root ].node;
 
 	}
 
