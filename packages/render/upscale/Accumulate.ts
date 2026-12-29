@@ -22,7 +22,7 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 //
 // It reprojects the history, updates the locks (thin-feature protection), weighs the history
 // against this frame's upsampled colour, clips the history to the rectification box and blends,
-// storing colour and lock for the next frame (and the output when RCAS is off).
+// storing colour and lock for the next frame. That colour is the output as well (Upscaler.ts `output`).
 //
 // Upstream's HDR branches (FFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT) are complete: the upsampled and
 // history colours go YCoCg -> RGB -> Tonemap -> YCoCg before the blend and the result through
@@ -30,7 +30,7 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 // DeltaPreExposure() and Exposure() when reprojected (Reproject.ts), the inputs by Exposure() when
 // loaded (Upsample.ts), and the stored history divided by Exposure() here, as upstream.
 //
-// Differences from upstream: the box that the history is clipped to grows to STRAYS times what the
+// Differences from upstream: the colour is not stored a second time as the output, RCAS on or off; the box that the history is clipped to grows to STRAYS times what the
 // neighbourhood spans, not to three times (Specialised.ts, What the history may differ). The two
 // `Accumulate` overloads are `Accumulate` (the blend) and `AccumulatePixel` (the pass body); the
 // per-pixel structs are TSL variables.
@@ -208,12 +208,6 @@ export function AccumulatePixel( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxHrPos
 
 	b.StoreInternalColorAndWeight( iPxHrPos, vec4( data.fHistoryColor, data.fLock ) );
 
-	// Output final color when RCAS is disabled
-	if ( ! o.FFX_FSR3UPSCALER_OPTION_APPLY_SHARPENING ) {
-
-		b.StoreUpscaledOutput( iPxHrPos, data.fHistoryColor );
-
-	}
 	b.StoreNewLocks( iPxHrPos, float( 0 ) );
 
 }

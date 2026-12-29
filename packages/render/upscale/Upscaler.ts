@@ -1,18 +1,18 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, float, globalId, int, ivec2, max, select, texture, textureLoad, textureStore, uniform, uvec4, vec4 } from './Tsl.ts';
+import { float, int, ivec2, max, select, texture, textureLoad, uniform } from './Tsl.ts';
 import { gpuTexture } from '../util/ThreeDevice.ts';
 import { Fsr3Bindings } from './Bindings.ts';
 import type { N } from './Core.ts';
-import { FsrRcasCon, FsrRcasF } from './Fsr1Rcas.ts';
 import * as H from './Host.ts';
 import { createPassKernels, type Fsr3PassKernels } from './Passes.ts';
 import * as R from './Resources.ts';
+import rcas from './rcas.wgsl?raw';
 
 // The upscaler: a picture drawn small, brought to its full size with what the pictures before it have shown.
 //
-// It is FSR 3.1, on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder, with FSR's own sharpening
-// (RCAS) after it. Whoever draws the picture asks `begin` how far to shift it, writes what each of its
-// pixels shows into `inputs`, and calls `run`; `output` then holds it at its full size. It never rests:
+// It is FSR 3.1, on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder. Whoever draws the picture asks
+// `begin` how far to shift it, writes what each of its pixels shows into `inputs`, and calls `run`; `output`
+// then holds it at its full size, to be read through FSR's own sharpening (`sharpening`). It never rests:
 // each picture is one more of a running sequence. The colours are to be handed over about as bright as
 // they are shown (a grey card near 0.18), since FSR weighs its samples by what the eye will see of them.
 //
@@ -36,8 +36,6 @@ interface Size { width: number; height: number }
 
 /** So far off, at least, lies what FSR takes for the sky, metres. */
 const FAR = 9e4;
-/** How many stops RCAS holds back. FSR 3 has names for 0 to 2; at 1 a picture has as much detail as the one of many samples, or a little less. */
-const SOFTENED = 1;
 const PASSES = [
 	H.FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS, H.FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE,
 	H.FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, H.FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY, H.FFX_FSR3UPSCALER_PASS_ACCUMULATE,
@@ -83,19 +81,21 @@ export class Upscaler {
 
 	/** The GPU's own textures, for the picture's drawing to write: its colour; how far off each pixel's surface lies along the view, below 0 (the sky under -9e4); how far it has moved since the last picture, in halves of the picture, x right and y up, the shift left out (alpha: how little the last pictures tell of it). */
 	inputs!: { colour: object; depth: object; moved: object };
-	/** the picture at its full size: rgba16float. It and `inputs` are others after `resize` */
+	/** the picture at its full size, not sharpened yet: rgba16float, the fourth number none of its. It is what FSR keeps for the next picture, so another one after each `begin`, and `inputs` are others after `resize` */
 	output!: object;
-	private readonly own: { colour: THREE.StorageTexture; depth: THREE.StorageTexture; moved: THREE.StorageTexture; output: THREE.StorageTexture };
+	/** what a shader that reads `output` is joined with: `sharpened( at )`, for one that says how a pixel is read (rcas.wgsl) */
+	readonly sharpening = rcas;
+	private readonly own: { colour: THREE.StorageTexture; depth: THREE.StorageTexture; moved: THREE.StorageTexture };
 	private readonly flags: number;
 	/** FSR's own textures by their identifiers, what it gathers into among them */
 	private readonly textures = new Map<number, THREE.StorageTexture>();
 	private readonly bindings: Fsr3Bindings;
 	private readonly kernels: Fsr3PassKernels;
-	private readonly sharpen: THREE.ComputeNode;
 	private readonly near = uniform( 1 );
-	private readonly last = uniform( new THREE.Vector2(), 'ivec2' );
 	private context!: H.Fsr3UpscalerContext;
 	private plan!: H.Fsr3FramePlan;
+	/** the two that FSR gathers into in turns: the first in odd pictures (Host.ts `getResourceAliases`) */
+	private kept: object[] = [];
 	private fresh = true;
 	/** how many pictures there were */
 	private count = 0;
@@ -104,8 +104,8 @@ export class Upscaler {
 	constructor( private readonly renderer: THREE.WebGPURenderer, private small: Size, private full: Size, gathers: { sky?: boolean; bounded?: boolean } = {} ) {
 
 		this.flags = H.FFX_FSR3UPSCALER_ENABLE_DEPTH_INVERTED | H.FFX_FSR3UPSCALER_ENABLE_DEPTH_INFINITE | ( gathers.bounded ? 0 : H.FFX_FSR3UPSCALER_ENABLE_HIGH_DYNAMIC_RANGE );
-		const colour = storageTexture( 'fsr colour', 'rgba16float', true ), depth = storageTexture( 'fsr depth', 'r32float', false ), moved = storageTexture( 'fsr motion', 'rgba16float', true ), output = storageTexture( 'fsr sharpened', 'rgba16float', true );
-		this.own = { colour, depth, moved, output };
+		const colour = storageTexture( 'fsr colour', 'rgba16float', true ), depth = storageTexture( 'fsr depth', 'r32float', false ), moved = storageTexture( 'fsr motion', 'rgba16float', true );
+		this.own = { colour, depth, moved };
 		// (in upstream's narrow formats where the device stores them)
 		const tier1 = renderer.hasFeature( 'texture-formats-tier1' );
 		for ( const d of R.FSR3_INTERNAL_RESOURCES ) {
@@ -115,8 +115,6 @@ export class Upscaler {
 			this.textures.set( d.id, storageTexture( d.name, R.formatFor( d, tier1 ), d.linear, d.mips ) );
 
 		}
-		const gathered = storageTexture( 'FSR3UPSCALER_UpscaledOutput', 'rgba16float', true );
-		this.textures.set( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_UPSCALED_OUTPUT, gathered );
 
 		const lit = texture( colour ), far = texture( depth ), went = texture( moved ), { near } = this;
 		// (a load with no uv matrix: three r187 multiplies a texture node's into every load's texel coordinates, as Bindings.ts `loadAt`)
@@ -134,14 +132,6 @@ export class Upscaler {
 			},
 		} );
 		this.kernels = createPassKernels( bindings, full, full, gathers.sky ? null : ( at ) => texture( colour, at ).level( float( 0 ) ) );
-		const { last } = this, con = FsrRcasCon( SOFTENED );
-		this.sharpen = Fn( () => {
-
-			// (clamped at the picture's edge, where FSR's own pass reads 0)
-			const tap = ( p: N ): N => textureLoad( gathered, clamp( p, ivec2( 0 ), last ) ).setUpdateMatrix( false );
-			textureStore( output, globalId.xy, vec4( FsrRcasF( ivec2( globalId.xy ), uvec4( ...con ), tap, ( c: N ) => c ), 1 ) );
-
-		} )().computeKernel( [ 8, 8 ] ).setName( 'FSR3.Sharpen' ) as THREE.ComputeNode;
 		this.resize( small, full );
 
 	}
@@ -149,7 +139,7 @@ export class Upscaler {
 	/** Takes other sizes, and forgets the pictures before. The shaders stay; what lay in the old textures is given back. */
 	resize( small: Size, full: Size ): void {
 
-		const { renderer, own: { colour, depth, moved, output } } = this, at = ( t: THREE.StorageTexture, { width, height }: Size ): object => {
+		const { renderer, own: { colour, depth, moved } } = this, at = ( t: THREE.StorageTexture, { width, height }: Size ): object => {
 
 			t.setSize( width, height, 1 );
 			renderer.initTexture( t );
@@ -164,14 +154,12 @@ export class Upscaler {
 			this.textures.get( d.id )?.setSize( Math.max( width, 1 ), Math.max( height, 1 ), 1 );
 
 		}
-		this.textures.get( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_UPSCALED_OUTPUT )!.setSize( full.width, full.height, 1 );
 		// (a storage buffer cannot grow in place: a new one, bound by the same nodes)
 		this.bindings.setReconstructedDepthBuffer( new THREE.StorageBufferAttribute( new Uint32Array( full.width * full.height ), 1 ) );
 		this.context = new H.Fsr3UpscalerContext( { flags: this.flags, maxRenderSize: { ...full }, maxUpscaleSize: { ...full } } );
 		this.fresh = true;
-		this.last.value.set( full.width - 1, full.height - 1 );
 		this.inputs = { colour: at( colour, small ), depth: at( depth, small ), moved: at( moved, small ) };
-		this.output = at( output, full );
+		this.kept = [ R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR_1, R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR_2 ].map( ( id ) => at( this.textures.get( id )!, full ) );
 
 	}
 
@@ -187,6 +175,7 @@ export class Upscaler {
 		} );
 		this.fresh = false;
 		this.bindings.setFrame( this.plan );
+		this.output = this.kept[ this.plan.resourceFrameIndex & 1 ? 0 : 1 ];
 		return [ x, - y ];
 
 	}
@@ -197,7 +186,7 @@ export class Upscaler {
 	/** Brings the picture that `inputs` hold to its full size. */
 	run(): void {
 
-		const { renderer, kernels, plan, full } = this;
+		const { renderer, kernels, plan } = this;
 		for ( const job of plan.clears ) renderer.compute( kernels.clear( job ), this.over( job ) );
 		for ( const id of PASSES ) for ( const job of plan.jobs ) if ( job.pass === id ) {
 
@@ -205,8 +194,6 @@ export class Upscaler {
 			if ( id === H.FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID && plan.spdTail ) renderer.compute( kernels.lumaPyramidTail(), [ 1, 1, 1 ] );
 
 		}
-		renderer.compute( this.sharpen, [ groups( full.width ), groups( full.height ), 1 ] );
-
 	}
 
 	/** How many workgroups clear one of FSR's resources. */

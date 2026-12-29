@@ -22,9 +22,9 @@ import type { Neighbourhood } from './PrepareReactivity.ts';
 //   bilinearly at the pixel's unjittered position, as its output and its history, without the
 //   accumulation's reprojection, upsampling, locks and clip. A pixel with any surface in its 3 x 3
 //   (a leaf's edge against the sky) accumulates as before.
-// - Sharpening: the accumulation (the ACCUMULATE permutation, without sharpening) writes the output
-//   itself, and Upscaler.ts `sharpen` runs FSR 3's RCAS (Fsr1Rcas.ts, its denoise on) on it, clamped
-//   at the picture's edge, where FSR's pass reads 0.
+// - Sharpening: the accumulation (the ACCUMULATE permutation, without sharpening) writes its
+//   history alone, which is the output, and whoever reads that runs FSR 3's RCAS (rcas.wgsl, its denoise on) on it, clamped at the
+//   picture's edge, where FSR's pass reads 0.
 // - Shared neighbourhoods (`tiledReactivity`): the reactivity pass reads two 3 x 3 neighbourhoods
 //   per render pixel, the reactive mask (its dilation) and the exposed luma (the thin-feature
 //   test), a clamped load per tap, and the 8 x 8 pixels of a workgroup share most of them. The
@@ -93,7 +93,6 @@ export function skyPassThrough( b: Fsr3Bindings, iPxHrPos: N, sampleColor: ( uv:
 		const half = float( 0.5 ).div( renderSize );
 		const color = sampleColor( clamp( fLrUvJittered, half, vec2( 1 ).sub( half ) ) ).rgb.toVar();
 		b.StoreInternalColorAndWeight( iPxHrPos, vec4( color, 0 ) );
-		b.StoreUpscaledOutput( iPxHrPos, color );
 		b.StoreNewLocks( iPxHrPos, float( 0 ) );
 
 	} ).Else( accumulate );

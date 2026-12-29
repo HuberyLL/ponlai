@@ -8,11 +8,13 @@ import soft from './soft.wgsl?raw';
 import truth from './truth.wgsl?raw';
 import went from './went.wgsl?raw';
 
-/** An upscaler that makes its passes itself ( render/upscale/Upscaler.ts ): `inputs` are written before it runs, `output` holds what comes of them. */
+/** An upscaler that makes its passes itself ( render/upscale/Upscaler.ts ): `inputs` are written before it runs, `output` holds what comes of them, to be read through `sharpening`. */
 export interface Upscales {
-	/** ( both are others after `resize` ) */
+	/** ( `inputs` are others after `resize`, `output` after each `begin` ) */
 	readonly inputs: { colour: object; depth: object; moved: object };
 	readonly output: object;
+	/** ( a shader's text: rcas.wgsl beside it ) */
+	readonly sharpening: string;
 	/** Hands back how far to shift the next picture, in its own pixels, right and up. */
 	begin( view: { fov: number; near: number }, step: number ): [ x: number, y: number ];
 	reset(): void;
@@ -59,10 +61,10 @@ export class Upscaled implements Gathers {
 
 	run( lies: Bindings, gathered: GpuTexture ): void {
 
-		const { kit } = this, { by: { inputs, output }, drawn: { width, height }, shown } = this.one!;
+		const { kit } = this, { by: { inputs, output, sharpening }, drawn: { width, height }, shown } = this.one!;
 		kit.computing( 'went', ( pass ) => kit.compute( 'went', [ frame, soft, went ] ).run( pass, { ...lies, colour: inputs.colour as GpuTexture, ahead: inputs.depth as GpuTexture, went: inputs.moved as GpuTexture }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		kit.others( 'upscaler', () => this.one!.by.run() );
-		kit.computing( 'back', ( pass ) => kit.compute( 'back', [ frame, soft, back ] ).run( pass, { ...lies, upscaled: output as GpuTexture, gathered }, Math.ceil( shown.width / 8 ), Math.ceil( shown.height / 8 ) ) );
+		kit.computing( 'back', ( pass ) => kit.compute( 'back', [ frame, soft, sharpening, back ] ).run( pass, { ...lies, upscaled: output as GpuTexture, gathered }, Math.ceil( shown.width / 8 ), Math.ceil( shown.height / 8 ) ) );
 
 	}
 

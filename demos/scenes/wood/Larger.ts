@@ -71,7 +71,7 @@ export class Larger {
 		this.was = now;
 		kit.computing( 'before', ( pass ) => kit.compute( 'before', [ common, place.sway.code, before ] ).run( pass, { eye, before: this.last, depth, facing, kind, frame, lit: inputs.colour, ahead: inputs.depth, went: inputs.moved, ...place.sway.bindings }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) ) );
 		kit.others( 'larger', () => fsr.run() );
-		kit.computing( 'full', ( pass ) => kit.compute( 'full', full ).run( pass, { bright, larger: output, sum: this.sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		kit.computing( 'full', ( pass ) => kit.compute( 'full', [ fsr.sharpening, full ] ).run( pass, { bright, larger: output, sum: this.sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 
 	}
 

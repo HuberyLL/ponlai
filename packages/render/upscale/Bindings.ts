@@ -29,8 +29,8 @@ import { ownBinding } from '../util/OwnBinding.ts';
 // - `textures`: the internal resources by their concrete identifier (Resources.ts:
 //   ACCUMULATION_1 / _2, INTERNAL_UPSCALED_COLOR_1 / _2, LUMA_HISTORY_1 / _2, LUMA_1 / _2,
 //   INTERMEDIATE_FP16x1, SHADING_CHANGE, NEW_LOCKS, SPD_MIPS, FARTHEST_DEPTH_MIP1,
-//   DILATED_REACTIVE_MASKS, DILATED_DEPTH, DILATED_MOTION_VECTORS, LANCZOS_LUT), plus
-//   UPSCALED_OUTPUT (the upscaler's output, a StorageTexture of the upscale-max size). Each written one is a StorageTexture
+//   DILATED_REACTIVE_MASKS, DILATED_DEPTH, DILATED_MOTION_VECTORS, LANCZOS_LUT); no
+//   UPSCALED_OUTPUT, which is INTERNAL_UPSCALED_COLOR here. Each written one is a StorageTexture
 //   in `FSR3_INTERNAL_RESOURCES`'s format; the linearly sampled ones have LinearFilter and
 //   ClampToEdgeWrapping (SPD_MIPS a mip filter: `LinearMipmapNearestFilter`).
 // - `buffers`: the reconstructed previous nearest depth (StorageBufferAttribute of render-max
@@ -506,12 +506,6 @@ export class Fsr3Bindings {
 	StoreInternalColorAndWeight( iPxPos: N, fColorAndWeight: N ): void {
 
 		this.storeIf( this.uav( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR ), iPxPos, fColorAndWeight, this.resourceSize( 'upscaleMax' ) );
-
-	}
-
-	StoreUpscaledOutput( iPxPos: N, fColor: N ): void {
-
-		this.storeIf( this.uav( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_UPSCALED_OUTPUT ), iPxPos, vec4( fColor, 1.0 ), this.resourceSize( 'upscaleMax' ) );
 
 	}
 
