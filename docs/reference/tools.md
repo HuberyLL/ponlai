@@ -161,6 +161,7 @@ The generator, which the open world's ground comes from: `packages/terrain/kerne
 | Question | Tool |
 | --- | --- |
 | What a recipe of the generator grows, as a grey model seen from given cameras (`--law`: the same recipe where another law holds) | `tools/terrain/grey.mjs` |
+| How a whole world of a recipe is laid out and how large it reads: a map, and views of tens of kilometres | `tools/terrain/far.mjs` |
 | Whether the generator keeps its promises: no landform named in its kernel, no seam between two areas, nothing left hanging, nothing lost of what is laid or blown about, standing water held in, no pit under ice without a bottom, the same ground in any order and on any machine | `tools/terrain/verify-terrain.mjs` |
 
 ## State: the check of a world's state (`tools/state/`)

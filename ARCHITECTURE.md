@@ -57,7 +57,9 @@ from `game/`.
   page is `cameras.html`.
 - **The terrain generator** (`packages/terrain/`) works out the land that a recipe leaves in an
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
-  how high the sea stands) and what happened there, from the large and slow to the small and quick.
+  how high the sea stands, where it is dry and where it freezes) and what happened there, from the
+  large and slow to the small and quick. One recipe may be a world of many lands, with a map of rough
+  outlines that says which rock and which climate lies where (`recipes/realm.ts`).
   It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
   Its tools (`tools/terrain/`) and the open world's (`tools/world/`) use it.
 - **The state of a world** (`packages/state/`) holds all that is so in a world and cannot be worked out
@@ -67,14 +69,14 @@ from `game/`.
   three.js. Its check (`tools/state/`) plays two sample worlds on it, and nothing else in the repository
   uses it yet.
 - **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
-  (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
+  (`tools/world/`): its ground cut into tiles, each size twice as wide as the one before, what grows and lies on it, its rivers
   and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
   it. It puts the render pipeline's parts together into a frame
   (`World.ts`): the land's light, its haze, the clouds' shade and the exposure all come from the sky
   (`air/Sky.ts`). Whatever it draws hands over the same of each pixel: its colour, which way it
   faces, how far off it is and how far it has moved. The light is laid on that: within some three
   hundred metres the light system's (`packages/render/light/`), which follows the eye over the land
-  (`light/Around.ts`), beyond that a simpler one with the sun's shadows from two maps
+  (`light/Around.ts`), beyond that a simpler one with the sun's shadows from two maps, in a wide world three
   (`light/Squares.ts`). FSR 3 then gathers the last pictures into one as large as it is shown
   (`picture/Gathers.ts`), and a page may have one more made between that and the one before it
   (`picture/Between.ts`), which `demos/stage/Pairs.ts` brings on the screen in time. Its sea moves by the
