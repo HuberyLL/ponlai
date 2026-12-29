@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, still.wgsl, thing.wgsl, lent.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl or sunkept.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, still.wgsl, thing.wgsl, lent.wgsl
 // The light of one picture: what each pixel's thing receives on its front and on its back from the sun
 // or the moon, from the sky and from everything round it (fires and lamps: lamplit.wgsl; what is seen of the
 // sky and of what glows: unlit.wgsl).
@@ -22,40 +22,78 @@ const KEEN = 0.05;
 const ONCE = 0.88;
 const TWICE = 0.69;
 
-/** What the upper half of the sphere gives a surface for each of nine terms fitted to that half alone (volume.wgsl): its
- * integral over the directions that go up, by the cosine. `n`: the way it faces. All but the second to fourth are exact. */
-fn fromAbove( n: vec3f ) -> array<f32, 9> {
-
-	let y = n.y;
-	let y2 = y * y;
-	let slant = 0.488603 * ( 1.0472 + y * ( 0.70455 + y2 * ( 0.37423 * y2 - 0.13436 ) ) );
-	let cross_ = 1.092548 * 0.392699 * ( 1 + y );
-	let level = 0.19635 - 0.392699 * y - 0.589049 * y2;
-	let turn = 0.392699 * ( n.x * n.x - n.z * n.z );
-	return array<f32, 9>( 0.282095 * 1.570796 * ( 1 + y ), 0.488603 * ( 0.66777 + y * ( 1.0472 + y * ( 0.31658 + 0.06078 * y2 ) ) ), slant * n.z, slant * n.x, cross_ * n.x, cross_ * n.z, 0.315392 * ( level - 1.5 * turn ), 1.092548 * 0.392699 * n.x * n.z, 0.546274 * ( level + 0.5 * turn ) );
-
-}
-
 /** What the probes know, as it falls on a thing's front, on its back and into its reflection. `past`: what lies behind the things that are asked leaf by
  * leaf; `things`: what those send, and how much of the view they take; `under`: what comes from below, in the same way. */
 struct Fields {
 	past: array<vec3f, 3>,
 	things: array<vec4f, 3>,
 	under: array<vec4f, 3>,
-	each: array<vec4f, 2>,       // how bright `past` is in each of the pixel's own directions
-	hidden: array<vec4f, 2>,     // and how much of the view `things` take there
 	mist: vec4f,
 	at: vec3f,                   // where the probes stand that tell it
+	bright: array<f32, 9>,       // how bright `past` is, and how much of the view `things` take, by the nine terms of the upper half (`toldOf`)
+	hidden: array<f32, 9>,
 }
 
-/** The probes at a place, blended into the next level near the edge of one. `does`: what each of nine terms of the upper half of the sphere (volume.wgsl `onHalf`) does for the front, for the back and for the
- * reflection, above and below; `own`: what each does for the pixel's eight directions, four and four. `off`: the way out, for a place on a face; `walled`: that face is a wall of the ground's. */
-fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, does: ptr<function, array<vec4f, 9>>, own: ptr<function, array<array<vec4f, 9>, 2>> ) -> Fields {
+/** What a level's probes tell of a place by the first of the nine terms, and where the others are read. */
+struct Firsts { q: vec3f, over: f32, sky: vec3f, high: vec4f, low: vec4f, below: vec4f }
+
+/** Adds one of the nine terms of the upper half of the sphere (volume.wgsl `onHalf`). `does`: what it does for the front, for the back and for the reflection, above and below. */
+fn adds( out: ptr<function, Fields>, f: ptr<function, Firsts>, level: u32, tree: bool, k: u32, does: vec4f ) {
+
+	// (all but the first are kept as parts of it: probes.wgsl)
+	var high = ( *f ).high;
+	var past = ( *f ).sky;
+	var things = ( *f ).low;
+	var under = ( *f ).below;
+	if ( k > 0 ) {
+
+		let size = vec3f( textureDimensions( leans ) );
+		high *= textureSampleLevel( leans, blend, ( ( *f ).q + vec3f( roomOf( level, HIGH_, k - 1 ) ) ) / size, 0 ) * ( *f ).over;
+		// (a tree's leaf asks the sky itself: `around`)
+		if ( ! tree ) {
+
+			past *= textureSampleLevel( leans, blend, ( ( *f ).q + vec3f( roomOf( level, SKY, k - 1 ) ) ) / size, 0 ).rgb * ( *f ).over;
+			things *= textureSampleLevel( leans, blend, ( ( *f ).q + vec3f( roomOf( level, LOW, k - 1 ) ) ) / size, 0 ) * ( *f ).over;
+
+		}
+		under *= textureSampleLevel( leans, blend, ( ( *f ).q + vec3f( roomOf( level, BELOW, k - 1 ) ) ) / size, 0 ) * ( *f ).over;
+
+	}
+	past += high.rgb;
+	if ( tree ) { things = high; }
+	( *out ).past[ 0 ] += past * does.x;
+	( *out ).past[ 1 ] += past * does.y;
+	( *out ).past[ 2 ] += past * does.z;
+	( *out ).things[ 0 ] += things * does.x;
+	( *out ).things[ 1 ] += things * does.y;
+	( *out ).things[ 2 ] += things * does.z;
+	( *out ).under[ 0 ] += under * does.y;
+	( *out ).under[ 1 ] += under * does.x;
+	( *out ).under[ 2 ] += under * does.w;
+	( *out ).bright[ k ] += brightness( past );
+	( *out ).hidden[ k ] += things.w;
+
+}
+
+/** A sum of those terms, toward a direction. */
+fn toldOf( t: ptr<function, array<f32, 9>>, d: vec3f ) -> f32 {
+
+	let zz = 3 * d.z * d.z - 1;
+	let aside = d.x * d.x - d.y * d.y;
+	return HALF * ( ( *t )[ 0 ] + 3 * ( ( *t )[ 1 ] * ( 2 * d.y - 1 ) + ( *t )[ 2 ] * d.z + ( *t )[ 3 ] * d.x )
+		+ 18.949 * ( ( *t )[ 4 ] * d.x + ( *t )[ 5 ] * d.z ) * ( d.y - 0.375 )
+		+ ( *t )[ 6 ] * ( 5 * ( 6 * ( ( 2 - zz - 3 * aside ) / 6 - d.y ) + 1 ) ) + ( *t )[ 7 ] * 7.5 * d.x * d.z + ( *t )[ 8 ] * 1.875 * ( aside - zz ) );
+
+}
+
+/** The probes at a place, blended into the next level near the edge of one. `n`: how the surface faces; `above`, `below`: where its reflection goes, up and down, and
+ * `left` how much of what changes over once and over twice round the sphere it leaves; `off`: the way out, for a place on a face; `walled`: that face is a wall of the ground's.
+ * (Each term's share is worked out where it is needed and nothing is kept in tables: a step that holds many numbers at once is given to few pixels at a time.) */
+fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, n: vec3f, above: vec3f, below: vec3f, left: vec2f ) -> Fields {
 
 	var out: Fields;
 	let first = min( levelOf( p ), widest() );
 	let near = select( clamp( inside( first, p ) / 8, 0, 1 ), 1, first == widest() );
-	let size = vec3f( textureDimensions( leans ) );
 	for ( var i = 0u; i < 2; i ++ ) {
 
 		let share = select( near, 1 - near, i == 1 );
@@ -68,55 +106,38 @@ fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, does: ptr<function,
 		// (not from under the ground: the probes there know nothing)
 		at.y = max( at.y, floorAt( at ) + cell );
 		out.at += standing( level, at ) * share;
-		let over = 1 / max( freeAt( level, at ), 0.02 );
-		let w = share * over;
+		var f: Firsts;
+		f.over = 1 / max( freeAt( level, at ), 0.02 );
+		let w = share * f.over;
 		if ( mist.thick > 0 ) { out.mist += vec4f( firstAt( level, ALL, at ).rgb * 0.282095, firstAt( level, WHOLE, at ).w ) * w; }
-		let q = among( level, at );
-		let highs = firstAt( level, HIGH_, at ) * w;
-		let sky = firstAt( level, SKY, at ).rgb * w;
-		let lows = select( firstAt( level, LOW, at ) * w, vec4f( 0 ), tree );
-		let below = firstAt( level, BELOW, at ) * w;
-		for ( var k = 0u; k < 9; k ++ ) {
+		f.q = among( level, at );
+		f.high = firstAt( level, HIGH_, at ) * w;
+		f.sky = firstAt( level, SKY, at ).rgb * w;
+		if ( ! tree ) { f.low = firstAt( level, LOW, at ) * w; }
+		f.below = firstAt( level, BELOW, at ) * w;
 
-			// (all but the first are kept as parts of it: probes.wgsl)
-			var high = highs;
-			var past = sky;
-			var things = lows;
-			var under = below;
-			if ( k > 0 ) {
-
-				high *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, HIGH_, k - 1 ) ) ) / size, 0 ) * over;
-				// (a tree's leaf asks the sky itself: `around`)
-				if ( ! tree ) {
-
-					past *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, SKY, k - 1 ) ) ) / size, 0 ).rgb * over;
-					things *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, LOW, k - 1 ) ) ) / size, 0 ) * over;
-
-				}
-				under *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, BELOW, k - 1 ) ) ) / size, 0 ) * over;
-
-			}
-			past += high.rgb;
-			if ( tree ) { things = high; }
-			let much = ( *does )[ k ];
-			out.past[ 0 ] += past * much.x;
-			out.past[ 1 ] += past * much.y;
-			out.past[ 2 ] += past * much.z;
-			out.things[ 0 ] += things * much.x;
-			out.things[ 1 ] += things * much.y;
-			out.things[ 2 ] += things * much.z;
-			out.under[ 0 ] += under * much.y;
-			out.under[ 1 ] += under * much.x;
-			out.under[ 2 ] += under * much.w;
-			let bright = brightness( past );
-			for ( var h = 0u; h < 2; h ++ ) {
-
-				out.each[ h ] += bright * ( *own )[ h ][ k ];
-				out.hidden[ h ] += things.w * ( *own )[ h ][ k ];
-
-			}
-
-		}
+		// what the upper half of the sphere gives a card for each of the terms (`fromAbove`), its front and its back, and what a single direction has of them
+		let y = vec2f( n.y, - n.y );
+		let up = vec2f( above.y, below.y );
+		let one = vec4f( 1.570796 * ( 1 + y ), 1, 1 );
+		let rise = vec4f( 0.66777 + y * ( 1.0472 + y * ( 0.31658 + 0.06078 * y * y ) ), up * left.x );
+		adds( &out, &f, level, tree, 0, HALF * one );
+		adds( &out, &f, level, tree, 1, HALF * 3 * ( 2 * rise - one ) );
+		let slant = vec2f( 1, - 1 ) * ( 1.0472 + y * ( 0.70455 + y * y * ( 0.37423 * y * y - 0.13436 ) ) );
+		let cross_ = vec2f( 1, - 1 ) * 0.392699 * ( 1 + y );
+		let z = vec4f( slant * n.z, vec2f( above.z, below.z ) * left.x );
+		adds( &out, &f, level, tree, 2, HALF * 3 * z );
+		adds( &out, &f, level, tree, 5, HALF * 18.949 * ( vec4f( cross_ * n.z, up * vec2f( above.z, below.z ) * left.y ) - 0.375 * z ) );
+		let x = vec4f( slant * n.x, vec2f( above.x, below.x ) * left.x );
+		adds( &out, &f, level, tree, 3, HALF * 3 * x );
+		adds( &out, &f, level, tree, 4, HALF * 18.949 * ( vec4f( cross_ * n.x, up * vec2f( above.x, below.x ) * left.y ) - 0.375 * x ) );
+		adds( &out, &f, level, tree, 7, HALF * 7.5 * vec4f( vec2f( 0.392699 * n.x * n.z ), vec2f( above.x * above.z, below.x * below.z ) * left.y ) );
+		let level_ = 0.19635 - 0.392699 * y - 0.589049 * y * y;
+		let turn = 0.392699 * ( n.x * n.x - n.z * n.z );
+		let zz = vec4f( level_ - 1.5 * turn, ( 3 * vec2f( above.z * above.z, below.z * below.z ) - 1 ) * left.y );
+		let aside = vec4f( level_ + 0.5 * turn, vec2f( above.x * above.x - up.x * up.x, below.x * below.x - up.y * up.y ) * left.y );
+		adds( &out, &f, level, tree, 6, HALF * 5 * ( 6 * ( ( 2 * one - zz - 3 * aside ) / 6 - rise ) + one ) );
+		adds( &out, &f, level, tree, 8, HALF * 1.875 * ( aside - zz ) );
 
 	}
 	return out;
@@ -201,54 +222,14 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	let bits = textureLoad( lent, pixel, 0 ).x;
 	var out: Round;
 
-	// what each term does for the front, the back, the reflection and each direction
-	let front = fromAbove( n );
-	let back = fromAbove( - n );
 	let above = normalize( vec3f( d.x, max( d.y, 0.05 ), d.z ) );
 	let below = normalize( vec3f( - d.x, max( - d.y, 0.05 ), - d.z ) );
-	var up = termsOf( above );
-	var down = termsOf( below );
-	var x: array<vec4f, 2>;
-	var y: array<vec4f, 2>;
-	var z: array<vec4f, 2>;
-	for ( var j = 0u; j < 8; j ++ ) {
-
-		let toward = wides[ askedBy( share, j ) ].toward.xyz;
-		x[ j >> 2 ][ j & 3 ] = toward.x;
-		y[ j >> 2 ][ j & 3 ] = toward.y;
-		z[ j >> 2 ][ j & 3 ] = toward.z;
-
-	}
-	var own: array<array<vec4f, 9>, 2>;
-	for ( var h = 0u; h < 2; h ++ ) {
-
-		let a = x[ h ];
-		let b = y[ h ];
-		let c = z[ h ];
-		own[ h ] = array<vec4f, 9>( vec4f( 0.282095 ), 0.488603 * b, 0.488603 * c, 0.488603 * a, 1.092548 * a * b, 1.092548 * b * c, 0.315392 * ( 3 * c * c - 1 ), 1.092548 * a * c, 0.546274 * ( a * a - b * b ) );
-		onHalf( &own[ h ] );
-
-	}
-	if ( ! keen ) {
-
-		for ( var k = 1u; k < 9; k ++ ) {
-
-			let left = select( TWICE, ONCE, k < 4 );
-			up[ k ] *= left;
-			down[ k ] *= left;
-
-		}
-
-	}
-	var does: array<vec4f, 9>;
-	for ( var k = 0u; k < 9; k ++ ) { does[ k ] = vec4f( front[ k ], back[ k ], up[ k ], down[ k ] ); }
-	onHalf( &does );
 	let tells = toldAt( p, t.rest.faces, t.kind );
-	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, &does, &own );
+	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, n, above, below, select( vec2f( ONCE, TWICE ), vec2f( 1 ), keen ) );
 
 	// how much of the reflection goes up; a very narrow one goes one way or the other
 	let rises = select( smoothstep( - 0.5, 0.5, d.y ), 0, keen );
-	let into = vec3f( front[ 0 ], back[ 0 ], 0.282095 ) / 0.282095;
+	let into = vec3f( 1.570796 * ( 1 + n.y ), 1.570796 * ( 1 - n.y ), 1 );
 
 	// from below: how much of what lies there is bare ground, for each of those that anything comes of
 	let bare = tells * vec3f( bareIn( fields.under[ 0 ], into.y ), select( 0, bareIn( fields.under[ 1 ], into.x ), any( t.through > vec3f( 0 ) ) ), select( 0, bareIn( fields.under[ 2 ], 1 ), shine.sent > 0 && ! keen ) );
@@ -321,8 +302,8 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 		let toward = wides[ i ].toward.xyz;
 		let v = ( bits >> ( j * 4 ) ) & 15;
 		// (far off, where no map holds the low things, the probes tell how much they hide)
-		let open = select( f32( v ) / 14, 1 - clamp( fields.hidden[ j >> 2 ][ j & 3 ], 0, 1 ), v == 15 );
-		let light = select( max( fields.each[ j >> 2 ][ j & 3 ], 0 ) * ( 2 * PI / f32( skies.directions ) ), brightness( wides[ i ].light.rgb ) * leftAfter( wayFrom( p, toward ) ), tree );
+		let open = select( f32( v ) / 14, 1 - clamp( toldOf( &fields.hidden, toward ), 0, 1 ), v == 15 );
+		let light = select( max( toldOf( &fields.bright, toward ), 0 ) * ( 2 * PI / f32( skies.directions ) ), brightness( wides[ i ].light.rgb ) * leftAfter( wayFrom( p, toward ) ), tree );
 		let c = dot( n, toward );
 		var much = worth.x * max( c, 0 ) + worth.y * max( - c, 0 );
 		if ( keen ) { much += worth.z * glimpseShare( dot( d, toward ), shine ); }
@@ -393,6 +374,7 @@ fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, r
 
 		var lit: Lit;
 		let own = surface( t.rest.faces, t.kind );
+		beamsFor( id.xy );
 		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
 		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 

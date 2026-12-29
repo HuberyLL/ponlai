@@ -2,6 +2,7 @@
 @group( 2 ) @binding( 1 ) var taps: sampler;
 
 const BEAM_TURNS = 1u;
+fn beamsFor( pixel: vec2u ) {}
 fn sparing( turn: u32 ) {}
 
 fn beamParts() -> u32 { return 0; }

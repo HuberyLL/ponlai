@@ -13,6 +13,7 @@ struct Moon { directions: u32, levels: u32, wide: f32, beyond: u32 }     // wide
 @group( 2 ) @binding( 4 ) var<storage, read> moons: array<Map>;
 
 const BEAM_TURNS = 4u;
+fn beamsFor( pixel: vec2u ) {}
 fn sparing( turn: u32 ) {}
 
 fn beamParts() -> u32 { return moony.directions; }

@@ -38,6 +38,8 @@ import thingCode from './thing.wgsl?raw';
 import lentCode from './lent.wgsl?raw';
 import glances from './glances.wgsl?raw';
 import shade from './shade.wgsl?raw';
+import sunned from './sunned.wgsl?raw';
+import sunkept from './sunkept.wgsl?raw';
 import lamplit from './lamplit.wgsl?raw';
 import skylent from './skylent.wgsl?raw';
 import lamplent from './lamplent.wgsl?raw';
@@ -87,7 +89,7 @@ const READER: Reader = { faces: facesCode, shown: shownCode, unlit: true };
 export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean; /** its frames are shown one by one, not the mean of many: no grain (wisps.wgsl `SHAKES`) */ smooth?: boolean }
 
 /** What is worked out on the way to a picture: what its pixels lend one another (lent.wgsl), and the cells of the mist before the eye (slices.wgsl). */
-interface Between { lent: GpuTexture; told: GpuTexture; shares: GpuTexture; columns: GpuTexture; /** a quarter as many as there are pixels */ halo: GpuTexture }
+interface Between { lent: GpuTexture; told: GpuTexture; shares: GpuTexture; /** how much of the sun each sees (sunned.wgsl) */ sunned: GpuTexture; columns: GpuTexture; /** a quarter as many as there are pixels */ halo: GpuTexture }
 
 export interface Piece { name: string; run(): void }
 
@@ -235,10 +237,11 @@ export class Light {
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). `beams` and `sway`: others than its own. */
-	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near }, { beams = this.beams, sway = this.sway, how = READER }: { beams?: Beams; sway?: Sway; how?: Reader } = {} ): ComputeStep {
+	private step( which: 'glances' | 'shade' | 'sunned' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near }, { beams = this.beams, sway = this.sway, how = READER }: { beams?: Beams; sway?: Sway; how?: Reader } = {} ): ComputeStep {
 
 		const { kit } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ sway.code, how.faces, how.shown, bodiesCode, bodysends, thingCode ];
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, ...thing, lentCode, shade );
+		if ( which === 'sunned' ) return make( 'sunned', volumeCode, levelsCode, mistCode, beams.code, glossCode, ...thing, sunned );
 		if ( which === 'glances' ) return make( 'glances', volumeCode, mistCode, skyCode, glossCode, ...thing, lentCode, glances );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, ...thing, unlit );
 		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, skyCode, probesCode, slices, shafts );
@@ -477,7 +480,8 @@ export class Light {
 		queue.writeBuffer( this.choice, 0, new Uint32Array( [ first ? 1 : 0, skylight.nearLevels, glossOnly ? 1 : 0, turn ] ) );
 		const { lent, told, shares } = this.kept( seen );
 		run( 'glances', { ...skylight.bindings, ...volume.bindings, ...things, lending: lent } );
-		run( 'shade', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things, lent, told, shares } );
+		const sees = beams === this.sunlight ? this.sees( seen, beams.bindings, { ...volume.bindings, ...things }, sway, how, groups ) : beams;
+		kit.computing( 'shade', ( pass ) => this.step( 'shade', { beams: sees, sway, how } ).run( pass, { ...sees.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things, lent, told, shares }, ...groups ) );
 		kit.computing( 'skylent', ( pass ) => kit.compute( 'skylent', [ common, how.faces, lentCode, skylent ] ).run( pass, { ...shown, eye, depth, sum, told, shares }, ...groups ) );
 		const shines = near.filter( ( n ) => n.any );
 		for ( const of of shines ) {
@@ -493,6 +497,15 @@ export class Light {
 		over?.();
 		if ( mist ) this.haze( mist, seen, sum, turn, shines );
 		upon?.();
+
+	}
+
+	/** How much of the sun each pixel sees, worked out by itself first, and what the rest of its light reads it with. */
+	private sees( seen: Seen, beams: Bindings, all: Bindings, sway: Sway, how: Reader, groups: readonly [ number, number ] ): Beams {
+
+		const { sunned } = this.kept( seen ), { sunny, falls } = beams;
+		this.kit.computing( 'sunned', ( pass ) => this.step( 'sunned', { sway, how } ).run( pass, { ...all, ...beams, sunned }, ...groups ) );
+		return { code: sunkept, bindings: { sunny, falls, sunned } };
 
 	}
 
@@ -549,7 +562,7 @@ export class Light {
 	private kept( { width, height }: Seen ): Between {
 
 		const { kit } = this, size = `${ width } ${ height }`, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
-		if ( ! this.between.has( size ) ) this.between.set( size, { lent: kit.texture( 'what pixels see of the sky', 'r32uint', [ width, height ], usage ), told: kit.texture( 'the light that may be let through', 'rgba16float', [ width, height ], usage ), shares: kit.texture( 'how much of the sky is let through', 'r32uint', [ width, height ], usage ), halo: kit.texture( 'the haloes that may be let through', 'rgba16float', [ Math.ceil( width / 2 ), Math.ceil( height / 2 ) ], usage ), columns: kit.texture( 'the mist before the eye', 'rgba16float', [ Math.ceil( width / CELL ), Math.ceil( height / CELL ), SLICES ], usage, '3d' ) } );
+		if ( ! this.between.has( size ) ) this.between.set( size, { lent: kit.texture( 'what pixels see of the sky', 'r32uint', [ width, height ], usage ), told: kit.texture( 'the light that may be let through', 'rgba16float', [ width, height ], usage ), shares: kit.texture( 'how much of the sky is let through', 'r32uint', [ width, height ], usage ), sunned: kit.texture( 'what pixels see of the sun', 'r32float', [ width, height ], usage ), halo: kit.texture( 'the haloes that may be let through', 'rgba16float', [ Math.ceil( width / 2 ), Math.ceil( height / 2 ) ], usage ), columns: kit.texture( 'the mist before the eye', 'rgba16float', [ Math.ceil( width / CELL ), Math.ceil( height / CELL ), SLICES ], usage, '3d' ) } );
 		return this.between.get( size )!;
 
 	}
