@@ -89,7 +89,7 @@ fn ask( id: u32, eye: vec3f, way: vec3f, right: vec3f, up: vec3f ) -> Asked {
 	o.tone.y = min( o.tone.y * p.light, 1 );
 	o.sway = sway[ 0 ] + u * ( sway[ 1 ] - sway[ 0 ] ) + v * ( sway[ 2 ] - sway[ 0 ] );
 	o.material = materialOf( b, t );
-	o.thing = p.thing & 0xffffffu;
+	o.thing = p.thing & 0xfffffu;
 	return o;
 
 }

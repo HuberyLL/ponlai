@@ -5,7 +5,7 @@
 // some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
 // end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
 // while its picture gains one pixel after the other, so that no tree is ever seen to change.
-import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import type { Read } from '../land/Tiles.ts';
@@ -104,6 +104,9 @@ export class Things {
 	private target: Target | null = null;
 	/** one for each size a picture is drawn in */
 	private readonly targets = new Sizes<Target>( ( { ids, depths, own } ) => { ids.destroy(); depths.texture.destroy(); own?.destroy(); } );
+	/** how finely each is drawn for what is seen of it; and whether that is asked */
+	private readonly heeds: Heeds;
+	heeding = true;
 	/** whether triangles are looked at before the card has them */
 	sorts = true;
 	/** the last picture, for whoever asks what it hides */
@@ -141,6 +144,7 @@ export class Things {
 		built.materials.forEach( ( m, k ) => skins.set( skinOf( m.surface, k ), k * SKIN ) );
 		this.skins = kit.filled( 'skins', skins );
 		this.eyes = new Picks( kit, 'eye', EYE );
+		this.heeds = new Heeds( kit );
 		for ( let k = 0; k < list.length; k += ENTRY ) {
 
 			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false, grown: 0 };
@@ -377,6 +381,7 @@ export class Things {
 
 		};
 		const now: Hiding = { by: depths, matrix: view.clip, wide };
+		if ( things.count && this.heeding ) this.heeds.judge( encoder, detail.nodes, this.eyes, things.count, seen, this.motion.strays );
 		if ( things.count ) detail.pick( encoder, this.eyes, things, [ this.hiding ? { ...seen, behind: this.hiding } : seen ], this.hiding ? 1 : 0 );
 		drawing( 1 );
 		if ( things.count && this.hiding ) {
@@ -386,6 +391,7 @@ export class Things {
 			drawing( 2 );
 
 		}
+		if ( things.count && this.heeding ) this.heeds.mark( encoder, this.eyes, ids );
 		// ( the last picture says what to draw first in the next )
 		depths.take( encoder, depth );
 		kit.device.queue.writeBuffer( this.before, 0, Float32Array.of( ...view.clip, ...wide, width, height, view.near, 0, 0, 0 ) );

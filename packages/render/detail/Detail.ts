@@ -374,7 +374,7 @@ export class Detail {
 		if ( go < 2 ) {
 
 			const { count, places } = 'places' in things ? things : this.placed( things ), words = new Uint32Array( places.buffer, places.byteOffset ), items = new Uint32Array( count * views.length * 2 );
-			if ( count > room.places || items.length / 2 > room.queue ) throw new RangeError( `detail: ${ count } things in ${ views.length } views, more than there is room for` );
+			if ( count > room.places || count > 2 ** 20 || items.length / 2 > room.queue ) throw new RangeError( `detail: ${ count } things in ${ views.length } views, more than there is room for` );
 			for ( let v = 0, o = 0; v < views.length; v ++ ) for ( let i = 0; i < count; i ++ ) {
 
 				items[ o ++ ] = i;
