@@ -1,40 +1,11 @@
 // The herbs of a physic garden: what the old herbals (Shennong bencao jing, Bencao gangmu) set store by, each at
 // its real size and in the dress of the season it is gathered in. In a garden of those who cultivate the
 // same kinds stand in beds, only older: the older a herb, the more leaves its whorl has and the darker they are.
-import type { Blade, Cluster, PlantNumbers, Rind, Ring, Sheet, Shoot, Turned } from '../../../packages/render/plants.ts';
+import type { Blade, Cluster, PlantNumbers, Shoot, Turned } from '../../../packages/render/plants.ts';
 import { POLLEN, petal, stamens } from './Blossom.ts';
-import { ROUND_LEAF } from './Ground.ts';
+import { BERRY, GREEN, GREEN_STEM, berry, bunch, clump, hand, herb, one, stem } from './Parts.ts';
 import { stalk } from './Stalk.ts';
 import { ROOTLET, VINE } from './Vines.ts';
-
-/** a herb's leaf: colours by age, what its outline is, and what else is its own */
-export const herb = ( ages: Sheet[ 'ages' ], outline: Blade[ 'outline' ], aspect: number, paint: Partial<Sheet[ 'paint' ]> = {}, own: Partial<Sheet> = {} ): Sheet => {
-
-	const { paint: usual, ...sheet } = ROUND_LEAF.surfaces.herb as Sheet;
-	return { ...sheet, ages, paint: { ...usual, outline, aspect, size: 1024, ...paint }, ...own };
-
-};
-/** a herb's stem: its colours by age */
-export const stem = ( ages: Rind[ 'ages' ], own: Partial<Rind> = {} ): Rind => ( { ...ROUND_LEAF.surfaces.stalk as Rind, ages, ...own } );
-/** a leaf like a hand: a stalk, and at its end leaflets in pairs, the hindmost the smallest, with one in front */
-export const hand = ( leaflet: Blade, petiole: number, pairs: number, own: Partial<Shoot> = {} ): Shoot => ( {
-	kind: 'shoot', length: petiole, radius: [ petiole * 0.019, petiole * 0.014 ], surface: 'stalk', sides: 7, steps: 12, bend: { arc: 0.35, wander: 0.08 }, bare: 0.965, rank: 'pairs', count: pairs, crowd: 1,
-	outline: { widest: 0.95, base: 0.7, tip: 0.3, foot: 0.42, end: 0.95 }, angle: [ 1.85, 0.82 ], member: leaflet, terminal: true, vary: 0.1, ...own,
-} );
-/** one of something, straight on from what bears it */
-export const one = ( member: Ring[ 'member' ], own: Partial<Ring> = {} ): Ring => ( { kind: 'ring', count: [ 1, 1 ], member, rise: [ 1.5, 1.5 ], radius: [ 0, 0 ], size: [ 1, 1 ], age: [ 0.4, 0.4 ], vary: 0.1, ...own } );
-/** what stands together at one place along a line, a joint's whorl or a bunch: on a stub that goes under in the line */
-const bunch = ( rings: Ring[] ): Shoot => stalk( { length: 0.0015, radius: [ 0.0007, 0.0007 ], surface: 'stalk', sides: 4, steps: 1, vary: 0.05, terminal: { kind: 'cluster', rings } } );
-/** a herb that comes up in so many stems */
-const clump = ( name: string, rings: Ring[], surfaces: PlantNumbers[ 'surfaces' ], own: { crowns?: [ number, number ]; spread?: number; vary?: number; perched?: boolean } = {} ): PlantNumbers => ( { name, habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.12, ...own, rings, surfaces } );
-
-const GREEN: Sheet[ 'ages' ] = [ [ 0.2, 0.3, 0.06 ], [ 0.105, 0.18, 0.04 ], [ 0.05, 0.105, 0.028 ], [ 0.16, 0.155, 0.04 ], [ 0.24, 0.14, 0.045 ], [ 0.1, 0.06, 0.032 ] ];
-const GREEN_STEM: Rind[ 'ages' ] = [ [ 0.2, 0.27, 0.075 ], [ 0.16, 0.22, 0.06 ], [ 0.14, 0.17, 0.055 ], [ 0.17, 0.13, 0.055 ], [ 0.13, 0.085, 0.045 ], [ 0.065, 0.045, 0.03 ] ];
-/** a berry's skin, full of juice: colours by age */
-export const berry = ( ages: Rind[ 'ages' ], tint: [ number, number, number ], own: Partial<Rind> = {} ): Rind => ( {
-	kind: 'rind', ages, gloss: 0.2, shine: 0.6, paint: { fibres: 10, long: 2, rough: 0.15, pits: 0.3, size: 128 }, relief: 0.00006, mottle: 0.2, flesh: { share: 0.5, deep: 0.003, tint }, ...own,
-} );
-export const BERRY: Turned = { kind: 'turned', surface: 'berry', length: 0.0085, radius: 0.0046, section: [ [ 0, 0.2 ], [ 0.06, 0.6 ], [ 0.3, 0.98 ], [ 0.65, 0.96 ], [ 0.92, 0.55 ], [ 1, 0.12 ], [ 0.97, 0 ] ], rows: 2, sides: 16, vary: 0.16 };
 
 // ---- ginseng (Panax ginseng): one stem of 40 to 60 cm, at its top a whorl of four to six leaves like hands, each of five toothed leaflets of 5 to 14 cm; over them on a bare stalk an umbel of red berries
 const GINSENG_OUTLINE = { widest: 0.56, base: 0.85, tip: 0.72, foot: 0.02 };
@@ -240,7 +211,7 @@ export const GENTIAN: PlantNumbers = clump( 'gentian', [
 	{ kind: 'ring', count: [ 10, 16 ], member: { ...GENTIAN_SHOOT, length: 0.07, terminal: true }, rise: [ 1.1, 0.25 ], radius: [ 0.01, 0.05 ], size: [ 1, 0.7 ], age: [ 0.4, 0.56 ], vary: 0.26 },
 ], {
 	leaf: herb( GREEN, GENTIAN_LEAF.outline, 3.7, { veins: 'parallel', pairs: 5, size: 256 }, { gloss: 0.36, shine: 0.34, relief: 0.0002 } ), stalk: stem( [ [ 0.2, 0.22, 0.08 ], [ 0.17, 0.16, 0.07 ], [ 0.14, 0.09, 0.06 ], [ 0.13, 0.065, 0.05 ], [ 0.1, 0.06, 0.04 ], [ 0.055, 0.038, 0.028 ] ] ),
-	blue: { kind: 'rind', ages: [ [ 0.07, 0.14, 0.62 ], [ 0.03, 0.06, 0.5 ], [ 0.022, 0.03, 0.34 ], [ 0.05, 0.05, 0.24 ], [ 0.12, 0.09, 0.12 ], [ 0.08, 0.055, 0.045 ] ], gloss: 0.46, shine: 0.24, paint: { fibres: 30, long: 7, rough: 0.2, zones: { count: 3, strength: 0.16 }, size: 256 }, relief: 0.0001, mottle: 0.16, flesh: { share: 0.45, deep: 0.002, tint: [ 0.5, 0.6, 1 ] } },
+	blue: { kind: 'rind', ages: [ [ 0.04, 0.085, 0.5 ], [ 0.02, 0.036, 0.36 ], [ 0.016, 0.02, 0.24 ], [ 0.05, 0.05, 0.24 ], [ 0.12, 0.09, 0.12 ], [ 0.08, 0.055, 0.045 ] ], gloss: 0.46, shine: 0.24, paint: { fibres: 30, long: 7, rough: 0.2, zones: { count: 3, strength: 0.16 }, size: 256 }, relief: 0.0001, mottle: 0.16, flesh: { share: 0.45, deep: 0.002, tint: [ 0.5, 0.6, 1 ] } },
 } );
 
 // ---- the ghost pipe (Monotropa uniflora): in deep shade, without any green: stems of 10 to 20 cm clear as wax, scales instead of leaves, and on each one bowed bell
