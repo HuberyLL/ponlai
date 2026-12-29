@@ -11,7 +11,9 @@ const PATCHES = 16;
 const NEAREST = 19.2;
 /** higher than this over the sea no swell runs up */
 const HIGHEST = 2.0;
-const RINGS = 13u;
+const RINGS = 15u;
+/** How far off the sea ends, metres, squared. It is laid flat, but the sky and the clouds stand round the earth ( render/clouds/sea.wgsl `BEND` ): it goes no farther than to where that has bent as far down as flat water lies there, and under an eye that is not high at least so far. */
+fn endOf( over: f32 ) -> f32 { return max( 78643.0 * 78643.0, over / ( 4 * 6.7270e-8 ) ); }
 
 struct Out {
 	@builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
@@ -492,6 +494,8 @@ struct Told {
 	let turned = dx.x * dy.y - dx.y * dy.x;
 	let leans = max( 0.012, length( vec2f( gx * dy.y - gy * dx.y, gy * dx.x - gx * dy.x ) ) / max( abs( turned ), 1e-12 ) );
 	if ( i.flow.w < 0 && ( dry || all( abs( i.rest - i.inner.xy ) < vec2f( i.inner.z ) ) ) ) { discard; }
+	let off = i.rest - frame.eye.xz;
+	if ( dot( off, off ) > endOf( frame.eye.y - frame.lens.w ) ) { discard; }
 	if ( i.flow.w < 0 && ( w.part >= 1 || i.flow.w < -1.5 ) ) {
 
 		// ( what really moves tells all of it )

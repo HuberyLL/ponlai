@@ -6,9 +6,9 @@ import { MAP } from '../land/format.ts';
 import { planesOf, shows, type Matrix, type Vec } from '../maths.ts';
 import { NUMBERS, type Rivers } from './Rivers.ts';
 
-/** patches along a ring's side ( surface.wgsl `PATCHES` ), how far half of the first ring's side is, metres, and how many rings there are, and over a river that really moves */
+/** patches along a ring's side ( surface.wgsl `PATCHES` ), how far half of the first ring's side is, metres, and how many rings there are ( surface.wgsl `RINGS`: to past where it ends, `endOf` there, under an eye twenty kilometres up ), and over a river that really moves */
 export const PATCHES = 16;
-const NEAREST = 19.2, RINGS = 13, FLOWS = 3;
+const NEAREST = 19.2, RINGS = 15, FLOWS = 3;
 /** waves take no corner farther than this from where it rests, metres; and over a river that really moves, which falls, none higher or lower */
 const MOVED = 12, FALLS = 80;
 /** where the land lies so high over the sea everywhere no water of it is seen: surface.wgsl's HIGHEST, and as much as the ground near by may lie lower than the world's map of it has it, metres */
