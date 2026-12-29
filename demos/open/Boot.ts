@@ -1,7 +1,7 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
 // A tool asks `window.__WORLD__` for pictures.
-import { BUFFER, TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
+import { BUFFER, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
@@ -12,11 +12,11 @@ import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; halves( job: Job ): Promise<Record<string, number[]>>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; paces( job: Job ): Promise<Record<string, number | string>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; halves( job: Job ): Promise<Record<string, number[]>>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; again( job: Job ): Promise<Record<string, string>>; paces( job: Job ): Promise<Record<string, number | string>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -306,10 +306,10 @@ async function start(): Promise<void> {
 
 	}
 	/** One picture's way on for an eye that goes where it looks. */
-	const onward = ( { eye, turn }: Sight, { speed = 0, y }: Job, over: number ): void => {
+	const onward = ( { eye, turn }: Sight, { speed = 0, y }: Job, over: number, step = 1 / 60 ): void => {
 
-		eye[ 0 ] += Math.sin( turn ) * speed / 60;
-		eye[ 2 ] -= Math.cos( turn ) * speed / 60;
+		eye[ 0 ] += Math.sin( turn ) * speed * step;
+		eye[ 2 ] -= Math.cos( turn ) * speed * step;
 		if ( y === undefined ) eye[ 1 ] += ( Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( eye[ 0 ], eye[ 2 ] ) ?? 0 ) + over - eye[ 1 ] ) * 0.2;
 
 	};
@@ -402,7 +402,8 @@ async function start(): Promise<void> {
 	/**
 	 * How long a picture takes while one follows on another, as on the page: the script goes on with the next while the card is at the last. A card that
 	 * waits between two pictures, as it does in `time`, works more slowly than it can, and there another part of a picture hides what one costs.
-	 * With `without` what a picture gains where each of these passes is left out: runs with and without in turn.
+	 * With `without` what a picture gains where each of these passes is left out: runs with and without in turn. The scene goes on by as much as a picture takes, for what goes by the
+	 * second is the more of a picture's work the longer it takes ( packages/render/detail/Rota.ts ).
 	 */
 	async function flows( job: Job ): Promise<Record<string, number>> {
 
@@ -422,18 +423,20 @@ async function start(): Promise<void> {
 		// ( what the script does for a picture, and in how many parts it goes to the card )
 		const { queue } = device, { submit, writeBuffer } = queue, does = { script: 0, submits: 0, writes: 0, turns: 0 };
 		let wrote = true;
+		// ( seconds from one picture to the next, by what is left out )
+		const steps = new Map<string | null, number>();
 		queue.submit = ( commands ) => { does.submits ++; does.turns += Number( wrote ); wrote = false; submit.call( queue, commands ); };
 		queue.writeBuffer = ( ...args ) => { does.writes ++; wrote = true; writeBuffer.apply( queue, args ); };
 		const run = async ( without: string | null, many: number ): Promise<number> => {
 
-			const under: Promise<void>[] = [];
+			const under: Promise<void>[] = [], step = Math.min( steps.get( without ) ?? 0.05, 0.1 );
 			kit.watch = without ? clock.leaves( without.split( '|' ) ) : null;
 			await device.queue.onSubmittedWorkDone();
 			const t0 = now();
 			for ( let k = 0; k < many; k ++ ) {
 
-				look.time += 1 / 60;
-				if ( job.speed ) onward( look, job, over );
+				look.time += step;
+				if ( job.speed ) onward( look, job, over, step );
 				const from = now();
 				world.draw( look, width, height, scale );
 				does.script += now() - from;
@@ -443,7 +446,9 @@ async function start(): Promise<void> {
 			}
 			await Promise.all( under );
 			kit.watch = null;
-			return ( now() - t0 ) / many;
+			const took = ( now() - t0 ) / many;
+			steps.set( without, ( step + took / 1000 ) / 2 );
+			return took;
 
 		}, all: number[] = [], less = ( job.without ?? [] ).map( ( w ) => ( { w, gains: [] as number[] } ) );
 		await run( null, frames );
@@ -481,6 +486,72 @@ async function start(): Promise<void> {
 
 	}
 	/**
+	 * How long one part of a picture takes, by itself: what is submitted under names that begin so ( `again`, more than one with | between ) is taken from a picture and done over and over,
+	 * `times` in a row, `runs` times. Told is the least, which is what it takes while nobody else has the card: so this is to be trusted beside other work too, where how long a whole
+	 * picture takes is not. With `without` the same of a picture that lacks these, or, where the job's script makes something else of it, is made another way: in turn.
+	 */
+	async function again( job: Job ): Promise<Record<string, string>> {
+
+		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, over = 1.7, runs = 30, times = 6, again: names = '' } = job, wanted = names.split( '|' );
+		// eslint-disable-next-line ponlai/scene-clock -- how long it took, told to the tool that asked for it
+		const now = (): number => performance.now(), madeOf = ( way: string | null, only: boolean ) => ( { way, only, does: [] as { label: string; /** or what submits by itself */ encode?( encoder: Encoder ): void; run?(): void }[], took: [] as number[] } ), ways = [ ...[ null, ...( job.without ?? [] ) ].map( ( way ) => madeOf( way, false ) ), ...( job.only ?? [] ).map( ( way ) => madeOf( way, true ) ) ];
+		await anew( look, width, height, scale );
+		const draw = async (): Promise<void> => { look.time += 1 / ( job.rate ?? 20 ); world.draw( look, width, height, scale ); await device.queue.onSubmittedWorkDone(); };
+		for ( let quiet = 0; quiet < 40; ) {
+
+			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
+			await draw();
+			quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0;
+
+		}
+		// ( what a picture throws away is still needed when its work is done again )
+		const { submit, others } = kit, kinds = [ 'GPUBuffer', 'GPUTexture' ].map( ( of ) => ( globalThis as unknown as Record<string, { prototype: { destroy(): void } }> )[ of ].prototype ), destroys = kinds.map( ( kind ) => kind.destroy );
+		for ( const kind of kinds ) kind.destroy = () => {};
+		for ( const { way, only, does } of ways ) {
+
+			if ( way === 'each' ) { ways.push( ...[ ...new Set( ways[ 0 ].does.map( ( { label } ) => label ) ) ].map( ( label ) => ( { ...madeOf( label, true ), does: ways[ 0 ].does.filter( ( one ) => one.label === label ) } ) ) ); continue; }
+			if ( only ) { if ( ! does.length ) does.push( ...ways[ 0 ].does.filter( ( { label } ) => way === 'apart' || way!.split( '|' ).some( ( name ) => label.startsWith( name ) ) ) ); continue; }
+			if ( job.alike && way ) { does.push( ...ways[ 0 ].does ); continue; }
+			kit.watch = way ? clock.leaves( way.split( '|' ) ) : null;
+			// ( the first with new steps may still wait for them )
+			for ( let k = 0; k < 6; k ++ ) {
+
+				does.length = 0;
+				kit.submit = ( label, encode ) => { if ( wanted.some( ( name ) => label.startsWith( name ) ) ) does.push( { label, encode } ); submit.call( kit, label, encode ); };
+				kit.others = ( label, run ) => { if ( wanted.some( ( name ) => label.startsWith( name ) ) ) does.push( { label, run } ); others.call( kit, label, run ); };
+				await draw();
+				while ( kit.waits ) await new Promise( ( done ) => { setTimeout( done, 50 ); } );
+
+			}
+
+		}
+		Object.assign( kit, { submit, others } );
+		// ( with a way for each, all in one piece is left out: such a piece of a wood has brought the card to a stop )
+		for ( let r = 0; r < runs; r ++ ) for ( const { way, only, does, took } of job.only?.includes( 'each' ) ? ways.filter( ( one ) => one.only && one.way !== 'each' ) : ways ) {
+
+			kit.watch = way && ! only ? clock.leaves( way.split( '|' ) ) : null;
+			// ( what goes to the card in one piece, or as a picture sends it )
+			const sends: ( () => void )[] = [];
+			let piece: Encoder | null = null;
+			for ( let k = 0; k < times; k ++ ) for ( const { label, encode, run } of does ) {
+
+				if ( run ) { sends.push( run ); piece = null; continue; }
+				if ( ! piece || only && way === 'apart' ) { const encoder = piece = device.createCommandEncoder(); sends.push( () => device.queue.submit( [ encoder.finish() ] ) ); }
+				encode!( kit.watch?.( piece, label ) ?? piece );
+
+			}
+			const from = now();
+			for ( const send of sends ) send();
+			await device.queue.onSubmittedWorkDone();
+			took.push( ( now() - from ) / times );
+
+		}
+		kit.watch = null;
+		kinds.forEach( ( kind, i ) => { kind.destroy = destroys[ i ]; } );
+		return Object.fromEntries( ways.filter( ( { took } ) => took.length ).map( ( { way, does, took } ) => { took.sort( ( a, b ) => a - b ); return [ way ?? 'as it is', `${ took[ 0 ].toFixed( 2 ) } ( a quarter below ${ took[ took.length >> 2 ].toFixed( 2 ) }, half below ${ took[ took.length >> 1 ].toFixed( 2 ) }; ${ does.length } submits )` ]; } ) );
+
+	}
+	/**
 	 * How evenly the page's own loop ( demos/stage/Loop.ts ) brings pictures on the screen, and how long after they were asked for, with the eye turning to and fro or walking on:
 	 * `seconds` of it, by the card's clock. A picture is seen with the first refresh after the card is through with it. Of all that were shown: how many a second; for how many
 	 * refreshes they stood, in hundredths of them; and how many milliseconds went by from the refresh they were asked for at, the middle one and one in twenty.
@@ -500,7 +571,7 @@ async function start(): Promise<void> {
 			rate: job.fps, out, drawn: scale * out, between: job.between, loading() {},
 			step( dt ) {
 
-				if ( speed ) onward( look, { ...job, speed: speed * dt * 60 }, over ); else { look.turn = turn + 0.35 * Math.sin( look.time * 2 ); look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over; }
+				if ( speed ) onward( look, job, over, dt ); else { look.turn = turn + 0.35 * Math.sin( look.time * 2 ); look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over; }
 
 			},
 			times( ms, taken, made ) {
@@ -532,7 +603,7 @@ async function start(): Promise<void> {
 		};
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, halves, time, flows, paces, peek, world };
+	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, halves, time, flows, again, paces, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };

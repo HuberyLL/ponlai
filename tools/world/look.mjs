@@ -16,7 +16,8 @@
 // With "without": [ "shade: ", "march: |light: fog" ] what each of these adds to a picture too: the passes whose labels begin so are left out of every other picture.
 // "flows": true tells how long a picture takes while one follows on another, as on the page, and with "without" what each part costs there: that is what
 // a page's rate follows. The card works more slowly where it waits between two pictures, as it does under "clock", which tells where the time goes.
-// With "host": true beside it, what the browser's own process spends on each submit and write of a picture, what is made anew for each, and where the script spends its time.
+// "again": "shade|sunned" does what is submitted under names that begin so over and over and tells the least time it takes: the one number that is good on a shared card.
+// With "host": true beside "flows", what the browser's own process spends on each submit and write of a picture, what is made anew for each, and where the script spends its time.
 // "held": true tells what the world holds of the card's memory once the picture is there, by the names of its buffers and textures; a number: only so many of the largest.
 // "paces": true runs the page's own loop for "seconds" ( demos/stage/Loop.ts ), with "between": true too, and tells how evenly the pictures come on the screen and how long after they were asked for.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
@@ -32,7 +33,7 @@ import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 24 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 25 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -66,6 +67,12 @@ try {
 
 			const told = Object.entries( await page.evaluate( ( j ) => window.__WORLD__.time( j ), job ) ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
 			console.log( job.name, told.map( ( [ k, v ] ) => `${ k } ${ v.toFixed( 2 ) }` ).join( '; ' ) );
+			continue;
+
+		}
+		if ( job.again ) {
+
+			console.log( job.name, Object.entries( await page.evaluate( ( j ) => window.__WORLD__.again( j ), job ) ).map( ( [ k, v ] ) => `${ k } ${ v }` ).join( '; ' ) );
 			continue;
 
 		}
