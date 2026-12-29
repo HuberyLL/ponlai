@@ -87,9 +87,12 @@ const ROUND = 0.6 / PI;
 /** how much mist there is on the way */
 fn mistOver( way: vec3f, far: f32 ) -> f32 {
 
+	// ( by how thick it is at both ends: from kilometres up, what is left of it there and how much thicker it gets on the way down are both past what a number holds )
 	let q = way.y * far / 45;
+	let here = max( 0.0, frame.eye.y - frame.lens.w ) / 45;
+	let mist = select( ( exp( -here ) - exp( min( -here - q, 60.0 ) ) ) / q, exp( -here ) * ( 1 - q / 2 ), abs( q ) < 1e-3 );
 	let over = RAINS_FROM - ( frame.eye.y - frame.lens.w );
 	let wet = select( clamp( far - over / min( way.y, -1e-4 ), 0.0, far ), min( far, max( over, 0.0 ) / max( way.y, 1e-4 ) ), way.y > 0 );
-	return frame.wind.w * exp( -max( 0.0, frame.eye.y - frame.lens.w ) / 45 ) * far * select( ( 1 - exp( -q ) ) / q, 1 - q / 2, abs( q ) < 1e-3 ) + rainVeil( frame.rain.x ) * select( wet, far, over > 0 && way.y <= 0 );
+	return frame.wind.w * far * mist + rainVeil( frame.rain.x ) * select( wet, far, over > 0 && way.y <= 0 );
 
 }
