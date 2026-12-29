@@ -64,14 +64,15 @@ export class Book extends BookIndex {
 	/** Brings pages in, and waits for them. */
 	async bringAll( keys: Iterable<PageKey> ): Promise<void> {
 
-		const once = new Map<string, PageKey>();
+		// ( a sky that has gone meanwhile goes on asking for the rest of its pages: they count as asked for when it began )
+		const once = new Map<string, PageKey>(), { turn } = this;
 		for ( const key of keys ) once.set( nameOf( key ), key );
 		// those that are here already must not make room for the others
 		for ( const name of once.keys() ) if ( this.pages.has( name ) ) this.pages.get( name )!.asked = this.turn;
 		const missing = [ ...once ].filter( ( [ name ] ) => ! this.pages.get( name )?.ready )[ Symbol.iterator ]();
 		await Promise.all( Array.from( { length: AT_ONCE }, async () => {
 
-			for ( const [ name, key ] of missing ) await this.bring( key, name );
+			for ( const [ name, key ] of missing ) await this.bring( key, name, turn );
 
 		} ) );
 
@@ -91,11 +92,11 @@ export class Book extends BookIndex {
 	}
 
 	/** Brings a page in, or waits for one that is on its way. */
-	private bring( key: PageKey, name: string ): Promise<void> {
+	private bring( key: PageKey, name: string, turn = this.turn ): Promise<void> {
 
 		const file = this.written( key ), known = this.pages.get( name );
 		if ( known || ! file ) return known?.comes ?? Promise.resolve();
-		const page: Page = { slot: - 1, file, bricks: [], at: 0, words: wordsOf( file ), asked: this.turn, ready: false, comes: Promise.resolve() };
+		const page: Page = { slot: - 1, file, bricks: [], at: 0, words: wordsOf( file ), asked: turn, ready: false, comes: Promise.resolve() };
 		this.pages.set( name, page );
 		return page.comes = this.place( page, this.read( `${ key.run }.${ key.size }.bin`, file ) );
 
@@ -105,7 +106,14 @@ export class Book extends BookIndex {
 	private async place( page: Page, comes: Promise<ArrayBuffer> ): Promise<void> {
 
 		const data = await comes, { file, words } = page;
-		this.make( file.bricks, words );
+		while ( ! this.make( file.bricks, words ) ) {
+
+			// ( one that nobody asks for any more may just be laid down: it goes when all of it is there )
+			const laid = [ ...this.pages.values() ].filter( ( p ) => p.slot >= 0 && ! p.ready && p.asked < this.turn );
+			if ( laid.length === 0 ) throw new Error( `clouds: the book has no room for ${ file.bricks } bricks more: ${ JSON.stringify( this.used ) }` );
+			await Promise.race( laid.map( ( p ) => p.comes ) );
+
+		}
 		page.slot = this.slots.pop()!;
 		page.bricks = this.free.splice( this.free.length - file.bricks, file.bricks );
 		page.at = this.take( words );
@@ -149,21 +157,21 @@ export class Book extends BookIndex {
 
 	}
 
-	/** Makes room: what none has asked for longest goes first; what is asked for now stays. */
-	private make( bricks: number, words: number ): void {
+	/** Makes room: what none has asked for longest goes first; what is asked for now stays. Tells whether there is enough. */
+	private make( bricks: number, words: number ): boolean {
 
 		const room = () => this.free.length >= bricks && this.slots.length > 0 && this.gaps.some( ( [ , long ] ) => long >= words );
-		if ( room() ) return;
+		if ( room() ) return true;
 		for ( const [ name, page ] of [ ...this.pages ].filter( ( [ , p ] ) => p.ready && p.asked < this.turn ).sort( ( [ , a ], [ , b ] ) => a.asked - b.asked ) ) {
 
 			this.pages.delete( name );
 			this.free.push( ...page.bricks );
 			this.slots.push( page.slot );
 			this.give( page.at, page.words );
-			if ( room() ) return;
+			if ( room() ) return true;
 
 		}
-		throw new Error( `clouds: the book has no room for ${ bricks } bricks more: ${ JSON.stringify( this.used ) }` );
+		return false;
 
 	}
 
