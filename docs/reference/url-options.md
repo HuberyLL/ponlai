@@ -66,6 +66,12 @@ they come up.
 a list, it may also say where, when, how large and more (`packages/world/guests/Happens.ts` `Wanted`):
 `world.html?happens={"kind":"campfire","at":[-63,556]}`. The key F lets the next of a short list happen before one who walks.
 
+## Twice as many pictures
+
+`world.html?between` shows one more picture between every two that are drawn (`packages/world/picture/Between.ts`): what moves
+goes twice as smoothly, and is seen half a picture later. `tools/world/look.mjs` tells how good these pictures are
+(`halves`) and how evenly they come on the screen (`paces`).
+
 ## The motion preview
 
 `motions.html` is the motion preview: a figure on level ground, moving in one of the motion library's

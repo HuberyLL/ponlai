@@ -1,12 +1,13 @@
 // How a page of the open world's frame runs: which of the screen's refreshes get a picture, how large it is, what is shown while the world comes,
-// and how a tool stops it, waits for it and goes through it step by step.
+// and how a tool stops it, waits for it and goes through it step by step. A page that wants it ( `between` ) shows one more picture between every two
+// that are drawn ( Pairs.ts ): twice as many, each of them half a round later.
 import type { OpenWorld, Sight } from '../../packages/world/index.ts';
 import type { GpuTexture } from '../../packages/render/detail/index.ts';
 import type { PictureProfile } from '../../packages/render/setup.ts';
 import { Beat } from './Beat.ts';
+import { Pairs } from './Pairs.ts';
 import { type Stage, tick } from './Stage.ts';
 
-/** so many pictures may be on their way before the page waits for the graphics card */
 const BEHIND = 8;
 /** what comes late comes in sight after so many milliseconds */
 const PATIENCE = 20000;
@@ -18,8 +19,12 @@ const GATHERED = 60;
 export interface Running {
 	/** Moves the page on by `dt` seconds, and says in the loop's `look` what is seen. `went`: how many went by for who sits before it, though the page may stand still. */
 	step( dt: number, went: number ): void;
-	/** Lays more over the finished picture than nothing, which moves on though the page stands still. */
-	over?( to: GpuTexture, went: number ): void;
+	/** Lays more over the finished picture `shown` than nothing, which moves on though the page stands still. */
+	over?( to: GpuTexture, went: number, shown: GpuTexture ): void;
+	/** Shows one more picture between every two that are drawn. */
+	between?: boolean;
+	/** For a tool: what the card is to tell of a picture that is shown at the refresh `ms` and was asked for at `taken`; `made`: in between two others. */
+	times?( ms: number, taken: number, made: boolean ): object;
 	/** Says how much of the world is there, 0 to 1, and null once it is shown. */
 	loading( there: number | null ): void;
 	/** pictures a second */
@@ -66,12 +71,22 @@ export class Loop {
 	private begun = 0;
 	private asked = 0;
 	private readonly beat: Beat;
+	private readonly pairs: Pairs | null;
+	/** what a round shows: the picture in between, where there is one, and the drawn one; and when that was asked for */
+	private pair: { between: GpuTexture | null; drawn: GpuTexture; taken: number } | null = null;
+	private second: Loop[ 'pair' ] = null;
+	private soon: ReturnType<typeof setTimeout> | undefined;
+	private showed = 0;
+	private waited = false;
+	/** so many pictures may be on their way before the page waits for the graphics card */
+	behind = BEHIND;
 
 	constructor( private readonly stage: Stage, private readonly world: OpenWorld, readonly look: Sight, private readonly page: Running ) {
 
 		this.time = page.time ?? 0;
 		this.paused = page.paused ?? false;
 		this.beat = new Beat( page.rate ?? 60 );
+		this.pairs = page.between ? new Pairs( stage.kit, page.rate ?? 60 ) : null;
 
 	}
 
@@ -94,6 +109,8 @@ export class Loop {
 	leapt(): void {
 
 		this.still = 0;
+		// ( and nothing lies between the two )
+		this.pair = null;
 		this.world.jump( false );
 
 	}
@@ -115,10 +132,11 @@ export class Loop {
 
 			if ( ! this.running ) return;
 			this.asked = requestAnimationFrame( turn );
+			if ( this.pairs && this.shown && ! this.waits ) return this.paired( ms, this.pairs );
 			// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 			// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
 			this.beat.every = this.page.rate ? 0 : this.page.picture?.().frameDivisor ?? 0;
-			if ( ! this.beat.due( ms ) || this.ahead >= BEHIND || this.stage.kit.waits ) return;
+			if ( ! this.beat.due( ms ) || this.ahead >= this.behind || this.stage.kit.waits ) return;
 			this.beat.hear( this.world.told.time );
 			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;
 			this.last = this.now = ms;
@@ -135,12 +153,87 @@ export class Loop {
 
 		this.running = false;
 		cancelAnimationFrame( this.asked );
+		this.single();
 		await this.stage.device.queue.onSubmittedWorkDone();
+
+	}
+
+	/** One refresh of the screen, where one more picture is shown between every two. */
+	private paired( ms: number, pairs: Pairs ): void {
+
+		const { stage: { kit, canvas }, world, page } = this, at = pairs.beat( ms );
+		if ( at === 'second' && this.second ) this.shows( this.second.drawn, ms, this.second.taken );
+		if ( at !== 'first' ) return pairs.lets();
+		// ( what is late for its round goes on, and the round waits for it )
+		pairs.flush();
+		if ( kit.waits || this.ahead > 1 || this.soon !== undefined ) return pairs.begins();
+		const [ width, height ] = this.size(), { pair } = this;
+		if ( canvas.width !== width || canvas.height !== height ) {
+
+			this.single();
+			this.last = this.now = ms;
+			this.picture( 0, 0 );
+			return pairs.begins();
+
+		}
+		if ( pair?.between ) this.shows( pair.between, ms, pair.taken, true );
+		this.second = pair;
+		this.pair = null;
+		// ( the canvas goes to the screen when this is done with, so the script for the next picture comes after it )
+		this.soon = setTimeout( () => {
+
+			this.soon = undefined;
+			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;
+			this.last = this.now = ms;
+			world.halfway = 0.5;
+			pairs.rate = page.rate ?? 60;
+			pairs.draws( () => {
+
+				const goes = this.draws( this.paused ? 0 : dt, dt );
+				// ( what comes after a new sky was waited for is no way on from the last picture )
+				if ( goes ) this.pair = { between: this.waited ? null : world.between, drawn: world.shown, taken: ms };
+				this.waited = ! goes;
+
+			} );
+
+		} );
+
+	}
+
+	/** For a tool: how a round stands, and how long the card takes for what is drawn in it. */
+	get parts(): string { const { pairs } = this; return pairs ? `${ 2 * pairs.half } refreshes, ${ pairs.whole.toFixed( 1 ) } ms: ${ pairs.told }` : ''; }
+
+	/** From now on every picture is shown as it is drawn. */
+	private single(): void {
+
+		clearTimeout( this.soon );
+		this.soon = undefined;
+		this.pairs?.flush();
+		this.pair = this.second = null;
+		this.world.halfway = 0;
+
+	}
+
+	/** Brings a picture on the screen. */
+	private shows( shown: GpuTexture, ms: number, taken: number, made = false, went = this.showed ? Math.min( LONGEST, ( ms - this.showed ) / 1000 ) : 0 ): void {
+
+		const { stage, page } = this;
+		this.showed = ms;
+		if ( page.over ) stage.kit.ahead( () => page.over!( stage.context.getCurrentTexture(), went, shown ) ); else stage.present( shown, page.times?.( ms, taken, made ) );
 
 	}
 
 	/** One picture, `dt` seconds after the last, and `went` by the clock of who looks. False: its sky is not there yet. */
 	private picture( dt: number, went: number ): boolean {
+
+		if ( ! this.draws( dt, went ) ) return false;
+		// ( where it waits for a shader that nothing has asked for before, the last picture stands until the next )
+		if ( ! this.stage.kit.waits ) this.shows( this.world.shown, this.now, this.now, false, went );
+		return true;
+
+	}
+
+	private draws( dt: number, went: number ): boolean {
 
 		const { stage, world, look, page } = this, { canvas } = stage;
 		this.time += dt;
@@ -151,12 +244,6 @@ export class Loop {
 		if ( ! world.ready( look, width, height, scale ) ) return false;
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; this.still = 0; }
 		world.draw( look, width, height, scale );
-		// ( where it waits for a shader that nothing has asked for before, the last picture stands until the next )
-		if ( ! stage.kit.waits ) {
-
-			if ( page.over ) page.over( stage.context.getCurrentTexture(), went ); else stage.present( world.shown );
-
-		}
 		this.ahead ++;
 		void stage.device.queue.onSubmittedWorkDone().then( () => this.ahead -- );
 		this.frame ++;

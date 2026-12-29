@@ -91,13 +91,13 @@ export class Stage {
 
 	}
 
-	/** Lays a finished picture on the canvas. */
-	present( shown: GpuTexture ): void {
+	/** Lays a finished picture on the canvas. `writes`: what a tool has the card tell of it. */
+	present( shown: GpuTexture, writes: object = {} ): void {
 
 		const { kit, context, format } = this;
 		kit.show( 'show', ( encoder ) => {
 
-			const pass = encoder.beginRenderPass( { colorAttachments: [ { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 1 ] } ] } );
+			const pass = encoder.beginRenderPass( { ...writes, colorAttachments: [ { view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 1 ] } ] } );
 			kit.render( 'show', show, { targets: [ { format } ] } ).set( pass, { smoothly: this.smoothly ??= kit.sampler( 'show', true ), shown } );
 			pass.draw( 3 );
 			pass.end();
@@ -124,21 +124,36 @@ export class Stage {
 
 	private smoothly: ReturnType<Kit[ 'sampler' ]> | null = null;
 
-	/** A texture of four bytes a texel as a PNG file, in base 64; `seen`: every texel whole. */
-	async printed( texture: GpuTexture, layer = 0, level = 0, seen = false ): Promise<string> {
+	/** A texture of four bytes a texel, read back row by row. */
+	async bytes( texture: GpuTexture, layer = 0, level = 0 ): Promise<Uint8ClampedArray> {
 
 		const { kit } = this, width = texture.width >> level, height = texture.height >> level, row = Math.ceil( width * 4 / 256 ) * 256, buffer = kit.buffer( 'printed', row * height );
 		kit.submit( 'copy', ( encoder ) => encoder.copyTextureToBuffer( { texture, origin: [ 0, 0, layer ], mipLevel: level }, { buffer, bytesPerRow: row }, [ width, height, 1 ] ) );
-		const bytes = new Uint8Array( await kit.read( buffer ) ), picture = new ImageData( width, height );
+		const bytes = new Uint8Array( await kit.read( buffer ) ), all = new Uint8ClampedArray( width * height * 4 );
 		buffer.destroy();
-		for ( let j = 0; j < height; j ++ ) picture.data.set( bytes.subarray( j * row, j * row + width * 4 ), j * width * 4 );
-		if ( seen ) for ( let k = 3; k < picture.data.length; k += 4 ) picture.data[ k ] = 255;
-		const paper = new OffscreenCanvas( width, height );
-		paper.getContext( '2d' )!.putImageData( picture, 0, 0 );
+		for ( let j = 0; j < height; j ++ ) all.set( bytes.subarray( j * row, j * row + width * 4 ), j * width * 4 );
+		return all;
+
+	}
+
+	/** Such bytes as a PNG file, in base 64. */
+	async packed( bytes: Uint8ClampedArray, width: number ): Promise<string> {
+
+		const paper = new OffscreenCanvas( width, bytes.length / 4 / width );
+		paper.getContext( '2d' )!.putImageData( new ImageData( bytes as Uint8ClampedArray<ArrayBuffer>, width ), 0, 0 );
 		const u = new Uint8Array( await ( await paper.convertToBlob( { type: 'image/png' } ) ).arrayBuffer() );
 		let s = '';
 		for ( let k = 0; k < u.length; k += 32768 ) s += String.fromCharCode( ...u.subarray( k, k + 32768 ) );
 		return btoa( s );
+
+	}
+
+	/** A texture of four bytes a texel as a PNG file, in base 64; `seen`: every texel whole. */
+	async printed( texture: GpuTexture, layer = 0, level = 0, seen = false ): Promise<string> {
+
+		const bytes = await this.bytes( texture, layer, level );
+		if ( seen ) for ( let k = 3; k < bytes.length; k += 4 ) bytes[ k ] = 255;
+		return this.packed( bytes, texture.width >> level );
 
 	}
 

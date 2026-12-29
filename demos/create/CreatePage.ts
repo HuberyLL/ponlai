@@ -101,6 +101,6 @@ export async function startCreatePage(): Promise<void> {
 	cover.pen.clear( 1600, 900 );
 	await pages.rehearse( cover.pen );
 	cover.listen( { key: ( code, down ) => pages.key( code, down ), drag: ( x, y ) => portrait.drag( x, y ), wheel: ( by ) => portrait.zoom( by * 1.6 ) }, PAGE );
-	shows( { step, over: ( to, went ) => cover.draw( world.shown, to, went ), handles: { making: { bench, maker, portrait, cover } } } );
+	shows( { step, over: ( to, went, shown ) => cover.draw( shown, to, went ), handles: { making: { bench, maker, portrait, cover } } } );
 
 }

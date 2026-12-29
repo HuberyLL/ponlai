@@ -433,7 +433,7 @@ async function start(): Promise<void> {
 	// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
 	const number = ( key: string ): number | undefined => query.has( key ) ? Number( query.get( key ) ) : undefined;
 	const loop: Loop = new Loop( stage, world, look, {
-		rate: number( 'fps' ), out: number( 'out' ), drawn: number( 'scale' ), paused: query.has( 'paused' ), ...over,
+		rate: number( 'fps' ), between: query.has( 'between' ), out: number( 'out' ), drawn: number( 'scale' ), paused: query.has( 'paused' ), ...over,
 		step() { walker.step( loop.time, look ); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, tries.name ); },
 		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
 	} );
