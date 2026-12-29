@@ -1,7 +1,7 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
 // A tool asks `window.__WORLD__` for pictures.
-import { TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
+import { BUFFER, TEXTURE, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
@@ -12,11 +12,11 @@ import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; halves( job: Job ): Promise<Record<string, number[]>>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; paces( job: Job ): Promise<Record<string, number | string>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -204,6 +204,64 @@ async function start(): Promise<void> {
 		world.plain = false;
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
 		return kept;
+
+	}
+	/**
+	 * How good the picture between two is ( packages/world/picture/Between.ts ). The way of a job is gone twice, second for second alike: in steps of 1/30 s with
+	 * a picture made in between, and in steps of 1/60 s, where that very one is drawn. Of each: how far it is off, the mean of all colours and what
+	 * one pixel in a hundred and one in a thousand is off by, of 255; beside it the plain blend of the two pictures, the older of them once more, and `drawn`: how far
+	 * the pictures that both ways have drawn are apart, which is about the least there can be.
+	 */
+	async function halves( job: Job ): Promise<Record<string, number[]>> {
+
+		const { width, height, scale = 1, frames = 24, keep = 8, warm = 40 } = job, at = wayOf( job ), kept = Array.from( { length: Math.floor( frames / keep ) }, ( _, k ) => ( k + 1 ) * keep - 1 ), pictures = new Map<string, Uint8ClampedArray>();
+		for ( const step of [ 2, 1 ] ) {
+
+			const picture = ( k: number ): void => { world.draw( { ...at( Math.max( 0, k ) / frames ), time: ( job.time ?? 10 ) + k / 60 }, width, height, scale ); };
+			world.halfway = step === 2 ? 0.5 : 0;
+			world.sky.again();
+			await anew( at( 0 ), width, height, scale );
+			for ( let quiet = 0; quiet < 20; ) { picture( - warm ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+			// ( the eye gets used to the light, in both ways alike )
+			for ( let n = 0; n < 240; n ++ ) { picture( - warm ); await tick(); }
+			for ( let k = step - warm; k <= frames; k += step ) {
+
+				picture( k );
+				await tick();
+				const near = kept.find( ( n ) => Math.abs( n - k ) <= 1 );
+				if ( near === undefined ) continue;
+				pictures.set( `${ step } ${ k }`, await stage.bytes( world.shown ) );
+				if ( step === 2 && k === near + 1 ) pictures.set( `between ${ near }`, await stage.bytes( world.between! ) );
+
+			}
+
+		}
+		world.halfway = 0;
+		const off = ( a: Uint8ClampedArray, b: Uint8ClampedArray ): number[] => {
+
+			const many = new Uint32Array( 256 );
+			let sum = 0;
+			for ( let k = 0; k < a.length; k += 4 ) {
+
+				const by = [ 0, 1, 2 ].map( ( c ) => Math.abs( a[ k + c ] - b[ k + c ] ) );
+				sum += by[ 0 ] + by[ 1 ] + by[ 2 ];
+				many[ Math.max( ...by ) ] ++;
+
+			}
+			const past = ( share: number ): number => { let left = a.length / 4 * share, k = 255; while ( k > 0 && ( left -= many[ k ] ) > 0 ) k --; return k; };
+			return [ sum / ( a.length / 4 * 3 ), past( 0.01 ), past( 0.001 ) ];
+
+		}, told: Record<string, number[]> = {}, take = async ( n: number, name: string, bytes: Uint8ClampedArray ): Promise<void> => window.__TAKE__?.( `${ String( n ).padStart( 3, '0' ) } ${ name }`, await stage.packed( bytes, width ) );
+		for ( const n of kept ) {
+
+			const of = ( step: number, k: number ): Uint8ClampedArray => pictures.get( `${ step } ${ k }` )!, truth = of( 1, n ), older = of( 2, n - 1 ), newer = of( 2, n + 1 ), between = pictures.get( `between ${ n }` )!, blend = older.map( ( v, k ) => ( v + newer[ k ] + 1 ) >> 1 );
+			for ( const [ name, one, to ] of [ [ 'between', between, truth ], [ 'blend', blend, truth ], [ 'older', older, truth ], [ 'drawn', newer, of( 1, n + 1 ) ] ] as const ) off( one, to ).forEach( ( v, k ) => { ( told[ name ] ??= [ 0, 0, 0 ] )[ k ] += v / kept.length; } );
+			for ( const [ name, one ] of [ [ 'truth', truth ], [ 'between', between ], [ 'blend', blend ], [ 'older', older ], [ 'newer', newer ] ] as const ) await take( n, name, one );
+			await take( n, 'off', between.map( ( v, k ) => k % 4 === 3 ? 255 : 4 * Math.abs( v - truth[ k ] ) ) );
+
+		}
+		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
+		return told;
 
 	}
 	/** How steady the picture is on the way from one view to another ( Ruler.ts ). */
@@ -422,7 +480,59 @@ async function start(): Promise<void> {
 		return { script: script / frames, submits: submits / frames, writes: writes / frames, turns: turns / frames, flows: middle( all ), least: Math.min( ...all ), most: Math.max( ...all ), ...Object.fromEntries( less.map( ( { w, gains } ) => [ `adds, ${ w }`, middle( gains ) ] ) ) };
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, time, flows, peek, world };
+	/**
+	 * How evenly the page's own loop ( demos/stage/Loop.ts ) brings pictures on the screen, and how long after they were asked for, with the eye turning to and fro or walking on:
+	 * `seconds` of it, by the card's clock. A picture is seen with the first refresh after the card is through with it. Of all that were shown: how many a second; for how many
+	 * refreshes they stood, in hundredths of them; and how many milliseconds went by from the refresh they were asked for at, the middle one and one in twenty.
+	 */
+	async function paces( job: Job ): Promise<Record<string, number | string>> {
+
+		const look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, over = 1.7, seconds = 6, speed = 0 } = job, MOST = 2048, turn = look.turn, out = width / canvas.clientWidth;
+		// eslint-disable-next-line ponlai/scene-clock -- when pictures were shown, told to the tool that asked for it
+		const now = (): number => performance.now(), set = device.createQuerySet( { type: 'timestamp', count: MOST } ), times = kit.buffer( 'paces', MOST * 8, BUFFER.RESOLVE | BUFFER.COPY_SRC ), read = async ( count: number ): Promise<number[]> => { kit.submit( 'times', ( encoder ) => encoder.resolveQuerySet( set, 0, count, times, 0 ) ); return [ ...new BigUint64Array( await kit.read( times ), 0, count ) ].map( ( t ) => Number( t ) / 1e6 ); };
+		await anew( look, width, height, scale );
+		// ( the two clocks side by side: the soonest that an idle card has begun with what it was given )
+		let apart = Infinity;
+		for ( let k = 0; k < 12; k ++ ) { await device.queue.onSubmittedWorkDone(); const from = now(); kit.submit( 'mark', ( encoder ) => { const pass = encoder.beginComputePass( { timestampWrites: { querySet: set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } ); kit.compute( 'mark', '@compute @workgroup_size( 1 ) fn main() {}' ).run( pass, {}, 1 ); pass.end(); } ); apart = Math.min( apart, ( await read( 2 ) )[ 0 ] - from ); }
+		const seen: { ms: number; taken: number; made: boolean }[] = [];
+		let from = Infinity;
+		const loop = new Loop( stage, world, look, {
+			rate: job.fps, out, drawn: scale * out, between: job.between, loading() {},
+			step( dt ) {
+
+				if ( speed ) onward( look, { ...job, speed: speed * dt * 60 }, over ); else { look.turn = turn + 0.35 * Math.sin( look.time * 2 ); look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over; }
+
+			},
+			times( ms, taken, made ) {
+
+				if ( ms < from || seen.length * 2 + 2 > MOST ) return {};
+				seen.push( { ms, taken, made } );
+				return { timestampWrites: { querySet: set, beginningOfPassWriteIndex: seen.length * 2 - 2, endOfPassWriteIndex: seen.length * 2 - 1 } };
+
+			},
+		} );
+		if ( job.behind ) loop.behind = job.behind;
+		loop.start();
+		const refreshes: number[] = [];
+		let ms = await tick();
+		while ( ! loop.shown || loop.frame < 90 ) ms = await tick();
+		from = ms + 1;
+		while ( ms < from + seconds * 1000 ) refreshes.push( ms = await tick() );
+		await loop.stop();
+		const t = await read( seen.length * 2 ), period = refreshes.map( ( r, k ) => r - ( refreshes[ k - 1 ] ?? r ) ).sort( ( a, b ) => a - b )[ refreshes.length >> 1 ], done = seen.map( ( s, k ) => ( { ...s, late: t[ 2 * k + 1 ] - apart - s.ms } ) ).map( ( s ) => ( { ...s, at: s.ms + Math.max( 1, Math.ceil( s.late / period ) ) * period } ) );
+		const middle = ( of: number[], share = 0.5 ): number => + ( [ ...of ].sort( ( a, b ) => a - b )[ Math.floor( of.length * share ) ] ?? 0 ).toFixed( 1 ), stood: Record<string, number> = {}, drawn = done.filter( ( s ) => ! s.made );
+		done.forEach( ( s, k ) => { if ( k ) { const n = Math.round( ( s.at - done[ k - 1 ].at ) / period ); stood[ n ] = ( stood[ n ] ?? 0 ) + 1; } } );
+		set.destroy();
+		times.destroy();
+		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
+		return {
+			'shown a second': + ( done.length / seconds ).toFixed( 1 ), 'drawn a second': + ( drawn.length / seconds ).toFixed( 1 ), refresh: + period.toFixed( 2 ), stood: Object.entries( stood ).map( ( [ n, many ] ) => `${ n }: ${ ( many / ( done.length - 1 ) * 100 ).toFixed( 1 ) } %` ).join( ', ' ), card: + world.told.time.toFixed( 1 ),
+			'after the refresh': `${ middle( done.map( ( s ) => s.late ) ) } ${ middle( done.map( ( s ) => s.late ), 0.95 ) }`, 'from asked to seen': `${ middle( drawn.map( ( s ) => s.at - s.taken ) ) } ${ middle( drawn.map( ( s ) => s.at - s.taken ), 0.95 ) }`,
+			...( job.between ? { 'half of it': middle( done.filter( ( s ) => s.made ).map( ( s ) => s.at - s.taken ) ), parts: `${ loop.parts }` } : {} ),
+		};
+
+	}
+	window.__WORLD__ = { ready: true, errors, shoot, film, beside, measure, halves, time, flows, paces, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };

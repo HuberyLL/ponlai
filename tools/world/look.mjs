@@ -10,11 +10,14 @@
 // than 2, 4, 8, 16 and 32 of 255 from one stop to the next; <name>/where.png shows where, and with "keep" also the two worst.
 // With "by": [ "upscaler", "truth" ] the way to "to" is gone once as it is shown and once with what that is measured against ( packages/world/picture/Gathers.ts ), every
 // "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept.
+// With "halves": true the way to "to" is gone in steps of 1/30 s with a picture made in between ( packages/world/picture/Between.ts ) and once more in steps of 1/60 s, where that one is
+// drawn: how far it is off ( the mean, one pixel in a hundred, one in a thousand, of 255 ), beside a plain blend and the older picture again. Every "keep"-th is kept, "off" four times as strong.
 // "clock": true tells how long the graphics card takes for each pass, by its own clock. Where every job is one, the card is taken alone.
 // With "without": [ "shade: ", "march: |light: fog" ] what each of these adds to a picture too: the passes whose labels begin so are left out of every other picture.
 // "flows": true tells how long a picture takes while one follows on another, as on the page, and with "without" what each part costs there: that is what
 // a page's rate follows. The card works more slowly where it waits between two pictures, as it does under "clock", which tells where the time goes.
 // With "host": true beside it, what the browser's own process spends on each submit and write of a picture, what is made anew for each, and where the script spends its time.
+// "paces": true runs the page's own loop for "seconds" ( demos/stage/Loop.ts ), with "between": true too, and tells how evenly the pictures come on the screen and how long after they were asked for.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
@@ -28,7 +31,7 @@ import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 22 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 25 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -41,9 +44,11 @@ try {
 	await server.listen();
 	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ given.far === undefined ? '' : '&far' }${ given.with ? `&${ given.with }` : '' }`;
 	await reservePage( { url } );
-	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows ), timeout: 7200 } );
+	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows || j.paces ), timeout: 7200 } );
+	// ( where it is told how evenly pictures come, they come by the screen's own beat )
+	const switches = jobs.some( ( j ) => j.paces ) ? LAUNCH_ARGS.filter( ( a ) => ! /vsync|frame-rate/.test( a ) ) : LAUNCH_ARGS;
 	// ( the place among the open pages is held all the same )
-	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: LAUNCH_ARGS, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url } );
+	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: switches, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url, args: switches } );
 	const page = browser.page ?? browser.pages()[ 0 ];
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );
@@ -79,6 +84,20 @@ try {
 			const t0 = Date.now();
 			into = path.join( out, job.name );
 			console.log( job.name, await page.evaluate( ( j ) => window.__WORLD__.beside( j ), job ), `pictures, ${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
+			continue;
+
+		}
+		if ( job.paces ) {
+
+			console.log( job.name, Object.entries( await page.evaluate( ( j ) => window.__WORLD__.paces( j ), job ) ).map( ( [ k, v ] ) => `${ k } ${ v }` ).join( '; ' ) );
+			continue;
+
+		}
+		if ( job.halves ) {
+
+			const t0 = Date.now();
+			into = path.join( out, job.name );
+			console.log( job.name.padEnd( 14 ), Object.entries( await page.evaluate( ( j ) => window.__WORLD__.halves( j ), job ) ).map( ( [ k, v ] ) => `${ k } ${ v.map( ( n, i ) => n.toFixed( i ? 0 : 2 ) ).join( ' ' ) }` ).join( ' | ' ), `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
 			continue;
 
 		}
