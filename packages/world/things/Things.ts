@@ -122,7 +122,7 @@ export class Things {
 		this.trunks = new Lying( size );
 		this.byCell = new Lying( size );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.motion = { code: WGSL.wind, bindings: { wind: this.wind }, strays: 0 };
+		this.motion = { code: WGSL.wind, carries: WGSL.carried, bindings: { wind: this.wind }, strays: 0 };
 		this.detail = new Detail( kit, { ...packed, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
 		this.weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
 		const levels = Math.log2( built.side ) + 1;
