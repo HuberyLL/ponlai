@@ -27,6 +27,8 @@ export interface Turned {
 	ribs?: { count: number; deep: number; as?: 'edge' | 'fillet' };
 	/** it is not round but goes by this outline, seen from its end, across ( z ) and toward y, drawn for a radius of 1: a tower on a plan with steps, a square baluster. One that every line from its middle leaves once only */
 	section?: readonly Point[];
+	/** its outline is a curve through those points and has no corner */
+	smooth?: boolean;
 }
 
 /** Cut to an outline in x and y, as thick across it as said. */
@@ -264,19 +266,30 @@ function boxOf( line: readonly Point[], { low, step, nx, ny, outside }: Drawn ):
 }
 
 /** How far a turned thing reaches where it goes by an outline and not round: for a place along it and across, the radius that its line is to be asked for. What stands out of its line stands out of the outline by as much, whichever way a side looks, and is not drawn out where that is far from the middle. */
-function sectioned( section: readonly Point[], line: readonly Point[], step: number ): { reach: ( x: number, y: number, z: number ) => number; wide: Point } {
+function sectioned( section: readonly Point[], line: readonly Point[], step: number, smooth = false ): { reach: ( x: number, y: number, z: number ) => number; wide: Point } {
 
-	const n = section.length, from = Math.min( ...line.map( ( p ) => p[ 0 ] ) ), to = Math.max( ...line.map( ( p ) => p[ 0 ] ) ), m = Math.max( 2, Math.ceil( ( to - from ) / step ) + 1 ), radius = new Float64Array( m );
+	const from = Math.min( ...line.map( ( p ) => p[ 0 ] ) ), to = Math.max( ...line.map( ( p ) => p[ 0 ] ) ), m = Math.max( 2, Math.ceil( ( to - from ) / step ) + 1 ), radius = new Float64Array( m );
 	for ( let i = 1; i < line.length; i ++ ) {
 
 		const [ [ a, p ], [ b, q ] ] = line[ i ][ 0 ] < line[ i - 1 ][ 0 ] ? [ line[ i ], line[ i - 1 ] ] : [ line[ i - 1 ], line[ i ] ];
 		for ( let k = Math.ceil( ( a - from ) / step - 1e-6 ); k <= Math.floor( ( b - from ) / step + 1e-6 ) && k < m; k ++ ) radius[ k ] = Math.max( radius[ k ], b - a < 1e-9 ? Math.max( p, q ) : p + ( q - p ) * Math.max( 0, Math.min( 1, ( from + k * step - a ) / ( b - a ) ) ) );
 
 	}
-	const ax = Float64Array.from( section, ( p ) => p[ 0 ] ), ay = Float64Array.from( section, ( p ) => p[ 1 ] );
-	return { wide: [ Math.max( ...ax.map( Math.abs ) ), Math.max( ...ay.map( Math.abs ) ) ], reach: ( x, y, z ) => {
+	const wide: Point = [ Math.max( ...section.map( ( p ) => Math.abs( p[ 0 ] ) ) ), Math.max( ...section.map( ( p ) => Math.abs( p[ 1 ] ) ) ) ], far = smooth ? tabled( section ) : awayFrom( section );
+	return { wide, reach: ( x, y, z ) => {
 
-		const R = Math.max( 1e-6, radius[ Math.max( 0, Math.min( m - 1, Math.round( ( x - from ) / step ) ) ) ] ), u = z / R, v = y / R;
+		const R = Math.max( 1e-6, radius[ Math.max( 0, Math.min( m - 1, Math.round( ( x - from ) / step ) ) ) ] );
+		return Math.max( 0, R + R * far( z / R, y / R ) );
+
+	} };
+
+}
+/** How far a place lies out of a closed line, or within it, which counts less than nothing. */
+function awayFrom( line: readonly Point[] ): ( u: number, v: number ) => number {
+
+	const n = line.length, ax = Float64Array.from( line, ( p ) => p[ 0 ] ), ay = Float64Array.from( line, ( p ) => p[ 1 ] );
+	return ( u, v ) => {
+
 		let least = Infinity, within = false;
 		for ( let i = 0, j = n - 1; i < n; j = i ++ ) {
 
@@ -285,9 +298,29 @@ function sectioned( section: readonly Point[], line: readonly Point[], step: num
 			if ( ay[ i ] > v !== ay[ j ] > v && u < ex * ( v - ay[ i ] ) / ( ay[ j ] - ay[ i ] ) + ax[ i ] ) within = ! within;
 
 		}
-		return Math.max( 0, R + ( within ? - 1 : 1 ) * R * Math.sqrt( least ) );
+		return ( within ? - 1 : 1 ) * Math.sqrt( least );
 
-	} };
+	};
+
+}
+const TABLES = new WeakMap<readonly Point[], ( u: number, v: number ) => number>();
+/** The same for a curve through the points, worked out once on a lattice a hundredth of its radius fine and read from there: a net asks for it some millions of times. */
+function tabled( section: readonly Point[] ): ( u: number, v: number ) => number {
+
+	const had = TABLES.get( section );
+	if ( had ) return had;
+	const n = section.length, p = ( i: number ) => section[ ( i + n ) % n ], far = awayFrom( section.flatMap( ( b, i ): Point[] => [ 0, 0.25, 0.5, 0.75 ].map( ( t ) => { const a = p( i - 1 ), c = p( i + 1 ), d = p( i + 2 ), at = ( e: 0 | 1 ) => 0.5 * ( 2 * b[ e ] + ( c[ e ] - a[ e ] ) * t + ( 2 * a[ e ] - 5 * b[ e ] + 4 * c[ e ] - d[ e ] ) * t * t + ( 3 * b[ e ] - a[ e ] - 3 * c[ e ] + d[ e ] ) * t ** 3 ); return [ at( 0 ), at( 1 ) ]; } ) ) );
+	const step = 0.01, half = 0.1 + Math.max( ...section.flat().map( Math.abs ) ), w = Math.ceil( 2 * half / step ) + 1, table = new Float32Array( w * w );
+	for ( let j = 0; j < w; j ++ ) for ( let i = 0; i < w; i ++ ) table[ j * w + i ] = far( i * step - half, j * step - half );
+	const read = ( u: number, v: number ): number => {
+
+		const x = Math.max( 0, Math.min( w - 1.001, ( u + half ) / step ) ), y = Math.max( 0, Math.min( w - 1.001, ( v + half ) / step ) ), i = Math.floor( x ), j = Math.floor( y ), a = x - i, b = y - j, k = j * w + i, d = ( table[ k ] * ( 1 - a ) + table[ k + 1 ] * a ) * ( 1 - b ) + ( table[ k + w ] * ( 1 - a ) + table[ k + w + 1 ] * a ) * b;
+		// (off the lattice at least as far as at its rim, and as far as that is)
+		return Math.abs( u ) < half && Math.abs( v ) < half ? d : Math.max( d, Math.hypot( u - ( x * step - half ), v - ( y * step - half ) ) );
+
+	};
+	TABLES.set( section, read );
+	return read;
 
 }
 
@@ -417,7 +450,7 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number, fine: numb
 		}
 		case 'turned': {
 
-			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], grain = n.section ? Math.max( step, Math.max( ...n.line.map( ( p ) => Math.max( Math.abs( p[ 0 ] ), p[ 1 ] ) ) ) / 1000 ) : step, out = outlineOf( line, grain, n.straight ), [ l, h ] = boxOf( n.line, out ), R = h[ 1 ], { ribs, arc } = n, cut = n.section && sectioned( n.section, n.line, grain );
+			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], grain = n.section ? Math.max( step, Math.max( ...n.line.map( ( p ) => Math.max( Math.abs( p[ 0 ] ), p[ 1 ] ) ) ) / 1000 ) : step, out = outlineOf( line, grain, n.straight ), [ l, h ] = boxOf( n.line, out ), R = h[ 1 ], { ribs, arc } = n, cut = n.section && sectioned( n.section, n.line, grain, n.smooth );
 			// (a tower is as large as a house: its line is worked out as finely as one sees it, not as an ornament's)
 			if ( cut ) return { low: [ l[ 0 ], - R * cut.wide[ 1 ], - R * cut.wide[ 0 ] ], high: [ h[ 0 ], R * cut.wide[ 1 ], R * cut.wide[ 0 ] ], at: plainAt, far: ( x, y, z ) => readFrom( out, out.outside, x, cut.reach( x, y, z ) ) };
 			const mid = arc === undefined ? R : ( l[ 1 ] + R ) / 2, half = arc === undefined ? 0 : arc / 2, wide = half && half < Math.PI / 2 ? R * Math.sin( half ) : R, down = half ? Math.min( R, l[ 1 ] ) * Math.cos( Math.min( Math.PI, half ) ) : - R;

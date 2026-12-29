@@ -16,9 +16,10 @@ import { jar } from './Jar.ts';
 import { kettle } from './Kettle.ts';
 import { knife } from './Knife.ts';
 import { lantern } from './Lantern.ts';
+import { MACHINES } from './machines/index.ts';
 import { waterSkin } from './WaterSkin.ts';
 
-export const ITEMS = { axe, jar, basket, bow, waterSkin, knife, box, lantern, ball, backpack, kettle, ...CULTIVATION } as const satisfies Readonly<Record<string, Item>>;
+export const ITEMS = { axe, jar, basket, bow, waterSkin, knife, box, lantern, ball, backpack, kettle, ...CULTIVATION, ...MACHINES } as const satisfies Readonly<Record<string, Item>>;
 export type ItemName = keyof typeof ITEMS;
 
 const known = ( surface: string ): MaterialName => {

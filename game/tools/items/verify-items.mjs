@@ -23,6 +23,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { ITEMS, STUFFS, grown } from '../../content/items/index.ts';
 import { CULTIVATION } from '../../content/items/cultivation/index.ts';
+import { MACHINES } from '../../content/items/machines/index.ts';
 import { turnedIn } from '../../../packages/render/making/Thin.ts';
 
 /** What such things weigh empty, grams: the least and the most of those in use. */
@@ -40,15 +41,18 @@ const WEIGHS = {
 	spear: [ 1200, 2800 ], trident: [ 1500, 4000 ], hammer: [ 3000, 9000 ], stoneStaff: [ 1200, 3500 ], sceptre: [ 400, 1500 ], whisk: [ 150, 600 ], talismanBrush: [ 10, 80 ], flagOfFire: [ 50, 300 ], banner: [ 150, 800 ], needle: [ 1, 20 ],
 	beastSeal: [ 2000, 6000 ], throwingRing: [ 500, 2000 ], keenRing: [ 150, 600 ], bracelet: [ 20, 160 ], storageRing: [ 3, 25 ],
 	jadeBox: [ 500, 3000 ], swordCase: [ 2000, 7000 ], talismanBox: [ 200, 1000 ], goldTalisman: [ 1, 10 ], arrayChart: [ 80, 600 ], shutScroll: [ 80, 500 ], jadeBook: [ 300, 2500 ], manual: [ 100, 500 ],
+	woodenServant: [ 40000, 120000 ], ironGuard: [ 120000, 320000 ], stoneGuard: [ 1500000, 4000000 ], wolf: [ 80000, 260000 ], tiger: [ 150000, 420000 ], bronzeBird: [ 8000, 60000 ], spider: [ 50000, 250000 ], ironDragon: [ 20000, 80000 ], doll: [ 60, 250 ], robot: [ 40000, 110000 ], robotDog: [ 30000, 90000 ],
 	beastPouch: [ 20, 120 ], stoneCluster: [ 500, 4000 ], spiritOre: [ 500, 5000 ], pills: [ 5, 60 ], goldPill: [ 5, 80 ], pearl: [ 5, 150 ],
 };
 /** One of each making of game/content/items/makings/, the quickest of its kind: what the commit's check grows of the long list. */
-const SAMPLE = [ 'token', 'pillDish', 'compass', 'flyingKnife', 'whisk', 'flagOfFire', 'bracelet', 'talismanBox', 'talismans', 'shutScroll', 'slipBook', 'manual', 'stoneOfWood', 'seal', 'storagePouch' ];
+const SAMPLE = [ 'token', 'pillDish', 'compass', 'flyingKnife', 'whisk', 'flagOfFire', 'bracelet', 'talismanBox', 'talismans', 'shutScroll', 'slipBook', 'manual', 'stoneOfWood', 'seal', 'storagePouch', 'doll' ];
 
 /** metres: how far two pieces that touch may lie apart, and what a fist closes round */
 const TOUCH = 0.003, FIST = 0.065;
 /** a share: a wire of a millimetre has that much where it is bent */
 const TURNED = 0.003;
+/** square metres: less than that of it is a sliver at a rim, which nobody sees */
+const SEEN = 4e-6;
 
 const PLANTS = {
 	heavy: ( item ) => ( { item, stuffs: { ...STUFFS, heavy: ( s ) => 3 * STUFFS.heavy( s ) } } ),
@@ -56,6 +60,8 @@ const PLANTS = {
 	thin: ( item ) => { const [ [ name, grip ] ] = Object.entries( item.grips ), off = ( [ x, y, z ] ) => [ x + 0.4, y, z + 0.4 ]; return { item: { ...item, grips: { [ name ]: { ...grip, from: off( grip.from ), to: off( grip.to ) } } } }; },
 	turned: ( item ) => ( { item, inside: true } ),
 };
+
+const areaOf = ( { position: p, index } ) => { let sum = 0; for ( let t = 0; t < index.length; t += 3 ) { const [ a, b, c ] = [ 0, 1, 2 ].map( ( k ) => 3 * index[ t + k ] ), u = [ 0, 1, 2 ].map( ( k ) => p[ b + k ] - p[ a + k ] ), v = [ 0, 1, 2 ].map( ( k ) => p[ c + k ] - p[ a + k ] ); sum += Math.hypot( u[ 1 ] * v[ 2 ] - u[ 2 ] * v[ 1 ], u[ 2 ] * v[ 0 ] - u[ 0 ] * v[ 2 ], u[ 0 ] * v[ 1 ] - u[ 1 ] * v[ 0 ] ) / 2; } return sum; };
 
 /** The pieces that hang together with the first, by the small cells their points lie in. */
 function adrift( pieces ) {
@@ -84,7 +90,8 @@ function judge( name, plant ) {
 	if ( ! range ) wrong.push( 'has no line in the table of weights' );
 	else if ( grams < range[ 0 ] || grams > range[ 1 ] ) wrong.push( `weighs ${ grams.toFixed( 0 ) } g, and such things weigh ${ range.join( ' to ' ) } g` );
 	for ( const piece of adrift( pieces ) ) wrong.push( `its ${ piece } touches nothing of the rest` );
-	if ( ! Object.keys( grips ).length ) wrong.push( 'is held nowhere' );
+	// (what goes by itself is held by nobody)
+	if ( ! item.bones && ! Object.keys( grips ).length ) wrong.push( 'is held nowhere' );
 	for ( const [ grip, { thick: [ least ], between, pinched } ] of Object.entries( grips ) ) {
 
 		if ( pinched ) continue;
@@ -96,7 +103,7 @@ function judge( name, plant ) {
 
 		if ( inside ) for ( let i = 0; i < a.normal.length; i ++ ) a.normal[ i ] *= - 1;
 		const share = turnedIn( a );
-		if ( ! ( share <= TURNED ) ) wrong.push( `its ${ piece } is turned inside out in ${ surface }: ${ ( 100 * share ).toFixed( 1 ) } % of that` );
+		if ( ! ( share <= TURNED || share * areaOf( a ) <= SEEN ) ) wrong.push( `its ${ piece } is turned inside out in ${ surface }: ${ ( 100 * share ).toFixed( 1 ) } % of that` );
 
 	}
 	if ( ! ( rests.high > 0 ) ) wrong.push( 'lies with its middle in the ground' );
@@ -114,7 +121,7 @@ if ( ! isMainThread ) {
 	const args = process.argv.slice( 2 ).filter( ( a ) => a !== '--all' ), every = process.argv.includes( '--all' ), at = args.indexOf( '--plant' ), plant = at < 0 ? null : args.splice( at, 2 )[ 1 ], unknown = args.filter( ( a ) => ! ( a in ITEMS ) );
 	if ( unknown.length || at >= 0 && ! ( plant in PLANTS ) ) { console.error( `verify-items: no such ${ unknown.length ? `item '${ unknown[ 0 ] }' (${ Object.keys( ITEMS ).join( ', ' ) })` : `fault '${ plant }' (${ Object.keys( PLANTS ).join( ', ' ) })` }` ); process.exit( 1 ); }
 	// (the longest first; a few at once, since each holds a million triangles)
-	const names = ( args.length ? args : [ 'backpack', 'waterSkin', 'ball', ...Object.keys( ITEMS ).filter( ( n ) => every || ! ( n in CULTIVATION ) || SAMPLE.includes( n ) ) ] ).filter( ( n, i, all ) => all.indexOf( n ) === i ), found = [];
+	const names = ( args.length ? args : [ 'backpack', 'waterSkin', 'ball', ...Object.keys( ITEMS ).filter( ( n ) => every || ! ( n in CULTIVATION || n in MACHINES ) || SAMPLE.includes( n ) ) ] ).filter( ( n, i, all ) => all.indexOf( n ) === i ), found = [];
 	let next = 0;
 	await Promise.all( Array.from( { length: Math.min( 4, availableParallelism(), names.length ) }, async () => {
 

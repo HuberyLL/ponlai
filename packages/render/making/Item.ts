@@ -15,6 +15,7 @@ import type { Rgb } from '../ground/Skin.ts';
 import { type Band, growBand, outOf } from './Band.ts';
 import { type Basket, twistRods, weaveBasket } from './Basket.ts';
 import { growAlong } from './Bend.ts';
+import { type Bones, type Posture, stood } from './Bones.ts';
 import { seedOf } from './Build.ts';
 import type { Cane } from './Cane.ts';
 import { type Carved, growCarved } from './Carved.ts';
@@ -75,6 +76,8 @@ export type Piece = Made & {
 	times?: ReadonlyArray<{ at: Spot; turn?: Readonly<Vec> }>;
 	/** which move it takes part in */
 	moves?: string;
+	/** the bone it goes with, in a thing with joints; it is told as it lies when all of them are at rest */
+	bone?: string;
 	/** how long ago it was made, 0 new to 1, for the materials that go darker with the years; a little without it */
 	old?: number;
 	/** the material that says how heavy it is, where its surface is only a coat */
@@ -94,6 +97,9 @@ export interface Item {
 	grips: Readonly<Record<string, Grip>>;
 	uses?: readonly Use[];
 	moves?: Readonly<Record<string, Move>>;
+	/** what its stiff parts hang on and turn about ( Bones.ts ), and how it stands when it is told nothing else */
+	bones?: Bones;
+	stands?: Posture;
 	/** what of it shines: where, its colour, how strong, watts, and how large, metres */
 	lights?: ReadonlyArray<{ at: Vec; colour: Rgb; power: number; size: number }>;
 	/** what it holds when it is full: the material, cubic metres */
@@ -139,8 +145,8 @@ function standing( { out, up = [ 0, 1, 0 ] }: Place ): readonly [ Vec, Vec, Vec 
 
 const isRope = ( of: LaidRope | Band ): of is LaidRope => 'strands' in of;
 
-/** Grows it. `pose`: how far each of its moves has gone, 0 to 1, and how far a bow is `drawn`, metres. */
-export function growItem( item: Item, stuffs: Stuffs, seed: number, pose: Readonly<Record<string, number>> = {} ): GrownItem {
+/** Grows it. `pose`: how far each of its moves has gone, 0 to 1, and how far a bow is `drawn`, metres; `posture`: how its joints are turned. */
+export function growItem( item: Item, stuffs: Stuffs, seed: number, pose: Readonly<Record<string, number>> = {}, posture: Posture = item.stands ?? {} ): GrownItem {
 
 	const grown = new Map<string, GrownMesh>(), places = new Map<string, ( at: ReadonlyArray<number | string> ) => Place>(), felts = new Map<string, Felt>(), bows = new Map<string, Bent>();
 	const canvases = new Map<string, ( part: string | undefined, side: 1 | - 1 ) => Lying>();
@@ -327,9 +333,17 @@ export function growItem( item: Item, stuffs: Stuffs, seed: number, pose: Readon
 	const uses: Use[] = [ ...Object.values( grips ).filter( ( g ) => g.worn ).map( ( g ): Use => ( { as: 'held', from: g.from, to: g.to, reach: 0.62 * g.thick[ 1 ] + 0.006, much: g.worn! } ) ), ...item.uses ?? [] ];
 	for ( const mesh of grown.values() ) use( mesh, uses, foot, stuffs.coloured, seed );
 	// ---- what it weighs, how it moves, how it lies
-	const pieces = [ ...grown ].map( ( [ name, mesh ] ) => {
+	const stands = stood( item.bones ?? {}, posture ), pieces = [ ...grown ].map( ( [ name, mesh ] ) => {
 
 		const piece = item.pieces[ name ], weight = weighed( mesh, ( surface ) => stuffs.heavy( piece.weighs ?? surface ), piece.by === 'stretching' ? { [ piece.of.of.surface ]: piece.of.real } : piece.by === 'unfolding' ? { [ piece.of.cover.surface ]: piece.of.real } : piece.by === 'tracing' ? { [ piece.of.surface ]: piece.of.high } : piece.wall ? Object.fromEntries( [ ...mesh.surfaces.keys() ].map( ( s ) => [ s, piece.wall! ] ) ) : {} ), { middle } = weight, move = piece.moves ? item.moves?.[ piece.moves ] : undefined, gone = piece.moves ? pose[ piece.moves ] ?? 0 : 0, { old = 0.12 } = piece;
+		if ( piece.bone ) {
+
+			const on = stands.get( piece.bone );
+			if ( ! on ) throw new Error( `'${ name }' goes with '${ piece.bone }', which is no bone of it` );
+			const { at, x, y } = on, z = cross( x, y );
+			return { name, mesh, at, x, y, old, weight: { ...weight, middle: [ 0, 1, 2 ].map( ( a ) => at[ a ] + x[ a ] * middle[ 0 ] + y[ a ] * middle[ 1 ] + z[ a ] * middle[ 2 ] ) as Vec } };
+
+		}
 		if ( piece.moves && ! move ) throw new Error( `'${ name }' takes part in a move '${ piece.moves }' that is not told` );
 		if ( ! move || ! gone ) return { name, mesh, at: [ 0, 0, 0 ] as Vec, x: [ 1, 0, 0 ] as Vec, y: [ 0, 1, 0 ] as Vec, weight, old };
 		const t = unit( move.way ), a = move.by * gone;
