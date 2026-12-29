@@ -27,6 +27,7 @@ import { Casts } from './guests/Casts.ts';
 import { Hides } from './guests/Hides.ts';
 import type { Guest, Lit, Moment } from './guests/Guest.ts';
 import held from './guests/held.wgsl?raw';
+import coat from './land/coat.wgsl?raw';
 import corner from './land/corner.wgsl?raw';
 import ground from './land/ground.wgsl?raw';
 import land from './land/land.wgsl?raw';
@@ -211,8 +212,8 @@ export class OpenWorld {
 
 		}
 		const target = own | TEXTURE.TARGET, front = (): GpuTexture => texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), moves = (): GpuTexture => texture( 'moves', 'rgba16float', 1, target ), drawn = this.drawns.take( width, height, () => ( {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: moves(), rests: texture( 'rests', 'rgba16uint', 1, target ), bodies: null, near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
-			front: front(), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), laid: texture( 'laid', 'r32float' ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ), past: null,
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: moves(), rests: texture( 'rests', 'rgba16uint', 1, target ), bodies: null, near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float', 1, target ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			front: front(), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float', 1, target ), lit: texture( 'lit', 'rgba16float', 1, target ), laid: texture( 'laid', 'r32float' ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ), past: null,
 		} ) );
 		// ( hair alone has so much to tell )
 		if ( this.guests.some( ( guest ) => guest.comb ) ) drawn.bodies ??= kit.buffer( 'bodies', width * height * 16 );
@@ -323,9 +324,9 @@ export class OpenWorld {
 		kit.submit( 'eye', ( encoder ) => {
 
 			lawn.lay( encoder, look.eye, this.tiles, { frame: uniform, vertices, slots } );
-			// ( the ground first shows only how deep it lies: what it is like is asked last, where nothing stands before it )
-			const deep = { view: t.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' }, under = encoder.beginRenderPass( { label: 'ground depth', colorAttachments: [], depthStencilAttachment: deep } ), code = frame + corner + shares + DAMP + rained + ground + land, inside = planesOf( still.clip ), facing = { cullMode: 'back', frontFace: 'ccw' };
-			kit.render( 'ground depth', code, { fragment: null, primitive: facing, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( under, lies );
+			// ( the ground first tells only where it lies and what it is: how that looks is worked out last, where nothing stands before it. Two pictures that the water fills later hold it so long )
+			const deep = { view: t.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' }, inside = planesOf( still.clip ), under = encoder.beginRenderPass( { label: 'ground', colorAttachments: [ t.watered, t.wetted ].map( ( c ) => ( { view: c.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ) ), depthStencilAttachment: deep } );
+			kit.render( 'ground', frame + corner + land, { targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: { cullMode: 'back', frontFace: 'ccw' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( under, lies );
 			quads = this.tiles.draw( under, inside, look.eye );
 			under.end();
 			things.draw( encoder, view, t.depth, this.fine );
@@ -334,14 +335,15 @@ export class OpenWorld {
 			far.find( encoder, 'eye', still.clip, still, false, before );
 			lawn.sow( encoder, uniform, still, before );
 			const over = encoder.beginRenderPass( {
-				label: 'ground', colorAttachments: [ ...[ t.colours, t.facing, t.moves ].map( ( c ) => ( { view: c.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ) ), { view: ids.createView(), loadOp: 'load', storeOp: 'store' } ],
+				label: 'grass, far trees', colorAttachments: [ ...[ t.colours, t.facing, t.moves ].map( ( c ) => ( { view: c.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ) ), { view: ids.createView(), loadOp: 'load', storeOp: 'store' } ],
 				depthStencilAttachment: { ...deep, depthLoadOp: 'load' },
 			} );
 			lawn.draw( over, uniform, lies.roofs );
 			far.draw( over, 'eye', uniform, smoothly );
-			kit.render( 'ground', code, { targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint', writeMask: 0 } ], primitive: facing, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'equal' } } ).set( over, lies );
-			this.tiles.draw( over, inside, look.eye );
 			over.end();
+			const coating = encoder.beginComputePass( { label: 'ground, coat' } );
+			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, coat ] ).run( coating, { ...lies, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+			coating.end();
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, { ...water.lies, roofs: lies.roofs } );
 			// ( the things and the ground have told of every pixel by now: a guest that stands before them tells of its own )
 			const solid = guests.filter( ( guest ) => guest.stand );

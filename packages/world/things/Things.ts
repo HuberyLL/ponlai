@@ -394,7 +394,7 @@ export class Things {
 
 	}
 
-	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, and what behind.wgsl reads. */
+	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, 0xffffffff where it is none and 0xfffffffe where one of those has been drawn since, and what behind.wgsl reads. */
 	get drawn(): { ids: GpuTexture; before: Bindings } {
 
 		if ( ! this.target ) throw new Error( 'things: nothing has been drawn' );

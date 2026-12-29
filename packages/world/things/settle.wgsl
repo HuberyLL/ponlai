@@ -60,7 +60,8 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
 	let id = textureLoad( ids, at.xy, 0 ).x;
-	if ( id == 0xffffffff ) { return; }
+	// ( the ground, or grass and far trees: Things.ts `drawn` )
+	if ( id >= 0xfffffffe ) { return; }
 	let uv = ( vec2f( at.xy ) + 0.5 ) * frame.size.zw;
 	let way = wayOf( &frame, uv );
 	let a = ask( id, frame.eye.xyz, way, wayOf( &frame, uv + vec2f( frame.shown.z, 0 ) ), wayOf( &frame, uv + vec2f( 0, frame.shown.w ) ) );
