@@ -29,6 +29,9 @@ fn probeAt( level: u32, c: vec3u ) -> u32 { return halvesBefore( level ) * ( PRO
 /** Where the textures have what a cell stops of the high things' (the low things' lies LOW_THINGS beside it), and how much of the sun the mist round a probe sees. */
 const LOW_THINGS = vec3u( CELLS.x, 0, 0 );
 fn stopsAt( level: u32, c: vec3u ) -> vec3u { return keptCell( level, c ) + vec3u( 0, halvesBefore( level ) * CELLS.y / 2, 0 ); }
+/** So many cells each way make a block, of which one number says whether anything is in it (gaps.wgsl); and where that is kept. */
+const BLOCK = 4u;
+fn blockAt( level: u32, c: vec3u ) -> vec3u { return stopsAt( level, c ) / BLOCK; }
 fn mistAt( level: u32, c: vec3u ) -> vec3u { return keptProbe( level, c ) + vec3u( 0, 0, level * PROBES.z ); }
 
 /** The room of a level's part and term in the probes' textures: its probes, with those of the far side once more round

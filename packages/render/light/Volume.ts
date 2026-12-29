@@ -24,6 +24,7 @@ import probes from './probes.wgsl?raw';
 import points from './points.wgsl?raw';
 import send from './send.wgsl?raw';
 import splat from './splat.wgsl?raw';
+import gaps from './gaps.wgsl?raw';
 import settle from './settle.wgsl?raw';
 import skin from './skin.wgsl?raw';
 import skinned from './skinned.wgsl?raw';
@@ -53,6 +54,8 @@ const CELL = 0.1;
 const UNDER: Vec = [ 64, 16, 64 ], UNDER_FLAT: Vec = [ 64, 12, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
 const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8;
 const isFlat = ( level: number ) => level >= FLAT && level < FLAT + FLATS;
+/** So many cells each way make a block, of which is kept whether anything is in it (levels.wgsl). A level goes on by whole blocks: no less than this in each of `STEP`. */
+const BLOCK = 4;
 /** How many cells a level has each way. */
 const cellsOf = ( level: number ): Vec => isFlat( level ) ? [ CELLS[ 0 ], CELLS[ 1 ] / 2, CELLS[ 2 ] ] : CELLS;
 /** So many levels as whole ones, in a store that has one after another. */
@@ -147,6 +150,8 @@ export class Volume {
 	private pieces: GpuBuffer | null = null;
 	private rays: GpuBuffer | null = null;
 	private readonly stops: GpuTexture;
+	/** which blocks of them hold anything (gaps.wgsl) */
+	private readonly gaps: GpuTexture;
 	private readonly faces: GpuBuffer;
 	private readonly scratch: GpuBuffer;
 	private readonly glow: GpuBuffer;
@@ -158,7 +163,7 @@ export class Volume {
 	/** stands for the map of a ground that has one colour */
 	private readonly white: GpuTexture;
 	private readonly soil: Bindings;
-	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'bounced' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'skytaken' | 'fog', ComputeStep>;
+	private readonly steps: Record<'splat' | 'settle' | 'gaps' | 'skin' | 'skinned' | 'bounced' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'skytaken' | 'fog', ComputeStep>;
 	private readonly mist: GpuBuffer;
 	private readonly sunMist: GpuTexture;
 	private readonly mistGlow: GpuBuffer;
@@ -174,6 +179,7 @@ export class Volume {
 		const cells = CELLS[ 0 ] * CELLS[ 1 ] * CELLS[ 2 ], each = PROBES[ 0 ] * PROBES[ 1 ] * PROBES[ 2 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, whole = together( count );
 		const flat = ( label: string, layers: number ) => kit.texture( label, 'rgba16float', [ CELLS[ 0 ], CELLS[ 2 ], layers ], usage | TEXTURE.COPY_DST );
 		this.stops = kit.texture( 'cells, what they stop', 'rgba8unorm', [ CELLS[ 0 ] * 2, CELLS[ 1 ] * whole, CELLS[ 2 ] ], usage, '3d' );
+		this.gaps = kit.texture( 'blocks of cells, whether anything is there', 'rgba8unorm', [ CELLS[ 0 ] / BLOCK, CELLS[ 1 ] * whole / BLOCK, CELLS[ 2 ] / BLOCK ], usage, '3d' );
 		const terms = ( label: string, format: string, many: number ) => kit.texture( label, format, [ ( PROBES[ 0 ] + 2 ) * PARTS, PROBES[ 1 ] * whole + 2 * count, ( PROBES[ 2 ] + 2 ) * many ], usage, '3d' );
 		this.probes = terms( 'probes', 'rgba16float', 1 );
 		this.leans = terms( 'probes, their other terms', 'rgba8snorm', TERMS - 1 );
@@ -194,10 +200,10 @@ export class Volume {
 		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * count ], usage, '3d' );
 		this.mistGlow = kit.buffer( 'the light of the mist', each * whole * 8 );
 		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, leans: this.leans, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
-		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
+		this.cells = { ...this.floor.bindings, stops: this.stops, gaps: this.gaps, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
 		this.steps = {
-			splat: step( 'splat', points, splat ), settle: step( 'settle', levels, settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', levels, skinned ),
+			splat: step( 'splat', points, splat ), settle: step( 'settle', levels, settle ), gaps: step( 'gaps', levels, floorCode, gaps ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', levels, skinned ),
 			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, soil, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, floorCode, skytaken ),
 			fog: step( 'the light of the mist', levels, fog ),
 		};
@@ -375,6 +381,8 @@ export class Volume {
 			this.level( 'settle', steps.settle, 'which', which( ratio, o, size ), { volume, cover: scratch, stops: this.stops }, groups( size ) );
 
 		} );
+		const { size } = this.windows[ level ], block = first.map( ( f, a ) => ( f + ( low[ a ] % size[ a ] + size[ a ] ) % size[ a ] ) / BLOCK ), blocks = many.map( ( m, a ) => Math.ceil( block[ a ] + m / BLOCK ) - Math.floor( block[ a ] ) );
+		this.level( 'gaps', steps.gaps, 'asked', new Uint32Array( [ level, 0, 0, 0, ...block.map( Math.floor ), 0, ...blocks, 0 ] ), { ...this.floor.bindings, volume, stops: this.stops, gaps: this.gaps }, groups( blocks ) );
 		pieces( COUNTED, ( o, size, at, end ) => {
 
 			this.clear( size[ 0 ] * size[ 1 ] * size[ 2 ] * FACES );
@@ -502,7 +510,7 @@ export class Volume {
 
 	destroy(): void {
 
-		for ( const one of [ this.probes, this.leans, this.levels, this.stops, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
+		for ( const one of [ this.probes, this.leans, this.levels, this.stops, this.gaps, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
 
 	}
 

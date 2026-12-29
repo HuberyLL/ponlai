@@ -2,6 +2,7 @@
 // A ray's way through the cells and over the ground: the light it gathers and what stops it. Declares
 // its bindings itself, beside the ground's.
 @group( 1 ) @binding( 2 ) var stops: texture_3d<f32>;       // the high things' cells, level by level, then the low things' (settle.wgsl)
+@group( 1 ) @binding( 8 ) var gaps: texture_3d<f32>;        // which blocks of cells hold anything (gaps.wgsl)
 @group( 1 ) @binding( 4 ) var<storage, read> faces: array<vec2u>;     // each cell's, packed (volume.wgsl)
 @group( 1 ) @binding( 5 ) var<storage, read> glow: array<vec4u>;      // and the light they send
 @group( 1 ) @binding( 6 ) var floorGlow: texture_2d_array<f32>;
@@ -31,6 +32,7 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 	var high = 1.0;
 	var low = 1.0;
 	var over = p.y - floorAt( p );     // how high the ray runs over the ground
+	var known = true;                  // that is so: not after a leap
 	var met = false;
 	var last = vec3f( 0 );
 	// what a cell shows to one who looks along the ray, of each of its terms
@@ -57,12 +59,28 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 
 		}
 		if ( gone ) { break; }
+		let cell = vec3u( q );
+		if ( mist.thick == 0 && textureLoad( gaps, blockAt( level, cell ), 0 ).x == 0 ) {
+
+			// (nothing is there: on by as many steps as would have ended up in this block, on this level)
+			let low_ = vec3f( cell / BLOCK * BLOCK );
+			let edge = select( max( low_, volume.begins[ level ].xyz ), min( low_ + f32( BLOCK ), volume.ends[ level ].xyz ), d > vec3f( 0 ) );
+			let ways = select( ( edge - q ) / d, vec3f( 1e6 ), abs( d ) < vec3f( 1e-5 ) );
+			var steps = min( ways.x, min( ways.y, ways.z ) );
+			if ( level < widest() ) { steps = min( steps, 1 / max( spread, 1e-6 ) - t / size ); }
+			t += size * ( floor( max( steps, 0 ) ) + 1 );
+			known = false;
+			continue;
+
+		}
+		let begin = p + d * t;
 		t += size;
 		var share = 1.0;               // how much of this step lies before the ground
 		var grounded = false;
 		let end = p + d * t;
 		if ( end.y < span.highest + 2 * size ) {
 
+			if ( ! known ) { over = begin.y - floorAt( begin ); known = true; }
 			let next = end.y - floorAt( end );
 			if ( next < 0 ) {
 
@@ -73,7 +91,6 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 			over = next;
 
 		}
-		let cell = vec3u( q );
 		if ( mist.thick > 0 && end.y < mist.top ) {
 
 			let words = mistGlow[ probeAt( level, cell / 2 ) ];
