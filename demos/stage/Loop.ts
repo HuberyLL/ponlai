@@ -8,7 +8,8 @@ import { Beat } from './Beat.ts';
 import { Pairs } from './Pairs.ts';
 import { type Stage, tick } from './Stage.ts';
 
-const BEHIND = 8;
+/** So many pictures may be on their way: each more is a picture's time later that a hand's move is seen, and with one alone the card stands still between two. */
+const BEHIND = 2;
 /** what comes late comes in sight after so many milliseconds */
 const PATIENCE = 20000;
 /** the longest step from one picture to the next, seconds */
@@ -134,7 +135,7 @@ export class Loop {
 			this.asked = requestAnimationFrame( turn );
 			if ( this.pairs && this.shown && ! this.waits ) return this.paired( ms, this.pairs );
 			// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
-			// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
+			// beat keeps the script from running ahead, and only a card that has fallen behind is waited for )
 			this.beat.every = this.page.rate ? 0 : this.page.picture?.().frameDivisor ?? 0;
 			if ( ! this.beat.due( ms ) || this.ahead >= this.behind || this.stage.kit.waits ) return;
 			this.beat.hear( this.world.told.time );
