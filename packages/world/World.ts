@@ -62,7 +62,7 @@ import { ALONE, FACETS } from './water/mirrors.ts';
 import wet from './water/water.wgsl?raw';
 
 /** how far what is drawn may lie from the finest, pixels: always the same, however long the card takes. Only where the lists of what is drawn are fuller than FULL would something be left out: there it is more, at most AT_ALL, until they are emptier than NEARLY */
-const LIMIT = 0.7, FULL = 0.92, NEARLY = 0.75, AT_ALL = 6;
+const LIMIT = 1, FULL = 0.92, NEARLY = 0.75, AT_ALL = 6;
 /** the side of the square of lots that the ground wanders by ( shares.wgsl ) */
 const LOTS = 256;
 /** where in the frame's numbers those of the rain begin, bytes ( picture/frame.wgsl `rain` ) */
