@@ -10,6 +10,29 @@ import skyhalves from './skyhalves.wgsl?raw';
 /** `near`: the levels of the low things' maps, `wide`: of those of everything; `over`: what stands farther than this toward a direction from the places they serve counts as standing there, metres */
 export interface SkylightOptions { directions: number; size: number; near: readonly Level[]; wide: readonly Level[]; over: number; /** so far may a map lag behind the camera (Maps.ts) */ slack: number }
 
+/** What all of the directions bring to a card, by the way it faces: a colour for each of x, y, z, and for each of the fifteen products of four of them (sky.wgsl `skyOn`). */
+export function onCards( toward: readonly Vec[], light: readonly Vec[] ): Float32Array<ArrayBuffer> {
+
+	const on = new Float32Array( ON * 4 ), [ A, B, C ] = [ 15 / 256, 210 / 256, - 105 / 256 ];
+	// ( a card counts a direction by the cosine between them, no less than 0: c/2 + A + B c² + C c⁴, up to the fifth order )
+	toward.forEach( ( d, i ) => {
+
+		const s = d.map( ( a ) => a * a ), m = d.map( ( a, k ) => a * d[ ( k + 1 ) % 3 ] ), three = [ 0, 1, 2 ];
+		[
+			...d.map( ( a ) => a / 2 ),
+			...three.map( ( k ) => A + B * s[ k ] + C * s[ k ] ** 2 ),
+			...three.map( ( k ) => 2 * A + B * ( s[ k ] + s[ ( k + 1 ) % 3 ] ) + 6 * C * s[ k ] * s[ ( k + 1 ) % 3 ] ),
+			...three.flatMap( ( k ) => three.map( ( j ) => 2 * B * m[ j ] + C * ( j === ( k + 1 ) % 3 ? 12 : 4 ) * s[ k ] * m[ j ] ) ),
+		].forEach( ( a, k ) => three.forEach( ( c ) => { on[ k * 4 + c ] += a * light[ i ][ c ]; } ) );
+
+	} );
+	return on;
+
+}
+
+/** So many colours that is. */
+const ON = 18;
+
 export class Skylight {
 
 	bindings: Bindings;
@@ -33,7 +56,7 @@ export class Skylight {
 		// (the probes know what the ground hides of the sky, softly: drawn here too, it would take the lowest light twice)
 		this.near = new Maps( kit, casters, { label: 'sky, low things', size, count: directions, levels: near, over, slack, which: [ 'low', 'firm' ] } );
 		this.wide = new Maps( kit, casters, { label: 'sky, everything', size, count: directions, levels: wide, over, slack, which: EVERYTHING } );
-		this.skies = kit.uniform( 'skies', new Uint32Array( [ directions, wide.length, 0, 0 ] ) );
+		this.skies = kit.uniform( 'skies', new Uint32Array( [ directions, wide.length, 0, 0, ...new Array<number>( ON * 4 ).fill( 0 ) ] ) );
 		this.picture = kit.texture( 'the sky', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		this.given = kit.texture( 'the sky, as it is given', 'rgba32float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		this.bindings = { nearMaps: this.near.depth, nears: this.near.numbers, skies: this.skies, wideMaps: this.wide.depth, wides: this.wide.numbers, skyTaps: kit.sampler( 'sky taps', false ), skyPicture: this.picture, skyBlend: kit.sampler( 'the sky, blended', true, 'repeat' ) };
@@ -45,6 +68,7 @@ export class Skylight {
 
 		const shares = sharedOut( sky, this.toward );
 		this.show( sky );
+		this.kit.device.queue.writeBuffer( this.skies, 16, onCards( this.toward, shares ) );
 		return [ this.near, this.wide ].flatMap( ( maps ) => maps.want( this.toward, shares, middle ) );
 
 	}

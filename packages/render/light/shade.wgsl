@@ -279,22 +279,31 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	out.shut = Lit( hiding( fields.things[ 0 ], into.x ), hiding( fields.things[ 1 ], into.y ), hiding( fields.things[ 2 ], 1 ) * ( shine.sent * rises ) );
 	if ( tree ) {
 
-		// (the sky itself, direction by direction, through what mist there is before it)
-		var sunk = vec2f( 0 );
-		for ( var i = 0u; i < skies.directions; i ++ ) {
+		if ( mist.thick == 0 ) {
 
-			let toward = wides[ i ].toward.xyz;
-			let clear = leftAfter( wayFrom( p, toward ) );
-			let c = dot( n, toward );
-			let light = wides[ i ].light.rgb * clear;
-			out.open.front += light * max( c, 0 );
-			out.open.back += light * max( - c, 0 );
-			sunk += ( 1 - clear ) * vec2f( max( c, 0 ), max( - c, 0 ) );
+			out.open.front = skyOn( n );
+			if ( any( t.through > vec3f( 0 ) ) ) { out.open.back = skyOn( - n ); }
+
+		} else {
+
+			// (through the mist before it, direction by direction)
+			var sunk = vec2f( 0 );
+			for ( var i = 0u; i < skies.directions; i ++ ) {
+
+				let toward = wides[ i ].toward.xyz;
+				let clear = leftAfter( wayFrom( p, toward ) );
+				let c = dot( n, toward );
+				let light = wides[ i ].light.rgb * clear;
+				out.open.front += light * max( c, 0 );
+				out.open.back += light * max( - c, 0 );
+				sunk += ( 1 - clear ) * vec2f( max( c, 0 ), max( - c, 0 ) );
+
+			}
+			sunk *= 2 * PI / f32( skies.directions );
+			out.round.front += mistSending( fields.mist.rgb, fields.mist.w, normalize( n + vec3f( 0, 1.001, 0 ) ) ) * sunk.x;
+			out.round.back += mistSending( fields.mist.rgb, fields.mist.w, normalize( vec3f( 0, 1.001, 0 ) - n ) ) * sunk.y;
 
 		}
-		sunk *= 2 * PI / f32( skies.directions );
-		out.round.front += mistSending( fields.mist.rgb, fields.mist.w, normalize( n + vec3f( 0, 1.001, 0 ) ) ) * sunk.x;
-		out.round.back += mistSending( fields.mist.rgb, fields.mist.w, normalize( vec3f( 0, 1.001, 0 ) - n ) ) * sunk.y;
 		if ( rises > 0 && shine.sent > 0 ) {
 
 			let clear = leftAfter( wayFrom( p, above ) );

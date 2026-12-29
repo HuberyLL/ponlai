@@ -1,6 +1,6 @@
 // needs: common.wgsl
 // The sky as many directions, each with a map of everything. Declares its bindings itself, beside the sun's.
-struct Skies { directions: u32, levels: u32 }     // no directions: no sky
+struct Skies { directions: u32, levels: u32, on: array<vec4f, 18> }     // no directions: no sky; on: what all of them bring to a card, by the way it faces (`skyOn`)
 
 @group( 2 ) @binding( 9 ) var<uniform> skies: Skies;
 @group( 2 ) @binding( 10 ) var wideMaps: texture_depth_2d_array;
@@ -20,6 +20,23 @@ fn skySeen( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 	}
 	return - 1;
+
+}
+
+/** What all of the directions together bring to a card that faces `n`, where nothing is in the way; its back gets `skyOn( - n )`. A card takes light in so
+ * blurred that few terms tell it (Ramamoorthi and Hanrahan 2001): those that change once over the sphere, and those of the fourth power, which hold the even ones. */
+fn skyOn( n: vec3f ) -> vec3f {
+
+	let s = n * n;
+	let m = n * n.yzx;
+	let t = s * s.yzx;
+	var light = skies.on[ 0 ].rgb * n.x + skies.on[ 1 ].rgb * n.y + skies.on[ 2 ].rgb * n.z
+		+ skies.on[ 3 ].rgb * ( s.x * s.x ) + skies.on[ 4 ].rgb * ( s.y * s.y ) + skies.on[ 5 ].rgb * ( s.z * s.z )
+		+ skies.on[ 6 ].rgb * t.x + skies.on[ 7 ].rgb * t.y + skies.on[ 8 ].rgb * t.z;
+	light += ( skies.on[ 9 ].rgb * m.x + skies.on[ 10 ].rgb * m.y + skies.on[ 11 ].rgb * m.z ) * s.x;
+	light += ( skies.on[ 12 ].rgb * m.x + skies.on[ 13 ].rgb * m.y + skies.on[ 14 ].rgb * m.z ) * s.y;
+	light += ( skies.on[ 15 ].rgb * m.x + skies.on[ 16 ].rgb * m.y + skies.on[ 17 ].rgb * m.z ) * s.z;
+	return max( light, vec3f( 0 ) );
 
 }
 
