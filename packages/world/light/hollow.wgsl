@@ -7,6 +7,10 @@
 @group( 0 ) @binding( 3 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 4 ) var last: texture_2d<f32>;
 @group( 0 ) @binding( 5 ) var hollows: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 6 ) var<storage, read> near: array<vec4f>;      // what near things send, the fourth 0 where that is not known ( light.wgsl )
+@group( 0 ) @binding( 7 ) var<uniform> nearer: vec4f;                 // how much of it is shown, and where that ends; the fourth: 1 while lightning burns
+/** Pixels at the edge of what is asked read from here too, metres. */
+const EDGE = 0.95;
 const PI = 3.14159265;
 const WIDE = 2.2;      // metres
 const LOOKS = 6;
@@ -22,6 +26,8 @@ fn sees( uv: vec2f ) -> vec3f { return placeOf( &frame, uv, textureLoad( depths,
 	if ( depth == 0 ) { textureStore( hollows, at.xy, vec4f( 1, 1, 0, 0 ) ); return; }
 	let far = frame.lens.x / depth;
 	let p = placeOf( &frame, ( vec2f( pixel ) + 0.5 ) * frame.size.zw, depth );
+	// ( the light round the eye knows what stands beside a place: nobody asks here )
+	if ( nearer.x >= 1 && nearer.w == 0 && distance( p, frame.eye.xyz ) < EDGE * nearer.y && near[ u32( pixel.y ) * u32( frame.size.x ) + u32( pixel.x ) ].w > 0 ) { textureStore( hollows, at.xy, vec4f( 1, far, 0, 0 ) ); return; }
 	let v = normalize( frame.eye.xyz - p );
 	let n = round8( textureLoad( facing, pixel, 0 ).xy );
 	let turn = woven( vec2f( at.xy ), frame.lens.z );

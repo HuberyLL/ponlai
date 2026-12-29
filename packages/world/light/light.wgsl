@@ -14,10 +14,8 @@
 @group( 0 ) @binding( 48 ) var sunken: texture_2d<f32>;                // of what lies under water: what of the lamp's light comes down to it, and how deep it lies ( sunken.wgsl )
 @group( 0 ) @binding( 49 ) var moves: texture_2d<f32>;                 // the fourth: what it is ( faces.wgsl )
 @group( 0 ) @binding( 46 ) var<storage, read> near: array<vec4f>;      // what near things send to the eye, as the light round it has worked it out ( Around.ts ); the fourth: 0 where it has not
-@group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown
+@group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown; from where on, metres, it gives way to what this file tells, and to where
 @group( 0 ) @binding( 50 ) var<storage, read> calm: vec4f;                // the sky's light on all faces together, the first of `fallen`, as it was when no lightning burned
-/** From here on that light gives way to this one, and to here, metres. */
-const GIVES = vec2f( 280, 390 );
 
 fn fresnel( c: f32, f0: f32 ) -> f32 { return f0 + ( 1 - f0 ) * pow( 1 - c, 5.0 ); }
 /** light that is thrown back, without its colour ( GGX, Smith's shadowing by Hammon 2017 ) */
@@ -45,7 +43,7 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 	let far = distance( p, frame.eye.xyz );
 	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
 	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
-	let close = select( 0.0, nearer.x * ( 1 - smoothstep( GIVES.x, GIVES.y, far ) ), by_near.w > 0 );
+	let close = select( 0.0, nearer.x * ( 1 - smoothstep( nearer.y, nearer.z, far ) ), by_near.w > 0 );
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
 	c = mix( c, by_near.rgb + flash( at.xy, uv, p, sunk ), close );

@@ -64,7 +64,7 @@ const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** so much must a mist scatter, a metre, that the light of a fire in it is seen: clear air does a tenth of that */
 const SHOWS = 5e-4;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
-const GIVES = [ 280, 390 ] as const;
+export const GIVES = [ 280, 390 ] as const;
 
 /** the level of the ground's colours that is kept for who asks for one; and what is under plants */
 const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
