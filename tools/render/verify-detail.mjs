@@ -27,10 +27,11 @@
 // Exit codes: 0 every check passes; 1 a check failed (the assertion is thrown).
 import '../kit/help.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { build, carriedAt, CORNER, PART, unpacked } from '../../packages/render/detail/data.ts';
+import { build, CORNER, PART } from '../../packages/render/detail/data.ts';
 import { hidden } from '../../packages/render/detail/Measure.ts';
 import { meshoptReady } from '../../packages/render/detail/Meshopt.ts';
 import { pack } from '../../packages/render/detail/Pack.ts';
+import { carriedAt, unpacked } from '../../packages/render/detail/Unpack.ts';
 import { mulberry32 } from '../../packages/render/util/noise.ts';
 
 await meshoptReady();
