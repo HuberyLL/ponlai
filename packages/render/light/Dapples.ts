@@ -30,8 +30,8 @@ const LAG = 0.0018;
 /** And over so much of a level's reach the eye goes on until most of its picture is new: what came in at its edge may have been told by a coarser map. */
 const RENEWS = 0.25;
 /** A level of whose picture less than this would be new waits for its next turn: nothing is drawn while eye and sun stand still, and to one who walks a level goes on
- * once for each twenty-fifth of its reach. Till then it ends so much nearer before them, where the next one tells the same. */
-const LEAST = 0.15;
+ * once for each eleventh of its reach. Till then it ends so much nearer before them, where the next one tells the same. */
+const LEAST = 0.3;
 /** Which levels take turns to be drawn: the finest every other time. And over so many pictures each is spread, all that one costs the same. */
 const TURNS = [ 0, 1, 0, 2 ];
 const SPREAD = 4;

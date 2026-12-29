@@ -96,10 +96,10 @@ export interface Piece { name: string; run(): void }
 /** Directions over the sun's disc; over a great moon's; over the sky, as each place in the picture asks them, and as the
  * probes do, so many at a time; and texels across their maps.
  * `coarse`: so many texels may what is drawn into those lie from the finest there is: a probe takes many of them together. `most`: so many of them are drawn for a picture at the most. */
-const SUN = { directions: 16, size: 1024, fallen: 2048 }, MOON = { directions: 64, size: 512 }, SKY = { directions: 64, size: 512 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 3, most: 4 };
+const SUN = { directions: 16, size: 1024, fallen: 2048 }, MOON = { directions: 64, size: 512 }, SKY = { directions: 64, size: 512 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 6, most: 3 };
 /** How far round the middle each level of the maps goes with which the probes ask the sky, metres, how high over it, and which levels' probes ask it: all they stand among is in it. `round`: over so many
  * metres of the camera's way all its directions are asked anew. Till its turn comes, what has just come in sees the sky that a level round it saw there: only the finer half of what tells one place from the next is wanting. */
-const PASTS: readonly { reach: number; tall: number; serves: readonly number[]; round: number }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ], round: 6 }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ], round: 24 }, { reach: 464, tall: 26, serves: [ 5, 6 ], round: 192 }, { reach: 1856, tall: 26, serves: [ 7, 8 ], round: 768 } ];
+const PASTS: readonly { reach: number; tall: number; serves: readonly number[]; round: number }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ], round: 12 }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ], round: 48 }, { reach: 464, tall: 26, serves: [ 5, 6 ], round: 192 }, { reach: 1856, tall: 26, serves: [ 7, 8 ], round: 768 } ];
 /** A camera that goes on by less than so far from one picture to the next stands still, metres. */
 const RESTS = 0.004;
 /** Those directions of the sky, in the order the probes ask them: each time some that lie far apart. */
@@ -108,6 +108,8 @@ const ASKED = ( ( all ) => all.map( ( _, i ) => all[ i % PAST.together * PAST.di
 const MOST = 3;
 /** So far may those of the sky and of a great moon lag behind the camera, over how far they reach: they are asked by where a place is, and one that lags tells the same. */
 const LAGS = 0.12;
+/** And those of the sun, so that less of the finest is wanting at its edge. */
+const NEARS = 0.06;
 /** After so many rounds light has gone from thing to thing often enough: what another one adds is not seen. */
 const SETTLED = 8;
 /** By so much of itself what shines may be another than it was, and it still changes gently. */
@@ -311,7 +313,7 @@ export class Light {
 
 		}
 		if ( sun && great( sun ) ) this.moonlight ??= new Moonlight( kit, stuff, { ...MOON, ...far, slack: LAGS, levels: levelsOf( [ 6, ...RINGS ], [ 4, TALL, TALL, TALL ], relief ) } );
-		else if ( sun ) this.sunlight ??= new Sunlight( kit, stuff, this.floor.bindings, { ...SUN, ...far, low: levelsOf( [ 6, 20, 45 ], [ 4, 6, 8 ], relief ), high: levelsOf( RINGS, TALL, relief ), blend: 0.012, crowns: CROWNS } );
+		else if ( sun ) this.sunlight ??= new Sunlight( kit, stuff, this.floor.bindings, { ...SUN, ...far, low: levelsOf( [ 6, 20, 45 ], [ 4, 6, 8 ], relief ), high: levelsOf( RINGS, TALL, relief ), blend: 0.012, crowns: CROWNS, slack: NEARS } );
 		this.shining = shining;
 
 	}
