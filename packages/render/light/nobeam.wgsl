@@ -3,7 +3,7 @@
 
 const BEAM_TURNS = 1u;
 fn beamsFor( pixel: vec2u ) {}
-fn sparing( turn: u32 ) {}
+fn sparing( each: u32, turn: u32 ) {}
 
 fn beamParts() -> u32 { return 0; }
 fn beamToward( i: u32 ) -> vec3f { return vec3f( 0, 1, 0 ); }

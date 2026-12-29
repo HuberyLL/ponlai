@@ -38,7 +38,7 @@ fn reaching( p: vec3f, faces: vec3f, turn: u32 ) -> f32 {
 	let counts = countsAt( far );
 	if ( counts == 0 ) { textureStore( airs, at, vec4f( 0 ) ); return; }
 	let one = u32( asks.x ) + at.x + at.y * 3 + at.z * 5;
-	sparing( one );
+	sparing( 4, one );
 	textureStore( airs, at, vec4f( reaching( eye.at.xyz + way * far, vec3f( 0 ), one ), counts, 0, 0 ) );
 
 }

@@ -24,10 +24,10 @@ var<private> asksFrom = 0u;
 /** Which pixel asks: for what stands in for this file and knows its answer already (sunkept.wgsl). */
 fn beamsFor( pixel: vec2u ) {}
 
-/** Where many places share one answer, each asks a few. `turn`: any number, another for each. */
-fn sparing( turn: u32 ) {
+/** Where many places share one answer, each asks one in so many. `turn`: any number, another for each. */
+fn sparing( each: u32, turn: u32 ) {
 
-	asksEach = 4;
+	asksEach = each;
 	asksFrom = turn % asksEach;
 
 }

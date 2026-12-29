@@ -14,7 +14,7 @@ struct Moon { directions: u32, levels: u32, wide: f32, beyond: u32 }     // wide
 
 const BEAM_TURNS = 4u;
 fn beamsFor( pixel: vec2u ) {}
-fn sparing( turn: u32 ) {}
+fn sparing( each: u32, turn: u32 ) {}
 
 fn beamParts() -> u32 { return moony.directions; }
 fn beamToward( i: u32 ) -> vec3f { return moons[ i ].toward.xyz; }
