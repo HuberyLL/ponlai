@@ -32,6 +32,7 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	// ( a part of a file; one that comes back short is asked for once more, past what the browser has kept )
 	const some = async ( name: string, from: number, bytes: number ): Promise<ArrayBuffer> => {
 
+		if ( bytes === 0 ) return new ArrayBuffer( 0 );
 		for ( let k = 0; k < 3; k ++ ) {
 
 			const got = await file( place + name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, k === 0 ? 'default' : 'reload' );

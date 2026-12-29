@@ -16,10 +16,11 @@ import { linearAt } from '../../packages/terrain/kernel/chart.ts';
 import { around, growGround, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
 import { layered } from '../../packages/terrain/kernel/maths.ts';
+import { weigh } from '../../packages/terrain/kernel/sketch.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
-import { ACROSS, BEFORE, bytesOf, cellOf, HEM, MAP, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
+import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
 import { bedAt, piecesOf, riversNear } from '../../packages/world/land/rivers.ts';
 import { growFirst, partsOf, share } from '../terrain/grow.mjs';
 import { meshTile } from '../terrain/mesh.mjs';
@@ -34,6 +35,10 @@ const FAR = [ 0, 0.24, 0.07 ];
 const DEEP = [ 60, 25, 9 ];
 /** beside a coarser tile a tile's first so many steps are the coarser one's, and over so many more it passes into its own */
 const SAME = 2, BLEND = 8;
+/** more than a mesh has corners */
+const MANY = 2 ** 24;
+/** what there is instead of a tile that has more than its quarters can number: the ground stays as coarse there as over it */
+const TOO_MANY = 'too many';
 /** how far a river's bed shapes the ground beside it, metres */
 const REACH = 30;
 
@@ -55,8 +60,8 @@ function pack( { pos, idx, cells }, level, i, j, half, ends ) {
 		quarters[ at( 0 ) + 2 * at( 2 ) ].push( ...c );
 		for ( let e = 0; e < 4; e ++ ) {
 
-			const a = c[ e ], b = c[ ( e + 1 ) % 4 ], back = b * 65536 + a;
-			if ( edges.has( back ) ) edges.delete( back ); else edges.set( a * 65536 + b, [ a, b, at( 0 ) + 2 * at( 2 ) ] );
+			const a = c[ e ], b = c[ ( e + 1 ) % 4 ], back = b * MANY + a;
+			if ( edges.has( back ) ) edges.delete( back ); else edges.set( a * MANY + b, [ a, b, at( 0 ) + 2 * at( 2 ) ] );
 
 		}
 
@@ -64,16 +69,27 @@ function pack( { pos, idx, cells }, level, i, j, half, ends ) {
 	const hem = new Map(), down = [], n = from.length;
 	const below = ( a ) => hem.has( a ) ? hem.get( a ) : ( down.push( a ), hem.set( a, n + down.length - 1 ), n + down.length - 1 );
 	for ( const [ a, b, quarter ] of edges.values() ) quarters[ quarter ].push( b, a, below( a ), below( b ) );
-	const count = n + down.length, quads = quarters.flat(), gone = from.map( ends );
-	if ( count > 65535 ) throw new RangeError( `tile ${ level } ${ i } ${ j }: ${ count } vertices` );
+	// ( what a cliff has too many of is numbered anew in each quarter: the corners between two are there twice )
+	let all = Array.from( { length: n + down.length }, ( _, k ) => k ), firsts = [ 0, 0, 0, 0 ];
+	if ( all.length > NUMBERED ) {
+
+		const each = quarters.map( ( q ) => [ ...new Set( q ) ] );
+		if ( each.some( ( q ) => q.length > NUMBERED ) ) return TOO_MANY;
+		let first = 0;
+		firsts = each.map( ( q ) => { const f = first; first += q.length; return f; } );
+		each.forEach( ( q, k ) => { const own = new Map( q.map( ( a, at ) => [ a, at ] ) ); quarters[ k ] = quarters[ k ].map( ( a ) => own.get( a ) ); } );
+		all = each.flat();
+
+	}
+	const count = all.length, quads = quarters.flat(), gone = from.map( ends );
 	const out = new Uint32Array( count * VERTEX ), step = side / ACROSS;
 	let low = Infinity, high = - Infinity;
 	for ( const both of gone ) for ( const { at } of both ) { low = Math.min( low, at[ 1 ] ); high = Math.max( high, at[ 1 ] ); }
 	const foot = low - HEM * v, tall = riseOf( { level, low: foot, high } );
 	const base = Math.floor( ( low - 3 * v ) / tall );
-	for ( let q = 0; q < count; q ++ ) gone[ q >= n ? down[ q - n ] : q ].forEach( ( { at, faces: [ nx, ny, nz ], what }, k ) => {
+	for ( let q = 0; q < count; q ++ ) gone[ all[ q ] < n ? all[ q ] : down[ all[ q ] - n ] ].forEach( ( { at, faces: [ nx, ny, nz ], what }, k ) => {
 
-		const o = q >= n ? HEM * v : 0;
+		const o = all[ q ] < n ? 0 : HEM * v;
 		const x = at[ 0 ] - nx * o, y = at[ 1 ] - ny * o, z = at[ 2 ] - nz * o;
 		const qx = clamp( Math.round( ( x - x0 ) / step ) + BEFORE, 0, 65535 ), qz = clamp( Math.round( ( z - z0 ) / step ) + BEFORE, 0, 65535 ), qy = clamp( Math.round( y / tall ) - base, 0, 65535 );
 		// which way it faces, on the eight sides of an octahedron laid flat
@@ -84,7 +100,7 @@ function pack( { pos, idx, cells }, level, i, j, half, ends ) {
 		out[ q * VERTEX + k * 3 + 2 ] = what;
 
 	} );
-	return { level, i, j, at: 0, vertices: count, quads: quads.length / 4, base: base * tall, low: foot, high, error: 0, quarters: quarters.map( ( q ) => q.length / 4 ), data: out, faces: Uint16Array.from( quads ) };
+	return { level, i, j, at: 0, vertices: count, quads: quads.length / 4, base: base * tall, low: foot, high, error: 0, quarters: quarters.map( ( q ) => q.length / 4 ), firsts, data: out, faces: Uint16Array.from( quads ) };
 
 }
 
@@ -215,6 +231,7 @@ if ( ! isMainThread && workerData?.cook ) {
 		const mesh = meshAt( level, i, j ), { pos, idx, solid } = mesh, v = cellOf( level );
 		if ( ! idx.length ) return null;
 		const tile = pack( mesh, level, i, j, half, ( k ) => endsOf( meshAt, gone, level, i, j, k ) );
+		if ( tile === TOO_MANY ) return tile;
 		// how far the middle of a quad is from the ground seen twice as closely: nineteen of twenty are nearer
 		const off = [], stride = 6 * Math.max( 1, Math.floor( idx.length / 6 / 400 ) );
 		for ( let q = 0; q < idx.length; q += stride ) {
@@ -249,17 +266,18 @@ if ( ! isMainThread && workerData?.cook ) {
 			return;
 
 		}
-		const down = ( l, a, b ) => {
+		const down = ( l, a, b, tile = cut( l, a, b ) ) => {
 
-			const tile = cut( l, a, b );
 			if ( ! tile ) return;
+			if ( tile === TOO_MANY ) throw new RangeError( `tile ${ l } ${ a } ${ b } has too many corners` );
 			out.push( tile );
 			if ( alone || l === ( level > JOB ? JOB + 1 : 0 ) ) return;
 			if ( l <= least ) { const s = sideOf( l ), x = a * s - half, z = b * s - half; if ( ! fine.some( ( [ x0, z0, x1, z1, to = 0 ] ) => l > to && x < x1 && x + s > x0 && z < z1 && z + s > z0 ) ) return; }
 			const depth = sea - tile.high;
 			if ( l <= 3 && depth > DEEP[ 3 - l ] ) return;
 			if ( l <= 2 && tile.error < FAR[ l ] ) return;
-			for ( let q = 0; q < 4; q ++ ) down( l - 1, a * 2 + ( q & 1 ), b * 2 + ( q >> 1 ) );
+			const finer = [ 0, 1, 2, 3 ].map( ( q ) => [ l - 1, a * 2 + ( q & 1 ), b * 2 + ( q >> 1 ) ] ).map( ( t ) => [ ...t, cut( ...t ) ] );
+			if ( ! finer.some( ( t ) => t[ 3 ] === TOO_MANY ) ) for ( const t of finer ) down( ...t );
 
 		};
 		down( level, i, j );
@@ -398,8 +416,10 @@ if ( isMainThread ) {
 	const list = Float64Array.from( tiles.flatMap( writeTile ) );
 	writeFileSync( `${ out }tiles.list`, new Uint8Array( list.buffer ) );
 	writeFileSync( `${ out }rivers.bin`, new Uint8Array( pieces.buffer ) );
+	const { dry, cold, snow } = recipe.laws, climate = Boolean( dry || cold );
+	if ( climate ) maps.climate = Float32Array.from( { length: MAP * MAP }, ( _, q ) => { const x = ( q % MAP + 0.5 ) / MAP * recipe.size - half, z = ( Math.floor( q / MAP ) + 0.5 ) / MAP * recipe.size - half; return climateOf( dry ? weigh( dry, x, z, recipe.seed ) : 0, cold ? weigh( cold, x, z, recipe.seed ) : 0 ); } );
 	writeFileSync( `${ out }maps.bin`, Buffer.concat( Object.values( maps ).map( ( m ) => Buffer.from( m.buffer ) ) ) );
-	writeFileSync( `${ out }world.json`, JSON.stringify( { name, size: recipe.size, sea: recipe.laws.sea, snow: recipe.laws.snow, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
+	writeFileSync( `${ out }world.json`, JSON.stringify( { name, size: recipe.size, sea: recipe.laws.sea, snow, climate, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
 	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / 8 } pieces of river` );
 	for ( let l = TOPMOST; l >= 0; l -- ) { const of = tiles.filter( ( t ) => t.level === l ), e = of.map( ( t ) => t.error ).sort( ( a, b ) => a - b ); console.log( `level ${ l }: ${ of.length } tiles, ${ Math.round( of.reduce( ( s, t ) => s + t.quads, 0 ) / ( of.length || 1 ) ) } quads each, error ${ [ 0.1, 0.5, 0.9 ].map( ( q ) => e[ Math.floor( q * e.length ) ]?.toFixed( 2 ) ).join( ' ' ) }` ); }
 

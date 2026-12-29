@@ -3,18 +3,20 @@
 @group( 0 ) @binding( 97 ) var sunMaps: texture_depth_2d_array;
 @group( 0 ) @binding( 98 ) var against: sampler_comparison;
 
-/** which of the squares a place is in, the finest first, SQUARES where in none; and how much of it is the next one's already: towards its edge each goes over into that, so that no line goes over the ground with the eye. */
+/** which of the squares a place is in, the finest first, as many as there are where in none; and how much of it is the next one's already: towards its edge each goes over into that, so that no line goes over the ground with the eye. */
 struct Within { k: u32, next: f32 }
+fn squaresThere() -> u32 { return u32( frame.world.z ); }
 fn withinAt( at: vec3f, first: u32 ) -> Within {
 
-	for ( var k = first; k < SQUARES; k ++ ) {
+	let many = squaresThere();
+	for ( var k = first; k < many; k ++ ) {
 
 		let p = frame.squares[ k ] * vec4f( at, 1 );
 		let off = max( abs( p.x ), abs( p.y ) );
-		if ( off < 0.96 && p.z > 0 && p.z < 1 ) { return Within( k, select( smoothstep( 0.7, 0.95, off ), 0.0, k == SQUARES - 1 ) ); }
+		if ( off < 0.96 && p.z > 0 && p.z < 1 ) { return Within( k, select( smoothstep( 0.7, 0.95, off ), 0.0, k == many - 1 ) ); }
 
 	}
-	return Within( SQUARES, 0 );
+	return Within( many, 0 );
 
 }
 
@@ -25,9 +27,9 @@ fn sunThere( at: vec3f, first: u32 ) -> f32 { return sunPast( at, first ) * unde
 fn sunPast( at: vec3f, first: u32 ) -> f32 {
 
 	let w = withinAt( at, first );
-	if ( w.k == SQUARES ) { return 1; }
+	if ( w.k == squaresThere() ) { return 1; }
 	let own = lookPast( at, w.k );
-	return select( mix( own, lookPast( at, min( w.k + 1, SQUARES - 1 ) ), w.next ), own, w.next == 0 );
+	return select( mix( own, lookPast( at, min( w.k + 1, squaresThere() - 1 ) ), w.next ), own, w.next == 0 );
 
 }
 fn lookPast( at: vec3f, k: u32 ) -> f32 {
@@ -52,7 +54,7 @@ fn sunAt( at: vec3f, n: vec3f, turn: f32 ) -> f32 { return sunByLand( at, n, tur
 fn sunByLand( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
 
 	let w = withinAt( at, 0 );
-	if ( w.k == SQUARES ) { return 1; }
+	if ( w.k == squaresThere() ) { return 1; }
 	let own = sunIn( at, n, turn, w.k );
 	if ( w.next == 0 ) { return own; }
 	return mix( own, sunIn( at, n, turn, w.k + 1 ), w.next );

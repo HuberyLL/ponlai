@@ -36,25 +36,42 @@ export const riseOf = ( t: { level: number; low: number; high: number } ): numbe
 /** What ends a tile's surface hangs down behind its edge by so many steps, for the few places where the ground of two levels is not joined alike. */
 export const HEM = 1.2;
 
-/** One tile in the list: where its data lies, its counts, how high it reaches, how far it is from the finer ground, metres, and how many of its quads lie in each quarter: they are written quarter by quarter, along x first. */
-export interface Tile { level: number; i: number; j: number; at: number; vertices: number; quads: number; base: number; low: number; high: number; error: number; quarters: number[] }
+/** One tile in the list: where its data lies, its counts, how high it reaches, how far it is from the finer ground, metres, how many of its quads lie in each quarter ( they are written quarter by quarter, along x first ), and from which of its vertices on the quads of each are numbered: 0, but where a cliff has more of them than 16 bits can number. */
+export interface Tile { level: number; i: number; j: number; at: number; vertices: number; quads: number; base: number; low: number; high: number; error: number; quarters: number[]; firsts: number[] }
 export const TILE = 14;
+/** the most vertices that one run of quads can number */
+export const NUMBERED = 65535;
+/** a quarter's two numbers are kept in one: its first vertex so many times, and its quads */
+const FIRST = 2 ** 32;
 
 export function readTiles( list: Float64Array ): Tile[] {
 
 	return Array.from( { length: list.length / TILE }, ( _, k ) => {
 
-		const [ level, i, j, at, vertices, quads, base, low, high, error, ...quarters ] = list.subarray( k * TILE, ( k + 1 ) * TILE );
-		return { level, i, j, at, vertices, quads, base, low, high, error, quarters };
+		const [ level, i, j, at, vertices, quads, base, low, high, error, ...both ] = list.subarray( k * TILE, ( k + 1 ) * TILE );
+		return { level, i, j, at, vertices, quads, base, low, high, error, quarters: both.map( ( q ) => q % FIRST ), firsts: both.map( ( q ) => Math.floor( q / FIRST ) ) };
 
 	} );
 
 }
 
-export const writeTile = ( t: Tile ): number[] => [ t.level, t.i, t.j, t.at, t.vertices, t.quads, t.base, t.low, t.high, t.error, ...t.quarters ];
+export const writeTile = ( t: Tile ): number[] => [ t.level, t.i, t.j, t.at, t.vertices, t.quads, t.base, t.low, t.high, t.error, ...t.quarters.map( ( q, k ) => q + FIRST * t.firsts[ k ] ) ];
 
 /** The bytes of a tile: its vertices, then its quads, four whole numbers of 16 bits each. */
 export const bytesOf = ( t: { vertices: number; quads: number } ): number => t.vertices * VERTEX * 4 + t.quads * 8;
+
+/** The corners of a tile's quads, all counted from its first vertex. */
+export function numbered( { quarters, firsts }: Tile, faces: Uint16Array ): Uint16Array | Uint32Array {
+
+	if ( ! firsts.some( ( f ) => f > 0 ) ) return faces;
+	const all = Uint32Array.from( faces );
+	for ( let k = 0, q = 0; k < 4; k ++ ) for ( const end = q + quarters[ k ] * 4; q < end; q ++ ) all[ q ] += firsts[ k ];
+	return all;
+
+}
+
+/** How dry a place is and how cold, each 0 to 1, as one number: 1 is a desert, 0 the ice, and a half all that lies between. */
+export const climateOf = ( dry: number, cold: number ): number => 0.5 + 0.5 * Math.max( 0, dry ) - 0.5 * Math.max( 0, cold );
 
 /** The maps of a whole world, seen from above: how many texels a side. */
 export const MAP = 2048;
@@ -66,6 +83,10 @@ export interface Cooked {
 	sea: number | null;
 	/** how high snow stays all the year, metres, where there is any */
 	snow?: number;
+	/** whether its maps tell where it is dry and where it is cold ( `climateOf` ) */
+	climate?: boolean;
+	/** whether its woods stand on the map alone, with their trees only here and there: from afar the ground is then painted as their crowns */
+	crowned?: boolean;
 	/** how high the ground reaches, metres */
 	low: number;
 	high: number;

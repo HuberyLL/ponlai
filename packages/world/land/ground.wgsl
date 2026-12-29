@@ -123,16 +123,24 @@ fn grainOf( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec3f {
 }
 
 /** How much of a place snow covers. It begins in patches where the ground is level and holds on ever steeper the higher it is, but for sheer rock; what lies deep in a face, `high` 0 to 1, keeps it longest. */
-fn snowOn( at: vec3f, n: vec3f, high: f32, wide: f32 ) -> f32 {
+fn snowOn( at: vec3f, n: vec3f, climate: f32, high: f32, wide: f32 ) -> f32 {
 
-	let up = at.y - frame.world.y;
+	let up = at.y - snowsFrom( climate );
 	if ( up < -400 ) { return 0; }
 	let drifts = 170 * wanderSeen( at.xz, 700, wide ) + 90 * wanderSeen( at.xz + 91, 60, wide );
 	let much = ( up + drifts ) / 1500;
 	let holds = mix( 0.9, 0.5, clamp( much, 0.0, 1.0 ) );
-	return smoothstep( -0.04, 0.08, much ) * smoothstep( holds - 0.07, holds + 0.05, n.y + 0.16 * ( 0.5 - high ) );
+	// ( what the sea washes stays bare )
+	return smoothstep( -0.04, 0.08, much ) * smoothstep( 0.6, 3.0, at.y - frame.lens.w + drifts * 0.01 ) * smoothstep( holds - 0.07, holds + 0.05, n.y + 0.16 * ( 0.5 - high ) );
 
 }
+
+/** 1 in a world whose woods stand on the map alone ( format.ts `crowned` ) */
+override CROWNED: f32 = 0;
+/** from where on the ground of a wood is seen as its crowns, metres */
+const CROWNS = vec2f( 250, 700 );
+/** How wide a crown is and how high it stands out, metres. */
+const CROWN = 8.5;
 
 fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, pixel: vec2f ) -> Surface {
 
@@ -291,10 +299,10 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		// each bed has a colour of its own; rain has drawn dark streaks down it, and what is level on it is green
 		let bedded = mix( vec3f( 0.86, 0.84, 0.82 ), vec3f( 1.16, 1.08, 0.96 ), what.y ) * mix( 0.9, 1.12, what.x );
 		let streaks = wanderSeen( vec2f( ( at.x + at.z ) * 0.9, at.y * 0.07 ), 3.0, wide );
-		rc *= bedded * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
+		rc *= bedded * mix( vec3f( 1 ), vec3f( 1.32, 0.98, 0.7 ), lies.dry ) * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
 		// ( green holds in the gaps and on what is level, in patches, and leaves the open faces grey )
 		let mossy = smoothstep( 0.48, 0.95, n.y + 0.75 * ( 0.42 - rh ) + 0.3 * close + 0.22 * small + 0.35 * ( seen.z - 0.3 ) );
-		rc = mix( rc, vec3f( 0.062, 0.078, 0.022 ) * ( 0.7 + 0.6 * rh ), mossy * 0.8 );
+		rc = mix( rc, vec3f( 0.062, 0.078, 0.022 ) * ( 0.7 + 0.6 * rh ), mossy * 0.8 * ( 1 - max( lies.dry, lies.snows ) ) );
 		// ( where it dips under the loose ground it does so by its height )
 		face = rh;
 		let k = clamp( ( bare * 1.5 - 0.25 ) + ( rh - 0.5 ) * 0.9 * ( 1 - bare ) - top * 2, 0.0, 1.0 );
@@ -307,8 +315,35 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 
 	}
 
+	// ---- from afar the crowns of a wood, and of the trees that hold on where a wall has ledges
+	if ( CROWNED > 0 && far > CROWNS.x ) {
+
+		let climbs = 1 - smoothstep( 0.5, 0.78, ( at.y + 260 * lies.broad ) / max( snowsFrom( seen.w ), 1.0 ) );
+		let ledges = bare * climbs * ( 1 - lies.dry ) * smoothstep( 3.0, 9.0, over ) * smoothstep( 0.24, 0.5, n.y + 0.26 * lies.broad + 0.16 * close + 0.3 * ( seen.z - 0.3 ) );
+		let crowns = smoothstep( CROWNS.x, CROWNS.y, far ) * max( lies.share[ WOOD ] * ( 1 - bare ), 0.92 * ledges );
+		if ( crowns > 0.01 ) {
+
+			let own = at.xz / CROWN;
+			let fine = 1 - smoothstep( 0.35, 1.0, wide / CROWN );
+			let high = mix( 0.5, mess( own ), fine );
+			let e = 0.18;
+			let steps = vec2f( mess( own + vec2f( e, 0 ) ) - mess( own - vec2f( e, 0 ) ), mess( own + vec2f( 0, e ) ) - mess( own - vec2f( 0, e ) ) ) / ( 2 * e );
+			let kinds = wanderSeen( at.zx, 640, wide );
+			let tone = clamp( 0.42 + 0.7 * kinds + 0.45 * lies.broad + 0.25 * close, 0.0, 1.0 );
+			let green = mix( vec3f( 0.014, 0.031, 0.013 ), vec3f( 0.042, 0.066, 0.018 ), tone ) * mix( 0.4, 1.4, high );
+			let e2 = crowns * mix( 1.0, smoothstep( 0.1, 0.4, high + crowns - 0.5 ), fine );
+			colour = mix( colour, green, e2 );
+			bump = mix( bump, vec3f( steps.x, 0, steps.y ) * fine * 0.75, e2 );
+			rough = mix( rough, 0.92, e2 );
+			open = mix( open, mix( 0.45, 1.0, high ), e2 );
+			through = mix( through, 0.35, e2 );
+
+		}
+
+	}
+
 	// ---- and snow over both: it fills what is uneven, and light comes a little way through it
-	let snow = snowOn( at, n, mix( 0.5, face, bare ), wide );
+	let snow = snowOn( at, n, seen.w, mix( 0.5, face, bare ), wide );
 	if ( snow > 0 ) {
 
 		colour = mix( colour, vec3f( 0.8, 0.84, 0.88 ), snow );
