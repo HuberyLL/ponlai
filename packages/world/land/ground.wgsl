@@ -49,6 +49,8 @@ fn turning( turn: f32 ) -> mat2x2f {
 }
 /** So little of a piece is not looked at. */
 const HARDLY = 0.02;
+/** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off: what is left of its lights and darks there would come again in rows and columns. */
+fn widely( layer: u32 ) -> f32 { return select( 1.0, 4.0, layers[ layer ].sheer == 0 ); }
 
 /** The colour of one surface where it is laid, and how high it stands; of `l` it leaves how much each piece is seen: what is higher there is seen the more. */
 fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid> ) -> vec4f {
@@ -56,7 +58,7 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 	var all = vec4f( 0 );
 	if ( ( *l ).whole > 0 ) {
 
-		let c = textureSampleGrad( layerColours, repeating, uv, layer, du, dv );
+		let c = textureSampleGrad( layerColours, repeating, uv, layer, widely( layer ) * du, widely( layer ) * dv );
 		all = vec4f( c.rgb * c.rgb, c.a );
 		if ( ( *l ).whole >= 1 ) { return all; }
 
@@ -81,7 +83,7 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
 
 	var all = vec4f( 0 );
-	if ( l.whole > 0 ) { all = reliefOne( layer, uv, du, dv, 0 ); if ( l.whole >= 1 ) { return all; } }
+	if ( l.whole > 0 ) { all = reliefOne( layer, uv, widely( layer ) * du, widely( layer ) * dv, 0 ); if ( l.whole >= 1 ) { return all; } }
 	var sum = vec4f( 0 );
 	var much = 0.0;
 	for ( var k = 0; k < 3; k ++ ) {
@@ -299,6 +301,9 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		// each bed has a colour of its own; rain has drawn dark streaks down it, and what is level on it is green
 		let bedded = mix( vec3f( 0.86, 0.84, 0.82 ), vec3f( 1.16, 1.08, 0.96 ), what.y ) * mix( 0.9, 1.12, what.x );
 		let streaks = wanderSeen( vec2f( ( at.x + at.z ) * 0.9, at.y * 0.07 ), 3.0, wide );
+		// ( and what is seen of a wall from there: water has drawn broad bands down it, pale and dark, grey and brown )
+		let bands = wanderSeen( vec2f( at.x + 0.6 * at.z, 0.16 * at.y ), 130, wide ) + 0.6 * wanderSeen( vec2f( at.z - 0.6 * at.x, 0.2 * at.y ), 37, wide );
+		rc *= mix( vec3f( 1 ), mix( vec3f( 0.6, 0.66, 0.72 ), vec3f( 1.18, 1.13, 1.06 ), clamp( 0.5 + 1.1 * bands, 0.0, 1.0 ) ), smoothstep( 0.25, 1.2, wide ) * ( 1 - 0.5 * lies.dry ) );
 		rc *= bedded * mix( vec3f( 1 ), vec3f( 1.32, 0.98, 0.7 ), lies.dry ) * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
 		// ( green holds in the gaps and on what is level, in patches, and leaves the open faces grey )
 		let mossy = smoothstep( 0.48, 0.95, n.y + 0.75 * ( 0.42 - rh ) + 0.3 * close + 0.22 * small + 0.35 * ( seen.z - 0.3 ) );
@@ -319,7 +324,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	if ( CROWNED > 0 && far > CROWNS.x ) {
 
 		let climbs = 1 - smoothstep( 0.5, 0.78, ( at.y + 260 * lies.broad ) / max( snowsFrom( seen.w ), 1.0 ) );
-		let ledges = bare * climbs * ( 1 - lies.dry ) * smoothstep( 3.0, 9.0, over ) * smoothstep( 0.24, 0.5, n.y + 0.26 * lies.broad + 0.16 * close + 0.3 * ( seen.z - 0.3 ) );
+		let ledges = bare * climbs * ( 1 - lies.dry ) * smoothstep( 3.0, 9.0, over ) * smoothstep( 0.14, 0.42, n.y + 0.26 * lies.broad + 0.18 * close + 0.3 * ( seen.z - 0.3 ) );
 		let crowns = smoothstep( CROWNS.x, CROWNS.y, far ) * max( lies.share[ WOOD ] * ( 1 - bare ), 0.92 * ledges );
 		if ( crowns > 0.01 ) {
 
