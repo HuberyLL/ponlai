@@ -19,7 +19,7 @@ type Pipeline = object;
 export interface ComputePass { setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void; dispatchWorkgroups( x: number, y?: number, z?: number ): void; dispatchWorkgroupsIndirect( buffer: GpuBuffer, offset: number ): void; end(): void }
 export interface RenderPass {
 	setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void;
-	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void;
+	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void; setScissorRect( x: number, y: number, width: number, height: number ): void;
 	setVertexBuffer( slot: number, buffer: GpuBuffer, offset?: number, size?: number ): void; setIndexBuffer( buffer: GpuBuffer, format: string, offset?: number, size?: number ): void;
 	draw( vertices: number, instances?: number, first?: number, firstInstance?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
 	beginOcclusionQuery( k: number ): void; endOcclusionQuery(): void; end(): void;

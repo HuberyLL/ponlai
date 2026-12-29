@@ -32,6 +32,10 @@ const RENEWS = 0.25;
 /** A level of whose picture less than this would be new waits for its next turn: nothing is drawn while eye and sun stand still, and to one who walks a level goes on
  * once for each eleventh of its reach. Till then it ends so much nearer before them, where the next one tells the same. */
 const LEAST = 0.3;
+/** Till the sun has gone on so far, over `LAG`, a level goes on by whole texels: what it still shows is moved over, and only what comes in is drawn. All of it is again once it has gone so far, over its reach. */
+const STAYS = 0.15, ANEW = 0.5;
+/** So many texels round what comes in are drawn too, for what blends with it. */
+const ROUND = 24;
 /** Which levels take turns to be drawn: the finest every other time. And over so many pictures each is spread, all that one costs the same. */
 const TURNS = [ 0, 1, 0, 2 ];
 const SPREAD = 4;
@@ -40,6 +44,8 @@ const BANDS = SPREAD * 4 / SHEETS;
 
 /** One layer to be drawn, another that it goes on from, and the numbers of its steps: those of the first two for each band of its rows. */
 interface One { layer: number; last: number; bands: GpuBuffer[]; linger: GpuBuffer }
+/** A level that goes on by so many texels to the right and down: its numbers then, and which of its layers it goes from and to. */
+interface Sliding { level: number; numbers: Float32Array; by: [ number, number ]; soften: number; spread: number; last: number; layer: number }
 
 export class Dapples {
 
@@ -69,13 +75,16 @@ export class Dapples {
 	private packed: Float32Array | null = null;
 	/** round which middle each level lies, on whole texels from where it lay before, and where the sun stood then */
 	private readonly stands: { middle: Vec; toward: Vec }[] = [];
+	/** and round which when all of it was drawn */
+	private readonly wholes: Vec[] = [];
+	private slides: Sliding | null = null;
 	private turn = 0;
 
 	/** `maps` hold what stands high, in directions over the sun's disc; `ground`: how high it is (floor.wgsl). */
 	constructor( private readonly kit: Kit, private readonly maps: Maps, private readonly ground: Bindings, readonly options: DapplesOptions ) {
 
 		const { size } = options, levels = maps.options.levels.length, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
-		this.picture = kit.texture( 'dapples', 'rgba8unorm', [ size, size, ( levels + 1 ) * SHEETS / 4 ], usage );
+		this.picture = kit.texture( 'dapples', 'rgba8unorm', [ size, size, ( levels + 1 ) * SHEETS / 4 ], usage | TEXTURE.COPY_SRC | TEXTURE.COPY_DST );
 		[ this.lands, this.landsNext ] = [ 'where the sun lands', 'where the sun will land' ].map( ( label ) => kit.buffer( label, levels * LANDFALL ** 2 * 4 ) );
 		this.rooms = Array.from( { length: levels + 1 }, ( _, room ) => room );
 		this.raw = kit.texture( 'dapples, some rows', 'rgba16float', [ size, size / BANDS ], usage );
@@ -117,7 +126,14 @@ export class Dapples {
 			// (a level that has not been drawn for a while has further to go)
 			const was = stands[ level ], off = ( a: Vec, b: Vec ) => Math.hypot( ...a.map( ( v, i ) => v - b[ i ] ) ), share = old ? 1 - Math.exp( - off( toward, was.toward ) / LAG - off( c, was.middle ) / ( RENEWS * reach ) ) : 1;
 			if ( share < LEAST ) return;
+			if ( old && off( toward, was.toward ) < STAYS * LAG && off( c, this.wholes[ level ] ) < ANEW * reach ) {
+
+				this.slides = this.slide( level, c, middle, packed, high, soften );
+				return;
+
+			}
 			stands[ level ] = { middle: c, toward };
+			this.wholes[ level ] = c;
 			// (it is drawn where there is room, and takes that place when it is done)
 			const { rooms } = this, last = rooms[ old ? level : levels.length ] * SHEETS / 4, layer = rooms[ old ? levels.length : level ] * SHEETS / 4;
 			packed.set( [
@@ -155,6 +171,63 @@ export class Dapples {
 
 	}
 
+	/** How a level goes on to a new middle by whole texels, along the ways it has. */
+	private slide( level: number, c: Vec, { 1: floor }: Vec, packed: Float32Array, high: number, soften: number ): Sliding {
+
+		const { size } = this.options, { middle, toward } = this.stands[ level ], { u, v } = frameOf( toward ), half = halfOf( toward, this.maps.options.levels[ level ].reach, high ), { rooms } = this, o = level * FLOATS;
+		const go = c.map( ( a, k ) => a - middle[ k ] ) as unknown as Vec, [ right, up ] = [ u, v ].map( ( axis, i ) => Math.round( dot( axis, go ) / ( 2 * half[ i ] / size ) ) );
+		const at = middle.map( ( a, k ) => a + u[ k ] * right * 2 * half[ 0 ] / size + v[ k ] * up * 2 * half[ 1 ] / size ) as unknown as Vec, layer = rooms[ this.maps.options.levels.length ] * SHEETS / 4;
+		this.stands[ level ] = { middle: at, toward };
+		packed[ o + 3 ] = - dot( u, at ) / half[ 0 ];
+		packed[ o + 7 ] = - dot( v, at ) / half[ 1 ];
+		packed.set( at, o + 8 );
+		packed[ o + 15 ] = Math.round( floor );
+		packed[ o + LIGHT + 3 ] = layer;
+		return { level, numbers: packed, by: [ right, - up ], soften, spread: Math.min( 6, soften * half[ 0 ] / half[ 1 ] ), last: rooms[ level ] * SHEETS / 4, layer };
+
+	}
+
+	/** Moves over what such a level still shows, and draws what has come in, all with one picture. */
+	private slid( { level, numbers, by: [ right, down ], soften, spread, last, layer }: Sliding ): void {
+
+		const { kit, rooms, picture, maps, taps, soft, raw, across, before, options: { size } } = this, levels = maps.options.levels.length, wide = Math.min( Math.abs( right ), size ), tall = Math.min( Math.abs( down ), size ), rows = size / BANDS;
+		[ rooms[ level ], rooms[ levels ] ] = [ rooms[ levels ], rooms[ level ] ];
+		this.told( numbers );
+		this.landing( this.numbers, this.lands );
+		// (one strip over the whole height, and beside it one over the rest of the width)
+		const strips = [ [ right > 0 ? size - wide : 0, 0, wide, size ], [ right > 0 ? 0 : wide, down > 0 ? size - tall : 0, size - wide, tall ] ].filter( ( [ , , w, h ] ) => w > 0 && h > 0 ), made: GpuBuffer[] = [];
+		const one = ( label: string, whole: readonly number[], parts: readonly [ number, number ][] ): GpuBuffer => {
+
+			const data = new Uint32Array( whole );
+			for ( const [ i, value ] of parts ) new Float32Array( data.buffer )[ i ] = value;
+			made.push( kit.uniform( label, data ) );
+			return made.at( - 1 )!;
+
+		};
+		kit.submit( 'dapples', ( encoder ) => {
+
+			if ( wide < size && tall < size ) for ( let k = 0; k < SHEETS / 4; k ++ ) encoder.copyTextureToTexture( { texture: picture, origin: [ Math.max( 0, right ), Math.max( 0, down ), last + k ] }, { texture: picture, origin: [ Math.max( 0, - right ), Math.max( 0, - down ), layer + k ] }, [ size - wide, size - tall, 1 ] );
+			const pass = encoder.beginComputePass( { label: 'dapples' } );
+			for ( const [ x, y, w, h ] of strips ) for ( let k = 0; k < SHEETS / 4; k ++ ) {
+
+				const left = Math.max( 0, x - ROUND ), top = Math.max( 0, y - ROUND ), end = Math.min( size, x + w + ROUND ), low = Math.min( size, y + h + ROUND );
+				for ( let row = Math.floor( top / rows ) * rows; row < low; row += rows ) {
+
+					const from = Math.max( top, row ), some = one( 'dapples one', [ level, k * 4, row, size, 0, 0, left, from - row ], [ [ 4, soften ] ] ), groups = [ Math.ceil( ( end - left ) / 8 ), Math.ceil( ( Math.min( low, row + rows ) - from ) / 8 ) ] as const;
+					this.fall.run( pass, { one: some, falls: this.numbers, maps: maps.depth, suns: maps.numbers, taps, lands: this.lands, drawn: raw }, ...groups );
+					this.blend.run( pass, { one: some, raw, drawn: across }, ...groups );
+
+				}
+				this.linger.run( pass, { one: one( 'dapples linger', [ level, 0, 0, 0, this.turn, 0, x, y ], [ [ 1, 1 ], [ 2, this.options.crowns ], [ 3, spread ] ] ), falls: this.numbers, before, fresh: across, last: this.viewOf( picture, last + k ), soft, lands: this.lands, drawn: this.viewOf( picture, layer + k ) }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) );
+
+			}
+			pass.end();
+
+		} );
+		for ( const b of made ) b.destroy();
+
+	}
+
 	/** Says how the levels lie that are asked from now on. */
 	private told( numbers: Float32Array ): void {
 
@@ -167,7 +240,7 @@ export class Dapples {
 
 		for ( const { bands, linger } of this.ones ) for ( const b of [ ...bands, linger ] ) b.destroy();
 		this.ones = [];
-		this.going = null;
+		this.going = this.slides = null;
 
 	}
 
@@ -176,7 +249,14 @@ export class Dapples {
 
 	draw(): void {
 
-		const { going, ones, rooms } = this, levels = this.maps.options.levels.length;
+		const { going, ones, rooms, slides } = this, levels = this.maps.options.levels.length;
+		if ( slides ) {
+
+			this.slides = null;
+			this.slid( slides );
+			return;
+
+		}
 		if ( ! ones.length ) return;
 		if ( ! going ) {
 

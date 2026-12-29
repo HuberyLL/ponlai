@@ -52,8 +52,8 @@ export class Sunlight implements Beams {
 		// The low ones hold only what sways, and as what sways low they are asked: a stone's shade stays where it is)
 		const { directions, size, fallen, low, high, beyond, over, blend, crowns, slack } = options, { veil } = casters;
 		this.code = `${ veil?.code ?? unveiled }\n${ code }`;
-		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, levels: low, over, slack, which: [ 'low' ] } );
-		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, slack, which: [ 'high', 'firm', 'ground' ] } );
+		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, levels: low, over, slack, slides: true, which: [ 'low' ] } );
+		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, slack, slides: true, which: [ 'high', 'firm', 'ground' ] } );
 		this.dapples = new Dapples( kit, this.high, ground, { size: fallen, step: 3, blend, crowns } );
 		this.sunny = kit.uniform( 'sunny', new Uint32Array( 8 ) );
 		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, lands: this.dapples.lands, ...veil?.bindings };
@@ -72,6 +72,8 @@ export class Sunlight implements Beams {
 		new Float32Array( sunny.buffer ).set( toward, 4 );
 		this.kit.device.queue.writeBuffer( this.sunny, 0, sunny );
 		this.dapples.aim( toward, whole, middle, afresh );
+		// (something else may stand there by now)
+		if ( afresh ) for ( const maps of [ this.low, this.high ] ) maps.forget();
 		return [ this.low, this.high ].flatMap( ( maps ) => maps.want( rays, lights, middle ) );
 
 	}

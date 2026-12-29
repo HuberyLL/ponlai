@@ -35,7 +35,7 @@ export class Moonlight implements Beams {
 
 		const { directions, size, levels, beyond, over, slack } = options, { veil } = casters;
 		this.code = `${ veil?.code ?? unveiled }\n${ code }`;
-		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, levels, beyond, over, slack, which: EVERYTHING } );
+		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, levels, beyond, over, slack, slides: true, which: EVERYTHING } );
 		this.moony = kit.uniform( 'moony', new Uint32Array( 4 ) );
 		this.bindings = { taps: kit.sampler( 'taps', false ), moony: this.moony, moonMaps: this.maps.depth, moons: this.maps.numbers, ...veil?.bindings };
 

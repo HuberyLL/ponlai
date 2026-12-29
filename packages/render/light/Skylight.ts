@@ -54,8 +54,8 @@ export class Skylight {
 		this.nearLevels = near.length;
 		this.toward = skyDirections( directions );
 		// (the probes know what the ground hides of the sky, softly: drawn here too, it would take the lowest light twice)
-		this.near = new Maps( kit, casters, { label: 'sky, low things', size, count: directions, levels: near, over, slack, which: [ 'low', 'firm' ] } );
-		this.wide = new Maps( kit, casters, { label: 'sky, everything', size, count: directions, levels: wide, over, slack, which: EVERYTHING } );
+		this.near = new Maps( kit, casters, { label: 'sky, low things', size, count: directions, levels: near, over, slack, slides: true, which: [ 'low', 'firm' ] } );
+		this.wide = new Maps( kit, casters, { label: 'sky, everything', size, count: directions, levels: wide, over, slack, slides: true, which: EVERYTHING } );
 		this.skies = kit.uniform( 'skies', new Uint32Array( [ directions, wide.length, 0, 0, ...new Array<number>( ON * 4 ).fill( 0 ) ] ) );
 		this.picture = kit.texture( 'the sky', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		this.given = kit.texture( 'the sky, as it is given', 'rgba32float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
