@@ -55,7 +55,8 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
 		// ( what hides little is rain, which stands all along the way: most of it is behind what is near. Far water has its clouds already )
-		if ( clouds.far < stop && clouds.left < 0.3 && stop < NEAR_SEA ) { l = clouds.light + clouds.left * l; }
+		// ( how far off they are is a mean of all that hides something that way, before the land and behind it: only where that lies well before the land do they stand before it )
+		if ( clouds.left < 0.3 && stop < NEAR_SEA ) { l = mix( l, clouds.light + clouds.left * l, 1 - smoothstep( 0.6, 0.8, clouds.far / stop ) ); }
 
 	} else {
 
