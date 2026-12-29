@@ -40,9 +40,7 @@ fn frothRuns( at: vec2f ) -> vec2f {
 		let w = shallows.place[ k ];
 		let p = ( vec2f( at.x, -at.y ) - w.xy ) / w.z - 0.5;
 		if ( w.w <= 0 || any( p < vec2f( 0 ) ) || any( p >= vec2f( n - 1 ) ) ) { continue; }
-		let i = vec2i( p );
-		let f = p - floor( p );
-		let flow = mix( mix( textureLoad( flows, i, k, 0 ), textureLoad( flows, i + vec2i( 1, 0 ), k, 0 ), f.x ), mix( textureLoad( flows, i + vec2i( 0, 1 ), k, 0 ), textureLoad( flows, i + vec2i( 1, 1 ), k, 0 ), f.x ), f.y );
+		let flow = textureSampleLevel( flows, evenly, ( p + 0.5 ) / n, k, 0 );
 		return flow.zw * smoothstep( 0.0, 0.01, flow.y );
 
 	}

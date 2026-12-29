@@ -1,3 +1,4 @@
+// needs: sea.wgsl
 // How the water lies near the eye, where it really moves ( Shallows.ts ): windows of it one inside the other, the finest first. Past them, and
 // from one to the other little by little, it is what sea.wgsl says.
 struct Shallows {
@@ -22,8 +23,16 @@ struct Shallow {
 	part: f32,                  // how much of what lies here these windows tell; the rest is sea.wgsl's
 }
 
-/** The weights of a cubic B-spline between four cells. */
-fn splined( f: f32 ) -> vec4f { let g = 1 - f; return vec4f( g * g * g, 3 * f * f * f - 6 * f * f + 4, 3 * g * g * g - 6 * g * g + 4, f * f * f ) / 6; }
+/** Where a cubic B-spline between four cells in a row is read at two places instead, each a mean of two that the card takes by itself, and how much each counts ( Sigg and Hadwiger, GPU Gems 2, 2005 ). `f`: how far past the second cell. */
+struct Splined { at: vec2f, much: vec2f }
+fn splined( f: f32 ) -> Splined {
+
+	let g = 1 - f;
+	let w = vec4f( g * g * g, 3 * f * f * f - 6 * f * f + 4, 3 * g * g * g - 6 * g * g + 4, f * f * f ) / 6;
+	let much = vec2f( w.x + w.y, w.z + w.w );
+	return Splined( vec2f( -1, 1 ) + vec2f( w.y, w.w ) / much, much );
+
+}
 
 /** How much of a place each window tells: the finest that holds it most, towards its edge the next. */
 fn sharesOf( at: vec2f ) -> vec3f {
@@ -56,17 +65,16 @@ fn shallowAt( at: vec2f ) -> Shallow {
 		if ( share <= 0 ) { continue; }
 		let w = shallows.place[ k ];
 		let p = ( vec2f( at.x, -at.y ) - w.xy ) / w.z - 0.5;
-		let i = vec2i( floor( p ) );
-		let a = splined( p.x - floor( p.x ) );
-		let b = splined( p.y - floor( p.y ) );
+		let i = floor( p );
+		let a = splined( p.x - i.x );
+		let b = splined( p.y - i.y );
+		let x = ( i.x + 0.5 + a.at ) / f32( n );
+		let y = ( i.y + 0.5 + b.at ) / f32( n );
 		var flow = vec4f( 0 );
-		var lean = vec4f( 0 );
-		for ( var v = 0; v < 4; v ++ ) { for ( var u = 0; u < 4; u ++ ) { flow += a[ u ] * b[ v ] * textureLoad( flows, clamp( i + vec2i( u, v ) - 1, vec2i( 0 ), vec2i( n - 1 ) ), k, 0 ); } }
-		let e = clamp( i, vec2i( 0 ), vec2i( n - 2 ) );
-		let c = vec2i( clamp( floor( p + 0.5 ), vec2f( 0 ), vec2f( f32( n ) - 1 ) ) );
-		let f = p - floor( p );
-		lean = mix( mix( textureLoad( leans, e, k, 0 ), textureLoad( leans, e + vec2i( 1, 0 ), k, 0 ), f.x ), mix( textureLoad( leans, e + vec2i( 0, 1 ), k, 0 ), textureLoad( leans, e + vec2i( 1, 1 ), k, 0 ), f.x ), f.y );
-		let own = textureLoad( leans, c, k, 0 ).w;
+		for ( var v = 0; v < 2; v ++ ) { for ( var u = 0; u < 2; u ++ ) { flow += a.much[ u ] * b.much[ v ] * textureSampleLevel( flows, evenly, vec2f( x[ u ], y[ v ] ), k, 0 ); } }
+		let uv = ( p + 0.5 ) / f32( n );
+		let lean = textureSampleLevel( leans, evenly, uv, k, 0 );
+		let own = textureLoad( leans, vec2i( clamp( floor( p + 0.5 ), vec2f( 0 ), vec2f( f32( n ) - 1 ) ) ), k, 0 ).w;
 		let river = select( 0.0, 1.0, own > 1.5 );
 		// ( too wide a cell for a river: that is told by rivers.wgsl )
 		if ( river > 0.5 && w.z > 0.5 ) { continue; }
@@ -77,7 +85,7 @@ fn shallowAt( at: vec2f ) -> Shallow {
 		o.rises += share * lean.z;
 		o.breaks += share * clamp( own - 2 * river, 0.0, 1.0 );
 		o.river += share * river;
-		if ( river > 0.5 ) { o.stirs += share * mix( mix( textureLoad( stirred, e, k, 0 ).x, textureLoad( stirred, e + vec2i( 1, 0 ), k, 0 ).x, f.x ), mix( textureLoad( stirred, e + vec2i( 0, 1 ), k, 0 ).x, textureLoad( stirred, e + vec2i( 1, 1 ), k, 0 ).x, f.x ), f.y ); }
+		if ( river > 0.5 ) { o.stirs += share * textureSampleLevel( stirred, evenly, uv, k, 0 ).x; }
 		o.part += share;
 
 	}
