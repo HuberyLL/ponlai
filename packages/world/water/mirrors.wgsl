@@ -14,12 +14,15 @@ fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
 	let far = distance( p, frame.eye.xyz );
 	// ( steps grow with the way: what is mirrored near is small )
 	let reach = min( 600.0, far * 1.6 + 25 );
+	// ( where it begins in the picture, and where to it goes with each metre )
+	let from_ = frame.toClip * vec4f( p, 1 );
+	let on = frame.toClip * vec4f( way, 0 );
 	var last = 0.0;
 	for ( var k = 0; k < 22; k ++ ) {
 
 		let e = ( f32( k ) + turn ) / 22.0;
 		let s = e * e * reach + 0.05 * far / 10;
-		let q = frame.toClip * vec4f( p + way * s, 1 );
+		let q = from_ + on * s;
 		if ( q.w <= 0 ) { break; }
 		let o = q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5;
 		if ( any( o < vec2f( 0 ) ) || any( o > vec2f( 1 ) ) ) { break; }
@@ -37,12 +40,12 @@ fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
 				for ( var i = 0; i < 4; i ++ ) {
 
 					let m = ( a + b ) / 2;
-					let r = frame.toClip * vec4f( p + way * m, 1 );
+					let r = from_ + on * m;
 					let u = r.xy / r.w * vec2f( 0.5, -0.5 ) + 0.5;
 					if ( textureLoad( depths, vec2i( clamp( u, vec2f( 0 ), vec2f( 0.9999 ) ) * frame.size.xy ), 0 ) > r.z / r.w ) { b = m; } else { a = m; }
 
 				}
-				let r = frame.toClip * vec4f( p + way * b, 1 );
+				let r = from_ + on * b;
 				let u = clamp( r.xy / r.w * vec2f( 0.5, -0.5 ) + 0.5, vec2f( 0 ), vec2f( 0.9999 ) );
 				let edge = smoothstep( 0.0, 0.06, min( min( u.x, 1 - u.x ), min( u.y, 1 - u.y ) ) );
 				let i = vec2i( u * frame.size.xy );
