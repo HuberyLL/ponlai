@@ -7,14 +7,14 @@ import { named } from '../Named.ts';
 import { type Bearing, type StructureBuild as Build, type Bundle, type Mat, type Structure, type MadeVec as Vec, growBundle, weaveMat } from '../../../../packages/render/making.ts';
 import { type Decay, type Floor, type Post, type Skeleton, type Wall, headAt } from '../../../../packages/render/building.ts';
 import { type Aged, type Sort, aged } from '../Aged.ts';
-import { X, Y, carved, from, jog } from '../Laying.ts';
+import { Y, from, jog } from '../Laying.ts';
 import type { By } from '../Named.ts';
+import { type Thing, setUp } from '../Put.ts';
 import { MENDED } from '../europe/Masonries.ts';
 import { type OthersKit, roofNetted, stood } from '../others/Building.ts';
 import { type Banked, banked } from './Bank.ts';
 import { type TribeRoof, bedOf, jointed, roofed } from './Covers.ts';
 import { type Stick, type Wood, stuck } from './Sticks.ts';
-import type { Thing } from './Things.ts';
 import { type TieKit, jointsIn, tied } from './Ties.ts';
 import { type TribeWall, walled } from './Walls.ts';
 
@@ -80,21 +80,6 @@ function matted( s: Structure, name: string, { corners, top }: Floor, { mat, wid
 
 }
 
-function set( s: Structure, name: string, { foot, head, way = X }: Post, { of, high, climbs, variants = 2, thin = Math.min( 0.03, 0.25 * high ) }: Thing ): void {
-
-	const d = less( head, foot ), size = long( d ) / high, side: Vec = [ way[ 0 ], way[ 1 ], way[ 2 ] ];
-	for ( const [ k, one ] of of.entries() ) {
-
-		// ( however far away it is seen from, a bowl keeps its wall and a ladder its rungs )
-		const kind = carved( s, of.length > 1 ? `${ name } ${ k }` : name, one, variants, thin );
-		// ( what climbs is drawn along x; the rest stands: its y is the way from its foot to its head )
-		if ( climbs ) s.place( kind, foot, d, side, { size, older: jog( s, 0.12 ) } );
-		else { const t = ( side[ 0 ] * d[ 0 ] + side[ 1 ] * d[ 1 ] + side[ 2 ] * d[ 2 ] ) / ( d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 ); s.place( kind, foot, from( side, d, - t ), d, { size, older: jog( s, 0.12 ) } ); }
-
-	}
-
-}
-
 function planted( dry: Structure, wet: Structure, name: string, p: Post, { wood, straight, smoked = 0, weed, variants }: Stuck ): Stick[] {
 
 	const put = { straight, older: smoked + jog( dry, 0.14 ), variants }, { foot, head, radius } = p;
@@ -134,7 +119,7 @@ export function builtByHand( build: Build, bearing: Bearing, seed: number, house
 	for ( const one of new Set( own.map( ( w ) => wallOf( w ) as TribeWall & Behind ) ) ) { const all = own.filter( ( w ) => wallOf( w ) === one ); sticks.push( ...walled( next( 'walls' ), all[ 0 ].of ?? 'wall', one, all ) ); if ( one.under ) under.push( ...all.map( ( w ) => { const core = behind( w, one.under!, one.core ?? 0, one.as === 'found' && !! one.both ); return old ? washed( core, old ) : core; } ) ); }
 	const stuckPosts = house.posts.filter( ( p ) => isOwn<Stuck>( named( posts, p.of ), 'stick' ) ), things = house.posts.filter( ( p ) => isOwn<Thing>( named( posts, p.of ), 'thing' ) );
 	if ( stuckPosts.length ) { const s = next( 'posts' ), wet = next( 'posts', { damp: 0.9 } ); for ( const p of stuckPosts ) { const one = named( posts, p.of ) as Stuck, laid = planted( s, wet, p.of ?? 'post', p, one ); if ( ! one.free ) sticks.push( ...laid ); } }
-	if ( things.length ) { const s = next( 'posts' ); for ( const p of things ) set( s, p.of!, p, named( posts, p.of ) as Thing ); }
+	if ( things.length ) { const s = next( 'posts' ); for ( const p of things ) setUp( s, p.of!, p, named( posts, p.of ) as Thing ); }
 	const stuckBars = house.bars.filter( ( b ) => isOwn<Stuck>( named( bars, b.of, b.as ), 'stick' ) );
 	if ( stuckBars.length ) { const s = next( 'bars' ); for ( const b of stuckBars ) { const one = named( bars, b.of, b.as ) as Stuck, d = less( b.to, b.from ), up = b.off ?? Y, line: Vec[] = b.bow ? Array.from( { length: 13 }, ( _, i ) => { const t = i / 12; return from( from( b.from, d, t ), up, 4 * b.bow! * t * ( 1 - t ) ); } ) : [ b.from, b.to ], laid = stuck( s, b.of ?? b.as, one.wood, line, b.high / 2, { straight: one.straight ?? 0.8, older: ( one.smoked ?? 0 ) + jog( s, 0.14 ), variants: one.variants } ); if ( ! one.free ) sticks.push( laid ); } }
 	const ownFloors = house.floors.filter( ( f ) => isOwn<Banked | Sticked | Matting>( named( floors, f.of, f.as ), 'bank', 'sticks', 'matting' ) );

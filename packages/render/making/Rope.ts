@@ -8,6 +8,7 @@ import { mulberry32, noise3, type Rng, smoothstep } from '../util/noise.ts';
 import { type Axis, type Vec, along, axisAt, axisThrough, cross, gauss, mix, squareTo, unit, vary } from '../vegetation/grown/Axis.ts';
 import { type GrownMesh, type SurfaceMesh, type Tone, gridNormals } from '../vegetation/grown/GrownMesh.ts';
 import type { Span } from '../vegetation/grown/Ring.ts';
+import type { Rgb } from '../ground/Skin.ts';
 
 const ROUND = 2 * Math.PI;
 
@@ -38,7 +39,14 @@ export interface LaidRope {
 	columns: number;
 	/** laid as one tube whose skin winds as its strands do, so many columns to a strand ( even ), with no yarn or fibre of its own: a hundredth of the triangles, for whoever stands a stride away or further */
 	whole?: number;
+	/** ( only where it is laid `whole` ) dyed, of a thread that keeps its colour in the mesh and not on painted sheets, as silk does here: its colour and how rough it is. Both its surfaces are then of that thread */
+	dyed?: { colour: Rgb; rough: number };
 }
+
+/** A tone of a dyed one: darker where a yarn's `age` is, which is how deep it lies there. */
+const dye = ( { dyed, age }: LaidRope, tone: Tone ): Tone => { if ( ! dyed ) return tone; const k = Math.max( 0.35, 1 - 0.8 * Math.max( 0, tone[ 0 ] - age ) ) * tone[ 1 ]; return [ dyed.colour[ 0 ] * k, dyed.colour[ 1 ] * k, dyed.colour[ 2 ] * k, dyed.rough ]; };
+/** Where on its painted sheet a place lies; a thread that has none keeps there how low it lies and how much of its finish is gone. */
+const sheet = ( { dyed }: LaidRope, u: number, v: number ): readonly [ number, number ] => dyed ? [ 0.5, 0 ] : [ u, v ];
 
 /** The line through points, its points `step` apart, its corners rounded within a step or two. */
 export function evenly( points: readonly Vec[], step: number ): Vec[] {
@@ -121,8 +129,9 @@ export function layRope( mesh: GrownMesh, rope: LaidRope, points: readonly Vec[]
 }
 
 /** A rope as one tube: round its section a lobe for each strand, and the lobes go round it as the strands do. Where its rows lie too far apart to follow them it is plainly round. */
-function layWhole( mesh: GrownMesh, { yarn, thick, strands, pitch, uneven, age, motley, fine }: LaidRope, columns: number, points: readonly Vec[], seed: number ): void {
+function layWhole( mesh: GrownMesh, rope: LaidRope, columns: number, points: readonly Vec[], seed: number ): void {
 
+	const { yarn, thick, strands, pitch, uneven, age, motley, fine } = rope;
 	const rng = mulberry32( seed ), own = rng() * 200, line = axisThrough( evenly( points, fine ), [ 0.31, 0.9, 0.3 ] ), n = line.steps, stride = line.length / n, once = pitch * thick;
 	const parts = 1 - smoothstep( 0.16, 0.3, stride / once ), sides = parts > 0 ? strands * columns : Math.max( 5, strands * 2 ), out = mesh.surface( yarn ), m = sides + 1, first = out.count, r = strands === 2 ? 0.27 : 0.262, c = 0.5 - r, tile = ROUND * r * thick;
 	const tones = Array.from( { length: strands }, (): Tone => [ Math.max( 0, Math.min( 1, age + 0.1 * motley * gauss( rng ) ) ), vary( rng, 0.12 * motley ), 0.3 * motley * gauss( rng ), rng() ] ), grid: Vec[] = [], dark: number[] = [];
@@ -144,15 +153,15 @@ function layWhole( mesh: GrownMesh, { yarn, thick, strands, pitch, uneven, age, 
 	for ( let i = 0; i < grid.length; i ++ ) {
 
 		const s = Math.floor( i / m ) * stride, j = i % m, tone = tones[ Math.round( ( j % sides ) / sides * strands ) % strands ], worn = 0.2 * noise3( s / thick * 0.35, own + j * 0.4, 9.9 );
-		out.vertex( grid[ i ], normals[ i ], j / sides * strands, s / tile + own, [ Math.max( 0, Math.min( 1, tone[ 0 ] + dark[ i ] + worn ) ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], s, 0, tone[ 3 ] );
+		out.vertex( grid[ i ], normals[ i ], ...sheet( rope, j / sides * strands, s / tile + own ), dye( rope, [ Math.max( 0, Math.min( 1, tone[ 0 ] + dark[ i ] + worn ) ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ] ), s, 0, tone[ 3 ] );
 
 	}
 	out.grid( first, n, sides );
 	for ( const e of [ 0, 1 ] as const ) {
 
-		const i = e * n, t = line.t[ i ], back: Vec = e ? t : [ - t[ 0 ], - t[ 1 ], - t[ 2 ] ], q = out.count, tone: Tone = [ Math.min( 1, age + 0.2 ), 1, 0, 0.5 ];
-		out.vertex( line.p[ i ], back, 0.5, own, tone, 0, 0, 0.5 );
-		for ( let j = 0; j <= sides; j ++ ) out.vertex( grid[ i * m + j ], back, 0.5 + 0.2 * Math.cos( j ), own + 0.2 * Math.sin( j ), tone, 0, 0, 0.5 );
+		const i = e * n, t = line.t[ i ], back: Vec = e ? t : [ - t[ 0 ], - t[ 1 ], - t[ 2 ] ], q = out.count, tone = dye( rope, [ Math.min( 1, age + 0.2 ), 1, 0, 0.5 ] );
+		out.vertex( line.p[ i ], back, ...sheet( rope, 0.5, own ), tone, 0, 0, 0.5 );
+		for ( let j = 0; j <= sides; j ++ ) out.vertex( grid[ i * m + j ], back, ...sheet( rope, 0.5 + 0.2 * Math.cos( j ), own + 0.2 * Math.sin( j ) ), tone, 0, 0, 0.5 );
 		for ( let j = 0; j < sides; j ++ ) if ( e ) out.index.push( q, q + 1 + j, q + 2 + j ); else out.index.push( q, q + 2 + j, q + 1 + j );
 
 	}

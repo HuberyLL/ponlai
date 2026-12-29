@@ -11,7 +11,8 @@ import { builtByHand } from './Building.ts';
 import { TRIBE_HOUSES } from './Houses.ts';
 import { leftReef } from './Left.ts';
 import { TRIBE_LISTS } from './Lists.ts';
-import { decked, ladder, longRoof, lying, put, upright, wallOf } from './Planning.ts';
+import { put } from '../Put.ts';
+import { decked, ladder, longRoof, lying, upright, wallOf } from './Planning.ts';
 
 /** The lists with the materials of every trade they take from. */
 export const TRIBE_WORKS = { ...TRIBE_LISTS };

@@ -4,7 +4,8 @@
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Post, type Roof, type Skeleton, bones, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { BOAT, LAKE, REEF, type TribeHouse } from './Houses.ts';
-import { DEG, type Hand, decked, door, every, handHouse, ladder, longRoof, lying, placed, put, upright, wallOf, walk } from './Planning.ts';
+import { put } from '../Put.ts';
+import { DEG, type Hand, decked, door, every, handHouse, ladder, longRoof, lying, placed, upright, wallOf, walk } from './Planning.ts';
 
 /** Four posts that lean to one another, tied across and aslant, a floor with a breast-high wall of staves on them and a roof over it. `gate`: one goes through between them, under the floor. */
 export function lookout( { wide = 2.4, deep = 2.4, floor = 4.2, high = 2, lean = 0.05, roof = 1.9, r = 0.09, of = 'breast', gate = false }: { wide?: number; deep?: number; floor?: number; high?: number; lean?: number; roof?: number; r?: number; of?: string; gate?: boolean } = {} ): Skeleton {
