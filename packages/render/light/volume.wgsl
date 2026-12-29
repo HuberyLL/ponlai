@@ -18,10 +18,15 @@ const FLOORS = 12u;    // the ground's light: a layer for each level, then the w
 // no sky under the horizon, and nine terms that must also draw that step lose a fifth of what a wall
 // receives. They hold only for directions that go up; for BELOW, turn the direction round. Their terms are
 // others than those of the whole sphere: `onHalf` turns the one into the other.
-const SKY = 0u;       // the sky as the high things leave it, and the mist before it; w of the first term: whether the probe stands free
+const SKY = 0u;       // the sky as the high things leave it, what those send, and the mist before it; w of the first term: whether the probe stands free
 const LOW = 1u;       // the light low things send; w: how much of the view they take
 const HIGH_ = 2u;     // the light high things send; w: how much of the view they take
-const BELOW = 3u;     // the light from below; w: how much of the ground is hidden
+const BELOW = 3u;     // the light that comes from below, but for the ground's own, which each place sees otherwise (shade.wgsl); w: how much of the ground is hidden
+// (Of those four the terms that change over twice round the sphere, the last five, have the colour of the first. Only how bright they are is kept, as a part
+// of the first, for all that a pixel asks together in one place: those rooms of SKY hold it for what is no tree, SKY, LOW, how much LOW hides and
+// how much is hidden below, and those of HIGH_ for a tree, HIGH_, how much that hides, BELOW and how much is hidden there.)
+const TWICE_ = SKY;
+const TWICE_TREE = HIGH_;
 const WHOLE = 4u;     // the light all things send from everywhere, without the sky; w of the first term: how much of the sun is seen there
 const ALL = 5u;       // and with it, for the mist; w: what part of the sky is seen, in the terms of the upper half alone
 

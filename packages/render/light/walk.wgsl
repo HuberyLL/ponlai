@@ -12,6 +12,7 @@ struct Walked {
 	low: vec4f,       // as if nothing high stood there
 	high: vec4f,      // as if nothing low did
 	all: vec4f,
+	ground: vec3f,    // what of that the ground sends
 	hidden: f32,      // how much of the ground is hidden, by the mist too
 	mist: vec3f,      // the mist's own light, as if nothing low stood there; in `all` it counts already
 	clear: f32,       // how much light the mist leaves over the whole way
@@ -24,7 +25,7 @@ const BACK = 0.3;
 /** `spread`: how wide the ray grows with each metre; the cells it reads grow with it. */
 fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 
-	var out = Walked( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), 1, vec3f( 0 ), 1, false );
+	var out = Walked( vec4f( 0 ), vec4f( 0 ), vec4f( 0 ), vec3f( 0 ), 1, vec3f( 0 ), 1, false );
 	var level = finest;
 	var t = 0.0;
 	var high = 1.0;
@@ -117,7 +118,8 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 			let light = textureLoad( floorGlow, keptSpot( level, vec2u( c ) ), level, 0 ).rgb;
 			out.high += vec4f( light * ( out.clear * high ), 0 );
 			out.low += vec4f( light * ( out.clear * low ), 0 );
-			out.all += vec4f( light * ( out.clear * high * low ), 0 );
+			out.ground = light * ( out.clear * high * low );
+			out.all += vec4f( out.ground, 0 );
 			high = 0;
 			low = 0;
 
