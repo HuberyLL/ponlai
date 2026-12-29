@@ -74,7 +74,8 @@ export function caned( cane: Cane, length: number, radius: ( u: number ) => numb
 			if ( swell ) {
 
 				const a = k > 0 ? joints[ k - 1 ] : 0, b = k < joints.length ? joints[ k ] : 1;
-				f += swell[ 0 ] * ( 1 - smoothstep( 0, swell[ 1 ], u ) ) * ( Math.sin( Math.PI * ( u - a ) / ( b - a ) ) ** 0.8 - 0.35 );
+				// (a hair past the end the sine is below nought, and a broken power of that is no number)
+				f += swell[ 0 ] * ( 1 - smoothstep( 0, swell[ 1 ], u ) ) * ( Math.max( 0, Math.sin( Math.PI * ( u - a ) / ( b - a ) ) ) ** 0.8 - 0.35 );
 
 			}
 			return f;
