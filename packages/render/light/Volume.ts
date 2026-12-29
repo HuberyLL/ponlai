@@ -71,6 +71,8 @@ const SENT = 27, COVERS = 19, FACES = 9, LIGHT_WORDS = 4, FACE_WORDS = 2;
 const AT_ONCE = Math.max( PART[ 0 ] * PART[ 1 ] * PART[ 2 ], ...STEP.map( ( s, a ) => s * CELLS.reduce( ( n, c, b ) => b === a ? n : n * c, 1 ) ) );
 /** And the most fine cells that what stands there is counted in at a time. */
 const COUNTED = 2 ** 19;
+/** So many pieces of a slab that comes in are filled for a picture: one of a wide level has many, and would hold it up. */
+const FILLS = 16;
 /** So many directions of the sky are asked at a time, or some times as many, and so many a probe keeps (skyopen.wgsl). */
 const OPEN_EACH = 8, OPEN_IN_ALL = 256;
 /** How wide the gaps in a crown are that light comes through, metres. */
@@ -154,6 +156,11 @@ export class Volume {
 	private readonly gaps: GpuTexture;
 	private readonly faces: GpuBuffer;
 	private readonly scratch: GpuBuffer;
+	/** the fine cells of a piece that is being filled, and which of the level's own have anything in them: nothing is left in either when it is done (settle.wgsl) */
+	private readonly cover: GpuBuffer;
+	private readonly filled: GpuBuffer;
+	/** what is still to be done until the slab that comes in is filled */
+	private filling: { level: number; box: Box; left: ( () => void )[] } | null = null;
 	private readonly glow: GpuBuffer;
 	private readonly skyOpen: GpuBuffer;
 	private readonly skyPast: GpuBuffer;
@@ -185,7 +192,9 @@ export class Volume {
 		this.leans = terms( 'probes, their other terms', 'rgba8snorm', TERMS - 1 );
 		this.levels = kit.uniform( 'volume', new Float32Array( LEVELS * 16 + 4 ) );
 		this.faces = kit.buffer( 'cells, the way they face', cells * whole * FACE_WORDS * 4 );
-		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * COVERS, AT_ONCE * SENT ) * 4 );
+		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * FACES, AT_ONCE * SENT ) * 4 );
+		this.cover = kit.buffer( 'fine cells being counted', COUNTED * COVERS * 4 );
+		this.filled = kit.buffer( 'cells with anything in them', COUNTED / 8 * 4 );
 		this.glow = kit.buffer( 'cells, their light', cells * whole * LIGHT_WORDS * 4 );
 		this.skyOpen = kit.buffer( 'probes, the directions they see', each * whole * OPEN_IN_ALL / 4 );
 		this.skyPast = kit.buffer( 'some probes, the sky they see', AT_ONCE / 8 * TERMS * 16 );
@@ -213,20 +222,29 @@ export class Volume {
 	/** Stands the levels round a place on the ground, with nothing in them. */
 	stand( middle: Vec ): void {
 
+		this.filling = null;
 		for ( const one of this.windows ) one.empty();
 		this.goTo( middle );
 
 	}
 
-	/** Goes on after the camera: gives up the cells that it leaves behind and fills a slab of those that lie ahead, where most are missing. Hands back the level into which something came, and which of its cells: it is asked once `known` is said. */
+	/** Goes on after the camera: gives up the cells that it leaves behind and fills a slab of those that lie ahead, where most are missing, some of it with each picture. Hands back the level into which something came, and which of its cells, once all of it is there: it is asked once `known` is said. */
 	follow( middle: Vec ): { level: number; box: Box } | null {
 
 		this.goTo( middle );
-		// (the coarsest first: it lights everything, if only roughly)
-		const level = this.windows.map( ( one, i ) => ( { i, lacks: one.lacks } ) ).sort( ( a, b ) => b.lacks - a.lacks || b.i - a.i )[ 0 ].i, one = this.windows[ level ], box = one.next();
-		if ( ! box ) return null;
+		if ( ! this.filling ) {
+
+			// (the coarsest first: it lights everything, if only roughly)
+			const level = this.windows.map( ( one, i ) => ( { i, lacks: one.lacks } ) ).sort( ( a, b ) => b.lacks - a.lacks || b.i - a.i )[ 0 ].i, box = this.windows[ level ].next();
+			if ( ! box ) return null;
+			this.filling = { level, box, left: this.fillIn( level, box ) };
+
+		}
+		const { level, box, left } = this.filling, one = this.windows[ level ];
+		for ( const step of left.splice( 0, FILLS ) ) step();
+		if ( left.length ) return null;
+		this.filling = null;
 		this.coming = one;
-		this.fillIn( level, box );
 		const first = box.from.map( ( f, a ) => ( f - one.low[ a ] ) / 2 ), many = box.to.map( ( t, a ) => ( t - box.from[ a ] ) / 2 );
 		this.level( 'the sky new probes see', this.steps.skytaken, 'taken', new Uint32Array( [ level, 0, 0, 0, ...first, 0, ...many, 0 ] ), { ...this.floor.bindings, volume: this.levels, skyOpen: this.skyOpen }, many.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
 		return { level, box };
@@ -278,7 +296,7 @@ export class Volume {
 	}
 
 	/** The points that lie in a level or in another box, whose cells are counted from `at` (points.wgsl), for steps to run over them. A cell twice as wide as those they are strewn for has four times as much surface in it, and one point in four tells as much of it. */
-	private gather( level: number, { at, end, cell }: { at: Vec; end: Vec; cell: number } ): { run( step: ComputeStep, bindings: Bindings ): void; done(): void } {
+	private gather( level: number, { at, end, cell, ratio = 1 }: { at: Vec; end: Vec; cell: number; /** so many of these cells make one of the level's */ ratio?: number } ): { run( step: ComputeStep, bindings: Bindings ): void; done(): void } {
 
 		const { kit, stuff } = this;
 		const planes = [ 0, 1, 2 ].flatMap( ( a ): Plane[] => [ [ + ( a === 0 ), + ( a === 1 ), + ( a === 2 ), - at[ a ] ], [ - ( a === 0 ), - ( a === 1 ), - ( a === 2 ), end[ a ] ] ] );
@@ -294,7 +312,7 @@ export class Volume {
 
 		} );
 		const across = Math.min( 65535, groups ), sets = kit.filled( 'sets', packed );
-		new Uint32Array( numbers.buffer ).set( [ level, strewn.length, across, ...many ], 5 );
+		new Uint32Array( numbers.buffer ).set( [ level, strewn.length, across, ...many, ratio ], 5 );
 		const box = kit.uniform( 'box', numbers );
 		return {
 
@@ -306,7 +324,7 @@ export class Volume {
 	}
 
 	/** Runs one step over them. */
-	private strew( level: number, step: ComputeStep, bindings: Bindings, box: { at: Vec; end: Vec; cell: number } ): void {
+	private strew( level: number, step: ComputeStep, bindings: Bindings, box: { at: Vec; end: Vec; cell: number; ratio?: number } ): void {
 
 		const those = this.gather( level, box );
 		those.run( step, bindings );
@@ -338,7 +356,7 @@ export class Volume {
 			one.empty();
 			for ( let box = one.next( true ); box; box = one.next( true ) ) {
 
-				this.fillIn( level, box );
+				for ( const step of this.fillIn( level, box ) ) step();
 				one.take();
 
 			}
@@ -348,10 +366,10 @@ export class Volume {
 
 	}
 
-	/** Puts what stands in some of a level's cells into them; what they held is forgotten. */
-	private fillIn( level: number, { from, to }: Box ): void {
+	/** What is to be done, in this order, to put what stands in some of a level's cells into them; what they held is forgotten. Each costs about the same. */
+	private fillIn( level: number, { from, to }: Box ): ( () => void )[] {
 
-		const { steps, stuff, scratch, levels: volume } = this, { low, cell } = this.windows[ level ], many = to.map( ( t, a ) => t - from[ a ] ), first = from.map( ( f, a ) => f - low[ a ] );
+		const all: ( () => void )[] = [], { steps, stuff, scratch, cover, filled, levels: volume } = this, { low, cell } = this.windows[ level ], many = to.map( ( t, a ) => t - from[ a ] ), first = from.map( ( f, a ) => f - low[ a ] );
 		/** The box in pieces of no more than so many cells, halved where it is longest; each: where it begins in the box, and how many cells it has each way. */
 		const pieces = ( most: number, run: ( o: number[], size: number[], at: Vec, end: Vec ) => void ) => {
 
@@ -374,22 +392,22 @@ export class Volume {
 		const which = ( ratio: number, o: number[], size: number[] ) => new Uint32Array( [ level, ratio, 0, 0, ...o.map( ( v, a ) => v + first[ a ] ), 0, ...size, 0 ] ), groups = ( size: number[] ) => size.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec;
 		// (so fine that the gaps between leaves are seen, as far as eight to a cell go)
 		const ratio = Math.min( 8, Math.max( 2, 2 ** Math.round( Math.log2( cell / GAP ) ) ) );
-		pieces( COUNTED / ratio ** 3, ( o, size, at, end ) => {
+		pieces( COUNTED / ratio ** 3, ( o, size, at, end ) => all.push( () => {
 
-			this.clear( size[ 0 ] * size[ 1 ] * size[ 2 ] * ratio ** 3 * COVERS );
-			if ( at[ 1 ] <= stuff.bounds.hi[ 1 ] && end[ 1 ] >= stuff.floor[ 0 ] - cell ) this.strew( level, steps.splat, { cover: scratch }, { at, end, cell: cell / ratio } );
-			this.level( 'settle', steps.settle, 'which', which( ratio, o, size ), { volume, cover: scratch, stops: this.stops }, groups( size ) );
+			if ( at[ 1 ] <= stuff.bounds.hi[ 1 ] && end[ 1 ] >= stuff.floor[ 0 ] - cell ) this.strew( level, steps.splat, { cover, filled }, { at, end, cell: cell / ratio, ratio } );
+			this.level( 'settle', steps.settle, 'which', which( ratio, o, size ), { volume, cover, filled, stops: this.stops }, groups( size ) );
 
-		} );
+		} ) );
 		const { size } = this.windows[ level ], block = first.map( ( f, a ) => ( f + ( low[ a ] % size[ a ] + size[ a ] ) % size[ a ] ) / BLOCK ), blocks = many.map( ( m, a ) => Math.ceil( block[ a ] + m / BLOCK ) - Math.floor( block[ a ] ) );
-		this.level( 'gaps', steps.gaps, 'asked', new Uint32Array( [ level, 0, 0, 0, ...block.map( Math.floor ), 0, ...blocks, 0 ] ), { ...this.floor.bindings, volume, stops: this.stops, gaps: this.gaps }, groups( blocks ) );
-		pieces( COUNTED, ( o, size, at, end ) => {
+		all.push( () => this.level( 'gaps', steps.gaps, 'asked', new Uint32Array( [ level, 0, 0, 0, ...block.map( Math.floor ), 0, ...blocks, 0 ] ), { ...this.floor.bindings, volume, stops: this.stops, gaps: this.gaps }, groups( blocks ) ) );
+		pieces( COUNTED, ( o, size, at, end ) => all.push( () => {
 
 			this.clear( size[ 0 ] * size[ 1 ] * size[ 2 ] * FACES );
 			this.strew( level, steps.skin, { sums: scratch }, { at, end, cell } );
 			this.level( 'skinned', steps.skinned, 'which', which( 0, o, size ), { volume, sums: scratch, faces: this.faces }, groups( size ) );
 
-		} );
+		} ) );
+		return all;
 
 	}
 
@@ -510,7 +528,7 @@ export class Volume {
 
 	destroy(): void {
 
-		for ( const one of [ this.probes, this.leans, this.levels, this.stops, this.gaps, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
+		for ( const one of [ this.probes, this.leans, this.levels, this.stops, this.gaps, this.faces, this.scratch, this.cover, this.filled, this.glow, this.skyOpen, this.skyPast, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
 
 	}
 
