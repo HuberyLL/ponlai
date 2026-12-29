@@ -3,7 +3,7 @@ export { Beyond, type Heaven } from './Beyond.ts';
 export { boltIn } from './Bolt.ts';
 export { dayAt, nightAt, sunAt, type Day } from './Day.ts';
 export { moonShines } from './Hours.ts';
-export { Grading } from './Grading.ts';
+export { Grading, type Screen } from './Grading.ts';
 export { flares, strokeAt, type Stroke } from './Lightning.ts';
 export { HALO, RAINBOW } from './rings.ts';
 export { FILES as SHADERS } from './shaders.ts';

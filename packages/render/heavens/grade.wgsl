@@ -1,10 +1,11 @@
 // grade.wgsl: develops a picture of the sky's light as a camera would, and to the chosen look (Tone.ts tells what the numbers mean).
 //
 // `expose` holds the glare back and sets the exposure and the colours, in the light itself. `shrink` and `spread` make what the lens
-// scatters: three wide glows. `finish` adds them, bends the light to what a screen can show and has the last word on contrast and white.
+// scatters: three wide glows. `finish` adds them, bends the light to what a screen can show and has the last word on contrast and white;
+// `show` does the same for a screen of eight bits.
 
 struct Numbers {
-	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks
+	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; ahead.w: which grain, 0 to 63
 	size: vec2u,
 	held: f32,			// 1 to hold the glare back
 	unit: f32,			// how much light the picture counts as 1
@@ -26,6 +27,7 @@ struct Blur { way: vec2i, sigma: f32, block: u32 };
 @group( 0 ) @binding( 6 ) var glow0: texture_2d<f32>;
 @group( 0 ) @binding( 7 ) var glow1: texture_2d<f32>;
 @group( 0 ) @binding( 8 ) var glow2: texture_2d<f32>;
+@group( 0 ) @binding( 10 ) var screen: texture_storage_2d<rgba8unorm, write>;
 @group( 0 ) @binding( 9 ) var<storage, read_write> parts: array<vec4f>;	// sums over squares of the picture: the light of the sky as it is exposed, w: how many pixels
 
 const LIGHT = vec3f( 0.2126, 0.7152, 0.0722 );
@@ -129,22 +131,31 @@ fn amber( x: vec3f, much: f32 ) -> vec3f {
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn finish( @builtin( global_invocation_id ) g: vec3u ) {
-
-	if ( any( g.xy >= D.size ) ) { return; }
+fn finished( g: vec2u ) -> vec3f {
 
 	// a lens is a little soft
 	var a = vec3f( 0.0 );
 	let n = vec2i( D.size ) - 1;
-	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) { a += textureLoad( picture, clamp( vec2i( g.xy ) + vec2i( i, j ), vec2i( 0 ), n ), 0 ).xyz * select( 0.7217, 0.13915, i != 0 ) * select( 0.7217, 0.13915, j != 0 ); } }
-	let q = ( vec2f( g.xy ) + 0.5 ) / vec2f( D.size );
+	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) { a += textureLoad( picture, clamp( vec2i( g ) + vec2i( i, j ), vec2i( 0 ), n ), 0 ).xyz * select( 0.7217, 0.13915, i != 0 ) * select( 0.7217, 0.13915, j != 0 ); } }
+	let q = ( vec2f( g ) + 0.5 ) / vec2f( D.size );
 	a = mix( a, 0.5 * textureSampleLevel( glow0, edge, q, 0.0 ).xyz + 0.3 * textureSampleLevel( glow1, edge, q, 0.0 ).xyz + 0.2 * textureSampleLevel( glow2, edge, q, 0.0 ).xyz, D.gain.w ) * 0.6;
 
 	// Narkowicz's fit of the ACES curve, colour by colour: a deep blue stays deep
 	a = clamp( a * ( 2.51 * a + 0.03 ) / ( a * ( 2.43 * a + 0.59 ) + 0.14 ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	a = select( 1.055 * pow( max( a, vec3f( 1e-9 ) ), vec3f( 1.0 / 2.4 ) ) - 0.055, 12.92 * a, a <= vec3f( 0.0031308 ) );
 	a = clamp( 0.42 + ( a - 0.42 ) * D.white.w, vec3f( 0.0 ), vec3f( 1.0 ) );
-	textureStore( out, g.xy, vec4f( clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) * D.white.xyz, 1.0 ) );
+	return clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) * D.white.xyz;
+
+}
+@compute @workgroup_size( 8, 8 )
+fn finish( @builtin( global_invocation_id ) g: vec3u ) { if ( all( g.xy < D.size ) ) { textureStore( out, g.xy, vec4f( finished( g.xy ), 1.0 ) ); } }
+
+// A grain finer than a step of the screen's eight bits hides the steps ( evenly spread noise: Jimenez 2014 ).
+@compute @workgroup_size( 8, 8 )
+fn show( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= D.size ) ) { return; }
+	let grain = fract( 52.9829189 * fract( dot( vec2f( g.xy ) + 5.588238 * D.ahead.w, vec2f( 0.06711056, 0.00583715 ) ) ) );
+	textureStore( screen, g.xy, vec4f( finished( g.xy ) + ( grain - 0.5 ) / 255.0, 1.0 ) );
 
 }

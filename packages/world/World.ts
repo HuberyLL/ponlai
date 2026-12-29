@@ -49,7 +49,6 @@ import { type Matrix, planesOf, type Vec, viewFrom } from './maths.ts';
 import { Between, type Left } from './picture/Between.ts';
 import frame from './picture/frame.wgsl?raw';
 import { type MakesUpscaler, Mean, Upscaled } from './picture/Gathers.ts';
-import print from './picture/print.wgsl?raw';
 import { Far } from './things/Far.ts';
 import { SQUARES, Squares, SUNS } from './light/Squares.ts';
 import type { Things } from './things/Things.ts';
@@ -397,7 +396,7 @@ export class OpenWorld {
 			fill( within, ( name, code, bindings, x, y, z = 1, entry = 'main', constants = {} ) => within( name, ( pass ) => kit.compute( name, code, entry, constants ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, ...sky.lies, ...bindings }, x, y, z ) ) );
 			all?.end();
 
-		}, [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ], over = [ Math.ceil( wide / 8 ), Math.ceil( high / 8 ) ] as const;
+		}, [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ];
 		kit.submit( 'light', ( encoder ) => passes( encoder, 'light', ( within, run ) => {
 
 			const aloft = [ ALOFT, frame, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
@@ -428,16 +427,10 @@ export class OpenWorld {
 		const late = round > 0 ? [ ...guests, ...( this.rain.falls ? [ this.rain ] : [] ) ].filter( ( guest ) => guest.late ) : [];
 		for ( const guest of late ) guest.late!( lit( 'water' ), t.whole.gathered );
 		sky.measure();
-		const developed = sky.develop( t.whole.gathered ), follows = this.halfway > 0 && last?.drawn === t.drawn;
+		const follows = this.halfway > 0 && last?.drawn === t.drawn;
 		// ( where neither the eye nor the clock has gone on there is nothing in between, but this picture itself )
 		const stands = follows && gone === 0 && still.clip.every( ( v, k ) => v === last.still[ k ] ), pair = follows && ! stands;
-		kit.submit( 'print', ( encoder ) => {
-
-			const pass = encoder.beginComputePass( { label: 'print', ...( pair ? {} : this.told.last ) } );
-			kit.compute( 'print', [ frame, print ] ).run( pass, { frame: uniform, developed, shown: t.whole.shown }, ...over );
-			pass.end();
-
-		} );
+		sky.show( t.whole.gathered, { shown: t.whole.shown, turn: n, pass: pair ? {} : this.told.last } );
 		this.between = pair ? this.inBetween( { ...t.drawn, shown: t.whole.shown }, { ...t.drawn.past!, shown: t.whole.past! }, last, look, still.near, gone ) : stands ? t.whole.shown : null;
 		kit.submit( 'told', ( encoder ) => this.told.take( encoder ) );
 		this.told.ask();

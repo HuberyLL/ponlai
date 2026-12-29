@@ -5,7 +5,7 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, RAINBOW, SHADERS, rainsBy, strokeAt, sunAt, type Rains, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, RAINBOW, SHADERS, rainsBy, strokeAt, sunAt, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
@@ -370,12 +370,11 @@ export class Sky {
 
 	}
 
-	/** The finished picture of the light in one, as large as it is. It goes with the next. */
-	develop( light: GpuTexture ): GpuTexture {
+	/** Puts the finished picture of the light in one on a screen as large as it is. */
+	show( light: GpuTexture, screen: Screen ): void {
 
-		const { day: { sun, unit } } = this.live!.now, shown = this.grading.develop( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up, eased: this.closed }, this.open, this.bright );
-		this.lent.push( shown );
-		return shown;
+		const { day: { sun, unit } } = this.live!.now;
+		this.grading.show( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up, eased: this.closed }, this.open, this.bright, screen );
 
 	}
 

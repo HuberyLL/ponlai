@@ -20,6 +20,16 @@ export interface Shot {
 	eased?: number;
 }
 
+/** Where a finished picture is wanted at once in the eight bits of a screen. */
+export interface Screen {
+	/** 'rgba8unorm', as large as the picture */
+	shown: GpuTexture;
+	/** another number for each picture: its grain goes by it */
+	turn: number;
+	/** what else its last pass is told */
+	pass?: object;
+}
+
 const SQUARE = 32;
 // a lens scatters a little of its light widely: three glows, as shares of the picture's height
 const GLOWS = [ 1 / 130, 1 / 40, 1 / 14 ];
@@ -42,10 +52,10 @@ export class Grading {
 
 	}
 
-	private numbers( { view, unit, sun, high }: Shot, grade: Grade | null ): GpuBuffer {
+	private numbers( { view, unit, sun, high }: Shot, grade: Grade | null, turn = 0 ): GpuBuffer {
 
 		const f = new Float32Array( 44 ), held = this.glare.update( high );
-		f.set( [ ...view.right, 0, ...view.up, 0, ...view.ahead, 0, 0, 0, held ? 1 : 0, unit, ...sun, 0 ] );
+		f.set( [ ...view.right, 0, ...view.up, 0, ...view.ahead, turn % 64, 0, 0, held ? 1 : 0, unit, ...sun, 0 ] );
 		new Uint32Array( f.buffer ).set( view.size, 12 );
 		if ( grade ) f.set( [ ...grade.wb.map( ( v ) => v * 2 ** grade.ev * unit ), grade.bloom, ...grade.rods, grade.own, grade.from, grade.to, grade.keen, grade.dusk, grade.cyan, grade.deep, grade.pale, grade.gold, ...WHITE, grade.con ], 20 );
 		return this.kept( this.kit.uniform( 'grade', f ) );
@@ -74,12 +84,17 @@ export class Grading {
 	}
 
 	/** The finished picture, ready for a screen. `open`: how open the sky is, from 0 to 1; `bright`: its mean light. The caller lets the texture go. */
-	develop( shot: Shot, open: number, bright: number ): GpuTexture {
+	develop( shot: Shot, open: number, bright: number ): GpuTexture { return this.make( shot, open, bright, null )!; }
+
+	/** The same, on a screen. */
+	show( shot: Shot, open: number, bright: number, screen: Screen ): void { this.make( shot, open, bright, screen ); }
+
+	private make( shot: Shot, open: number, bright: number, screen: Screen | null ): GpuTexture | null {
 
 		const { kit, edge } = this, [ wide, high ] = shot.view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, picture = ( label: string, size: readonly [ number, number ] ) => kit.passing( label, 'rgba16float', size, usage );
 		this.spent.splice( 0 ).forEach( ( one ) => one.destroy() );
-		const D = this.numbers( shot, this.gradeOf( shot, open, bright ) ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
-		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) ), done = picture( 'grade, finished', [ wide, high ] );
+		const D = this.numbers( shot, this.gradeOf( shot, open, bright ), screen?.turn ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
+		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) );
 		step( 'expose', { D, picture: shot.light, keeps: this.glare.keeps, edge, out: light }, wide, high );
 		// ( each is made of the one before it, which is small already: none of them reads the whole picture again )
 		let whole = 1, from = light;
@@ -107,8 +122,22 @@ export class Grading {
 
 		} ), [ glow0, glow1, glow2 ] = glows.map( ( g ) => g.a );
 		for ( const { spread } of glows ) spread();
-		step( 'finish', { D, picture: light, edge, glow0, glow1, glow2, out: done }, wide, high );
-		return done;
+		const all = { D, picture: light, edge, glow0, glow1, glow2 };
+		if ( ! screen ) {
+
+			const done = picture( 'grade, finished', [ wide, high ] );
+			step( 'finish', { ...all, out: done }, wide, high );
+			return done;
+
+		}
+		kit.submit( 'grade, show', ( encoder ) => {
+
+			const pass = encoder.beginComputePass( { label: 'grade, show', ...screen.pass } );
+			kit.compute( 'grade, show', this.code, 'show' ).run( pass, { ...all, screen: screen.shown }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) );
+			pass.end();
+
+		} );
+		return null;
 
 	}
 
