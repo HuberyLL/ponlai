@@ -6,6 +6,7 @@ import { BUFFER, COUNTS, type Encoder, type GpuBuffer, type Kit, type Picks, typ
 const WATER = 256, LISTS = 512, LIST = 32;
 /** how many answers may be on their way; a picture over that is not asked of */
 const AT_ONCE = 6;
+const NOTHING = '@compute @workgroup_size( 1 ) fn main() {}';
 
 export class Told {
 
@@ -36,13 +37,17 @@ export class Told {
 
 	}
 
-	/** What the picture's first pass is told, and its last. */
-	get first(): object {
+	/** Before all that the card does for a picture: its clock begins. */
+	begin(): void {
 
-		return this.times ? { timestampWrites: { querySet: this.times, beginningOfPassWriteIndex: 0 } } : {};
+		if ( ! this.times ) return;
+		// ( a pass in which nothing is done is left out by some browsers, and its times with it )
+		const how = { label: 'begins', timestampWrites: { querySet: this.times, beginningOfPassWriteIndex: 0 } };
+		this.kit.submit( 'begins', ( encoder ) => { const pass = encoder.beginComputePass( how ); this.kit.compute( 'begins', NOTHING ).run( pass, {}, 1 ); pass.end(); } );
 
 	}
 
+	/** What the picture's last pass is told. */
 	get last(): object {
 
 		return this.times ? { timestampWrites: { querySet: this.times, endOfPassWriteIndex: 1 } } : {};

@@ -76,7 +76,8 @@ from `game/`.
   hundred metres the light system's (`packages/render/light/`), which follows the eye over the land
   (`light/Around.ts`), beyond that a simpler one with the sun's shadows from two maps
   (`light/Squares.ts`). FSR 3 then gathers the last pictures into one as large as it is shown
-  (`picture/Gathers.ts`). Its sea moves by the
+  (`picture/Gathers.ts`), and a page may have one more made between that and the one before it
+  (`picture/Between.ts`), which `demos/stage/Pairs.ts` brings on the screen in time. Its sea moves by the
   waves of the render pipeline's water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
   that breaks at the coast, are its own. How hard it rains and how wet that has left the land follows
   from the sky's weather and its second alone, and each surface takes it for itself
