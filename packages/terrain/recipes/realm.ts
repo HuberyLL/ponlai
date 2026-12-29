@@ -27,9 +27,9 @@ const WASTE: Place[] = [ [ - 21500, 9500 ], [ - 12500, 7800 ], [ - 6500, 10500 ]
 const FROZEN: Place[] = [ [ - 15800, - 24500 ], [ - 15500, - 13000 ], [ - 12000, - 13400 ], [ - 4000, - 15600 ], [ 4500, - 13600 ], [ 10000, - 14800 ], [ 15000, - 14300 ], [ 24500, - 11500 ], [ 24500, - 24500 ] ];
 const ISLES: Place[] = [ [ 9500, 9500 ], [ 16500, 6500 ], [ 23000, 2500 ], [ 23000, 22000 ], [ 4500, 22500 ], [ 5500, 15500 ] ];
 
-/** The great rivers, as wide as arms of the sea: one from under the snow through the lake to the south, one that winds through the forest of peaks. */
+/** The great rivers, as wide as arms of the sea: one from under the snow through the lake to the south, one that winds through the forest of peaks, by the gaps between them. */
 const UPPER: Place[] = [ [ - 9800, - 9800 ], [ - 8000, - 6500 ], [ - 9300, - 3000 ], [ - 6500, 2500 ] ], LOWER: Place[] = [ [ - 4500, 4500 ], [ - 2800, 8800 ], [ - 5200, 12300 ], [ - 1600, 15600 ], [ - 2600, 22500 ] ];
-const WINDING: Place[] = [ [ 7300, - 12000 ], [ 10800, - 9500 ], [ 10000, - 6000 ], [ 13200, - 3600 ], [ 11600, - 400 ], [ 9600, 2200 ], [ 10800, 7500 ] ];
+const WINDING: Place[] = [ [ 7300, - 12000 ], [ 10800, - 9500 ], [ 9900, - 7400 ], [ 9850, - 6200 ], [ 11200, - 5800 ], [ 12600, - 5720 ], [ 13250, - 5450 ], [ 12950, - 4800 ], [ 13200, - 3600 ], [ 12960, - 2950 ], [ 12930, - 2400 ], [ 12780, - 1650 ], [ 12450, - 1150 ], [ 12750, - 400 ], [ 12400, 900 ], [ 11600, 2600 ], [ 10800, 7500 ] ];
 const LAKE: Place[] = [ [ - 8500, 1500 ], [ - 5500, 300 ], [ - 1800, 3200 ], [ - 2500, 6200 ], [ - 6500, 5600 ] ];
 
 /** upright slabs as high as a tower, smaller ones on their faces, and blocks as large as a house */
@@ -109,9 +109,9 @@ export const realm: Recipe = {
 				{ do: 'collapse' },
 			] },
 			{ years: 6e4, steps: 4, acts: [
-				rise( - 90, 0.2, { line: UPPER, width: 260, rough: 900 } ),
+				rise( - 145, 0.2, { line: UPPER, width: 320, rough: 900 } ),
 				rise( - 110, 0.2, { line: LOWER, width: 420, rough: 900 } ),
-				rise( - 100, 0.2, { line: WINDING, width: 300, rough: 900 } ),
+				rise( - 160, 0.2, { line: WINDING, width: 300, rough: 300 } ),
 				{ do: 'uncover', most: 450 },
 				{ do: 'cleave', from: [ - 22500, 3600 ], to: [ - 8200, - 4600 ], wide: 620, floor: [ - 45, 40 ] },
 				{ do: 'strike', at: [ - 11800, 15600 ], wide: 4200, deep: 330, rim: 150, hill: 460 },
