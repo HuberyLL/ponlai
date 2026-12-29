@@ -22,7 +22,9 @@
 //   the pages that draw. A profile slot is a place among them: a page past the limit waits its turn,
 //   first come, first served, before its browser starts. The limit is a page per PAGE_MEMORY of this
 //   machine's memory, or the number in the file `<root>/<browser build>/limit`, read at every look,
-//   and one while the user plays.
+//   and one while the user plays. What else runs on the machine counts too: a page beside another waits
+//   until PAGE_NEEDS of memory is left. Where the graphics card runs out of it, work can go on there
+//   without end, which no kill stops and which takes the whole machine down.
 // - Take the place before the GPU lock (`reservePage`, then acquireGpuLock, then launchCapture): the
 //   other way round, two tools that hold the GPU would wait for the pages of two that wait for the
 //   GPU. A process that holds the lock all the same, itself or through the process that started it,
@@ -68,6 +70,8 @@ export const LAUNCH_ARGS = [ '--enable-gpu', '--ignore-gpu-blocklist', '--enable
 
 /** Bytes of memory for each open page (see the header): the machine has more to hold than pages. */
 const PAGE_MEMORY = 18 * 1024 ** 3;
+/** What a page of the open world takes, with its browser. */
+const PAGE_NEEDS = 11 * 1024 ** 3;
 /** The cores a page is told it has. A page starts a worker for nearly each one, and with all of the machine's, two pages at once leave
  * nothing for the rest of it. */
 const PAGE_CORES = 8;
@@ -222,9 +226,19 @@ function holdsGpuLock() {
 }
 
 // Resolves to a function that lets the next one look for a place, once this one's slot is taken.
+/** How much memory a new page can have without anything being pushed out to the disk. */
+function memoryLeft() {
+
+	if ( process.platform !== 'darwin' ) return os.freemem();
+	// ( what macOS calls free is next to nothing: it keeps what it has read until somebody asks for the room )
+	const said = execFileSync( '/usr/bin/vm_stat', { encoding: 'utf8' } ), pages = ( name ) => Number( new RegExp( `^Pages ${ name }:\\s+(\\d+)`, 'm' ).exec( said )?.[ 1 ] ?? 0 );
+	return [ 'free', 'inactive', 'speculative', 'purgeable' ].reduce( ( sum, name ) => sum + pages( name ), 0 ) * Number( /page size of (\d+)/.exec( said )?.[ 1 ] ?? 16384 );
+
+}
+
 const waitForPlace = async ( dir ) => holdsGpuLock() ? () => {} : takeTurn( queueOf( dir ), {
-	free: () => openPages( dir ) < pageLimit( dir ),
-	onWait: () => console.error( `[pages] ${ openPages( dir ) } of ${ pageLimit( dir ) } pages open: waiting for a place` ),
+	free: () => openPages( dir ) < pageLimit( dir ) && ( openPages( dir ) === 0 || memoryLeft() >= PAGE_NEEDS ),
+	onWait: () => console.error( `[pages] ${ openPages( dir ) } of ${ pageLimit( dir ) } pages open, ${ ( memoryLeft() / 1024 ** 3 ).toFixed( 0 ) } GB of memory left: waiting for a place` ),
 } );
 
 let held = null;
