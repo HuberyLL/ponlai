@@ -37,6 +37,14 @@ export interface Vanes {
 	over?: number;
 	thick?: number;
 }
+/** A feather by itself, its quill at 0 and its tip along x: its shaft, and the lines of its vane so close that they are read as silk. */
+export function featherOf( l: number, w: number, thick: number ): Placed {
+
+	const line: Point[] = ( [ [ - 0.1, - 0.03 ], [ 0.08, - 0.06 ], [ 0.2, - 0.32 ], [ 0.45, - 0.46 ], [ 0.8, - 0.46 ], [ 0.94, - 0.3 ], [ 1, 0.02 ], [ 0.95, 0.32 ], [ 0.8, 0.5 ], [ 0.42, 0.52 ], [ 0.2, 0.34 ], [ 0.08, 0.06 ], [ - 0.1, 0.03 ] ] as Point[] ).map( ( [ x, y ] ) => [ x * l, y * w ] ), n = Math.round( l / 0.0042 );
+	const drawn: Stroke[] = [ ...Array.from( { length: n }, ( _, i ) => l * ( 0.1 + 0.86 * i / n ) ).flatMap( ( x ) => [ 1, - 1 ].map( ( e ): Stroke => ( { line: [ [ x, 0.03 * w * e ], [ x + 0.24 * w, 0.28 * w * e ], [ x + 0.4 * w, 0.6 * w * e ] ], wide: 0.00075, high: 0.16 * thick, cut: true } ) ) ), { line: [ [ - 0.1 * l, 0 ], [ 0.5 * l, 0 ], [ 0.98 * l, 0 ] ], wide: [ 0.034 * w, 0.026 * w, 0.008 * w ], high: 0.5 * thick, swell: 'round' } ];
+	return { form: { kind: 'sawn', line, thick }, carved: [ { on: 'front', of: drawn }, { on: 'back', of: drawn.map( ( o ) => ( { ...o, line: o.line.map( ( [ x, y ] ): Point => [ - x, y ] ) } ) ) } ] };
+
+}
 /** Feathers of thin metal, each with its shaft and the lines of its vane, in a fan along a member. */
 export function vanesOf( m: Member, { count, from = 0, to = 1, long, wide, turn, lies = 0.16, falls = 0.04, over = 0, thick = 0.0024 }: Vanes ): Placed[] {
 

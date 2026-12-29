@@ -9,11 +9,9 @@ import { type BodyCover as Cover, type BodyFrame as Frame, type Carving, type He
 import { sizedAs } from '../../../../packages/render/building.ts';
 import { joined } from '../Looks.ts';
 import { sharp } from '../../buildings/Making.ts';
-import { type By, type Ornament, type Pieces, type Stuff, TAU, filling, put } from './Kit.ts';
+import { type By, type Look, type Ornament, type Pieces, type Stuff, TAU, filling, put } from './Kit.ts';
 import { type Head, type HeadParts, headOf } from './Heads.ts';
 
-/** A wood of the catalogue, or a stuff. */
-export type Look = Parameters<typeof joined>[ 0 ] | Stuff;
 export interface Shell extends Omit<Cover, 'worked'> {
 	stuff: Look;
 	/** ornament on it: on all of it, or in bands, each so far along it and so broad, shares; `times`: how often round */
@@ -36,13 +34,16 @@ export interface Machine {
 	net?: number;
 	/** by a member's kind, by its name without its side, or by its whole name: the nearest name holds. `null` leaves it bare */
 	covers: Readonly<Record<string, readonly Shell[] | null>>;
-	joints: Readonly<Record<string, Joint | null>>;
+	/** none for what is only worn */
+	joints?: Readonly<Record<string, Joint | null>>;
 	/** what each part of its head is made of ( Heads.ts ); one that is not told is as its `trim` */
 	head?: { of: Head; trim: Look } & Partial<Record<keyof HeadParts, Look>>;
 	mounts?: readonly Mount[];
 	/** forms of its own on a member, told as they lie at rest from its joint ( Ends.ts ) */
 	ends?: ( name: string, m: Member ) => ReadonlyArray<readonly [ stuff: Look, of: Placed[] ]>;
 	stands?: Posture;
+	/** how it lies when it is put down, if it does not stand */
+	down?: Vec;
 	/** two members and a place on each, told by share, turn and how far off: a rod that slides in a tube between them */
 	pistons?: ReadonlyArray<{ from: readonly [ on: string, at: number, turn: number, off: number ]; to: readonly [ on: string, at: number, turn: number, off: number ]; r: number; tube: Look; rod: Look }>;
 	/** what is all through it, by the name of a surface, if it is not of one piece but full of works */
@@ -52,7 +53,7 @@ export interface Machine {
 const plain = ( name: string ) => { const n = name.replace( /^(left|right)/, '' ); return n === name ? n : n[ 0 ].toLowerCase() + n.slice( 1 ); };
 const named = <T>( of: Readonly<Record<string, T>>, name: string, m: Member ): T | undefined => name in of ? of[ name ] : plain( name ) in of ? of[ plain( name ) ] : m.kind && m.kind in of ? of[ m.kind ] : of[ m.as ];
 
-export function machineOf( { frame, coarse = 2, net: rough = 1, covers, joints, head, mounts = [], ends, stands, pistons = [], weighs }: Machine ): Item {
+export function machineOf( { frame, coarse = 2, net: rough = 1, covers, joints = {}, head, mounts = [], ends, stands, pistons = [], weighs, down = [ 0, - 1, 0 ] }: Machine ): Item {
 
 	const { members } = frame, bones: Record<string, NonNullable<Item[ 'bones' ]>[ string ]> = { ...bonesOf( frame ) }, looks: Look[] = [];
 	const lies = new Map<string, { bone: string; look: number; of: Placed[]; whole: boolean }>(), cuts = new Map<string, Placed[]>();
@@ -148,6 +149,6 @@ export function machineOf( { frame, coarse = 2, net: rough = 1, covers, joints, 
 	}
 	// (one takes hold of a small one round its hips; a large one goes by itself)
 	const waist = members.hips, own = waist && ownOf( waist ), half = waist && 0.7 * halfAt( waist, 0.3 ), gripAt = ( t: number ): Vec => [ 0, 1, 2 ].map( ( k ) => waist.at[ k ] + own.x[ k ] * 0.3 * own.long + own.z[ k ] * t ) as Vec, grips: Item[ 'grips' ] = waist && frame.high < 0.5 ? { hand: { from: gripAt( - half ), to: gripAt( half ), palm: own.y } } : {};
-	return { pieces, bones, stands: { ...frame.stands, ...stands }, down: [ 0, - 1, 0 ], grips };
+	return { pieces, bones, stands: { ...frame.stands, ...stands }, down, grips };
 
 }

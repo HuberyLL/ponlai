@@ -14,6 +14,7 @@ type Wood = Parameters<typeof joined>[ 0 ];
 export type Head =
 	| { as: 'blade'; blade: Pick<Bladed, 'long' | 'half' | 'thick' | 'edge' | 'ground' | 'along' | 'bends'>; stuff: Stuff; /** a tuft of hair under it */ plume?: Colour }
 	| { as: 'prongs'; stuff: Stuff; long: number; count: number; wide: number }
+	| { as: 'hoe'; stuff: Stuff; long: number; wide: number }
 	| { as: 'hammer'; stuff: Stuff; size: readonly [ long: number, wide: number ]; sides?: number; of?: readonly Ornament[] }
 	| { as: 'stone'; stuff: Stuff; claws: Stuff; r: number; cut?: boolean }
 	| { as: 'cloud'; stuff: Stuff; wide: number }
@@ -86,6 +87,13 @@ function headOf( n: Head, x: number, r: number, y: number, lean: number ): Piece
 
 			const { stuff, long, count, wide } = n, l = Math.max( 0.05, 6 * r ), tine = ( t: number ): Placed => { const o = t * wide / 2, e = Math.abs( t ) * 0.14 * long; return { form: { kind: 'limb', flat: 1.5, line: ( Math.abs( t ) < 0.01 ? [ [ 0, 0, 0.0065 ], [ 0.3, 0, 0.0058 ], [ 0.72, 0, 0.0048 ], [ 0.86, 0, 0.0072 ], [ 1, 0, 0.0006 ] ] : [ [ 0, 0, 0.006 ], [ 0.09, 0.62 * o, 0.0058 ], [ 0.26, 1.04 * o, 0.0054 ], [ 0.62, o, 0.0046 ], [ 0.8, 0.97 * o, 0.0068 ], [ 0.97 - e / long, 0.95 * o, 0.0006 ] ] ).map( ( [ a, b, w ] ) => [ a * long + 0.3 * l, b, 0, w ] as const ) } }; };
 			return { head: { by: 'forming', at: [ x, 0, 0 ], of: { ...stuff.look, form: { kind: 'joined', soft: 0.003, of: [ socket( stuff, l, 0.0075 ), ...Array.from( { length: count }, ( _, k ) => tine( count > 1 ? 2 * k / ( count - 1 ) - 1 : 0 ) ) ] } } } };
+
+		}
+		case 'hoe': {
+
+			// ( a blade that looks back at whoever draws it, on a neck that comes over the shaft's end )
+			const { stuff, long, wide } = n, l = Math.max( 0.05, 5 * r ), bend: Placed = { form: { kind: 'limb', line: [ [ - 0.1 * l, 0, 0, 1.2 * r ], [ 0.5 * l, 0.004, 0, 0.9 * r ], [ 0.74 * l, - 0.1 * long, 0, 0.62 * r ], [ 0.62 * l, - 0.4 * long, 0, 0.42 * r ] ] }, soft: 0.004 };
+			return { head: { by: 'forming', at: [ x, 0, 0 ], of: { ...stuff.look, form: { kind: 'joined', soft: 0.003, of: [ socket( stuff, l, r ), bend, { form: { kind: 'lofted', side: [ 0, 0, 1 ], square: 3.4, ends: [ 'round', 'cut' ], line: [ [ 0.68 * l, - 0.24 * long, 0, 0.2 * wide, 0.0045, 0.0045 ], [ 0.62 * l, - 0.42 * long, 0, 0.36 * wide, 0.0042, 0.0042 ], [ 0.52 * l, - 0.7 * long, 0, 0.45 * wide, 0.003, 0.003 ], [ 0.38 * l, - long, 0, 0.5 * wide, 0.0008, 0.0008 ] ] } } ] } } } };
 
 		}
 		case 'hammer': {

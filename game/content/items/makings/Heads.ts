@@ -29,7 +29,7 @@ const EGG: readonly Station[] = [ [ 0, 0.0, 0.08, 0.006, 0.007, 0.005 ], [ 0, 0.
 const larger = ( line: readonly Station[], by: number ): Station[] => line.map( ( [ x, y, z, w, f, b = f ] ): Station => [ x, y, z, w + by, f + by, b + by ] );
 
 /** A calm face as a mask before a smooth skull. `jaw`: the lines beside the mouth where the chin is let in; `crest`: what sits on its crown. */
-function maskOf( n: { jaw?: boolean; crest?: 'knot' | 'spire' } ): HeadParts {
+function maskOf( n: { jaw?: boolean; crest?: 'knot' | 'spire'; /** nothing but the face, open behind and at its eyes, for somebody to wear: whole or down to the lip, with horns and tusks or without */ worn?: { half?: boolean; horns?: boolean; tusks?: boolean; /** ridges that go out from the root of its nose over brow and temples */ rays?: boolean } } ): HeadParts {
 
 	const skull: Placed[] = [ loft( larger( EGG, - 0.012 ) ) ], trim: Placed[] = [];
 	// ---- a face: the front of the same egg, a little further out, cut off behind the cheeks and over the brow
@@ -45,8 +45,22 @@ function maskOf( n: { jaw?: boolean; crest?: 'knot' | 'spire' } ): HeadParts {
 		limb( [ [ - 0.062, 0.212, f( 0.212, 0.062 ) - 0.012, 0.01 ], [ - 0.02, 0.222, f( 0.222 ) - 0.003, 0.016 ], [ 0.02, 0.222, f( 0.222 ) - 0.003, 0.016 ], [ 0.062, 0.212, f( 0.212, 0.062 ) - 0.012, 0.01 ] ], 0.016 ), limb( [ [ - 0.045, 0.19, f( 0.19, 0.045 ) - 0.012, 0.011 ], [ 0, 0.186, f( 0.186 ) - 0.004, 0.018 ], [ 0.045, 0.19, f( 0.19, 0.045 ) - 0.012, 0.011 ] ], 0.016 ), limb( [ [ - 0.064, 0.206, f( 0.206, 0.064 ) + 0.004, 0.005 ], [ 0, 0.204, f( 0.204 ) + 0.014, 0.0055 ], [ 0.064, 0.206, f( 0.206, 0.064 ) + 0.004, 0.005 ] ], 0.003, { less: true } ), ball( [ 0, 0.075, f( 0.075 ) - 0.02 ], [ 0.12, 0.09, 0.07 ], 0.04 ),
 	];
 	if ( n.jaw ) face.push( ...both( ( e ) => [ limb( [ 0.215, 0.15, 0.09, 0.03 ].map( ( y ): At => [ e * ( 0.078 + 0.012 * ( 0.215 - y ) ), y, f( Math.max( 0.031, y ), 0.08 ) + 0.002, 0.0065 ] ), 0.001, { less: true } ) ] ) );
+	// ( ridges over brow and temples, laid on before its edge is cut )
+	if ( n.worn?.rays ) face.push( ...both( ( e ) => Array.from( { length: 9 }, ( _, k ) => { const a = - 0.42 + 0.235 * k, c = Math.cos( a ), s = Math.sin( a ), from = 0.085 + 0.13 * Math.max( 0, 1 - Math.abs( a - 0.02 ) / 0.62 ), to = Math.min( 0.31 / Math.max( 0.05, c ), s > 0 ? 0.215 / s : 0.2 / Math.max( 0.05, - s ), 0.34 ); return limb( [ 0, 0.15, 0.35, 0.6, 0.8, 1 ].map( ( t ): At => { const r = from + ( to - from ) * t, x = 0.012 + r * c, y = 0.475 + r * s; return [ e * x, y, f( y, x ) + 0.004, 0.0115 * ( 0.12 + 1.6 * Math.sqrt( t ) * ( 1 - t ) ) ]; } ), 0.003 ); } ) ) );
 	// ( it ends in a line from the temple down before the ear, and in an arch over the brow )
 	face.push( { form: { kind: 'sawn', thick: 2, line: [ [ - 1, - 0.5 ], [ 0.02, - 0.5 ], [ 0.01, 0.05 ], [ - 0.02, 0.32 ], [ - 0.05, 0.55 ], [ - 0.045, 0.66 ], [ - 0.02, 0.7 ], [ 0.1, 0.705 ], [ 0.5, 0.705 ], [ 0.5, 0.705 ], [ 0.5, 1.4 ], [ - 1, 1.4 ] ] }, turn: [ 0, - Math.PI / 2, 0 ], less: true, soft: 0.006 } );
+	if ( n.worn ) {
+
+		const { half, horns, tusks } = n.worn;
+		// ( thin all over, and shut under the chin )
+		face.push( { ...loft( larger( EGG, 0.005 ).map( ( [ x, y, ...more ] ): Station => [ x, y + 0.026 * Math.max( 0, 1 - y / 0.3 ), ...more ] ) ), less: true }, { form: { kind: 'box', size: [ 2, 0.4, 2 ] }, at: [ 0, 0.012 - 0.2, 0 ], less: true, soft: 0.004 }, ...both( ( e ) => [ { form: { kind: 'ball', size: [ 0.18, 0.088, 0.34 ] }, at: [ e * 0.116, 0.447, f( 0.447, 0.116 ) - 0.03 ], turn: [ 0, 0, e * 0.12 ], less: true, soft: 0.004 } as Placed ] ) );
+		// ( the upper half ends under the nose and runs down over the cheeks )
+		if ( half ) face.push( { form: { kind: 'sawn', thick: 2, line: [ ...twice( [ - 0.6, - 0.4 ], [ 0.6, - 0.4 ], [ 0.6, 0.1 ] ), [ 0.3, 0.14 ], [ 0.19, 0.19 ], [ 0.09, 0.275 ], [ 0, 0.285 ], [ - 0.09, 0.275 ], [ - 0.19, 0.19 ], [ - 0.3, 0.14 ], ...twice( [ - 0.6, 0.1 ] ) ] }, less: true, soft: 0.006 } );
+		if ( horns ) trim.push( ...both( ( e ) => [ limb( [ [ e * 0.15, 0.615, f( 0.615, 0.15 ) - 0.03, 0.046 ], [ e * 0.2, 0.75, f( 0.66, 0.15 ) + 0.03, 0.037 ], [ e * 0.235, 0.9, f( 0.66, 0.15 ) + 0.0, 0.025 ], [ e * 0.215, 1.04, f( 0.66, 0.15 ) - 0.08, 0.005 ] ] ) ] ) );
+		if ( tusks ) trim.push( ...both( ( e ) => [ limb( [ [ e * 0.092, 0.2, f( 0.2, 0.092 ) + 0.002, 0.016 ], [ e * 0.105, 0.26, f( 0.26, 0.105 ) + 0.03, 0.013 ], [ e * 0.1, 0.32, f( 0.31, 0.1 ) + 0.05, 0.003 ] ] ) ] ) );
+		return { skull: [], face: [ { form: { kind: 'joined', of: face } } ], trim, glass: [] };
+
+	}
 	// ---- a band round the head where the mask is tied on, and what sits on its crown
 	trim.push( loft( [ [ 0, 0.665, - 0.012, 0.325, 0.342, 0.374 ], [ 0, 0.7, - 0.014, 0.326, 0.34, 0.375 ], [ 0, 0.735, - 0.018, 0.318, 0.328, 0.37 ] ], { cut: true } ) );
 	if ( n.crest === 'knot' ) { trim.push( upright( [ [ 0, 0 ], ...twice( [ 0, 0.13 ], [ 0.03, 0.13 ] ), [ 0.045, 0.115 ], ...twice( [ 0.05, 0.1 ], [ 0.17, 0.115 ], [ 0.19, 0.125 ], [ 0.205, 0.115 ] ), [ 0.215, 0 ] ], [ 0, 0.95, - 0.05 ] ), limb( [ [ - 0.2, 1.055, - 0.05, 0.012 ], [ 0.2, 1.055, - 0.05, 0.012 ] ] ), ball( [ 0.2, 1.055, - 0.05 ], [ 0.045, 0.045, 0.045 ] ) ); skull.push( ball( [ 0, 1.15, - 0.05 ], [ 0.17, 0.1, 0.17 ] ) ); }
@@ -59,10 +73,10 @@ function maskOf( n: { jaw?: boolean; crest?: 'knot' | 'spire' } ): HeadParts {
 const ahead = ( line: readonly Station[], more: { square?: number; soft?: number; less?: boolean; cut?: boolean } = {} ): Placed => ( { form: { kind: 'lofted', side: [ - 1, 0, 0 ], square: more.square ?? 2, ends: more.cut ? [ 'cut', 'cut' ] : [ 'round', 'round' ], line }, soft: more.soft ?? 0, less: more.less } );
 
 /** A helmet on nobody: a ribbed bowl with a brim, a guard before mouth and chin, and between the two only dark. */
-function helmOf( { horns, spike = 0.34 }: { horns?: boolean; spike?: number } = {} ): HeadParts {
+function helmOf( { horns, spike = 0.34, worn }: { horns?: boolean; spike?: number; /** for somebody to put on: with nothing in it */ worn?: boolean } = {} ): HeadParts {
 
 	const bowl: Placed[] = [
-		upright( [ ...twice( [ 0, 0.4 ], [ 0.05, 0.405 ] ), [ 0.18, 0.39 ], [ 0.33, 0.335 ], [ 0.45, 0.235 ], [ 0.53, 0.11 ], [ 0.55, 0.0 ], [ 0.52, 0.0 ], [ 0.5, 0.1 ], [ 0.42, 0.21 ], [ 0.31, 0.305 ], [ 0.17, 0.36 ], ...twice( [ 0, 0.37 ] ) ], [ 0, 0.55, - 0.03 ], { ribs: { count: 8, deep: 0.016 }, hollow: true } ),
+		upright( [ ...twice( [ 0, 0.4 ], [ 0.05, 0.405 ] ), [ 0.18, 0.39 ], [ 0.33, 0.335 ], [ 0.45, 0.235 ], [ 0.53, 0.11 ], [ 0.55, 0.0 ], [ 0.535, 0.0 ], [ 0.515, 0.107 ], [ 0.438, 0.222 ], [ 0.322, 0.318 ], [ 0.176, 0.374 ], ...twice( [ 0, 0.385 ] ) ], [ 0, 0.55, - 0.03 ], { ribs: { count: 8, deep: 0.009 }, hollow: true } ),
 		// ( the cheeks: plates that hang from the bowl before the ears )
 		...both( ( e ) => [ { form: { kind: 'joined', soft: 0.006, of: [ loft( [ [ e * 0.355, 0.56, 0.05, 0.022, 0.16, 0.15 ], [ e * 0.355, 0.36, 0.06, 0.022, 0.16, 0.13 ], [ e * 0.32, 0.16, 0.09, 0.02, 0.12, 0.09 ], [ e * 0.27, 0.03, 0.12, 0.018, 0.06, 0.05 ] ], { square: 4 } ), limb( [ [ e * 0.385, 0.47, 0.05, 0.016 ], [ e * 0.385, 0.34, 0.06, 0.016 ], [ e * 0.35, 0.18, 0.09, 0.012 ] ], 0.02 ) ] } } ] ),
 	];
@@ -77,7 +91,7 @@ function helmOf( { horns, spike = 0.34 }: { horns?: boolean; spike?: number } = 
 		upright( [ [ 0, 0 ], ...twice( [ 0, 0.11 ], [ 0.025, 0.11 ] ), [ 0.045, 0.06 ], [ 0.08, 0.05 ], [ 0.12, 0.07 ], [ 0.16, 0.045 ], [ 0.6 * spike, 0.022 ], [ spike, 0.004 ], [ spike + 0.01, 0 ] ], [ 0, 1.08, - 0.03 ] ),
 	];
 	if ( horns ) trim.push( ...both( ( e ) => [ limb( [ [ e * 0.3, 0.78, 0.08, 0.06 ], [ e * 0.5, 0.86, 0.1, 0.05 ], [ e * 0.63, 1.04, 0.09, 0.034 ], [ e * 0.62, 1.26, 0.04, 0.008 ] ] ), ball( [ e * 0.31, 0.78, 0.08 ], [ 0.17, 0.17, 0.17 ] ) ] ) );
-	return { skull: [ loft( larger( EGG, - 0.02 ) ) ], face: [ ...face, ...bowl ], trim, glass: [] };
+	return { skull: worn ? [] : [ loft( larger( EGG, - 0.02 ) ) ], face: [ ...face, ...bowl ], trim, glass: [] };
 
 }
 

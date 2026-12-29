@@ -385,7 +385,10 @@ function nearest( bent: Bent, nock: Readonly<Vec>, side: 1 | - 1 ): { x: number;
 /** How thick what is held is along a grip: felt from the line in the middle of the hand outward, both ways, so that nothing beside it counts. 0 where that line runs outside of it. */
 function thickAt( meshes: readonly GrownMesh[], loose: ReadonlySet<string>, from: Readonly<Vec>, to: Readonly<Vec> ): readonly [ number, number ] {
 
-	const FAR = 0.13, felt = feltOf( meshes, 0.0008, loose, { low: [ 0, 1, 2 ].map( ( a ) => Math.min( from[ a ], to[ a ] ) - FAR ) as Vec, high: [ 0, 1, 2 ].map( ( a ) => Math.max( from[ a ], to[ a ] ) + FAR ) as Vec } );
+	const FAR = 0.13;
+	// (nothing of it is anywhere near)
+	if ( ! meshes.some( ( mesh ) => [ ...mesh.surfaces ].some( ( [ surface, { position, count } ] ) => { if ( loose.has( surface ) ) return false; for ( let i = 0; i < 3 * count; i += 3 ) if ( [ 0, 1, 2 ].every( ( a ) => { const v = position.get( i + a ); return v >= Math.min( from[ a ], to[ a ] ) - FAR && v <= Math.max( from[ a ], to[ a ] ) + FAR; } ) ) return true; return false; } ) ) ) return [ 0, 0 ];
+	const felt = feltOf( meshes, 0.0008, loose, { low: [ 0, 1, 2 ].map( ( a ) => Math.min( from[ a ], to[ a ] ) - FAR ) as Vec, high: [ 0, 1, 2 ].map( ( a ) => Math.max( from[ a ], to[ a ] ) + FAR ) as Vec } );
 	const t = unit( [ to[ 0 ] - from[ 0 ], to[ 1 ] - from[ 1 ], to[ 2 ] - from[ 2 ] ] ), a = unit( cross( t, Math.abs( t[ 1 ] ) < 0.9 ? [ 0, 1, 0 ] : [ 1, 0, 0 ] ) ), b = cross( t, a ), way: Vec = [ 0, 0, 0 ];
 	let low = Infinity, high = 0;
 	for ( let i = 1; i < 6; i ++ ) for ( let k = 0; k < 12; k ++ ) {

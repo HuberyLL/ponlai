@@ -18,6 +18,7 @@ import { stoneOf } from '../makings/Stone.ts';
 import { tabletOf } from '../makings/Tablet.ts';
 import { storey, storeys, vesselOf } from '../makings/Vessel.ts';
 import { ORE, PAPERS, STUFFS as S, crystalStuff, plateOf } from './Stuffs.ts';
+import { GEAR } from './Gear.ts';
 import { umbrella } from './Umbrella.ts';
 
 /** lines round something, so broad, one or some beside each other */
@@ -124,4 +125,4 @@ const others = {
 	pearl: stoneOf( { as: 'balls', stuff: S.pearl, r: 0.02 }, 1 ),
 };
 
-export const CULTIVATION = { ...tablets, ...vessels, ...discs, ...blades, ...shafts, ...seals, ...others, umbrella } satisfies Readonly<Record<string, Item>>;
+export const CULTIVATION = { ...tablets, ...vessels, ...discs, ...blades, ...shafts, ...seals, ...others, ...GEAR, umbrella } satisfies Readonly<Record<string, Item>>;

@@ -9,7 +9,7 @@
 import { type DrawnStroke as Stroke, type ScriptHand as Hand, type Point, arc, blades, column, curl, disc, doubled, flower, fret, grains, hooks, laid, lobedPetal, mask, peony, petal, scroll, sealOf, signOf, thunder, vine, wisps } from '../../../packages/render/making.ts';
 
 export interface Motif {
-	as: 'wisps' | 'hooks' | 'beast' | 'blades' | 'thunder' | 'grains' | 'fret' | 'mask' | 'petals' | 'coil' | 'signs' | 'waves' | 'lines' | 'beads' | 'flowers' | 'vine' | 'hoods' | 'dragons' | 'net' | 'seals' | 'writing' | 'bosses';
+	as: 'wisps' | 'hooks' | 'beast' | 'blades' | 'thunder' | 'grains' | 'fret' | 'mask' | 'petals' | 'coil' | 'signs' | 'waves' | 'lines' | 'beads' | 'flowers' | 'vine' | 'hoods' | 'dragons' | 'net' | 'seals' | 'writing' | 'bosses' | 'scutes';
 	/** how far it stands out of the ground, or goes into it, metres */
 	up: number;
 	/** half the width of its finest line, metres */
@@ -112,6 +112,8 @@ export function patterned( motif: Motif, [ wide, high ]: Point ): Stroke[] {
 			// ( columns of writing from a brush, read from the right )
 			case 'writing': { const one = every ?? 0.0115, n = Math.max( 1, Math.floor( wide / one ) ), rows = Math.max( 1, Math.floor( high / ( 0.98 * one ) ) ); return Array.from( { length: n }, ( _, k ) => laid( column( Array.from( { length: rows }, ( _, i ) => first + 31 * k + i ), { size: [ 0.78 * one, 0.8 * one ], weight: 0.05, look: { high: up, swell: 'flat' } }, 0.98 * one ), { at: [ ( n / 2 - k - 0.5 ) * wide / n, 0 ] } ) ).flat(); }
 			case 'bosses': { const q = every ?? high / 3, across = Math.max( 1, Math.round( wide / q ) ), rows = Math.max( 1, Math.round( high / q ) ), r = 0.37 * q; return Array.from( { length: across * rows }, ( _, k ) => [ ( ( k % across + 0.5 ) / across - 0.5 ) * wide, ( ( Math.floor( k / across ) + 0.5 ) / rows - 0.5 ) * high ] ).flatMap( ( [ x, y ] ) => [ disc( x, y, 1.35 * r, { high: 0.2 * up, over: 0.35 * r } ), disc( x, y, r, { high: 0.85 * up, over: 0.9 * r, lift: 0.3 } ), disc( x, y, 0.4 * r, { high: up, over: 0.4 * r, lift: 0.85 } ) ] ); }
+			// ( the plates of a tortoise: six sides each, and rings in them as it grew )
+			case 'scutes': { const one = every ?? high / 3, r = one / Math.sqrt( 3 ), nx = Math.ceil( wide / one / 2 ), ny = Math.ceil( high / 1.5 / r / 2 ), all: Stroke[] = []; for ( let j = - ny; j <= ny; j ++ ) for ( let i = - nx; i <= nx; i ++ ) { const x = ( i + ( j % 2 ? 0.5 : 0 ) ) * one, y = 1.5 * r * j; if ( Math.abs( x ) > wide / 2 || Math.abs( y ) > high / 2 ) continue; for ( const [ k, w ] of [ [ 0.94, 1.6 ], [ 0.68, 1 ], [ 0.42, 1 ], [ 0.18, 1 ] ] as const ) all.push( { line: Array.from( { length: 7 }, ( _, q ): Point => [ x + k * r * Math.sin( q * Math.PI / 3 ), y + k * r * Math.cos( q * Math.PI / 3 ) ] ), straight: true, wide: w * line, high: k > 0.9 ? up : 0.6 * up } ); } return all; }
 			case 'beads': return row( count( 1.15 ), () => [ disc( 0, 0, 0.42 * high, { high: up } ) ] );
 			case 'flowers': return row( count( 1.5 ), () => [ ...flower( 0.44 * high, [ 6, 5 ], up ), ...doubled( [ curl( [ 0.4 * high, - 0.1 * high ], [ 0.66 * high, 0.2 * high ], 0.1 * high, 1, 1.6 * line, { high: 0.7 * up } ), curl( [ 0.4 * high, 0.1 * high ], [ 0.66 * high, - 0.2 * high ], 0.1 * high, - 1, 1.6 * line, { high: 0.7 * up } ) ] ) ] );
 

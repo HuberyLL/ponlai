@@ -3,8 +3,8 @@ import { type HeldItem as Item, type BodyMember as Member, beast, bird, crawler,
 import { DARK, GREY } from '../../buildings/cultivation/Looks.ts';
 import { lacquered } from '../Looks.ts';
 import { pawOf, vanesOf } from '../makings/Ends.ts';
-import type { Stuff } from '../makings/Kit.ts';
-import { type Look, type Machine, type Shell, machineOf } from '../makings/Machine.ts';
+import type { Look, Stuff } from '../makings/Kit.ts';
+import { type Machine, type Shell, machineOf } from '../makings/Machine.ts';
 import { STUFFS, crystalStuff } from './Stuffs.ts';
 
 const { darkBronze, bronze, gilt, brownLacquer, blackLacquer, redLacquer, leafJade, blackIron, bone } = STUFFS;

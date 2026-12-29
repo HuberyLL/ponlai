@@ -42,10 +42,15 @@ const WEIGHS = {
 	beastSeal: [ 2000, 6000 ], throwingRing: [ 500, 2000 ], keenRing: [ 150, 600 ], bracelet: [ 20, 160 ], storageRing: [ 3, 25 ],
 	jadeBox: [ 500, 3000 ], swordCase: [ 2000, 7000 ], talismanBox: [ 200, 1000 ], goldTalisman: [ 1, 10 ], arrayChart: [ 80, 600 ], shutScroll: [ 80, 500 ], jadeBook: [ 300, 2500 ], manual: [ 100, 500 ],
 	woodenServant: [ 40000, 120000 ], ironGuard: [ 120000, 320000 ], stoneGuard: [ 1500000, 4000000 ], wolf: [ 80000, 260000 ], tiger: [ 150000, 420000 ], bronzeBird: [ 8000, 60000 ], spider: [ 50000, 250000 ], ironDragon: [ 20000, 80000 ], doll: [ 60, 250 ], robot: [ 40000, 110000 ], robotDog: [ 30000, 90000 ],
+	zither: [ 1800, 4500 ], lute: [ 1800, 5000 ], warDrum: [ 15000, 60000 ], handDrum: [ 80, 400 ], foldingFan: [ 80, 350 ], featherFan: [ 150, 900 ], leafFan: [ 500, 2000 ],
+	jadeFlute: [ 150, 800 ], endPipe: [ 100, 600 ], countingBeads: [ 60, 400 ], thrownBeads: [ 800, 3500 ],
+	shears: [ 300, 1200 ], dartChain: [ 500, 2000 ], shackles: [ 1000, 4000 ], bindingRope: [ 200, 1200 ], castingNet: [ 500, 3000 ], cushion: [ 700, 3000 ], turtleShield: [ 3000, 8000 ], herbHoe: [ 400, 1500 ], inkstone: [ 500, 2500 ],
+	armour: [ 15000, 50000 ], helmet: [ 1500, 9000 ], bracer: [ 300, 1500 ], halfMask: [ 200, 1100 ], demonMask: [ 250, 1200 ],
+	leafBoat: [ 80000, 400000 ], smallBoat: [ 150000, 500000 ], flyingShip: [ 10000000, 50000000 ], carriage: [ 300000, 1000000 ],
 	beastPouch: [ 20, 120 ], stoneCluster: [ 500, 4000 ], spiritOre: [ 500, 5000 ], pills: [ 5, 60 ], goldPill: [ 5, 80 ], pearl: [ 5, 150 ],
 };
 /** One of each making of game/content/items/makings/, the quickest of its kind: what the commit's check grows of the long list. */
-const SAMPLE = [ 'token', 'pillDish', 'compass', 'flyingKnife', 'whisk', 'flagOfFire', 'bracelet', 'talismanBox', 'talismans', 'shutScroll', 'slipBook', 'manual', 'stoneOfWood', 'seal', 'storagePouch', 'doll' ];
+const SAMPLE = [ 'token', 'pillDish', 'compass', 'flyingKnife', 'whisk', 'flagOfFire', 'bracelet', 'talismanBox', 'talismans', 'shutScroll', 'slipBook', 'manual', 'stoneOfWood', 'seal', 'storagePouch', 'doll', 'lute', 'handDrum', 'jadeFlute', 'countingBeads', 'leafFan', 'shears', 'shackles', 'inkstone', 'leafBoat' ];
 
 /** metres: how far two pieces that touch may lie apart, and what a fist closes round */
 const TOUCH = 0.003, FIST = 0.065;
@@ -53,6 +58,11 @@ const TOUCH = 0.003, FIST = 0.065;
 const TURNED = 0.003;
 /** square metres: less than that of it is a sliver at a rim, which nobody sees */
 const SEEN = 4e-6;
+
+/** metres: what is broader than that in two ways is not held */
+const LARGE = 0.7;
+/** How far something reaches in the second of its three ways. */
+const broadth = ( pieces ) => { const low = [ Infinity, Infinity, Infinity ], high = low.map( ( v ) => - v ); for ( const { mesh } of pieces ) for ( const { position } of Object.values( mesh.arrays() ) ) for ( let i = 0; i < position.length; i ++ ) { const a = i % 3; low[ a ] = Math.min( low[ a ], position[ i ] ); high[ a ] = Math.max( high[ a ], position[ i ] ); } return high.map( ( v, a ) => v - low[ a ] ).sort( ( a, b ) => a - b )[ 1 ]; };
 
 const PLANTS = {
 	heavy: ( item ) => ( { item, stuffs: { ...STUFFS, heavy: ( s ) => 3 * STUFFS.heavy( s ) } } ),
@@ -66,7 +76,7 @@ const areaOf = ( { position: p, index } ) => { let sum = 0; for ( let t = 0; t <
 /** The pieces that hang together with the first, by the small cells their points lie in. */
 function adrift( pieces ) {
 
-	const cells = new Map(), key = ( x, y, z ) => ( ( x + 2048 ) * 4096 + y + 2048 ) * 4096 + z + 2048, of = pieces.map( ( _, k ) => k );
+	const cells = new Map(), key = ( x, y, z ) => ( ( x + 8192 ) * 16384 + y + 8192 ) * 16384 + z + 8192, of = pieces.map( ( _, k ) => k );
 	const root = ( k ) => { while ( of[ k ] !== k ) k = of[ k ]; return k; };
 	pieces.forEach( ( { mesh }, k ) => {
 
@@ -78,7 +88,7 @@ function adrift( pieces ) {
 		}
 
 	} );
-	for ( const [ c, here ] of cells ) for ( let x = - 1; x <= 1; x ++ ) for ( let y = - 1; y <= 1; y ++ ) for ( let z = - 1; z <= 1; z ++ ) for ( const b of cells.get( c + ( x * 4096 + y ) * 4096 + z ) ?? [] ) of[ root( b ) ] = root( here[ 0 ] );
+	for ( const [ c, here ] of cells ) for ( let x = - 1; x <= 1; x ++ ) for ( let y = - 1; y <= 1; y ++ ) for ( let z = - 1; z <= 1; z ++ ) for ( const b of cells.get( c + ( x * 16384 + y ) * 16384 + z ) ?? [] ) of[ root( b ) ] = root( here[ 0 ] );
 	return pieces.filter( ( _, k ) => root( k ) !== root( 0 ) ).map( ( p ) => p.name );
 
 }
@@ -90,8 +100,8 @@ function judge( name, plant ) {
 	if ( ! range ) wrong.push( 'has no line in the table of weights' );
 	else if ( grams < range[ 0 ] || grams > range[ 1 ] ) wrong.push( `weighs ${ grams.toFixed( 0 ) } g, and such things weigh ${ range.join( ' to ' ) } g` );
 	for ( const piece of adrift( pieces ) ) wrong.push( `its ${ piece } touches nothing of the rest` );
-	// (what goes by itself is held by nobody)
-	if ( ! item.bones && ! Object.keys( grips ).length ) wrong.push( 'is held nowhere' );
+	// (what goes by itself, is worn, or is large enough to sit in is held by nobody)
+	if ( ! item.bones && ! Object.keys( grips ).length && ! ( broadth( pieces ) > LARGE ) ) wrong.push( 'is held nowhere' );
 	for ( const [ grip, { thick: [ least ], between, pinched } ] of Object.entries( grips ) ) {
 
 		if ( pinched ) continue;

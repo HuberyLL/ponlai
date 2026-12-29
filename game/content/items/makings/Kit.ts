@@ -9,7 +9,7 @@
 import { type Carved, type Carving, type Colour, type DrawnStroke as Stroke, type HeldItem as Item, type MadeVec as Vec, type Placed, type Point, type Traced } from '../../../../packages/render/making.ts';
 import { type Motif, patterned } from '../../buildings/Patterns.ts';
 import { wire } from '../../buildings/cultivation/Looks.ts';
-import { silkCord, tassel, outlined } from '../Looks.ts';
+import { joined, silkCord, tassel, outlined } from '../Looks.ts';
 
 /** The pieces of an item while it is put together. */
 export type Pieces = Record<string, Item[ 'pieces' ][ string ]>;
@@ -23,6 +23,13 @@ export interface Stuff {
 	/** a painter's way: every shape filled pale and its rim drawn, half as broad as said, metres */
 	outline?: number;
 }
+
+/** A wood of the catalogue, or a stuff. */
+export type Look = Parameters<typeof joined>[ 0 ] | Stuff;
+/** A form of either, as a piece. `room`: how large the wood is it is cut out of, x along its grain; `net`: how fine it is grown, metres; `edge`: how much rounder than a stuff's own its edges are; `weighs`: by the name of a surface, what a stuff is only the skin of. */
+export const made = ( of: Look, form: Placed[ 'form' ], { room = [ 0.4, 0.1, 0.1 ], net, edge = 1, carved, weighs }: { room?: Vec; net?: number; edge?: number; carved?: readonly Carving[]; weighs?: string } = {} ): Pieces[ string ] => typeof of === 'string'
+	? { by: 'joinery', old: 0.45, of: joined( of, { size: room, fine: [ 1.5 * ( net ?? 0.001 ), net ?? 0.001 ], edge: [ 0.0006 * edge, 0.0014 * edge ], form, carved } ) }
+	: { by: 'forming', weighs, of: { ...of.look, fine: net ?? of.look.fine, edge: of.look.edge * edge, form, carved } };
 
 /** An ornament: its name alone, or with something of it told otherwise than its stuff has it. */
 export type Ornament = Motif[ 'as' ] | ( { as: Motif[ 'as' ] } & Partial<Motif> );

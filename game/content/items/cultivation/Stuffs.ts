@@ -35,6 +35,21 @@ export const STUFFS = {
 	redLacquer: lacquer( [ 0.24, 0.02, 0.014 ] ), blackLacquer: lacquer( [ 0.02, 0.018, 0.018 ] ), brownLacquer: lacquer( [ 0.1, 0.034, 0.018 ] ), peachWood: { ...lacquer( [ 0.27, 0.11, 0.045 ] ), ink: { ...DRAWN.cinnabar, fine: 0.0007 } },
 	redPill: { look: lacquered( [ 0.4, 0.05, 0.02 ], { fine: 0.0005, wears: 0.02, layers: undefined, skin: plainSkin( [ [ 0.33, 0.045, 0.02 ], [ 0.4, 0.07, 0.03 ] ], { mottle: [ [ 0.004, 0.2 ], [ 0.0012, 0.15 ] ], roughness: [ 0.5, 0.15 ] } ) } ), up: 0.0004, line: 0.00035, ink: DRAWN.gold }, goldPill: { ...metal( { ...GILT, fine: 0.0003 } ), up: 0.0005, line: 0.0003 }, pearl: { look: { ...jade( 'fat', { rust: 0 } ), skin: plainSkin( [ [ 0.78, 0.75, 0.7 ], [ 0.76, 0.72, 0.71 ] ], { roughness: [ 0.14, 0.03 ] } ), layers: undefined }, up: 0.0003, line: 0.0004, ink: DRAWN.gold },
 	redSilk: { look: { ...lacquered( DYES.crimson ), surface: 'dyedSilk', layers: undefined, skin: { ...lacquered( DYES.crimson ).skin, beds: [ DYES.crimson ], roughness: [ 0.62, 0.1 ] }, warped: { length: 0.006, high: 0.0007 } }, up: 0.0003, line: 0.0004, ink: DRAWN.goldThread },
+	/** glazed as roof tiles are, deep green */
+	greenGlaze: { look: glazedIn( [ 0.012, 0.06, 0.042 ], [ 0.05, 0.16, 0.11 ] ), up: 0.0009, line: 0.0006, ink: DRAWN.gold },
+	/** a cane of bamboo, rubbed brown by hands */
+	bamboo: { look: smooth( 'bamboo', [ [ 0.21, 0.1, 0.034 ], [ 0.16, 0.07, 0.024 ], [ 0.27, 0.14, 0.05 ] ], [ 0.28, 0.12 ], { fine: 0.0009 } ), up: 0.0006, line: 0.0005, ink: DRAWN.ink },
+	/** a mat of split bamboo, some summers old */
+	matting: { look: smooth( 'bamboo', [ [ 0.3, 0.2, 0.09 ], [ 0.25, 0.16, 0.07 ], [ 0.36, 0.25, 0.12 ] ], [ 0.6, 0.15 ] ), up: 0.0022, line: 0.0024, ink: DRAWN.ink },
+	/** stretched over a drum */
+	rawhide: { look: smooth( 'parchment', [ [ 0.62, 0.48, 0.3 ], [ 0.55, 0.41, 0.24 ], [ 0.68, 0.55, 0.36 ] ], [ 0.5, 0.15 ], { fine: 0.0014 } ), up: 0.0001, line: 0.0006, ink: { ...DRAWN.cinnabar, fine: 0.0014 } },
+	leather: { look: smooth( 'leather', [ [ 0.075, 0.034, 0.019 ], [ 0.06, 0.027, 0.016 ], [ 0.09, 0.042, 0.023 ] ], [ 0.46, 0.2 ] ), up: 0.0008, line: 0.0006, ink: DRAWN.gold },
+	/** feathers of a crane, and of a black bird */
+	whiteFeather: { look: smooth( 'silk', [ [ 0.74, 0.73, 0.7 ], [ 0.7, 0.68, 0.64 ] ], [ 0.62, 0.1 ] ), up: 0.0003, line: 0.0003, ink: DRAWN.ink }, blackFeather: { look: smooth( 'silk', [ [ 0.03, 0.032, 0.042 ], [ 0.022, 0.023, 0.03 ] ], [ 0.42, 0.12 ] ), up: 0.0003, line: 0.0003, ink: DRAWN.gold },
+	/** paper laid double over ribs, sprinkled with gold or left as it is */
+	goldPaper: { look: smooth( 'paper', [ [ 0.62, 0.4, 0.13 ], [ 0.56, 0.35, 0.1 ] ], [ 0.42, 0.12 ] ), up: 0.0001, line: 0.0008, ink: { ...DRAWN.cinnabar, fine: 0.0009 } }, whitePaper: { look: smooth( 'whitePaper', [ [ 0.74, 0.69, 0.58 ], [ 0.7, 0.64, 0.52 ] ], [ 0.8, 0.1 ] ), up: 0.0001, line: 0.0008, ink: { ...DRAWN.ink, fine: 0.0009 } },
+	/** the stone ink is ground on */
+	inkStone: { look: smooth( 'blackStone', [ [ 0.075, 0.04, 0.042 ], [ 0.06, 0.034, 0.038 ], [ 0.09, 0.05, 0.05 ] ], [ 0.42, 0.18 ] ), up: 0.001, line: 0.0007, ink: DRAWN.gold },
 	/** gold on silk */
 	embroidery: { look: GILT, up: 0.0001, line: 0.0006, ink: DRAWN.goldThread },
 } as const satisfies Record<string, Stuff>;

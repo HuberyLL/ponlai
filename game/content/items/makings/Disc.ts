@@ -25,6 +25,8 @@ export interface Disc {
 	open?: number;
 	rings?: readonly RingOf[];
 	by?: By;
+	/** over the whole of its face, whatever of it lies within a radius */
+	face?: { of: readonly Ornament[]; within: number };
 	/** what is behind it */
 	behind?: readonly RingOf[];
 	/** stones set round it: how many, at which radius, how large, of what; `cut`: as crystals and not as drops */
@@ -52,7 +54,7 @@ export function ringsOf( stuff: Stuff, rings: readonly RingOf[] ): Stroke[] {
 
 }
 
-export function discOf( { stuff, radius: R, thick, outline, rim, swells = 0, keen, open = 0, rings = [], by = 'carved', behind = [], stones = [], boss, polished, bar, hung }: Disc ): Item {
+export function discOf( { stuff, radius: R, thick, outline, rim, swells = 0, keen, open = 0, rings = [], by = 'carved', face: all, behind = [], stones = [], boss, polished, bar, hung }: Disc ): Item {
 
 	// ( its face lies before the middle of what is carved, for only so much of a form bears what is laid on its front )
 	const { wide: w, high: h } = rim ?? { wide: 0, high: 0 }, inner = R - w, f = thick / 2, face = ( r: number ) => f + swells * ( 1 - ( Math.min( r, inner ) / inner ) ** 2 ), back = ( r: number ) => face( Math.min( r, inner ) ) - thick, steps = swells ? [ 0.92, 0.8, 0.65, 0.5, 0.35, 0.2 ].filter( ( k ) => k * inner > open * 1.05 ) : [], shaped = outline && outlineOf( outline ), toothed = keen && shaped && typeof outline === 'object' && 'teeth' in outline ? shaped.map( ( [ x, y ] ): Point => [ x * R, y * R ] ) : undefined, a = shaped ? 0 : open;
@@ -60,7 +62,7 @@ export function discOf( { stuff, radius: R, thick, outline, rim, swells = 0, kee
 	const line: Point[] = [ ...twice( [ back( a ), a ] ), ...steps.map( ( k ): Point => [ back( k * inner ), k * inner ] ).reverse(), ...keen ? twice( [ - f, R - keen ] ) : twice( [ - f, R - 0.12 * Math.max( w, thick ) ] ), ...outer, ...steps.map( ( k ): Point => [ face( k * inner ), k * inner ] ), ...a ? twice( [ face( a ), a ] ) : [ [ face( 0 ), 0 ] as Point ] ];
 	const z = ( r: number ) => face( r ) + ( r > inner ? h : 0 ), socket = ( r: number, x: number, y: number, at: number, s: Stuff ): Placed => ( { form: { kind: 'turned', line: [ [ - 0.35 * r, 0 ], [ - 0.35 * r, 1.45 * r ], [ 0.12 * r, 1.36 * r ], [ 0.3 * r, 1.18 * r ], [ 0.22 * r, 1.02 * r ], [ - 0.2 * r, 0.94 * r ], [ - 0.2 * r, 0 ] ] }, at: [ x, y, at ], turn: FORWARD, soft: s.up } );
 	const places = stones.flatMap( ( { count, at, r, of, cut, shift = 0 }, i ) => Array.from( { length: count }, ( _, k ) => { const t = Math.PI / 2 - TAU * ( k + shift ) / count; return { x: at * Math.cos( t ), y: at * Math.sin( t ), z: z( at ), r, of: of[ k % of.length ], cut, name: `stone${ i }.${ k }`, seed: 3 + 7 * i + k }; } ) );
-	const strokes = ringsOf( stuff, rings ), rear = ringsOf( stuff, behind );
+	const strokes = [ ...ringsOf( stuff, rings ), ...all ? filling( stuff, all.of, [ 2 * all.within, 2 * all.within ] ).filter( ( s ) => Math.hypot( ...[ 0, 1 ].map( ( k ) => s.line.slice( 1 ).reduce( ( sum, p ) => sum + p[ k ] / ( s.line.length - 1 ), 0 ) ) ) < all.within ) : [] ], rear = ringsOf( stuff, behind );
 	const pieces: Pieces = {
 		plate: { by: 'forming', of: { ...stuff.look, fine: Math.min( stuff.look.fine, Math.max( 0.0004, 0.0075 * R ) ), form: { kind: 'joined', soft: stuff.up, of: [
 			// ( teeth are ground each along its own two sides, anything else round and round )
