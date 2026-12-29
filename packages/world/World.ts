@@ -13,6 +13,7 @@
 //   gather   many pictures into one that is steady, as large as it is shown ( picture/Gathers.ts )
 //   late     over that what is too fast to be gathered: the rain that falls ( rain/Rainfall.ts )
 //   develop  the glow, the exposure and the colours ( air/Sky.ts ), and the eight bits of a screen
+//   between  where a page asks for it, one more picture in between the last and this one ( picture/Between.ts )
 //
 // Whatever is drawn in `eye` hands over the same of each of its pixels, and nothing after it asks what it was: `colours` ( the
 // root of its colour, and how rough it is ), `facing` ( which way it faces, how open it lies and how much light comes through:
@@ -44,6 +45,7 @@ import light from './light/light.wgsl?raw';
 import shadows from './light/shadows.wgsl?raw';
 import sunken from './light/sunken.wgsl?raw';
 import { type Matrix, planesOf, type Vec, viewFrom } from './maths.ts';
+import { Between, type Left } from './picture/Between.ts';
 import frame from './picture/frame.wgsl?raw';
 import { type MakesUpscaler, Mean, Upscaled } from './picture/Gathers.ts';
 import print from './picture/print.wgsl?raw';
@@ -82,11 +84,11 @@ export interface Sight extends Weather { eye: Vec; turn: number; lift: number; a
 /** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and level it is. */
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
 
-/** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. */
-interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer | null; near: GpuBuffer; watered: GpuTexture; met: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; laid: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
-interface Whole { width: number; height: number; gathered: GpuTexture; shown: GpuTexture }
+/** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. `past`: what the last picture left for the one in between, where one is wanted: the two are drawn into in turns. */
+interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer | null; near: GpuBuffer; watered: GpuTexture; met: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; laid: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[]; past: { front: GpuTexture; moves: GpuTexture } | null }
+interface Whole { width: number; height: number; gathered: GpuTexture; shown: GpuTexture; past: GpuTexture | null }
 
-const free = ( of: object ): void => { for ( const t of Object.values( of ).flat() ) if ( typeof t === 'object' && t ) ( t as GpuTexture | GpuBuffer ).destroy(); };
+const free = ( of: object ): void => { for ( const t of Object.values( of ).flat() as unknown[] ) if ( typeof t === 'object' && t ) { if ( 'destroy' in t ) ( t as GpuTexture | GpuBuffer ).destroy(); else free( t ); } };
 
 export class OpenWorld {
 
@@ -137,7 +139,12 @@ export class OpenWorld {
 	readonly mean: Mean;
 	/** for a tool: the pictures are gathered into their plain mean, not by the upscaler */
 	plain = false;
-	private last: { still: Matrix; shift: [ number, number ]; time: number } | null = null;
+	/** How far from the last picture to the new one a third lies that is made in between with each `draw`, as a part of the way; 0: none is */
+	halfway = 0;
+	/** that picture; null where there is none: the first after a leap has nothing before it */
+	between: GpuTexture | null = null;
+	private readonly betweens: Between;
+	private last: { still: Matrix; shift: [ number, number ]; time: number; look: Sight; back: Matrix; gone: number; drawn: Drawn } | null = null;
 
 	constructor( kit: Kit, cooked: Cooked, list: readonly Tile[], read: Read, from: FromAbove, surfaces: Surfaces, things: Things, green: readonly number[], sky: Sky, swell: Swell, upscaler: MakesUpscaler, surfaced: Surfaced | null ) {
 
@@ -148,6 +155,7 @@ export class OpenWorld {
 		this.sky = sky;
 		this.upscaled = new Upscaled( kit, upscaler );
 		this.mean = new Mean( kit );
+		this.betweens = new Between( kit );
 		this.from = from;
 		this.frame = kit.buffer( 'frame', RAINS + 4 * 8, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.smoothly = kit.sampler( 'smoothly', true );
@@ -188,28 +196,36 @@ export class OpenWorld {
 	}
 
 	/** `width`, `height`: what is drawn; `wide`, `high`: the finished picture. */
-	private sized( width: number, height: number, wide: number, high: number ): Drawn & Whole {
+	private sized( width: number, height: number, wide: number, high: number ): Drawn & { whole: Whole; drawn: Drawn } {
 
-		const { kit } = this, own = TEXTURE.SAMPLED | TEXTURE.STORAGE, texture = ( name: string, format: string, k = 1, usage: number = own, w = width, h = height ): GpuTexture => kit.texture( name, format, [ Math.max( 1, Math.ceil( w / k ) ), Math.max( 1, Math.ceil( h / k ) ) ], usage );
+		const { kit } = this, own = TEXTURE.SAMPLED | TEXTURE.STORAGE, texture = ( name: string, format: string, k = 1, usage: number = own, w = width, h = height ): GpuTexture => kit.texture( name, format, [ Math.max( 1, Math.ceil( w / k ) ), Math.max( 1, Math.ceil( h / k ) ) ], usage ), large = ( name: string, format: string, usage = own ): GpuTexture => texture( name, format, 1, usage, wide, high );
 		if ( this.whole?.width !== wide || this.whole.height !== high ) {
 
 			this.drawns.clear();
 			if ( this.whole ) free( this.whole );
 			this.hollowed = null;
-			const large = ( name: string, format: string, usage = own ): GpuTexture => texture( name, format, 1, usage, wide, high );
 			this.last = null;
 			this.whole = {
-				width: wide, height: high, gathered: large( 'gathered', 'rgba16float', own | TEXTURE.TARGET ), shown: large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ),
+				width: wide, height: high, gathered: large( 'gathered', 'rgba16float', own | TEXTURE.TARGET ), shown: large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ), past: null,
 			};
 
 		}
-		const target = own | TEXTURE.TARGET, drawn = this.drawns.take( width, height, () => ( {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint', 1, target ), bodies: null, near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
-			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), laid: texture( 'laid', 'r32float' ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
+		const target = own | TEXTURE.TARGET, front = (): GpuTexture => texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), moves = (): GpuTexture => texture( 'moves', 'rgba16float', 1, target ), drawn = this.drawns.take( width, height, () => ( {
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: moves(), rests: texture( 'rests', 'rgba16uint', 1, target ), bodies: null, near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			front: front(), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), laid: texture( 'laid', 'r32float' ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ), past: null,
 		} ) );
 		// ( hair alone has so much to tell )
 		if ( this.guests.some( ( guest ) => guest.comb ) ) drawn.bodies ??= kit.buffer( 'bodies', width * height * 16 );
-		return { ...this.whole, ...drawn };
+		const { whole } = this;
+		if ( this.halfway > 0 ) {
+
+			[ whole.shown, whole.past ] = [ whole.past ?? large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ), whole.shown ];
+			const past = drawn.past ?? { front: front(), moves: moves() };
+			drawn.past = { front: drawn.front, moves: drawn.moves };
+			Object.assign( drawn, past );
+
+		}
+		return { ...drawn, whole, drawn };
 
 	}
 
@@ -220,6 +236,7 @@ export class OpenWorld {
 	jump( light = true ): void {
 
 		this.last = null;
+		this.between = null;
 		this.upscaled.jump();
 		this.mean.jump();
 		this.tiles.jump();
@@ -254,8 +271,7 @@ export class OpenWorld {
 
 		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
 		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
-		// ( the clock begins before all that the card does for a picture )
-		kit.submit( 'begins', ( encoder ) => { encoder.beginComputePass( { label: 'begins', ...this.told.first } ).end(); } );
+		this.told.begin();
 		sky.adapt( this.crownsAt( look.eye ), gone );
 		sky.go( look.still ? 0 : gone, still, sea );
 		const rains = sky.rains, blows = gale( rains.hard );
@@ -268,7 +284,7 @@ export class OpenWorld {
 			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, 0, 0, last ? 1 : 0, ...BLOWS, blows, look.mist, ...squares.flatMap( ( s ) => [ ...s.matrix ] ), ...squares.flatMap( ( s ) => [ 2 * SQUARES[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), last?.time ?? look.time, this.mean.count, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
 		];
 		kit.device.queue.writeBuffer( uniform, 0, Float32Array.from( numbers ) );
-		this.last = { still: still.clip, shift, time: look.time };
+		this.last = { still: still.clip, shift, time: look.time, look: { ...look, eye: [ ...look.eye ] }, back: view.back, gone, drawn: t.drawn };
 		const { vertices, slots } = this.tiles, lies = { frame: uniform, vertices, slots, ...this.surfaces, ...this.bare, repeating: this.repeating, ...this.water.lies, roofs: this.rain.roofs.heights };
 		let quads = 0;
 		const { things, far, lawn, water } = this, name = ( k: number ): string => `sun ${ k }`;
@@ -406,21 +422,33 @@ export class OpenWorld {
 
 		}
 		// ( from here on the picture is as large as it is shown )
-		gathers.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves, laid: thin.length ? t.laid : this.bareLaid }, t.gathered );
+		gathers.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves, laid: thin.length ? t.laid : this.bareLaid }, t.whole.gathered );
 		const late = round > 0 ? [ ...guests, ...( this.rain.falls ? [ this.rain ] : [] ) ].filter( ( guest ) => guest.late ) : [];
-		for ( const guest of late ) guest.late!( lit( 'water' ), t.gathered );
+		for ( const guest of late ) guest.late!( lit( 'water' ), t.whole.gathered );
 		sky.measure();
-		const developed = sky.develop( t.gathered );
+		const developed = sky.develop( t.whole.gathered ), follows = this.halfway > 0 && last?.drawn === t.drawn;
+		// ( where neither the eye nor the clock has gone on there is nothing in between, but this picture itself )
+		const stands = follows && gone === 0 && still.clip.every( ( v, k ) => v === last.still[ k ] ), pair = follows && ! stands;
 		kit.submit( 'print', ( encoder ) => {
 
-			const pass = encoder.beginComputePass( { label: 'print', ...this.told.last } );
-			kit.compute( 'print', [ frame, print ] ).run( pass, { frame: uniform, developed, shown: t.shown }, ...over );
+			const pass = encoder.beginComputePass( { label: 'print', ...( pair ? {} : this.told.last ) } );
+			kit.compute( 'print', [ frame, print ] ).run( pass, { frame: uniform, developed, shown: t.whole.shown }, ...over );
 			pass.end();
-			this.told.take( encoder );
 
 		} );
+		this.between = pair ? this.inBetween( { ...t.drawn, shown: t.whole.shown }, { ...t.drawn.past!, shown: t.whole.past! }, last, look, still.near, gone ) : stands ? t.whole.shown : null;
+		kit.submit( 'told', ( encoder ) => this.told.take( encoder ) );
 		this.told.ask();
 		return { quads };
+
+	}
+
+	/** The picture between the last one and this ( picture/Between.ts ), as the eye would have seen it on its way from there to here. */
+	private inBetween( newer: Left, older: Left, last: NonNullable<OpenWorld[ 'last' ]>, look: Sight, near: number, gone: number ): GpuTexture {
+
+		const { halfway: share } = this, { width, height } = newer.front, from = last.look, mid = ( a: number, b: number ): number => a + ( b - a ) * share, round = look.turn - from.turn - 2 * Math.PI * Math.round( ( look.turn - from.turn ) / ( 2 * Math.PI ) );
+		const at = viewFrom( from.eye.map( ( v, k ) => mid( v, look.eye[ k ] ) ) as Vec, from.turn + round * share, mid( from.lift, look.lift ), mid( from.angle, look.angle ), width, height, undefined, undefined, mid( from.lean ?? 0, look.lean ?? 0 ) );
+		return this.betweens.make( this.frame, older, newer, { mid: at.clip, back: last.back, near, share, goesOn: last.gone > 0 ? Math.min( 3, gone / last.gone ) : 0 }, this.told.last );
 
 	}
 

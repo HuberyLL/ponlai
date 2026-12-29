@@ -16,7 +16,7 @@ const REACH = 2.4;
 export interface Under { canvas: HTMLCanvasElement; device: object; format: string; world: OpenWorld; name: string; look: Sight; held: Set<string> }
 
 /** What draws the interface over the world's finished picture, called once a frame with where to and how many seconds went by; and what the player has set of the picture itself. */
-export async function overWorld( { canvas, device, format, world, name, look, held }: Under ): Promise<{ over( to: object, dt: number ): void; picture(): PictureProfile }> {
+export async function overWorld( { canvas, device, format, world, name, look, held }: Under ): Promise<{ over( to: object, dt: number, shown: OpenWorld[ 'shown' ] ): void; picture(): PictureProfile }> {
 
 	const land = await groundOf( name ), pose = (): Pose => [ ...look.eye, look.turn, look.lift, look.angle ], wide = () => 900 * canvas.width / canvas.height;
 	const high = ( x: number, z: number ) => Math.max( world.cooked.sea ?? - 1e4, world.tiles.highAt( x, z ) ?? 0 );
@@ -27,7 +27,7 @@ export async function overWorld( { canvas, device, format, world, name, look, he
 	}, land ), { play } = overlay;
 	await overlay.ready();
 	overlay.listen( true );
-	return { picture: () => overlay.picture, over: ( to, dt ) => {
+	return { picture: () => overlay.picture, over: ( to, dt, shown ) => {
 
 		const [ x, , z ] = look.eye;
 		let tree: readonly number[] | null = null, near = REACH;
@@ -41,7 +41,7 @@ export async function overWorld( { canvas, device, format, world, name, look, he
 		held.clear();
 		for ( const act of play.held ) { const key = WALKS[ act ]; if ( key && ( act !== 'sprint' || play.body.stamina > 0.01 ) ) held.add( key ); }
 		overlay.took( dt );
-		overlay.sheet.over( world.shown );
+		overlay.sheet.over( shown );
 		overlay.draw( to as NonNullable<Parameters<Overlay[ 'draw' ]>[ 0 ]>, Math.min( 0.05, dt ) );
 
 	} };

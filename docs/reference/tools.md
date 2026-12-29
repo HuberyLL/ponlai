@@ -85,7 +85,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 
 | Question | Tool |
 | --- | --- |
-| A picture of the open world from anywhere, at any hour and in any weather; a film of a way through it; how steady the picture is on that way; how long the graphics card takes for each pass (renders) | `tools/world/look.mjs` |
+| A picture of the open world from anywhere, at any hour and in any weather; a film of a way through it; how steady the picture is on that way; how good a picture made between two is; how evenly they come on the screen; how long the graphics card takes for each pass (renders) | `tools/world/look.mjs` |
 | The views `tools/kit/finish.mjs` compares and times | `tools/world/views.json` |
 | Whether every shader and pipeline of the frame can be made, on the pages themselves and without drawing (no turn on the card) | `tools/world/verify-compiles.mjs` |
 | Whether the pages on the small land (`cameras.html`, `motions.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
