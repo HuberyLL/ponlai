@@ -92,7 +92,7 @@ export interface Ground { tile: Tile; x: number; z: number; side: number; held: 
 export interface Shown { ground: Ground; quarters: number }
 
 /** How many corners, sides of triangles and tiles there is room for: over open land all that the levels reach, and a third more. Among mountains a tile has several times as many: there no more than so great a share of the room is asked for, and every level reaches less far for it */
-const CORNERS = 12e6, SIDES = 7.2e7, SLOTS = 2048, FILLS = 0.88;
+const CORNERS = 12e6, SIDES = 7.2e7, SLOTS = 2048, FILLS = 0.88, LEAST = 0.5, EASES = 8;
 /** how many tiles are fetched at once */
 const HANDS = 16;
 /** how many quads are put in their place in one picture, or one tile if that has more: some milliseconds' work */
@@ -121,6 +121,9 @@ export class Tiles {
 	private readonly arrived: { ground: Ground; bytes: ArrayBuffer }[] = [];
 	private wanted: { ground: Ground; need: number }[] = [];
 	private busy = 0;
+	/** how full the room may get now, and whether a tile has found no place in it since that was last made less */
+	private fills = FILLS;
+	private full = false;
 	private frame = 0;
 	private readonly all: Ground[];
 	/** nothing of what was seen before is looked at any more: what is there may be drawn at once */
@@ -170,6 +173,7 @@ export class Tiles {
 	jump(): void {
 
 		this.jumped = true;
+		this.fills = FILLS;
 
 	}
 
@@ -186,7 +190,14 @@ export class Tiles {
 			ground.waiting = false;
 
 		}
-		const { reaches, goals, widest } = this, near: { g: Ground; share: number }[] = [], takes = [ 0, 0, 0 ];
+		// ( what lies in the room leaves gaps that no other tile fits in: then less is asked for, or the same tile would be read again and again and never have a place )
+		if ( this.full && this.frame % EASES === 0 ) {
+
+			this.fills = Math.max( LEAST, this.fills - 0.03 );
+			this.full = false;
+
+		}
+		const { reaches, goals, widest, fills } = this, near: { g: Ground; share: number }[] = [], takes = [ 0, 0, 0 ];
 		for ( const g of this.all ) {
 
 			const { level, vertices, quads } = g.tile, share = level === widest ? 0 : Tiles.far( g, eye ) / ( REACH * cellOf( level ) );
@@ -199,12 +210,12 @@ export class Tiles {
 		}
 		// where all that does not go into the room, the levels go so great a part of their way that it does
 		let part = 1;
-		if ( takes.some( ( t ) => t > FILLS ) ) {
+		if ( takes.some( ( t ) => t > fills ) ) {
 
 			near.sort( ( a, b ) => b.share - a.share );
 			for ( const { g: { tile }, share } of near ) {
 
-				if ( ! takes.some( ( t ) => t > FILLS ) ) break;
+				if ( ! takes.some( ( t ) => t > fills ) ) break;
 				part = share / AHEAD;
 				takes[ 0 ] -= tile.vertices / CORNERS;
 				takes[ 1 ] -= tile.quads * 6 / SIDES;
@@ -304,6 +315,7 @@ export class Tiles {
 				// (everything there is, is in use: its level goes only as far as it is there)
 				if ( vertex >= 0 ) this.corners.give( vertex, tile.vertices );
 				if ( index >= 0 ) this.sides.give( index, sides );
+				this.full = true;
 				return;
 
 			}
