@@ -25,6 +25,7 @@ export { type Nail, type Strap, growHook, growNail, growStrap } from './making/I
 export { type Item as HeldItem, type Spot as ItemSpot, type Stuffs, growItem } from './making/Item.ts';
 export { pinned, tailed } from './making/Joints.ts';
 export { type Lashing, type Standing as StandingLog, evenLog, feel, marksIn, middleOf as middleOfLog, tieBeside, tieCrossing, tieHead } from './making/Lashing.ts';
+export { type Station, pleats } from './making/Lofted.ts';
 export { type Log, type Shaped, growLog, shapeLog } from './making/Log.ts';
 export { type Mat, weaveMat } from './making/Mat.ts';
 export type { PartMaterial } from './making/Material.ts';
@@ -49,4 +50,5 @@ export { growTrimmed } from './making/Trimmed.ts';
 export { type Solid, groundOf, layLine } from './making/Tie.ts';
 export { type Timber, growTimber } from './making/Timber.ts';
 export { type Place as TouchedPlace, type Run, type Touch, runsAt, touched } from './making/Touch.ts';
+export type { Coursed } from './making/Weathered.ts';
 export type { Vec as MadeVec } from './vegetation/grown/Axis.ts';
