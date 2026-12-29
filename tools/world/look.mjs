@@ -48,8 +48,8 @@ try {
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );
 	page.on( 'pageerror', ( e ) => console.log( '[page]', e.stack ?? e.message ) );
-	await page.goto( url, { waitUntil: 'domcontentloaded', timeout: 120000 } );
-	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 90000 } );
+	await page.goto( url, { waitUntil: 'domcontentloaded', timeout: 240000 } );
+	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 240000 } );
 	let into = out;
 	await page.exposeFunction( '__TAKE__', ( name, png ) => { const file = path.join( into, `${ name }.png` ); mkdirSync( path.dirname( file ), { recursive: true } ); writeFileSync( file, Buffer.from( png, 'base64' ) ); } );
 	for ( const job of jobs ) {
@@ -115,9 +115,10 @@ try {
 
 } finally {
 
-	await browser?.close().catch( () => {} );
+	// ( a browser that hangs never says that it has closed, and would keep the card from all others: it is killed as this process ends )
+	await Promise.race( [ browser?.close().catch( () => {} ), new Promise( ( done ) => { setTimeout( done, 10000 ); } ) ] );
 	releaseGpuLock();
-	await server.close();
+	void server.close();
 	process.exit( code );
 
 }
