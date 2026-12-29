@@ -81,7 +81,7 @@ export const realm: Recipe = {
 		],
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
-	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 1900, dry: { area: WASTE, edge: 2600, rough: 1500 }, cold: { area: FROZEN, edge: 2800, rough: 1300 } },
+	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2600, dry: { area: WASTE, edge: 2600, rough: 1500 }, cold: { area: FROZEN, edge: 2800, rough: 1300 } },
 	levels: [
 		{ cell: 16, eras: [
 			{ years: 3e6, steps: 44, cell: 64, acts: [
@@ -128,8 +128,8 @@ export const realm: Recipe = {
 		] },
 		{ cell: 0, eras: [
 			{ years: 0, steps: 0, acts: [ { do: 'collapse' }, { do: 'split', ...JOINTS, holds: [ 60, 260 ] }, { do: 'hover', joints: JOINTS, groups: [
-				{ where: { area: [ [ - 6500, - 9000 ], [ 0, - 11500 ], [ 6000, - 9000 ], [ 6000, 500 ], [ - 1000, 3500 ], [ - 7500, - 1000 ] ], edge: 3500 }, apart: 1500, share: 0.7, wide: [ 60, 480 ], high: [ 1300, 3300 ] },
-				{ where: { area: DROWNED, edge: 2500 }, apart: 1700, share: 0.6, wide: [ 50, 380 ], high: [ 500, 1300 ] },
+				{ where: { area: [ [ - 6500, - 9000 ], [ 0, - 11500 ], [ 6000, - 9000 ], [ 6000, 500 ], [ - 1000, 3500 ], [ - 7500, - 1000 ] ], edge: 3500 }, apart: 1900, share: 0.5, wide: [ 60, 480 ], high: [ 1500, 3800 ] },
+				{ where: { area: DROWNED, edge: 2500 }, apart: 2300, share: 0.45, wide: [ 50, 380 ], high: [ 600, 1500 ] },
 				{ where: { area: ISLES, edge: 2500 }, apart: 3600, share: 0.5, wide: [ 60, 420 ], high: [ 450, 1200 ] },
 			] } ] },
 		] },

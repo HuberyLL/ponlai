@@ -28,7 +28,7 @@ interface Rock { x: number; y: number; z: number; wide: number; long: number; ax
 /** the side of the squares in which it is kept what is near, metres */
 const STRETCH = 512;
 /** how far its outline wanders, as a share of its width; how thick it is at its edge, as a share of its depth; and what has the peak under it clear, metres */
-const ROUGH = 0.42, EDGE = 0.2, CLEAR = 150;
+const ROUGH = 0.42, EDGE = 0.2, CLEAR = 220;
 /** nobody looking from closer than this sees it as smooth, metres */
 const CLOSE = 5;
 
@@ -44,7 +44,7 @@ export function hover( { groups, joints }: HoverNumbers ): Process {
 		ax /= l; az /= l;
 		// ( the highest of what stands under it )
 		let under = 0;
-		for ( let d = 0; d < 25; d ++ ) under = Math.max( under, set.rock.firm?.( x + ( d % 5 - 2 ) * own, z + ( Math.floor( d / 5 ) - 2 ) * own, 0, Infinity ) ?? 0 );
+		for ( let d = 0; d < 49; d ++ ) under = Math.max( under, set.rock.firm?.( x + ( d % 7 - 3 ) * own, z + ( Math.floor( d / 7 ) - 3 ) * own, 0, Infinity ) ?? 0 );
 		return { x, z, y: Math.max( mix( ...high, lot( 8 ) ), under + deep + CLEAR ), wide: own, long: mix( 1, 1.7, lot( 9 ) ), ax, az, tall: own * mix( 0.3, 1.7, lot( 10 ) * lot( 11 ) ), deep, cx: 0.7 * lot( 12 ) - 0.35, cz: 0.7 * lot( 13 ) - 0.35, own: seed + 1000 * q + 17 * i + 31 * j };
 
 	};

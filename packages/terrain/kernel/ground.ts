@@ -343,7 +343,9 @@ const WALLS = [ 0.9, 2.2 ];
 /** Signed distance to ground of which parts stand back ( `back` in types.ts ), where without that it is `s` high and rises by `sx` and `sz`: at its face as somebody can tell who looks this closely, and never more than it is anywhere near. */
 function standsBack( g: Ground, back: NonNullable<Process[ 'back' ]>, x: number, y: number, z: number, width: number, s: number, sx: number, sz: number, slope: number, far: number ): number {
 
-	const { chart } = g, most = back.most * ramp( WALLS[ 0 ], WALLS[ 1 ], slope ), ox = - sx / slope, oz = - sz / slope, highAt = ( out: number ): number => linearAt( chart, chart.low, x + ox * out, z + oz * out );
+	const { chart } = g, ox = - sx / slope, oz = - sz / slope, highAt = ( out: number ): number => linearAt( chart, chart.low, x + ox * out, z + oz * out );
+	// ( only what has as much rock behind it can: a blade or the tip of a peak would be cut down to a needle )
+	const full = back.most * ramp( WALLS[ 0 ], WALLS[ 1 ], slope ), most = full * ramp( 0, 0.8 * slope * full + 1, highAt( - full ) - y );
 	const least = Math.min( s, highAt( 0.5 * most ), highAt( most ) );
 	if ( y <= least ) return ( y - least ) / far;
 	const out = back.at( g.set, x, y, z, width ) * most / back.most;
