@@ -86,59 +86,52 @@ fn toldOf( t: ptr<function, array<f32, 9>>, d: vec3f ) -> f32 {
 
 }
 
-/** The probes at a place, blended into the next level near the edge of one. `n`: how the surface faces; `above`, `below`: where its reflection goes, up and down, and
+/** The probes at a place. Toward the edge of a level more and more pixels ask the next one instead, by `chance`: each asks one alone, and its neighbours and the pictures after this blend them. `n`: how the surface faces; `above`, `below`: where its reflection goes, up and down, and
  * `left` how much of what changes over once and over twice round the sphere it leaves; `off`: the way out, for a place on a face; `walled`: that face is a wall of the ground's.
  * (Each term's share is worked out where it is needed and nothing is kept in tables: a step that holds many numbers at once is given to few pixels at a time.) */
-fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, n: vec3f, above: vec3f, below: vec3f, left: vec2f ) -> Fields {
+fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, n: vec3f, above: vec3f, below: vec3f, left: vec2f, chance: f32 ) -> Fields {
 
 	var out: Fields;
 	let first = min( levelOf( p ), widest() );
-	let near = select( clamp( inside( first, p ) / 8, 0, 1 ), 1, first == widest() );
-	for ( var i = 0u; i < 2; i ++ ) {
+	let level = select( first + 1, first, first == widest() || inside( first, p ) / 8 > chance );
+	let cell = volume.levels[ level ].w;
+	var at = p + off * cell;
+	// (in a fold of a wall, or where rock hangs before it, what lies before the wall begins some steps further out)
+	for ( var k = 0; k < 3 && walled && ( floorAt( at ) > at.y || freeAt( level, at ) < 0.1 ); k ++ ) { at += off * cell; }
+	// (not from under the ground: the probes there know nothing)
+	at.y = max( at.y, floorAt( at ) + cell );
+	out.at = at;
+	var f: Firsts;
+	f.over = 1 / max( freeAt( level, at ), 0.02 );
+	let w = f.over;
+	if ( tree && mist.thick > 0 ) { out.mist = vec4f( firstAt( level, ALL, at ).rgb * 0.282095, firstAt( level, WHOLE, at ).w ) * w; }
+	f.q = among( level, at );
+	if ( ! tree ) { f.sky = firstAt( level, SKY, at ).rgb * w; }
+	f.things = firstAt( level, select( LOW, HIGH_, tree ), at ) * w;
+	f.below = firstAt( level, BELOW, at ) * w;
 
-		let share = select( near, 1 - near, i == 1 );
-		if ( share == 0 ) { continue; }
-		let level = first + i;
-		let cell = volume.levels[ level ].w;
-		var at = p + off * cell;
-		// (in a fold of a wall, or where rock hangs before it, what lies before the wall begins some steps further out)
-		for ( var k = 0; k < 3 && walled && ( floorAt( at ) > at.y || freeAt( level, at ) < 0.1 ); k ++ ) { at += off * cell; }
-		// (not from under the ground: the probes there know nothing)
-		at.y = max( at.y, floorAt( at ) + cell );
-		out.at += at * share;
-		var f: Firsts;
-		f.over = 1 / max( freeAt( level, at ), 0.02 );
-		let w = share * f.over;
-		if ( tree && mist.thick > 0 ) { out.mist += vec4f( firstAt( level, ALL, at ).rgb * 0.282095, firstAt( level, WHOLE, at ).w ) * w; }
-		f.q = among( level, at );
-		if ( ! tree ) { f.sky = firstAt( level, SKY, at ).rgb * w; }
-		f.things = firstAt( level, select( LOW, HIGH_, tree ), at ) * w;
-		f.below = firstAt( level, BELOW, at ) * w;
-
-		// what the upper half of the sphere gives a card for each of the terms (`fromAbove`), its front and its back, and what a single direction has of them
-		let y = vec2f( n.y, - n.y );
-		let up = vec2f( above.y, below.y );
-		let one = vec4f( 1.570796 * ( 1 + y ), 1, 1 );
-		let rise = vec4f( 0.66777 + y * ( 1.0472 + y * ( 0.31658 + 0.06078 * y * y ) ), up * left.x );
-		adds( &out, &f, level, tree, 0, HALF * one );
-		adds( &out, &f, level, tree, 1, HALF * 3 * ( 2 * rise - one ) );
-		let slant = vec2f( 1, - 1 ) * ( 1.0472 + y * ( 0.70455 + y * y * ( 0.37423 * y * y - 0.13436 ) ) );
-		let cross_ = vec2f( 1, - 1 ) * 0.392699 * ( 1 + y );
-		let z = vec4f( slant * n.z, vec2f( above.z, below.z ) * left.x );
-		adds( &out, &f, level, tree, 2, HALF * 3 * z );
-		adds( &out, &f, level, tree, 5, HALF * 18.949 * ( vec4f( cross_ * n.z, up * vec2f( above.z, below.z ) * left.y ) - 0.375 * z ) );
-		let x = vec4f( slant * n.x, vec2f( above.x, below.x ) * left.x );
-		adds( &out, &f, level, tree, 3, HALF * 3 * x );
-		adds( &out, &f, level, tree, 4, HALF * 18.949 * ( vec4f( cross_ * n.x, up * vec2f( above.x, below.x ) * left.y ) - 0.375 * x ) );
-		adds( &out, &f, level, tree, 7, HALF * 7.5 * vec4f( vec2f( 0.392699 * n.x * n.z ), vec2f( above.x * above.z, below.x * below.z ) * left.y ) );
-		let level_ = 0.19635 - 0.392699 * y - 0.589049 * y * y;
-		let turn = 0.392699 * ( n.x * n.x - n.z * n.z );
-		let zz = vec4f( level_ - 1.5 * turn, ( 3 * vec2f( above.z * above.z, below.z * below.z ) - 1 ) * left.y );
-		let aside = vec4f( level_ + 0.5 * turn, vec2f( above.x * above.x - up.x * up.x, below.x * below.x - up.y * up.y ) * left.y );
-		adds( &out, &f, level, tree, 6, HALF * 5 * ( 6 * ( ( 2 * one - zz - 3 * aside ) / 6 - rise ) + one ) );
-		adds( &out, &f, level, tree, 8, HALF * 1.875 * ( aside - zz ) );
-
-	}
+	// what the upper half of the sphere gives a card for each of the terms (`fromAbove`), its front and its back, and what a single direction has of them
+	let y = vec2f( n.y, - n.y );
+	let up = vec2f( above.y, below.y );
+	let one = vec4f( 1.570796 * ( 1 + y ), 1, 1 );
+	let rise = vec4f( 0.66777 + y * ( 1.0472 + y * ( 0.31658 + 0.06078 * y * y ) ), up * left.x );
+	adds( &out, &f, level, tree, 0, HALF * one );
+	adds( &out, &f, level, tree, 1, HALF * 3 * ( 2 * rise - one ) );
+	let slant = vec2f( 1, - 1 ) * ( 1.0472 + y * ( 0.70455 + y * y * ( 0.37423 * y * y - 0.13436 ) ) );
+	let cross_ = vec2f( 1, - 1 ) * 0.392699 * ( 1 + y );
+	let z = vec4f( slant * n.z, vec2f( above.z, below.z ) * left.x );
+	adds( &out, &f, level, tree, 2, HALF * 3 * z );
+	adds( &out, &f, level, tree, 5, HALF * 18.949 * ( vec4f( cross_ * n.z, up * vec2f( above.z, below.z ) * left.y ) - 0.375 * z ) );
+	let x = vec4f( slant * n.x, vec2f( above.x, below.x ) * left.x );
+	adds( &out, &f, level, tree, 3, HALF * 3 * x );
+	adds( &out, &f, level, tree, 4, HALF * 18.949 * ( vec4f( cross_ * n.x, up * vec2f( above.x, below.x ) * left.y ) - 0.375 * x ) );
+	adds( &out, &f, level, tree, 7, HALF * 7.5 * vec4f( vec2f( 0.392699 * n.x * n.z ), vec2f( above.x * above.z, below.x * below.z ) * left.y ) );
+	let level_ = 0.19635 - 0.392699 * y - 0.589049 * y * y;
+	let turn = 0.392699 * ( n.x * n.x - n.z * n.z );
+	let zz = vec4f( level_ - 1.5 * turn, ( 3 * vec2f( above.z * above.z, below.z * below.z ) - 1 ) * left.y );
+	let aside = vec4f( level_ + 0.5 * turn, vec2f( above.x * above.x - up.x * up.x, below.x * below.x - up.y * up.y ) * left.y );
+	adds( &out, &f, level, tree, 6, HALF * 5 * ( 6 * ( ( 2 * one - zz - 3 * aside ) / 6 - rise ) + one ) );
+	adds( &out, &f, level, tree, 8, HALF * 1.875 * ( aside - zz ) );
 	return out;
 
 }
@@ -243,7 +236,8 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	let above = normalize( vec3f( d.x, max( d.y, 0.05 ), d.z ) );
 	let below = normalize( vec3f( - d.x, max( - d.y, 0.05 ), - d.z ) );
 	let tells = toldAt( p, t.rest.faces, t.kind );
-	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, n, above, below, select( vec2f( ONCE, TWICE ), vec2f( 1 ), keen ) );
+	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, n, above, below, select( vec2f( ONCE, TWICE ), vec2f( 1 ), keen ),
+		fract( evenIn( pixel, 0.5 ) + f32( choice.turn ) * 0.618034 ) );
 
 	// how much of the reflection goes up; a very narrow one goes one way or the other
 	let rises = select( smoothstep( - 0.5, 0.5, d.y ), 0, keen );
