@@ -86,6 +86,8 @@ export interface Turned {
 	sides: number;
 	bend?: Bend;
 	furrows?: Furrows[];
+	/** it grows to one side of its line, toward its face, as a bracket does from its stem: every ring of its growth is a kidney, cut in by `notch` where the line stands (0 a round, 0.5 the deepest), and comes as near to the line there as `hold` says, 0 to 1 */
+	aside?: { notch: number; hold: number };
 	/** its outline seen from the end, toward the rim: how many lobes, and how deep the cuts between them go, as a share of the radius */
 	lobes?: { count: number; depth: number };
 	/** the rim's rise and fall: how many round it, and their height as a share of the radius */
@@ -162,6 +164,13 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 
 			}
 			r = Math.max( 0, r + over * off );
+			if ( body.aside ) {
+
+				// (z + k z² of a circle is a kidney; each is moved until its notch lies at the line)
+				const { notch, hold } = body.aside, k = notch * r * r / radius;
+				return along( along( along( at.p, at.n, r * ca + k * Math.cos( 2 * a ) + hold * ( r - k ) ), side, r * sa + k * Math.sin( 2 * a ) ), at.t, h + over * up );
+
+			}
 			return along( along( along( at.p, at.n, r * ca ), side, r * sa ), at.t, h + over * up );
 
 		} };
