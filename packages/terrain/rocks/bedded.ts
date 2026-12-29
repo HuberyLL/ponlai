@@ -13,7 +13,7 @@ export interface BeddedNumbers {
 	/** the share of its rubble that is carried off, 0 to 1 */
 	clears: number;
 	/** beds lying level or tilted: thickness in metres, how much they differ ( 0 to 1 ), rise per metre along x and z */
-	beds: { thick: number; differ: number; tilt: [ number, number ] };
+	beds: { thick: number; differ: number; tilt: [ number, number ]; /** how hard they all look, 0 to 1, where they are of one stone: then they hardly show in a wall */ alike?: number };
 	cracks?: CrackNumbers;
 }
 
@@ -53,7 +53,7 @@ export function bedded( n: BeddedNumbers, seed: number ): Rock {
 		cracks,
 		bed: ( x, y, z ) => at( y - lean( x, z ) ),
 		floor: ( x, y, z ) => line( at( y - lean( x, z ) ) ) + lean( x, z ),
-		hardness: own,
+		hardness: beds.alike === undefined ? own : ( k ) => clamp( beds.alike! + 0.14 * ( own( k ) - 0.5 ), 0, 1 ),
 	};
 
 }

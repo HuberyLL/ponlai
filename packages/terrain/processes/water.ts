@@ -14,6 +14,7 @@ import type { Chart, Process, Setting } from '../kernel/types.ts';
 import { cellAt, cellX, cellZ, DI, DIAGONAL, DJ, smoothAt } from '../kernel/chart.ts';
 import { hash } from '../kernel/maths.ts';
 import { newQueue, type Queue } from '../kernel/queue.ts';
+import { weigh } from '../kernel/sketch.ts';
 
 /** the ground whose water makes a stream that the next level takes as given, m² */
 const STREAM = 60000;
@@ -24,8 +25,11 @@ const STRETCH = 10;
 /** a pit of fewer cells is soon full of what is washed into it, and water less deep than this is none, metres; and it stands so far under the brim as the finer levels start from it, whose ground is uneven by about as much, metres */
 const SMALL = 24, SHALLOW = 1, BOARD = 1.5;
 
-/** what the process keeps from step to step. `shut` marks water with no way out */
-interface Scratch { key: Float64Array; queue: Queue; rank: Int32Array; wear: Float32Array; edge: Uint8Array; shut: Uint8Array; steps: number }
+/** where it hardly ever rains so much of the cutting is left: what a storm in a hundred years does */
+const DRY = 0.03;
+
+/** what the process keeps from step to step. `shut` marks water with no way out, `rain` tells how much of its work water does in a cell, and `firm` how high the hard rock reaches that stands in the ground there */
+interface Scratch { key: Float64Array; queue: Queue; rank: Int32Array; wear: Float32Array; edge: Uint8Array; shut: Uint8Array; rain: Float32Array | null; firm: Float64Array | null; steps: number }
 
 export interface WaterNumbers {
 	/** how fast it cuts */
@@ -57,7 +61,9 @@ export function water( p: WaterNumbers ): Process {
 		begin( chart, set, above ) {
 
 			const n = chart.rock.length, key = new Float64Array( n );
-			s = { key, queue: newQueue( key ), rank: new Int32Array( n ), wear: new Float32Array( n ), edge: new Uint8Array( n ), shut: new Uint8Array( n ), steps: 0 };
+			s = { key, queue: newQueue( key ), rank: new Int32Array( n ), wear: new Float32Array( n ), edge: new Uint8Array( n ), shut: new Uint8Array( n ), rain: null, firm: set.rock.firm ? new Float64Array( n ) : null, steps: 0 };
+			const { dry } = set.laws;
+			if ( dry ) s.rain = Float32Array.from( chart.rock, ( _, k ) => 1 - ( 1 - DRY ) * weigh( dry, cellX( chart, k ), cellZ( chart, k ), set.seed ) );
 			// (a finer level's slopes run down to the water that the coarser one has left standing, wherever that goes from there)
 			if ( above ) for ( let k = 0; k < n; k ++ ) s.shut[ k ] = under( chart, k ) ? 1 : 0;
 			if ( above ) layStreams( chart, above, s.edge );
@@ -73,15 +79,22 @@ export function water( p: WaterNumbers ): Process {
 		step( chart, set, years ) {
 
 			find( chart, set );
-			const { rock, to, flow, order, fixed, pool: level, cell } = chart;
-			if ( s.steps ++ % 4 === 0 ) for ( let k = 0; k < rock.length; k ++ ) if ( chart.part[ k ] >= 0 ) s.wear[ k ] = set.rock.wear( cellX( chart, k ), rock[ k ], cellZ( chart, k ), cell );
+			const { rock, to, flow, order, fixed, pool: level, cell } = chart, { firm } = s, ask = ( k: number ): void => { s.wear[ k ] = set.rock.wear( cellX( chart, k ), rock[ k ], cellZ( chart, k ), cell ) * ( s.rain ? s.rain[ k ] : 1 ); };
+			if ( s.steps ++ % 4 === 0 ) for ( let k = 0; k < rock.length; k ++ ) if ( chart.part[ k ] >= 0 ) {
+
+				ask( k );
+				if ( firm ) firm[ k ] = set.rock.firm!( cellX( chart, k ), cellZ( chart, k ), 0, Infinity );
+
+			}
 			for ( let q = 0; q < order.length; q ++ ) {
 
 				const k = order[ q ], r = to[ k ];
 				if ( r === k || fixed[ k ] || under( chart, k ) || flow[ k ] <= least ) continue;
 				const straight = Math.abs( r - k ) === 1 || Math.abs( r - k ) === chart.w;
 				const f = p.cut * s.wear[ k ] * years * Math.sqrt( flow[ k ] - least ) / ( straight ? cell : cell * DIAGONAL );
-				rock[ k ] = ( rock[ k ] + f * Math.max( rock[ r ], level[ r ] ) ) / ( 1 + f );
+				const y = ( rock[ k ] + f * Math.max( rock[ r ], level[ r ] ) ) / ( 1 + f );
+				// ( what is soft is cut down to the hard rock in it, and from there on it goes as that lets it )
+				if ( firm && rock[ k ] > firm[ k ] && y < firm[ k ] ) { rock[ k ] = firm[ k ]; ask( k ); } else rock[ k ] = y;
 
 			}
 

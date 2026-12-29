@@ -7,6 +7,8 @@
 //
 // No name of a landform appears in this folder. If one is needed here, the design has failed.
 
+import type { Sketch } from './sketch.ts';
+
 /** `width` is how closely one looks, in metres: what is smaller may be left out. y is up in the rock's own frame. */
 export type Field = ( x: number, y: number, z: number, width: number ) => number;
 
@@ -61,6 +63,9 @@ export interface Laws {
 	sea: number | null;
 	/** how high snow stays all the year, metres; without it there is none. The ground does not ask: it is for whoever shows it. */
 	snow?: number;
+	/** where it hardly ever rains: there running water cuts next to nothing. And where it is so cold that snow lies down to the sea; for this too the ground does not ask */
+	dry?: Sketch;
+	cold?: Sketch;
 }
 
 /** Ground worked on as heights over a plane: cell centres lie at ( index + 0.5 ) * cell. */
@@ -212,6 +217,11 @@ export interface Process {
 	 * what is left holds on to the rock behind it.
 	 */
 	at?( set: Setting, spot: Spot, width: number ): number;
+	/**
+	 * How far a wall stands back at a place of it, metres and never more than `most`: there the ground is as high as it is so far
+	 * out from it. So what is gone from a wall goes to its foot and no deeper, however high it is.
+	 */
+	back?: { most: number; at( set: Setting, x: number, y: number, z: number, width: number ): number };
 	/** Signed distance to what it has put into the air of an area, metres, asked place by place in the same way. */
 	fills?( ground: Ground, x: number, y: number, z: number, width: number ): number;
 	/** Makes the lowest and highest that the surface can lie near a place, metres, take in what it has put there. What lies within the ground's own needs none. */

@@ -17,7 +17,7 @@
 //   --size WxH          of a picture (1280x720)
 //   --air M             how far one sees through the air (26000)
 //   --sun X,Y,Z         the way to the sun (-0.6,0.42,0.5)
-//   --snow M            where snow begins to lie, metres (2700)
+//   --snow M            where snow begins to lie, metres ( the recipe's own, or 2700 )
 //   --seed N            another world of the same recipe (its own seed)
 // A value that starts with a minus is written with =, as --to=-300,40,300.
 //
@@ -34,6 +34,7 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { encodePng } from '../kit/png.mjs';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
+import { weigh } from '../../packages/terrain/kernel/sketch.ts';
 import { growFirst, share } from './grow.mjs';
 
 const norm = ( v ) => { const l = Math.hypot( ...v ); return v.map( ( c ) => c / l ); };
@@ -42,7 +43,7 @@ const mix = ( a, b, t ) => a + ( b - a ) * t, clamp = ( v, a, b ) => Math.max( a
 if ( isMainThread ) {
 
 	const one = ( d ) => ( { type: 'string', default: d } ), many = { type: 'string', multiple: true };
-	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: { eye: many, to: many, map: { type: 'boolean' }, cell: { type: 'string' }, fov: one( '45' ), size: one( '1280x720' ), air: one( '26000' ), sun: one( '-0.6,0.42,0.5' ), snow: one( '2700' ), seed: { type: 'string' } } } );
+	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: { eye: many, to: many, map: { type: 'boolean' }, cell: { type: 'string' }, fov: one( '45' ), size: one( '1280x720' ), air: one( '26000' ), sun: one( '-0.6,0.42,0.5' ), snow: { type: 'string' }, seed: { type: 'string' } } } );
 	const from = name?.endsWith( '.json' ) ? JSON.parse( readFileSync( name, 'utf8' ) ) : recipes[ name ];
 	if ( ! from || ! out || ( o.eye ?? [] ).length !== ( o.to ?? [] ).length ) {
 
@@ -69,7 +70,7 @@ if ( isMainThread ) {
 	const place = ( s ) => { const [ x, y, z ] = s.split( ',' ); return [ Number( x ), Number( y ) + ( y.startsWith( '+' ) ? ground( Number( x ), Number( z ) ) : 0 ), Number( z ) ]; };
 	const [ W, H ] = o.size.split( 'x' ).map( Number ), views = ( o.eye ?? [] ).map( ( e, k ) => ( { eye: place( e ), to: place( o.to[ k ] ), W, H } ) );
 	if ( o.map ) views.unshift( { map: true, W: 1280, H: 1280 } );
-	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), snow: Number( o.snow ), fov: Number( o.fov ) } );
+	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), snow: Number( o.snow ?? recipe.laws.snow ?? 2700 ), dry: recipe.laws.dry, cold: recipe.laws.cold, seed: recipe.seed, fov: Number( o.fov ) } );
 	const threads = Math.max( 1, availableParallelism() - 4 ), workers = Array.from( { length: threads }, () => new Worker( new URL( import.meta.url ), { workerData: { far: shared } } ) );
 	let k = 0;
 	for ( const v of views ) {
@@ -85,7 +86,7 @@ if ( isMainThread ) {
 
 } else if ( workerData?.far ) {
 
-	const { highs, flow, pool, w, h, cell, i0, j0, sea, sun, air, snow, fov } = workerData.far, own = highs[ 0 ], x0 = i0 * cell, z0 = j0 * cell, levels = highs.length;
+	const { highs, flow, pool, w, h, cell, i0, j0, sea, sun, air, snow, dry, cold, seed, fov } = workerData.far, own = highs[ 0 ], x0 = i0 * cell, z0 = j0 * cell, levels = highs.length;
 	/** the height between the middles of four cells */
 	const high = ( x, z ) => {
 
@@ -132,14 +133,14 @@ if ( isMainThread ) {
 
 		const y = high( x, z ), e = cell, nx = high( x - e, z ) - high( x + e, z ), nz = high( x, z - e ) - high( x, z + e ), l = Math.hypot( nx, 2 * e, nz ), N = [ nx / l, 2 * e / l, nz / l ], steep = Math.hypot( nx, nz ) / 2 / e;
 		const k = clamp( Math.floor( ( z - z0 ) / cell ), 0, h - 1 ) * w + clamp( Math.floor( ( x - x0 ) / cell ), 0, w - 1 );
-		const p = noise( x / 420, z / 420 ) * 0.6 + noise( x / 90, z / 90 ) * 0.4, wet = y <= sea + 0.01 || y <= pool[ k ] + 0.01 || flow[ k ] > 1.2e7;
+		const p = noise( x / 420, z / 420 ) * 0.6 + noise( x / 90, z / 90 ) * 0.4, sand = dry ? ramp( 0.2, 0.6, weigh( dry, x, z, seed ) ) : 0, white = snow - ( cold ? ramp( 0.12, 0.88, weigh( cold, x, z, seed ) ) * ( snow + 900 ) : 0 ), wet = y <= sea + 0.01 || y <= pool[ k ] + 0.01 || flow[ k ] > 1.2e7;
 		let c;
 		if ( wet ) c = WATER;
 		else {
 
-			const grass = [ 0.13 + 0.06 * p, 0.17 + 0.05 * p, 0.055 ], wood = [ 0.045, 0.085, 0.035 ], rock = [ 0.23 + 0.09 * p, 0.215 + 0.08 * p, 0.19 + 0.07 * p ], white = [ 0.78, 0.81, 0.86 ];
-			const trees = ramp( 0.4, 0.6, p + 0.25 * ramp( 0.1, 0.5, steep ) ) * ( 1 - ramp( snow - 900, snow - 300, y ) ), bare = ramp( 0.85, 1.5, steep + 0.4 * ( p - 0.5 ) + 0.5 * ramp( snow - 1100, snow, y ) ), cold = ramp( snow - 150, snow + 350, y + 500 * ( p - 0.5 ) ) * ( 1 - ramp( 1.3, 2.1, steep ) );
-			c = [ 0, 1, 2 ].map( ( q ) => mix( mix( mix( grass[ q ], wood[ q ], trees ), rock[ q ], bare ), white[ q ], cold ) );
+			const grass = [ mix( 0.13 + 0.06 * p, 0.42, sand ), mix( 0.17 + 0.05 * p, 0.33, sand ), mix( 0.055, 0.2, sand ) ], wood = [ 0.045, 0.085, 0.035 ], rock = [ mix( 1, 1.3, sand ) * ( 0.23 + 0.09 * p ), 0.215 + 0.08 * p, mix( 1, 0.7, sand ) * ( 0.19 + 0.07 * p ) ], pure = [ 0.78, 0.81, 0.86 ];
+			const trees = ramp( 0.4, 0.6, p + 0.25 * ramp( 0.1, 0.5, steep ) ) * ( 1 - ramp( white - 900, white - 300, y ) ) * ( 1 - sand ), bare = ramp( 0.85, 1.5, steep + 0.4 * ( p - 0.5 ) + 0.5 * ramp( white - 1100, white, y ) ), covers = ramp( white - 150, white + 350, y + 500 * ( p - 0.5 ) ) * ( 1 - ramp( 1.3, 2.1, steep ) );
+			c = [ 0, 1, 2 ].map( ( q ) => mix( mix( mix( grass[ q ], wood[ q ], trees ), rock[ q ], bare ), pure[ q ], covers ) );
 
 		}
 		const lift = 0.04 * cell + far * 4e-4, oy = y + lift, lit = Math.max( 0, wet ? sun[ 1 ] : N[ 0 ] * sun[ 0 ] + N[ 1 ] * sun[ 1 ] + N[ 2 ] * sun[ 2 ] ), sees = lit > 0 && meet( x, oy, z, ...sun, cell, 30000 ) === Infinity ? lit : 0;

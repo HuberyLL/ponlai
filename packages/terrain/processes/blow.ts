@@ -14,7 +14,7 @@
 // could tell is new to it. Sand and wind cross from part to part, so each part is worked out some way
 // round as well, and takes from the coarser level what comes from beyond that.
 import type { Chart, Process, Setting } from '../kernel/types.ts';
-import { cellX, cellZ, DI, DIAGONAL, DJ, smoothAt } from '../kernel/chart.ts';
+import { cellX, cellZ, DI, DIAGONAL, DJ, newChart, smoothAt } from '../kernel/chart.ts';
 import { lay } from '../kernel/laid.ts';
 import { clamp, layered } from '../kernel/maths.ts';
 import { weigh, type Sketch } from '../kernel/sketch.ts';
@@ -75,14 +75,48 @@ interface Lines { gentle: Float64Array; steep: Float64Array; shade: Float64Array
 /** what the wind has to do with a chart: `floor` is what the grains lie on, `air` what is on its way down to a cell, `pull` how much goes up there against level ground, and `beyond`, on a finer level, each wind's lines as the coarser one has them */
 interface Scratch extends Lines { floor: Float64Array; beyond: Lines[] | null; air: Float64Array; rests: Float32Array; own: Float64Array; past: Float64Array; pull: Float64Array; up: Float64Array }
 
+/** so many cells round where there is anything to carry it is blown on: what goes farther is gone */
+const ROUND_IT = 64;
+
+/** The piece of a whole world's chart that has something for the wind in it, as a chart of its own, or the chart itself where that is all of it. */
+function pieceOf( chart: Chart, where: Sketch | undefined, seed: number ): Chart {
+
+	const { cell, w, h } = chart, step = 8;
+	if ( ! where ) return chart;
+	let i0 = w, j0 = h, i1 = 0, j1 = 0;
+	for ( let j = 0; j < h; j += step ) for ( let i = 0; i < w; i += step ) {
+
+		const k = j * w + i;
+		if ( weigh( where, cellX( chart, k ), cellZ( chart, k ), seed ) > 0 ) { i0 = Math.min( i0, i ); j0 = Math.min( j0, j ); i1 = Math.max( i1, i ); j1 = Math.max( j1, j ); }
+
+	}
+	i0 = Math.max( 0, i0 - ROUND_IT );
+	j0 = Math.max( 0, j0 - ROUND_IT );
+	i1 = Math.min( w, i1 + ROUND_IT );
+	j1 = Math.min( h, j1 + ROUND_IT );
+	if ( i1 <= i0 || i1 - i0 === w && j1 - j0 === h ) return chart;
+	return newChart( cell, chart.i0 + i0, chart.j0 + j0, i1 - i0, j1 - j0 );
+
+}
+
+/** Copies what the wind reads and changes from one chart to another that lies in it or round it. */
+function pass( from: Chart, to: Chart, what: 'rock' | 'pool' | 'loose' ): void {
+
+	const i0 = Math.max( from.i0, to.i0 ), i1 = Math.min( from.i0 + from.w, to.i0 + to.w ), j0 = Math.max( from.j0, to.j0 ), j1 = Math.min( from.j0 + from.h, to.j0 + to.h );
+	for ( let j = j0; j < j1; j ++ ) { const o = ( j - from.j0 ) * from.w - from.i0; to[ what ].set( from[ what ].subarray( o + i0, o + i1 ), ( j - to.j0 ) * to.w + i0 - to.i0 ); }
+
+}
+
 export function blow( { of, lies, winds, carries }: BlowNumbers ): Process {
 
-	let s: Scratch;
+	let s: Scratch, piece: Chart;
 	return {
 		name: 'blow',
 		halo: ( cell, years ) => Math.max( ROUND * cell, carries * years / HIGH ),
-		begin( chart, set, above ) {
+		begin( whole, set, above ) {
 
+			const chart = piece = above ? whole : pieceOf( whole, lies.where, set.seed );
+			if ( chart !== whole ) pass( whole, chart, 'rock' );
 			const n = chart.rock.length, floats = ( c = chart ): Float64Array => new Float64Array( c.rock.length ), nowhere = ( c = chart ): Float64Array => floats( c ).fill( - FAR ), grains = set.lays[ of ];
 			s = { floor: floats(), beyond: null, air: floats(), rests: new Float32Array( n ), gentle: nowhere(), steep: nowhere(), own: floats(), past: floats(), pull: floats(), shade: floats(), up: floats() };
 			for ( let k = 0; k < n; k ++ ) s.rests[ k ] = grains.rests( cellX( chart, k ), 0, cellZ( chart, k ), chart.cell );
@@ -100,7 +134,7 @@ export function blow( { of, lies, winds, carries }: BlowNumbers ): Process {
 				return;
 
 			}
-			lay( chart, of, true );
+			lay( whole, of, true );
 			s.floor.set( chart.rock );
 			for ( let k = 0; k < n; k ++ ) {
 
@@ -108,11 +142,13 @@ export function blow( { of, lies, winds, carries }: BlowNumbers ): Process {
 				chart.rock[ k ] += Math.max( 0, lies.thick * ( lies.where ? weigh( lies.where, x, z, set.seed ) : 1 ) * ( 1 + lies.uneven * layered( x, z, 900, 4, set.seed + 121 ) ) );
 
 			}
+			if ( chart !== whole ) pass( chart, whole, 'rock' );
 
 		},
-		step( chart, set, years ) {
+		step( whole, set, years ) {
 
-			const { rock, cell } = chart, { floor, air } = s;
+			const chart = piece, { rock, cell } = chart, { floor, air } = s;
+			if ( chart !== whole ) { pass( whole, chart, 'rock' ); pass( whole, chart, 'pool' ); }
 			// what other processes have cut away since is gone from under it too
 			for ( let k = 0; k < rock.length; k ++ ) if ( rock[ k ] < floor[ k ] ) floor[ k ] = rock[ k ];
 			winds.forEach( ( { to, share }, q ) => {
@@ -133,9 +169,11 @@ export function blow( { of, lies, winds, carries }: BlowNumbers ): Process {
 
 			}
 			air.fill( 0 );
+			if ( chart !== whole ) { pass( chart, whole, 'rock' ); pass( chart, whole, 'loose' ); }
 
 		},
-		divide( chart ) {
+		// ( where it blows over a piece of the world only, the parts are those that another process makes )
+		divide: lies.where ? undefined : ( chart ) => {
 
 			return Int32Array.from( chart.rock, ( _, k ) => {
 

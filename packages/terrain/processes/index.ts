@@ -1,5 +1,4 @@
 // The processes a recipe can name.
-export { bare } from './bare.ts';
 export { blow } from './blow.ts';
 export { breakOff as break } from './break.ts';
 export { cleave } from './cleave.ts';
@@ -12,6 +11,8 @@ export { freeze } from './freeze.ts';
 export { hover } from './hover.ts';
 export { lift } from './lift.ts';
 export { silt } from './silt.ts';
+export { split } from './split.ts';
 export { strike } from './strike.ts';
+export { uncover } from './uncover.ts';
 export { uplift } from './uplift.ts';
 export { water } from './water.ts';

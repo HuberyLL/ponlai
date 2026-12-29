@@ -32,8 +32,9 @@ export function share( v ) {
 /** What the first so many levels of a recipe come from: its part in them, and the code but for the processes that only a later level has. */
 function keyOf( { seed, size, start, rock, lays, laws, levels }, many = 1 ) {
 
-	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, ...levels.slice( 0, many ) ] ) ), acts = ( some ) => new Set( some.flatMap( ( l ) => l.eras.flatMap( ( e ) => e.acts.map( ( a ) => `${ a.do }.ts` ) ) ) ), own = acts( levels.slice( 0, many ) ), later = acts( levels.slice( many ) );
-	for ( const d of [ 'kernel', 'processes', 'rocks' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) if ( d !== 'processes' || own.has( f ) || ! later.has( f ) ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
+	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, ...( laws.dry ? [ laws.dry ] : [] ), ...levels.slice( 0, many ) ] ) ), acts = ( some ) => new Set( some.flatMap( ( l ) => l.eras.flatMap( ( e ) => e.acts.map( ( a ) => `${ a.do }.ts` ) ) ) ), own = acts( levels.slice( 0, many ) ), later = acts( levels.slice( many ) );
+	// ( nor is it asked how what they leave is put together and looked at place by place )
+	for ( const d of [ 'kernel', 'processes', 'rocks' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) if ( d === 'processes' ? own.has( f ) || ! later.has( f ) : f !== 'ground.ts' ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
 	return h.digest( 'hex' ).slice( 0, 12 );
 
 }
