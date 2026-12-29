@@ -6,7 +6,7 @@
 
 @group( 0 ) @binding( 58 ) var<storage, read_write> rays: array<atomic<u32>>;		// glance.wgsl
 @group( 0 ) @binding( 60 ) var far0: texture_2d<f32>;								// fuse.wgsl; z: how much is known there
-@group( 0 ) @binding( 61 ) var<storage, read_write> crowded: array<u32>;			// for every tile: 1 if it gets more, NO_LOOK if none
+@group( 0 ) @binding( 61 ) var<storage, read_write> crowded: array<u32>;			// for every tile what it gets ( `dealt` )
 @group( 0 ) @binding( 59 ) var<storage, read_write> shots: array<vec4u>;			// glance.wgsl
 struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// m, under which there is no cloud; what a depth of 1 stands for, m; so many squares round a tile have to be covered too; and no farther than so many m
 @group( 0 ) @binding( 78 ) var<uniform> C: Covers;
@@ -14,7 +14,7 @@ struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// m, under w
 override COVERED: bool = false;														// whether anything stands before the sky
 
 const KNOWN = 1.2;
-const GAPS = 0.25;																	// where less than so much round a tile is open sky it is looked at only in every fourth frame
+const GAPS = 0.25;																	// where less than so much round a tile is open sky it is looked at only in every fourth round
 
 // Whether something stands before the sky all over a tile and round it, and no cloud before that: none hangs so low.
 fn hidden( tile: vec2u ) -> bool {
@@ -38,7 +38,7 @@ fn hidden( tile: vec2u ) -> bool {
 
 }
 
-// In every how many frames a tile of which enough is known is looked at, by how much of what lies round it is open sky.
+// In every how many rounds a tile of which enough is known is looked at, by how much of what lies round it is open sky.
 fn turns_of( tile: vec2u ) -> u32 {
 
 	let n = vec2i( ( E.size + 7u ) / 8u );
@@ -55,7 +55,7 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 	if ( any( g.xy >= E.tiles ) ) { return; }
 	if ( COVERED && hidden( g.xy ) ) {
 
-		crowded[ g.y * E.tiles.x + g.x ] = NO_LOOK;
+		crowded[ g.y * E.tiles.x + g.x ] = dealt( NO_LOOK, 0u );
 		shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame );
 		return;
 
@@ -75,20 +75,25 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 	}
 
 	let i = g.y * E.tiles.x + g.x;
-	crowded[ i ] = 0u;
 	// ( and one of those needs to know no more than it comes to in that way )
-	let turns = select( 1u, turns_of( g.xy ), COVERED );
-	if ( known >= KNOWN / f32( turns ) ) {
+	let turns = select( 1.0, f32( turns_of( g.xy ) ), COVERED );
+	if ( known >= KNOWN / turns ) {
 
-		// ( of the sixteen places that its looks go through those whose first bits are as the next: they lie in all quarters of it )
-		let i = place_of( g.xy, 0u, E.frame );
-		if ( ( ( i ^ ( i >> 2u ) ) & ( turns - 1u ) ) != 0u ) { shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame ); }
+		// ( each tile has its own moment of the round )
+		let own = f32( hash3( vec3u( g.xy, 6u ) ).x >> 8u ) / 16777216.0;
+		let many = u32( E.now / turns + own );
+		let place = place_of( g.xy, many );
+		crowded[ i ] = dealt( 0u, place );
+		shots[ shot_at( g.xy, 0u ) ] = select( a_look( place ), no_look( E.frame ), many == u32( E.then / turns + own ) );
 		return;
 
 	}
+	let place = place_of( g.xy, E.frame );
+	crowded[ i ] = dealt( 0u, place );
+	shots[ shot_at( g.xy, 0u ) ] = a_look( place );
 	let n = atomicAdd( &rays[ 1 ], FEW - 1u );
 	if ( n + FEW - 1u > E.most ) { return; }
-	crowded[ i ] = 1u;
-	for ( var k = 1u; k < FEW; k ++ ) { atomicStore( &rays[ 1u + n + k ], i | ( k << 30u ) ); }
+	crowded[ i ] = dealt( 1u, place );
+	for ( var k = 1u; k < FEW; k ++ ) { atomicStore( &rays[ 1u + n + k ], i | ( place << 24u ) | ( k << 30u ) ); }
 
 }

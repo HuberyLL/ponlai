@@ -1,10 +1,12 @@
 // The clouds for a sky that is seen live: what Clouds.ts works out anew for every picture goes on here from frame to frame, a little of it in each.
 //
-// A frame sets every cloud where it stands now (ride.wgsl), looks after some of the nets' blocks (cells.wgsl, roam.wgsl, shade.wgsl), takes
+// A round sets every cloud where it stands now (ride.wgsl), looks after some of the nets' blocks (cells.wgsl, roam.wgsl, shade.wgsl), takes
 // a few looks for each picture (Sight.ts) and works out what those looks missed: bricks of the shapes at hand (Stock.ts), and the light of
-// the grains they came through (trail.wgsl). All light is in the units that the clear sky was given; what is kept of the light in the
-// clouds is told by the lamp's own, so it goes with the hour.
+// the grains they came through (trail.wgsl). A frame does as much of a round as the time it stands for asks (Rota.ts): the cells in one, the
+// light in another; the camera's own picture gets its share of the looks in every frame. What the shaders count is rounds, but in the pictures.
+// All light is in the units that the clear sky was given; what is kept of the light in the clouds is told by the lamp's own, so it goes with the hour.
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { Rota } from '../detail/Rota.ts';
 import type { Book } from './Book.ts';
 import type { AirTables } from './ClearSky.ts';
 import type { CloudLight, Flash, Sheet, Shower } from './Clouds.ts';
@@ -33,6 +35,8 @@ const TURNS = [ [ 0, 0, 0.6 ], [ 1, 0, 0.7 ], [ 1, 1, 0.8 ], [ 0, 1, 1 ] ] as co
 const SOFT = 4;
 /** m round a stroke of lightning within which the clouds are lit by it; how many paths are under way for that, their steps in a frame, and how many begin from a grain at once. */
 const STRUCK = { round: 9000, ways: 32768, turns: 100, steps: 24, young: 4, known: 128, forgets: 1800 };
+/** Where in a round each piece of work has its place: those that take longest fall to different frames, were there two of them to a round or four. */
+const PLACES = { cells: 0, round: 0.17, light: 0.5, bricks: 0.76 };
 /** g/m3 of sheets thinner than this are none. */
 const FAINT = 1e-4;
 
@@ -50,11 +54,13 @@ export interface Now {
 	/** the scene's seconds since the last frame, and the clouds' own; how much brighter the last frame's light is in the units of now */
 	seconds: number;
 	own: number;
+	/** how much of a round of all the work goes by in that time, 1 for all */
+	share: number;
 	gain?: number;
 	/** a stroke of lightning that burns, or will in half a second or so: the clouds take a while to find out what they make of it. `id`: which, over 0 */
 	flash?: Flash & { id: number };
 }
-/** How much of each thing a frame does. */
+/** How much of each thing a round does. */
 export interface Pace {
 	/** blocks that come in, at most; and the share of a usual round of the others */
 	young: number;
@@ -63,7 +69,7 @@ export interface Pace {
 	nets: number;
 	/** grains whose light somebody asked for: so many are gone through for those that may have their turn */
 	grains: number;
-	/** paths that are under way at once, and how many steps each goes in a frame */
+	/** paths that are under way at once, and how many steps each goes in a round */
 	ways: number;
 	steps: number;
 	/** how often the light is turned on a path at most: what would be found after that is none of what is seen in the pictures made at leisure (Clouds.ts, `follow`) */
@@ -109,17 +115,22 @@ export class LiveClouds {
 	private readonly trails: readonly GpuBuffer[];
 	private slice: Staged | null = null;
 	private readonly staged = new Map<Slice, Staged>();
-	private frame_ = 0;
+	/** the rounds of its work */
+	private readonly rota = new Rota();
+	/** what of the lists of all that is asked for was gone through, and begins again with the next frame */
+	private readonly done = { light: true, bricks: true };
+	/** whether the light of a stroke is to be wiped before the next one is told */
+	private begins = false;
 	/** what is still to be done of this frame */
 	private waits: ( ( before?: Before ) => void ) | null = null;
 	/** whether every block was looked at once: before that a brick of the stock would be worked out without the clouds that are not known yet */
 	private whole = false;
-	/** in which frame that was */
+	/** in which round that was */
 	private since = 0;
-	/** frames since it last rained: the map is wiped before it may tell of the next rain */
+	/** rounds since it last rained: the map is wiped before it may tell of the next rain */
 	private dry = 0;
 	private lit: CloudLight | null = null;
-	/** what is known of the light of a stroke of lightning, and since which frame that one is told */
+	/** what is known of the light of a stroke of lightning, and since which round that one is told */
 	private struck: { id: number; since: number; glow: GpuTexture; known: Record<'lore' | 'tries' | 'next' | 'ways' | 'V' | 'H', GpuBuffer>; trails: readonly GpuBuffer[] } | null = null;
 	private readonly nothing: GpuTexture;
 	/** for trials: overrides of trail.wgsl; and whether each step of the light is a pass of its own, for its time to be taken */
@@ -191,14 +202,14 @@ export class LiveClouds {
 
 		// ( one that nobody ended )
 		this.looks();
-		const { kit, book, clear, slice, buffers: b, numbers: n, smooth, around, stock } = this, n_ = ++ this.frame_;
+		const { kit, book, clear, slice, buffers: b, numbers: n, smooth, around, stock, done } = this, falls = this.rota.next( now.share ), n_ = this.rota.count, due = { cells: falls( PLACES.cells ), round: falls( PLACES.round ), light: falls( PLACES.light ), bricks: falls( PLACES.bricks ) };
 		if ( ! slice ) throw new Error( 'clouds: no slice of time yet' );
 		const { lit, winds } = now, own = ( ( n_ * 0x9e3779b1 ) >>> 8 ), showers = now.showers.slice( 0, MANY_SHOWERS );
 		this.lit = lit;
-		const { lamp, todo } = this.set( now, slice.of, showers, n_, own, pace );
+		const { lamp, todo } = this.set( now, slice.of, showers, n_, own, pace, due.cells );
 		if ( ! this.whole && this.rounds.waiting === 0 ) [ this.whole, this.since ] = [ true, n_ ];
-		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash?.id }, begins = now.flash ? this.strikes( now.flash, n_, own, pace ) : false, struck = now.flash ? this.struck : null, burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
-		const sights = this.whole || pace.blind ? views.filter( ( { sight, view } ) => sight.set( view, between, slice.of.top ) ) : [];
+		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash?.id }, struck = now.flash ? this.strikes( now.flash, n_, own, pace ) : null, burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
+		const sights = this.whole || pace.blind ? views.filter( ( { sight, view } ) => sight.set( view, between, slice.of.top, 'round' in view ? due.round ? 1 : 0 : now.share ) ) : [];
 		const deeper = [ b.deeper0, b.deeper1 ], [ asks, answers ] = [ deeper[ n_ & 1 ], deeper[ n_ & 1 ^ 1 ] ], rain = { F: n.F, rain: this.rain };
 		const step = ( file: string, entry: string, constants: Record<string, number> = {} ) => kit.compute( `clouds, ${ entry }`, shader( file ), entry, constants ), RIMS = { RIM };
 
@@ -210,25 +221,28 @@ export class LiveClouds {
 			part( `fuse ${ k }`, ( pass ) => sight.fuse( pass, smooth ) );
 
 		};
+		const ride = ( pass: ComputePass ) => step( 'ride.wgsl', 'ride' ).run( pass, { R: n.ride, begins: slice.begins, ends_: slice.ends, clouds_out: b.clouds, later_out: b.clouds1 }, Math.ceil( slice.of.clouds / 64 ) );
 		kit.submit( 'clouds, live', ( encoder ) => {
 
-			encoder.clearBuffer( b.asked, 0, 16 );
-			encoder.clearBuffer( b.asked, 44, 16 );
-			encoder.clearBuffer( b.asked, ASKED.bits * 4 );
-			encoder.clearBuffer( asks, 0, 64 );
-			encoder.clearBuffer( asks, ( 16 + DEEPER ) * 4 );
-			for ( const next of [ b.next, ...struck ? [ struck.known.next ] : [] ] ) {
+			if ( done.light ) {
 
-				encoder.clearBuffer( next, 0, 64 );
-				encoder.clearBuffer( next, ( 16 + 2 * WAYS ) * 4, SLOTS * 4 );
+				encoder.clearBuffer( b.asked, 8, 4 );
+				encoder.clearBuffer( b.asked, ASKED.bits * 4, ( ASKED.ofBricks - ASKED.bits ) * 4 );
 
 			}
-			encoder.clearBuffer( stock.free, 0, 8 );
+			if ( done.bricks ) {
+
+				encoder.clearBuffer( b.asked, 0, 8 );
+				encoder.clearBuffer( b.asked, 44, 16 );
+				encoder.clearBuffer( b.asked, ASKED.ofBricks * 4 );
+
+			}
+			done.light = done.bricks = false;
 			for ( const { sight } of sights ) encoder.clearBuffer( sight.wiped, 0, 8 );
 			const part = parts( encoder );
-			part( 'cells', ( pass ) => {
+			if ( due.cells ) part( 'cells', ( pass ) => {
 
-				step( 'ride.wgsl', 'ride' ).run( pass, { R: n.ride, begins: slice.begins, ends_: slice.ends, clouds_out: b.clouds, later_out: b.clouds1 }, Math.ceil( slice.of.clouds / 64 ) );
+				ride( pass );
 				if ( this.dry < 2 * NETS * RAIN / ROWS ) step( 'pour.wgsl', 'pour' ).run( pass, { N: n.N, F: n.F, showers: b.showers, rain_out: this.rain }, RAIN / 8, ROWS / 8 );
 				step( 'cells.wgsl', 'visit', { ...RIMS, BARE_TOO: 0 } ).run( pass, { ...shapes, clouds: b.clouds1, sheets: b.sheets1, ...rain, N: n.N, todo: b.todo, frame: n.C, cells: b.cells, about_out: b.about, grams_out: this.grams, glow_out: this.glow }, todo.cells );
 				step( 'crest.wgsl', 'crest' ).run( pass, { N: n.N, todo: b.todo, frame: n.C, grams: this.grams, peak_out: b.peak, crests_out: b.crests }, todo.cells );
@@ -241,7 +255,7 @@ export class LiveClouds {
 				}
 
 			} );
-			part( 'shade', ( pass ) => step( 'shade.wgsl', 'hide', RIMS ).run( pass, { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, shade_out: this.shade }, todo.all - todo.shade ) );
+			if ( due.cells ) part( 'shade', ( pass ) => step( 'shade.wgsl', 'hide', RIMS ).run( pass, { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, shade_out: this.shade }, todo.all - todo.shade ) );
 			sights.forEach( ( { sight }, k ) => part( `air ${ k }`, ( pass ) => sight.veil( pass, seen, { ...RIMS, ...burning } ) ) );
 			sights.forEach( ( one, k ) => { if ( ! late( one ) ) look( part, one, k ); } );
 
@@ -262,10 +276,36 @@ export class LiveClouds {
 				if ( this.finely ) for ( const [ how, run ] of steps ) part( `${ name }, ${ how }`, run ); else part( name, ( pass ) => steps.forEach( ( [ , run ] ) => run( pass ) ) );
 
 			};
-			follow( 'light', TURNS.map( ( [ list, ALL ], n ) => ( { R: this.trails[ n ], grains: list ? answers : b.asked, ALL } ) ), { lore: b.lore, tries: b.tries, next: b.next, ways: b.ways, H: n.H, glow_out: this.glow }, pace.ways, {} );
-			// the same grains by a stroke of lightning alone
-			if ( struck ) follow( 'stroke', struck.trails.map( ( R, ALL ) => ( { R, grains: b.asked, ALL } ) ), { ...struck.known, glow_out: struck.glow }, STRUCK.ways, { ALONE: 1 }, begins ? ( pass ) => step( 'trail.wgsl', 'wipe' ).run( pass, { glow_out: struck.glow }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) : undefined );
-			part( 'bricks', ( pass ) => stock.fill( pass, step( 'bake.wgsl', 'bake', RIMS ), step( 'keep.wgsl', 'sweep' ), step( 'keep.wgsl', 'pace' ), { ...shapes, N: n.N, grams: this.grams, B: n.B }, b.asked, pace.bricks ) );
+			if ( due.light ) {
+
+				encoder.clearBuffer( asks, 0, 64 );
+				encoder.clearBuffer( asks, ( 16 + DEEPER ) * 4 );
+				for ( const next of [ b.next, ...struck ? [ struck.known.next ] : [] ] ) {
+
+					encoder.clearBuffer( next, 0, 64 );
+					encoder.clearBuffer( next, ( 16 + 2 * WAYS ) * 4, SLOTS * 4 );
+
+				}
+				follow( 'light', TURNS.map( ( [ list, ALL ], n ) => ( { R: this.trails[ n ], grains: list ? answers : b.asked, ALL } ) ), { lore: b.lore, tries: b.tries, next: b.next, ways: b.ways, H: n.H, glow_out: this.glow }, pace.ways, {} );
+				// the same grains by a stroke of lightning alone
+				if ( struck ) follow( 'stroke', struck.trails.map( ( R, ALL ) => ( { R, grains: b.asked, ALL } ) ), { ...struck.known, glow_out: struck.glow }, STRUCK.ways, { ALONE: 1 }, this.begins ? ( pass ) => step( 'trail.wgsl', 'wipe' ).run( pass, { glow_out: struck.glow }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) : undefined );
+				part( 'light, how many ask', ( pass ) => step( 'keep.wgsl', 'eager' ).run( pass, { asked: b.asked }, 1 ) );
+				if ( struck ) this.begins = false;
+				done.light = true;
+
+			}
+			if ( due.bricks ) {
+
+				encoder.clearBuffer( stock.free, 0, 8 );
+				part( 'bricks', ( pass ) => {
+
+					if ( ! due.cells ) ride( pass );
+					stock.fill( pass, step( 'bake.wgsl', 'bake', RIMS ), step( 'keep.wgsl', 'sweep' ), step( 'keep.wgsl', 'pace' ), { ...shapes, N: n.N, grams: this.grams, B: n.B }, b.asked, pace.bricks );
+
+				} );
+				done.bricks = true;
+
+			}
 
 		} );
 		if ( ! waits ) this.looks();
@@ -283,9 +323,9 @@ export class LiveClouds {
 	}
 
 	/** Writes down the numbers of a frame. */
-	private set( { t, lit, winds, seconds, own: goes, sheets, soon }: Now, slice: Slice, showers: readonly Shower[], frame: number, own: number, pace: Pace ): { lamp: Bindings; todo: Todo } {
+	private set( { t, lit, winds, seconds, share: part, own: went, sheets, soon }: Now, slice: Slice, showers: readonly Shower[], round: number, own: number, pace: Pace, cells: boolean ): { lamp: Bindings; todo: Todo } {
 
-		const { kit: { device: { queue } }, buffers: b, numbers: n, clear } = this, put = ( to: GpuBuffer, data: ArrayBufferView ) => queue.writeBuffer( to, 0, data ), gone = winds.map( ( [ x, y ] ) => [ x * t, y * t ] as const );
+		const { kit: { device: { queue } }, buffers: b, numbers: n, clear } = this, put = ( to: GpuBuffer, data: ArrayBufferView ) => queue.writeBuffer( to, 0, data ), /** the clouds' own seconds from round to round */ goes = went / part, gone = winds.map( ( [ x, y ] ) => [ x * t, y * t ] as const );
 		// the nets, on their air
 		put( n.N, Float32Array.from( netsRound( 0, 0, this.finest ).flatMap( ( { cell, tall }, k ) => {
 
@@ -293,26 +333,26 @@ export class LiveClouds {
 			return [ i * block + gone[ 0 ][ 0 ] - half, j * block + gone[ 0 ][ 1 ] - half, 0, cell, tall, 1.5 * ROUND[ k ], first( i ), first( j ) ];
 
 		} ) ) );
-		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = this.rounds.next( pace.young, later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds );
+		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = cells ? this.rounds.next( pace.young, later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds ) : NOTHING_TO_DO;
 		if ( todo.all > 0 ) queue.writeBuffer( b.todo, 0, todo.list, 0, todo.all * 4 );
-		put( n.C, new Uint8Array( words( [], [ frame, todo.cells, todo.all, todo.shade ], [ winds[ 0 ][ 0 ] * soon.after, winds[ 0 ][ 1 ] * soon.after, 0, 0 ] ) ) );
+		put( n.C, new Uint8Array( words( [], [ round, todo.cells, todo.all, todo.shade ], [ winds[ 0 ][ 0 ] * soon.after, winds[ 0 ][ 1 ] * soon.after, 0, 0 ] ) ) );
 		const share = Math.min( Math.max( ( t - slice.from ) / ( slice.to - slice.from ), 0 ), 1 );
 		// ( a brick is shown as it is till its time is over: so it is made as it ought to be half way )
-		const half = pace.halfway * goes * this.stock.set( frame, [ lit.eye[ 0 ], lit.eye[ 1 ] ], gone, goes, parts, heights );
+		const half = pace.halfway * goes * this.stock.set( round, [ lit.eye[ 0 ], lit.eye[ 1 ] ], gone, goes, parts, heights );
 		put( n.ride, new Uint8Array( words( [ share + half / ( slice.to - slice.from ) ], [ slice.clouds ], [ share + soon.after / ( slice.to - slice.from ), 0, winds[ 0 ][ 0 ] * half, winds[ 0 ][ 1 ] * half, 0, 0 ] ) ) );
 
-		// the rain, a part of its map in every frame
-		this.dry = showers.length > 0 ? 0 : this.dry + 1;
+		// the rain, a part of its map in every round
+		this.dry = showers.length > 0 ? 0 : this.dry + ( cells ? 1 : 0 );
 		// ( one without rain ends the list: whoever reads all of it need go no further )
 		if ( this.dry < 2 ) put( b.showers, Float32Array.from( [ ...showers.flatMap( ( q ) => [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, 0 ] ), ...showers.length < MANY_SHOWERS ? Array<number>( SHOWER ).fill( 0 ) : [] ] ) );
-		const base = showers.length > 0 ? Math.max( ...showers.map( ( q ) => q.base ) ) : 0, turn = frame % ( ( NETS - 1 ) * RAIN / ROWS );
+		const base = showers.length > 0 ? Math.max( ...showers.map( ( q ) => q.base ) ) : 0, turn = round % ( ( NETS - 1 ) * RAIN / ROWS );
 		put( n.F, new Uint8Array( words( [ ...showers[ 0 ]?.lean ?? [ 0, 0 ], base ], [ showers.length, 1 + Math.floor( turn / ( RAIN / ROWS ) ), turn % ( RAIN / ROWS ) * ROWS, 0, 0 ] ) ) );
 
 		// the light
 		const bend = this.turns[ lit.half ? 1 : 0 ] ??= turnsOf( this.kit, lit.half ?? 0 );
-		put( n.V, new Uint8Array( this.told( bend, frame, pace.turns ) ) );
+		put( n.V, new Uint8Array( this.told( bend, round, pace.turns ) ) );
 		put( n.H, Float32Array.of( SOFT, lit.under?.share ?? 0, lit.even ?? 0, 0 ) );
-		TURNS.forEach( ( [ list, , share ], k ) => put( this.trails[ k ], this.trail( { list, share, frame, own, slice, forgets: pace.fades / seconds, young: list ? 4 : 8, known: pace.known, more: pace.more, since: this.since, grains: pace.grains, ways: pace.ways, steps: pace.steps, ahead: goes > 0 ? soon.after / goes : 0 } ) ) );
+		TURNS.forEach( ( [ list, , share ], k ) => put( this.trails[ k ], this.trail( { list, share, round, own, slice, forgets: pace.fades * part / seconds, young: list ? 4 : 8, known: pace.known, more: pace.more, since: this.since, grains: pace.grains, ways: pace.ways, steps: pace.steps, ahead: goes > 0 ? soon.after / goes : 0 } ) ) );
 		put( n.B, Uint32Array.of( own, own ^ 0x5bd1e9, pace.bricks, 0 ) );
 		return { todo, lamp: { N: n.N, V: n.V, L: clear.lamps, bend: bend.texture, air_light: clear.light, air_left: clear.left, smooth_: this.smooth, wraps: this.around } };
 
@@ -344,15 +384,15 @@ export class LiveClouds {
 
 	}
 
-	/** The numbers of trail.wgsl. `list`: whose grains, those of looks or of other paths; `since`: the frame before which nothing counts; `round`: only those near a place, m. */
-	private trail( { list, share, frame, own, slice: { foot, top, rain }, forgets, young, known, more, grains, ways, steps, ahead = 0, since = 0, round = [ 0, 0, 0, 0 ] }: { list: number; share: number; frame: number; own: number; slice: Slice; forgets: number; young: number; known: number; more: number; grains: number; ways: number; steps: number; ahead?: number; since?: number; round?: readonly number[] } ): Uint8Array {
+	/** The numbers of trail.wgsl. `list`: whose grains, those of looks or of other paths; `since`: the round before which nothing counts; `near`: only those round a place, m. */
+	private trail( { list, share, round, own, slice: { foot, top, rain }, forgets, young, known, more, grains, ways, steps, ahead = 0, since = 0, near = [ 0, 0, 0, 0 ] }: { list: number; share: number; round: number; own: number; slice: Slice; forgets: number; young: number; known: number; more: number; grains: number; ways: number; steps: number; ahead?: number; since?: number; near?: readonly number[] } ): Uint8Array {
 
-		return new Uint8Array( words( [], [ frame & 0xffffff, ...list ? [ 0, 16, DEEPER ] : [ 2, ASKED.grains, ASKED.room ], own, grains, young ], [ share, known, more, forgets ], [ since ], round, [ ways, steps ], [ rain > 0 ? 0 : foot - TALL, top + TALL, this.lit!.under?.high ?? 0, rain, ahead, 0 ] ) );
+		return new Uint8Array( words( [], [ round & 0xffffff, ...list ? [ 0, 16, DEEPER ] : [ 2, ASKED.grains, ASKED.room ], own, grains, young ], [ share, known, more, forgets ], [ since ], near, [ ways, steps ], [ rain > 0 ? 0 : foot - TALL, top + TALL, this.lit!.under?.high ?? 0, rain, ahead, 0 ] ) );
 
 	}
 
-	/** Makes ready for a stroke of lightning; tells whether it is a new one. */
-	private strikes( { id, bolt, light }: Flash & { id: number }, frame: number, own: number, pace: Pace ): boolean {
+	/** Makes ready for a stroke of lightning, and tells what is known of its light. */
+	private strikes( { id, bolt, light }: Flash & { id: number }, round: number, own: number, pace: Pace ): NonNullable<LiveClouds[ 'struck' ]> {
 
 		const { kit } = this, uniform = ( name: string, count: number ) => kit.buffer( `clouds, ${ name }`, count * 4, BUFFER.UNIFORM | BUFFER.COPY_DST ), put = ( to: GpuBuffer, data: ArrayBufferView | ArrayBuffer ) => kit.device.queue.writeBuffer( to, 0, data );
 		this.struck ??= {
@@ -363,25 +403,30 @@ export class LiveClouds {
 			},
 			trails: [ 0, 1 ].map( () => uniform( 'trails of a stroke', 24 ) ),
 		};
-		const { struck } = this, begins = struck.id !== id;
-		if ( begins ) Object.assign( struck, { id, since: frame } );
-		const told = this.told( this.turns[ this.lit!.half ? 1 : 0 ], frame, STRUCK.turns ), f = new Float32Array( told ), mid = [ 0, 1, 2 ].map( ( c ) => bolt.reduce( ( s, p ) => s + p[ c ], 0 ) / bolt.length );
+		const { struck } = this;
+		if ( struck.id !== id ) {
+
+			Object.assign( struck, { id, since: round } );
+			this.begins = true;
+
+		}
+		const told = this.told( this.turns[ this.lit!.half ? 1 : 0 ], round, STRUCK.turns ), f = new Float32Array( told ), mid = [ 0, 1, 2 ].map( ( c ) => bolt.reduce( ( s, p ) => s + p[ c ], 0 ) / bolt.length );
 		f.set( [ ...light, f[ 23 ], ...bolt.flat() ], 20 );
 		f[ 120 ] = 1;
 		new Uint32Array( told )[ 18 ] = bolt.length - 1;
 		put( struck.known.V, told );
 		put( struck.known.H, Float32Array.of( 1, 0, 0, 0 ) );
-		struck.trails.forEach( ( R ) => put( R, this.trail( { list: 0, share: 1, frame, own, slice: this.slice!.of, forgets: STRUCK.forgets, young: STRUCK.young, known: STRUCK.known, more: 1, grains: pace.grains, ways: STRUCK.ways, steps: STRUCK.steps, since: struck.since & 0xffffff, round: [ ...mid, STRUCK.round ] } ) ) );
-		return begins;
+		struck.trails.forEach( ( R ) => put( R, this.trail( { list: 0, share: 1, round, own, slice: this.slice!.of, forgets: STRUCK.forgets, young: STRUCK.young, known: STRUCK.known, more: 1, grains: pace.grains, ways: STRUCK.ways, steps: STRUCK.steps, since: struck.since & 0xffffff, near: [ ...mid, STRUCK.round ] } ) ) );
+		return struck;
 
 	}
 
 	/** The numbers of lamp.wgsl. */
-	private told( { wide, mean }: Turns, frame: number, turns: number ): ArrayBuffer {
+	private told( { wide, mean }: Turns, round: number, turns: number ): ArrayBuffer {
 
 		const { way, half = 0, eye, ground, thick = 0.1, under } = this.lit!, f = new Float32Array( LIGHT ), u = new Uint32Array( f.buffer );
 		f.set( [ ...way, half, ...eye, 0, ...ground, 1, thick, wide, 1 - mean ] );
-		u.set( [ turns, frame, 0, 0, 0 ], 15 );
+		u.set( [ turns, round, 0, 0, 0 ], 15 );
 		f[ 23 ] = under?.share ?? 0;
 		return f.buffer;
 
@@ -398,9 +443,9 @@ export class LiveClouds {
 	/** For a report: how much the last frame's looks asked for, how many places of the stock were free and how many of them were taken; how many paths had come to their end and how many began; how many blocks wait; and in the parts of each net where paths came to their end ( trail.wgsl `weigh` ), the least, the middle and the most: how much of the light was brought by luck, and how fast it goes, thousandths a frame. */
 	async report(): Promise<Record<string, number | string>> {
 
-		const told = new Uint32Array( await this.kit.read( this.buffers.asked, 0, 64 ) ), [ free, taken ] = new Uint32Array( await this.kit.read( this.stock.free, 0, 8 ) ), [ paths ] = new Uint32Array( await this.kit.read( this.frame_ & 1 ? this.buffers.deeper1 : this.buffers.deeper0, 0, 4 ) ), [ ended, begun ] = new Uint32Array( await this.kit.read( this.buffers.next, 0, 8 ) ), there = new Float32Array( await this.kit.read( this.buffers.next, ( NEXT - WIDELY - PARTS * 22 ) * 4, PARTS * 88 ) );
+		const told = new Uint32Array( await this.kit.read( this.buffers.asked, 0, 64 ) ), [ free, taken ] = new Uint32Array( await this.kit.read( this.stock.free, 0, 8 ) ), [ paths ] = new Uint32Array( await this.kit.read( this.rota.count & 1 ? this.buffers.deeper1 : this.buffers.deeper0, 0, 4 ) ), [ ended, begun ] = new Uint32Array( await this.kit.read( this.buffers.next, 0, 8 ) ), there = new Float32Array( await this.kit.read( this.buffers.next, ( NEXT - WIDELY - PARTS * 22 ) * 4, PARTS * 88 ) );
 		const parts = ( j: number, times: number ): string => Array.from( { length: NETS }, ( _, k ) => { const all = Array.from( { length: PARTS / NETS }, ( __, n ) => PARTS / NETS * k + n ).filter( ( n ) => there[ 16 * n + 11 ] > 25600 ).map( ( n ) => times * there[ PARTS * 16 + 6 * n + j ] ).sort( ( a, b ) => a - b ); return all.length ? [ all[ 0 ], all[ all.length >> 1 ], all[ all.length - 1 ] ].map( ( v ) => v.toFixed( 2 ) ).join( ' ' ) : '-'; } ).join( ' | ' );
-		return { bricks: told[ 0 ], old: told[ 1 ], slow: Math.round( new Float32Array( told.buffer )[ 8 ] * 100 ) / 100, crowded: Math.round( new Float32Array( told.buffer )[ 9 ] * 100 ) / 100, eager: Math.round( new Float32Array( told.buffer )[ 10 ] * 1000 ) / 1000, grains: told[ 2 ], paths, ended, begun, free, taken, blocks: this.rounds.waiting, stock: await this.stock.used( this.frame_ ), luck: parts( 1, 1 ), drifts: parts( 4, 1000 ), 'drifts of the red': parts( 3, 1000 ), 'and of the blue': parts( 5, 1000 ), ...told[ 11 ] > 0 ? { 'turns on the way, to the lamp, in rain and ice, waiting': told.slice( 11, 15 ).join( ' ' ) } : {} };
+		return { bricks: told[ 0 ], old: told[ 1 ], slow: Math.round( new Float32Array( told.buffer )[ 8 ] * 100 ) / 100, crowded: Math.round( new Float32Array( told.buffer )[ 9 ] * 100 ) / 100, eager: Math.round( new Float32Array( told.buffer )[ 10 ] * 1000 ) / 1000, grains: told[ 2 ], paths, ended, begun, free, taken, blocks: this.rounds.waiting, stock: await this.stock.used( this.rota.count ), luck: parts( 1, 1 ), drifts: parts( 4, 1000 ), 'drifts of the red': parts( 3, 1000 ), 'and of the blue': parts( 5, 1000 ), ...told[ 11 ] > 0 ? { 'turns on the way, to the lamp, in rain and ice, waiting': told.slice( 11, 15 ).join( ' ' ) } : {} };
 
 	}
 
@@ -413,6 +458,8 @@ export class LiveClouds {
 
 }
 
+/** For a frame that looks after none of the blocks. */
+const NOTHING_TO_DO: Todo = { list: new Uint32Array( 0 ), cells: 0, shade: 0, all: 0 };
 /** m that folds rise in a cloud in one of its own seconds, as far as they seem to: its outline does not go with them. */
 const LIFTS = 0.5;
 

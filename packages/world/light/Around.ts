@@ -49,8 +49,8 @@ const ROWS = 12;
 const TALL = 45;
 /** and what stands farther than this from a lamp throws no shade in its light, metres */
 const LAMPLIT = 30;
-/** the picture of the sky that is read back, texels, and after how many pictures it is asked anew */
-const WIDE = 256, HIGH = 128, EVERY = 12;
+/** the picture of the sky that is read back, texels, and after how many seconds it is asked anew */
+const WIDE = 256, HIGH = 128, EVERY = 0.6;
 /** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
 const VEIL = 1024, VEILS = 128;
 /** how many pieces of a light that starts anew are worked out in one picture, and in how many pictures it then comes in */
@@ -269,15 +269,15 @@ export class Around implements Stuff<Found>, Stands {
 	/** Whether it is all there and shown: until then a tool goes on. */
 	get ready(): boolean { return this.comes === 1; }
 
-	/** Goes on with the eye and the sky by one picture: draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
-	go( view: View, sky: Sky, sea: number ): void {
+	/** Goes on with the eye and the sky to the next picture, so many seconds later: draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
+	go( view: View, sky: Sky, sea: number, seconds: number ): void {
 
 		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
 		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ) ) );
 		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
 		// ( what a stroke of lightning adds comes at once from the sky itself: light.wgsl `flash` )
-		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && this.since -- <= 0;
+		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && ( this.since -= seconds ) <= 0;
 		kit.computing( 'light, above', ( pass ) => {
 
 			kit.compute( 'light, veil', [ ALOFT, above ], 'veiled_round', RIMS ).run( pass, { ...sky.lies, asked, veils_out: veils }, VEILS / 8, VEILS / 8 );
@@ -315,7 +315,7 @@ export class Around implements Stuff<Found>, Stands {
 			} else {
 
 				light.follow( middle );
-				for ( const piece of light.work( { afresh: false } ) ) piece.run();
+				for ( const piece of light.work( { afresh: false, seconds } ) ) piece.run();
 				this.comes = Math.min( 1, this.comes + 1 / COMES );
 
 			}

@@ -280,7 +280,7 @@ export class OpenWorld {
 		for ( const guest of this.guests ) guest.find?.( moment );
 		const guests = this.guests.filter( ( guest ) => ! guest.idle ), lamps = this.guests.flatMap( ( guest ) => guest.lamps?.( moment ) ?? [] );
 		if ( around ) around.lamps = lamps.length ? lamps : NO_LAMPS;
-		around?.go( still, sky, sea );
+		around?.go( still, sky, sea, look.still ? 0 : gone );
 		if ( guests.length ) this.casts.draw( guests, moment, sunWide );
 		if ( turns.length ) kit.submit( 'sun', ( encoder ) => {
 

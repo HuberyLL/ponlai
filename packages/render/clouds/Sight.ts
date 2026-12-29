@@ -8,10 +8,12 @@ import { shader } from './shaders.ts';
 import type { CloudPicture } from './Steady.ts';
 
 type V3 = readonly [ number, number, number ];
-const SIDE = 4, FEW = 4, WORDS = 72;
+const SIDE = 4, FEW = 4, WORDS = 76;
 /** Texels that share one way through the air, and slices of that (veil.wgsl). */
 const PART = 8, SLICES = 32;
 
+/** The share of the looks' news by which the whole picture goes with them, and of what one way through the air finds, each by a round of looks (fuse.wgsl, veil.wgsl). Rounds are counted up to so many. */
+const NEW = 0.15, ROUNDS = 1024;
 /** s: so far ahead of a camera that turns it asks for what will come into sight; and how many looks do that, as a share of the tiles. */
 const AHEAD = 0.75, COMES = 1 / 32;
 
@@ -25,7 +27,7 @@ export interface SightOptions {
 	more?: number;
 	/** how many work at it at once, 64 looks each */
 	groups?: number;
-	/** it looks in one of so many frames: what no eye sees may come a frame late */
+	/** it looks only once in so many rounds: what no eye sees may come late */
 	every?: number;
 	/** other values for the numbers that glance.wgsl may be given, and fuse.wgsl */
 	constants?: Record<string, number>;
@@ -83,11 +85,16 @@ export class Sight {
 	private readonly numbers = new ArrayBuffer( WORDS * 4 );
 	private before: View | Round | null = null;
 	private turn = 0;
+	/** how many rounds of looks it went through, one at every tile in each */
+	private round = 0;
+	/** whether what its looks found new goes into the whole picture now, and whether it did the last time */
+	private agrees = false;
+	private agreed = true;
 	/** in how many frames it has looked */
 	looked = 0;
 	private stroke = 0;
 	/** what went on since it looked last */
-	private owed: { frames: number; seconds: number; gain: number; moved: V3[] } = { frames: 0, seconds: 0, gain: 1, moved: [] };
+	private owed: { turns: number; seconds: number; gain: number; moved: V3[] } = { turns: 0, seconds: 0, gain: 1, moved: [] };
 	private readonly none: Flashes;
 
 	constructor( private readonly kit: Kit, /** px; another one counts from the next frame on */ public size: readonly [ number, number ], private readonly options: SightOptions = {} ) {
@@ -128,17 +135,17 @@ export class Sight {
 
 	}
 
-	/** The next frame's numbers. `top`: m, over which there is no cloud. Tells whether it looks in this one. */
-	set( view: View | Round, { stroke = 0, ...now }: Between, top: number ): boolean {
+	/** The next frame's numbers. `top`: m, over which there is no cloud; `share`: how much of a round of looks this one takes, 0 for none. Tells whether it looks in this one. */
+	set( view: View | Round, { stroke = 0, ...now }: Between, top: number, share = 1 ): boolean {
 
 		const { owed, options: { every = 1 } } = this;
-		owed.frames ++;
+		if ( share > 0 ) owed.turns ++;
 		owed.seconds += now.seconds;
 		owed.gain *= now.gain;
 		owed.moved = now.moved.map( ( m, k ) => m.map( ( v, c ) => v + ( owed.moved[ k ]?.[ c ] ?? 0 ) ) as unknown as V3 );
-		if ( this.before && owed.frames < every ) return false;
+		if ( this.before && owed.turns < every ) return false;
 		const { seconds, gain, moved } = owed;
-		this.owed = { frames: 0, seconds: 0, gain: 1, moved: [] };
+		this.owed = { turns: 0, seconds: 0, gain: 1, moved: [] };
 
 		this.from = this.here;
 		this.here = this.sized();
@@ -147,11 +154,16 @@ export class Sight {
 		u.set( [ ...size, ...tiles, ++ this.looked, most ], 44 );
 		const soon = going( view, last, seconds );
 		if ( soon ) f.set( soon, 56 );
-		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * COMES ) : 0;
+		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * COMES * share ) : 0;
 		u.set( from.size, 70 );
 		const stays = this.before ? Math.exp( - seconds / lasts ) : 0;
 		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );
 		this.stroke = stroke;
+		const to = this.round + ( share || 1 );
+		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, Math.floor( to ) > Math.floor( this.round ) ];
+		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** ( share || 1 ) ], 72 );
+		u[ 75 ] = ( this.agreed ? 1 : 0 ) | ( this.agrees ? 2 : 0 );
+		this.round = to % ROUNDS;
 		if ( stroke > 0 ) this.here.flashes ??= this.flashing( size, tiles[ 0 ] * tiles[ 1 ] * FEW, [ ...columns, SLICES ] );
 		this.kit.device.queue.writeBuffer( this.E, 0, numbers );
 		this.before = view;
@@ -200,7 +212,7 @@ export class Sight {
 		const { kit, E, here: { crowded, shots, news, shifts, size, tiles, pictures }, from, turn, options: { joins = {} } } = this, was = from.pictures[ turn ^ 1 ], now = pictures[ turn ], { looks: flashes, pictures: lit } = this.now, { pictures: lit0 } = this.flashesOf( from );
 		const held = { E, crowded, shots, smooth_, light0: was.light, far0: was.far, kept0: was.kept }, [ shift, shift_kept, shift_far ] = shifts, across = [ Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) ] as const;
 		kit.compute( 'clouds, compare', shader( 'fuse.wgsl' ), 'compare' ).run( pass, { ...held, news }, ...across );
-		kit.compute( 'clouds, agree', shader( 'fuse.wgsl' ), 'agree' ).run( pass, { E, news, shift_out: shift, shift_kept_out: shift_kept, shift_far_out: shift_far }, ...across );
+		if ( this.agrees ) kit.compute( 'clouds, agree', shader( 'fuse.wgsl' ), 'agree' ).run( pass, { E, news, shift_out: shift, shift_kept_out: shift_kept, shift_far_out: shift_far }, ...across );
 		kit.compute( 'clouds, fuse', shader( 'fuse.wgsl' ), 'fuse', { COVERED: this.covered ? 1 : 0, ...this.stroke > 0 ? { STRUCK: 1 } : {}, ...joins } ).run( pass, { ...held, flashes, shift, shift_kept, shift_far, flash0: lit0[ turn ^ 1 ], light_out: now.light, far_out: now.far, kept_out: now.kept, flash_out: lit[ turn ] }, Math.ceil( size[ 0 ] / 8 ), Math.ceil( size[ 1 ] / 8 ) );
 
 	}

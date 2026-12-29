@@ -369,11 +369,14 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				if ( n >= plain + more + E.comes ) { break; }
 				early = n >= plain + more;
 				var which = 0u;
+				var place = 0u;
+				if ( n < plain && all( tile < E.tiles ) ) { place = shots[ shot_at( tile, 0u ) ].x; }
 				if ( n >= plain && ! early ) {
 
 					let one = atomicLoad( &rays[ 2u + n - plain ] );
 					which = one >> 30u;
-					tile = vec2u( ( one & 0x3fffffffu ) % E.tiles.x, ( one & 0x3fffffffu ) / E.tiles.x );
+					place = ( one >> 24u ) & 15u;
+					tile = vec2u( ( one & 0xffffffu ) % E.tiles.x, ( one & 0xffffffu ) / E.tiles.x );
 
 				}
 				if ( early ) {
@@ -388,7 +391,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 					if ( any( tile >= E.tiles ) ) { continue; }
 					shot = shot_at( tile, which );
-					q = spot( tile, which, E.frame );
+					q = spot( tile, which, place );
 					if ( any( q >= vec2f( E.size ) ) ) { continue; }
 					d = way_at( q );
 

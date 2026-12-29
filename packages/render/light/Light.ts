@@ -7,6 +7,7 @@
 // are the same: only what shines differs.
 import type { Bindings, ComputeStep, GpuBuffer, GpuTexture, Kit } from '../detail/Gpu.ts';
 import { TEXTURE } from '../detail/Gpu.ts';
+import { Rota, roundsIn } from '../detail/Rota.ts';
 import { DISC, cross, skyDirections, unit, type Vec } from './Directions.ts';
 import { glossTable } from './Gloss.ts';
 import { Floor } from './Floor.ts';
@@ -172,6 +173,7 @@ export class Light {
 	private unsettled = 0;
 	private hurried = 0;
 	private left: Due | null = null;
+	private readonly rota = new Rota();
 	private turned = 0;
 	private readonly served: number[];
 	/** the parts of all levels, and which of them goes on with a picture */
@@ -311,15 +313,12 @@ export class Light {
 
 	}
 
-	/** The part of a level whose light is to go on with this picture: each has its turn until all have had enough, and none while nothing changes.
-	 * While it changes only as the sky does by itself, a slice of a part is enough for a picture. */
-	private due(): Due | null {
+	/** The part of a level whose light is to go on now: each has its turn until all have had enough, and none while nothing changes. `whole`: all of it, or else a slice. */
+	private due( whole: boolean ): Due | null {
 
-		// (what glows waxes and wanes all the time)
-		if ( this.glows.any ) this.hurried = this.unsettled = SETTLED * this.parts;
 		const { left } = this;
 		this.left = null;
-		if ( left && this.hurried === 0 ) {
+		if ( left && ! whole ) {
 
 			if ( left.slice! < SLICES_OF_A_PART - 1 ) this.left = { ...left, slice: left.slice! + 1 };
 			return left;
@@ -327,11 +326,11 @@ export class Light {
 		}
 		if ( this.unsettled === 0 ) return null;
 		this.turned = ( this.turned + 1 ) % this.turns.length;
-		const level = this.turns[ this.turned ], part = this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL, calm = this.hurried === 0;
+		const level = this.turns[ this.turned ], part = this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL;
 		this.unsettled --;
-		if ( ! calm ) this.hurried --;
-		else this.left = { level, part, slice: 1 };
-		return { level, part, slice: calm ? 0 : null };
+		this.hurried = Math.max( 0, this.hurried - 1 );
+		if ( ! whole ) this.left = { level, part, slice: 1 };
+		return { level, part, slice: whole ? null : 0 };
 
 	}
 
@@ -347,8 +346,8 @@ export class Light {
 
 	/** All there is to do now, in order. `afresh`: it starts in the dark, and light goes on from thing to thing `bounces` times;
 	 * 0: only what comes straight from what shines. Else it goes on from the light there was, a part at a time:
-	 * a picture that follows the last one costs the same whatever has changed, and nothing where nothing has. */
-	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
+	 * a picture that follows the last one costs the same whatever has changed, and nothing where nothing has. `seconds`: how long after it this one comes, and so much less there is to do (Rota.ts). */
+	work( { bounces = 6, afresh = true, seconds = 0 }: { bounces?: number; afresh?: boolean; seconds?: number } = {} ): Piece[] {
 
 		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this;
 		let came: { level: number; box: Box } | null = null;
@@ -450,8 +449,17 @@ export class Light {
 			// what has just come in gets its first light from round it, and is enough for this picture where nothing is in a hurry
 			if ( came ) volume.pass( came.level, came.box );
 			volume.known();
-			const due = came && this.hurried === 0 ? null : this.due();
-			if ( due ) volume.pass( due.level, volume.part( due.level, due.part, due.slice ) );
+			// (what glows waxes and wanes all the time)
+			if ( glows.any ) this.hurried = this.unsettled = SETTLED * this.parts;
+			// a part in a round, and a slice of one while it changes only as the sky does by itself
+			const share = roundsIn( seconds ), falls = this.rota.next( share ), calm = this.hurried === 0;
+			for ( let i = 0; i < SLICES_OF_A_PART; i ++ ) {
+
+				if ( ! falls( i / SLICES_OF_A_PART ) || ( i > 0 && ( calm || share === 1 ) ) || ( came && calm ) ) continue;
+				const due = this.due( ! calm && share === 1 );
+				if ( due ) volume.pass( due.level, volume.part( due.level, due.part, due.slice ) );
+
+			}
 
 		} );
 		return pieces;

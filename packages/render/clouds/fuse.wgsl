@@ -95,7 +95,7 @@ override AGREES: bool = true;
 
 // Of what stands before the sea little is cloud, and none of what goes on in the sky over the horizon has a say there.
 fn wet( d: vec3f ) -> bool { return E.ahead.w == 0.0 && meets_sea( E.eye.xyz, d ) < 1e8; }
-const FOLLOWS = 0.3;							// so much of it is made up for in a frame,
+const FOLLOWS = 0.3;							// so much of it is made up for in a round of looks,
 const AGREED = vec2f( 0.15, 0.45 );				// where so great a share of the squares is not chance
 const ROUND = vec3f( 1.0, 0.726, 0.278 );		// the say of a tile, and of those one and two farther on
 
@@ -104,14 +104,17 @@ fn compare( @builtin( global_invocation_id ) g: vec3u ) {
 
 	if ( any( g.xy >= E.tiles ) ) { return; }
 	let i = g.y * E.tiles.x + g.x;
-	let looks = select( 1u, FEW, crowded[ i ] == 1u );
+	let looks = select( 1u, FEW, how_dealt( crowded[ i ] ) == 1u );
+	var looked = false;
 	var all_ = News( vec4f( 0.0 ), vec3f( 0.0 ), 0.0, vec3f( 0.0 ), 0.0, vec2f( 0.0 ), vec2f( 0.0 ) );
 	for ( var n = 0u; n < looks; n ++ ) {
 
 		let s = unpacked( shots[ shot_at( g.xy, n ) ], E.frame );
-		if ( ! s.good || s.poor == 2u ) { continue; }
+		if ( ! s.good ) { continue; }
+		looked = true;
+		if ( s.poor == 2u ) { continue; }
 		let far = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
-		let d = way_at( spot( g.xy, n, E.frame ) );
+		let d = way_at( spot( g.xy, n, place_dealt( crowded[ i ] ) ) );
 		if ( wet( d ) ) { continue; }
 		let at = stood( d, far );
 		if ( ! inside( at ) ) { continue; }
@@ -128,7 +131,8 @@ fn compare( @builtin( global_invocation_id ) g: vec3u ) {
 		all_.many += say;
 
 	}
-	news[ i ] = all_;
+	// ( those of all frames of a round are kept until they are put into the picture together: a few alone would agree by chance )
+	if ( looked || ( E.news & 1u ) == 1u ) { news[ i ] = all_; }
 
 }
 
@@ -182,7 +186,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	if ( any( g.xy >= E.size ) ) { return; }
 	let p = vec2f( g.xy ) + 0.5;
 	let tile = vec2i( g.xy / SIDE );
-	if ( COVERED && crowded[ u32( tile.y ) * E.tiles.x + u32( tile.x ) ] == NO_LOOK ) {
+	if ( COVERED && how_dealt( crowded[ u32( tile.y ) * E.tiles.x + u32( tile.x ) ] ) == NO_LOOK ) {
 
 		// ( nothing is known here any more; its light stays only so that what lies beside it is not mixed with black )
 		let same = min( vec2u( p * vec2f( E.size0 ) / vec2f( E.size ) ), E.size0 - 1u );
@@ -217,13 +221,14 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 		}
 		if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( E.tiles ) ) ) { continue; }
-		let looks = select( 1u, FEW, crowded[ u32( q.y ) * E.tiles.x + u32( q.x ) ] == 1u );
+		let told = crowded[ u32( q.y ) * E.tiles.x + u32( q.x ) ];
+		let looks = select( 1u, FEW, how_dealt( told ) == 1u );
 		for ( var n = 0u; n < looks; n ++ ) {
 
 			let shot = shot_at( vec2u( q ), n );
 			let s = unpacked( shots[ shot ], E.frame );
 			if ( ! s.good ) { continue; }
-			let v = spot( vec2u( q ), n, E.frame ) + off - p;
+			let v = spot( vec2u( q ), n, place_dealt( told ) ) + off - p;
 			let far = dot( v, v );
 			let clear = s.light.w * s.keeps;
 			if ( s.poor == 2u ) { let w = exp( - far * WIDE ); spare += w * s.light; spare_kept += w * clear; spares += w; continue; }
@@ -291,7 +296,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 		old = max( keen( light0, uv ), vec4f( 0.0 ) ) * vec4f( vec3f( E.gain ), 1.0 );
 		old_kept = max( keen( kept0, uv ).xyz, vec3f( 0.0 ) );
-		if ( AGREES && ! wet( d ) ) {
+		if ( AGREES && E.news >= 2u && ! wet( d ) ) {
 
 			var tile = p / f32( SIDE ) / vec2f( E.tiles );
 			if ( ! round_ ) { tile = clamp( tile, 0.5 / vec2f( E.tiles ), 1.0 - 0.5 / vec2f( E.tiles ) ); }
