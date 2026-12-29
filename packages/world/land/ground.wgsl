@@ -49,8 +49,10 @@ fn turning( turn: f32 ) -> mat2x2f {
 }
 /** So little of a piece is not looked at. */
 const HARDLY = 0.02;
-/** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off: what is left of its lights and darks there would come again in rows and columns. */
-fn widely( layer: u32 ) -> f32 { return select( 1.0, 4.0, layers[ layer ].sheer == 0 ); }
+/** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off, and dunes lie bare for as far: what is left of their lights and darks there would come again in rows and columns. */
+fn widely( layer: u32 ) -> f32 { return select( 1.0, 4.0, layers[ layer ].sheer == 0 || layer == SAND ); }
+/** What the years make of the grains and the stones of a desert: iron coats them, and they are golden where those of a shore are pale. */
+fn rustOf( layer: u32 ) -> vec3f { return select( vec3f( 1.45, 1.0, 0.66 ), vec3f( 0.67, 0.45, 0.27 ), layer == SAND ); }
 
 /** The colour of one surface where it is laid, and how high it stands; of `l` it leaves how much each piece is seen: what is higher there is seen the more. */
 fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid> ) -> vec4f {
@@ -216,7 +218,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 			if ( w <= 0 ) { continue; }
 			let g = 1 / layers[ which[ k ] ].wide;
 			let relief = reliefOf( which[ k ], laid * g, lx * g, ly * g, laids[ k ] );
-			var t = Taken( got[ k ].rgb, got[ k ].a, relief.xy, relief.z, relief.w );
+			var t = Taken( got[ k ].rgb * mix( vec3f( 1 ), rustOf( which[ k ] ), lies.dry ), got[ k ].a, relief.xy, relief.z, relief.w );
 			if ( near > 0 ) {
 
 				let g = grainOf( which[ k ], laid, lx, ly );
