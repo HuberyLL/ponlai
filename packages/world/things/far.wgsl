@@ -5,7 +5,7 @@
 // each picture: who stands still sees no pixel change.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var<storage, read> trees: array<vec4f>;
-@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 32>;
+@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 128>;
 @group( 0 ) @binding( 3 ) var<storage, read> seen: array<u32>;
 @group( 0 ) @binding( 4 ) var colours: texture_2d_array<f32>;
 @group( 0 ) @binding( 5 ) var faces: texture_2d_array<f32>;

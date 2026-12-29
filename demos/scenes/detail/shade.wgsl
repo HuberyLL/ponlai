@@ -14,7 +14,7 @@
 @group( 1 ) @binding( 2 ) var skyMaps: texture_depth_2d_array;
 @group( 1 ) @binding( 3 ) var sheets: texture_2d_array<f32>;
 @group( 1 ) @binding( 4 ) var weave: sampler;
-@group( 1 ) @binding( 5 ) var<uniform> skins: array<Skin, 128>;
+@group( 1 ) @binding( 5 ) var<storage, read> skins: array<Skin>;
 @group( 1 ) @binding( 6 ) var<uniform> ways: array<Way, 33>;      // the sky's, and the sun's last
 @group( 1 ) @binding( 7 ) var<uniform> squares: array<vec4f, 76>;      // two for each way of the sky, the sun's: where the middle lies across and up, half how wide, how wide a pixel; 0 for none
 

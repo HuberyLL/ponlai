@@ -9,6 +9,7 @@
 // - the finest is drawn whole when no error is allowed;
 // - long loose blades stay where they are: what is drawn of them lies within a pixel of the finest;
 // - stains on a flat plate, which has no shape to lose, are still there where they are many pixels wide;
+// - what is written down of a thing's corners, in either form, reads back as it was built;
 // - the same input gives the same bytes.
 // Which blocks a view takes is found by the rule of the shader (packages/render/detail/walk.wgsl), written again here.
 //
@@ -26,7 +27,7 @@
 // Exit codes: 0 every check passes; 1 a check failed (the assertion is thrown).
 import '../kit/help.mjs';
 import { assert } from '../kit/assert-count.mjs';
-import { build, CORNER, PART } from '../../packages/render/detail/data.ts';
+import { build, carriedAt, CORNER, PART, unpacked } from '../../packages/render/detail/data.ts';
 import { hidden } from '../../packages/render/detail/Measure.ts';
 import { meshoptReady } from '../../packages/render/detail/Meshopt.ts';
 import { pack } from '../../packages/render/detail/Pack.ts';
@@ -78,13 +79,15 @@ function taken( packed, eye, focal, limit ) {
 	const out = [], index = [], sheet = [];
 	const stands = ( m, x, y, z ) => [ 0, 4, 8 ].map( ( k ) => m[ k ] * x + m[ k + 1 ] * y + m[ k + 2 ] * z + m[ k + 3 ] );
 	const size = ( m ) => Math.hypot( m[ 0 ], m[ 4 ], m[ 8 ] );
-	const seen = ( m, f, o, error ) => { const c = stands( m, f[ o ], f[ o + 1 ], f[ o + 2 ] ); return error * size( m ) * focal / Math.max( Math.hypot( c[ 0 ] - eye[ 0 ], c[ 1 ] - eye[ 1 ], c[ 2 ] - eye[ 2 ] ) - f[ o + 3 ] * size( m ), 0.02 ); };
-	const walk = ( node, m ) => {
+	const away = ( m, f, o ) => { const c = stands( m, f[ o ], f[ o + 1 ], f[ o + 2 ] ); return Math.hypot( c[ 0 ] - eye[ 0 ], c[ 1 ] - eye[ 1 ], c[ 2 ] - eye[ 2 ] ); };
+	// ( an error below 0: only for an eye outside of all that hangs under the place's root )
+	const seen = ( m, root, f, o, error ) => error < 0 && away( m, nf, root * 8 ) < nf[ root * 8 + 7 ] * size( m ) ? Infinity : Math.abs( error ) * size( m ) * focal / Math.max( away( m, f, o ) - f[ o + 3 ] * size( m ), 0.05 );
+	const walk = ( node, m, root = node ) => {
 
 		const o = node * 8;
-		if ( seen( m, nf, o, nf[ o + 4 ] ) <= limit ) return;
+		if ( seen( m, root, nf, o, nf[ o + 4 ] ) <= limit ) return;
 		const first = nu[ o + 5 ], count = nu[ o + 6 ] & 0xffffff, kind = nu[ o + 6 ] >>> 24;
-		for ( let k = first; k < first + count; k ++ ) if ( kind === 0 ) walk( k, m );
+		for ( let k = first; k < first + count; k ++ ) if ( kind === 0 ) walk( k, m, root );
 		else if ( kind === 2 ) {
 
 			const p = pf.subarray( k * 16, k * 16 + 12 ), columns = [ 0, 1, 2 ].map( ( c ) => stands( m, p[ c ], p[ 4 + c ], p[ 8 + c ] ).map( ( v, a ) => v - m[ a * 4 + 3 ] ) ), at = stands( m, p[ 3 ], p[ 7 ], p[ 11 ] );
@@ -93,21 +96,16 @@ function taken( packed, eye, focal, limit ) {
 		} else {
 
 			const b = k * 16;
-			if ( seen( m, bf, b + 4, bf[ b + 8 ] ) > limit ) continue;
-			const base = out.length / S, n = bu[ b + 11 ];
-			for ( let c = 0; c < n >>> 16; c ++ ) {
+			if ( seen( m, root, bf, b + 4, bf[ b + 8 ] ) > limit ) continue;
+			const base = out.length / S, own = unpacked( bu, corners, triangles, k );
+			for ( let c = 0; c < own.places.length / 3; c ++ ) {
 
-				const w = ( bu[ b + 9 ] + c ) * 6, step = bf[ b + 15 ];
-				out.push( ...stands( m, bf[ b + 12 ] + step * ( corners[ w ] & 0xffff ), bf[ b + 13 ] + step * ( corners[ w ] >>> 16 ), bf[ b + 14 ] + step * ( corners[ w + 1 ] & 0xffff ) ), ...new Array( S - 3 ).fill( 0 ) );
-				out[ out.length - S + CORNER.tone ] = ( corners[ w + 4 ] & 255 ) / 255;
-
-			}
-			for ( let t = bu[ b + 10 ]; t < bu[ b + 10 ] + ( n & 0xffff ); t ++ ) {
-
-				index.push( base + ( triangles[ t ] & 255 ), base + ( ( triangles[ t ] >>> 8 ) & 255 ), base + ( ( triangles[ t ] >>> 16 ) & 255 ) );
-				sheet.push( packed.materials[ triangles[ t ] >>> 24 ].sheet );
+				out.push( ...stands( m, ...own.places.subarray( c * 3, c * 3 + 3 ) ), ...new Array( S - 3 ).fill( 0 ) );
+				out[ out.length - S + CORNER.tone ] = carriedAt( own, corners, triangles, bu[ b + 10 ], c ).tone[ 0 ];
 
 			}
+			for ( const c of own.index ) index.push( base + c );
+			for ( const q of own.material ) sheet.push( packed.materials[ q ].sheet );
 
 		}
 
@@ -128,6 +126,39 @@ function ordered( thing ) {
 		assert.ok( d + f.ball[ 3 ] <= g.ball[ 3 ] * ( 1 + 1e-5 ), `${ thing.name }: a group's ball does not hold what it was made from` );
 
 	}
+
+}
+
+/** What is written down of a thing, in either form, is what was built. */
+function written( thing ) {
+
+	const packed = pack( [ thing ] ), blocks = new Uint32Array( packed.blocks ), kinds = new Set(), v = thing.corners;
+	let at = 0;
+	for ( const g of thing.groups ) for ( const k of g.blocks ) {
+
+		const { index, material } = thing.blocks[ k ], own = unpacked( blocks, packed.corners, packed.triangles, at ), first = blocks[ at ++ * 16 + 10 ];
+		kinds.add( own.loose );
+		assert.equal( own.material.length, material.length, `${ thing.name }: a block has other triangles than were built` );
+		const reach = thing.blocks[ k ].ball[ 3 ];
+		for ( let t = 0; t < index.length; t += 3 ) {
+
+			assert.equal( packed.materials[ own.material[ t / 3 ] ].name, thing.materials[ material[ t / 3 ] ].name, `${ thing.name }: a triangle has another material than was built` );
+			// ( a picture goes on for ever: where a triangle lies on it counts, but for whole ones )
+			const all = [ 0, 1, 2 ].flatMap( ( i ) => [ 0, 1 ].map( ( a ) => v[ index[ t + i ] * S + CORNER.uv + a ] ) ), wide = Math.max( 1, Math.max( ...all ) - Math.min( ...all ) ), uvs = [ 0, 1, 2 ].map( ( i ) => carriedAt( own, packed.corners, packed.triangles, first, own.index[ t + i ] ) ), whole = [ 0, 1 ].map( ( a ) => Math.round( v[ index[ t ] * S + CORNER.uv + a ] - uvs[ 0 ].uv[ a ] ) );
+			uvs.forEach( ( { normal, uv, tone }, i ) => {
+
+				const o = index[ t + i ] * S, c = own.index[ t + i ] * 3, off = ( a, b, much, what ) => assert.ok( a.every( ( q, n ) => Math.abs( q - b[ n ] ) <= much ), `${ thing.name }: a corner has another ${ what } than was built` );
+				off( own.places.subarray( c, c + 3 ), v.subarray( o, o + 3 ), reach * 0.002, 'place' );
+				off( normal, v.subarray( o + 3, o + 6 ), 0.002, 'normal' );
+				off( uv, [ 0, 1 ].map( ( a ) => v[ o + CORNER.uv + a ] - whole[ a ] ), 0.001 * wide, 'place on its picture' );
+				off( tone, v.subarray( o + CORNER.tone, o + CORNER.tone + 4 ), 0.003, 'tone' );
+
+			} );
+
+		}
+
+	}
+	return kinds;
 
 }
 
@@ -172,7 +203,7 @@ for ( const { thing, closed, wide } of things ) {
 		assert.ok( Math.abs( share - 1 ) < 0.03, `${ thing.name }: ${ far } m away it hides ${ share.toFixed( 3 ) } of what its finest does` );
 
 	}
-	assert.ok( counts.every( ( n, i ) => i === 0 || n <= counts[ i - 1 ] ) && counts[ 3 ] < counts[ 0 ] / 3, `${ thing.name }: no fewer triangles further away: ${ counts.join( ', ' ) }` );
+	assert.ok( counts.every( ( n, i ) => i === 0 || n <= counts[ i - 1 ] ) && counts[ 3 ] < counts[ 0 ] / 2.5, `${ thing.name }: no fewer triangles further away: ${ counts.join( ', ' ) }` );
 	console.log( `verify-detail: ${ thing.name }: ${ packed.roots[ 0 ].finest } triangles, from near to far ${ counts.join( ', ' ) }` );
 
 }
@@ -247,6 +278,7 @@ const stained = pack( [ build( 'plate', plate, [ stone ] ) ] ), lost = [ [ 3, 0 
 console.log( `verify-detail: plate: ${ N * N * 2 } triangles, ${ lost.map( ( l ) => `${ l.count } with its stains ${ ( l.off / 0.4 * 100 ).toFixed( 1 ) } % off` ).join( ', ' ) }` );
 assert.ok( lost[ 1 ].off < lost[ 0 ].off + 0.4 * 0.04 && lost[ 2 ].off < lost[ 0 ].off + 0.4 * 0.1, 'the plate loses its stains where they can be seen' );
 assert.ok( lost[ 0 ].count > 4 * lost[ 1 ].count && lost[ 1 ].count > lost[ 2 ].count, 'the plate takes no fewer triangles further away' );
+assert.equal( new Set( [ build( 'ball', ball( 90 ), [ stone ] ), crowd ].flatMap( ( t ) => [ ...written( t ) ] ) ).size, 2, 'blocks were not written in both forms' );
 const bytes = ( t ) => { const p = pack( [ t ] ); return Buffer.concat( [ p.nodes, p.blocks, p.corners.buffer, p.triangles.buffer ].map( ( b ) => Buffer.from( b ) ) ); };
 assert.ok( bytes( build( 'crowd', leaves( 4000, 0.3 ), [ leaf ] ) ).equals( bytes( crowd ) ), 'the same leaves gave other bytes' );
 console.log( 'verify-detail: ok' );

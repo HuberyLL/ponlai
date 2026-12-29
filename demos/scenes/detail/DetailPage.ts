@@ -3,11 +3,10 @@
 // `scenes.html?scene=detail&place=<address>` reads built things from a small file server outside the repository and
 // waits; a tool then asks `window.__DETAIL__` for pictures, which go back to the same server as raw bytes.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, SKIN, skinOf, SKINS, STRAYS, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type SkinNumbers, type Standing } from '../../../packages/render/detail/index.ts';
-import type { Packed } from '../../../packages/render/detail/data.ts';
+import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, SKIN, WGSL, skinOf, STRAYS, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type SkinNumbers, type Standing } from '../../../packages/render/detail/index.ts';
+import { countsOf, type Packed } from '../../../packages/render/detail/data.ts';
 import { Clock } from '../Clock.ts';
 import { Lights, type Lit, SUNLIGHT, SUNWARD, add, cross, dot, fromRows, unit, type Vec } from './Lights.ts';
-import ask from '../../../packages/render/detail/ask.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';
 import paint from '../../../packages/render/detail/paint.wgsl?raw';
 import spread from '../../../packages/render/detail/spread.wgsl?raw';
@@ -111,9 +110,9 @@ export async function startDetail( address: string ): Promise<void> {
 			at += bytes;
 
 		}
-		const skins = new Float32Array( SKINS * SKIN );
+		const skins = new Float32Array( file.materials.length * SKIN );
 		file.materials.forEach( ( { surface }, k ) => skins.set( skinOf( surface, k ), k * SKIN ) );
-		return { file, packed, detail: new Detail( kit, packed, motion ), sheets, skins: kit.uniform( 'skins', skins ) };
+		return { file, packed, detail: new Detail( kit, packed, motion ), sheets, skins: kit.filled( 'skins', skins ) };
 
 	}
 
@@ -138,7 +137,7 @@ export async function startDetail( address: string ): Promise<void> {
 	}
 	let target: ReturnType<typeof idTarget> & { width: number; height: number; light: GpuBuffer; bytes: GpuBuffer; depths: Map<Side, Depths> } | null = null;
 	const scene = kit.buffer( 'scene', 208, BUFFER.UNIFORM | BUFFER.COPY_DST ), how = kit.buffer( 'how', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
-	const shading = kit.compute( 'shade', format + blowing + ask + spread + paint + knows + shade ), developing = kit.compute( 'develop', develop );
+	const shading = kit.compute( 'shade', format + blowing + WGSL.ask + spread + paint + knows + shade ), developing = kit.compute( 'develop', develop );
 
 	async function shoot( job: Job ): Promise<Record<string, unknown>> {
 
@@ -261,7 +260,7 @@ export async function startDetail( address: string ): Promise<void> {
 			const blockU = new Uint32Array( packed.blocks ), blockF = new Float32Array( packed.blocks );
 			for ( const go of [ 0, 1 ] ) for ( const full of [ 0, 1 ] ) for ( let k = 0; k < many[ go ][ 5 + 4 * full ]; k ++ ) {
 
-				const at = go * room + ( full ? room - 1 - k : k ), o = lists[ at * 2 + 1 ] * 16, n = blockU[ o + 11 ] & 0xffff, name = file.materials[ packed.triangles[ blockU[ o + 10 ] ] >>> 24 ].name;
+				const at = go * room + ( full ? room - 1 - k : k ), o = lists[ at * 2 + 1 ] * 16, { triangles: n, materials } = countsOf( blockU[ o + 11 ] ), name = file.materials[ materials + ( packed.triangles[ blockU[ o + 10 ] ] >>> 24 ) ].name;
 				[ n, shownPicks.has( at ) ? n : 0, blockF[ o + 8 ] === 0 ? n : 0 ].forEach( ( v, i ) => seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] = ( seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] ?? 0 ) + v );
 
 			}

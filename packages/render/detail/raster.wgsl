@@ -17,6 +17,15 @@ override SLOPE = 0.0;        // so many times as deep as a pixel's step a surfac
 var<workgroup> spots: array<vec2i, 256>;
 var<workgroup> deeps: array<f32, 256>;
 
+/** Where a place of the world lies in the picture, in parts of a pixel, and how deep. */
+struct Spot { at: vec2i, deep: f32 }
+fn spotOf( place: vec3f, size: vec2i ) -> Spot {
+
+	let q = look.toClip * vec4f( place, 1 );
+	return Spot( vec2i( round( ( vec2f( q.x, -q.y ) / q.w * 0.5 + 0.5 ) * vec2f( size ) * 256 ) ), q.z / q.w );
+
+}
+
 fn across( a: vec2i, b: vec2i ) -> i32 { return a.x * b.y - a.y * b.x; }
 
 @compute @workgroup_size( 128 ) fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_index ) k: u32 ) {
@@ -28,35 +37,48 @@ fn across( a: vec2i, b: vec2i ) -> i32 { return a.x * b.y - a.y * b.x; }
 	let b = blocks[ at.block ];
 	let p = places[ at.place ];
 	let size = vec2i( vec2u( look.begins.w & 0xffff, look.begins.w >> 16 ) );
-	if ( there ) {
+	let loose = isLoose( b );
+	if ( there && ! loose ) { for ( var c = k; c < min( cornersIn( b ), 256u ); c += 128 ) { let spot = spotOf( cornerAt( p, b, c ), size ); spots[ c ] = spot.at; deeps[ c ] = spot.deep; } }
+	workgroupBarrier();
+	if ( ! there || k >= trianglesIn( b ) ) { return; }
+	let tri = triangles[ b.triangle + k ];
+	let material = materialOf( b, tri );
+	var a: vec2i;
+	var e: vec2i;
+	var f: vec2i;
+	var deep: vec3f;
+	if ( loose ) {
 
-		for ( var c = k; c < min( b.count >> 16, 256u ); c += 128 ) {
+		// ( whose corners are no other triangle's: each finds its own )
+		let shift = shiftOf( p, b, k );
+		let x = spotOf( looseAt( p, b, k * 3, shift ), size );
+		let y = spotOf( looseAt( p, b, k * 3 + 1, shift ), size );
+		let z = spotOf( looseAt( p, b, k * 3 + 2, shift ), size );
+		a = x.at;
+		e = y.at;
+		f = z.at;
+		deep = vec3f( x.deep, y.deep, z.deep );
 
-			let q = look.toClip * vec4f( cornerAt( p, b, c ), 1 );
-			spots[ c ] = vec2i( round( ( vec2f( q.x, -q.y ) / q.w * 0.5 + 0.5 ) * vec2f( size ) * 256 ) );
-			deeps[ c ] = q.z / q.w;
+	} else {
 
-		}
+		let i = ( vec3u( tri ) >> vec3u( 0, 8, 16 ) ) & vec3u( 255 );
+		a = spots[ i.x ];
+		e = spots[ i.y ];
+		f = spots[ i.z ];
+		deep = vec3f( deeps[ i.x ], deeps[ i.y ], deeps[ i.z ] );
 
 	}
-	workgroupBarrier();
-	if ( ! there || k >= ( b.count & 0xffff ) ) { return; }
-	let tri = triangles[ b.triangle + k ];
-	var i = vec3u( tri & 255, ( tri >> 8 ) & 255, ( tri >> 16 ) & 255 );
-	let u = spots[ i.y ] - spots[ i.x ];
-	let v = spots[ i.z ] - spots[ i.x ];
+	let u = e - a;
+	let v = f - a;
 	// ( whole numbers are exact, and hold what is no longer than 64 pixels )
 	let long = any( max( abs( u ), abs( v ) ) > vec2i( 16384 ) );
 	let area = select( f32( across( u, v ) ), f32( u.x ) * f32( v.y ) - f32( u.y ) * f32( v.x ), long );
 	// ( the picture's rows go down: what faces the eye turns the other way round; of a sheet both sides are seen )
-	if ( area == 0 || ( area > 0 && sheets[ tri >> 24 ] == 0 ) ) { return; }
-	if ( area < 0 ) { i = i.xzy; }
-	let a = spots[ i.x ];
-	let e = spots[ i.y ];
-	let f = spots[ i.z ];
+	if ( area == 0 || ( area > 0 && sheets[ material ] == 0 ) ) { return; }
+	if ( area < 0 ) { let g = e; e = f; f = g; deep = deep.xzy; }
 	let low = max( ( min( a, min( e, f ) ) + 127 ) >> vec2u( 8 ), vec2i( 0 ) );
 	let high = min( ( max( a, max( e, f ) ) - 128 ) >> vec2u( 8 ), size - 1 );
-	if ( any( low > high ) || gone( p, b, at.block, k, tri >> 24 ) ) { return; }
+	if ( any( low > high ) || gone( p, b, at.block, k, material ) ) { return; }
 	let id = pick * MOST_TRIANGLES + k;
 	let frame_ = high - low + 1;
 	if ( long || frame_.x * frame_.y > HAND ) {
@@ -74,7 +96,6 @@ fn across( a: vec2i, b: vec2i ) -> i32 { return a.x * b.y - a.y * b.x; }
 	let over = vec3i( owns( edges[ 0 ] ), owns( edges[ 1 ] ), owns( edges[ 2 ] ) );
 	let right = -256 * vec3i( edges[ 0 ].y, edges[ 1 ].y, edges[ 2 ].y );
 	let down = 256 * vec3i( edges[ 0 ].x, edges[ 1 ].x, edges[ 2 ].x );
-	let deep = vec3f( deeps[ i.x ], deeps[ i.y ], deeps[ i.z ] );
 	let steps = vec2f( dot( vec3f( right ) * one, deep ), dot( vec3f( down ) * one, deep ) );
 	let behind = SLOPE * max( abs( steps.x ), abs( steps.y ) );
 	for ( var y = low.y; y <= high.y; y ++ ) {

@@ -17,7 +17,7 @@ import { BEGINS, FARTHEST, NEAREST, PICTURED, type Things } from './Things.ts';
 import ways from './ways.wgsl?raw';
 
 /** ways.wgsl; a picture's side, pixels, how many smaller ones go into each way of one, and how many times each sheet is halved */
-const WAYS = 8, SIDE = 112, FINE = 4, LEVELS = 5, SHEETS = 32;
+const WAYS = 8, SIDE = 112, FINE = 4, LEVELS = 5, SHEETS = 128;
 /** smaller than so many pixels round its middle a tree is not drawn */
 const LEAST = 0.45;
 

@@ -7,4 +7,4 @@ export { gpuDevice } from '../util/ThreeDevice.ts';
 export { PLACE } from './Pack.ts';
 export { Sizes } from './Sizes.ts';
 export { WGSL } from './shaders.ts';
-export { skinOf, SKIN, SKINS, STRAYS, type SkinNumbers } from './Skins.ts';
+export { skinOf, SKIN, STRAYS, type SkinNumbers } from './Skins.ts';

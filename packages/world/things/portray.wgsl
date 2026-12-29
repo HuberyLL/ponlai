@@ -13,7 +13,7 @@ struct Portrait { middle: vec3f, reach: f32, sheet: f32, layer: f32, fine: f32, 
 @group( 0 ) @binding( 6 ) var ids: texture_2d<u32>;
 @group( 0 ) @binding( 7 ) var sheets: texture_2d_array<f32>;
 @group( 0 ) @binding( 8 ) var weave: sampler;
-@group( 0 ) @binding( 9 ) var<uniform> skins: array<Skin, 128>;
+@group( 0 ) @binding( 9 ) var<storage, read> skins: array<Skin>;
 @group( 0 ) @binding( 10 ) var colours: texture_storage_2d_array<rgba8unorm, write>;
 @group( 0 ) @binding( 11 ) var faces: texture_storage_2d_array<rgba8unorm, write>;
 

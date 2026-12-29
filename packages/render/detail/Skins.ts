@@ -1,7 +1,7 @@
 // The surfaces of built things as the graphics card reads them ( paint.wgsl `Skin` ).
 
-/** the most surfaces there can be, and the numbers of one */
-export const SKINS = 128, SKIN = 36;
+/** the numbers of one surface */
+export const SKIN = 36;
 /** how far the wind takes anything at strength 1 ( wind.wgsl ), metres */
 export const STRAYS = 0.27;
 

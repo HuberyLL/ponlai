@@ -6,7 +6,7 @@ override BEGINS = 1.0;       // from which part of that on it has its picture as
 struct Sift { planes: array<vec4f, 6>, eye: vec4f, how: vec4f }      // eye.w: how far a tree is drawn whole for each metre of its width; how: pixels a metre is a metre away, the least it may be, how many trees, 1 where also the near ones count
 @group( 0 ) @binding( 0 ) var<uniform> sift: Sift;
 @group( 0 ) @binding( 1 ) var<storage, read> trees: array<vec4f>;      // two for each: where it stands and how large it is; its sheet, how it is turned, how wide it is, a lot
-@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 32>;      // of each sheet: how high its middle is, how far it reaches
+@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 128>;      // of each sheet: how high its middle is, how far it reaches
 @group( 0 ) @binding( 3 ) var<storage, read_write> seen: array<u32>;
 struct Args { corners: u32, many: atomic<u32>, first: u32, base: u32 }
 @group( 0 ) @binding( 4 ) var<storage, read_write> args: Args;
