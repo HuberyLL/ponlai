@@ -4,6 +4,9 @@
 // before; all begun at once take little longer than the slowest. So a submit is first taken down ( Taken ), which begins every pipeline in
 // it, and goes to the card once they are there. Whatever is asked of the card after it waits behind it: other submits, what is written, what
 // is read back, what is thrown away. Nothing leaves its place, so the picture is the same, and while nothing waits all goes at once.
+//
+// The card does one thing after the other, so what is to be shown on time while it draws must not stand behind the whole of a picture. For that
+// a page may hold back what it asks for ( `holds` ) and let it go bit by bit ( `lets` ), with what is shown in between ( `ahead` ).
 import type { Device, GpuBuffer } from './Gpu.ts';
 
 /** A pipeline, or one on its way. */
@@ -75,8 +78,13 @@ const orders = new WeakMap<Device, Order>();
 
 export class Order {
 
-	private readonly line: { go: () => void; ready: boolean }[] = [];
-	private going = false;
+	private readonly line: { go: () => void; ready: boolean; /** what it is, where it goes only when it is let */ held: string | null }[] = [];
+	/** what is asked for just now goes at once */
+	private passing = false;
+	/** What says of all that is submitted from now on, by its name, whether it may go: what may not stays, and all behind it, till it is let go. */
+	holds: ( ( what: string ) => boolean ) | null = null;
+	/** what is submitted without a name of its own is called */
+	named = 'other';
 
 	/** The one order of a device. */
 	static of( device: Device ): Order {
@@ -93,7 +101,7 @@ export class Order {
 		queue.submit = ( commands ) => {
 
 			const list = [ ...commands ];
-			this.put( () => submit.call( queue, list ) );
+			this.put( () => submit.call( queue, list ), [], this.named );
 
 		};
 		queue.writeBuffer = ( buffer, at, data, from, size ) => {
@@ -138,16 +146,37 @@ export class Order {
 
 	}
 
-	/** Whether anything waits. */
-	get waits(): boolean { return this.line.length > 0 && ! this.going; }
+	/** Whether anything waits, for its shaders or to be let go: what is asked for then stands behind it. */
+	get waits(): boolean { return this.line.length > 0 && ! this.passing; }
 
-	/** Does it once all that was put before it is done and what it needs is there: at once, if so it is. */
-	put( go: () => void, needs: readonly Coming[] = [] ): void {
+	/** Whether any of it waits for its shaders. */
+	get lacks(): boolean { return this.line.some( ( one ) => ! one.ready ); }
 
-		if ( ! this.waits && needs.length === 0 ) return go();
-		const one = { go, ready: needs.length === 0 };
+	/** Does it once all that was put before it is done and what it needs is there: at once, if so it is. `what`: the name of a submit, for who lets it go; all else goes with the submit before it. */
+	put( go: () => void, needs: readonly Coming[] = [], what = '' ): void {
+
+		const holds = what && ! this.passing ? this.holds : null, first = ! this.waits && needs.length === 0;
+		if ( first && ( ! holds || holds( what ) ) ) return this.ahead( go );
+		const one = { go, ready: needs.length === 0, held: holds ? what : null };
 		this.line.push( one );
 		if ( ! one.ready ) void Promise.all( needs.map( ( n ) => n.comes ) ).then( () => { one.ready = true; this.on(); } );
+
+	}
+
+	/** Lets go what is held, one after the other, as long as `may` says so of the next. */
+	lets( may: ( what: string ) => boolean ): void {
+
+		this.on();
+		while ( this.line[ 0 ]?.ready && may( this.line[ 0 ].held! ) ) { this.line[ 0 ].held = null; this.on(); }
+
+	}
+
+	/** What this asks for goes at once, before all that waits: it may need nothing of that. */
+	ahead( run: () => void ): void {
+
+		const { passing } = this;
+		this.passing = true;
+		try { run(); } finally { this.passing = passing; }
 
 	}
 
@@ -159,9 +188,7 @@ export class Order {
 
 	private on(): void {
 
-		this.going = true;
-		while ( this.line[ 0 ]?.ready ) try { this.line.shift()!.go(); } catch ( error ) { reportError( error ); }
-		this.going = false;
+		while ( ! this.passing && this.line[ 0 ]?.ready && this.line[ 0 ].held === null ) try { this.ahead( this.line.shift()!.go ); } catch ( error ) { reportError( error ); }
 
 	}
 

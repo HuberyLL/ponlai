@@ -413,7 +413,15 @@ export class Kit {
 	}
 
 	/** Whether what was submitted waits for its shaders, and all behind it. */
-	get waits(): boolean { return this.order.waits; }
+	get waits(): boolean { return this.order.lacks; }
+
+	/** From now on what is submitted goes only as long as `may` says so of the next, by its label; the rest is held back until `lets` lets it go ( Order.ts ). null: all goes. */
+	holds( may: ( ( label: string ) => boolean ) | null ): void { this.order.holds = may; }
+
+	lets( may: ( label: string ) => boolean = () => true ): void { this.order.lets( may ); }
+
+	/** What this asks of the card goes before all that waits or is held back, of which it may need nothing: the canvas's texture is another one by the next task. */
+	ahead( run: () => void ): void { this.order.ahead( run ); }
 
 	/** Encodes and submits one piece of work. */
 	submit( label: string, encode: ( encoder: Encoder ) => void ): void {
@@ -428,12 +436,12 @@ export class Kit {
 	encoded( label: string ): { encoder: Encoder; send: () => void } {
 
 		const taken = new Taken(), { watch } = this;
-		return { encoder: taken as unknown as Encoder, send: () => this.order.put( () => this.sent( label, watch, ( encoder ) => taken.ask( encoder ) ), taken.needs ) };
+		return { encoder: taken as unknown as Encoder, send: () => this.order.put( () => this.sent( label, watch, ( encoder ) => taken.ask( encoder ) ), taken.needs, label ) };
 
 	}
 
-	/** The same for what is drawn on the canvas, whose texture is another one by the next task: it waits for nothing, so nothing may wait before it ( `waits` ). */
-	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.sent( label, this.watch, encode ); }
+	/** The same for what is drawn on the canvas: it waits for nothing. */
+	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.ahead( () => this.sent( label, this.watch, encode ) ); }
 
 	private sent( label: string, watch: Kit[ 'watch' ], encode: ( encoder: Encoder ) => void ): void {
 
@@ -447,7 +455,8 @@ export class Kit {
 	others( label: string, run: () => void ): void {
 
 		const { device, watch } = this, own = Object.getOwnPropertyDescriptor( device, 'createCommandEncoder' ), make = device.createCommandEncoder;
-		if ( ! watch ) return run();
+		this.order.named = label;
+		if ( ! watch ) try { return run(); } finally { this.order.named = 'other'; }
 		device.createCommandEncoder = ( ...how ) => {
 
 			const encoder = watch( make.apply( device, how ), label ), begins = encoder.beginComputePass;
@@ -460,7 +469,7 @@ export class Kit {
 			} } );
 
 		};
-		try { run(); } finally { if ( own ) device.createCommandEncoder = make; else delete ( device as Partial<Device> ).createCommandEncoder; }
+		try { run(); } finally { this.order.named = 'other'; if ( own ) device.createCommandEncoder = make; else delete ( device as Partial<Device> ).createCommandEncoder; }
 
 	}
 

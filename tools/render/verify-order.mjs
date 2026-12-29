@@ -7,6 +7,7 @@
 // - a submit is encoded as it would have been at once, call for call, and nothing goes before all its pipelines are there;
 // - all pipelines of a submit are begun together, and each is made once;
 // - nothing waits once they are there, and what is drawn on the canvas never does;
+// - what is held back goes in its order when it is let go and not before, a write behind it too, while what is shown goes ahead of it;
 // - a pipeline that cannot be made is asked for once more at once, so that the card tells what is wrong.
 // It then takes the writes out of the order and fails unless it finds that.
 //
@@ -94,14 +95,31 @@ async function story( spoils = () => {} ) {
 	run( 'second' );
 	assert.deepEqual( log, pass( 'second', 'second' ), 'a submit with all its pipelines does not go at once' );
 	assert.deepEqual( [ coming.length, made ], [ 3, [] ], 'a pipeline is made twice' );
-	return { kit, into, log, coming, made };
+	return { kit, into, log, coming, made, device };
 
 }
 
-const { kit, into, log, coming, made } = await story();
+const { kit, into, log, coming, made, device } = await story();
 log.length = 0;
 kit.show( 'canvas', ( encoder ) => kit.compute( 'shown', shader( 'main' ) ).run( encoder.beginComputePass( { label: 'canvas' } ), { into }, 1 ) );
 assert.ok( made.join() === 'shown' && log.length > 0 && ! kit.waits, 'what is drawn on the canvas waits' );
+log.length = 0;
+// ( one part may go at once, the next two when they are let )
+let left = 1;
+const labels = [], may = ( label ) => { labels.push( label ); return left -- > 0; };
+kit.holds( may );
+for ( const label of [ 'one', 'other', 'second' ] ) kit.computing( label, ( pass ) => kit.compute( label, shader( 'main' ) ).run( pass, { into }, 1 ) );
+kit.holds( null );
+device.queue.writeBuffer( into, 0, Uint32Array.of( 5 ) );
+const told = () => log.filter( ( l ) => /beginComputePass|write/.test( l ) ).map( ( l ) => l.replace( /.*\( (\w+) \)/, '$1' ) );
+assert.deepEqual( [ told(), kit.waits ], [ [ 'one' ], false ], 'what is held goes before it is let, or counts as waiting for a shader' );
+kit.show( 'canvas', ( encoder ) => encoder.beginComputePass( { label: 'canvas' } ).end() );
+left = 1;
+kit.lets( may );
+assert.deepEqual( told(), [ 'one', 'canvas', 'other' ], 'what is shown does not go ahead, or more goes than is let' );
+kit.lets();
+assert.deepEqual( told(), [ 'one', 'canvas', 'other', 'second', 'write 5' ], 'what is held loses its order' );
+assert.deepEqual( labels, [ 'one', 'other', 'other', 'second' ], 'who lets it go is not asked by its name' );
 kit.computing( 'wrong', ( pass ) => kit.compute( 'wrong', shader( 'main' ) ).run( pass, { into }, 1 ) );
 coming.at( - 1 ).fails( new Error( 'wrong' ) );
 await settle();
