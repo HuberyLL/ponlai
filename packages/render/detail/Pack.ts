@@ -12,6 +12,8 @@ const S = CORNER.size;
 export const NODE = 8, BLOCK = 16, PLACE = 16, WORDS = 6;
 /** Words a loose triangle, whose three corners share nothing with any other's and all but their places with one another; the bit that says that a block is of such. */
 export const LOOSE_WORDS = 9, LOOSE = 0x20000;
+/** Which way of writing this is: another number with every change to what the numbers below say. What was written another way would be drawn as rubbish without an error, so Detail refuses it. */
+export const FORM = 2;
 /** what a node's children are */
 const NODES = 0, BLOCKS = 1, PARTS = 2;
 const CHILDREN = 8;
@@ -21,6 +23,8 @@ const ENDLESS = 1e20;
 const signed = ( error: number, outer: boolean ): number => outer ? - Math.min( error, ENDLESS ) : Math.min( error, ENDLESS );
 
 export interface Packed {
+	/** FORM, as it was when it was written */
+	form: number;
 	/** NODE, BLOCK and PLACE numbers each; WORDS a corner, or LOOSE_WORDS a triangle; one a triangle: three corners of its block, and which of its thing's materials it has (packed.wgsl, Unpack.ts) */
 	nodes: ArrayBuffer;
 	blocks: ArrayBuffer;
@@ -267,6 +271,6 @@ export function pack( things: readonly Thing[] ): Packed {
 		return finest.get( t )!;
 
 	};
-	return { nodes, blocks, parts, corners: corners.slice( 0, wordAt ), triangles, materials, roots: things.map( ( t ) => ( { name: t.name, node: roots.get( t )!, ball: tight( t ), finest: count( t ) } ) ) };
+	return { form: FORM, nodes, blocks, parts, corners: corners.slice( 0, wordAt ), triangles, materials, roots: things.map( ( t ) => ( { name: t.name, node: roots.get( t )!, ball: tight( t ), finest: count( t ) } ) ) };
 
 }

@@ -45,7 +45,7 @@ export interface Job {
 	/** how long each kind of pass takes, in so many frames that take all anew, once the picture is taken */
 	clock?: number;
 }
-interface ThingFile { name: string; node: number; ball: [ number, number, number, number ]; finest: number; height: number; /** how high the even ground round it lies */ level?: number; materials: { name: string; sheet: boolean; surface: SkinNumbers }[]; sheets: number; side: number }
+interface ThingFile { form: number; name: string; node: number; ball: [ number, number, number, number ]; finest: number; height: number; /** how high the even ground round it lies */ level?: number; materials: { name: string; sheet: boolean; surface: SkinNumbers }[]; sheets: number; side: number }
 
 declare global {
 
@@ -100,7 +100,7 @@ export async function startDetail( address: string ): Promise<void> {
 
 		const file = await fetched( `things/${ name }/thing.json` ).then( ( r ) => r.json() as Promise<ThingFile> );
 		const [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( f ) => fetched( `things/${ name }/${ f }.bin` ).then( ( r ) => r.arrayBuffer() ) ) );
-		const packed: Packed = { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ), roots: [ file ], materials: file.materials.map( ( m ) => ( { ...m, thing: name } ) ) };
+		const packed: Packed = { form: file.form, nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ), roots: [ file ], materials: file.materials.map( ( m ) => ( { ...m, thing: name } ) ) };
 		const levels = Math.log2( file.side ) + 1, sheets = kit.texture( 'sheets', 'rgba8unorm', [ file.side, file.side, Math.max( 2, file.sheets ) ], TEXTURE.SAMPLED | TEXTURE.COPY_DST, '2d', levels );
 		let at = 0;
 		for ( let layer = 0; layer < file.sheets; layer ++ ) for ( let level = 0; level < levels; level ++ ) {

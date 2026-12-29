@@ -4,11 +4,12 @@
 // Each is grown whole from the island's numbers, taken through packages/render/detail with every coarser level of it, and
 // kept without the levels that are finer than an eye on foot can tell ( `least`, metres ), which are most of its bytes.
 // Then all are joined into one: artifacts/world/things/{things.json,nodes.bin,blocks.bin,parts.bin,corners.bin,triangles.bin,
-// sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for with other numbers or by --only.
+// sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for with other numbers or by --only, or is written in another form ( Pack.ts `FORM` ).
 import '../kit/qos.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { FORM } from '../../packages/render/detail/Pack.ts';
 import { unpacked } from '../../packages/render/detail/Unpack.ts';
 import { TOPS } from '../../packages/world/things/format.ts';
 
@@ -23,7 +24,7 @@ export const THINGS = [
 ];
 
 /** Whether it lies there as it is asked for now. */
-const built = ( t ) => { const file = path.join( OUT, t.name, 'thing.json' ); return existsSync( file ) && JSON.parse( readFileSync( file, 'utf8' ) ).least === t.least; };
+const built = ( t ) => { const file = path.join( OUT, t.name, 'thing.json' ), is = existsSync( file ) && JSON.parse( readFileSync( file, 'utf8' ) ); return is && is.least === t.least && is.form === FORM; };
 
 /** A thing without what is finer than `least`. */
 function coarsened( thing, least ) {
@@ -95,7 +96,7 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 	mkdirSync( dir, { recursive: true } );
 	for ( const key of [ 'nodes', 'blocks', 'parts', 'corners', 'triangles' ] ) writeFileSync( path.join( dir, `${ key }.bin` ), Buffer.from( p[ key ].buffer ?? p[ key ], p[ key ].byteOffset ?? 0, p[ key ].byteLength ) );
 	writeFileSync( path.join( dir, 'sheets.bin' ), Buffer.concat( sheets ) );
-	writeFileSync( path.join( dir, 'thing.json' ), JSON.stringify( { name, kind: kind ?? rock, least, height, node: p.roots[ 0 ].node, ball: p.roots[ 0 ].ball, finest: p.roots[ 0 ].finest, materials: p.materials.map( ( m ) => ( { ...m, surface: { ...surfaces[ m.name ], paint: undefined } } ) ) } ) );
+	writeFileSync( path.join( dir, 'thing.json' ), JSON.stringify( { form: p.form, name, kind: kind ?? rock, least, height, node: p.roots[ 0 ].node, ball: p.roots[ 0 ].ball, finest: p.roots[ 0 ].finest, materials: p.materials.map( ( m ) => ( { ...m, surface: { ...surfaces[ m.name ], paint: undefined } } ) ) } ) );
 	console.log( name, `${ ( thing.report.triangles / 1e6 ).toFixed( 2 ) } M triangles as grown, kept ${ ( ( p.corners.byteLength + p.triangles.byteLength + p.blocks.byteLength + p.nodes.byteLength + p.parts.byteLength ) / 1e6 ).toFixed( 1 ) } MB, ${ height.toFixed( 1 ) } m high, ${ p.materials.length } surfaces, ${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) } s` );
 
 }
@@ -152,7 +153,7 @@ function join( list ) {
 	}
 	if ( materials.length > 16384 ) throw new RangeError( `${ materials.length } surfaces, 16384 at most` );
 	for ( const k in all ) writeFileSync( path.join( OUT, `${ k }.bin` ), Buffer.concat( all[ k ] ) );
-	writeFileSync( path.join( OUT, 'things.json' ), JSON.stringify( { side: SIDE, sheets: at.sheets, things: told, materials } ) );
+	writeFileSync( path.join( OUT, 'things.json' ), JSON.stringify( { form: FORM, side: SIDE, sheets: at.sheets, things: told, materials } ) );
 	console.log( `${ told.length } things, ${ materials.length } surfaces, ${ ( Object.values( all ).flat().reduce( ( n, b ) => n + b.length, 0 ) / 1e6 ).toFixed( 0 ) } MB` );
 
 }

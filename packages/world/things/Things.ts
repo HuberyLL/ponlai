@@ -16,7 +16,7 @@ import settle from './settle.wgsl?raw';
 import { DAMP } from '../water/damp.ts';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
-export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
+export interface Built { /** of what is written down of them ( render/detail/Pack.ts `FORM` ) */ form: number; side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
 /** how far a large thing is drawn whole: until it is so many pixels wide, as many as the picture has that then stands for it ( Far.ts ); the least and the most of that, metres; and from which part of it on the picture comes in */
 export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
@@ -117,7 +117,7 @@ export class Things {
 	private from: { eye: Vec; focal: number } | null = null;
 	private busy = 0;
 
-	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, large: ArrayBuffer, read: Read ) {
+	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'form' | 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, large: ArrayBuffer, read: Read ) {
 
 		this.kit = kit;
 		this.built = built;
@@ -129,7 +129,7 @@ export class Things {
 		this.before = kit.buffer( 'before', 112, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.bare = { before: kit.uniform( 'nothing before', new Float32Array( 28 ) ), farthest: kit.texture( 'no farthest', 'r32float', [ 2, 2, 2 ], TEXTURE.SAMPLED ) };
 		this.motion = { code: WGSL.wind, carries: WGSL.carried, bindings: { wind: this.wind }, strays: 0 };
-		this.detail = new Detail( kit, { ...packed, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
+		this.detail = new Detail( kit, { ...packed, form: built.form, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
 		this.weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
 		const levels = Math.log2( built.side ) + 1;
 		this.sheets = kit.texture( 'pictures', 'rgba8unorm', [ built.side, built.side, Math.max( 2, built.sheets ) ], TEXTURE.SAMPLED | TEXTURE.COPY_DST, '2d', levels );

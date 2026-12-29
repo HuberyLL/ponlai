@@ -2,7 +2,7 @@
 //
 // Nothing is remembered from one frame to the next: the same things and the same view give the same picture.
 import type { Packed } from './Pack.ts';
-import { BLOCK, LOOSE_WORDS, NODE, PLACE, WORDS } from './Pack.ts';
+import { BLOCK, FORM, LOOSE_WORDS, NODE, PLACE, WORDS } from './Pack.ts';
 import { countsOf } from './Unpack.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
 import asked from './asked.wgsl?raw';
@@ -306,6 +306,7 @@ export class Detail {
 
 	constructor( kit: Kit, packed: Packed, motion = STILL ) {
 
+		if ( packed.form !== FORM ) throw new RangeError( `detail: written in form ${ packed.form ?? 1 }, and form ${ FORM } is read here: build it anew ( for the open world: node tools/world/things.mjs )` );
 		this.kit = kit;
 		this.motion = motion;
 		this.roots = packed.roots;
