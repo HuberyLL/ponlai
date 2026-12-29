@@ -5,6 +5,9 @@
 @group( 0 ) @binding( 3 ) var waves_before: texture_2d_array<f32>;
 /** quads along a ring's side, and how wide those of the first are; how many rings there are */
 override MESH = 192i;
+/** each ring is laid in so many patches a side ( Nets.ts ), and which of them are drawn: the ring times 256 and the patch; or the pieces of the rivers */
+const PATCHES = 16;
+@group( 0 ) @binding( 59 ) var<storage, read> patches: array<u32>;
 const NEAREST = 19.2;
 /** higher than this over the sea no swell runs up */
 const HIGHEST = 2.0;
@@ -110,12 +113,14 @@ fn liftedNear( moved: texture_2d_array<f32>, w: Shallow, f: vec4f, up: f32, rest
 // The sea is a net in square rings round the eye, each with quads twice as wide as the last. Its points stand at places of the world and
 // not of the picture, so none slides over the waves as the eye goes; towards a ring's edge every other point moves over to its
 // neighbour, so that it meets the next one ( Strugar 2009 ).
-@vertex fn sea( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) ring: u32 ) -> Out { return netted( vertex, ring, frame.lens.w, -1.0 ); }
+@vertex fn sea( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out { return netted( vertex, patches[ k ], frame.lens.w, -1.0 ); }
 /** The same over a river that really moves. */
-@vertex fn flow( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) ring: u32 ) -> Out { return netted( vertex, ring, shallows.side.z, -2.0 ); }
+@vertex fn flow( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out { return netted( vertex, patches[ k ], shallows.side.z, -2.0 ); }
 
-fn netted( vertex: u32, ring: u32, level: f32, which: f32 ) -> Out {
+fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 
+	let ring = patch_ >> 8;
+	let own = vec2i( vec2u( patch_ % 16, patch_ / 16 % 16 ) );
 	let over = frame.eye.y - level;
 	let side = NEAREST * exp2( f32( ring ) );
 	let s = 2 * side / f32( MESH );
@@ -124,7 +129,8 @@ fn netted( vertex: u32, ring: u32, level: f32, which: f32 ) -> Out {
 	// ( from so high up all of it would have moved over )
 	if ( over < 0.06 || ( over > 0.95 * side && ring + 1 < RINGS ) ) { return o; }
 	let v = i32( vertex );
-	let g = vec2i( floor( frame.eye.xz / ( 2 * s ) + 0.5 ) ) * 2 + vec2i( v % ( MESH + 1 ), v / ( MESH + 1 ) ) - MESH / 2;
+	let quads = MESH / PATCHES;
+	let g = vec2i( floor( frame.eye.xz / ( 2 * s ) + 0.5 ) ) * 2 + own * quads + vec2i( v % ( quads + 1 ), v / ( quads + 1 ) ) - MESH / 2;
 	let from_eye = abs( vec2f( g ) * s - frame.eye.xz );
 	let away = max( max( from_eye.x, from_eye.y ), over );
 	let rest = ( vec2f( g ) - vec2f( g & vec2i( 1 ) ) * clamp( ( away / side - 0.7 ) / 0.25, 0.0, 1.0 ) ) * s;
@@ -167,12 +173,12 @@ fn netted( vertex: u32, ring: u32, level: f32, which: f32 ) -> Out {
 
 }
 
-@vertex fn river( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) piece: u32 ) -> Out {
+@vertex fn river( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
 
 	const ROWS = 8u;
 	let quad = vertex / 6;
 	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
-	let p = &pieces[ piece ];
+	let p = &pieces[ patches[ k ] ];
 	let a = select( ( *p ).a, ( *p ).b, corner.y == 1 );
 	let b = select( ( *p ).along, ( *p ).blong, corner.y == 1 );
 	let e = f32( quad + corner.x ) / f32( ROWS ) * 2 - 1;

@@ -347,7 +347,7 @@ export class OpenWorld {
 			}
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
-			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
+			water.draw( encoder, view.clip, look.eye, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
 			this.rain.stands( encoder, uniform, { faces: t.faces, front: t.front, depths: t.depth, colours: t.colours } );
 
 		} );

@@ -173,6 +173,8 @@ export class Shallows {
 	/** Whether all windows that are wanted have settled; and whether a river moves in one. */
 	ready = false;
 	rivers = false;
+	/** and how high the still water beside the eye stands */
+	get stands(): number { return this.numbers[ 14 ]; }
 
 	/** The eye has leapt: all of it begins anew. */
 	jump(): void {
