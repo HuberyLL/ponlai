@@ -387,7 +387,7 @@ fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, r
 		let own = surface( t.rest.faces, t.kind );
 		beamsFor( id.xy );
 		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
-		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
+		for ( var i = inTurn( id.xy, BEAM_TURNS ); i < beamParts(); i += BEAM_TURNS ) {
 
 			let toward = beamToward( i );
 			let c = dot( t.normal, toward );
