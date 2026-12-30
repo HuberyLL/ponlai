@@ -98,18 +98,17 @@ function growFrom( recipe: Recipe, makers: Makers, empty: ( cell: number ) => Ch
 	let chart = empty( widths[ 0 ] ), set = settingOf( recipe, makers, chart );
 	// ground is never quite level, and water finds its way by the little there is
 	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * chart.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * chart.cell, 3, recipe.seed + 90 );
-	const all: Process[] = [];
+	// what came last knows what still passes over it, and it alone is kept: what the others have noted down is as large as the chart
+	let divider: Process | undefined;
 	level.eras.forEach( ( era, q ) => {
 
-		all.push( ...run( { cell: widths[ q ], eras: [ era ] }, chart, set, null, makers ) );
+		divider = run( { cell: widths[ q ], eras: [ era ] }, chart, set, null, makers ).filter( ( p ) => p.divide ).at( - 1 ) ?? divider;
 		if ( widths[ q + 1 ] === widths[ q ] ) return;
 		chart = handOn( chart, widths[ q + 1 ], recipe.seed );
 		mark?.( chart );
 		set = settingOf( recipe, makers, chart );
 
 	} );
-	// (what came last knows what still passes over it)
-	const divider = all.filter( ( p ) => p.divide ).at( - 1 );
 	// (and others may have cut into what lies loose since it was laid there)
 	const loose = chart.laid.filter( ( l ) => l.loose ).at( - 1 );
 	if ( loose ) for ( let k = 0; k < chart.rock.length; k ++ ) chart.loose[ k ] = Math.max( 0, Math.min( chart.loose[ k ], chart.rock[ k ] - loose.floor[ k ] ) );

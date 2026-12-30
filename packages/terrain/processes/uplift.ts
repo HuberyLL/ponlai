@@ -22,8 +22,9 @@ export function uplift( p: { metres: number; where: Sketch; uneven: number; off?
 			weight = new Float32Array( chart.rock.length );
 			for ( let k = 0; k < weight.length; k ++ ) if ( chart.part[ k ] > FAR ) {
 
-				const x = cellX( chart, k ), z = cellZ( chart, k );
-				weight[ k ] = weigh( p.where, x, z, set.seed ) * ( p.off ? 1 - weigh( p.off, x, z, set.seed ) : 1 ) * ( 1 + p.uneven * layered( x, z, 1900, 4, set.seed + 71 ) );
+				// ( most of a land has nothing to do with it, and there the rest need not be asked for )
+				const x = cellX( chart, k ), z = cellZ( chart, k ), here = weigh( p.where, x, z, set.seed );
+				if ( here > 0 ) weight[ k ] = here * ( p.off ? 1 - weigh( p.off, x, z, set.seed ) : 1 ) * ( 1 + p.uneven * layered( x, z, 1900, 4, set.seed + 71 ) );
 
 			}
 
