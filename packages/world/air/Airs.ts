@@ -79,6 +79,8 @@ const ROUND = 3;
 const SIDEWAYS = 0.3;
 /** by how many stops a picture is darker for all the dust that a wind raises beyond a quiet day's */
 const STORMS = 0.7;
+/** What falls is a place's own before its air is: from such a share of that on, all of it. ( Who stands at the edge of the burning land and looks at it does not see it through rain. ) */
+const EARLY = 0.3;
 /** The grounds' glow is told for a night's lens, which multiplies light by so much. The day here is not as many times brighter than the night as in truth: a glow that stayed as it is would be
  * lost by day, and at dusk most of all, where the lens is shut for the sky. So it goes along with the lens, by this power. */
 const NIGHT = 26, GLOWS = 0.5;
@@ -164,13 +166,9 @@ export class Airs {
 	}
 
 	/** How much of what falls from the clouds comes down as rain at a place, 0 to 1: so a shower that is seen from afar ends where dry land begins. */
-	readonly wets = ( x: number, z: number ): number => {
+	readonly wets = ( x: number, z: number ): number => this.wetsBy( this.between( x, z ).mid );
 
-		// ( where two airs lie one over the other the drier one has its way )
-		const { mid } = this.between( x, z );
-		return this.mine.reduce( ( left, { air, much } ) => left * ( 1 - mid( much ) / 255 * ( 1 - air.rains ) ), 1 );
-
-	};
+	private wetsBy( mid: ( of: ArrayLike<number> ) => number ): number { return this.mine.reduce( ( left, { air, much } ) => left * ( 1 - early( mid( much ) ) * ( 1 - air.rains ) ), 1 ); }
 
 	/** What the eye finds at a place and a second, when the lamp stands `high` ( the sine of that ), the wind has raised so much, and the lens multiplies light by `gain`. */
 	here( [ x, y, z ]: Vec, time: number, high: number, raised: number, gain: number ): Here {
@@ -187,7 +185,7 @@ export class Airs {
 		const lit = 0.2126 * round[ 0 ] + 0.7152 * round[ 1 ] + 0.0722 * round[ 2 ];
 		return {
 			past, dusty: - Math.log2( Math.max( lit * ( 1 - 0.5 * ( 1 - straight ) ), 1e-3 ) ),
-			rains: this.wets( x, z ), snows: airs.reduce( ( sum, air, q ) => sum + shares[ q ] * ( air.snows ?? 0 ), 0 ),
+			rains: this.wetsBy( mid ), snows: Math.max( ...this.mine.map( ( { air, much } ) => early( mid( much ) ) * ( air.snows ?? 0 ) ) ),
 			// ( where no rain falls a storm brings more of what the place has )
 			drifts: { snow: drifts( 'snow' ), sand: Math.min( drifts( 'sand' ) * raised, 1 ), ash: Math.min( drifts( 'ash' ) * Math.sqrt( raised ), 1 ), embers: Math.min( drifts( 'embers' ) * Math.sqrt( raised ), 1 ) },
 			// ( a lens is not opened for a storm of sand )
@@ -205,6 +203,14 @@ export class Airs {
 		if ( this.some ) run( 'airs, look', [ ...asks, seen ], { ...grain, fog: falls, airs_out: this.cells }, CELLS[ 0 ] / 8, Math.ceil( CELLS[ 1 ] / 8 ) );
 
 	}
+
+}
+
+/** How much of what falls at a place is that of an air of which so much lies there, 0 to 255. */
+function early( much: number ): number {
+
+	const t = Math.min( much / 255 / EARLY, 1 );
+	return t * t * ( 3 - 2 * t );
 
 }
 
