@@ -16,25 +16,29 @@ override COVERED: bool = false;														// whether anything stands before t
 const KNOWN = 1.2;
 const GAPS = 0.25;																	// where less than so much round a tile is open sky it is looked at only in every fourth round
 
-// Whether something stands before the sky all over a tile and round it, and no cloud before that: none hangs so low.
-fn hidden( tile: vec2u ) -> bool {
+// Whether something stands before the sky all over a tile and round it, and then how far off the farthest of it is, m, or 0; and whether no
+// cloud can be before that: none hangs so low.
+struct Stands { off: f32, bare: bool };
+fn stands( tile: vec2u ) -> Stands {
 
 	let n = vec2i( ( E.size + 7u ) / 8u );
 	let mid = vec2i( tile / 2u );
+	var it = Stands( 0.0, true );
 	for ( var j = - C.reach; j <= C.reach; j ++ ) { for ( var i = - C.reach; i <= C.reach; i ++ ) {
 
 		let q = mid + vec2i( i, j );
 		if ( any( q < vec2i( 0 ) ) || any( q >= n ) ) { continue; }
 		let depth = covers[ u32( q.y * n.x + q.x ) ].x;
-		if ( depth <= 0.0 ) { return false; }
+		if ( depth <= 0.0 ) { return Stands( 0.0, false ); }
 		// ( by its upper edge )
 		let far = C.near / depth;
 		let u = ( vec2f( q ) + vec2f( 0.5, 0.0 ) ) * 8.0 / vec2f( E.size ) * 2.0 - 1.0;
 		let way = far * ( E.ahead.xyz + u.x * E.right.xyz - u.y * E.up.xyz );
-		if ( length( way ) > C.far || E.eye.z + max( way.z, 0.0 ) + dot( way, way ) * BEND > C.foot ) { return false; }
+		it.off = max( it.off, length( way ) );
+		it.bare = it.bare && length( way ) <= C.far && E.eye.z + max( way.z, 0.0 ) + dot( way, way ) * BEND <= C.foot;
 
 	} }
-	return true;
+	return it;
 
 }
 
@@ -53,7 +57,9 @@ fn turns_of( tile: vec2u ) -> u32 {
 fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 
 	if ( any( g.xy >= E.tiles ) ) { return; }
-	if ( COVERED && hidden( g.xy ) ) {
+	var it = Stands( 0.0, false );
+	if ( COVERED ) { it = stands( g.xy ); }
+	if ( it.bare ) {
 
 		crowded[ g.y * E.tiles.x + g.x ] = dealt( NO_LOOK, 0u );
 		shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame );
@@ -84,16 +90,16 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 		let many = u32( E.now / turns + own );
 		let place = place_of( g.xy, many );
 		crowded[ i ] = dealt( 0u, place );
-		shots[ shot_at( g.xy, 0u ) ] = select( a_look( place ), no_look( E.frame ), many == u32( E.then / turns + own ) );
+		shots[ shot_at( g.xy, 0u ) ] = select( a_look( place, it.off ), no_look( E.frame ), many == u32( E.then / turns + own ) );
 		return;
 
 	}
 	let place = place_of( g.xy, E.frame );
 	crowded[ i ] = dealt( 0u, place );
-	shots[ shot_at( g.xy, 0u ) ] = a_look( place );
+	shots[ shot_at( g.xy, 0u ) ] = a_look( place, it.off );
 	let n = atomicAdd( &rays[ 1 ], FEW - 1u );
 	if ( n + FEW - 1u > E.most ) { return; }
 	crowded[ i ] = dealt( 1u, place );
-	for ( var k = 1u; k < FEW; k ++ ) { atomicStore( &rays[ 1u + n + k ], i | ( place << 24u ) | ( k << 30u ) ); }
+	for ( var k = 1u; k < FEW; k ++ ) { shots[ shot_at( g.xy, k ) ] = a_look( place, it.off ); atomicStore( &rays[ 1u + n + k ], i | ( place << 24u ) | ( k << 30u ) ); }
 
 }

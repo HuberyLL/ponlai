@@ -8,7 +8,7 @@
 //   sun      all of it as the sun sees it ( light/Squares.ts )
 //   eye      all of it as the eye does: the ground's depth, the grass and the far trees, what stands near, the ground, the guests, the water,
 //            and the puddles that the rain has left ( rain/puddles.wgsl )
-//   light    the haze, the hollows, the light on the land and on the water, and the sky behind and before it
+//   light    the sea of clouds ( air/Pools.ts ), the haze, the hollows, the light on the land and on the water, and the sky behind and before it
 //   upon     what of the guests is seen through: smoke, sparks
 //   gather   many pictures into one that is steady, as large as it is shown ( picture/Gathers.ts )
 //   late     over that what is too fast to be gathered: the rain that falls ( rain/Rainfall.ts )
@@ -22,6 +22,8 @@
 import { BUFFER, Sizes, TEXTURE, WGSL, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit } from '../render/detail/index.ts';
 import fog from './air/fog.wgsl?raw';
 import heaven from './air/heaven.wgsl?raw';
+import { Pools, POOLS } from './air/Pools.ts';
+import upon from './air/poolsupon.wgsl?raw';
 import { ALOFT, RIMS, type Sky, type Weather } from './air/Sky.ts';
 import { Casts } from './guests/Casts.ts';
 import { Hides } from './guests/Hides.ts';
@@ -128,6 +130,7 @@ export class OpenWorld {
 	readonly guests: Guest[] = [];
 	private readonly casts: Casts;
 	private readonly rain: Rainfall;
+	private readonly pools: Pools;
 	readonly told: Told;
 	private readonly surfaces: Surfaces;
 	private readonly squares: Squares;
@@ -155,6 +158,7 @@ export class OpenWorld {
 		this.cooked = cooked;
 		this.tiles = new Tiles( kit, list, cooked.size, read );
 		this.sky = sky;
+		sky.over( cooked.high - ( cooked.sea ?? 0 ) );
 		this.upscaled = new Upscaled( kit, upscaler );
 		this.mean = new Mean( kit );
 		this.betweens = new Between( kit );
@@ -182,6 +186,7 @@ export class OpenWorld {
 		this.around = surfaced && new Around( kit, things, this.tiles, this.frame, surfaced, from.height, this.heights, cooked.size );
 		this.casts = new Casts( kit );
 		this.rain = new Rainfall( kit, this.around, [ BLOWS[ 0 ] * LEANS, BLOWS[ 1 ] * LEANS ] );
+		this.pools = new Pools( kit, this.heights, from.height, cooked.size, cooked.sea ?? 0 );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );
 		this.told.heard = ( { full } ) => { this.fine = full > FULL ? Math.min( AT_ALL, this.fine * Math.min( 1.3, Math.sqrt( full / NEARLY ) ) ) : full < NEARLY ? Math.max( LIMIT, this.fine * 0.995 ) : this.fine; };
@@ -397,21 +402,23 @@ export class OpenWorld {
 				return got;
 
 			};
-			fill( within, ( name, code, bindings, x, y, z = 1, entry = 'main', constants = {} ) => within( name, ( pass ) => kit.compute( name, code, entry, constants ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, ...sky.lies, ...bindings }, x, y, z ) ) );
+			fill( within, ( name, code, bindings, x, y, z = 1, entry = 'main', constants = {} ) => within( name, ( pass ) => kit.compute( name, code, entry, constants ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, ...sky.lies, ...this.pools.lies, ...bindings }, x, y, z ) ) );
 			all?.end();
 
 		}, [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ];
 		kit.submit( 'light', ( encoder ) => passes( encoder, 'light', ( within, run ) => {
 
-			const aloft = [ ALOFT, frame, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
+			const aloft = [ ALOFT, frame, POOLS, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
+			within( 'pools, lay', ( pass ) => this.pools.lay( pass, uniform, look.time, sky.pooled ) );
 			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds, airs: this.around?.airs ?? this.none }, 40, 23, 24, 'fill', RIMS );
 			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ], glows: this.around?.glowing ?? this.none, mists: water.falls.mists }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows, near: t.near, nearer: this.nearer }, ...half );
 			this.hollowed = hollows;
 			run( 'light', [ ...aloft, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', RIMS );
 			run( 'water', [ ...aloft, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
-			run( 'free', [ ...aloft, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
-			run( 'heaven', [ ...aloft, heaven ], { fronts: t.front, before: t.wetted, after: t.lit, fog: this.fog[ 2 ], ...beyond }, ...whole, 1, 'main', RIMS );
+			run( 'free', [ ...aloft, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
+			const pools = this.pools.look( ( name, code, bindings, x, y, z, entry ) => run( name, code, bindings, x, y, z, entry, RIMS ), aloft, t.front, this.fog[ 2 ], n );
+			run( 'heaven', [ ...aloft, upon, heaven ], { fronts: t.front, depths: t.depth, before: t.wetted, after: t.lit, fog: this.fog[ 2 ], ...pools, ...beyond }, ...whole, 1, 'main', RIMS );
 			within( 'level', ( pass ) => sky.level( pass ) );
 
 		} ) );

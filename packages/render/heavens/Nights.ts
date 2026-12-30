@@ -5,7 +5,7 @@ import { step } from './Hours.ts';
 
 const DAY = 1440;
 /** The share of the nights that have some; how strong it is then. */
-const OFTEN = 0.45, STRONG = [ 0.35, 0.95 ] as const;
+const OFTEN = 0.35, STRONG = [ 0.2, 0.55 ] as const;
 /** The share of those in which it hangs in bands; in the others it has gathered into one wide mass. */
 const BANDS = 0.6;
 

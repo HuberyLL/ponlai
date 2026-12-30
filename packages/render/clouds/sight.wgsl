@@ -87,8 +87,8 @@ fn dealt( how: u32, place: u32 ) -> u32 { return how | ( place << 4u ); }
 fn how_dealt( v: u32 ) -> u32 { return v & 15u; }
 fn place_dealt( v: u32 ) -> u32 { return v >> 4u; }
 fn no_look( frame: u32 ) -> vec4u { return vec4u( 0u, 0u, ( ( frame + 128u ) & 0xffu ) << 24u, 0xffffffffu ); }
-// And in the place of one that is to come: where it falls.
-fn a_look( place: u32 ) -> vec4u { return vec4u( place, 0u, 0u, 0u ); }
+// And in the place of one that is to come: where it falls, and how far off that ends it which stands before the sky there, m; 0: nothing does.
+fn a_look( place: u32, ends: f32 ) -> vec4u { return vec4u( place, bitcast<u32>( ends ), 0u, 0u ); }
 fn is_no_look( v: vec4u, frame: u32 ) -> bool { return v.w == 0xffffffffu && ( v.z >> 24u ) == ( ( frame + 128u ) & 0xffu ); }
 
 const SKY = 20000.0;		// m: as far off as this counts what has no cloud

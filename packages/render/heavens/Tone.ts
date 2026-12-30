@@ -10,8 +10,24 @@
 import { along, lens, step } from './Hours.ts';
 
 type Three = readonly [ number, number, number ];
+/**
+ * The last word on a picture as a screen shows it ( grade.wgsl `printed` ): what makes one whole of it, whatever stands in it. A clear day is
+ * grey and teal like an old painting on silk, a low sun gold over brown, the dusk rose over violet, a closed sky silver, a night ink.
+ */
+interface Print {
+	/** the colour that the darks and the lights lean to: 1 1 1 is none */
+	darks: Three;
+	lights: Three;
+	/** how much of all colours is left, and beside that of a blue */
+	chroma: number;
+	blues: number;
+	/** how much harder the print is, about which brightness, and how bright its black is */
+	print: number;
+	about: number;
+	foot: number;
+}
 /** What grade.wgsl does with a picture. */
-export interface Grade {
+export interface Grade extends Print {
 	/** stops */
 	ev: number;
 	/** the balance of the colours */
@@ -53,27 +69,27 @@ export interface Tone extends Light {
 
 /** The white of the finished picture, whatever the light. */
 export const WHITE = [ 0.965, 0.965, 0.962 ] as const;
-const PLAIN: Light = { mean: 1, follow: 0.75, most: 9, least: - 20, gives: 0, hard: 1, grey: [ 1, 1, 1 ], ev: 3, wb: [ 1, 1, 1 ], bloom: 0.05, cyan: 0, deep: 0, pale: 0, con: 1, dusk: 1, rods: [ 1, 1, 1 ], own: 0, from: 0.16, to: 1.55, keen: 0, gold: 0 };
-const CLEAR: Light = { ...PLAIN, mean: 1.25, ev: 2.92, wb: [ 0.892, 1.014, 1.126 ], deep: 0.107, con: 1.076 };
-const BROKEN: Light = { ...PLAIN, mean: 1.08, ev: 3.02, wb: [ 0.61, 1, 1.24 ], cyan: 0.09, pale: 0.06, con: 1.09 };
+const PLAIN: Light = { mean: 1, follow: 0.75, most: 9, least: - 20, gives: 0, hard: 1, grey: [ 1, 1, 1 ], ev: 3, wb: [ 1, 1, 1 ], bloom: 0.05, cyan: 0, deep: 0, pale: 0, con: 1, dusk: 1, rods: [ 1, 1, 1 ], own: 0, from: 0.16, to: 1.55, keen: 0, gold: 0, darks: [ 0.95, 1.02, 1.03 ], lights: [ 1.05, 1.03, 0.94 ], chroma: 0.8, blues: 0.55, print: 1.2, about: 0.56, foot: 0.012 };
+const CLEAR: Light = { ...PLAIN, mean: 0.85, ev: 2.62, wb: [ 0.892, 1.014, 1.126 ], deep: 0.107, con: 1.076 };
+const BROKEN: Light = { ...PLAIN, mean: 0.8, ev: 2.72, wb: [ 0.61, 1, 1.24 ], cyan: 0.09, pale: 0.06, con: 1.09 };
 // The light under a closed sky differs little from place to place: a harder print ( dusk ) gives it back its lights and darks, the whites
 // nearly without colour, the dark lumps a grey blue.
-const CLOSED: Light = { ...PLAIN, most: 3.4, gives: 0.65, hard: 1.2, grey: [ 1.3, 1, 0.93 ], mean: 0.74, ev: 2.6, wb: [ 0.43, 0.932, 1.65 ], cyan: 0.14, deep: 0.02, pale: 0.11, con: 1.067, dusk: 1.3 };
+const CLOSED: Light = { ...PLAIN, darks: [ 0.97, 1.01, 1.03 ], lights: [ 1.01, 1.01, 0.98 ], chroma: 0.55, blues: 0.7, print: 1.25, about: 0.55, most: 3.4, gives: 0.65, hard: 1.2, grey: [ 1.3, 1, 0.93 ], mean: 0.62, ev: 2.6, wb: [ 0.43, 0.932, 1.65 ], cyan: 0.14, deep: 0.02, pale: 0.11, con: 1.067, dusk: 1.3 };
 // a closed sky with a low sun, whose light comes in under it or colours its lumps
-const EVENING: Light = { ...CLOSED, mean: 0.96, ev: 2.99, wb: [ 0.62, 0.95, 1.5 ], cyan: 0.08, pale: 0.038, dusk: 1.05, gold: 0.35 };
+const EVENING: Light = { ...CLOSED, darks: [ 0.99, 0.99, 1.04 ], lights: [ 1.07, 1, 0.92 ], chroma: 0.8, blues: 0.75, mean: 0.96, ev: 2.99, wb: [ 0.62, 0.95, 1.5 ], cyan: 0.08, pale: 0.038, dusk: 1.05, gold: 0.35 };
 // broken clouds and a low sun
-const LOW: Light = { ...PLAIN, mean: 1.15, ev: 3.05, wb: [ 0.9, 1.01, 1.06 ], cyan: 0.18, deep: 0.04, con: 1.05, gold: 0.15 };
+const LOW: Light = { ...PLAIN, darks: [ 0.98, 1.01, 1 ], lights: [ 1.16, 1.02, 0.8 ], chroma: 1, blues: 0.5, mean: 0.75, ev: 2.6, wb: [ 0.9, 1.01, 1.06 ], cyan: 0.18, deep: 0.04, con: 1.05, gold: 0.15 };
 // an open sky with the sun six to nine degrees up; and on the horizon
-const GOLD: Light = { ...PLAIN, mean: 1.15, ev: 3.6, wb: [ 1.35, 1, 0.86 ], deep: 0.34, pale: 0.02, con: 1.13, gold: 0.26 };
-const SET: Light = { ...PLAIN, most: 7, mean: 0.9, ev: 4.6, wb: [ 1.18, 1, 1.58 ], deep: 0.2, pale: 0.08, con: 1.13, gold: 0.28 };
+const GOLD: Light = { ...PLAIN, darks: [ 1.02, 1, 0.97 ], lights: [ 1.22, 1.01, 0.7 ], chroma: 1.12, blues: 0.45, about: 0.62, mean: 0.72, ev: 3.05, wb: [ 1.35, 1, 0.86 ], deep: 0.34, pale: 0.02, con: 1.13, gold: 0.26 };
+const SET: Light = { ...PLAIN, darks: [ 1.02, 0.98, 1.06 ], lights: [ 1.22, 0.97, 0.82 ], chroma: 1.15, blues: 0.65, about: 0.62, most: 7, mean: 0.6, ev: 4.1, wb: [ 1.18, 1, 1.58 ], deep: 0.2, pale: 0.08, con: 1.13, gold: 0.28 };
 // the whole world goes violet for a minute
-const DUSK: Light = { ...PLAIN, mean: 0.27, ev: 7.1, wb: [ 2.3, 1, 4.9 ], cyan: 0.12, deep: 0.12, con: 1.12, gold: 0.1 };
-const DIM: Light = { ...CLOSED, most: 13.5, hard: 1, grey: PLAIN.grey, mean: 0.2, ev: 7.9, wb: [ 0.76, 0.85, 1.85 ], cyan: 0.12, deep: 0.1, pale: 0.1, dusk: 1 };
+const DUSK: Light = { ...PLAIN, darks: [ 1, 0.97, 1.1 ], lights: [ 1.12, 0.94, 1.04 ], chroma: 1.05, blues: 0.85, about: 0.6, mean: 0.21, ev: 6.75, wb: [ 2.3, 1, 4.9 ], cyan: 0.12, deep: 0.12, con: 1.12, gold: 0.1 };
+const DIM: Light = { ...CLOSED, darks: [ 0.95, 0.99, 1.1 ], lights: [ 1.02, 0.99, 1.04 ], chroma: 0.8, blues: 0.9, most: 13.5, hard: 1, grey: PLAIN.grey, mean: 0.2, ev: 7.9, wb: [ 0.76, 0.85, 1.85 ], cyan: 0.12, deep: 0.1, pale: 0.1, dusk: 1 };
 // every night, lit by the great moon, by coloured light or by nothing: under an open sky the lens stays nearly as it is, a little
 // wider where the moon is behind it, and only under a closed one does it open further; what is dim is deep blue, what is bright has its own colour
-const NIGHT: Light = { ...PLAIN, mean: 0.06, most: 3.3, least: 2.52, ev: 2.52, rods: [ 0.128, 0.934, 4.22 ], own: 0.85, to: 1.1, keen: 22, pale: 0.045, con: 0.98, dusk: 1.18, bloom: 0.1 };
+const NIGHT: Light = { ...PLAIN, darks: [ 0.92, 1.02, 1.1 ], lights: [ 0.98, 1.02, 1.04 ], chroma: 0.92, blues: 0.9, print: 1.12, about: 0.4, foot: 0.008, mean: 0.15, most: 6.5, least: 4.1, ev: 4.4, rods: [ 0.42, 1, 1.75 ], own: 0.85, to: 1.1, keen: 22, pale: 0.045, con: 0.98, dusk: 1.08, bloom: 0.1 };
 // the same under a closed sky: no disc and no bright rim in it, so its even blue has to be brighter, and it is a calmer one. A storm is darker still, and the lens opens for it
-const SHUT: Light = { ...NIGHT, mean: 0.083, follow: 1, most: 10, rods: [ 0.32, 1, 2.5 ] };
+const SHUT: Light = { ...NIGHT, mean: 0.15, follow: 1, most: 13, rods: [ 0.42, 1, 1.8 ] };
 // how far a lens opens at most, by the sun's height: a little further than under the plain sky of that hour. Thick cloud with a strip of light under it stays dark, and the strip stays light
 const HOUR = [ [ - 5, 12 ], [ - 3.5, 8.2 ], [ - 2.4, 7.3 ], [ 0, 5.8 ], [ 1, 5.3 ], [ 3.5, 4.6 ], [ 7, 4.1 ], [ 9, 3.8 ], [ 17, 3.65 ] ] as const;
 // and under a closed one, through which so much less comes the lower the sun stands

@@ -15,6 +15,9 @@ struct Numbers {
 	night: vec4f,		// from, to, keen, dusk
 	blues: vec4f,		// cyan, deep, pale, gold
 	white: vec4f,		// w: contrast
+	darks: vec4f,		// what the darks lean to; w: how much colour is left
+	lights: vec4f,		// what the lights lean to; w: how much of a blue's
+	print: vec4f,		// how hard the print is, about which brightness, and how bright its black is
 };
 struct Blur { way: vec2i, sigma: f32, block: u32 };
 
@@ -131,6 +134,21 @@ fn amber( x: vec3f, much: f32 ) -> vec3f {
 
 }
 
+// The last word on the colours, on what a screen shows ( Tone.ts `Print` ): every hue steps back toward one, blue most of all, and the darks and the
+// lights each lean to a colour of their own, so a picture is of one piece whatever stands in it. The print is harder about a middle brightness.
+fn printed( a: vec3f ) -> vec3f {
+
+	let y = max( dot( a, LIGHT ), 1e-5 );
+	let blue = clamp( 3.0 * ( a.z - max( a.x, a.y ) ) / max( a.z, 1e-4 ), 0.0, 1.0 );
+	let c = ( a - y ) * D.darks.w * mix( 1.0, D.lights.w, blue );
+	let hard = D.print.y * pow( y / D.print.y, D.print.x );
+	// ( what would be brighter than white comes near it )
+	let to = D.print.z + ( 1.0 - D.print.z ) * hard / ( 1.0 + max( hard - 0.85, 0.0 ) );
+	let lean = mix( D.darks.xyz, D.lights.xyz, smoothstep( 0.05, 0.85, y ) );
+	return clamp( to + c * min( to / y, 1.6 ) + 2.0 * min( to, 1.0 - min( to, 1.0 ) ) * ( lean - dot( lean, LIGHT ) ), vec3f( 0.0 ), vec3f( 1.0 ) );
+
+}
+
 fn finished( g: vec2u ) -> vec3f {
 
 	// a lens is a little soft
@@ -144,7 +162,7 @@ fn finished( g: vec2u ) -> vec3f {
 	a = clamp( a * ( 2.51 * a + 0.03 ) / ( a * ( 2.43 * a + 0.59 ) + 0.14 ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	a = select( 1.055 * pow( max( a, vec3f( 1e-9 ) ), vec3f( 1.0 / 2.4 ) ) - 0.055, 12.92 * a, a <= vec3f( 0.0031308 ) );
 	a = clamp( 0.42 + ( a - 0.42 ) * D.white.w, vec3f( 0.0 ), vec3f( 1.0 ) );
-	return clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) * D.white.xyz;
+	return printed( clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) ) * D.white.xyz;
 
 }
 @compute @workgroup_size( 8, 8 )

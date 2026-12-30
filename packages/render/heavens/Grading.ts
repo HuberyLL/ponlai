@@ -54,10 +54,10 @@ export class Grading {
 
 	private numbers( { view, unit, sun, high }: Shot, grade: Grade | null, turn = 0 ): GpuBuffer {
 
-		const f = new Float32Array( 44 ), held = this.glare.update( high );
+		const f = new Float32Array( 56 ), held = this.glare.update( high );
 		f.set( [ ...view.right, 0, ...view.up, 0, ...view.ahead, turn % 64, 0, 0, held ? 1 : 0, unit, ...sun, 0 ] );
 		new Uint32Array( f.buffer ).set( view.size, 12 );
-		if ( grade ) f.set( [ ...grade.wb.map( ( v ) => v * 2 ** grade.ev * unit ), grade.bloom, ...grade.rods, grade.own, grade.from, grade.to, grade.keen, grade.dusk, grade.cyan, grade.deep, grade.pale, grade.gold, ...WHITE, grade.con ], 20 );
+		if ( grade ) f.set( [ ...grade.wb.map( ( v ) => v * 2 ** grade.ev * unit ), grade.bloom, ...grade.rods, grade.own, grade.from, grade.to, grade.keen, grade.dusk, grade.cyan, grade.deep, grade.pale, grade.gold, ...WHITE, grade.con, ...grade.darks, grade.chroma, ...grade.lights, grade.blues, grade.print, grade.about, grade.foot, 0 ], 20 );
 		return this.kept( this.kit.uniform( 'grade', f ) );
 
 	}

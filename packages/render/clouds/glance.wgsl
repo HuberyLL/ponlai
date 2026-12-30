@@ -403,6 +403,8 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				let part = select( 0u, 4u, V.sun.w > 0.0 );
 				turns = vec2f( phase( c, part ), phase( c, select( 2u, 5u, V.sun.w > 0.0 ) ) );
 				stop = min( meets_sea( o, d ), REACH );
+				// ( what stands there ends it: so the picture tells what clouds are before a mountain, and none behind it )
+				if ( COVERED && ! early ) { let ends = bitcast<f32>( shots[ shot ].y ); if ( ends > 0.0 ) { stop = min( stop, ends ); } }
 				last = select( GONE, DIM, c < FACE || V.sun.w > 0.0 );
 				alive = true;
 				t = 0.0;

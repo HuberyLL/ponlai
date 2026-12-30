@@ -5,16 +5,22 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, RAINBOW, SHADERS, rainsBy, strokeAt, sunAt, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, pooledBy, RAINBOW, SHADERS, rainsBy, strokeAt, sunAt, turnBy, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
+/** the seed that the sky's own things go by */
+export const SKY_SEED = 5;
 /** The hour a sky begins with, its weather, and how many hours go by in one of its seconds; `then`: which weathers come after it, each from which of its seconds on. */
 export interface Weather { hour: number; weather: SkyName; hours: number; then?: readonly ( readonly [ number, SkyName ] )[] }
 type SkyView = ReturnType<typeof viewOf>;
 
 /** m: farther off the sky's picture tells itself what stands before the water ( water.wgsl ) */
 const NEAR_SEA = 5000;
+/** m: nothing of the land that hides the sky lies farther off */
+const FARTHEST = 60000;
+/** Over high land the low clouds hang higher: by such a share of what it rises over LOW_LAND, m, but no more than so far. So its great peaks stand in them, and the hills are free. */
+const LIFTS = 0.32, LOW_LAND = 1500, LIFTED = 1700;
 /** what every shader that asks the sky begins with, and the constants it is given */
 export const ALOFT = `const NEAR_SEA = ${ NEAR_SEA }.0;\n` + shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' ), RIMS = { RIM };
 /** the clouds' own seconds in one of ours, and the wind that carries them, m/s */
@@ -66,6 +72,8 @@ export class Sky {
 	private size: readonly [ number, number ] = [ 0, 0 ];
 	private making = false;
 	private lost: Error | null = null;
+	/** m by which the low clouds hang higher than over the sea */
+	private lift = 0;
 	/** the sky's own second, which stands still until it is shown */
 	private s = 0;
 	/** how many pictures it stands yet at its first second, after a stroke that was not of its weather */
@@ -111,6 +119,9 @@ export class Sky {
 
 	}
 
+	/** The land under it reaches so high over its sea, metres. */
+	over( high: number ): void { this.lift = Math.min( LIFTED, Math.max( 0, ( high - LOW_LAND ) * LIFTS ) ); }
+
 	/** Whether a sky of that hour and weather is there to be drawn. What is not there is brought on, a little with each asking. */
 	ready( { hour, weather, hours, then = [] }: Weather, view: View, sea: number, size: readonly [ number, number ] ): boolean {
 
@@ -119,7 +130,7 @@ export class Sky {
 		const { told, live } = this;
 		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
 
-			void this.begin( { seed: 5, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 30, wind: WIND, comes: 15 }, size );
+			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift }, size );
 			return false;
 
 		}
@@ -217,7 +228,7 @@ export class Sky {
 
 		// ( the ring round the moon asks the clouds a degree round a place: heaven.wgsl )
 		const { rings } = this.live!.now.day, reach = rings[ 0 ] > 0 ? 1 + Math.ceil( Math.tan( Math.PI / 180 ) / ( 2 * Math.hypot( ...this.view!.up ) ) * cloudsIn( this.size )[ 1 ] / 8 ) : 1;
-		this.live!.looks( { depth, near, reach, far: NEAR_SEA } );
+		this.live!.looks( { depth, near, reach, far: FARTHEST } );
 
 	}
 
@@ -250,6 +261,12 @@ export class Sky {
 
 	/** How hard it rains, how wet that has left all that lies open, and how much drips from the leaves. */
 	get rains(): Rains { return rainsBy( this.told!, this.s ); }
+
+	/** How much mist lies in the hollows of the land. */
+	get pooled(): Pooled { return pooledBy( this.told!, this.s ); }
+
+	/** The weather that it is, or is on its way to. */
+	get weather(): SkyName { return turnBy( this.told!, this.told!.own + this.s * PACE ).to; }
 
 	/** The hour it is. */
 	get hour(): number {

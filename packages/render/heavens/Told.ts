@@ -17,6 +17,8 @@ export interface Told {
 	/** m/s of the clouds' own time: the wind, and how fast a new weather comes over the sea with it */
 	wind: readonly [ number, number ];
 	comes: number;
+	/** m by which the low clouds hang higher than over the sea */
+	lift?: number;
 }
 
 /** The weather over the island in one of the clouds' own seconds, past or to come. */
@@ -73,7 +75,7 @@ export function rainsBy( told: Told, s: number ): Rains {
 
 export function skiesBy( told: Told, library: Library ): Skies {
 
-	const { seed, own, pace, hour, hours, wind, comes } = told;
-	return new Skies( { library, seed, turn: ( t ) => turnBy( told, t ), sun: ( t ) => sunAt( hour + ( t - own ) / pace * hours ).up, wind, comes, ahead: 0.5 } );
+	const { seed, own, pace, hour, hours, wind, comes, lift } = told;
+	return new Skies( { library, seed, turn: ( t ) => turnBy( told, t ), sun: ( t ) => sunAt( hour + ( t - own ) / pace * hours ).up, wind, comes, lift, ahead: 0.5 } );
 
 }

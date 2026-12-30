@@ -10,7 +10,7 @@ export const PAGE_SETTINGS = {
 	paused: { type: 'switch', default: 'running', about: 'holds the page still, for a capture' },
 	t: { type: 'number', default: '0', range: [ 0, Infinity ], about: 'the time that is shown (s)' },
 	hour: { type: 'number', default: 'the page\'s own', about: 'the hour of the day' },
-	weather: { type: 'choice', default: 'clear', values: [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm' ], about: 'the weather; clear without the grown clouds' },
+	weather: { type: 'choice', default: 'clear', values: [ 'clear', 'fair', 'cloudy', 'mist', 'overcast', 'rain', 'storm' ], about: 'the weather; clear without the grown clouds' },
 	dpr: { type: 'number', default: 'the display\'s ratio', range: [ 0, Infinity ], about: 'the finished picture\'s pixels to each of the page\'s' },
 	// the parts' own pages (scenes.html)
 	scene: { type: 'choice', default: 'none', values: [ 'detail', 'wood', 'cove', 'glade', 'sky', 'ui' ], about: 'the part `scenes.html` shows' },

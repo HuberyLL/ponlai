@@ -71,8 +71,6 @@ fn airTo( d: vec3f, far: f32 ) -> Air {
 	return Air( 1.0 - part * ( 1.0 - textureSampleLevel( air_left, smooth_, at, 0.0 ).xyz ), part * textureSampleLevel( air_light, smooth_, at, 0.0 ).xyz );
 
 }
-
-
 // The moon is shown dimmer than it lights the world. What stands before it has to be dimmed as well, or it would outshine it; behind a closed
 // sky there is nothing to hold back.
 fn from_moon( d: vec3f ) -> f32 { return apart( d, heavens.moon.xyz ); }
@@ -97,6 +95,24 @@ fn cloudsAt( d: vec3f, uv: vec2f, wet: bool ) -> Clouds {
 	let c = textureSampleLevel( front, smooth_, q, 0.0 );
 	let f = textureSampleLevel( front_far, smooth_, q, 0.0 ).xy;
 	return Clouds( c.xyz, c.w, textureSampleLevel( front_kept, smooth_, q, 0.0 ).xyz, select( 140000.0, f.x / max( f.y, 1e-6 ) * 1000.0, f.y > 0.001 ) );
+
+}
+
+/** What the air on the way to a place adds where clouds shade it: its own light where the lamp comes through to it, and the grey light under the clouds, of which their
+ * picture tells for the whole way that it looked along, up to `ends`. ( Behind a thick cloud nobody has looked: about a third. ) */
+fn airUnder( d: vec3f, far: f32, ends: f32, uv: vec2f ) -> vec3f {
+
+	let c = cloudsAt( d, uv, d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
+	let air = airTo( d, far );
+	let part = min( ( 1.0 - air.left.y ) / max( 1.0 - airTo( d, max( ends, far ) ).left.y, 1e-4 ), 1.0 );
+	return held( d ) * ( mix( vec3f( 0.35 ), min( c.kept / max( c.left, 0.02 ), vec3f( 1.0 ) ), smoothstep( 0.02, 0.2, c.left ) ) * air.light + smoothstep( 0.15, 0.6, c.left ) * part * c.light );
+
+}
+/** What it adds beyond the last of the haze's cells: without it far mountains would be dark, not pale. */
+fn airBeyond( d: vec3f, far: f32, uv: vec2f ) -> vec3f {
+
+	if ( far <= FOG_FAR ) { return vec3f( 0.0 ); }
+	return max( airUnder( d, far, far, uv ) - airUnder( d, FOG_FAR, far, uv ), vec3f( 0.0 ) );
 
 }
 

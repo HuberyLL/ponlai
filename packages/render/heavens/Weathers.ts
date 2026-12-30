@@ -15,7 +15,7 @@ import { MOON } from './Day.ts';
 import { airAt, step } from './Hours.ts';
 
 type V2 = readonly [ number, number ];
-export type SkyName = 'clear' | 'fair' | 'cloudy' | 'overcast' | 'rain' | 'storm';
+export type SkyName = 'clear' | 'fair' | 'cloudy' | 'mist' | 'overcast' | 'rain' | 'storm';
 export interface SkyKind {
 	/** the heaped clouds low down, and what has spread above them */
 	low: Weather;
@@ -34,6 +34,9 @@ export interface SkyKind {
 	thin: number;
 	/** 0: dry, 1: rain, 2: a storm's */
 	drops: number;
+	/** how much of the land's hollows a sea of clouds fills when it is at its fullest, and how much of it hangs at the sides of mountains, 0 to 1 ( Pooled.ts ) */
+	pools: number;
+	bands: number;
 }
 /** The weather over the island at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
 export interface Turn { from: SkyName; to: SkyName; progress: number }
@@ -45,12 +48,13 @@ const OFF: Weather = { ...LOW, banks: [ 0, 0.35, 0.85 ], heaps: [ 0, 0.4, 0.9 ],
 /** Under a closed sky no sun warms the sea: what is heaped lies lower, thin and with a soft edge, and the dark ragged layer is what one sees. */
 const CLOSED: Weather = { ...LOW, tall: 0.04, banks: [ 0.5, 0.3, 0.85 ], heaps: [ 0.42, 0.35, 0.85 ], puffs: [ 0.06, 0.3, 0.85 ], wet: 0.05, torn: 0.14, flat: 0.7, spread: 1.35, ebb: 0.2, rough: 0.12, crisp: 0.03, faint: 0.3, base: 720 };
 export const SKIES: Readonly<Record<SkyName, SkyKind>> = {
-	clear: { low: { ...LOW, tall: 0.03, puffs: [ 0.16, 0.45, 0.92 ], heaps: [ 0.12, 0.55, 0.95 ], banks: [ 0.03, 0.66, 0.98 ] }, over: OFF, dark: NONE, veil: NONE, ice: 0.5, rows: 0.3, towers: 0.03, rags: 0, haze: 0.026, thin: 0.9, drops: 0 },
-	fair: { low: { ...LOW, tall: 0.05, puffs: [ 0.2, 0.34, 0.9 ], heaps: [ 0.36, 0.5, 0.92 ], banks: [ 0.14, 0.62, 0.97 ] }, over: { ...OFF, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.15, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.25, rows: 0.45, towers: 0.08, rags: 0, haze: 0.026, thin: 0.9, drops: 0 },
-	cloudy: { low: { ...LOW, tall: 0.08, banks: [ 0.7, 0.25, 0.75 ], heaps: [ 0.6, 0.3, 0.85 ], puffs: [ 0.25, 0.3, 0.85 ], wet: 0.08, spread: 1.35 }, over: { ...OFF, base: 3100, faint: 0.35, flat: 0.5, torn: 0.08, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.12, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.1, rows: 0.4, towers: 0.16, rags: 0, haze: 0.028, thin: 1, drops: 0 },
-	overcast: { low: CLOSED, over: OFF, dark: - 0.75, veil: 0, ice: 0, rows: 0, towers: 0, rags: 0.2, haze: 0.031, thin: 1.2, drops: 0 },
-	rain: { low: { ...CLOSED, base: 700 }, over: OFF, dark: - 0.62, veil: 0.05, ice: 0, rows: 0, towers: 0, rags: 0.7, haze: 0.035, thin: 1.2, drops: 1 },
-	storm: { low: { ...LOW, tall: 0, banks: [ 0.9, 0.2, 0.7 ], heaps: [ 0.7, 0.3, 0.8 ], puffs: [ 0.2, 0.3, 0.85 ], torn: 0.3, ebb: 0.6, base: 620, rough: 0.18, flat: 1, spread: 1.3 }, over: OFF, dark: - 0.1, veil: 0.3, ice: 0, rows: 0, towers: 0.2, rags: 1, haze: 0.04, thin: 1.5, drops: 2 },
+	clear: { low: { ...LOW, tall: 0.03, puffs: [ 0.16, 0.45, 0.92 ], heaps: [ 0.12, 0.55, 0.95 ], banks: [ 0.03, 0.66, 0.98 ] }, over: OFF, dark: NONE, veil: NONE, ice: 0.5, rows: 0.3, towers: 0.03, rags: 0, haze: 0.03, thin: 1.6, drops: 0, pools: 0.62, bands: 0.35 },
+	fair: { low: { ...LOW, tall: 0.05, puffs: [ 0.2, 0.34, 0.9 ], heaps: [ 0.36, 0.5, 0.92 ], banks: [ 0.14, 0.62, 0.97 ] }, over: { ...OFF, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.15, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.25, rows: 0.45, towers: 0.08, rags: 0, haze: 0.038, thin: 1.8, drops: 0, pools: 0.78, bands: 0.6 },
+	cloudy: { low: { ...LOW, tall: 0.08, banks: [ 0.7, 0.25, 0.75 ], heaps: [ 0.6, 0.3, 0.85 ], puffs: [ 0.25, 0.3, 0.85 ], wet: 0.08, spread: 1.35 }, over: { ...OFF, base: 3100, faint: 0.35, flat: 0.5, torn: 0.08, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.12, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.1, rows: 0.4, towers: 0.16, rags: 0, haze: 0.044, thin: 2, drops: 0, pools: 0.84, bands: 0.75 },
+	mist: { low: { ...LOW, tall: 0.02, banks: [ 0.5, 0.4, 0.85 ], heaps: [ 0.3, 0.4, 0.88 ], puffs: [ 0.1, 0.34, 0.9 ], faint: 0.5, spread: 1.6, torn: 0.3, rough: 0.16, crisp: 0.02, wet: 0.04 }, over: { ...OFF, faint: 0.3, banks: [ 0.5, 0.3, 0.8 ], heaps: [ 0.2, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.35, rows: 0.5, towers: 0, rags: 0.3, haze: 0.075, thin: 1.6, drops: 0, pools: 1, bands: 1 },
+	overcast: { low: CLOSED, over: OFF, dark: - 0.75, veil: 0, ice: 0, rows: 0, towers: 0, rags: 0.2, haze: 0.045, thin: 2.2, drops: 0, pools: 0.86, bands: 0.85 },
+	rain: { low: { ...CLOSED, base: 700 }, over: OFF, dark: - 0.62, veil: 0.05, ice: 0, rows: 0, towers: 0, rags: 0.7, haze: 0.055, thin: 2.2, drops: 1, pools: 0.95, bands: 1 },
+	storm: { low: { ...LOW, tall: 0, banks: [ 0.9, 0.2, 0.7 ], heaps: [ 0.7, 0.3, 0.8 ], puffs: [ 0.2, 0.3, 0.85 ], torn: 0.3, ebb: 0.6, base: 620, rough: 0.18, flat: 1, spread: 1.3 }, over: OFF, dark: - 0.1, veil: 0.3, ice: 0, rows: 0, towers: 0.2, rags: 1, haze: 0.06, thin: 2.2, drops: 2, pools: 0.7, bands: 0.9 },
 };
 
 const between = ( p: number, q: number, f: number ) => p * ( 1 - f ) + q * f;
@@ -60,7 +64,7 @@ export function skyBetween( a: SkyKind, b: SkyKind, f: number ): SkyKind {
 	if ( f >= 1 ) return b;
 	return {
 		low: mixed( a.low, b.low, f ), over: mixed( a.over, b.over, f ), dark: between( a.dark, b.dark, f ), veil: between( a.veil, b.veil, f ), ice: between( a.ice, b.ice, f ), rows: between( a.rows, b.rows, f ),
-		haze: between( a.haze, b.haze, f ), thin: between( a.thin, b.thin, f ), drops: between( a.drops, b.drops, f ), towers: between( a.towers, b.towers, f ), rags: between( a.rags, b.rags, f ),
+		haze: between( a.haze, b.haze, f ), thin: between( a.thin, b.thin, f ), drops: between( a.drops, b.drops, f ), towers: between( a.towers, b.towers, f ), rags: between( a.rags, b.rags, f ), pools: between( a.pools, b.pools, f ), bands: between( a.bands, b.bands, f ),
 	};
 
 }
@@ -133,6 +137,8 @@ const LAYERS = {
 	} },
 } as const;
 type LayerName = keyof typeof LAYERS;
+/** Where the land is high a closed sky lets less light in under its rim: there it lights a sea of clouds, and not a narrow strip. */
+const UNDER_HIGH = 0.6;
 /** How little the weather one step of time before or after counts beside the one here and now for a layer's numbers. */
 const OTHERS = 0.01;
 const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries( ( Object.keys( a ) as ( keyof Laid )[] ).map( ( key ) => [ key, a[ key ] === b[ key ] ? a[ key ] : between( a[ key ], b[ key ], f ) ] ) ) as unknown as Laid;
@@ -168,6 +174,8 @@ export interface SkiesOptions {
 	wind?: V2;
 	/** m/s at which a new weather comes over the sea with the wind; 0: everywhere at once */
 	comes?: number;
+	/** m by which the low clouds, the rags the dark layer and what is over them hang higher than the table says */
+	lift?: number;
 	/** how much of its life ahead the weather lies that a cloud is born for: at a half it is in its prime when that weather is there */
 	ahead?: number;
 }
@@ -191,11 +199,13 @@ export class Skies {
 	private readonly aloft: AloftOptions;
 	/** no cloud was grown for this sky: it is clear in every weather */
 	private readonly bare: boolean;
+	private readonly lifted: Readonly<Record<SkyName, SkyKind>>;
 
 	constructor( private readonly options: SkiesOptions ) {
 
-		const { library, seed, wind = [ 0, 0 ], ahead = 0 } = options, front = this.front(), shared = { library, carried: wind, front, ahead };
+		const { library, seed, wind = [ 0, 0 ], ahead = 0, lift = 0 } = options, front = this.front(), shared = { library, carried: wind, front, ahead };
 		this.bare = library.size === 0;
+		this.lifted = Object.fromEntries( Object.entries( SKIES ).map( ( [ name, kind ] ) => [ name, { ...kind, low: { ...kind.low, base: kind.low.base + lift }, over: { ...kind.over, base: kind.over.base + lift } } ] ) ) as Record<SkyName, SkyKind>;
 		this.low = new Roster( { ...shared, seed, weather: ( t ) => lowAt( this.kind( t ), options.sun( t ) ) } );
 		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t ) => {
 
@@ -203,7 +213,7 @@ export class Skies {
 			return { ...over, faint: over.faint * ( 1 - ( 0.85 - 0.45 * n ) * f ), torn: Math.max( over.torn, 0.3 * f ), loose: f };
 
 		} } );
-		this.rags = new Roster( { ...shared, seed: seed + 907, reach: 15e3, weather: ( t ) => ( { ...RAGS, puffs: [ RAGS.puffs[ 0 ] * this.kind( t ).rags, RAGS.puffs[ 1 ], RAGS.puffs[ 2 ] ] } ) } );
+		this.rags = new Roster( { ...shared, seed: seed + 907, reach: 15e3, weather: ( t ) => ( { ...RAGS, base: RAGS.base + lift, puffs: [ RAGS.puffs[ 0 ] * this.kind( t ).rags, RAGS.puffs[ 1 ], RAGS.puffs[ 2 ] ] } ) } );
 		this.aloft = { library, seed, wind, front, high: ( t ) => this.kind( t ) };
 
 	}
@@ -211,7 +221,7 @@ export class Skies {
 	kind( t: number ): SkyKind {
 
 		const { from, to, progress } = this.options.turn( t );
-		return skyBetween( SKIES[ from ], SKIES[ to ], progress );
+		return skyBetween( this.lifted[ from ], this.lifted[ to ], progress );
 
 	}
 
@@ -284,7 +294,7 @@ export class Skies {
 
 		}
 		if ( ! own ) return [];
-		return [ { ...own, seed: own.seed + 10 * seed, turn: own.turn * Math.PI / 180, page, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front, soon } ];
+		return [ { ...own, base: own.base + ( name === 'dark' ? this.options.lift ?? 0 : 0 ), ebb: own.ebb * ( this.options.lift ? UNDER_HIGH : 1 ), seed: own.seed + 10 * seed, turn: own.turn * Math.PI / 180, page, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front, soon } ];
 
 	}
 

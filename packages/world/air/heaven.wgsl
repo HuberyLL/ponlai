@@ -1,6 +1,6 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, poolsupon.wgsl
 // Puts the sky behind the picture: the clear air, the clouds, what stands beyond them, rings and the sun's own face where nothing else
-// is seen; and before all of it what lies nearer: a cloud, a rainbow, the glow that a strong light makes in the lens.
+// is seen; and before all of it what lies nearer: a cloud, the sea of clouds, a rainbow, the glow that a strong light makes in the lens.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;
 @group( 0 ) @binding( 3 ) var before: texture_2d<f32>;						// the land and the water, lit
@@ -9,6 +9,7 @@
 @group( 0 ) @binding( 6 ) var bolt: texture_2d<f32>;						// the line of a stroke of lightning, the same
 @group( 0 ) @binding( 7 ) var flash: texture_2d<f32>;						// and what the clouds make of its light
 @group( 0 ) @binding( 8 ) var<storage, read_write> free_out: array<f32, 8>;
+@group( 0 ) @binding( 137 ) var depths: texture_depth_2d;						// how deep the picture is without the water
 @group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;						// the light in the air before the eye ( fog.wgsl )
 
 /** so far behind a cloud's face two thirds of what stands there are lost in it, m */
@@ -51,18 +52,23 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	let d = aloft( way );
 	// ( the clouds' picture stands without this one's shift )
 	let q = straightAt( &frame, way );
-	let clouds = cloudsAt( d, q, false );
+	// ( land under the horizon has the clouds before it that are seen there, not those of the sky's lowest line )
+	let clouds = cloudsAt( d, q, depth > 0.0 && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
 	var stop = 1e9;
 	var l = textureLoad( before, at.xy, 0 ).xyz;
 	if ( depth > 0.0 ) {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
 		// ( what hides little is rain, which stands all along the way: most of it is behind what is near. Far water has its clouds already )
-		if ( clouds.left < 0.45 && stop < NEAR_SEA ) {
+		if ( clouds.left < 0.97 && clouds.far < stop ) {
 
-			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. And of land far off the clouds' picture tells too little )
-			let within = ( 1 - exp( - max( stop - clouds.far, 0.0 ) / DEEP_IN ) ) * smoothstep( NEAR_SEA, 0.75 * NEAR_SEA, stop );
-			l = mix( l, clouds.light + clouds.left * l, within * smoothstep( 0.45, 0.15, clouds.left ) );
+			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
+			let within = 1 - exp( - max( stop - clouds.far, 0.0 ) / DEEP_IN );
+			let wet = textureLoad( depths, at.xy, 0 ) < depth;
+			let own = select( 1.0, smoothstep( 2.0 * NEAR_SEA, NEAR_SEA, stop ), wet );
+			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides )
+			let over = clouds.light + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * airTo( d, stop ).light;
+			l = mix( l, over, within * own * smoothstep( 0.97, 0.5, clouds.left ) );
 
 		}
 
@@ -82,6 +88,10 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 		if ( heavens.ring.z > 0.0 && apart( d, V.sun.xyz ) < FACE ) { l += clouds.left * SHINES * heavens.ring.z * sunlight( V.eye.z ); }
 
 	}
+	// ( from high up one sees it through the clouds, and those hide it )
+	let pool = poolsBefore( q, stop );
+	let shows = mix( 1.0, clouds.left, smoothstep( 1.0, 1.3, pool.far / max( clouds.far, 1.0 ) ) );
+	l = l * mix( 1.0, pool.seen.a, shows ) + pool.seen.rgb * shows;
 	if ( free[ 1 ] > 0.0 ) { l += heavens.ring.z * sunlight( V.eye.z ) * free[ 1 ] * astray( apart( d, normalize( vec3f( free[ 2 ], free[ 3 ], free[ 4 ] ) ) ) ); }
 	l += bow( V.eye.xyz, d, min( stop, select( 140000.0, clouds.far, rnd() > clouds.left ) ) );
 	textureStore( after, at.xy, vec4f( min( l, vec3f( 60000.0 ) ), 1.0 ) );

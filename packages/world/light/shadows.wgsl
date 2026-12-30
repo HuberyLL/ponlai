@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl
+// needs: aloft.wgsl, frame.wgsl, pools.wgsl
 // How much of the lamp's face is seen from a place, the sun's or at night the moon's, called the sun here. The nearer to it has the larger depth.
 @group( 0 ) @binding( 97 ) var sunMaps: texture_depth_2d_array;
 @group( 0 ) @binding( 98 ) var against: sampler_comparison;
@@ -20,7 +20,9 @@ fn withinAt( at: vec3f, first: u32 ) -> Within {
 
 }
 
-fn underClouds( at: vec3f ) -> f32 { return through_clouds( placed( at, frame.lens.w ), 0.0 ); }
+/** past the clouds of the sky; and past the sea of clouds too */
+fn underSky( at: vec3f ) -> f32 { return through_clouds( placed( at, frame.lens.w ), 0.0 ); }
+fn underClouds( at: vec3f ) -> f32 { return underSky( at ) * past_pools( at ); }
 
 /** one look, for the air */
 fn sunThere( at: vec3f, first: u32 ) -> f32 { return sunPast( at, first ) * underClouds( at ); }
