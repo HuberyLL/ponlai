@@ -251,7 +251,8 @@ export class Tiles {
 		const visit = ( g: Ground ): void => {
 
 			let quarters = 15;
-			for ( const u of g.under ) if ( Tiles.far( u, eye ) < reaches[ u.tile.level ] ) { quarters &= ~ ( 1 << ( u.tile.i & 1 ) + 2 * ( u.tile.j & 1 ) ); visit( u ); }
+			// ( `held` is asked, too: the reach ends at the nearest tile that is not there, and as a number of 32 bits it may come out a hair farther )
+			for ( const u of g.under ) if ( u.held && Tiles.far( u, eye ) < reaches[ u.tile.level ] ) { quarters &= ~ ( 1 << ( u.tile.i & 1 ) + 2 * ( u.tile.j & 1 ) ); visit( u ); }
 			if ( quarters && g.held ) this.shown.push( { ground: g, quarters } );
 
 		};
