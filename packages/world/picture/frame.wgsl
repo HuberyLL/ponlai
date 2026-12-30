@@ -17,7 +17,7 @@ struct Frame {
 	reach: array<vec4f, SQUARES>,               // how wide a square is, metres, how deep, and one over its texels
 	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl )
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
-	grounds: array<vec4f, 2>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
+	grounds: array<vec4f, 3>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
 	rain: vec4f,            // how hard it rains, 1 a downpour; how wet that has left what lies open: up to 0.6 water soaks in, then it stands on things as a film; how much drips from the crowns; and whether `roofs` ( rain/rained.wgsl ) tells of what stands here
 	falls: vec4f,           // how far the rain is blown aside for each metre that it falls; and the corner of the square that `roofs` tells of
 }

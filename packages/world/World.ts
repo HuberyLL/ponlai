@@ -39,7 +39,7 @@ import rained from './rain/rained.wgsl?raw';
 import { type Cooked, MAP, type Tile } from './land/format.ts';
 import type { Surfaces } from './land/Surfaces.ts';
 import type { Lamp } from '../render/light/index.ts';
-import { type Read, Tiles } from './land/Tiles.ts';
+import { LEVELS, type Read, Tiles } from './land/Tiles.ts';
 import { Around, GIVES, type Told as Surfaced } from './light/Around.ts';
 import hollow from './light/hollow.wgsl?raw';
 import light from './light/light.wgsl?raw';
@@ -68,7 +68,7 @@ const LOTS = 256;
 /** So many numbers of each of the squares there are, and none of those there might be. */
 const inAll = ( of: number[], each: number ): number[] => [ ...of, ...new Array<number>( SQUARES * each - of.length ).fill( 0 ) ];
 /** where in the frame's numbers those of the rain begin, bytes ( picture/frame.wgsl `rain` ) */
-const RAINS = 4 * ( 16 * 4 + 4 * 8 + 20 * SQUARES + 16 );
+const RAINS = 4 * ( 16 * 4 + 4 * 8 + 20 * SQUARES + 8 + LEVELS );
 /** which way the wind blows over the ground */
 const BLOWS = [ 0.86, 0.51 ] as const;
 /** and how hard, 1 a fresh breeze: rain comes with a stronger one, a downpour with a storm */

@@ -21,13 +21,13 @@ const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', im
 /** Runs in the page: draws all of it and hands over one size of the map after the other. */
 async function drawn( side ) {
 
-	const { world } = window.__WORLD__, { kit, tiles, cooked } = world, [ { BUFFER, TEXTURE }, { SQUARES }, { SOAKED } ] = await Promise.all( [ 'render/detail/index', 'world/light/Squares', 'world/water/damp' ].map( ( f ) => import( /* @vite-ignore */ `/packages/${ f }.ts` ) ) );
+	const { world } = window.__WORLD__, { kit, tiles, cooked } = world, [ { BUFFER, TEXTURE }, { SQUARES }, { LEVELS }, { SOAKED } ] = await Promise.all( [ 'render/detail/index', 'world/light/Squares', 'world/land/Tiles', 'world/water/damp' ].map( ( f ) => import( /* @vite-ignore */ `/packages/${ f }.ts` ) ) );
 	const code = [ SOAKED, ...( await Promise.all( [ 'packages/world/picture/frame', 'packages/world/land/corner', 'packages/world/land/shares', 'packages/world/rain/rained', 'packages/world/land/ground', 'tools/world/soil' ].map( ( f ) => import( /* @vite-ignore */ `/${ f }.wgsl?raw` ) ) ) ).map( ( m ) => m.default ) ];
 	// ( from the middle of a square so wide all its ground is of the finest level; a pixel is a quarter of a metre. A world as wide as a country is
 	// nowhere so fine but at a few places: there a square is a mile wide, or it would take hours )
 	const many = cooked.size > 16384 ? 32 : cooked.size / 256, WIDE = cooked.size / many, PIXELS = 1024, HIGH = Math.max( 4000, 2.1 * Math.max( cooked.high, - cooked.low ) ), own = side / many, fine = PIXELS / own;
 	// ( where the numbers lie that a picture's frame has behind the sun's squares, and how many there are in all: frame.wgsl )
-	const REACHES = 96 + 20 * SQUARES + 8, NUMBERS = REACHES + 16;
+	const REACHES = 96 + 20 * SQUARES + 8, NUMBERS = REACHES + LEVELS + 8;
 	const whole = kit.texture( 'soil', 'rgba16float', [ side, side ], TEXTURE.STORAGE | TEXTURE.COPY_SRC ), square = kit.texture( 'soil, a square', 'rgba16float', [ PIXELS, PIXELS ], TEXTURE.SAMPLED | TEXTURE.TARGET ), depth = kit.texture( 'soil depth', 'depth32float', [ PIXELS, PIXELS ], TEXTURE.TARGET );
 	const frame = kit.buffer( 'soil frame', 4 * NUMBERS, BUFFER.UNIFORM | BUFFER.COPY_DST ), lay = kit.buffer( 'soil lay', 16, BUFFER.UNIFORM | BUFFER.COPY_DST ), at = kit.buffer( 'soil at', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 	const gather = `struct At { corner: vec2u, fine: u32 }

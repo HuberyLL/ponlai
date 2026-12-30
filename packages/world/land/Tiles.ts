@@ -93,6 +93,8 @@ export interface Shown { ground: Ground; quarters: number }
 
 /** How many corners, sides of triangles and tiles there is room for: over open land all that the levels reach, and a third more. Among mountains a tile has several times as many: there no more than so great a share of the room is asked for, and every level reaches less far for it */
 const CORNERS = 12e6, SIDES = 7.2e7, SLOTS = 2048, FILLS = 0.88, LEAST = 0.5, EASES = 8;
+/** How many levels there may be: so many a picture's frame has room for ( picture/frame.wgsl `grounds` ). The widest of a world of 98 km is the ninth. */
+export const LEVELS = 12;
 /** how many tiles are fetched at once */
 const HANDS = 16;
 /** how many quads are put in their place in one picture, or one tile if that has more: some milliseconds' work */
@@ -129,8 +131,8 @@ export class Tiles {
 	/** nothing of what was seen before is looked at any more: what is there may be drawn at once */
 	private jumped = true;
 	/** how far from the eye each level goes now, metres; the widest without end; and how far it will, once it is all there */
-	readonly reaches = new Float32Array( 8 ).fill( 1e9 );
-	private readonly goals = new Float32Array( 8 ).fill( 1e9 );
+	readonly reaches = new Float32Array( LEVELS ).fill( 1e9 );
+	private readonly goals = new Float32Array( LEVELS ).fill( 1e9 );
 	/** what is drawn now */
 	shown: Shown[] = [];
 	/** another number each time that this, or how far its levels go, is not what it was in the last picture */
@@ -143,6 +145,7 @@ export class Tiles {
 		this.read = read;
 		this.half = size / 2;
 		this.widest = list.reduce( ( most, t ) => Math.max( most, t.level ), 0 );
+		if ( this.widest >= LEVELS ) throw new Error( `ground of level ${ this.widest }: there is room for ${ LEVELS } levels` );
 		this.vertices = kit.buffer( 'ground vertices', CORNERS * VERTEX * 4 );
 		this.indices = kit.buffer( 'ground indices', SIDES * 2, BUFFER.INDEX | BUFFER.COPY_DST );
 		this.slots = kit.buffer( 'ground slots', SLOTS * 16 );
