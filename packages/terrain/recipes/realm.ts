@@ -161,7 +161,7 @@ export const realm: Recipe = {
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
 	// ( each reaches so far beyond its ground that who sees all of a place from outside stands in its air already, and comes into it over kilometres )
 	airs: {
-		high: airy( round( MOUNTAIN, 17500 ), 8000 ), burnt: airy( round( [ FIRE[ 0 ] + 1700, FIRE[ 1 ] + 500 ], 11000, 0.1 ), 5500 ), sands: airy( SANDS, 5000 ),
+		high: airy( round( MOUNTAIN, 17500 ), 8000 ), burnt: airy( round( [ FIRE[ 0 ] + 2000, FIRE[ 1 ] + 500 ], 10000, 0.1 ), 5000 ), sands: airy( SANDS, 5000 ),
 		ice: airy( [ [ - 22500, - 60000 ], [ - 22500, - 31500 ], [ - 19500, - 28500 ], [ 0, - 28500 ], [ 17500, - 28500 ], [ 24500, - 32000 ], [ 29500, - 38500 ], [ 29500, - 60000 ] ], 5500 ),
 		gloom: airy( round( [ DARKEST[ 0 ] + 800, DARKEST[ 1 ] - 2000 ], 15000, 0.12 ), 6000 ), rent: airy( round( BROKEN, 15500, 0.1 ), 7000 ),
 		dusk: airy( [ [ - 60000, - 21000 ], [ - 31500, - 21000 ], [ - 28000, - 9000 ], [ - 28000, 2000 ], [ - 30500, 13000 ], [ - 38000, 16500 ], [ - 60000, 14000 ] ], 5000 ),

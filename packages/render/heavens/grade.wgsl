@@ -5,7 +5,7 @@
 // `show` does the same for a screen of eight bits.
 
 struct Numbers {
-	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; ahead.w: which grain, 0 to 63
+	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; right.w: how soft its darks are, 0 to 1; ahead.w: which grain, 0 to 63
 	size: vec2u,
 	held: f32,			// 1 to hold the glare back
 	unit: f32,			// how much light the picture counts as 1
@@ -141,7 +141,8 @@ fn printed( a: vec3f ) -> vec3f {
 	let was = max( dot( a, LIGHT ), 1e-5 );
 	let y = was * ( 1.0 + D.print.w * exp( - was / 0.2 ) );
 	let blue = clamp( 3.0 * ( a.z - max( a.x, a.y ) ) / max( a.z, 1e-4 ), 0.0, 1.0 );
-	let c = ( a - was ) * ( y / was ) * D.darks.w * mix( 1.0, D.lights.w, blue );
+	// ( the light that the darks are given shows the colour of what stands there, and does not make more of the colour of the light that falls there )
+	let c = ( a - was ) * pow( y / was, mix( 1.0, 0.3, D.right.w ) ) * D.darks.w * mix( 1.0, D.lights.w, blue );
 	let hard = D.print.y * pow( y / D.print.y, D.print.x );
 	// ( what would be brighter than white comes near it )
 	let to = D.print.z + ( 1.0 - D.print.z ) * hard / ( 1.0 + max( hard - 0.85, 0.0 ) );
@@ -162,7 +163,9 @@ fn finished( g: vec2u ) -> vec3f {
 	// Narkowicz's fit of the ACES curve, colour by colour: a deep blue stays deep
 	a = clamp( a * ( 2.51 * a + 0.03 ) / ( a * ( 2.43 * a + 0.59 ) + 0.14 ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	a = select( 1.055 * pow( max( a, vec3f( 1e-9 ) ), vec3f( 1.0 / 2.4 ) ) - 0.055, 12.92 * a, a <= vec3f( 0.0031308 ) );
-	a = clamp( 0.42 + ( a - 0.42 ) * D.white.w, vec3f( 0.0 ), vec3f( 1.0 ) );
+	// ( along a line all that is darker than a little becomes nothing, green and blue long before red: along a curve it stays )
+	let line = 0.42 + ( a - 0.42 ) * D.white.w;
+	a = clamp( mix( line, select( line, 0.42 * pow( max( a, vec3f( 0.0 ) ) / 0.42, vec3f( D.white.w ) ), a < vec3f( 0.42 ) ), D.right.w ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	return printed( clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) ) * D.white.xyz;
 
 }

@@ -46,70 +46,72 @@ export interface Air {
 }
 
 const CLEAN: Vec = [ 0.86, 0.93, 1 ];
+/** What stands dark before a low sun keeps its own colour in all of them. */
+const SOFT: Lean = { ...NO_LEAN, soft: 1 };
 /**
  * That of all land and sea between the places, in a world that has any: ivory light under a sky of old green and blue, as on a painting on silk. No place is as bright as a photograph
  * of a fine day: lights are few, and what is near stands dark before what is far.
  */
 const PLAIN: Air = {
 	sky: { turns: [ 0.92, 1.2, 0.78 ], sun: [ 1.05, 1, 0.9 ], haze: 1.5 }, dust: { colour: [ 0.86, 0.94, 0.92 ], thick: 0.01, tall: 900 }, uneven: 0.5, pools: 1, rains: 1,
-	lean: { ...NO_LEAN, darks: [ 0.95, 1.01, 1.03 ], lights: [ 1.03, 1.005, 0.94 ], print: 1.12, fill: 1.15, foot: 0.03, ev: - 0.5 }, glares: 0.15,
+	lean: { ...SOFT, darks: [ 0.95, 1.01, 1.03 ], lights: [ 1.03, 1.005, 0.94 ], print: 1.12, fill: 1.15, foot: 0.03, ev: - 0.5 }, glares: 0.15,
 };
 /** Each by the name that a world has for it ( land/format.ts `airs` ). */
 export const AIRS: Readonly<Record<string, Air>> = {
 	// cold and thin over a sea of clouds that hardly ever goes, under a sky of green jade that the low sun turns to rose
 	high: {
 		sky: { turns: [ 0.72, 1.35, 0.95 ], sun: [ 1.05, 1, 0.92 ], drapes: 0.2 }, dust: { colour: CLEAN, thick: 0.012, tall: 1600 }, uneven: 0.5,
-		pools: 1.3, rains: 1, drifts: { motes: 0.06 }, lean: { ...NO_LEAN, darks: [ 0.94, 1.01, 1.05 ], lights: [ 1.01, 1.005, 0.98 ], chroma: 1.02, blues: 1.1, print: 1.14, fill: 1.15, foot: 0.03, ev: - 0.5 }, glares: 0.15,
+		pools: 1.3, rains: 1, drifts: { motes: 0.06 }, lean: { ...SOFT, darks: [ 0.94, 1.01, 1.05 ], lights: [ 1.01, 1.005, 0.98 ], chroma: 1.02, blues: 1.1, print: 1.14, fill: 1.15, foot: 0.03, ev: - 0.5 }, glares: 0.15,
 	},
 	// all is brown and red: the sun a disc behind smoke, the ground lit from its own cracks
 	burnt: {
-		sky: { turns: [ 1.7, 0.85, 0.6 ], sun: [ 1.05, 0.95, 0.85 ], haze: 1.5, face: 5 }, dust: { colour: [ 0.43, 0.275, 0.2 ], thick: 0.075, tall: 900 }, pall: { thick: 1.4, high: 3000, deep: 800, sends: 0.24 }, uneven: 0.8, glow: { light: [ 0.46, 0.092, 0.022 ], tall: 950 },
-		pools: 0, rains: 0, drifts: { ash: 0.55, embers: 0.5 }, lean: { ...NO_LEAN, darks: [ 1, 0.98, 0.99 ], lights: [ 1.06, 0.98, 0.87 ], wb: [ 1.03, 1, 0.9 ], chroma: 1.04, blues: 0.4, print: 1.1, fill: 2.6, foot: 0.02, ev: - 0.4, open: 0.75 }, glares: 0.5,
+		sky: { turns: [ 1.7, 0.85, 0.6 ], sun: [ 1.05, 0.95, 0.85 ], haze: 1.5, face: 5 }, dust: { colour: [ 0.43, 0.275, 0.2 ], thick: 0.075, tall: 900 }, pall: { thick: 1.4, high: 3000, deep: 800, sends: 0.24 }, stirs: 0.4, uneven: 0.8, glow: { light: [ 0.46, 0.092, 0.022 ], tall: 950 },
+		pools: 0, rains: 0, drifts: { ash: 0.55, embers: 0.5 }, lean: { ...SOFT, darks: [ 1, 0.98, 0.99 ], lights: [ 1.06, 0.98, 0.87 ], wb: [ 1.03, 1, 0.9 ], chroma: 0.88, blues: 0.4, print: 1.1, fill: 2.6, foot: 0.032, ev: - 0.4, open: 0.75 }, glares: 0.5,
 	},
 	// fine ice in the air over land that never thaws: a pale sun, and white all round when the wind takes the snow up again
 	ice: {
 		sky: { turns: [ 0.7, 1.7, 1.25 ], sun: [ 0.93, 1, 1.04 ], haze: 2, drapes: 0.5 }, dust: { colour: [ 0.93, 0.98, 1 ], thick: 0.08, tall: 420 }, uneven: 0.7,
-		pools: 0.65, rains: 1, snows: 1, drifts: { snow: 0.12 }, lean: { ...NO_LEAN, darks: [ 0.9, 1.01, 1.1 ], lights: [ 0.97, 1.005, 1.04 ], wb: [ 0.97, 1, 1.03 ], chroma: 1, blues: 0.95, print: 1.12, foot: 0.03, ev: - 0.75 }, glares: 0.55,
+		pools: 0.65, rains: 1, snows: 1, drifts: { snow: 0.12 }, lean: { ...SOFT, darks: [ 0.9, 1.01, 1.1 ], lights: [ 0.97, 1.005, 1.04 ], wb: [ 0.97, 1, 1.03 ], chroma: 1, blues: 0.95, print: 1.12, foot: 0.03, ev: - 0.75 }, glares: 0.55,
 	},
 	// dust as far as one sees, red gold against the sun, which is as large here as nowhere else
 	sands: {
 		sky: { turns: [ 1.4, 1.35, 0.55 ], sun: [ 1.05, 0.97, 0.85 ], haze: 1.5, face: 9 }, dust: { colour: [ 0.9, 0.57, 0.27 ], thick: 0.12, tall: 1300 }, stirs: 2.2, pall: { thick: 0.22, high: 2800, deep: 900 }, uneven: 0.75,
-		pools: 0, rains: 0, drifts: { sand: 0.35 }, lean: { ...NO_LEAN, darks: [ 0.98, 0.99, 1.03 ], lights: [ 1.06, 0.975, 0.89 ], wb: [ 1.05, 0.99, 0.95 ], chroma: 0.9, blues: 0.45, print: 1.05, fill: 3.6, foot: 0.03, ev: - 0.6, open: 0.7 }, glares: 0.35,
+		pools: 0, rains: 0, drifts: { sand: 0.35 }, lean: { ...SOFT, darks: [ 0.98, 0.99, 1.03 ], lights: [ 1.06, 0.975, 0.89 ], wb: [ 1.05, 0.99, 0.95 ], chroma: 0.85, blues: 0.45, print: 1.05, fill: 3.6, foot: 0.03, ev: - 0.6, open: 0.7 }, glares: 0.35,
 	},
 	// where the dead go: never a whole day, ink and green, a cold light low in the mist
 	gloom: {
 		sky: { turns: [ 0.6, 1.1, 0.8 ], sun: [ 0.46, 0.55, 0.52 ], haze: 1.8, drapes: 0.35 }, dust: { colour: [ 0.5, 0.74, 0.7 ], thick: 0.07, tall: 520 }, pall: { thick: 0.35, high: 3400, deep: 700, sends: 0.8 }, uneven: 0.85, glow: { light: [ 0.008, 0.05, 0.042 ], tall: 380 },
-		pools: 1, rains: 0.6, drifts: { motes: 0.2 }, motes: [ 0.15, 1, 0.7 ], lean: { ...NO_LEAN, darks: [ 0.86, 1.03, 1.08 ], lights: [ 0.93, 1.03, 1 ], chroma: 0.62, print: 1.16, fill: 1.3, foot: 0.035, ev: - 1.25, open: 0.4 }, glares: 0.6,
+		pools: 1, rains: 0.6, drifts: { motes: 0.2 }, motes: [ 0.15, 1, 0.7 ], lean: { ...SOFT, darks: [ 0.9, 1.01, 1.07 ], lights: [ 0.93, 1.03, 1 ], chroma: 0.46, print: 1.16, fill: 1.3, foot: 0.035, ev: - 1.25, open: 0.4 }, glares: 0.6,
 	},
 	// the sky was torn here: crimson, and violet where it is deep
 	rent: {
 		sky: { turns: [ 2.5, 0.6, 0.95 ], sun: [ 1, 0.88, 0.86 ], haze: 1.4, drapes: 0.4 }, dust: { colour: [ 0.8, 0.62, 0.7 ], thick: 0.04, tall: 900 }, uneven: 0.8,
-		pools: 1.2, rains: 1, drifts: { motes: 0.08 }, motes: [ 1, 0.35, 0.6 ], lean: { ...NO_LEAN, darks: [ 0.98, 0.95, 1.07 ], lights: [ 1.05, 0.97, 0.98 ], chroma: 0.82, print: 1.08, fill: 3.2, foot: 0.03, ev: - 0.75 }, glares: 0.25,
+		pools: 1.2, rains: 1, drifts: { motes: 0.08 }, motes: [ 1, 0.35, 0.6 ], lean: { ...SOFT, darks: [ 0.98, 0.95, 1.07 ], lights: [ 1.05, 0.97, 0.98 ], chroma: 0.82, print: 1.08, fill: 3.2, foot: 0.03, ev: - 0.75 }, glares: 0.25,
 	},
 	// where the sun goes down: a sky of green copper, and under it all is gold
 	dusk: {
-		sky: { turns: [ 0.75, 1.4, 0.55 ], sun: [ 1.25, 0.95, 0.62 ], haze: 2.4, face: 7 }, dust: { colour: [ 0.94, 0.78, 0.55 ], thick: 0.035, tall: 1200 }, uneven: 0.6,
-		pools: 1.1, rains: 0.7, drifts: { motes: 0.06 }, motes: [ 1, 0.8, 0.4 ], lean: { ...NO_LEAN, darks: [ 0.9, 1.01, 1.1 ], lights: [ 1.07, 1, 0.86 ], chroma: 1, print: 1.05, fill: 4, foot: 0.035, ev: - 0.65 },
+		sky: { turns: [ 0.7, 1.1, 0.6 ], sun: [ 1.15, 0.97, 0.74 ], haze: 1.3, face: 7 }, dust: { colour: [ 0.94, 0.78, 0.55 ], thick: 0.03, tall: 900 }, uneven: 0.6,
+		pools: 1.1, rains: 0.7, drifts: { motes: 0.06 }, motes: [ 1, 0.8, 0.4 ], lean: { ...SOFT, darks: [ 0.9, 1.01, 1.1 ], lights: [ 1.07, 1, 0.86 ], chroma: 1, print: 1.05, fill: 4, foot: 0.035, ev: - 0.4 }, glares: 0.25,
 	},
 	// green and wet: one peak behind the other, each paler and more golden
 	jade: {
 		sky: { turns: [ 0.95, 1.5, 0.5 ], sun: [ 1.05, 1, 0.78 ], haze: 1.5 }, dust: { colour: [ 0.8, 0.9, 0.7 ], thick: 0.045, tall: 600 }, uneven: 0.85,
-		pools: 1.3, rains: 1, drifts: { motes: 0.12, petals: 0.03 }, motes: [ 0.6, 1, 0.3 ], lean: { ...NO_LEAN, darks: [ 0.93, 1.03, 0.98 ], lights: [ 1.02, 1.02, 0.9 ], chroma: 0.95, print: 1.22, fill: 1.2, foot: 0.035, ev: - 0.6 }, glares: 0.75,
+		pools: 1.3, rains: 1, drifts: { motes: 0.12, petals: 0.03 }, motes: [ 0.6, 1, 0.3 ], lean: { ...SOFT, darks: [ 0.93, 1.03, 0.98 ], lights: [ 1.02, 1.02, 0.9 ], chroma: 0.95, print: 1.22, fill: 1.2, foot: 0.035, ev: - 0.6 }, glares: 0.75,
 	},
 	// islands of those who do not die: air like the inside of a shell over a green sea
 	pearl: {
 		sky: { turns: [ 3.3, 0.85, 1.05 ], sun: [ 1.06, 0.98, 0.9 ], haze: 1.2, drapes: 0.3 }, dust: { colour: [ 0.98, 0.88, 0.93 ], thick: 0.03, tall: 700 }, uneven: 0.7,
-		pools: 1.1, rains: 0.8, drifts: { petals: 0.12, motes: 0.05 }, motes: [ 1, 0.75, 0.9 ], lean: { ...NO_LEAN, darks: [ 0.97, 0.98, 1.08 ], lights: [ 1.05, 0.98, 1 ], chroma: 1.15, print: 1.1, fill: 1.2, foot: 0.035, ev: - 0.42 }, glares: 0.2,
+		pools: 1.1, rains: 0.8, drifts: { petals: 0.12, motes: 0.05 }, motes: [ 1, 0.75, 0.9 ], lean: { ...SOFT, darks: [ 0.97, 0.98, 1.08 ], lights: [ 1.05, 0.98, 1 ], chroma: 1.15, print: 1.1, fill: 1.2, foot: 0.035, ev: - 0.42 }, glares: 0.2,
 	},
 	// where the suns bathe: it is morning in the water before it is in the sky
 	dawn: {
 		sky: { turns: [ 2.9, 0.95, 0.65 ], sun: [ 1.15, 0.96, 0.74 ], haze: 1.8, face: 10 }, dust: { colour: [ 1, 0.8, 0.62 ], thick: 0.05, tall: 450 }, uneven: 0.75, glow: { light: [ 0.09, 0.045, 0.014 ], tall: 260 },
-		pools: 0.8, rains: 0.5, drifts: { motes: 0.2 }, motes: [ 1, 0.62, 0.22 ], lean: { ...NO_LEAN, darks: [ 0.99, 0.98, 1.03 ], lights: [ 1.08, 0.99, 0.88 ], chroma: 1.02, print: 1.12, fill: 1.2, foot: 0.03, ev: - 0.55 },
+		pools: 0.8, rains: 0.5, drifts: { motes: 0.2 }, motes: [ 1, 0.62, 0.22 ], lean: { ...SOFT, darks: [ 0.99, 0.98, 1.03 ], lights: [ 1.08, 0.99, 0.88 ], chroma: 1.02, print: 1.12, fill: 1.2, foot: 0.03, ev: - 0.55 },
 	},
 	// all water goes down here, and the light after it
 	abyss: {
 		sky: { turns: [ 0.75, 0.5, 1.5 ], sun: [ 0.66, 0.7, 0.85 ], haze: 1.3, drapes: 0.55 }, dust: { colour: [ 0.66, 0.7, 0.95 ], thick: 0.05, tall: 500 }, uneven: 0.85, glow: { light: [ 0.008, 0.02, 0.05 ], tall: 300 },
-		pools: 1.2, rains: 1, drifts: { motes: 0.22 }, motes: [ 0.3, 0.55, 1 ], lean: { ...NO_LEAN, darks: [ 0.9, 0.97, 1.13 ], lights: [ 0.97, 0.99, 1.05 ], chroma: 0.76, blues: 0.95, print: 1.14, fill: 1.2, foot: 0.035, ev: - 0.85 }, glares: 0.45,
+		pools: 1.2, rains: 1, drifts: { motes: 0.22 }, motes: [ 0.3, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.9, 0.97, 1.13 ], lights: [ 0.97, 0.99, 1.05 ], chroma: 0.76, blues: 0.95, print: 1.14, fill: 1.2, foot: 0.035, ev: - 1.15 }, glares: 0.45,
 	},
 };
 

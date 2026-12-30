@@ -27,15 +27,17 @@ interface Print {
 	foot: number;
 	/** how much more light the darks are given, as from a lamp held up before them: rock in the shade shows that it is rock */
 	fill: number;
+	/** 1: the contrast bends what is dark instead of cutting it off, and the light that the darks are given is white. With 0 a low sun's shade has nothing left but its red */
+	soft: number;
 }
 /** What a place has of its own in how it is shown, on top of its light: each number times that of the light, `ev` in stops beside it. `open`: how far, 0 to 1, a closed sky is shown as an open one is: a grey day's cold and pale print would take the colour out of dust. */
-export interface Lean { darks: Three; lights: Three; wb: Three; chroma: number; blues: number; print: number; fill: number; /** and by how much the black is brighter */ foot: number; ev: number; open: number }
-export const NO_LEAN: Lean = { darks: [ 1, 1, 1 ], lights: [ 1, 1, 1 ], wb: [ 1, 1, 1 ], chroma: 1, blues: 1, print: 1, fill: 1, foot: 0, ev: 0, open: 0 };
+export interface Lean { darks: Three; lights: Three; wb: Three; chroma: number; blues: number; print: number; fill: number; /** and by how much the black is brighter */ foot: number; /** in its stead */ soft: number; ev: number; open: number }
+export const NO_LEAN: Lean = { darks: [ 1, 1, 1 ], lights: [ 1, 1, 1 ], wb: [ 1, 1, 1 ], chroma: 1, blues: 1, print: 1, fill: 1, foot: 0, soft: 0, ev: 0, open: 0 };
 /** Between several, each by its share: all together 1. */
 export function leaning( of: readonly ( readonly [ Lean, number ] )[] ): Lean {
 
 	const sum = ( one: ( lean: Lean ) => number ): number => of.reduce( ( s, [ lean, share ] ) => s + share * one( lean ), 0 ), three = ( name: 'darks' | 'lights' | 'wb' ): Three => [ sum( ( l ) => l[ name ][ 0 ] ), sum( ( l ) => l[ name ][ 1 ] ), sum( ( l ) => l[ name ][ 2 ] ) ];
-	return { darks: three( 'darks' ), lights: three( 'lights' ), wb: three( 'wb' ), chroma: sum( ( l ) => l.chroma ), blues: sum( ( l ) => l.blues ), print: sum( ( l ) => l.print ), fill: sum( ( l ) => l.fill ), foot: sum( ( l ) => l.foot ), ev: sum( ( l ) => l.ev ), open: sum( ( l ) => l.open ) };
+	return { darks: three( 'darks' ), lights: three( 'lights' ), wb: three( 'wb' ), chroma: sum( ( l ) => l.chroma ), blues: sum( ( l ) => l.blues ), print: sum( ( l ) => l.print ), fill: sum( ( l ) => l.fill ), foot: sum( ( l ) => l.foot ), soft: sum( ( l ) => l.soft ), ev: sum( ( l ) => l.ev ), open: sum( ( l ) => l.open ) };
 
 }
 /** What grade.wgsl does with a picture. */
@@ -81,7 +83,7 @@ export interface Tone extends Light {
 
 /** The white of the finished picture, whatever the light. */
 export const WHITE = [ 0.965, 0.965, 0.962 ] as const;
-const PLAIN: Light = { mean: 1, follow: 0.75, most: 9, least: - 20, gives: 0, hard: 1, grey: [ 1, 1, 1 ], ev: 3, wb: [ 1, 1, 1 ], bloom: 0.05, cyan: 0, deep: 0, pale: 0, con: 1, dusk: 1, rods: [ 1, 1, 1 ], own: 0, from: 0.16, to: 1.55, keen: 0, gold: 0, darks: [ 0.95, 1.02, 1.03 ], lights: [ 1.05, 1.03, 0.94 ], chroma: 0.76, blues: 0.55, print: 1.2, about: 0.56, foot: 0.012, fill: 0.4 };
+const PLAIN: Light = { mean: 1, follow: 0.75, most: 9, least: - 20, gives: 0, hard: 1, grey: [ 1, 1, 1 ], ev: 3, wb: [ 1, 1, 1 ], bloom: 0.05, cyan: 0, deep: 0, pale: 0, con: 1, dusk: 1, rods: [ 1, 1, 1 ], own: 0, from: 0.16, to: 1.55, keen: 0, gold: 0, darks: [ 0.95, 1.02, 1.03 ], lights: [ 1.05, 1.03, 0.94 ], chroma: 0.76, blues: 0.55, print: 1.2, about: 0.56, foot: 0.012, fill: 0.4, soft: 0 };
 const CLEAR: Light = { ...PLAIN, mean: 0.75, ev: 2.62, wb: [ 0.892, 1.014, 1.126 ], deep: 0.107, con: 1.076 };
 const BROKEN: Light = { ...PLAIN, mean: 0.68, ev: 2.72, wb: [ 0.61, 1, 1.24 ], cyan: 0.09, pale: 0.06, con: 1.09 };
 // The light under a closed sky differs little from place to place: a harder print ( dusk ) gives it back its lights and darks, the whites
@@ -150,7 +152,7 @@ const FILLED = 1.8;
 export function leant( grade: Grade, lean: Lean ): Grade {
 
 	const by = ( a: Three, b: Three ): Three => [ a[ 0 ] * b[ 0 ], a[ 1 ] * b[ 1 ], a[ 2 ] * b[ 2 ] ];
-	return { ...grade, darks: by( grade.darks, lean.darks ), lights: by( grade.lights, lean.lights ), wb: by( grade.wb, lean.wb ), chroma: grade.chroma * lean.chroma, blues: grade.blues * lean.blues, print: grade.print * lean.print, fill: Math.min( grade.fill * lean.fill, Math.max( grade.fill, FILLED ) ), foot: grade.foot + lean.foot, ev: grade.ev + lean.ev };
+	return { ...grade, darks: by( grade.darks, lean.darks ), lights: by( grade.lights, lean.lights ), wb: by( grade.wb, lean.wb ), chroma: grade.chroma * lean.chroma, blues: grade.blues * lean.blues, print: grade.print * lean.print, fill: Math.min( grade.fill * lean.fill, Math.max( grade.fill, FILLED ) ), foot: grade.foot + lean.foot, soft: lean.soft, ev: grade.ev + lean.ev };
 
 }
 
