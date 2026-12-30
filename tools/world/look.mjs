@@ -26,7 +26,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { chromium } from '../kit/gentle-pages.mjs';
 import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
@@ -152,7 +152,7 @@ try {
 } finally {
 
 	// ( a browser that hangs never says that it has closed, and would keep the card from all others: it is killed as this process ends )
-	await Promise.race( [ browser?.close().catch( () => {} ), new Promise( ( done ) => { setTimeout( done, 10000 ); } ) ] );
+	await Promise.race( [ browser?.close().catch( () => {} ), new Promise( ( done ) => { setTimeout( done, 45000 ); } ) ] );
 	releaseGpuLock();
 	void server.close();
 	process.exit( code );

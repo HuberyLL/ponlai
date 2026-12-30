@@ -15,7 +15,7 @@
 //   node tools/kit/job.mjs wait [--role agent|main] [--max s] [condition] [--tail <file> [n]]
 //   node tools/kit/job.mjs status <file>... [--lines 5]
 //   node tools/kit/job.mjs list [--cwd <dir> | --all] [--lines 5]
-//   node tools/kit/job.mjs stop <file>... | --cwd <dir> | --all [--grace 10]
+//   node tools/kit/job.mjs stop <file>... | --cwd <dir> | --all [--grace 50]
 //   node tools/kit/job.mjs start --wait -- npm run build
 //
 // Options:
@@ -32,7 +32,7 @@
 //   --cmd 'shell'        condition: until the shell command exits 0 (each run killed at the deadline)
 //   --cwd dir            list or stop the jobs in dir's own checkout (nearest `.git` entry)
 //   --all                list or stop every job on the machine
-//   --grace s            stop: seconds between SIGTERM and SIGKILL (default 10)
+//   --grace s            stop: seconds between SIGTERM and SIGKILL (default 50)
 //
 // Jobs. `run` runs the command in the foreground; `start` runs it detached from the calling shell
 // (it outlives the shell) and returns once the start line is written, so a `wait` right after it
@@ -71,9 +71,12 @@
 //
 // `stop` exists so that an agent hands back with nothing of its own running. It snapshots each
 // job's process tree (a child that detached into its own group is still found, while its parent
-// lives), sends SIGTERM to the runner, which passes it to the command so tools run their own
-// cleanup (lock release, browser close), and after `--grace` seconds SIGKILLs every survivor of the
-// snapshot and anything newly under it.
+// lives) and sends SIGTERM to all of it, so that every tool in it runs its own cleanup (lock release,
+// browser close): a shell between the runner and a tool passes no signal on. A browser and what is
+// under it are left to the tool that opened them, since one that ends in the middle of its work can
+// hang the graphics driver and with it the machine (tools/kit/leaving.mjs). It returns as soon as
+// all have ended; after `--grace` seconds, longer than a tool takes to leave, it SIGKILLs every
+// survivor of the snapshot and anything newly under it.
 //
 // Output: `wait` and `status` print one screen: per job its state and elapsed time, where it stands
 // in the GPU lock (holding a slot or the lock alone, or queued: its place, behind whom; found
@@ -102,6 +105,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { estimateWaits, etaText, LOCK_DIR, lockState } from './gpu-lock.mjs';
+import { LEAVING } from './leaving.mjs';
 import { appPolicy } from './qos.mjs';
 import { autoClean } from './storage.mjs';
 import PROJECT from '../project.mjs';
@@ -110,6 +114,8 @@ import { outputDir } from './root.mjs';
 const BUDGETS = { agent: 240, main: 3300 };
 const STILL_RUNNING = 124;
 const POLL_MS = 1000;
+// seconds between SIGTERM and SIGKILL: what a tool takes to leave, and some
+const GRACE = LEAVING / 1000 + 10;
 const CONDITION_POLL_MS = 2000;
 const REGISTRY = path.join( path.dirname( LOCK_DIR ), PROJECT.machine.jobs );
 const BEGIN = performance.timeOrigin;
@@ -270,6 +276,8 @@ async function run( log, cmd ) {
 
 	} );
 	const end = Date.now();
+	// (`stop` signals the command as well as the runner, and the command's end may be heard first)
+	await sleep( 50 );
 	writeSync( fd, `[done] exit ${ code } at ${ new Date( end ).toISOString() } after ${ duration( end - start ) }${ stopped ? ' (stopped)' : '' }\n` );
 	closeSync( fd );
 	unregister( process.pid );
@@ -327,7 +335,10 @@ function readJob( log ) {
 	const tail = readRange( log, Math.max( 0, size - 65536 ), Math.min( size, 65536 ) ).split( '\n' );
 	if ( tail.at( - 1 ) === '' ) tail.pop();
 	job.tail = tail;
-	const end = /^\[done\] exit (\d+) at (\S+) after (.*)$/.exec( tail.at( - 1 ) ?? '' );
+	const ends = ( line ) => /^\[done\] exit (\d+) at (\S+) after (.*)$/.exec( line ?? '' );
+	// (a tool that was stopped may say more after its runner's end line, while it closes its browser; before
+	// the runner has gone, such a line further up is another job's, printed by the command)
+	const end = ends( tail.at( - 1 ) ) ?? ( alive( job.pid ) ? null : ends( tail.findLast( ( line ) => ends( line ) ) ) );
 	if ( end ) Object.assign( job, { ended: true, code: Number( end[ 1 ] ), endText: `exit ${ end[ 1 ] } after ${ end[ 3 ] }` } );
 	else if ( ! alive( job.pid ) ) Object.assign( job, { ended: true, lost: true, code: 1, endText: 'lost: its runner is gone without an end line (killed)' } );
 	return job;
@@ -376,6 +387,15 @@ function descendants( roots ) {
 
 	}
 	return found;
+
+}
+
+// the browsers that Playwright drives, told by the switch it starts them with, and all that is under them
+function browserProcesses() {
+
+	const own = execFileSync( 'ps', [ '-A', '-ww', '-o', 'pid=,command=' ], { encoding: 'utf8', maxBuffer: 64 * 1024 ** 2 } ).split( '\n' )
+		.filter( ( line ) => / --remote-debugging-(pipe|port)\b/.test( line ) && ! / --type=/.test( line ) ).map( ( line ) => parseInt( line, 10 ) );
+	return new Set( [ ...own, ...descendants( own ) ] );
 
 }
 
@@ -630,7 +650,7 @@ function list( options, lines ) {
 
 async function stop( files, options ) {
 
-	const grace = Math.max( 0, Number( options.grace ?? 10 ) );
+	const grace = Math.max( 0, Number( options.grace ?? GRACE ) );
 	const entries = registry();
 	const targets = [];
 	if ( files.length ) {
@@ -661,11 +681,12 @@ async function stop( files, options ) {
 	// a child that detached into a group of its own is found now, while its parent still lives, and
 	// reparented to launchd once that parent dies
 	const tree = new Map( targets.map( ( t ) => [ t, descendants( [ t.runner ] ) ] ) );
-	for ( const t of targets ) {
+	const browsers = browserProcesses();
+	for ( const t of targets ) for ( const pid of [ t.runner, ...tree.get( t ) ].filter( ( p ) => p !== process.pid && ! browsers.has( p ) ) ) {
 
 		try {
 
-			process.kill( t.runner, 'SIGTERM' );
+			process.kill( pid, 'SIGTERM' );
 
 		} catch { /* ended meanwhile */ }
 

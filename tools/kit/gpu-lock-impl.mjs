@@ -33,6 +33,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
 import { gpuClients, sampleGpuUtilisation } from './gpu-usage.mjs';
+import { leaveOnSignals } from './leaving.mjs';
 import { playing, stopForPlay, watchForPlay } from './playing.mjs';
 
 // The lock's design. The rules it keeps are in docs/reference/gpu-lock.md; here is how.
@@ -132,7 +133,7 @@ function tempRoot() {
 }
 
 /** The entry reads this from the file's text and loads the highest on the machine. */
-export const LOCK_VERSION = 7;
+export const LOCK_VERSION = 8;
 
 const ENV = PROJECT.machine.envPrefix;
 
@@ -858,16 +859,8 @@ function installRelease() {
 	if ( installed ) return;
 	installed = true;
 	process.on( 'exit', releaseGpuLock );
-	for ( const [ signal, code ] of [ [ 'SIGINT', 130 ], [ 'SIGTERM', 143 ], [ 'SIGHUP', 129 ] ] ) {
-
-		process.on( signal, () => {
-
-			releaseGpuLock();
-			process.exit( code );
-
-		} );
-
-	}
+	// (the lock goes last, by the handler above: a browser may still have work on the card)
+	leaveOnSignals();
 
 }
 
