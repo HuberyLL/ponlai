@@ -114,8 +114,8 @@ export class Pools {
 		const high = Math.min( MOST, Math.ceil( fronts.height * LINES ) ), wide = Math.ceil( fronts.width * high / fronts.height );
 		const texture = ( name: string ): GpuTexture => kit.texture( name, 'rgba16float', [ wide, high ] ), t = this.seen.take( wide, high, () => ( { fresh: texture( 'pools, fresh' ), fresh_far: texture( 'pools, how far' ), light: [ 0, 1 ].map( ( k ) => texture( `pools, seen ${ k }` ) ), far: [ 0, 1 ].map( ( k ) => texture( `pools, seen how far ${ k }` ) ) } ) );
 		const now = t.light[ turn % 2 ] === this.last?.light ? ( turn + 1 ) % 2 : turn % 2, light = t.light[ now ], far = t.far[ now ], had = this.last ?? { light: t.light[ 1 - now ], far: t.far[ 1 - now ] }, whole = [ Math.ceil( wide / 8 ), Math.ceil( high / 8 ) ] as const;
-		run( 'pools, look', [ ...asks, seen ], { fronts, fog, grains: this.grains, rolling_: this.rolling, into: t.fresh, into_far: t.fresh_far }, ...whole, 1, 'look' );
-		run( 'pools, settle', [ ...asks, seen ], { fresh: t.fresh, fresh_far: t.fresh_far, last: had.light, last_far: had.far, into: light, into_far: far }, ...whole, 1, 'settle' );
+		run( 'pools, look', [ ...asks, seen ], { fronts, fog, grains: this.grains, rolling_: this.rolling, into: t.fresh, into_far: t.fresh_far }, Math.ceil( wide / 16 ), whole[ 1 ], 1, 'look' );
+		run( 'pools, settle', [ ...asks, seen ], { fronts, fresh: t.fresh, fresh_far: t.fresh_far, last: had.light, last_far: had.far, into: light, into_far: far }, ...whole, 1, 'settle' );
 		this.last = { light, far };
 		return { pools_seen: light, pools_far: far };
 

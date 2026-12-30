@@ -165,9 +165,16 @@ const OWN_FACES = 4;
 	if ( far > NEAR_SEA ) {
 
 		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
-		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c;
-		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl )
-		if ( frame.rain.x > 0 ) { afar = afar * air.a + air.rgb * ( 1 - air.a ); }
+		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light );
+		let behind = clouds.left * clear.left * c;
+		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl. Whoever is up in the clouds has them before the rain )
+		if ( frame.rain.x > 0 ) {
+
+			let near = textureSampleLevel( fog, smoothly, vec3f( uv, slice( min( far, clouds.far ) ) ), 0 );
+			let rain = near.rgb * ( 1 - near.a );
+			afar = afar * near.a + rain + behind * air.a + clouds.left * max( air.rgb * ( 1 - air.a ) - rain, vec3f( 0 ) );
+
+		} else { afar += behind; }
 		hazed = mix( hazed, afar, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
 
 	}

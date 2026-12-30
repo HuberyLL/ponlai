@@ -1,7 +1,7 @@
 // needs: aloft.wgsl, frame.wgsl, shadows.wgsl, pools.wgsl
 // The sea of clouds as the eye sees it, in a picture of its own with half as many lines. `look` goes along each way through what the map
-// tells, in long steps where there is none, and adds up what the lamp and the sky make of it; `settle` lays that over what the last
-// pictures found there. It stands without the picture's own shift, as the picture of the clouds does.
+// tells, in long steps where there is none, and adds up what the lamp and the sky make of it: with each picture along every other way, as
+// the squares of a chessboard. `settle` fills in those between and lays all of it over what the last pictures found there. It stands without the picture's own shift, as the picture of the clouds does.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;
@@ -23,7 +23,9 @@ const STEEP = 0.55;
 /** a step within it: so many metres at least, and such a share of how far off it is */
 const SHORTEST = 24.0;
 const GROWS = 0.016;
-fn longAt( t: f32 ) -> f32 { return max( SHORTEST, GROWS * t * ( 1.0 + t / 14000.0 ) ); }
+/** and the farther in it is, the longer: what is seen through half of it shows half as much */
+const DEEPER = 2.2;
+fn longAt( t: f32 ) -> f32 { return max( mix( 1.8, 1.0, smoothstep( 60.0, 900.0, t ) ) * SHORTEST, GROWS * t * ( 1.0 + t / 14000.0 ) ); }
 /** over its face it thins out little by little: so thick it still is there, and over how many metres that falls to a third */
 const VEIL = 0.035;
 const VEILS = 230.0;
@@ -70,17 +72,28 @@ struct Lamplight { sun: vec3f, round: vec3f }
 // ( from all round it gets what the land beside it gets, a little by how thick the clouds are right over it: under a closed sky these alone know it too dark )
 fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.lens.w ) * underSky( p ), mix( round_light( placed( p, frame.lens.w ) ), skyLight( vec3f( 0.0, 1.0, 0.0 ) ), 0.5 ) ); }
 
-@compute @workgroup_size( 8, 8 ) fn look( @builtin( global_invocation_id ) at: vec3u ) {
+/** whether `look` goes along this way with this picture, or `settle` fills it in: 0 or 1 */
+fn turnOf( at: vec2u ) -> u32 { return ( at.x + at.y + u32( frame.lens.z ) ) & 1u; }
+
+/** where a way of this picture lies in the one that is drawn, which is shifted by a part of a pixel; and what stands there, metres off */
+fn shiftedAt( uv: vec2f ) -> vec2f { return uv + uv - straightAt( &frame, wayOf( &frame, uv ) ); }
+fn endsAt( shifted: vec2f ) -> f32 {
+
+	let depth = textureLoad( fronts, vec2i( clamp( shifted, vec2f( 0 ), vec2f( 0.9999 ) ) * frame.size.xy ), 0 );
+	if ( depth <= 0.0 ) { return POOLS_END; }
+	return min( POOLS_END, distance( placeOf( &frame, shifted, depth ), frame.eye.xyz ) );
+
+}
+
+@compute @workgroup_size( 8, 8 ) fn look( @builtin( global_invocation_id ) g: vec3u ) {
 
 	let size = vec2f( textureDimensions( into ) );
-	if ( any( vec2f( at.xy ) >= size ) ) { return; }
-	let uv = ( vec2f( at.xy ) + 0.5 ) / size;
-	let shifted = uv + uv - straightAt( &frame, wayOf( &frame, uv ) );
+	let at = vec2u( 2u * g.x + turnOf( vec2u( 0u, g.y ) ), g.y );
+	if ( any( vec2f( at ) >= size ) ) { return; }
+	let shifted = shiftedAt( ( vec2f( at ) + 0.5 ) / size );
 	let way = wayOf( &frame, shifted );
-	let depth = textureLoad( fronts, vec2i( clamp( shifted, vec2f( 0 ), vec2f( 0.9999 ) ) * frame.size.xy ), 0 );
-	var stop = POOLS_END;
-	if ( depth > 0.0 ) { stop = min( stop, distance( placeOf( &frame, shifted, depth ), frame.eye.xyz ) ); }
-	let ends = stop;
+	let ends = endsAt( shifted );
+	var stop = ends;
 	// ( all of it lies between the land's lowest and the highest that it reaches )
 	var t = 0.0;
 	let eye = frame.eye.xyz;
@@ -90,16 +103,19 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 	var left = 1.0;
 	var off = 0.0;
 	var all_ = 0.0;
-	let turn = woven( vec2f( at.xy ), frame.lens.z );
+	let turn = woven( vec2f( at ), frame.lens.z );
 	let c = dot( way, frame.sun.xyz );
 	var lamp_ = Lamplight( vec3f( 0 ), vec3f( 0 ) );
 	var asked = -1.0;
+	// ( the way of the lamp's light to every other step: the pictures after this one ask at the steps between )
+	var deep = 0.0;
+	var known = false;
 	t += turn * longAt( t );
 	for ( var k = 0; k < MANY && t < stop && left > 0.01; k ++ ) {
 
 		let p = eye + way * t;
 		let m = poolAt( p.xz );
-		let long = longAt( t );
+		let long = longAt( t ) * mix( DEEPER, 1.0, left );
 		let close = mix( pools.much.w, 1.0, smoothstep( 60.0, 900.0, t ) ) * smoothstep( POOLS_END, 0.6 * POOLS_END, t ) * POOL * pools.size.w;
 		// what is free over it, or under and over a band
 		var gap = p.y - m.x - 1.7 * FACED;
@@ -119,6 +135,7 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 				left *= part_;
 
 			}
+			known = false;
 			// ( by its own part of it: else all ways of a neighbourhood would come upon the face in the same few steps, and show them )
 			t += goes * mix( 0.72, 1.0, fract( turn + f32( k ) * 0.618034 ) ) + 0.01;
 			continue;
@@ -131,16 +148,20 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 
 			if ( asked < 0.0 || t > 1.35 * asked ) { lamp_ = lampAt( p ); asked = t; }
 			// how much of it the lamp's light has come through: near by with all its lumps, farther off by the map
-			var deep = 0.0;
-			var q = p + frame.sun.xyz * 45.0;
-			deep += 95.0 * thickAt( q, poolAt( q.xz ), t ).x;
-			q = p + frame.sun.xyz * 150.0;
-			deep += 180.0 * thickAt( q, poolAt( q.xz ), max( t, 4000.0 ) ).x;
-			q = p + frame.sun.xyz * 450.0;
-			deep += 430.0 * poolThere( poolAt( q.xz ), q.y );
-			q = p + frame.sun.xyz * 1300.0;
-			deep += 1100.0 * poolThere( poolAt( q.xz ), q.y );
-			deep *= POOL * pools.size.w;
+			if ( ! known ) {
+
+				var q = p + frame.sun.xyz * 45.0;
+				deep = 95.0 * thickAt( q, poolAt( q.xz ), t ).x;
+				q = p + frame.sun.xyz * 150.0;
+				deep += 180.0 * thickAt( q, poolAt( q.xz ), max( t, 4000.0 ) ).x;
+				q = p + frame.sun.xyz * 450.0;
+				deep += 430.0 * poolThere( poolAt( q.xz ), q.y );
+				q = p + frame.sun.xyz * 1300.0;
+				deep += 1100.0 * poolThere( poolAt( q.xz ), q.y );
+				deep *= POOL * pools.size.w;
+
+			}
+			known = ! known;
 			// ( light that is turned again and again goes farther in and forgets where it came from: Wrenninge 2013 )
 			var sunny = 0.0;
 			var part = 1.0;
@@ -155,7 +176,7 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 			}
 			let over = max( max( m.x - p.y, 0.0 ), m.z * max( m.y + BAND - p.y, 0.0 ) * step( abs( p.y - m.y ), BAND ) );
 			let open = 0.5 + 0.5 * exp( - over / 160.0 );
-			let adds = lamp_.sun * sunPast( p, 0u ) * sunny * mix( 0.5, 1.0, here.y ) / ( 4.0 * PI ) + lamp_.round * open * mix( 0.7, 1.05, here.y ) / PI;
+			let adds = lamp_.sun * sunPast( p, 0u ) * sunny * mix( 0.34, 0.94, here.y ) / ( 4.0 * PI ) + lamp_.round * open * mix( 0.54, 1.0, here.y ) / PI;
 			let part_ = exp( - much * long );
 			light += left * ( 1.0 - part_ ) * adds;
 			off += left * ( 1.0 - part_ ) * t;
@@ -175,8 +196,8 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 		light = light * air.left + airUnder( d, far, ends, straightAt( &frame, way ), false ) * all_;
 
 	}
-	textureStore( into, at.xy, vec4f( light, left ) );
-	textureStore( into_far, at.xy, vec4f( far / 1000.0, ends / 1000.0, 0, 0 ) );
+	textureStore( into, at, vec4f( light, left ) );
+	textureStore( into_far, at, vec4f( far / 1000.0, ends / 1000.0, 0, 0 ) );
 
 }
 
@@ -185,21 +206,39 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 	let n = vec2i( textureDimensions( into ) );
 	if ( any( vec2i( at.xy ) >= n ) ) { return; }
 	let uv = ( vec2f( at.xy ) + 0.5 ) / vec2f( n );
+	// ( what lies between is what those round it have that end as far off as it does )
+	let own = turnOf( at.xy ) == 0u;
 	var now = textureLoad( fresh, at.xy, 0 );
 	var now_far = textureLoad( fresh_far, at.xy, 0 );
+	if ( ! own ) { now_far.y = endsAt( shiftedAt( uv ) ) / 1000.0; }
+	var low = vec4f( 1e9 );
+	var high = vec4f( 0 );
+	var mean = vec4f( 0 );
+	var many = 0.0;
+	var between = vec4f( 0 );
+	var far = 0.0;
+	var all_ = 0.0;
+	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) {
+
+		let k = vec2i( at.xy ) + vec2i( i, j );
+		if ( any( k < vec2i( 0 ) ) || any( k >= n ) || turnOf( vec2u( k ) ) != 0u ) { continue; }
+		let c = textureLoad( fresh, k, 0 );
+		let c_far = textureLoad( fresh_far, k, 0 );
+		low = min( low, c );
+		high = max( high, c );
+		mean += c;
+		many += 1.0;
+		let off = ( c_far.y - now_far.y ) / max( min( c_far.y, now_far.y ), 0.02 );
+		let like = 1.0 / ( 0.0004 + off * off );
+		between += c * like;
+		far += c_far.x * like;
+		all_ += like;
+
+	} }
+	mean /= many;
+	if ( ! own ) { now = between / all_; now_far.x = far / all_; }
 	if ( frame.world.w > 0 ) {
 
-		var low = now;
-		var high = now;
-		var mean = vec4f( 0 );
-		for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) {
-
-			let c = textureLoad( fresh, clamp( vec2i( at.xy ) + vec2i( i, j ), vec2i( 0 ), n - 1 ), 0 );
-			low = min( low, c );
-			high = max( high, c );
-			mean += c / 9.0;
-
-		} }
 		let p = frame.eye.xyz + wayStraight( uv ) * now_far.x * 1000.0;
 		let q = frame.before * vec4f( p, 1 );
 		let old = q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5;
@@ -210,7 +249,7 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 			// ( where something else stood in the way before, or stood no more, the old picture is worth nothing )
 			let same = smoothstep( 0.35, 0.15, abs( had_far.y - now_far.y ) / max( min( had_far.y, now_far.y ), 0.02 ) );
 			let wide = 0.35 * ( high - low ) + 0.02 * mean;
-			let share = mix( 1.0, 0.07, same );
+			let share = mix( 1.0, select( 0.03, 0.11, own ), same );
 			now = mix( clamp( had, low - wide, high + wide ), now, share );
 			now_far.x = mix( had_far.x, now_far.x, share );
 

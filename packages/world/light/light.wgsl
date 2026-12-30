@@ -141,7 +141,8 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	}
 	let f0 = 0.04;
 	if ( sunk ) { return c; }
-	c += sunny * shine( n, v, sun, kept.a, f0 );
+	// ( a pixel of a far cliff holds metres of rock that look all ways: the film of water on it mirrors the sun in all of them together, not in one flash )
+	c += sunny * shine( n, v, sun, max( kept.a, 0.5 * smoothstep( 0.1, 2.0, distance( p, frame.eye.xyz ) / frame.lens.y ) ), f0 );
 	let back = reflect( way, n );
 	let rough = kept.a;
 	c += bright( normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) ) ) * fresnel( max( dot( n, v ), 0.0 ), f0 ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
