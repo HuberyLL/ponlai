@@ -63,7 +63,7 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays 
 	if ( ! sunk ) {
 
 		let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
-		c = c * airTo( aloft( way ), far ).left * air.a + air.rgb + airBeyond( aloft( way ), far, straightAt( &frame, way ) ) * air.a;
+		c = c * airTo( aloft( way ), far ).left * air.a + air.rgb + airBeyond( aloft( way ), far, straightAt( &frame, way ), above.round ) * air.a;
 
 	}
 	textureStore( lit, at.xy, vec4f( c, 1 ) );

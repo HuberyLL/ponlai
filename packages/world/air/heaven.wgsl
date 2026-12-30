@@ -52,10 +52,9 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	let d = aloft( way );
 	// ( the clouds' picture stands without this one's shift )
 	let q = straightAt( &frame, way );
-	// ( land under the horizon has the clouds before it that are seen there, not those of the sky's lowest line )
 	let wet = textureLoad( depths, at.xy, 0 ) < depth;
 	var clouds = cloudsAt( d, q, wet && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
-	if ( depth > 0.0 && ! wet ) { clouds = cloudsBefore( d, q ); }
+	if ( depth > 0.0 && ! wet ) { clouds = cloudsBefore( q ); }
 	// ( a cloud over burning land is full of its smoke, and lit from below by its glow )
 	var dims = vec3f( 1 );
 	if ( clouds.left < 1.0 && placed_air.size.y > 0.0 ) {
@@ -86,8 +85,8 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides. And the grey light under a closed
 			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )
 			let air = airTo( d, stop );
-			let grey = skyLight( vec3f( 0.0, 1.0, 0.0 ) ) / PI * ( 1.0 - air.left ) * ( 1.0 - min( clouds.kept / max( clouds.left, 0.02 ), vec3f( 1.0 ) ) );
-			let over = max( clouds.light - clouds.left * grey * dims, vec3f( 0.0 ) ) + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims;
+			let grey = greyUnder( clouds, 1.0 - air.left, 1.0 );
+			let over = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims;
 			l = mix( l, over, within * own * smoothstep( 0.97, 0.5, clouds.left ) );
 
 		}

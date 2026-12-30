@@ -204,7 +204,11 @@ fn endsAt( shifted: vec2f ) -> f32 {
 
 		let d = aloft( way );
 		let air = airTo( d, far );
-		light = light * air.left + airUnder( d, far, ends, straightAt( &frame, way ), false ) * all_;
+		// ( where the way ends at land that is the end of the look at the clouds too; else the sea's edge parts their picture )
+		let q = straightAt( &frame, way );
+		var clouds = cloudsAt( d, q, d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
+		if ( ends < POOLS_END && eye.y + way.y * ends > frame.lens.w + 3.0 ) { clouds = cloudsBefore( q ); }
+		light = light * air.left + airUnder( d, far, ends, clouds ) * all_;
 
 	}
 	textureStore( into, at, vec4f( light, left ) );
