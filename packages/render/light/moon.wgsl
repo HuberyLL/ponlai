@@ -61,6 +61,20 @@ fn beamReaching( p: vec3f, turn: u32 ) -> f32 {
 
 }
 
+fn beamPast( p: vec3f, turn: u32 ) -> f32 {
+
+	var sum = 0.0;
+	let each = moony.directions / RINGS;
+	for ( var j = 0u; j < RINGS; j ++ ) {
+
+		let i = j * each + ( turn + j * 5 ) % each;
+		sum += moonSeen( i, p, vec4f( beamToward( i ), WIDE ) );
+
+	}
+	return sum / f32( RINGS );
+
+}
+
 fn beamTurned( p: vec3f, d: vec3f, turn: u32 ) -> f32 {
 
 	var sum = 0.0;

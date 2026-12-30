@@ -112,8 +112,6 @@ export class OpenWorld {
 	/** what is asked where nothing was laid over the picture */
 	private readonly bareLaid: GpuTexture;
 	private readonly maps: GpuTexture;
-	/** how deep in the wood each place is, and how high it lies, for the eye */
-	private readonly from: FromAbove;
 	private readonly heights: GpuTexture;
 	readonly things: Things;
 	private readonly far: Far;
@@ -156,7 +154,6 @@ export class OpenWorld {
 		this.upscaled = new Upscaled( kit, upscaler );
 		this.mean = new Mean( kit );
 		this.betweens = new Between( kit );
-		this.from = from;
 		this.frame = kit.buffer( 'frame', RAINS + 4 * 8, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.smoothly = kit.sampler( 'smoothly', true );
 		this.repeating = kit.sampler( 'repeating', true, 'repeat', 'repeat', 8 );
@@ -257,22 +254,13 @@ export class OpenWorld {
 
 	}
 
-	/** How much of the light over the wood its crowns keep from a place, 0 to 1. */
-	private crownsAt( [ x, y, z ]: Vec ): number {
-
-		const { from: { above, height }, cooked } = this, at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / cooked.size + 0.5 ) * MAP - 0.5, 0 ), MAP - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ];
-		const mid = ( of: ArrayLike<number>, step: number, first: number ): number => { const k = j * MAP + i, n = ( o: number ): number => of[ ( k + o ) * step + first ]; return ( n( 0 ) * ( 1 - u ) + n( 1 ) * u ) * ( 1 - v ) + ( n( MAP ) * ( 1 - u ) + n( MAP + 1 ) * u ) * v; }, over = Math.min( Math.max( ( 14 - ( y - mid( height, 1, 0 ) ) ) / 8, 0 ), 1 );
-		return mid( above, 4, 1 ) / 255 * over * over * ( 3 - 2 * over );
-
-	}
-
 	/** One picture of this size, drawn at `scale` of it and gathered to the whole from one to the next. It is left in what `shown` gives. */
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
 		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
 		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
 		this.told.begin();
-		sky.adapt( this.crownsAt( look.eye ), gone );
+		sky.adapt( this.around?.measured ?? null, gone );
 		sky.go( look.still ? 0 : gone, still, sea );
 		const rains = sky.rains, blows = gale( rains.hard );
 		const { way: sun, half: sunWide } = sky.lamp;

@@ -71,7 +71,8 @@ from `game/`.
   and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
   it. It puts the render pipeline's parts together into a frame
   (`World.ts`): the land's light, its haze, the clouds' shade and the exposure all come from the sky
-  (`air/Sky.ts`). Whatever it draws hands over the same of each pixel: its colour, which way it
+  (`air/Sky.ts`); the exposure also goes by how much light there is all round the eye
+  (`light/meter.wgsl`), as in a wood. Whatever it draws hands over the same of each pixel: its colour, which way it
   faces, how far off it is and how far it has moved. The light is laid on that: within some three
   hundred metres the light system's (`packages/render/light/`), which follows the eye over the land
   (`light/Around.ts`), beyond that a simpler one with the sun's shadows from two maps
