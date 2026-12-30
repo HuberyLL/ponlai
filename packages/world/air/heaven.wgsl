@@ -99,8 +99,8 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 		let level = vec3f( d.xy, max( d.z, 0.0005 ) );
 		l = held( d ) * ( clouds.light + clouds.kept * textureSampleLevel( world, smooth_, round_at( level ), 0.0 ).xyz ) + clouds.left * textureLoad( heaven, at.xy, 0 ).xyz + rings( d, clouds.far, 1.0 - clouds.left, q );
 		if ( heavens.ring.w > 0.0 ) { l += heavens.ring.w * ( textureSampleLevel( flash, smooth_, q, 0.0 ).xyz + textureLoad( bolt, at.xy, 0 ).xyz ); }
-		// ( the rain round the eye stands before the sky as before the land; the clear air's own light the sky has already )
-		if ( frame.rain.x > 0.0 ) {
+		// ( the rain or snow round the eye stands before the sky as before the land; the clear air's own light the sky has already )
+		if ( frame.was.w > 0.0 ) {
 
 			let n = vec2f( textureDimensions( fog ).xy );
 			let air = textureSampleLevel( fog, smooth_, vec3f( clamp( uv, 0.5 / n, 1.0 - 0.5 / n ), slice( min( 0.95 * FOG_FAR, rainsFrom( &frame ) / max( way.y, 1e-3 ) ) ) ), 0.0 );

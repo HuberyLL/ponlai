@@ -15,7 +15,7 @@ struct Frame {
 	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
 	squares: array<mat4x4f, SQUARES>,           // from the world into each of the sun's squares ( light/Squares.ts ), as many as `world` says
 	reach: array<vec4f, SQUARES>,               // how wide a square is, metres, how deep, and one over its texels
-	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl ); how much higher than over the sea the low clouds hang
+	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl ); how much higher than over the sea the low clouds hang; how hard it comes down at all, as rain or as snow
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
 	grounds: array<vec4f, 3>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
 	rain: vec4f,            // how hard it rains, 1 a downpour; how wet that has left what lies open: up to 0.6 water soaks in, then it stands on things as a film; how much drips from the crowns; and whether `roofs` ( rain/rained.wgsl ) tells of what stands here
@@ -80,6 +80,6 @@ fn agreeOf( told: f32 ) -> f32 { return floor( told / 2 ) / 15; }
 fn rainsFrom( f: ptr<uniform, Frame> ) -> f32 { return 900.0 + ( *f ).was.z; }
 /**
  * How much of the light on its way through the rain a metre scatters: from a downpour one sees half a mile ( about twice what Atlas 1953 measured, as a rain that is
- * seen has large drops ). High land is looked over from miles away and would be lost in that: there a mountain ten miles off still stands pale behind it.
+ * seen has large drops ); snow hides no less. High land is looked over from miles away and would be lost in that: there a mountain ten miles off still stands pale behind it.
  */
-fn rainVeil( f: ptr<uniform, Frame> ) -> f32 { return 0.005 * pow( 0.03, min( ( *f ).was.z / 1700.0, 1.0 ) ) * pow( ( *f ).rain.x, 1.3 ); }
+fn rainVeil( f: ptr<uniform, Frame> ) -> f32 { return 0.005 * pow( 0.03, min( ( *f ).was.z / 1700.0, 1.0 ) ) * pow( ( *f ).was.w, 1.3 ); }

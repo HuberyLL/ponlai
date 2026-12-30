@@ -173,7 +173,7 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_a
 		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light );
 		let behind = clouds.left * clear.left * c;
 		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl. Whoever is up in the clouds has them before the rain )
-		if ( frame.rain.x > 0 ) {
+		if ( frame.was.w > 0 ) {
 
 			let near = textureSampleLevel( fog, smoothly, vec3f( uv, slice( min( far, clouds.far ) ) ), 0 );
 			let rain = near.rgb * ( 1 - near.a );
