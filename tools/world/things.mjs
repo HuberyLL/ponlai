@@ -4,7 +4,7 @@
 // Each is grown whole from the island's numbers, taken through packages/render/detail with every coarser level of it, and
 // kept without the levels that are finer than an eye on foot can tell ( `least`, metres ), which are most of its bytes.
 // Then all are joined into one: artifacts/world/things/{things.json,nodes.bin,blocks.bin,parts.bin,corners.bin,triangles.bin,
-// sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for with other numbers or by --only, or is written in another form ( Pack.ts `FORM` ).
+// sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for by --only, with another `least` or in another form ( Pack.ts `FORM` ); its colours are always those of today.
 import '../kit/qos.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -126,11 +126,11 @@ function topsOf( { blocks, corners, triangles }, [ x, , z, r ], side ) {
 
 }
 
-/** All of them as one: every number that says where something lies is moved on by what stands before it. */
-function join( list ) {
+/** All of them as one: every number that says where something lies is moved on by what stands before it. A plant's surfaces have the colours that its numbers tell now: for another colour nothing has to grow again. */
+async function join( list ) {
 
 	const all = { nodes: [], blocks: [], parts: [], corners: [], triangles: [], sheets: [] }, at = { nodes: 0, blocks: 0, parts: 0, corners: 0, triangles: 0, sheets: 0 }, told = [], materials = [], known = new Map();
-	const EACH = { nodes: 8, blocks: 16, parts: 16, corners: 1, triangles: 1 };
+	const EACH = { nodes: 8, blocks: 16, parts: 16, corners: 1, triangles: 1 }, { FLORA } = await load( 'game/content/plants/index.ts' );
 	for ( const { name } of list ) {
 
 		const dir = path.join( OUT, name ), t = JSON.parse( readFileSync( path.join( dir, 'thing.json' ), 'utf8' ) ), read = ( k ) => { const b = readFileSync( path.join( dir, `${ k }.bin` ) ); return new Uint32Array( b.buffer.slice( b.byteOffset, b.byteOffset + b.length ) ); }, got = Object.fromEntries( Object.keys( EACH ).map( ( k ) => [ k, read( k ) ] ) ), sheets = readFileSync( path.join( dir, 'sheets.bin' ) ), one = sheets.length / t.materials.length;
@@ -138,7 +138,7 @@ function join( list ) {
 		const own = t.materials.map( ( m, k ) => {
 
 			const key = `${ t.kind }/${ m.name }`;
-			if ( ! known.has( key ) ) { known.set( key, materials.length ); materials.push( { ...m, surface: { ...m.surface, sheet: at.sheets } } ); all.sheets.push( sheets.subarray( k * one, ( k + 1 ) * one ) ); at.sheets ++; }
+			if ( ! known.has( key ) ) { known.set( key, materials.length ); materials.push( { ...m, surface: { ...( FLORA[ t.kind ]?.surfaces[ m.name ] ?? m.surface ), paint: undefined, sheet: at.sheets } } ); all.sheets.push( sheets.subarray( k * one, ( k + 1 ) * one ) ); at.sheets ++; }
 			return known.get( key );
 
 		} );
@@ -171,7 +171,7 @@ else {
 		for ( let t; ( t = todo.shift() ); ) failed += await new Promise( ( done ) => spawn( process.execPath, [ '--max-old-space-size=12000', new URL( import.meta.url ).pathname, `--one=${ t.name }` ], { stdio: 'inherit' } ).on( 'exit', ( code ) => { if ( code ) console.log( `${ t.name } failed` ); done( code ? 1 : 0 ); } ) );
 
 	} ) );
-	join( THINGS.filter( built ) );
+	await join( THINGS.filter( built ) );
 	process.exit( failed ? 1 : 0 );
 
 }
