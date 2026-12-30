@@ -126,8 +126,8 @@ if ( ! isMainThread && workerData?.cook ) {
 
 	};
 
-	/** Whether an area is cut finer than the first level's ground is anywhere: of a world cooked coarse that alone is grown. */
-	const finer = ( { x0, z0, x1, z1 } ) => least < JOB || fine.some( ( [ a, b, c, d ] ) => x0 < c && x1 > a && z0 < d && z1 > b );
+	/** Whether an area is cut finer than the first level's ground is anywhere: of a world cooked coarse that alone is grown, and it does for tiles of half its cells, too. */
+	const finer = ( { x0, z0, x1, z1 } ) => least < JOB - 1 || fine.some( ( [ a, b, c, d ] ) => x0 < c && x1 > a && z0 < d && z1 > b );
 	/** The ground of a tile's area with its rivers' beds cut in, and what it tells of a place. */
 	const groundOf = ( level, x0, z0, x1, z1 ) => {
 
