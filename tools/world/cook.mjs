@@ -24,8 +24,10 @@ import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
 import { bedAt, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
 import { growFirst, partsOf, share } from '../terrain/grow.mjs';
-import { meshTile } from '../terrain/mesh.mjs';
+import { meshTile, withoutCrumbs } from '../terrain/mesh.mjs';
 
+/** a stone less wide than this that hangs on nothing is no part of the ground, metres */
+const CRUMB = 24;
 /** the side of the area a worker takes at a time, as a tile's level: the wider ones are cut from the first level of the ground alone */
 const JOB = TOP;
 /** the widest level of a world: a dozen of its tiles go into a side, or as few of the usual widest */
@@ -158,8 +160,8 @@ if ( ! isMainThread && workerData?.cook ) {
 				if ( near.far < near.half + reach + 4 ) out[ 0 ] = Math.min( out[ 0 ], near.level - 0.24 * near.half - 3 - reach );
 
 			};
-			const mesh = meshTile( solid, span, x0, z0, STEPS, v, cellOf( 0 ) ), { chart: c, set } = own, { pos, nor, cells } = mesh, place = new Map(), told = new Map();
-			for ( let k = 0; k < cells.length; k += 3 ) place.set( ( cells[ k ] + 2 + ( cells[ k + 2 ] + 2 ) * 256 ) * 65536 + cells[ k + 1 ] + 32768, k / 3 );
+			const { mesh, gone } = withoutCrumbs( meshTile( solid, span, x0, z0, STEPS, v, cellOf( 0 ) ), Math.max( CRUMB, 3 * v ) ), { chart: c, set } = own, { pos, nor, cells } = mesh, place = new Map(), told = new Map();
+			for ( let k = 0; k < cells.length; k += 3 ) if ( ! gone[ k / 3 ] ) place.set( ( cells[ k ] + 2 + ( cells[ k + 2 ] + 2 ) * 256 ) * 65536 + cells[ k + 1 ] + 32768, k / 3 );
 			/** what the ground is at a corner: how hard its bed is, a lot of its own for each bed, how likely it is loose, and how much water comes by */
 			const tell = ( k ) => {
 
@@ -168,7 +170,9 @@ if ( ! isMainThread && workerData?.cook ) {
 				const lot = ( Math.imul( bedded, 0x9e3779b1 ) >>> 24 ) / 255;
 				const laid = layer > 0 && soft.length ? 1 : 0;
 				river( x, z, near );
-				const wet = Math.max( near.far < Infinity ? clamp( 1 - ( near.far - near.half ) / ( 2 + 1.5 * near.half ), 0, 1 ) * clamp( 1 - ( y - near.level ) / 1.2, 0, 1 ) : 0, clamp( Math.log2( linearAt( c, c.flow, x, z ) / 2000 ) / 9, 0, 0.7 ) );
+				// ( nothing grows under water: a bowl has stones for its floor, as a river has )
+				const stands = bowlAt( chart.bowls, x, z ), under = ( past, over, level ) => clamp( 1 - past / over, 0, 1 ) * clamp( 1 - ( y - level ) / 1.2, 0, 1 );
+				const wet = Math.max( near.far < Infinity ? under( near.far - near.half, 2 + 1.5 * near.half, near.level ) : 0, stands ? under( stands.past, 2, stands.bowl.level ) : 0, clamp( Math.log2( linearAt( c, c.flow, x, z ) / 2000 ) / 9, 0, 0.7 ) );
 				const what = byte( rock.hardness( bedded ) ) + byte( lot ) * 256 + byte( Math.max( laid, loose / 0.6 ) * clamp( ( up - 0.5 ) / 0.2, 0, 1 ) ) * 65536 + byte( wet ) * 16777216;
 				told.set( k, what );
 				return what;

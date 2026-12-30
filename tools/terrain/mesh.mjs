@@ -108,3 +108,37 @@ export function meshTile( solid, span, x0, z0, n, v, signs = v ) {
 	return { pos: Float32Array.from( pos ), nor: Float32Array.from( nor ), idx: Uint32Array.from( idx ), cells: Int32Array.from( cells ) };
 
 }
+
+/**
+ * Leaves out of a mesh whatever hangs on nothing and is less than `least` metres across. Close by a steep wall the roughness of its rock now
+ * and then has a surface of its own, a stone in the air or a hole within the rock. What goes on past the square is not known whole, and stays.
+ * Returns the mesh and which of its vertices are gone.
+ */
+export function withoutCrumbs( mesh, least ) {
+
+	const { pos, idx } = mesh, n = pos.length / 3, root = Int32Array.from( { length: n }, ( _, k ) => k ), ends = new Map(), gone = new Uint8Array( n );
+	const find = ( a ) => { while ( root[ a ] !== a ) a = root[ a ] = root[ root[ a ] ]; return a; };
+	for ( let q = 0; q < idx.length; q += 3 ) for ( let e = 0; e < 3; e ++ ) root[ find( idx[ q + e ] ) ] = find( idx[ q ] );
+	const bits = new Map();
+	for ( let q = 0; q < idx.length; q ++ ) {
+
+		const k = idx[ q ], r = find( k ), box = bits.get( r ) ?? { low: [ Infinity, Infinity, Infinity ], high: [ - Infinity, - Infinity, - Infinity ], open: 0 };
+		for ( let c = 0; c < 3; c ++ ) { box.low[ c ] = Math.min( box.low[ c ], pos[ k * 3 + c ] ); box.high[ c ] = Math.max( box.high[ c ], pos[ k * 3 + c ] ); }
+		bits.set( r, box );
+
+	}
+	const small = new Map( [ ...bits ].filter( ( [ , { low, high } ] ) => Math.hypot( ...high.map( ( v, c ) => v - low[ c ] ) ) < least ) );
+	if ( ! small.size ) return { mesh, gone };
+	// ( whole is what has another triangle beyond every edge )
+	for ( let q = 0; q < idx.length; q += 3 ) if ( small.has( find( idx[ q ] ) ) ) for ( let e = 0; e < 3; e ++ ) {
+
+		const a = idx[ q + e ], b = idx[ q + ( e + 1 ) % 3 ], back = b * n + a;
+		if ( ends.get( back ) ) ends.set( back, ends.get( back ) - 1 ); else ends.set( a * n + b, ( ends.get( a * n + b ) ?? 0 ) + 1 );
+
+	}
+	for ( const [ key, much ] of ends ) if ( much ) small.delete( find( key % n ) );
+	const left = [];
+	for ( let q = 0; q < idx.length; q += 3 ) if ( small.has( find( idx[ q ] ) ) ) gone[ idx[ q ] ] = gone[ idx[ q + 1 ] ] = gone[ idx[ q + 2 ] ] = 1; else left.push( idx[ q ], idx[ q + 1 ], idx[ q + 2 ] );
+	return { mesh: { ...mesh, idx: Uint32Array.from( left ) }, gone };
+
+}
