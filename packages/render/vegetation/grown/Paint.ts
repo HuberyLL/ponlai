@@ -67,7 +67,8 @@ export function paintBlade( p: BladePaint, seed: number ): Painting {
 
 		const rng = mulberry32( ( seed * 7919 + tile * 104729 ) >>> 0 ), ox = rng() * 100, oy = rng() * 100, shift = [ rng(), rng() ];
 		const spots = Array.from( { length: Math.round( ( p.spots ?? 0 ) * ( 0.4 + 1.2 * rng() ) ) }, () => ( { x: ( rng() * 2 - 1 ) * halfLength * 0.9, y: 0.06 + 0.9 * rng(), r: 0.006 + 0.03 * rng() ** 3, old: rng() < 0.85 ? 1 : - 0.6 } ) );
-		const holes = Array.from( { length: rng() < ( p.holes ?? 0 ) ? 1 + Math.floor( rng() * 5 ) : 0 }, () => ( { x: ( rng() < 0.6 ? Math.sign( rng() - 0.5 ) * ( 0.7 + 0.35 * rng() ) : rng() * 1.6 - 0.8 ) * halfLength, y: 0.1 + 0.8 * rng(), r: 0.012 + 0.035 * rng() ** 2 } ) );
+		// (never as wide as half the blade: a hole right across a narrow leaf leaves its end hanging in the air)
+		const holes = Array.from( { length: rng() < ( p.holes ?? 0 ) ? 1 + Math.floor( rng() * 5 ) : 0 }, () => ( { x: ( rng() < 0.6 ? Math.sign( rng() - 0.5 ) * ( 0.7 + 0.35 * rng() ) : rng() * 1.6 - 0.8 ) * halfLength, y: 0.1 + 0.8 * rng(), r: Math.min( 0.012 + 0.035 * rng() ** 2, 0.64 * halfLength ) } ) );
 		for ( let py = 0; py < height; py ++ ) {
 
 			const y = ( py + 0.5 ) / height, h = outline( p.outline, y ) * halfLength;
