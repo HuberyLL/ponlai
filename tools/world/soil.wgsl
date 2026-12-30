@@ -1,6 +1,9 @@
-// needs: frame.wgsl, corner.wgsl, shares.wgsl, ground.wgsl
+// needs: frame.wgsl, corner.wgsl, shares.wgsl, damp.wgsl, rained.wgsl, ground.wgsl
 // What colour the ground of a world has seen from right above, the lawn on it: tools/world/soil.mjs draws it square by square
 // and gathers so many small pixels in each place of its map.
+/** ( ground.wgsl asks how wet the sea has left it: only its bed is, waves come and go ) */
+fn washedAt( p: vec3f, over: f32 ) -> vec2f { return vec2f( 0, select( 0.0, 1.0, p.y < frame.lens.w ) ); }
+fn roughOf( rough: f32, wet: vec2f ) -> f32 { return rough; }
 struct From { middle: vec2f, half: f32, high: f32 }
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 12 ) var<uniform> lay: From;
@@ -61,7 +64,7 @@ fn grassAt( at: vec2f, turf: f32, wood: f32, broad: f32, close: f32 ) -> vec4f {
 
 	let n = normalize( i.faces );
 	// ( as from afar: the finest grain of it is not asked )
-	let s = groundAt( i.at, n, i.what, dpdx( i.at ), dpdy( i.at ), 1e3 );
+	let s = groundAt( i.at, n, i.what, dpdx( i.at ), dpdy( i.at ), 1e3, i.clip.xy );
 	let lies = sharesAt( i.at, n, i.what, 0 );
 	let turf = lies.share[ TURF ] * smoothstep( 0.6, 0.2, lies.bare ) * smoothstep( 0.1, 0.35, lies.share[ TURF ] );
 	let grass = grassAt( i.at.xz, turf, lies.seen.y, lies.broad, lies.close );
