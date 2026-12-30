@@ -67,13 +67,13 @@ struct Told { @location( 0 ) face: vec4f, @location( 1 ) moved: vec4f }     // s
 	let x = ( i.across.x + 17.0 * way.x + 31.0 * way.y ) * finer;
 	let body = bodyOf( x, second, wide * finer );
 	// ( at the lip it is whole; then it tears, at its edges first, and the sooner the less it is )
-	let whole = mix( mix( 1.25, 0.6, smoothstep( 0.2, 7.0, since ) ), mix( 0.95, 0.52, smoothstep( 0.0, 0.7, since ) ), i.little );
+	let whole = mix( mix( 1.25, 0.6, smoothstep( 0.2, 7.0, since ) ), mix( 0.8, 0.5, smoothstep( 0.0, 0.5, since ) ), i.little );
 	let torn = 0.5 + 0.35 * i.across.y / ( i.across.y + abs( i.across.x ) + 1 );
 	let edge = smoothstep( 0.0, 1.0, i.across.y / ( 0.5 + 0.25 * since ) + ( body - 0.5 ) * 2.2 );
 	var much = clamp( ( body - 1 + whole ) * 2.6 + torn - 0.35, 0.0, 1.0 ) * edge;
 	// ( and the stones of the lip part it into threads, with the rock bare between them )
-	let threads = mix( smoothstep( 0.3, 0.55, uneven( vec2f( x / 2.6, 0.3 * since ), 15 ) ), 0.6, smoothstep( 0.3, 1.0, wide ) );
-	much *= mix( 1.0, threads, i.little * smoothstep( 0.0, 0.35, since ) );
+	let threads = mix( smoothstep( 0.42, 0.62, uneven( vec2f( x / 2.6, 0.3 * since ), 15 ) ), 0.45, smoothstep( 0.3, 1.0, wide ) );
+	much *= mix( 1.0, threads, i.little );
 	if ( much < 0.02 + 0.96 * woven( i.clip.xy, frame.lens.z ) ) { discard; }
 	// it faces away from the rock and up; its strands stand out one beside the other
 	let right = vec3f( -way.y, 0, way.x );
