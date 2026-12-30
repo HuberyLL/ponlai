@@ -47,6 +47,8 @@ class Lying<T> {
 
 	private readonly half: number;
 	private readonly all = new Map<number, T[]>();
+	/** the cells of each row of which something is there, in their order, and how much */
+	private readonly filled: ( { at: number[]; many: number[] } | undefined )[] = [];
 
 	constructor( size: number ) {
 
@@ -62,6 +64,25 @@ class Lying<T> {
 	}
 
 	at( i: number, j: number ): readonly T[] { return this.all.get( i * 65536 + j ) ?? []; }
+
+	/** Tells that something of a cell is there now, or no more. */
+	fill( i: number, j: number, more: 1 | - 1 ): void {
+
+		const row = this.filled[ i ] ??= { at: [], many: [] };
+		let k = row.at.findIndex( ( v ) => v >= j );
+		if ( k < 0 ) k = row.at.length;
+		if ( row.at[ k ] !== j ) { row.at.splice( k, 0, j ); row.many.splice( k, 0, 0 ); }
+		row.many[ k ] += more;
+		if ( row.many[ k ] === 0 ) { row.at.splice( k, 1 ); row.many.splice( k, 1 ); }
+
+	}
+
+	/** The cells between two corners, both with them, of which something is there: row by row, and those of a row one after another. */
+	*filledIn( i0: number, j0: number, i1: number, j1: number ): Generator<[ number, number ]> {
+
+		for ( let i = i0; i <= i1; i ++ ) for ( const j of this.filled[ i ]?.at ?? [] ) if ( j > j1 ) break; else if ( j >= j0 ) yield [ i, j ];
+
+	}
 
 	near( x: number, z: number ): T[] {
 
@@ -162,7 +183,7 @@ export class Things {
 			by.get( key )!.push( o );
 
 		}
-		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); }
+		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); this.byCell.fill( i, j, 1 ); }
 
 	}
 
@@ -204,7 +225,8 @@ export class Things {
 	*lots( x0: number, z0: number, x1: number, z1: number ): Generator<{ lot: Lot; x: number; z: number }> {
 
 		const cell = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + this.half ) / CELL ), 0 ), 2 * this.half / CELL - 1 );
-		for ( let i = cell( x0 ), last = cell( x1 ); i <= last; i ++ ) for ( let j = cell( z0 ), end = cell( z1 ); j <= end; j ++ ) {
+		// ( a low sun looks far over a world: most of the cells that it looks over are bare, or not known )
+		for ( const [ i, j ] of this.byCell.filledIn( cell( x0 ), cell( z0 ), cell( x1 ), cell( z1 ) ) ) {
 
 			const at = { x: i * CELL - this.half, z: j * CELL - this.half };
 			for ( const lot of this.standing.get( i * 65536 + j ) ?? [] ) yield { lot, ...at };
@@ -260,6 +282,7 @@ export class Things {
 
 			const { cell, bytes } = this.arrived.shift()!;
 			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ) );
+			this.byCell.fill( cell.i, cell.j, 1 );
 			// ( where the eye has only just come to nobody has seen it bare )
 			cell.grown = this.fresh ? 1 : 0;
 			if ( ! this.fresh ) this.growing.add( cell );
@@ -281,7 +304,7 @@ export class Things {
 		for ( const crowd of [ 1, 2 ] ) for ( const cell of this.cells[ crowd ] ) {
 
 			const d = off( cell ), far = FETCHED[ crowd ];
-			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
+			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; this.byCell.fill( cell.i, cell.j, - 1 ); } continue; }
 			if ( cell.held ) { if ( fresh && d < far ) this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false, cell.grown ); continue; }
 			if ( d < far ) this.whole = false;
 			if ( cell.asked ) continue;

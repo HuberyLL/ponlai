@@ -99,7 +99,7 @@ export class Water {
 	/** Draws what is seen of it through `clip`; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is; `dry`: there has been none for a while. */
 	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: boolean ): void {
 
-		const net = dry ? ASKING : NET, { sea, river, flow } = this.nets.find( clip, eye, net, this.sea, this.shallows.rivers ? this.shallows.stands : null ), pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
+		const net = dry ? ASKING : NET, { sea, river, flow } = this.nets.find( clip, eye, net, this.sea, this.shallows.rivers ? this.shallows.stands : null, faces.height ), pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
 		pass.beginOcclusionQuery( 0 );
 		for ( const [ vertex, { first, count } ] of Object.entries( { sea, river, flow } ) ) {
 
