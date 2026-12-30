@@ -2,8 +2,9 @@
 //
 // A land is what a scene kneads: heights, the water, where people walk, where the wood stands, and rough rocks
 // that stand on it, each with the kind of rock it is made of; `bed` is the kind that shows where the land is
-// too steep for loose ground. x goes to the right, z toward the viewer.
-const { noise3, smoothstep } = await import( new URL( '../../../packages/render/util/noise.ts', import.meta.url ) );
+// too steep for loose ground; `ground` names the surfaces it has, if they are not the island's. x goes to the right, z
+// toward the viewer.
+const { noise3, smoothstep } = await import( new URL( '../../../packages/render/util/noise.ts', import.meta.url ) ), { LOOSE_GROUND } = await import( new URL( '../../content/ground/index.ts', import.meta.url ) );
 
 const roll = ( list, x, z, s = 0 ) => list.reduce( ( y, [ length, high ] ) => y + high * noise3( x / length + s, 0.7 + s, z / length - s ), 0 );
 /** How far a point is from a line of points [ x, z ]. */
@@ -106,13 +107,14 @@ const point = ( () => {
 } )();
 
 /** The four simple shapes every rock face has to look good on, one set of numbers for all: a boulder, a low step, an upright
- * wall and a pillar, in a row on even ground; in the `shallows` they stand in water, in the `deep` under it, and the `cliffs` are `k` times as large. */
-const row = ( water, k = 1 ) => {
+ * wall and a pillar, in a row on even ground; in the `shallows` they stand in water, in the `deep` under it, and the `cliffs` are `k` times as large; so are the `crags`, on
+ * a mountain's bare earth. */
+const row = ( water, k = 1, ground ) => {
 
 	const height = ( x, z ) => k * roll( [ [ 3.1, 0.07 ], [ 1.1, 0.03 ] ], x / k, z / k, 5 ), sized = ( v ) => v.map( ( a ) => a * k );
 	const shape = ( at, half, round, turn, box, lumps = 0.12 ) => ( { body: block( sized( at ), sized( half ), round * k, turn, lumps * k ), box: sized( box ) } );
 	return {
-		box: sized( [ - 8.4, 8.4, - 3.4, 3.6 ] ), land: water === undefined ? { height, wood: () => 0.55 } : { height, water, waves: 0.06 * k },
+		box: sized( [ - 8.4, 8.4, - 3.4, 3.6 ] ), ...( ground && { ground } ), land: water === undefined ? { height, wood: () => 0.55 } : { height, water, waves: 0.06 * k },
 		rocks: [
 			shape( [ - 6, 0.62, 0.2 ], [ 1.25, 0.85, 1 ], 0.62, 0.3, [ - 7.7, - 4.3, - 0.5, 1.9, - 1.6, 1.9 ] ),
 			shape( [ - 2.4, 0.02, - 0.9 ], [ 1.5, 0.62, 1.3 ], 0.16, 0.1, [ - 4.3, - 0.5, - 0.5, 1.1, - 2.6, 0.8 ], 0.16 ),
@@ -128,9 +130,11 @@ const row = ( water, k = 1 ) => {
 const only = ( name ) => {
 
 	const water = { 'sea-bed': 0.45, 'wet-sand': - 0.05, pebbles: - 0.05 }[ name ], under = { 'reef-rubble': 'dry-sand', 'limestone-rubble': 'soil' }[ name ], all = ( k ) => () => name === k ? 1 : 0;
+	// (the island's own, or another's: then it has that surface alone)
+	const known = [ ...LOOSE_GROUND.surfaces.map( ( s ) => s.name ), ...LOOSE_GROUND.stones.map( ( s ) => s.kind ) ].includes( name );
 	const heap = ( x, z, from, to ) => 1 - smoothstep( from, to, Math.hypot( 0.4 * x, 0.8 * z ) + roll( [ [ 1.6, 0.7 ], [ 0.6, 0.25 ] ], x, z, 29 ) );
 	return {
-		box: [ - 11, 11, - 9, 9 ],
+		box: [ - 11, 11, - 9, 9 ], ...( known ? {} : { ground: [ name ] } ),
 		land: {
 			height: ( x, z ) => roll( [ [ 6, 0.3 ], [ 2.2, 0.07 ], [ 0.7, 0.02 ] ], x, z, 9 ) + ( under ? 0.3 * heap( x, z, 0.1, 2.3 ) : 0 ), ...( water === undefined ? {} : { water, waves: name === 'pebbles' ? 0.02 : 0.12 } ),
 			wood: all( 'wood-soil' ), walked: all( 'trodden-soil' ), washed: all( 'pebbles' ), asked: under ? { [ under ]: () => 1, [ name ]: ( x, z ) => 2.3 * heap( x, z, - 0.5, 3.8 ) } : { [ name ]: () => 1 },
@@ -140,13 +144,34 @@ const only = ( name ) => {
 
 };
 
-const LANDS = { cove, mouth, point, plain: row(), shallows: row( 0.24 ), deep: row( 3.6 ), cliffs: row( 1.4, 7 ) };
+/** A way of a surface that winds through others, `way:<surface>[:<beside it>…]`, or up a slope, `stair:<surface>…`. */
+const winding = ( name, beside, slope ) => {
+
+	const half = 1.25, line = ( z ) => 0.5 * z + 1.5 * Math.sin( z / 5.5 ), lean = ( z ) => 0.5 + 1.5 / 5.5 * Math.cos( z / 5.5 ), long = [ 0 ], FROM = - 24, STEP = 0.1;
+	for ( let z = FROM; z < 24; z += STEP ) long.push( long.at( - 1 ) + STEP * Math.hypot( 1, lean( z + STEP / 2 ) ) );
+	const along = ( z ) => { const t = ( z - FROM ) / STEP, i = Math.max( 0, Math.min( long.length - 2, Math.floor( t ) ) ); return long[ i ] + ( long[ i + 1 ] - long[ i ] ) * ( t - i ); }, middle = along( 0 );
+	// (a place's own two measures there: how far along the way it is, away from the viewer, and how far aside)
+	const way = ( x, z, out ) => { const l = lean( z ), d = Math.hypot( 1, l ), off = x - line( z ); out[ 0 ] = middle - along( z ) - off * l / d; out[ 1 ] = off / d; }, at = new Float64Array( 2 );
+	const aside = ( x, z ) => { way( x, z, at ); return Math.abs( at[ 1 ] ); };
+	return {
+		box: [ - 11, 11, - 9, 9 ], ground: [ name, ...beside ],
+		land: {
+			way, asked: { [ name ]: ( x, z ) => 1 - smoothstep( half - 0.25, half + 0.25, aside( x, z ) + roll( [ [ 1.3, 0.12 ], [ 0.4, 0.06 ] ], x, z, 3 ) ), ...( beside.length > 1 ? { [ beside[ 0 ] ]: ( x, z ) => ( 1 - smoothstep( half + 0.1, half + 1.3, aside( x, z ) + roll( [ [ 1.6, 0.5 ], [ 0.5, 0.25 ] ], x, z, 23 ) ) ) } : {} ) },
+			height: ( x, z ) => { way( x, z, at ); const off = smoothstep( half, half + 1.6, Math.abs( at[ 1 ] ) ), own = slope * at[ 0 ]; return own + off * ( roll( [ [ 6, 0.5 ], [ 2.2, 0.14 ] ], x, z, 9 ) + 0.1 * ( slope ? 1 : 0.3 ) ); },
+		},
+		rocks: [],
+	};
+
+};
+
+const LANDS = { cove, mouth, point, plain: row(), shallows: row( 0.24 ), deep: row( 3.6 ), cliffs: row( 1.4, 7 ), crags: row( undefined, 7, [ 'summit-earth' ] ) };
 
 /** A land by its name. */
 export function landOf( name ) {
 
-	const land = LANDS[ name ] ?? ( name.startsWith( 'only-' ) ? only( name.slice( 5 ) ) : null );
-	if ( ! land ) throw new Error( `no land '${ name }' (${ Object.keys( LANDS ).join( ', ' ) }, only-<surface>)` );
+	const [ kind, what, ...beside ] = name.split( ':' );
+	const land = LANDS[ name ] ?? ( name.startsWith( 'only-' ) ? only( name.slice( 5 ) ) : kind === 'way' || kind === 'stair' ? winding( what, beside.length ? beside : [ 'turf-earth' ], kind === 'stair' ? 0.44 : 0 ) : null );
+	if ( ! land ) throw new Error( `no land '${ name }' (${ Object.keys( LANDS ).join( ', ' ) }, only-<surface>, way:<surface>[:<beside it>…], stair:<surface>[:…])` );
 	return land;
 
 }

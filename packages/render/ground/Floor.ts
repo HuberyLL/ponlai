@@ -4,7 +4,8 @@
 // of whatever lies there, feet along a path, what has fallen and gathered at the foot of rock and stones. Nothing
 // lies on the ground as on a table: soil and sand are heaped against it. Over that each surface has a height of its
 // own, its relief, and sinks as it thins out; where two meet, whichever stands higher shows. So sand fills the hollows of the soil before it
-// covers it, and a border winds round every clod and stone without having been drawn.
+// covers it, and a border winds round every clod and stone without having been drawn. A surface of pieces, a pavement or
+// fallen leaves ( Pieces.ts ), lies on another one, which shows by the same rule wherever no piece covers it.
 //
 // Nothing here knows a place by its coordinates: one set of numbers lies on any land.
 import { noise3, smoothstep } from '../util/noise.ts';
@@ -12,6 +13,7 @@ import { type Roll, type Stone, roll } from './Body.ts';
 import type { GrainNumbers } from './Grain.ts';
 import { type Land, type Range, type Site, Sites, type Where, share, site } from './Land.ts';
 import { type Body, chance } from './Mass.ts';
+import { falls, type Met, type Pieces, met, piece } from './Pieces.ts';
 import { type ReliefNumbers, relief } from './Relief.ts';
 import { type RockMesh, SKIN_VALUES, type Skin, type Spot } from './Rock.ts';
 import { DRY, type SkinNumbers, WAVES, skinOf } from './Skin.ts';
@@ -34,8 +36,15 @@ export interface SurfaceNumbers {
 	swell: Roll;
 	/** what is smaller, and stands against its neighbour's */
 	relief: ReliefNumbers;
+	/** the pieces it is made of, the name of the surface they lie on, and how far below their faces that one lies, metres. Where
+	 * it borders on another surface a piece is there whole or not at all */
+	pieces?: Pieces;
+	on?: string;
+	under?: number;
 	skin: SkinNumbers;
 	grain: GrainNumbers;
+	/** the light it gives itself, against its colour: molten rock */
+	glows?: number;
 }
 
 export interface FloorNumbers {
@@ -106,6 +115,17 @@ export class Floor implements Under {
 	private readonly here = site();
 	private readonly there = site();
 	private readonly part: Float64Array;
+	/** for each surface of pieces the one it lies on, else -1; and the piece last met */
+	private readonly beds: readonly number[];
+	private readonly meets: Met = met();
+	/** how far along x and z a metre along the rows leads there, and a metre across them; the way's own two measures */
+	private readonly frame = new Float64Array( 4 );
+	private readonly ways = new Float64Array( 2 );
+	private readonly over = site();
+	/** what shows through a surface of pieces, and through the one below that */
+	private readonly spare: readonly Float64Array[];
+	/** how far the last piece met is cut into the slope it lies on, metres */
+	private dug = 0;
 
 	/** `kinds` are the stones' bodies, one for each set; `rocks` those that stand on the land. */
 	constructor( numbers: FloorNumbers, land: Land, seed: number, kinds: readonly Stone[], rocks: readonly Standing[] = [] ) {
@@ -119,6 +139,9 @@ export class Floor implements Under {
 		this.surf = land.water === undefined ? 0 : numbers.drift[ 1 ].up * ( land.waves ?? WAVES );
 		this.rocks = rocks;
 		this.part = new Float64Array( numbers.surfaces.length );
+		this.beds = numbers.surfaces.map( ( n ) => n.pieces ? this.names.indexOf( n.on ?? '' ) : - 1 );
+		numbers.surfaces.forEach( ( n, k ) => { if ( n.pieces && this.beds[ k ] < 0 ) throw new Error( `ground: '${ n.name }' lies on '${ n.on }', which is not there` ); } );
+		this.spare = numbers.surfaces.map( () => new Float64Array( numbers.surfaces.length ) );
 		this.strewn = new Strewn( numbers.stones, kinds, seed, this );
 		this.skins = numbers.surfaces.map( ( n ) => skinOf( n.skin, seed, land.water ?? DRY ) );
 
@@ -224,6 +247,76 @@ export class Floor implements Under {
 
 	}
 
+	/** The piece of the surface `k` at a place, in `meets`: whole or not at all, by how much of the surface there is at its middle. How much
+	 * higher its own middle is than the land there comes on top, if it lies level. */
+	private met( k: number, x: number, z: number ): Met {
+
+		const { land, seed, frame, ways, meets } = this, { name, pieces, lies, under = 0 } = this.numbers.surfaces[ k ], n = pieces!;
+		const turn = n.as === 'fallen' ? 0 : n.turn ?? 0, c = Math.cos( turn ), t = Math.sin( turn );
+		let u = x, v = z, xu = 1, zu = 0, xv = 0, zv = 1;
+		if ( land.way && n.as !== 'fallen' ) {
+
+			// (how the way's own two measures change with x and z, turned about: how x and z change with those)
+			const E = 0.02;
+			land.way( x + E, z, ways );
+			const ux = ways[ 0 ], vx = ways[ 1 ];
+			land.way( x, z + E, ways );
+			const uz = ways[ 0 ], vz = ways[ 1 ];
+			land.way( x, z, ways );
+			[ u, v ] = ways;
+			const a = ( ux - u ) / E, b = ( uz - u ) / E, p = ( vx - v ) / E, q = ( vz - v ) / E, d = a * q - b * p || 1;
+			xu = q / d;
+			zu = - p / d;
+			xv = - b / d;
+			zv = a / d;
+
+		}
+		frame[ 0 ] = xu * c - xv * t;
+		frame[ 1 ] = zu * c - zv * t;
+		frame[ 2 ] = xu * t + xv * c;
+		frame[ 3 ] = zu * t + zv * c;
+		const wants = land.asked?.[ name ];
+		piece( n, seed + 601 + k * 17, u * c - v * t, u * t + v * c, ( du, dv, key ) => {
+
+			const X = x + du * frame[ 0 ] + dv * frame[ 2 ], Z = z + du * frame[ 1 ] + dv * frame[ 3 ];
+			// (the last of the surfaces takes what the others leave)
+			const much = k === this.names.length - 1 ? 1 : ( wants?.( X, Z ) ?? 0 ) + ( lies ? share( lies, this.sites.at( X, Z, this.over ) ) : 0 );
+			return much >= 1 || much > ( n.as === 'fallen' ? chance( key, 71 ) : 0.35 + 0.3 * chance( key, 71 ) );
+
+		}, meets );
+		meets.level = 0;
+		if ( n.as !== 'fallen' ) {
+
+			if ( n.level ) meets.high += meets.level = n.level * ( land.height( x + meets.u * frame[ 0 ] + meets.v * frame[ 2 ], z + meets.u * frame[ 1 ] + meets.v * frame[ 3 ] ) - land.height( x, z ) );
+			// (a step's front falls to the face of the one below it)
+			meets.high += falls( n, meets.edge, under + 2 * Math.max( 0, meets.level ) );
+
+		}
+		return meets;
+
+	}
+
+	/** How high the surface `k` stands at a place against the ground there, metres, with what shows through it: how much of each
+	 * surface there is, in `of`. */
+	private stands( k: number, x: number, y: number, z: number, step: number, walked: number, of: Float64Array, down = 0 ): number {
+
+		const { relief: own, pieces, under = 0 } = this.numbers.surfaces[ k ], bed = this.beds[ k ], seed = this.seed + k * 17;
+		if ( bed < 0 ) { of[ k ] = 1; return relief( own, seed, x, y, z, y, step, walked ); }
+		const m = this.met( k, x, z ), through = this.spare[ down ].fill( 0 ), { u, v } = m, dug = Math.abs( m.level );
+		let high = m.high === - Infinity ? m.high : m.high + relief( own, seed, m.x, y, m.z, y, step, walked );
+		// (what lies level on a slope is cut into it behind and stands out of it in front, and the ground beside it is cut level with it
+		// and with the next one down; what has fallen lies on whatever stands up there, and half spans what is low)
+		const falls = pieces!.as === 'fallen' && high > - Infinity, middle = falls ? this.stands( bed, x + u, y, z + v, step, walked, through, down + 1 ) : 0;
+		const low = this.stands( bed, x, y, z, step, walked, through.fill( 0 ), down + 1 ) - under - dug;
+		if ( falls ) high += Math.max( low, ( low + middle ) / 2 ) + ROUND;
+		const on = high - low > ROUND ? 1 : high - low < - ROUND ? 0 : 0.5 + 0.5 * ( high - low ) / ROUND;
+		for ( let q = 0; q < of.length; q ++ ) of[ q ] = ( 1 - on ) * through[ q ];
+		this.dug = dug;
+		of[ k ] = on;
+		return on === 1 ? high : on === 0 ? low : low + ( high - low ) * on;
+
+	}
+
 	/** How far up the waves have run at a place, 0 to 1, against how far they can: rounds that lie over one another, each a
 	 * wave's tongue. */
 	private run( x: number, z: number, broad: number, seed: number ): number {
@@ -302,7 +395,7 @@ export class Floor implements Under {
 			}
 
 		}
-		const tops = new Float64Array( K ), lies = new Float64Array( K ), walked = new Float32Array( nx * nz ), low = new Float32Array( nx * nz ), wood = new Float32Array( nx * nz ), drift = new Float32Array( nx * nz );
+		const tops = new Float64Array( K ), lies = new Float64Array( K ), through = surfaces.map( () => new Float64Array( K ) ), walked = new Float32Array( nx * nz ), low = new Float32Array( nx * nz ), wood = new Float32Array( nx * nz ), drift = new Float32Array( nx * nz );
 		for ( let j = 0, k = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++, k ++ ) {
 
 			const x = X( i ), z = Z( j ), y = this.base( x, z ) + Math.cbrt( heap[ k ] ), at = this.there;
@@ -311,7 +404,7 @@ export class Floor implements Under {
 			low[ k ] = this.here.low;
 			wood[ k ] = at.wood;
 			drift[ k ] = at.drift;
-			let most = 0, top = - Infinity, high = - Infinity;
+			let most = 0, top = - Infinity, high = - Infinity, cut = 0;
 			for ( let q = 0; q < K; q ++ ) most = Math.max( most, part[ q ] );
 			for ( let q = 0; q < K; q ++ ) {
 
@@ -320,8 +413,23 @@ export class Floor implements Under {
 				// (it thins out towards a border, too thin there for ripples and hollows of its own, and ends strewn over the other:
 				// that says which of the two shows, and heaps up nothing)
 				const thin = smoothstep( 0.95, 0.4, part[ q ] );
+				if ( this.beds[ q ] >= 0 ) {
+
+					// (a piece does not thin out: only what lies between them does)
+					const own = this.stands( q, x, y, z, step, at.walked, through[ q ] );
+					lies[ q ] = tops[ q ] = own - ( 1 - through[ q ][ q ] ) * surfaces[ q ].thick * ( ( most - part[ q ] ) / most ) ** 2;
+					cut = Math.max( cut, this.dug * ( through[ q ][ q ] > 0.5 ? 1 : smoothstep( 0, 0.35, part[ q ] ) ) );
+					continue;
+
+				}
 				lies[ q ] = relief( surfaces[ q ].relief, this.seed + q * 17, x, y, z, y, step, at.walked ) * ( 1 - 0.8 * thin ) - surfaces[ q ].thick * ( ( most - part[ q ] ) / most ) ** 2;
 				tops[ q ] = lies[ q ] + ( thin > 0 ? thin * relief( scatter, this.seed + 211 + q * 17, x, y, z, y, step, 0 ) : 0 );
+
+			}
+			for ( let q = 0; q < K; q ++ ) {
+
+				// (where a step is cut into the slope, so is all that lies round it)
+				if ( this.beds[ q ] < 0 ) { lies[ q ] -= cut; tops[ q ] -= cut; }
 				top = Math.max( top, tops[ q ] );
 				high = Math.max( high, lies[ q ] );
 
@@ -340,6 +448,13 @@ export class Floor implements Under {
 
 				}
 				shares[ k * K + q ] = b * ( 1 - mixed ) + part[ q ] * mixed;
+
+			}
+			for ( let q = 0; q < K; q ++ ) if ( this.beds[ q ] >= 0 && part[ q ] >= 0.01 ) for ( const to of [ shown, shares ] ) {
+
+				const all = to[ k * K + q ];
+				to[ k * K + q ] = 0;
+				if ( all > 0 ) for ( let b = 0; b < K; b ++ ) to[ k * K + b ] += all * through[ q ][ b ];
 
 			}
 			height[ k ] = y + h / all;
@@ -371,7 +486,26 @@ export class Floor implements Under {
 				show[ v * K + q ] = shown[ k * K + q ];
 				const w = shares[ k * K + q ];
 				if ( w < 0.004 ) continue;
-				this.skins[ q ]( spot, out );
+				if ( this.beds[ q ] >= 0 ) {
+
+					// (each piece has a colour of its own and a face cut from somewhere else)
+					const m = this.met( q, spot.x, spot.z ), rim = Math.max( 0, m.edge );
+					spot.own = [ m.x, m.z ];
+					spot.block = spot.piece = m.key;
+					spot.across = 977 * chance( m.key, 81 ) * surfaces[ q ].skin.band;
+					spot.crack = m.rib;
+					// (what feet and rain sweep off a face stays at its rim, and that dries last)
+					const [ , h2, h3 ] = spot.hollow;
+					spot.hollow[ 1 ] += 0.5 * Math.exp( - rim / RIM );
+					spot.hollow[ 2 ] += 0.3 * Math.exp( - rim / RIM / 2.5 );
+					this.skins[ q ]( spot, out );
+					spot.hollow[ 1 ] = h2;
+					spot.hollow[ 2 ] = h3;
+					spot.own = undefined;
+					spot.block = spot.piece = spot.crack = 0;
+					spot.across = 0.2 * noise3( spot.x / 1.3 + s, 7.7, spot.z / 1.3 );
+
+				} else this.skins[ q ]( spot, out );
 				for ( let a = 0; a < SKIN_VALUES; a ++ ) values[ v * SKIN_VALUES + a ] += out[ a ] * w;
 
 			}
@@ -398,6 +532,10 @@ export class Floor implements Under {
 /** The height over which one surface shows less and less beside another, and that over which the ground passes from one to the
  * other, metres. */
 const SOFT = 0.004, THIN = 0.02;
+/** The height over which a piece and what it lies on pass into each other, metres. */
+const ROUND = 0.0015;
+/** How far in from a laid piece's edge dirt and green come, metres. */
+const RIM = 0.035;
 /** How many times as far as its numbers say something is heaped at a stone's foot, and what would still be left there. */
 const HEAPED = 2.4, NONE = Math.exp( - ( HEAPED ** 1.4 ) );
 
