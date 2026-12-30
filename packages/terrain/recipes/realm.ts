@@ -186,7 +186,7 @@ const LONG_ONE = Array.from( { length: 40 }, ( _, k ) => k / 39 ), LAIR = ( t: n
 const WATCHERS = [ [ 80, 71 ], [ 10, 19 ] ];
 
 /** what has a shape of its own that nothing else is to break: the great mountain with its walls and terraces, the hollow one, the one cut four-square, the gate of the sun and that of the river, the pool, the snakes, the nine peaks, the warm bay, the long one and the two that keep watch */
-const SHAPED: Sketch = { any: [ ...( [ [ MOUNTAIN, 1.5 * TABLE ], [ NEST, 1500 ], [ CUT, 1500 ], [ POOL, 1900 ], [ SQUARE, 2700 ], [ ALIKE, 2900 ], [ WARM, 2600 ], [ GATE, 1700 ], [ GARDEN, 1900 ], [ DEEP, 3200 ], [ DRINKER, 1700 ], [ ALTAR, 2300 ], [ HIDDEN, 1500 ], [ SETTING[ 4 ], 1500 ], [ DRAGON[ 1 ], 1900 ], [ FACED, 2600 ], [ DOOR, 2200 ], [ ZITHER, 1300 ], [ DAWN, 1500 ], [ FIELD, 1900 ], ...WATCHERS.map( ( [ , head ] ) => [ [ BROKEN[ 0 ] + 6100 * Math.cos( head * Math.PI / 180 ), BROKEN[ 1 ] + 6100 * Math.sin( head * Math.PI / 180 ) ], 900 ] ) ] as [ Place, number ][] ).map( ( [ at, wide ] ) => ( { area: round( at, wide ), edge: 10 } ) ), { line: LONG_ONE.map( LAIR ), width: 900 }, { line: [ onHim( - 2700 ), onHim( 2800 ) ], width: 900 }, { line: [ [ - 52500, 0 ], [ - 28500, 0 ] ], width: 2400 } ] };
+const SHAPED: Sketch = { any: [ ...( [ [ MOUNTAIN, 1.5 * TABLE ], [ NEST, 1500 ], [ CUT, 1500 ], [ POOL, 1900 ], [ SQUARE, 2700 ], [ ALIKE, 2900 ], [ WARM, 2600 ], [ GATE, 1700 ], [ GARDEN, 1900 ], [ DEEP, 3200 ], [ DRINKER, 1700 ], [ ALTAR, 2300 ], [ HIDDEN, 1500 ], [ SETTING[ 4 ], 1500 ], [ DRAGON[ 1 ], 1900 ], [ FACED, 2600 ], [ DOOR, 2200 ], [ ZITHER, 1300 ], [ DAWN, 1500 ], [ FIELD, 1900 ], [ FOXES, 2600 ], ...WATCHERS.map( ( [ , head ] ) => [ [ BROKEN[ 0 ] + 6100 * Math.cos( head * Math.PI / 180 ), BROKEN[ 1 ] + 6100 * Math.sin( head * Math.PI / 180 ) ], 900 ] ) ] as [ Place, number ][] ).map( ( [ at, wide ] ) => ( { area: round( at, wide ), edge: 10 } ) ), { line: LONG_ONE.map( LAIR ), width: 900 }, { line: [ onHim( - 2700 ), onHim( 2800 ) ], width: 900 }, { line: [ [ - 52500, 0 ], [ - 28500, 0 ] ], width: 2400 } ] };
 
 /** a step of that altar: how far it goes to each side and how high it is */
 const ALTAR_OF = ( wide: number, tall: number ): Partial<Bodies> => ( { rock: sound( 0.03, 1200, 3.4, 26 ), foot: 60, wide: [ 0, wide ], tall: [ 0, tall ], blunt: [ 0.9, 0.9 ], round: [ 1.9, 1.9 ], long: [ 1, 1 ], square: 1, way: 14, rough: 0.09, parts: { wide: 0.25, hold: 0.3, differ: 0.08, cleft: 0.1 } } );
@@ -336,8 +336,7 @@ export const realm: Recipe = {
 				// lately the land has come up once more: hills on the plains, with valleys that are young, and wide ones where the great rivers run
 				...[ INNER, NORTH, SOUTH, WEST ].map( ( land ) => rise( 90, 0.5, land, ARMS ) ),
 				rise( 280, 0.8, { spots: { apart: 2700, share: 0.4, wide: [ 600, 2800 ] }, within: { any: [ INNER, NORTH, SOUTH, WEST ] }, rough: 1500 }, ARMS ),
-				// ( the foxes' hill, so late that no water has cut it up )
-				rise( 1150, 0.1, { area: round( FOXES, 1500 ), edge: 1500, rough: 260 }, ARMS ),
+				rise( 420, 0.1, { area: round( FOXES, 1500 ), edge: 1500, rough: 260 }, ARMS ),
 				// ( and he lies on a bank of his own )
 				rise( 330, 0.15, { line: [ onHim( - 2700 ), onHim( 2800 ) ], width: 760, rough: 160 }, LANES ),
 				rise( 760, 0.12, { area: round( PLOUGHED, 2400, 0.1 ), edge: 1500, rough: 400 }, LANES ),
@@ -361,6 +360,9 @@ export const realm: Recipe = {
 				rise( 640, 0.1, { area: STEP, edge: 260, rough: 900 } ),
 				...FURROWS.map( ( line ) => rise( 230, 0.12, { line, width: 320, rough: 70 }, LANES ) ),
 				{ do: 'subside', where: { area: round( DAMMED, 980, 0.06 ), edge: 120, rough: 160 }, floor: - 20, uneven: 6 },
+				// ( the foxes' hill and the roots of their tails, so late that hardly any water has cut them up )
+				rise( 1050, 0.05, { area: round( FOXES, 2000 ), edge: 1900, rough: 140 }, ARMS ),
+				...TAILS.map( ( line ) => rise( 150, 0.1, { line, width: 420, rough: 90 }, ARMS ) ),
 				rise( 130, 0.06, { area: round( FIELD, 1750, 0.16 ), edge: 900, rough: 420 }, ARMS ),
 				...COILS.map( ( line ) => rise( 62, 0.1, { line, width: 130, rough: 40 } ) ),
 				// ( what the mountains shed at the edge of the world lies under the sea there, and is not cut off )
