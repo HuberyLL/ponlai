@@ -15,6 +15,24 @@ fn farOf( w: f32 ) -> f32 { return FOG_FINE * ( exp2( w * log2( 1 + FOG_FAR / FO
 
 /** the mist that lies on the low ground and the water: how much it scatters, a metre */
 fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ) + select( 0.0, rainVeil( frame.rain.x ), p.y - frame.lens.w < RAINS_FROM ); }
+/** The mist at the feet of falls ( water/Falls.ts ): clouds, thick in the middle, each told by where it is and how wide, and how much it scatters there, a metre. */
+struct Mists { count: vec4f, clouds: array<array<vec4f, 2>, 12> }
+@group( 0 ) @binding( 121 ) var<uniform> mists: Mists;
+/** Where a way from the eye passes through one: how thick it is on it, how far off its middle is, and how wide it is. */
+fn metAt( way: vec3f, k: u32 ) -> vec3f {
+
+	let c = mists.clouds[ k ];
+	let off = c[ 0 ].xyz - frame.eye.xyz;
+	let mid = dot( off, way );
+	let past = off - way * mid;
+	return vec3f( c[ 1 ].x * c[ 0 ].w * 0.8862 * exp( -dot( past, past ) / ( c[ 0 ].w * c[ 0 ].w ) ), mid, c[ 0 ].w );
+
+}
+/** The sum of a bell's curve up to a place, -1 to 1. ( `tanh` of a large number is none on some cards. ) */
+fn bell( at: f32 ) -> f32 { let x = clamp( at, -2.5, 2.5 ); return tanh( 1.2 * x + 0.15 * x * x * x ); }
+/** Light goes to and fro in so thick a cloud, and from the white water and the ground round it: it is hardly blue where the sun does not reach it. */
+fn whiter( light: vec3f ) -> vec3f { return mix( light, vec3f( dot( light, vec3f( 0.2126, 0.7152, 0.0722 ) ) ), 0.65 ); }
+
 /** which way it sends light on ( Cornette and Shanks 1992 ) */
 fn sentBy( c: f32 ) -> f32 {
 
@@ -63,6 +81,11 @@ const ROUND = 0.6 / PI;
 	var gone = 1.0;
 	var before = 0.0;
 	var had = Air( vec3f( 1 ), vec3f( 0 ) );
+	// ( of the clouds only those that lie on this way )
+	var met: array<vec3f, 12>;
+	var many = 0u;
+	for ( var j = 0u; j < u32( mists.count.x ); j ++ ) { let m = metAt( way, j ); if ( m.x > 0.004 ) { met[ many ] = m; many ++; } }
+	var within = 0.0;
 	for ( var k = 0u; k < size.z; k ++ ) {
 
 		let far = farOf( ( f32( k ) + 0.5 ) / f32( size.z ) );
@@ -71,13 +94,24 @@ const ROUND = 0.6 / PI;
 		let air = airTo( d, far );
 		// what the air of this stretch adds: its own light where the lamp shines, grey where not
 		let adds = mix( max( had.left - air.left, vec3f( 0 ) ) * ROUND * s.rgb, max( air.light - had.light, vec3f( 0 ) ), s.a );
-		let part = exp( -mistAt( p ) * ( far - before ) );
+		var thick = mistAt( p ) * ( far - before );
+		var fell = 0.0;
+		if ( many > 0 ) {
+
+			var cloud = 0.0;
+			for ( var j = 0u; j < many; j ++ ) { cloud += met[ j ].x * ( bell( ( far - met[ j ].y ) / met[ j ].z ) - bell( -met[ j ].y / met[ j ].z ) ); }
+			fell = max( cloud - within, 0.0 );
+			thick += fell;
+			within = cloud;
+
+		}
+		let part = exp( -thick );
 		var fires = vec3f( 0 );
 		if ( all( vec3u( at.xy, k ) < textureDimensions( glows ) ) ) { fires = textureLoad( glows, vec3u( at.xy, k ), 0 ).rgb; }
-		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + s.rgb * ROUND + fires ) * ( 1 - part ) );
+		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + mix( s.rgb, whiter( s.rgb ), fell / max( thick, 1e-6 ) ) * ROUND + fires ) * ( 1 - part ) );
 		gone *= part;
 		// ( the fourth: what the mist alone leaves; the clean air's share is told by its colours elsewhere )
-		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) ) ) );
+		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) - within ) ) );
 		before = far;
 		had = air;
 

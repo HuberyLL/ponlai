@@ -19,7 +19,7 @@ type Place = readonly number[];
 /** A stretch of a river as the terrain generator tells it ( packages/terrain/processes/water.ts ): a curve from a past q to b, joined to p where there is one, and the ground whose water runs in it, m². */
 interface Stretch { p: Place | null; a: Place; q: Place; b: Place; flow: number }
 
-/** Straight pieces of rivers, eight numbers each: from x, water level, z, half the width, to the same. */
+/** Straight pieces of rivers, eight numbers each: from x, water level, z, half the width, to the same. A piece that is level and higher than the sea is water that stands, and reaches round its ends too. */
 export const PIECE = 8;
 
 export function piecesOf( stretches: readonly Stretch[], sea: number ): Float32Array {
@@ -38,6 +38,25 @@ export function piecesOf( stretches: readonly Stretch[], sea: number ): Float32A
 			last = now;
 
 		}
+
+	}
+	return Float32Array.from( out );
+
+}
+
+/** Water that stands in a bowl of its own, round a line from a to b, and where it runs over into the next one ( packages/terrain/kernel/bowls.ts ). */
+interface Bowl { a: Place; b: Place; half: number; level: number; out: Place; to: Place; wide: number }
+
+/** The pieces of such water; `levelAt`: how high it stands at a place. */
+export function standing( bowls: readonly Bowl[], levelAt: ( x: number, z: number ) => number | null ): Float32Array {
+
+	const out: number[] = [];
+	for ( const { a, b, half, level, out: from, to, wide } of bowls ) {
+
+		// ( one that is round is told by a line all the same )
+		const short = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) < 1 ? 1 : 0, next = wide ? levelAt( to[ 0 ], to[ 1 ] ) : null;
+		out.push( a[ 0 ], level, a[ 1 ], half, b[ 0 ] + short, level, b[ 1 ], half );
+		if ( next !== null && next < level ) out.push( from[ 0 ], level, from[ 1 ], wide / 2, to[ 0 ], next, to[ 1 ], wide / 2 );
 
 	}
 	return Float32Array.from( out );

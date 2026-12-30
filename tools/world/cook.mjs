@@ -12,6 +12,7 @@
 import { closeSync, createWriteStream, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { bowlAt } from '../../packages/terrain/kernel/bowls.ts';
 import { linearAt } from '../../packages/terrain/kernel/chart.ts';
 import { around, growGround, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
@@ -21,7 +22,7 @@ import { makers } from '../../packages/terrain/makers.ts';
 import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
-import { bedAt, piecesOf, riversNear } from '../../packages/world/land/rivers.ts';
+import { bedAt, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
 import { growFirst, partsOf, share } from '../terrain/grow.mjs';
 import { meshTile } from '../terrain/mesh.mjs';
 
@@ -320,7 +321,9 @@ if ( isMainThread ) {
 	mkdirSync( out, { recursive: true } );
 	const world = growFirst( recipe ), TOPMOST = topOf( recipe.size );
 	console.log( at(), 'the first level grown' );
-	const pieces = piecesOf( streamsIn( world.chart, - half, - half, half, half ), sea ), only = given.only?.split( ',' ).map( Number ) ?? [ - half, - half, half, half ], queue = [];
+	const { bowls } = world.chart, streams = piecesOf( streamsIn( world.chart, - half, - half, half, half ), sea ), bowlOf = ( x, z, past ) => { const at = bowlAt( bowls, x, z ); return at && at.past < past ? at.bowl : null; };
+	// ( a stream that comes to where water stands in bowls ends there: from then on that is its bed )
+	const pieces = streams.filter( ( _, k ) => { const o = k - k % PIECE; return ! bowlOf( ( streams[ o ] + streams[ o + 4 ] ) / 2, ( streams[ o + 2 ] + streams[ o + 6 ] ) / 2, 6 ); } ), only = given.only?.split( ',' ).map( Number ) ?? [ - half, - half, half, half ], queue = [];
 	// ( those under one of the widest tiles follow each other: they share the ground of that )
 	for ( let n = recipe.size / sideOf( TOPMOST ), o = 0; o < n * n; o ++ ) {
 
@@ -415,12 +418,12 @@ if ( isMainThread ) {
 	for ( let level = JOB; level < TOPMOST; level ++ ) for ( const u of tiles ) if ( u.level === level ) { const t = there.get( `${ level + 1 } ${ u.i >> 1 } ${ u.j >> 1 }` ); if ( t ) t.error = Math.max( t.error, u.error * 1.05 ); }
 	const list = Float64Array.from( tiles.flatMap( writeTile ) );
 	writeFileSync( `${ out }tiles.list`, new Uint8Array( list.buffer ) );
-	writeFileSync( `${ out }rivers.bin`, new Uint8Array( pieces.buffer ) );
-	const { dry, cold, snow } = recipe.laws, climate = Boolean( dry || cold );
-	if ( climate ) maps.climate = Float32Array.from( { length: MAP * MAP }, ( _, q ) => { const x = ( q % MAP + 0.5 ) / MAP * recipe.size - half, z = ( Math.floor( q / MAP ) + 0.5 ) / MAP * recipe.size - half; return climateOf( dry ? weigh( dry, x, z, recipe.seed ) : 0, cold ? weigh( cold, x, z, recipe.seed ) : 0 ); } );
+	writeFileSync( `${ out }rivers.bin`, Buffer.concat( [ pieces, standing( bowls, ( x, z ) => bowlOf( x, z, 2 )?.level ?? null ) ].map( ( p ) => Buffer.from( p.buffer ) ) ) );
+	const { dry, cold, burnt, snow } = recipe.laws, climate = Boolean( dry || cold || burnt );
+	if ( climate ) maps.climate = Float32Array.from( { length: MAP * MAP }, ( _, q ) => { const x = ( q % MAP + 0.5 ) / MAP * recipe.size - half, z = ( Math.floor( q / MAP ) + 0.5 ) / MAP * recipe.size - half; return climateOf( ...[ dry, cold, burnt ].map( ( s ) => s ? weigh( s, x, z, recipe.seed ) : 0 ) ); } );
 	writeFileSync( `${ out }maps.bin`, Buffer.concat( Object.values( maps ).map( ( m ) => Buffer.from( m.buffer ) ) ) );
 	writeFileSync( `${ out }world.json`, JSON.stringify( { name, size: recipe.size, sea: recipe.laws.sea, snow, climate, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
-	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / 8 } pieces of river` );
+	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / PIECE } pieces of river, ${ bowls.length } bowls` );
 	for ( let l = TOPMOST; l >= 0; l -- ) { const of = tiles.filter( ( t ) => t.level === l ), e = of.map( ( t ) => t.error ).sort( ( a, b ) => a - b ); console.log( `level ${ l }: ${ of.length } tiles, ${ Math.round( of.reduce( ( s, t ) => s + t.quads, 0 ) / ( of.length || 1 ) ) } quads each, error ${ [ 0.1, 0.5, 0.9 ].map( ( q ) => e[ Math.floor( q * e.length ) ]?.toFixed( 2 ) ).join( ' ' ) }` ); }
 
 }

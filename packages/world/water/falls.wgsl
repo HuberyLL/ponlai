@@ -1,0 +1,88 @@
+// needs: frame.wgsl, and `lot2` and `uneven` of sea.wgsl
+// Water that falls ( Falls.ts ): a curtain from the lip of a cliff to its foot. A place in it is told by how long ago its water went over the
+// lip. What the curtain is like goes by that second alone, so all of it falls as a stone does: slowly at the lip, faster and faster under it, and
+// a strand is drawn out as it goes. The farther down, the more air has come in between, and in the end most of it is spray.
+struct Row { at: vec4f, way: vec4f }                                     // where its middle is, half as wide as it is; which way it leaps, how many seconds since the lip, how fast it falls
+@group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
+@group( 0 ) @binding( 61 ) var<storage, read> rows: array<Row>;          // from one to the next is a stretch of a curtain, where the list says so
+@group( 0 ) @binding( 62 ) var<storage, read> stretches: array<u32>;     // those that are seen
+
+const COLUMNS = 8u;
+/** how fast water runs over a lip, metres a second ( Falls.ts ) */
+const LEAPS = 2.0;
+/** how far the curtain stands out in places, metres */
+const BULGES = 1.6;
+
+struct Out {
+	@builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) across: vec2f,       // metres from its middle, and to its edge
+	@location( 2 ) told: vec4f,                                          // the way it leaps, seconds since the lip, how fast it falls
+	@location( 3 ) @interpolate( flat ) little: f32,                     // 1: hardly any water, a spill; 0: a great fall
+}
+
+fn strand( x: f32, second: f32, wide: f32, long: f32, k: i32 ) -> f32 { return uneven( vec2f( x / wide, second / long ), k ); }
+
+@vertex fn fall( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
+
+	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
+	let row = rows[ stretches[ k ] + corner.y ];
+	let e = f32( vertex / 6 + corner.x ) / f32( COLUMNS ) * 2 - 1;
+	let way = row.way.xy;
+	let x = e * row.at.w * ( 1 + 0.02 * row.way.z );
+	let out = ( strand( x + row.at.x, row.way.z - frame.eye.w, 5.0, 1.3, 3 ) - 0.25 ) * min( BULGES, 0.05 * row.way.w ) * ( 1 - e * e )
+		// ( its sides hang back, no farther than it has leapt: so it is no sheet that is gone when seen from beside )
+		- e * e * min( 0.35 * row.at.w, 0.7 * LEAPS * row.way.z );
+	var o: Out;
+	o.at = row.at.xyz + vec3f( -way.y, 0, way.x ) * x + vec3f( way.x, 0, way.y ) * out;
+	o.across = vec2f( x, ( 1 - abs( e ) ) * row.at.w );
+	o.told = row.way;
+	o.little = 1 - smoothstep( 1.0, 7.0, row.at.w );
+	o.clip = frame.toClip * vec4f( o.at, 1 );
+	return o;
+
+}
+
+/** How much water there is at a place of the curtain, 0 to 1 and a half of it on the whole. What is finer than a pixel, `wide` metres, is only its mean. */
+fn bodyOf( x: f32, second: f32, wide: f32 ) -> f32 {
+
+	let left = 1 - smoothstep( vec4f( 0.25 ), vec4f( 0.8 ), wide / vec4f( 7.0, 2.2, 0.7, 0.22 ) );
+	var sum = 0.5;
+	if ( left.x > 0 ) { sum += left.x * 0.42 * ( strand( x, second, 7.0, 1.1, 11 ) - 0.5 ); }
+	if ( left.y > 0 ) { sum += left.y * 0.4 * ( strand( x, second, 2.2, 0.6, 12 ) - 0.5 ); }
+	if ( left.z > 0 ) { sum += left.z * 0.34 * ( strand( x, second, 0.7, 0.28, 13 ) - 0.5 ); }
+	if ( left.w > 0 ) { sum += left.w * 0.26 * ( strand( x, second, 0.22, 0.12, 14 ) - 0.5 ); }
+	return sum;
+
+}
+
+struct Told { @location( 0 ) face: vec4f, @location( 1 ) moved: vec4f }     // surface.wgsl `Told`; w of the first: 5, water that falls
+@fragment fn falling( i: Out ) -> Told {
+
+	let way = normalize( i.told.xy );
+	let since = i.told.z;
+	let falls = i.told.w;
+	let wide = max( length( dpdx( i.at ) ), length( dpdy( i.at ) ) );
+	let second = since - frame.eye.w;
+	// ( little water falls in finer strands )
+	let finer = mix( 1.0, 3.0, i.little );
+	let x = ( i.across.x + 17.0 * way.x + 31.0 * way.y ) * finer;
+	let body = bodyOf( x, second, wide * finer );
+	// ( at the lip it is whole; then it tears, at its edges first, and the sooner the less it is )
+	let whole = mix( mix( 1.25, 0.6, smoothstep( 0.2, 7.0, since ) ), mix( 0.95, 0.52, smoothstep( 0.0, 0.7, since ) ), i.little );
+	let torn = 0.5 + 0.35 * i.across.y / ( i.across.y + abs( i.across.x ) + 1 );
+	let edge = smoothstep( 0.0, 1.0, i.across.y / ( 0.5 + 0.25 * since ) + ( body - 0.5 ) * 2.2 );
+	var much = clamp( ( body - 1 + whole ) * 2.6 + torn - 0.35, 0.0, 1.0 ) * edge;
+	// ( and the stones of the lip part it into threads, with the rock bare between them )
+	let threads = mix( smoothstep( 0.3, 0.55, uneven( vec2f( x / 2.6, 0.3 * since ), 15 ) ), 0.6, smoothstep( 0.3, 1.0, wide ) );
+	much *= mix( 1.0, threads, i.little * smoothstep( 0.0, 0.35, since ) );
+	if ( much < 0.02 + 0.96 * woven( i.clip.xy, frame.lens.z ) ) { discard; }
+	// it faces away from the rock and up; its strands stand out one beside the other
+	let right = vec3f( -way.y, 0, way.x );
+	let e = max( 0.12, wide );
+	let leans = clamp( ( bodyOf( x + e * finer, second, wide * finer ) - body ) / e, -1.2, 1.2 );
+	var n = normalize( normalize( vec3f( way.x * falls, LEAPS, way.y * falls ) ) - right * leans * 0.8 );
+	let v = normalize( frame.eye.xyz - i.at );
+	if ( dot( n, v ) < 0.02 ) { n = normalize( n + v * ( 0.02 - dot( n, v ) ) ); }
+	let gone = vec3f( way.x * LEAPS, -falls, way.y * LEAPS ) * ( frame.eye.w - frame.was.x );
+	return Told( vec4f( flat8( n ), 0.3, 5 ), vec4f( gone, 0 ) );
+
+}

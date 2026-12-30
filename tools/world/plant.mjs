@@ -124,7 +124,7 @@ if ( ! isMainThread ) {
 		const wet = Math.min( 1, Math.max( 0, Math.log2( Math.max( 1, flow[ o ] / 900 / ( 0.03 + steep ) ) ) / 14 ) );
 		// woods come in stretches with open land between; they like the damp and the slopes, and keep from the sea and from the heights
 		// ( and in them are glades, where an old tree has fallen: the sun comes in there )
-		const glade = ramp( mess( x / 31 + 3.3, z / 31 + 8.1 ) * 0.75 + mess( x / 12, z / 12 + 5.7 ) * 0.25, 0.27, 0.4 ), wood = ( 0.2 + 0.8 * glade ) * ramp( mess( x / 520, z / 520 ) * 0.46 + mess( x / 210 + 31.7, z / 210 ) * 0.34 + mess( x / 74 + 7.9, z / 74 ) * 0.2 + 0.22 * ( wet - 0.4 ) + 0.12 * ramp( steep, 0.12, 0.45 ) + ( wide ? 0.55 * ( mess( x / 4300 + 11.9, z / 4300 ) - 0.3 ) : 0 ), 0.44, 0.58 ) * ( climate ? ramp( Math.abs( climate[ o ] - 0.5 ), 0.22, 0.06 ) : 1 ) * ramp( over, 3.2, 7 ) * ramp( steep, 1.3, 0.85 ) * ramp( over, ...trees );
+		const glade = ramp( mess( x / 31 + 3.3, z / 31 + 8.1 ) * 0.75 + mess( x / 12, z / 12 + 5.7 ) * 0.25, 0.27, 0.4 ), wood = ( 0.2 + 0.8 * glade ) * ramp( mess( x / 520, z / 520 ) * 0.46 + mess( x / 210 + 31.7, z / 210 ) * 0.34 + mess( x / 74 + 7.9, z / 74 ) * 0.2 + 0.22 * ( wet - 0.4 ) + 0.12 * ramp( steep, 0.12, 0.45 ) + ( wide ? 0.55 * ( mess( x / 4300 + 11.9, z / 4300 ) - 0.3 ) : 0 ), 0.44, 0.58 ) * ( climate ? ramp( climate[ o ] < 0.5 ? 0.5 - climate[ o ] : ( climate[ o ] - 0.5 ) * 5 / 3, 0.22, 0.06 ) : 1 ) * ramp( over, 3.2, 7 ) * ramp( steep, 1.3, 0.85 ) * ramp( over, ...trees );
 		map.set( [ byte( open[ Math.min( H - 1, j >> 1 ) * H + Math.min( H - 1, i >> 1 ) ] ), byte( wood ), byte( wet ), byte( climate ? climate[ o ] : 0.5 ) ], o * 4 );
 
 	}

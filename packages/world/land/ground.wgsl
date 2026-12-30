@@ -13,6 +13,10 @@ struct Layer { wide: f32, high: f32, middle: f32, grain: f32, mean: vec3f, sheer
 @group( 0 ) @binding( 8 ) var layerGrains: texture_2d_array<f32>;
 @group( 0 ) @binding( 10 ) var repeating: sampler;
 
+/** What fire has left of the colours of loose ground and of rock: black glass and slag, and ash in drifts, as grey as it lies thick. */
+const BLACK = vec3f( 0.2, 0.185, 0.19 );
+const ASH = vec3f( 0.62, 0.58, 0.58 );
+
 struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32 }     // the last: how deep rain stands there, metres
 struct Taken { colour: vec3f, high: f32, slope: vec2f, rough: f32, open: f32 }
 /** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place. */
@@ -218,7 +222,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 			if ( w <= 0 ) { continue; }
 			let g = 1 / layers[ which[ k ] ].wide;
 			let relief = reliefOf( which[ k ], laid * g, lx * g, ly * g, laids[ k ] );
-			var t = Taken( got[ k ].rgb * mix( vec3f( 1 ), rustOf( which[ k ] ), lies.dry ), got[ k ].a, relief.xy, relief.z, relief.w );
+			var t = Taken( got[ k ].rgb * mix( vec3f( 1 ), rustOf( which[ k ] ), lies.dry * ( 1 - lies.burnt ) ), got[ k ].a, relief.xy, relief.z, relief.w );
 			if ( near > 0 ) {
 
 				let g = grainOf( which[ k ], laid, lx, ly );
@@ -247,6 +251,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		let moss = lies.share[ WOOD ] * smoothstep( -0.1, 0.75, 0.6 * lies.broad + 0.5 * close + 0.4 * small + 1.2 * ( seen.z - 0.3 ) ) * smoothstep( -0.01, 0.02, top );
 		colour = mix( colour * mix( vec3f( 1 ), vec3f( 0.84, 0.95, 1.05 ), lies.share[ WOOD ] ), vec3f( 0.042, 0.062, 0.016 ), 0.7 * moss );
 		colour *= 1 + 0.14 * close + 0.1 * small;
+		if ( lies.burnt > 0 ) { colour *= mix( vec3f( 1 ), mix( BLACK, ASH, smoothstep( 0.15, 0.75, lies.broad + 0.35 * close + 0.3 * ( n.y - 0.9 ) ) ), lies.burnt ); }
 
 	}
 	var bump = select( vec3f( slope.x, 0, slope.y ), select( vec3f( slope, 0 ), vec3f( 0, slope.y, slope.x ), along ), aside );
@@ -306,7 +311,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		// ( and what is seen of a wall from there: water has drawn broad bands down it, pale and dark, grey and brown )
 		let bands = wanderSeen( vec2f( at.x + 0.6 * at.z, 0.16 * at.y ), 130, wide ) + 0.6 * wanderSeen( vec2f( at.z - 0.6 * at.x, 0.2 * at.y ), 37, wide );
 		rc *= mix( vec3f( 1 ), mix( vec3f( 0.6, 0.66, 0.72 ), vec3f( 1.18, 1.13, 1.06 ), clamp( 0.5 + 1.1 * bands, 0.0, 1.0 ) ), smoothstep( 0.25, 1.2, wide ) * ( 1 - 0.5 * lies.dry ) );
-		rc *= bedded * mix( vec3f( 1 ), vec3f( 1.32, 0.98, 0.7 ), lies.dry ) * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
+		rc *= bedded * mix( mix( vec3f( 1 ), vec3f( 1.32, 0.98, 0.7 ), lies.dry ), BLACK * mix( 0.75, 1.5, what.y ), lies.burnt ) * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
 		// ( green holds in the gaps and on what is level, in patches, and leaves the open faces grey )
 		let mossy = smoothstep( 0.48, 0.95, n.y + 0.75 * ( 0.42 - rh ) + 0.3 * close + 0.22 * small + 0.35 * ( seen.z - 0.3 ) );
 		rc = mix( rc, vec3f( 0.062, 0.078, 0.022 ) * ( 0.7 + 0.6 * rh ), mossy * 0.8 * ( 1 - max( lies.dry, lies.snows ) ) );

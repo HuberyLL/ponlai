@@ -70,8 +70,16 @@ export function numbered( { quarters, firsts }: Tile, faces: Uint16Array ): Uint
 
 }
 
-/** How dry a place is and how cold, each 0 to 1, as one number: 1 is a desert, 0 the ice, and a half all that lies between. */
-export const climateOf = ( dry: number, cold: number ): number => 0.5 + 0.5 * Math.max( 0, dry ) - 0.5 * Math.max( 0, cold );
+/**
+ * How dry a place is, how cold, and how much of it fire has burnt, each 0 to 1, as one number: 0 is the ice, a half all that is none of
+ * the three, 0.8 a desert, and 1 burnt land ( shares.wgsl reads it ). So the last has a dry edge round it, and that is kept narrow.
+ */
+export function climateOf( dry: number, cold: number, burnt: number ): number {
+
+	const own = 0.5 + 0.3 * Math.max( 0, dry ) - 0.5 * Math.max( 0, cold ), t = Math.max( 0, Math.min( 1, ( burnt - 0.25 ) / 0.35 ) );
+	return own + ( 1 - own ) * t * t * ( 3 - 2 * t );
+
+}
 
 /** The maps of a whole world, seen from above: how many texels a side. */
 export const MAP = 2048;
@@ -83,10 +91,14 @@ export interface Cooked {
 	sea: number | null;
 	/** how high snow stays all the year, metres, where there is any */
 	snow?: number;
-	/** whether its maps tell where it is dry and where it is cold ( `climateOf` ) */
+	/** whether its maps tell where it is dry, cold or burnt ( `climateOf` ) */
 	climate?: boolean;
 	/** whether its woods stand on the map alone, with their trees only here and there: from afar the ground is then painted as their crowns */
 	crowned?: boolean;
+	/** whether the colours of its ground from above lie there ( tools/world/soil.mjs ) */
+	soil?: boolean;
+	/** whether all of it lies there small as well ( tools/world/squeeze.mjs ): its tiles, each packed by itself ( squeezed.ts ), in tiles.small, where and how long each is there, in the list's order, in places.list, and what is read whole ( sent.ts ) */
+	squeezed?: boolean;
 	/** how high the ground reaches, metres */
 	low: number;
 	high: number;
