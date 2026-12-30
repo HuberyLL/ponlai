@@ -45,13 +45,15 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) );
 	const stands = new Uint32Array( crowd );
 	const kept = 'artifacts/world/things/', built = told<Built>( await file( `${ kept }things.json` ) ), [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ kept }${ n }.bin` ) ) );
-	// ( the first crowd lies in front )
-	let large = 0;
-	for ( let k = 0; k < stands.length; k += ENTRY ) if ( stands[ k + 2 ] === 0 ) large += stands[ k + 4 ];
-	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, await some( 'things.bin', 0, large * ONE * 4 ), ( from, bytes ) => some( 'things.bin', from, bytes ) );
+	// ( the crowds lie one after the other )
+	const many = [ 0, 0 ];
+	for ( let k = 0; k < stands.length; k += ENTRY ) if ( stands[ k + 2 ] < 2 ) many[ stands[ k + 2 ] ] += stands[ k + 4 ];
+	const crowds = await some( 'things.bin', 0, ( many[ 0 ] + many[ 1 ] ) * ONE * 4 ), first = many[ 0 ] * ONE * 4;
+	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, [ crowds.slice( 0, first ), crowds.slice( first ) ], ( from, bytes ) => some( 'things.bin', from, bytes ) );
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
 	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: { ...told<Omit<Surfaced[ 'soil' ], 'colours'>>( await file( `${ near }soil.json` ) ), colours: await file( `${ near }soil.bin` ) } };
-	return new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `artifacts/world/tides/${ cooked.name }.bin` ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, await coming, await Swell.draw( kit ), await upscaler, surfaced );
+	// ( a world whose small plants nobody has looked at from afar yet has none there )
+	return new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `artifacts/world/tides/${ cooked.name }.bin` ) ), rivers: new Float32Array( rivers ), cover: new Uint8Array( await file( `${ place }cover.bin` ).catch( () => new ArrayBuffer( 4 ) ) ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, await coming, await Swell.draw( kit ), await upscaler, surfaced );
 
 }
 

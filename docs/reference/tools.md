@@ -91,6 +91,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Whether the pages on the small land (`cameras.html`, `motions.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
 | Cook a world: grow all of a recipe's ground and cut it into tiles of every fineness | `tools/world/cook.mjs` |
 | Work out of a cooked world where what grows and what water does | `tools/world/plant.mjs` |
+| What a world's small plants look like from where they are no longer drawn | `tools/world/cover.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
 | Bake the surfaces of the ground | `tools/world/surfaces.mjs` |
 | Build what stands in the world, plants and stones, for the detail system | `tools/world/things.mjs` |
