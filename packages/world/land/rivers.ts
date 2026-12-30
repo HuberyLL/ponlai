@@ -63,6 +63,91 @@ export function standing( bowls: readonly Bowl[], levelAt: ( x: number, z: numbe
 
 }
 
+/** What the terrain generator's first level tells of the water that stands on it ( packages/terrain/kernel/types.ts `Chart` ). */
+interface Stood { cell: number; i0: number; j0: number; w: number; h: number; rock: ArrayLike<number>; pool: ArrayLike<number>; part: ArrayLike<number> }
+
+/** How high water stands over the sea on a cell of the first level; - Infinity where none does. */
+const lakeOn = ( { rock, pool, part }: Stood, k: number, sea: number ): number => part[ k ] >= 0 && pool[ k ] > rock[ k ] + 0.01 && pool[ k ] > sea + 0.02 ? pool[ k ] : - Infinity;
+
+/** The pieces of the lakes that lie higher than the sea. Each is covered with rounds of water, all at its level, that go no farther than to the nearest dry ground: where its shore is, the ground tells. */
+export function lakesOf( chart: Stood, sea: number ): Float32Array {
+
+	const { cell, i0, j0, w, h } = chart, n = w * h, seen = new Uint8Array( n ), far = new Map<number, number>(), out: number[] = [];
+	for ( let s = 0; s < n; s ++ ) {
+
+		const level = seen[ s ] ? - Infinity : lakeOn( chart, s, sea );
+		if ( level === - Infinity ) continue;
+		const cells = [ s ], shore: number[] = [];
+		seen[ s ] = 1;
+		for ( const k of cells ) {
+
+			const i = k % w, j = ( k - i ) / w;
+			let ends = false;
+			for ( let d = 0; d < 9; d ++ ) {
+
+				const a = i + d % 3 - 1, b = j + Math.floor( d / 3 ) - 1, o = b * w + a;
+				if ( a < 0 || b < 0 || a >= w || b >= h || Math.abs( lakeOn( chart, o, sea ) - level ) > 0.01 ) { ends = true; continue; }
+				if ( ! seen[ o ] ) { seen[ o ] = 1; cells.push( o ); }
+
+			}
+			if ( ends ) shore.push( k );
+
+		}
+		// how far each of its cells is from the nearest that is none of it, in cells: from the shore inwards, each asks those before it which that was
+		far.clear();
+		const from = new Map<number, [ number, number ]>(), own = new Set( cells );
+		for ( const k of shore ) {
+
+			const i = k % w, j = ( k - i ) / w;
+			let least = Infinity, to: [ number, number ] = [ i, j ];
+			for ( let d = 0; d < 9; d ++ ) { const a = d % 3 - 1, b = Math.floor( d / 3 ) - 1, r = a * a + b * b, o = ( j + b ) * w + i + a; if ( r && r < least && ( i + a < 0 || j + b < 0 || i + a >= w || j + b >= h || ! own.has( o ) ) ) { least = r; to = [ i + a, j + b ]; } }
+			from.set( k, to );
+			far.set( k, Math.sqrt( least ) );
+
+		}
+		for ( let front = shore; front.length; ) {
+
+			const next = new Set<number>();
+			for ( const k of front ) {
+
+				const i = k % w, [ x, y ] = from.get( k )!;
+				for ( const o of [ k - 1, k + 1, k - w, k + w, k - w - 1, k - w + 1, k + w - 1, k + w + 1 ] ) if ( own.has( o ) && Math.abs( o % w - i ) < 2 ) {
+
+					const r = Math.hypot( o % w - x, Math.floor( o / w ) - y );
+					if ( r < ( far.get( o ) ?? Infinity ) - 1e-9 ) { far.set( o, r ); from.set( o, [ x, y ] ); next.add( o ); }
+
+				}
+
+			}
+			front = [ ...next ];
+
+		}
+		// ( the widest first: what one has covered needs no other )
+		const open = new Set( cells.sort( ( a, b ) => far.get( b )! - far.get( a )! || a - b ) );
+		for ( const k of open ) {
+
+			const i = k % w, j = ( k - i ) / w, r = far.get( k )!, x = ( i0 + i + 0.5 ) * cell, z = ( j0 + j + 0.5 ) * cell, reach = Math.floor( r );
+			out.push( x, level, z, r * cell, x + 1, level, z, r * cell );
+			for ( let b = - reach; b <= reach; b ++ ) for ( let a = - reach; a <= reach; a ++ ) if ( Math.hypot( a, b ) + Math.SQRT1_2 <= r ) open.delete( ( j + b ) * w + i + a );
+			open.delete( k );
+
+		}
+
+	}
+	return Float32Array.from( out );
+
+}
+
+/** How high the water of a lake stands at a place or right beside it; - Infinity where there is none. */
+export function lakeAt( chart: Stood, x: number, z: number, sea: number ): number {
+
+	const { cell, i0, j0, w, h } = chart, i = Math.floor( x / cell - 0.5 ) - i0, j = Math.floor( z / cell - 0.5 ) - j0;
+	let level = - Infinity;
+	for ( let d = 0; d < 4; d ++ ) { const a = i + ( d & 1 ), b = j + ( d >> 1 ); if ( a >= 0 && b >= 0 && a < w && b < h ) level = Math.max( level, lakeOn( chart, b * w + a, sea ) ); }
+	return level;
+
+}
+
 /** The nearest river to a place: how far its middle is, half its width and its level there; `far` when there is none so near. */
 export interface Near { far: number; half: number; level: number }
 
