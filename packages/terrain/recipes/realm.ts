@@ -165,6 +165,16 @@ const DRUM: Place = [ 40000, - 3700 ], LONGS = 12, WAVES: { at: Place; way: numb
 	return { at: [ DRUM[ 0 ] + far * Math.cos( a * Math.PI / 180 ), DRUM[ 1 ] + far * Math.sin( a * Math.PI / 180 ) ], way: a + 90, tall: ( 400 - 95 * ring ) * ( 1 - 0.8 * t * t ) * ( 1 + 0.13 * Math.sin( 2.6 * n + ring ) ) };
 
 } ) );
+/** Where the sun sets: beside the dragon's mountain three round waters in a row, and farther south a mountain that is a face to whichever side one stands, and has one arm. Where it rises: a gate from which it comes, that the sea goes through, and at the very end of the east one mountain that has three names and three heads, and a hole for the wind to go in and out by. */
+const DOOR = RISING[ 1 ], END = RISING[ 3 ], DRAGON: Place[] = [ [ - 37800, - 11750 ], [ - 37900, - 10500 ], [ - 37700, - 9300 ] ], FACED = SETTING[ 1 ], ARM: Place[] = [ [ - 1500, 60 ], [ - 2150, 190 ], [ - 2800, 260 ], [ - 3400, 220 ], [ - 3900, 90 ] ].map( ( [ x, z ] ) => [ FACED[ 0 ] + x, FACED[ 1 ] + z ] );
+/** Beside the hole in the sea lies the zither that was thrown away there: how far along it and across it a place is. */
+const ZITHER: Place = [ 33000, 17760 ], onIt = ( u: number, v: number ): Place => [ ZITHER[ 0 ] + 0.978 * u + 0.208 * v, ZITHER[ 1 ] - 0.208 * u + 0.978 * v ], STRINGS = [ - 3, - 2, - 1, 0, 1, 2, 3 ];
+/** On the shore of the inner land a valley between two waters that looks at the sunrise, and at its head the eight heads of the lord of the waters; out before it the stones with which a bird means to fill up the sea. */
+const DAWN: Place = [ 25100, - 7400 ], HEADS: Place[] = Array.from( { length: 8 }, ( _, k ) => { const a = ( 98 + 164 * k / 7 ) * Math.PI / 180; return [ DAWN[ 0 ] + 700 * Math.cos( a ), DAWN[ 1 ] + 700 * Math.sin( a ) ]; } );
+const STONES: Place[] = Array.from( { length: 9 }, ( _, k ) => [ 31200 + 390 * k, - 5400 + 105 * k + 90 * Math.sin( 2.3 * k ) ] );
+/** On the plain in the north of the inner land the battle was: bowls where the thunder struck, and across them three furrows of one claw. */
+const FIELD: Place = [ 2300, - 13300 ], STRUCK = [ [ - 850, - 620, 900, 96 ], [ 760, - 700, 620, 80 ], [ 90, 380, 1100, 105 ], [ 1230, 330, 500, 72 ], [ - 1050, 560, 560, 76 ] ];
+
 /** what is told of as the springs of rivers: on the foxes' hill, in the hollow mountain, three that run into the southern lake, one at the foot of each of six mountains, and the black one that comes out of the black mountain */
 const STREAMS: { at: Place; gives: number }[] = ( [ [ PEAK_OF_RISING, 1500, 700, 80 ], [ HIDDEN, 200, - 2000, 60 ], [ ALTAR, 0, 1900, 70 ], [ THORNS, 1500, 1100, 90 ], [ SHORE, - 1200, 200, 80 ], [ [ - 3000, - 19400 ], 900, 700, 80 ], [ DARKEST, - 1900, 1300, 160 ], [ FOXES, 100, 500, 90 ], [ NEST, 0, - 100, 110 ], [ LAKE, - 4600, 2600, 160 ], [ LAKE, 1500, 5600, 220 ], [ LAKE, 4900, - 1900, 130 ], [ SQUARE, 750, 900, 90 ] ] as [ Place, number, number, number ][] ).map( ( [ [ x, z ], dx, dz, km2 ] ) => ( { at: [ x + dx, z + dz ], gives: km2 * 1e6 } ) );
 /** in the west of the inner land a mountain cut four-square, as if with a knife; in the snow the great bell of a mountain, whose eyes are day and night; and in the eastern sea an island that its own mountains go round */
@@ -176,7 +186,7 @@ const LONG_ONE = Array.from( { length: 40 }, ( _, k ) => k / 39 ), LAIR = ( t: n
 const WATCHERS = [ [ 80, 71 ], [ 10, 19 ] ];
 
 /** what has a shape of its own that nothing else is to break: the great mountain with its walls and terraces, the hollow one, the one cut four-square, the gate of the sun and that of the river, the pool, the snakes, the nine peaks, the warm bay, the long one and the two that keep watch */
-const SHAPED: Sketch = { any: [ ...( [ [ MOUNTAIN, 1.5 * TABLE ], [ NEST, 1500 ], [ CUT, 1500 ], [ POOL, 1900 ], [ SQUARE, 2700 ], [ ALIKE, 2900 ], [ WARM, 2600 ], [ GATE, 1700 ], [ GARDEN, 1900 ], [ DEEP, 3200 ], [ DRINKER, 1700 ], [ ALTAR, 2300 ], [ HIDDEN, 1500 ], [ SETTING[ 4 ], 1500 ], ...WATCHERS.map( ( [ , head ] ) => [ [ BROKEN[ 0 ] + 6100 * Math.cos( head * Math.PI / 180 ), BROKEN[ 1 ] + 6100 * Math.sin( head * Math.PI / 180 ) ], 900 ] ) ] as [ Place, number ][] ).map( ( [ at, wide ] ) => ( { area: round( at, wide ), edge: 10 } ) ), { line: LONG_ONE.map( LAIR ), width: 900 }, { line: [ onHim( - 2700 ), onHim( 2800 ) ], width: 900 }, { line: [ [ - 52500, 0 ], [ - 28500, 0 ] ], width: 2400 } ] };
+const SHAPED: Sketch = { any: [ ...( [ [ MOUNTAIN, 1.5 * TABLE ], [ NEST, 1500 ], [ CUT, 1500 ], [ POOL, 1900 ], [ SQUARE, 2700 ], [ ALIKE, 2900 ], [ WARM, 2600 ], [ GATE, 1700 ], [ GARDEN, 1900 ], [ DEEP, 3200 ], [ DRINKER, 1700 ], [ ALTAR, 2300 ], [ HIDDEN, 1500 ], [ SETTING[ 4 ], 1500 ], [ DRAGON[ 1 ], 1900 ], [ FACED, 2600 ], [ DOOR, 2200 ], [ ZITHER, 1300 ], [ DAWN, 1500 ], [ FIELD, 1900 ], ...WATCHERS.map( ( [ , head ] ) => [ [ BROKEN[ 0 ] + 6100 * Math.cos( head * Math.PI / 180 ), BROKEN[ 1 ] + 6100 * Math.sin( head * Math.PI / 180 ) ], 900 ] ) ] as [ Place, number ][] ).map( ( [ at, wide ] ) => ( { area: round( at, wide ), edge: 10 } ) ), { line: LONG_ONE.map( LAIR ), width: 900 }, { line: [ onHim( - 2700 ), onHim( 2800 ) ], width: 900 }, { line: [ [ - 52500, 0 ], [ - 28500, 0 ] ], width: 2400 } ] };
 
 /** a step of that altar: how far it goes to each side and how high it is */
 const ALTAR_OF = ( wide: number, tall: number ): Partial<Bodies> => ( { rock: sound( 0.03, 1200, 3.4, 26 ), foot: 60, wide: [ 0, wide ], tall: [ 0, tall ], blunt: [ 0.9, 0.9 ], round: [ 1.9, 1.9 ], long: [ 1, 1 ], square: 1, way: 14, rough: 0.09, parts: { wide: 0.25, hold: 0.3, differ: 0.08, cleft: 0.1 } } );
@@ -235,7 +245,7 @@ export const realm: Recipe = {
 			// where the sun rises, and where it sets
 			...[ ...RISING, ...SETTING ].map( ( at, k ): Bodies => ( { ...{ rock: sound( 0.05, 1200, 3, 30 ), foot: - 40, wide: [ 0, [ 1900, 1300, 1600, 2300, 1400, 1700, 1500 ][ k % 7 ] ], tall: [ 0, [ 4300, 5200, 3600, 6200, 4700, 3700, 5000 ][ k % 7 ] ], blunt: [ 0.03, 0.3 ], round: [ 0, 1.1 ], long: [ 1, 1.7 ], rough: 0.5, parts: TOWERS, at },
 				// ( the southernmost in the west has lost its head; the northernmost is square, and a green tree stands on it )
-				...( k === 7 ? { tall: [ 0, 2700 ], blunt: [ 0.56, 0.56 ], round: [ 1.9, 1.9 ], parts: { wide: 0.3, hold: 0.35, differ: 0.12, cleft: 0.14 } } : k === 13 ? { rock: sound( 0.04, 2400, 3.6, 30 ), tall: [ 0, 1900 ], blunt: [ 0.86, 0.86 ], round: [ 1.9, 1.9 ], long: [ 1, 1 ], square: 1, rough: 0.07, parts: { wide: 0.25, hold: 0.3, differ: 0.1, cleft: 0.1 } } : {} ) } ) ),
+				...( k === 8 ? { wide: [ 0, 900 ], tall: [ 0, 2300 ], blunt: [ 0.1, 0.1 ], long: [ 1, 1 ] } : k === 7 ? { tall: [ 0, 2700 ], blunt: [ 0.56, 0.56 ], round: [ 1.9, 1.9 ], parts: { wide: 0.3, hold: 0.35, differ: 0.12, cleft: 0.14 } } : k === 13 ? { rock: sound( 0.04, 2400, 3.6, 30 ), tall: [ 0, 1900 ], blunt: [ 0.86, 0.86 ], round: [ 1.9, 1.9 ], long: [ 1, 1 ], square: 1, rough: 0.07, parts: { wide: 0.25, hold: 0.3, differ: 0.1, cleft: 0.1 } } : {} ) } ) ),
 			// the high island in the eastern sea, and the stacks there and under the winged people
 			{ rock: sound( 0.05, 1000, 3, 30 ), foot: 0, wide: [ 0, 2300 ], tall: [ 0, 3600 ], blunt: [ 0.12, 0.12 ], round: [ 0.5, 0.5 ], long: [ 1.5, 1.5 ], rough: 0.5, parts: TOWERS, at: ISLAND },
 			...[ EASTERN_SEA, WINGED ].map( ( area ): Bodies => ( { rock: sound( 0.06, 700, 3.4, 18 ), foot: - 60, wide: [ 60, 560 ], tall: [ 110, 1150 ], blunt: [ 0.1, 0.5 ], round: [ 0.4, 1.7 ], long: [ 1, 2.4 ], rough: 0.4, parts: WHOLE, apart: 2600, share: 0.4, where: { area, edge: 3000, rough: 1200 }, off: { any: [ { area: round( HOLE, 6200 ), edge: 400 }, LANES ] } } ) ),
@@ -286,6 +296,13 @@ export const realm: Recipe = {
 			// the drum, and the waves round it
 			{ rock: sound( 0.04, 1200, 3.4, 24 ), foot: - 40, wide: [ 0, 700 ], tall: [ 0, 940 ], blunt: [ 0.74, 0.74 ], round: [ 0.9, 0.9 ], long: [ 1.06, 1.06 ], rough: 0.14, parts: { wide: 0.22, hold: 0.3, differ: 0.05, cleft: 0.08 }, at: DRUM },
 			...WAVES.map( ( { at, way, tall } ): Bodies => ( { rock: sound( 0.05, 900, 3, 26 ), foot: - 40, wide: [ 0, 135 ], tall: [ 0, tall + 40 ], blunt: [ 0.03, 0.03 ], round: [ - 0.1, - 0.1 ], long: [ 3.1, 3.1 ], way, rough: 0.16, at } ) ),
+			// the three faces and the arm, the posts of the gate, the zither, the eight heads and the bird's stones
+			...[ 30, 150, 270 ].map( ( a, k ): Bodies => ( { rock: sound( 0.04, 1600, 3.4, 34 ), foot: 0, wide: [ 0, 1050 ], tall: [ 0, 3300 + 260 * k ], blunt: [ 0.16, 0.16 ], round: [ 0.55, 0.55 ], long: [ 1.65, 1.65 ], square: 0.7, way: a + 90, rough: 0.16, parts: { wide: 0.42, hold: 0.4, differ: 0.2, cleft: 0.12 }, at: [ FACED[ 0 ] + 700 * Math.cos( a * Math.PI / 180 ), FACED[ 1 ] + 700 * Math.sin( a * Math.PI / 180 ) ] } ) ),
+			...ARM.map( ( at, k ): Bodies => ( { rock: sound( 0.05, 900, 3, 26 ), foot: - 60, wide: [ 0, [ 330, 290, 300, 240, 330 ][ k ] ], tall: [ 0, [ 1300, 980, 900, 640, 560 ][ k ] ], blunt: [ 0.25, 0.25 ], round: [ 0.9, 0.9 ], long: [ 1.7, 1.7 ], way: 175 + 6 * k, rough: 0.2, parts: WHOLE, at } ) ),
+			...[ - 1, 1 ].map( ( side ): Bodies => ( { rock: sound( 0.04, 1600, 3.6, 30 ), foot: - 60, wide: [ 0, 430 ], tall: [ 0, 2900 + 120 * side ], blunt: [ 0.42, 0.42 ], round: [ 1.2, 1.2 ], long: [ 1.5, 1.5 ], square: 0.6, way: 0, rough: 0.2, parts: WHOLE, at: [ DOOR[ 0 ], DOOR[ 1 ] + 720 * side ] } ) ),
+			{ rock: sound( 0.04, 900, 3.6, 12 ), foot: - 60, wide: [ 0, 600 ], tall: [ 0, 190 ], blunt: [ 0.96, 0.96 ], round: [ 1.8, 1.8 ], long: [ 2.1, 2.1 ], square: 1, way: - 12, rough: 0.02, at: ZITHER },
+			...HEADS.map( ( at, k ): Bodies => ( { rock: sound( 0.04, 1200, 3.4, 20 ), foot: 20, wide: [ 0, 150 ], tall: [ 0, 560 + 60 * ( k * 3 % 4 ) ], blunt: [ 0.4, 0.4 ], round: [ 1.2, 1.2 ], long: [ 1.2, 1.2 ], rough: 0.25, parts: WHOLE, at } ) ),
+			...STONES.flatMap( ( [ x, z ], k ): Bodies[] => [ [ 0, 0, 1 ], [ 105, 70, 0.7 ], [ - 60, 115, 0.55 ] ].map( ( [ dx, dz, size ] ) => ( { rock: sound( 0.05, 700, 3, 12 ), foot: - 60, wide: [ 0, ( 125 - 8 * k ) * size ], tall: [ 0, 60 + ( 190 - 15 * k ) * size ], blunt: [ 0.35, 0.35 ], round: [ 0.8, 0.8 ], long: [ 1.3, 1.3 ], way: 50 * k + 900 * size, rough: 0.3, at: [ x + dx, z + dz ] } ) ) ),
 		],
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
@@ -324,6 +341,9 @@ export const realm: Recipe = {
 				// ( and he lies on a bank of his own )
 				rise( 330, 0.15, { line: [ onHim( - 2700 ), onHim( 2800 ) ], width: 760, rough: 160 }, LANES ),
 				rise( 760, 0.12, { area: round( PLOUGHED, 2400, 0.1 ), edge: 1500, rough: 400 }, LANES ),
+				// ( the two sides of the valley of the dawn, and its floor )
+				...[ - 800, 790 ].map( ( z ) => rise( 420, 0.35, { line: [ [ DAWN[ 0 ] - 500, DAWN[ 1 ] + z ], [ DAWN[ 0 ] + 2250, DAWN[ 1 ] + 0.9 * z ] ], width: 460, rough: 300 }, ARMS ) ),
+				rise( 90, 0.2, { line: [ DAWN, [ DAWN[ 0 ] + 2400, DAWN[ 1 ] ] ], width: 700, rough: 200 }, ARMS ),
 				...TAILS.map( ( line ) => rise( 400, 0.15, { line, width: 560, rough: 240 }, ARMS ) ),
 				// ( and the tableland most of its way )
 				rise( 1500, 0.05, { area: HIGH, edge: 500, rough: 2000 } ),
@@ -341,6 +361,7 @@ export const realm: Recipe = {
 				rise( 640, 0.1, { area: STEP, edge: 260, rough: 900 } ),
 				...FURROWS.map( ( line ) => rise( 230, 0.12, { line, width: 320, rough: 70 }, LANES ) ),
 				{ do: 'subside', where: { area: round( DAMMED, 980, 0.06 ), edge: 120, rough: 160 }, floor: - 20, uneven: 6 },
+				rise( 130, 0.06, { area: round( FIELD, 1750, 0.16 ), edge: 900, rough: 420 }, ARMS ),
 				...COILS.map( ( line ) => rise( 62, 0.1, { line, width: 130, rough: 40 } ) ),
 				// ( what the mountains shed at the edge of the world lies under the sea there, and is not cut off )
 				{ do: 'subside', where: { line: BRINK_LINE, width: 2600, rough: 500 }, floor: - 70, uneven: 14 },
@@ -352,6 +373,10 @@ export const realm: Recipe = {
 				{ do: 'cleave', from: [ DRINKER[ 0 ], DRINKER[ 1 ] + 900 ], to: [ DRINKER[ 0 ], DRINKER[ 1 ] - 2500 ], wide: 380, floor: [ - 40, - 40 ] },
 				// ( the hinge of heaven, as it is called: a gate from east to west through the whole mountain, for the sun and the moon to go down by )
 				{ do: 'cleave', from: [ SETTING[ 4 ][ 0 ] - 3200, SETTING[ 4 ][ 1 ] ], to: [ SETTING[ 4 ][ 0 ] + 3200, SETTING[ 4 ][ 1 ] ], wide: 620, floor: [ 2350, 2350 ] },
+				// ( the gate that it rises by, and the two gaps between the three heads )
+				{ do: 'cleave', from: [ DOOR[ 0 ] - 3200, DOOR[ 1 ] ], to: [ DOOR[ 0 ] + 3200, DOOR[ 1 ] ], wide: 520, floor: [ - 45, - 45 ] },
+				...[ - 1050, 1250 ].map( ( x ): Act => ( { do: 'cleave', from: [ END[ 0 ] + x, - 2600 ], to: [ END[ 0 ] + x + 200, 2400 ], wide: 560, floor: [ 1500, 1500 ] } ) ),
+				{ do: 'subside', where: { area: [ [ - 420, - 300 ], [ 2500, - 380 ], [ 2500, 380 ], [ - 420, 300 ] ].map( ( [ x, z ] ): Place => [ DAWN[ 0 ] + x, DAWN[ 1 ] + z ] ), edge: 90, rough: 130 }, floor: 34, uneven: 5 },
 				{ do: 'subside', where: { line: TOWN, width: 880, rough: 160 }, floor: 460, uneven: 10 },
 				{ do: 'cleave', from: [ HIDDEN[ 0 ] + 350, HIDDEN[ 1 ] + 100 ], to: [ HIDDEN[ 0 ] + 700, HIDDEN[ 1 ] + 3000 ], wide: 170, floor: [ 448, 300 ] },
 				{ do: 'cleave', from: [ - 52500, 0 ], to: [ - 28500, 0 ], wide: 1250, floor: [ - 60, - 60 ] },
@@ -377,6 +402,14 @@ export const realm: Recipe = {
 				{ do: 'cleave', from: [ SQUARE[ 0 ] + 300, SQUARE[ 1 ] + 1900 ], to: [ SQUARE[ 0 ] + 500, SQUARE[ 1 ] + 4200 ], wide: 260, floor: [ 2374, 2340 ] },
 				rise( 400, 0.05, { area: [ [ - 560, - 560 ], [ 560, - 560 ], [ 560, 560 ], [ - 560, 560 ] ].map( ( [ x, z ] ): Place => [ SQUARE[ 0 ] + x, SQUARE[ 1 ] + z ] ), edge: 70, rough: 36 } ),
 				...SNAKES.flatMap( ( line ) => [ rise( 125, 0.12, { line, width: 190, rough: 40 } ), rise( 60, 0.1, { area: round( line[ 0 ], 130 ), edge: 90, rough: 30 } ) ] ),
+				...DRAGON.map( ( at, k ): Act => ( { do: 'subside', where: { area: round( at, 540 - 50 * k, 0.05 ), edge: 40, rough: 50 }, floor: 2380 - 25 * k, uneven: 8 } ) ),
+				{ do: 'burrow', halls: [ - 1700, - 1250, - 800, - 350, 100, 550, 1000, 1450 ].map( ( z, k ) => [ END[ 0 ] + 180 + 50 * Math.sin( 1.7 * k ), 1330 + 12 * k, z, 165, 250 ] ) },
+				{ do: 'subside', where: { area: [ [ - 1200, - 560 ], [ 1200, - 560 ], [ 1200, 560 ], [ - 1200, 560 ] ].map( ( [ u, v ] ) => onIt( u, v ) ), edge: 20, rough: 8 }, floor: 52, uneven: 1 },
+				// ( the strings of the zither, the bar at each end and the bridges, one to each string, askew as they stand )
+				...STRINGS.flatMap( ( k ) => [ rise( 42, 0, { line: [ onIt( - 1080, 150 * k ), onIt( 1080, 150 * k ) ], width: 52, rough: 3 } ), rise( 60, 0, { area: round( onIt( 190 * k - 60, 150 * k ), 40, 0, 0, 360, 10 ), edge: 26 } ) ] ),
+				...[ - 1120, 1120 ].map( ( u ) => rise( 60, 0, { line: [ onIt( u, - 530 ), onIt( u, 530 ) ], width: 70, rough: 4 } ) ),
+				...STRUCK.map( ( [ x, z, wide, deep ] ): Act => ( { do: 'strike', at: [ FIELD[ 0 ] + x, FIELD[ 1 ] + z ], wide, deep, rim: 0.36 * deep, hill: wide > 1000 ? 40 : 0 } ) ),
+				...[ - 330, 0, 330 ].map( ( off, k ): Act => ( { do: 'cleave', from: [ FIELD[ 0 ] + 1250 + 0.7 * off, FIELD[ 1 ] - 1150 + 0.72 * off ], to: [ FIELD[ 0 ] - 1150 + 0.7 * off, FIELD[ 1 ] + 1000 + 0.72 * off ], wide: 130 + 40 * ( k % 2 ), floor: [ 90, 34 ] } ) ),
 				{ do: 'subside', where: { area: round( THREE, 340, 0.2 ), edge: 50, rough: 90 }, floor: 100, uneven: 5 },
 				{ do: 'subside', where: { area: [ [ DEEP[ 0 ] - 520, DEEP[ 1 ] - 520 ], [ DEEP[ 0 ] + 520, DEEP[ 1 ] - 520 ], [ DEEP[ 0 ] + 520, DEEP[ 1 ] + 520 ], [ DEEP[ 0 ] - 520, DEEP[ 1 ] + 520 ] ], edge: 16, rough: 24 }, floor: - 260, uneven: 20 },
 				{ do: 'subside', where: { area: round( DRINKER, 640, 0.12 ), edge: 40, rough: 110 }, floor: - 60, uneven: 12 },
