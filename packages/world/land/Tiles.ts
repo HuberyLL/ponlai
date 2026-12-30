@@ -6,10 +6,10 @@
 // seam, and nothing of it ever changes at once: neither where the eye moves on nor when a tile comes in.
 import { BUFFER, type GpuBuffer, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { shows, type Vec } from '../maths.ts';
-import { ACROSS, BEFORE, bytesOf, cellOf, doubled, numbered, riseOf, sideOf, type Tile, VERTEX } from './format.ts';
+import { ACROSS, BEFORE, cellOf, doubled, numbered, riseOf, sideOf, type Tile, VERTEX } from './format.ts';
 
-/** Where a world's tiles are read from: so many bytes from a place on. */
-export type Read = ( at: number, bytes: number ) => Promise<ArrayBuffer>;
+/** Where the bytes of a world's tiles come from ( format.ts ). */
+export type Read = ( tile: Tile ) => Promise<ArrayBuffer>;
 
 /** Hands out runs of a long buffer and takes them back. */
 class Room {
@@ -290,7 +290,7 @@ export class Tiles {
 			const { ground } = this.wanted.shift()!, { tile } = ground;
 			ground.waiting = true;
 			this.busy ++;
-			void this.read( tile.at, bytesOf( tile ) ).then( ( bytes ) => { this.arrived.push( { ground, bytes } ); }, () => { ground.waiting = false; } ).finally( () => {
+			void this.read( tile ).then( ( bytes ) => { this.arrived.push( { ground, bytes } ); }, () => { ground.waiting = false; } ).finally( () => {
 
 				this.busy --;
 				this.fetch();

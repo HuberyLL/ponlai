@@ -92,6 +92,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Cook a world: grow all of a recipe's ground and cut it into tiles of every fineness | `tools/world/cook.mjs` |
 | Work out of a cooked world where what grows and what water does | `tools/world/plant.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
+| Make a cooked world small enough for a page to fetch it over a network as one goes; whether it is still the same (`--check`) | `tools/world/squeeze.mjs` |
 | Bake the surfaces of the ground | `tools/world/surfaces.mjs` |
 | Build what stands in the world, plants and stones, for the detail system | `tools/world/things.mjs` |
 | The ground's colour by place (renders), and points over what stands on it, for the light between things | `tools/world/soil.mjs`, `tools/world/strew.mjs` |

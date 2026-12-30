@@ -78,7 +78,7 @@ export function tilesOf( high: High ): { list: Tile[]; read: Read } {
 
 	}
 	// ( where a tile lies is here its number )
-	return { list, read: ( at ) => Promise.resolve( bytes[ at ] ) };
+	return { list, read: ( { at } ) => Promise.resolve( bytes[ at ] ) };
 
 }
 
