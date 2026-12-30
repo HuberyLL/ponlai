@@ -6,6 +6,7 @@
 import type { Blocks, Chart, Cracks, Ground, Heap, Piece, Process, Setting, Spot } from './types.ts';
 import type { Part } from './evaluate.ts';
 import { cellAt, cellX, cellZ, linearAt, newChart, smoothAt } from './chart.ts';
+import { bowlsIn } from './bowls.ts';
 import { airAt, hollowsIn, POINT, wall } from './hollow.ts';
 import { filled } from './laid.ts';
 import { cracked, FREE, owner } from './refine.ts';
@@ -47,7 +48,7 @@ export function join( set: Setting, above: Chart, cell: number, parts: Part[], x
 	}
 	for ( let k = 0; k < chart.rock.length; k ++ ) if ( chart.part[ k ] < 0 ) chart.rock[ k ] = chart.low[ k ] = smoothAt( above, above.rock, cellX( chart, k ), cellZ( chart, k ) );
 	if ( cracked( set.rock, cell ) ) chart.blocks = joinBlocks( parts, set, chart );
-	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], hollows: hollowsIn( above.hollows, x0, z0, x1, z1, DEEP ), close };
+	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], hollows: hollowsIn( above.hollows, x0, z0, x1, z1, DEEP ), bowls: bowlsIn( above.bowls, x0, z0, x1, z1 ), close };
 	settle( g );
 	return g;
 
@@ -400,7 +401,7 @@ export function nearby( g: Ground, x0: number, z0: number, x1: number, z1: numbe
 	// a piece brings along what was hollow in it, from where it was
 	const from = pieces.map( ( { centre: [ x, , z ], reach: r } ) => [ x - r, z - r, x + r, z + r ] ), all = [ [ x0, z0, x1, z1 ], ...from ];
 	const box = all.reduce( ( a, b ) => [ Math.min( a[ 0 ], b[ 0 ] ), Math.min( a[ 1 ], b[ 1 ] ), Math.max( a[ 2 ], b[ 2 ] ), Math.max( a[ 3 ], b[ 3 ] ) ] );
-	return { ...g, pieces, hollows: hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] ) };
+	return { ...g, pieces, hollows: hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] ), bowls: bowlsIn( g.bowls, x0, z0, x1, z1 ) };
 
 }
 

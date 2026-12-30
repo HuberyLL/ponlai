@@ -7,6 +7,7 @@
 //
 // No name of a landform appears in this folder. If one is needed here, the design has failed.
 
+import type { Bowl } from './bowls.ts';
 import type { Sketch } from './sketch.ts';
 
 /** `width` is how closely one looks, in metres: what is smaller may be left out. y is up in the rock's own frame. */
@@ -63,9 +64,10 @@ export interface Laws {
 	sea: number | null;
 	/** how high snow stays all the year, metres; without it there is none. The ground does not ask: it is for whoever shows it. */
 	snow?: number;
-	/** where it hardly ever rains: there running water cuts next to nothing. And where it is so cold that snow lies down to the sea; for this too the ground does not ask */
+	/** where it hardly ever rains: there running water cuts next to nothing. And where it is so cold that snow lies down to the sea, and where fire has left the rock black and nothing grows; for these too the ground does not ask */
 	dry?: Sketch;
 	cold?: Sketch;
+	burnt?: Sketch;
 }
 
 /** Ground worked on as heights over a plane: cell centres lie at ( index + 0.5 ) * cell. */
@@ -95,6 +97,8 @@ export interface Chart {
 	blocks: Blocks | null;
 	/** the air in the rock */
 	hollows: Hollow[];
+	/** water that stands in bowls of its own making */
+	bowls: Bowl[];
 	/** 1 where that is open to the sky, and water goes down into it */
 	sinks: Uint8Array;
 	/** the level of the water that stands on a cell, or right below it on its way down, metres; - Infinity where there is none. The cell lies under it where its rock is lower */
@@ -189,6 +193,7 @@ export interface Ground {
 	heaps: Heap[];
 	pieces: Piece[];
 	hollows: Hollow[];
+	bowls: Bowl[];
 	/** the processes of the last level, asked place by place */
 	close: Process[];
 }

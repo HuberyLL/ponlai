@@ -23,6 +23,8 @@
 // 8. Ice wears no pit under itself deeper than it was thick, where it lies nothing can cut the ground, and
 //    beside it that is common rock.
 // 9. The blocks that a slope is cut into make that slope again, and no stairs.
+// 10. Water in bowls is held in by their rims all round, but where it runs over; two areas agree on them; and
+//    where a blade of rock is pierced there is a way through it and a roof over that.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
 //
 // Output: a line per check, then the digest of each recipe: the first level and six parts. Two
@@ -38,6 +40,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { growGround, growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
+import { bowlAt, shapedAt } from '../../packages/terrain/kernel/bowls.ts';
 import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
 import { cellAt, cellX, cellZ, smoothAt } from '../../packages/terrain/kernel/chart.ts';
 import { newQueue } from '../../packages/terrain/kernel/queue.ts';
@@ -335,6 +338,57 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 	}
 	const most = off.sort( ( p, q ) => p - q )[ Math.floor( 0.9 * off.length ) ];
 	expect( most > 0.5 ? [ `one place in ten is more than ${ most.toFixed( 1 ) } m off it` ] : [], `caves: the blocks of a slope make that slope again: nine places in ten of ${ off.length } within ${ most.toFixed( 2 ) } m` );
+
+}
+
+// 10. bowls on a slope, and beside it blades of rock with a hole through them ( `realm` has both far from its middle )
+{
+
+	const { realm } = recipes, on = ( x0, x1 ) => ( { area: [ [ x0, - 900 ], [ x1, - 900 ], [ x1, 900 ], [ x0, 900 ] ], edge: 200 } ), blades = realm.rock.bodies.find( ( b ) => b.long[ 0 ] === 2.4 );
+	const small = {
+		...realm, size: 3072, start: 60, rock: { ...realm.rock, regions: [], bodies: [ { ...blades, foot: 0, apart: 600, share: 1, where: on( - 1200, - 300 ) } ] }, laws: { down: realm.laws.down, fall: true, sea: 0 },
+		levels: [ { cell: 16, eras: [
+			{ years: 1, steps: 1, acts: [ { do: 'uplift', metres: 260, uneven: 0, where: { area: [ [ 1100, - 1500 ], [ 1500, - 1500 ], [ 1500, 1500 ], [ 1100, 1500 ] ], edge: 1300 } }, { do: 'uncover' } ] },
+			{ years: 1, steps: 1, acts: [ { do: 'terrace', where: on( 400, 1000 ), apart: 26, step: 4, wide: [ 10, 46 ], long: [ 0.3, 1.8 ] }, { do: 'pierce', where: on( - 1200, - 300 ), apart: 900, share: 1, thick: 330, least: 110 } ] },
+		] }, realm.levels[ 1 ], { cell: 0, eras: [ { years: 0, steps: 0, acts: realm.levels[ 2 ].eras[ 0 ].acts.filter( ( a ) => a.do !== 'hover' ) } ] } ],
+	}, { chart: { bowls, hollows } } = growFirst( small ), faults = [];
+	let shore = 0;
+	// ( the water ends a little way outside the line that it is told by: packages/world/land/rivers.ts. The fault: it stands a metre higher than its bowl was made for )
+	const wets = 1.4, over = prove ? 1 : 0, wet = ( x, z ) => { const o = bowlAt( bowls, x, z ); return o && o.past < wets && shapedAt( bowls, x, z, small.seed ) < o.bowl.level + over ? o.bowl : null; };
+	for ( let z = - 700; z < 700; z ++ ) for ( let x = 400; x < 1000; x ++ ) {
+
+		const own = wet( x, z );
+		if ( ! own ) continue;
+		for ( const [ u, v ] of [ [ x + 1, z ], [ x - 1, z ], [ x, z + 1 ], [ x, z - 1 ] ] ) {
+
+			if ( wet( u, v ) === own ) continue;
+			shore ++;
+			if ( shapedAt( bowls, u, v, small.seed ) < own.level + over - 0.1 && ! ( own.wide && Math.hypot( u - own.out[ 0 ], v - own.out[ 1 ] ) < 2 * own.wide ) ) faults.push( `water at ${ x }, ${ z } stands at ${ own.level.toFixed( 1 ) } and has air beside it` );
+
+		}
+
+	}
+	if ( ! shore ) say( false, 'the slope has no bowl on it, so the check would say nothing' );
+	expect( faults, `${ bowls.length } bowls on a slope hold their water, asked at ${ shore } places of their shores` );
+	const middle = bowls[ 0 ].a, areas = [ [ - 60, - 60, 60, 60 ], [ 0, - 20, 120, 100 ] ].map( ( [ a, b, c, d ] ) => toArea( [ middle[ 0 ] + a, middle[ 1 ] + b, middle[ 0 ] + c, middle[ 1 ] + d ] ) ), split = [], grounds = [];
+	for ( const area of areas ) { const { world, parts } = await growArea( small, area ); grounds.push( growGround( world, area, parts ) ); }
+	// the fault: the second area does not know of the bowl that is nearest
+	if ( prove ) grounds[ 1 ].bowls = grounds[ 1 ].bowls.filter( ( o ) => o.level !== bowls[ 0 ].level );
+	for ( let z = areas[ 1 ].z0 + 0.5; z < areas[ 0 ].z1; z += 1.7 ) for ( let x = areas[ 1 ].x0 + 0.5; x < areas[ 0 ].x1; x += 1.7 ) for ( let y = bowls[ 0 ].level - 12; y < bowls[ 0 ].level + 12; y += 1.9 ) if ( solidAt( grounds[ 0 ], x, y, z, 0.5 ) !== solidAt( grounds[ 1 ], x, y, z, 0.5 ) ) split.push( `at ${ x.toFixed( 1 ) }, ${ y.toFixed( 1 ) }, ${ z.toFixed( 1 ) }` );
+	expect( split, 'two areas agree on the bowls in both' );
+	const shut = [], holes = hollows.filter( ( { line } ) => line.length === 42 );
+	for ( const { line } of holes.slice( 0, 3 ) ) {
+
+		const at = ( k ) => Array.from( line.subarray( k * 6, k * 6 + 5 ) ), area = toArea( [ 0, 2, 0, 2 ].map( ( e, k ) => ( k < 2 ? Math.min : Math.max )( at( 0 )[ e ], at( 6 )[ e ] ) + ( k < 2 ? - 20 : 20 ) ) ), { world, parts } = await growArea( small, area ), g = growGround( world, area, parts );
+		// the fault: nothing has gone through
+		if ( prove ) g.hollows = [];
+		for ( let k = 1; k < 6; k ++ ) { const [ x, foot, z, , tall ] = at( k ); if ( solidAt( g, x, foot + 0.6 * tall, z, 1 ) <= 0 ) shut.push( `rock in the way at ${ x.toFixed( 0 ) }, ${ z.toFixed( 0 ) }` ); }
+		const [ x, foot, z, , tall ] = at( 3 );
+		if ( solidAt( g, x, foot + 1.35 * tall, z, 1 ) > 0 ) shut.push( `no roof at ${ x.toFixed( 0 ) }, ${ z.toFixed( 0 ) }` );
+
+	}
+	if ( ! holes.length ) say( false, 'no blade is pierced, so the check would say nothing' );
+	expect( shut, `${ holes.length } blades are pierced: air all the way through, asked in ${ Math.min( 3, holes.length ) }, and rock over it` );
 
 }
 

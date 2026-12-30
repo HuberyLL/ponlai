@@ -70,7 +70,7 @@ if ( isMainThread ) {
 	const place = ( s ) => { const [ x, y, z ] = s.split( ',' ); return [ Number( x ), Number( y ) + ( y.startsWith( '+' ) ? ground( Number( x ), Number( z ) ) : 0 ), Number( z ) ]; };
 	const [ W, H ] = o.size.split( 'x' ).map( Number ), views = ( o.eye ?? [] ).map( ( e, k ) => ( { eye: place( e ), to: place( o.to[ k ] ), W, H } ) );
 	if ( o.map ) views.unshift( { map: true, W: 1280, H: 1280 } );
-	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), snow: Number( o.snow ?? recipe.laws.snow ?? 2700 ), dry: recipe.laws.dry, cold: recipe.laws.cold, seed: recipe.seed, fov: Number( o.fov ) } );
+	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), snow: Number( o.snow ?? recipe.laws.snow ?? 2700 ), dry: recipe.laws.dry, cold: recipe.laws.cold, burnt: recipe.laws.burnt, seed: recipe.seed, fov: Number( o.fov ) } );
 	const threads = Math.max( 1, availableParallelism() - 4 ), workers = Array.from( { length: threads }, () => new Worker( new URL( import.meta.url ), { workerData: { far: shared } } ) );
 	let k = 0;
 	for ( const v of views ) {
@@ -86,7 +86,7 @@ if ( isMainThread ) {
 
 } else if ( workerData?.far ) {
 
-	const { highs, flow, pool, w, h, cell, i0, j0, sea, sun, air, snow, dry, cold, seed, fov } = workerData.far, own = highs[ 0 ], x0 = i0 * cell, z0 = j0 * cell, levels = highs.length;
+	const { highs, flow, pool, w, h, cell, i0, j0, sea, sun, air, snow, dry, cold, burnt, seed, fov } = workerData.far, own = highs[ 0 ], x0 = i0 * cell, z0 = j0 * cell, levels = highs.length;
 	/** the height between the middles of four cells */
 	const high = ( x, z ) => {
 
@@ -140,7 +140,8 @@ if ( isMainThread ) {
 
 			const grass = [ mix( 0.13 + 0.06 * p, 0.42, sand ), mix( 0.17 + 0.05 * p, 0.33, sand ), mix( 0.055, 0.2, sand ) ], wood = [ 0.045, 0.085, 0.035 ], rock = [ mix( 1, 1.3, sand ) * ( 0.23 + 0.09 * p ), 0.215 + 0.08 * p, mix( 1, 0.7, sand ) * ( 0.19 + 0.07 * p ) ], pure = [ 0.78, 0.81, 0.86 ];
 			const trees = ramp( 0.4, 0.6, p + 0.25 * ramp( 0.1, 0.5, steep ) ) * ( 1 - ramp( white - 900, white - 300, y ) ) * ( 1 - sand ), bare = ramp( 0.85, 1.5, steep + 0.4 * ( p - 0.5 ) + 0.5 * ramp( white - 1100, white, y ) ), covers = ramp( white - 150, white + 350, y + 500 * ( p - 0.5 ) ) * ( 1 - ramp( 1.3, 2.1, steep ) );
-			c = [ 0, 1, 2 ].map( ( q ) => mix( mix( mix( grass[ q ], wood[ q ], trees ), rock[ q ], bare ), pure[ q ], covers ) );
+			const black = burnt ? ramp( 0.35, 0.75, weigh( burnt, x, z, seed ) + 0.3 * ( p - 0.5 ) ) : 0, ash = [ 0.045, 0.043, 0.047 ];
+			c = [ 0, 1, 2 ].map( ( q ) => mix( mix( mix( mix( grass[ q ], wood[ q ], trees ), ash[ q ] * 1.5, black ), mix( rock[ q ], ash[ q ], black ), bare ), pure[ q ], covers * ( 1 - black ) ) );
 
 		}
 		const lift = 0.04 * cell + far * 4e-4, oy = y + lift, lit = Math.max( 0, wet ? sun[ 1 ] : N[ 0 ] * sun[ 0 ] + N[ 1 ] * sun[ 1 ] + N[ 2 ] * sun[ 2 ] ), sees = lit > 0 && meet( x, oy, z, ...sun, cell, 30000 ) === Infinity ? lit : 0;

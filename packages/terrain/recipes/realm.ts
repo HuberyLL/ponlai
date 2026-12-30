@@ -11,7 +11,7 @@ const sound = ( wear: number, stands: number, rests: number, thick: number ): Bo
 const WHOLE = { wide: 0.6, hold: 0.45, differ: 0.35, cleft: 0.25 }, TOWERS = { wide: 0.5, hold: 0.58, differ: 0.4, cleft: 0.3 };
 
 const LAND: Sketch = { area: [
-	[ - 19500, - 12500 ], [ - 17000, - 17500 ], [ - 13500, - 20800 ], [ - 9500, - 19500 ], [ - 6500, - 22300 ], [ - 2000, - 21500 ], [ 500, - 19800 ], [ 4000, - 21800 ], [ 8500, - 22300 ], [ 12000, - 19800 ],
+	[ - 20300, - 12500 ], [ - 19300, - 16300 ], [ - 16600, - 19000 ], [ - 13500, - 20800 ], [ - 9500, - 19500 ], [ - 6500, - 22300 ], [ - 2000, - 21500 ], [ 500, - 19800 ], [ 4000, - 21800 ], [ 8500, - 22300 ], [ 12000, - 19800 ],
 	[ 16500, - 21800 ], [ 20500, - 18500 ], [ 19000, - 14500 ], [ 21800, - 10500 ], [ 19500, - 7500 ], [ 21000, - 4000 ], [ 17500, - 500 ], [ 15500, 3800 ], [ 10500, 3300 ], [ 9000, 6800 ], [ 5500, 7000 ], [ 7300, 10800 ],
 	[ 3800, 12500 ], [ 4500, 16800 ], [ 500, 15800 ], [ - 1500, 20800 ], [ - 4500, 18500 ], [ - 6500, 21800 ], [ - 11500, 21600 ], [ - 13500, 19600 ], [ - 17500, 21000 ], [ - 20300, 17000 ], [ - 18600, 13500 ],
 	[ - 21800, 10500 ], [ - 19300, 7600 ], [ - 21800, 5500 ], [ - 22000, 1500 ], [ - 20200, - 1500 ], [ - 22000, - 5500 ], [ - 20000, - 8800 ],
@@ -25,12 +25,22 @@ const DROWNED: Place[] = [ [ 14500, - 8500 ], [ 23000, - 7500 ], [ 22500, 1500 ]
 const WILDS: Place[] = [ [ 11500, - 20500 ], [ 18000, - 19500 ], [ 19500, - 11500 ], [ 13000, - 10500 ] ];
 const WASTE: Place[] = [ [ - 21500, 9500 ], [ - 12500, 7800 ], [ - 6500, 10500 ], [ - 6200, 17500 ], [ - 8500, 21500 ], [ - 19500, 20500 ] ];
 const FROZEN: Place[] = [ [ - 15800, - 24500 ], [ - 15500, - 13000 ], [ - 12000, - 13400 ], [ - 4000, - 15600 ], [ 4500, - 13600 ], [ 10000, - 14800 ], [ 15000, - 14300 ], [ 24500, - 11500 ], [ 24500, - 24500 ] ];
+/** where the fire of the volcano has been, and the land of it: a corner of black rock and thorns */
+const BURNT: Place[] = [ [ - 24500, - 24500 ], [ - 17000, - 24500 ], [ - 15200, - 20800 ], [ - 14600, - 16500 ], [ - 15400, - 12900 ], [ - 18000, - 11900 ], [ - 21500, - 12600 ], [ - 24500, - 15500 ] ];
+const THORNS: Place[] = [ [ - 20600, - 12800 ], [ - 19700, - 16500 ], [ - 16600, - 19600 ], [ - 15300, - 19300 ], [ - 15300, - 13200 ], [ - 18000, - 12300 ] ];
 const ISLES: Place[] = [ [ 9500, 9500 ], [ 16500, 6500 ], [ 23000, 2500 ], [ 23000, 22000 ], [ 4500, 22500 ], [ 5500, 15500 ] ];
 
 /** The great rivers, as wide as arms of the sea: one from under the snow through the lake to the south, one that winds through the forest of peaks, by the gaps between them. */
 const UPPER: Place[] = [ [ - 9800, - 9800 ], [ - 8000, - 6500 ], [ - 9300, - 3000 ], [ - 6500, 2500 ] ], LOWER: Place[] = [ [ - 4500, 4500 ], [ - 2800, 8800 ], [ - 5200, 12300 ], [ - 1600, 15600 ], [ - 2600, 22500 ] ];
 const WINDING: Place[] = [ [ 7300, - 12000 ], [ 10800, - 9500 ], [ 9900, - 7400 ], [ 9850, - 6200 ], [ 11200, - 5800 ], [ 12600, - 5720 ], [ 13250, - 5450 ], [ 12950, - 4800 ], [ 13200, - 3600 ], [ 12960, - 2950 ], [ 12930, - 2400 ], [ 12780, - 1650 ], [ 12450, - 1150 ], [ 12750, - 400 ], [ 12400, 900 ], [ 11600, 2600 ], [ 10800, 7500 ] ];
 const LAKE: Place[] = [ [ - 8500, 1500 ], [ - 5500, 300 ], [ - 1800, 3200 ], [ - 2500, 6200 ], [ - 6500, 5600 ] ];
+
+/** A stretch of the tableland by the lake that stayed up, and the bay in it that went down: over its rim the water of nine springs falls straight into the lake. */
+const RAMPART: Place[] = [ [ - 13000, - 900 ], [ - 9300, - 1300 ], [ - 7900, - 400 ], [ - 7700, 3600 ], [ - 8900, 4800 ], [ - 13000, 4200 ] ];
+const BAY: Place[] = [ [ - 10700, 1000 ], [ - 10100, 450 ], [ - 9000, 550 ], [ - 8300, 1050 ], [ - 6800, 700 ], [ - 6800, 2400 ], [ - 8300, 2400 ], [ - 9100, 2950 ], [ - 10200, 2850 ], [ - 10800, 2000 ] ];
+const SPRINGS: { at: Place; gives: number }[] = [ [ - 10900, 300, 60 ], [ - 10000, 0, 260 ], [ - 9100, 100, 30 ], [ - 8400, 500, 90 ], [ - 11400, 1200, 150 ], [ - 11300, 2100, 420 ], [ - 10900, 3000, 40 ], [ - 10000, 3400, 180 ], [ - 9000, 3400, 70 ] ].map( ( [ x, z, km2 ] ) => ( { at: [ x, z ], gives: km2 * 1e6 } ) );
+/** the valley among the peaks where the water has built its own bowls, from its spring down to the river */
+const STAIR: Place[] = [ [ 11700, - 8700 ], [ 13000, - 8700 ], [ 13100, - 7300 ], [ 12500, - 6200 ], [ 11600, - 6300 ], [ 11500, - 7300 ] ];
 
 /** upright slabs as high as a tower, smaller ones on their faces, and blocks as large as a house */
 const JOINTS: Joints = { slabs: [ { wide: 92, tall: 330, deep: 20 }, { wide: 31, tall: 95, deep: 7 }, { wide: 10, tall: 26, deep: 2.4 } ], along: 0.5 };
@@ -55,6 +65,7 @@ export const realm: Recipe = {
 				{ thick: [ 50, 90 ], wear: 1.4, stands: 20, rests: 0.75 },
 				{ thick: [ 90, 190 ], wear: 0.3, stands: 500, rests: 1.6 },
 			] } },
+			{ where: { area: RAMPART, edge: 500, rough: 900 }, rock: sound( 0.06, 1100, 3, 30 ) },
 			{ where: { area: ISLES, edge: 2500, rough: 1500 }, rock: { of: 'bedded', wear: 0.8, stands: 40, rests: 0.85, clears: 0.3, beds: { thick: 14, differ: 0.6, tilt: [ 0.12, - 0.08 ] } } },
 		],
 		bodies: [
@@ -75,13 +86,17 @@ export const realm: Recipe = {
 			{ rock: { of: 'bedded', wear: 0.03, stands: 3000, rests: 5.5, clears: 0.6, beds: { thick: 34, differ: 0.4, tilt: [ 0.012, - 0.008 ] } }, foot: 20, wide: [ 240, 1100 ], tall: [ 260, 880 ], blunt: [ 0.45, 0.78 ], round: [ 0.3, 1.1 ], long: [ 1, 2.6 ], rough: 0.5, parts: { wide: 0.45, hold: 0.4, differ: 0.1, cleft: 0.12 }, apart: 1900, share: 0.8, where: { area: WASTE, edge: 1500, rough: 1200 } },
 			// a mountain that fire came out of, in the sea
 			{ rock: { of: 'bedded', wear: 0.05, stands: 260, rests: 1.5, clears: 0.3, beds: { thick: 9, differ: 0.7, tilt: [ 0, 0 ] } }, foot: - 160, wide: [ 0, 3300 ], tall: [ 0, 4600 ], blunt: [ 0, 0 ], round: [ - 0.8, - 0.8 ], long: [ 1.1, 1.1 ], mouth: 0.26, rough: 0.35, parts: { wide: 0.4, hold: 0.12, differ: 0.3, cleft: 0.2 }, at: [ - 20000, - 20000 ] },
+			// thorns of black rock at its feet
+			{ rock: sound( 0.06, 900, 3.6, 14 ), foot: - 20, wide: [ 60, 460 ], tall: [ 170, 1400 ], blunt: [ 0, 0.04 ], round: [ - 0.7, 0.1 ], long: [ 1, 3.4 ], rough: 0.7, parts: { wide: 0.4, hold: 0.45, differ: 0.6, cleft: 0.45 }, apart: 500, share: 1, where: { area: THORNS, edge: 1500, rough: 1200 } },
+			// blades of rock in the sea and at its edge, thin enough for the waves to go through
+			...[ DROWNED, ISLES, THORNS ].map( ( area ): Bodies => ( { rock: sound( 0.05, 1000, 3.6, 18 ), foot: - 50, wide: [ 45, 130 ], tall: [ 190, 520 ], blunt: [ 0.35, 0.6 ], round: [ 0.8, 1.8 ], long: [ 2.4, 4.6 ], rough: 0.3, parts: { wide: 0.7, hold: 0.35, differ: 0.25, cleft: 0.1 }, apart: 2000, share: 0.6, where: { area, edge: 2000, rough: 1200 } } ) ),
 			// here and there one alone, in the plains and in the sea
 			{ rock: sound( 0.05, 900, 3.2, 22 ), foot: - 40, wide: [ 160, 900 ], tall: [ 300, 2500 ], blunt: [ 0.05, 0.4 ], round: [ 0.2, 1.4 ], long: [ 1, 1.9 ], rough: 0.42, parts: WHOLE, apart: 4300, share: 0.55, where: WITHIN },
 			{ rock: sound( 0.06, 700, 3.4, 18 ), foot: - 60, wide: [ 60, 480 ], tall: [ 110, 1000 ], blunt: [ 0.1, 0.5 ], round: [ 0.4, 1.7 ], long: [ 1, 2.4 ], rough: 0.4, parts: WHOLE, apart: 1500, share: 0.5, where: { area: ISLES, edge: 2000, rough: 1200 } },
 		],
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
-	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2600, dry: { area: WASTE, edge: 2600, rough: 1500 }, cold: { area: FROZEN, edge: 2800, rough: 1300 } },
+	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2600, dry: { area: WASTE, edge: 2600, rough: 1500 }, cold: { area: FROZEN, edge: 2800, rough: 1300 }, burnt: { area: BURNT, edge: 900, rough: 900 } },
 	levels: [
 		{ cell: 16, eras: [
 			{ years: 3e6, steps: 44, cell: 64, acts: [
@@ -112,11 +127,21 @@ export const realm: Recipe = {
 				rise( - 145, 0.2, { line: UPPER, width: 320, rough: 900 } ),
 				rise( - 110, 0.2, { line: LOWER, width: 420, rough: 900 } ),
 				rise( - 160, 0.2, { line: WINDING, width: 300, rough: 300 } ),
+				rise( 430, 0.12, { area: RAMPART, edge: 260, rough: 900 } ),
 				{ do: 'uncover', most: 450 },
 				{ do: 'cleave', from: [ - 22500, 3600 ], to: [ - 8200, - 4600 ], wide: 620, floor: [ - 45, 40 ] },
 				{ do: 'strike', at: [ - 11800, 15600 ], wide: 4200, deep: 330, rim: 150, hill: 460 },
 				{ do: 'water', cut: 3e-6 },
 				{ do: 'collapse' },
+			] },
+			// then, all at once, a bay went down, springs opened round it, and water full of lime came up among the peaks
+			{ years: 300, steps: 2, acts: [
+				rise( - 50, 0, { area: BAY, edge: 1500 } ),
+				rise( 110, 0.12, { line: [ [ 12350, - 9500 ], [ 12300, - 8500 ] ], width: 2300 } ),
+				{ do: 'subside', where: { area: BAY, edge: 40, rough: 420 }, floor: - 22, uneven: 9 },
+				{ do: 'water', cut: 3e-6, springs: SPRINGS },
+				{ do: 'terrace', where: { area: STAIR, edge: 260, rough: 300 }, apart: 26, step: 4, wide: [ 10, 46 ], long: [ 0.3, 1.8 ] },
+				...[ DROWNED, ISLES, THORNS ].map( ( area ): Act => ( { do: 'pierce', where: { area, edge: 2000 }, apart: 2300, share: 0.7, thick: 330, least: 110 } ) ),
 			] },
 			// and in the desert the wind has had the sand in hand since
 			{ years: 400, steps: 8, acts: [
@@ -124,10 +149,10 @@ export const realm: Recipe = {
 			] },
 		] },
 		{ cell: 4, eras: [
-			{ years: 4e4, steps: 10, acts: [ { do: 'water', cut: 4e-6, gathers: 900 }, { do: 'collapse' } ] },
+			{ years: 4e4, steps: 10, acts: [ { do: 'water', cut: 4e-6, gathers: 900 }, { do: 'collapse' }, { do: 'terrace' } ] },
 		] },
 		{ cell: 0, eras: [
-			{ years: 0, steps: 0, acts: [ { do: 'collapse' }, { do: 'split', ...JOINTS, holds: [ 60, 260 ] }, { do: 'hover', joints: JOINTS, groups: [
+			{ years: 0, steps: 0, acts: [ { do: 'collapse' }, { do: 'terrace' }, { do: 'split', ...JOINTS, holds: [ 60, 260 ] }, { do: 'hover', joints: JOINTS, groups: [
 				{ where: { area: [ [ - 6500, - 9000 ], [ 0, - 11500 ], [ 6000, - 9000 ], [ 6000, 500 ], [ - 1000, 3500 ], [ - 7500, - 1000 ] ], edge: 3500 }, apart: 1900, share: 0.5, wide: [ 60, 480 ], high: [ 1500, 3800 ] },
 				{ where: { area: DROWNED, edge: 2500 }, apart: 2300, share: 0.45, wide: [ 50, 380 ], high: [ 600, 1500 ] },
 				{ where: { area: ISLES, edge: 2500 }, apart: 3600, share: 0.5, wide: [ 60, 420 ], high: [ 450, 1200 ] },

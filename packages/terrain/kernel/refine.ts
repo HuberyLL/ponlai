@@ -4,6 +4,7 @@
 // The rock decides how a coarse step is read. Rock that holds a free wall as high as the step has
 // a wall there, along its own cracks; other rock has a slope.
 import type { Blocks, Chart, Rock, Setting } from './types.ts';
+import { bowlsIn } from './bowls.ts';
 import { cellAt, cellX, cellZ, DIAGONAL, newChart, smoothAt } from './chart.ts';
 import { cutOpen, hollowsIn } from './hollow.ts';
 import { filled, looseOn } from './laid.ts';
@@ -119,6 +120,7 @@ export function chartOfPart( above: Chart, parts: Int32Array, id: number, cell: 
 	if ( byBlock ) chart.blocks = layBlocks( chart, above, set, parts, id );
 	chart.hollows = hollowsIn( above.hollows, x0 - pad, z0 - pad, x1 + pad, z1 + pad );
 	cutOpen( chart, set );
+	chart.bowls = bowlsIn( above.bowls, x0 - pad, z0 - pad, x1 + pad, z1 + pad );
 	return chart;
 
 }

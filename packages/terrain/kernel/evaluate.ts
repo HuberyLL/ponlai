@@ -63,7 +63,7 @@ function run( level: Level, chart: Chart, set: Setting, above: Chart | null, mak
 /** The ground of the first level's early eras in cells of another width, with the unevenness that goes with those. */
 function handOn( above: Chart, cell: number, seed: number ): Chart {
 
-	if ( above.laid.length || above.hollows.length ) throw new Error( 'an era in wider cells may lay nothing and hollow nothing out: a finer chart would not know of it' );
+	if ( above.laid.length || above.hollows.length || above.bowls.length ) throw new Error( 'an era in wider cells may lay nothing and hollow nothing out: a finer chart would not know of it' );
 	const chart = newChart( cell, above.i0 * above.cell / cell, above.j0 * above.cell / cell, above.w * above.cell / cell, above.h * above.cell / cell );
 	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = smoothAt( above, above.rock, cellX( chart, k ), cellZ( chart, k ) ) + 0.3 * cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * cell, 3, seed + 90 );
 	return chart;

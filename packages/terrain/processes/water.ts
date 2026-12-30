@@ -29,7 +29,7 @@ const SMALL = 24, SHALLOW = 1, BOARD = 1.5;
 const DRY = 0.03;
 
 /** what the process keeps from step to step. `shut` marks water with no way out, `rain` tells how much of its work water does in a cell, and `firm` how high the hard rock reaches that stands in the ground there */
-interface Scratch { key: Float64Array; queue: Queue; rank: Int32Array; wear: Float32Array; edge: Uint8Array; shut: Uint8Array; rain: Float32Array | null; firm: Float64Array | null; steps: number }
+interface Scratch { springs: [ number, number ][]; key: Float64Array; queue: Queue; rank: Int32Array; wear: Float32Array; edge: Uint8Array; shut: Uint8Array; rain: Float32Array | null; firm: Float64Array | null; steps: number }
 
 export interface WaterNumbers {
 	/** how fast it cuts */
@@ -38,6 +38,8 @@ export interface WaterNumbers {
 	gathers?: number;
 	/** on the first level, how many times its own area of land standing water needs to feed it; with 0 every pit is full. Without it pits hold none, and fill with what is washed into them */
 	lakes?: number;
+	/** where water comes out of the ground, on the first level: x and z, metres, and as much as so much land gives, m² */
+	springs?: { at: [ number, number ]; gives: number }[];
 }
 
 /** whether a cell lies under standing water, other than the sea */
@@ -61,7 +63,7 @@ export function water( p: WaterNumbers ): Process {
 		begin( chart, set, above ) {
 
 			const n = chart.rock.length, key = new Float64Array( n );
-			s = { key, queue: newQueue( key ), rank: new Int32Array( n ), wear: new Float32Array( n ), edge: new Uint8Array( n ), shut: new Uint8Array( n ), rain: null, firm: set.rock.firm ? new Float64Array( n ) : null, steps: 0 };
+			s = { springs: above ? [] : ( p.springs ?? [] ).map( ( { at: [ x, z ], gives } ) => [ cellAt( chart, x, z ), gives ] ), key, queue: newQueue( key ), rank: new Int32Array( n ), wear: new Float32Array( n ), edge: new Uint8Array( n ), shut: new Uint8Array( n ), rain: null, firm: set.rock.firm ? new Float64Array( n ) : null, steps: 0 };
 			const { dry } = set.laws;
 			if ( dry ) s.rain = Float32Array.from( chart.rock, ( _, k ) => 1 - ( 1 - DRY ) * weigh( dry, cellX( chart, k ), cellZ( chart, k ), set.seed ) );
 			// (a finer level's slopes run down to the water that the coarser one has left standing, wherever that goes from there)
@@ -204,6 +206,7 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 		}
 
 	}
+	for ( const [ k, gives ] of s.springs ) flow[ k ] += gives;
 	for ( let q = m - 1; q >= 0; q -- ) {
 
 		const k = order[ q ];
