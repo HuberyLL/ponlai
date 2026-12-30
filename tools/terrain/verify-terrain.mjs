@@ -25,6 +25,11 @@
 // 9. The blocks that a slope is cut into make that slope again, and no stairs.
 // 10. Water in bowls is held in by their rims all round, but where it runs over; two areas agree on them; and
 //    where a blade of rock is pierced there is a way through it and a roof over that.
+// 11. A land of a wide world ( packages/terrain/kernel/lands.ts ) comes out the same, to the last bit, of so much of the recipe
+//    as is said to have to do with it as out of all of it, what is changed in one leaves what the others are grown from as it
+//    was, and a border that runs over dry ground is refused.
+// 12. There is room to live: a mountain gets a level shelf in its side and no ground but there is touched, and a river makes a floor
+//    beside it, leaves its own bed as it was and what stands high beside it too.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
 //
 // Output: a line per check, then the digest of each recipe: the first level and six parts. Two
@@ -39,18 +44,19 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { growGround, growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
+import { growGround, growLand, growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { bowlAt, shapedAt } from '../../packages/terrain/kernel/bowls.ts';
 import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
-import { cellAt, cellX, cellZ, smoothAt } from '../../packages/terrain/kernel/chart.ts';
+import { cellAt, cellX, cellZ, newChart, smoothAt } from '../../packages/terrain/kernel/chart.ts';
 import { newQueue } from '../../packages/terrain/kernel/queue.ts';
+import { recipeOf } from '../../packages/terrain/kernel/lands.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as all from '../../packages/terrain/recipes/index.ts';
 import { growArea, growFirst } from './grow.mjs';
 
 const KERNEL = new URL( '../../packages/terrain/kernel/', import.meta.url ), [ option, asked ] = process.argv.slice( 2 ), prove = option === '--prove';
-/** Every recipe; of one as wide as a country the middle, for all that is checked here is the same in any part of it. */
-const recipes = Object.fromEntries( Object.entries( all ).map( ( [ name, r ] ) => [ name, r.size > 16384 ? { ...r, size: 8192 } : r ] ) );
+/** Every recipe; of one as wide as a country the middle, without its lands, for all that is checked here is the same in any part of it. */
+const recipes = Object.fromEntries( Object.entries( all ).map( ( [ name, r ] ) => [ name, r.size > 16384 ? { ...r, size: 8192, lands: undefined } : r ] ) );
 if ( option && ! prove && ! ( option === '--digest' && recipes[ asked ] ) ) {
 
 	console.error( `verify-terrain: bad option '${ process.argv.slice( 2 ).join( ' ' ) }' ( --prove, --digest ${ Object.keys( recipes ).join( '|' ) } )` );
@@ -132,7 +138,7 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 }
 {
 
-	const world = growFirst( recipes.pillars ), ids = partsFor( world, toArea( [ 2250, 800, 2350, 900 ] ) ).slice( 0, 12 ), faults = [];
+	const world = await growFirst( recipes.pillars ), ids = partsFor( world, toArea( [ 2250, 800, 2350, 900 ] ) ).slice( 0, 12 ), faults = [];
 	const of = ( id, w ) => { const p = growPart( w, id ); return digest( p.chart.rock, p.chart.low, p.chart.blocks.top, p.chart.blocks.foot ); };
 	// the fault: a process that remembers what it did for the part before
 	let seen = 0;
@@ -153,7 +159,7 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 	expect( faults, 'floating is pillars, two events ( break, lift ) and one law ( what nothing holds does not fall )' );
 	if ( ! prove ) {
 
-		const a = growFirst( pillars ), b = growFirst( floating ), ids = partsFor( a, toArea( [ 2250, 800, 2350, 900 ] ) ).slice( 0, 12 );
+		const a = await growFirst( pillars ), b = await growFirst( floating ), ids = partsFor( a, toArea( [ 2250, 800, 2350, 900 ] ) ).slice( 0, 12 );
 		const same = ids.every( ( id ) => digest( growPart( a, id ).chart.blocks.top ) === digest( growPart( b, id ).chart.blocks.top ) );
 		say( same, `${ ids.length } parts of both are the same before those events` );
 
@@ -242,12 +248,12 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 	const gap = ( { rock, pool, ...c } ) => { const k = rock.findIndex( ( y, q ) => q > 9 * c.w && y < pool[ q ] && rock[ q - 1 ] >= pool[ q ] ); return { ...c, rock: rock.with( k - 1, pool[ k ] - 3 ), pool: pool.with( k - 1, - Infinity ) }; };
 	for ( const name of [ 'caldera', 'glaciers' ] ) {
 
-		const { chart, parts } = growFirst( recipes[ name ] ), { faults, says } = open( prove ? gap( chart ) : chart, parts );
+		const { chart, parts } = await growFirst( recipes[ name ] ), { faults, says } = open( prove ? gap( chart ) : chart, parts );
 		expect( faults, `${ name }: standing water is held in, ${ says }` );
 
 	}
 	// all that the finer level sees of a lake
-	const { caldera } = recipes, { chart: first } = growFirst( caldera ), box = [ Infinity, Infinity, - Infinity, - Infinity ];
+	const { caldera } = recipes, { chart: first } = await growFirst( caldera ), box = [ Infinity, Infinity, - Infinity, - Infinity ];
 	first.rock.forEach( ( y, k ) => { if ( y < first.pool[ k ] ) [ cellX( first, k ), cellZ( first, k ) ].forEach( ( v, a ) => { box[ a ] = Math.min( box[ a ], v - 60 ); box[ a + 2 ] = Math.max( box[ a + 2 ], v + 60 ); } ); } );
 	const a = toArea( box ), { world, parts } = await growArea( caldera, a ), { chart } = growGround( world, a, parts ), { faults, says } = open( prove ? gap( chart ) : chart, chart.part );
 	expect( faults, `caldera: and so it is where the finer level sees its shores, ${ says }` );
@@ -281,7 +287,7 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 	}
 	expect( faults, `and leaves it nowhere steeper than it can lie: ${ most.toFixed( 2 ) } where ${ rests } is its rest` );
 	// the fault: parts that do not look round themselves
-	const world = growFirst( dunes ), blind = { ...makers, processes: { ...makers.processes, blow: ( n ) => ( { ...blow( n ), halo: undefined } ) } }, { parts } = prove ? { parts: partsFor( world, toArea( [ 0, 0, 700, 700 ] ) ).map( ( id ) => growPart( { ...world, makers: blind }, id ) ) } : await growArea( dunes, toArea( [ 0, 0, 700, 700 ] ) ), gaps = [];
+	const world = await growFirst( dunes ), blind = { ...makers, processes: { ...makers.processes, blow: ( n ) => ( { ...blow( n ), halo: undefined } ) } }, { parts } = prove ? { parts: partsFor( world, toArea( [ 0, 0, 700, 700 ] ) ).map( ( id ) => growPart( { ...world, makers: blind }, id ) ) } : await growArea( dunes, toArea( [ 0, 0, 700, 700 ] ) ), gaps = [];
 	for ( const { id, chart: a } of parts ) for ( const { id: other, chart: b } of parts ) if ( id < other ) for ( let k = 0; k < a.rock.length; k ++ ) if ( a.part[ k ] === id ) for ( const [ u, v ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
 
 		const i = k % a.w + u, j = Math.floor( k / a.w ) + v, p = i + a.i0 - b.i0, q = j + a.j0 - b.j0;
@@ -297,7 +303,7 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 // 8. ice
 {
 
-	const { glaciers } = recipes, world = growFirst( glaciers ), { chart } = world, { w, h, rock, loose, cell } = chart, bed = rock.map( ( y, k ) => y - loose[ k ] );
+	const { glaciers } = recipes, world = await growFirst( glaciers ), { chart } = world, { w, h, rock, loose, cell } = chart, bed = rock.map( ( y, k ) => y - loose[ k ] );
 	// the fault: a pit that has worn itself deeper and deeper
 	if ( prove ) { const k = loose.reduce( ( m, t, q ) => t > loose[ m ] ? q : m, 0 ); for ( const o of [ 0, 1, w, w + 1 ] ) bed[ k + o ] -= 600; }
 	// how high each hollow of the bed is filled before it runs over: from the edges inwards, and under the sea no further
@@ -351,7 +357,7 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 			{ years: 1, steps: 1, acts: [ { do: 'uplift', metres: 260, uneven: 0, where: { area: [ [ 1100, - 1500 ], [ 1500, - 1500 ], [ 1500, 1500 ], [ 1100, 1500 ] ], edge: 1300 } }, { do: 'uncover' } ] },
 			{ years: 1, steps: 1, acts: [ { do: 'terrace', where: on( 400, 1000 ), apart: 26, step: 4, wide: [ 10, 46 ], long: [ 0.3, 1.8 ] }, { do: 'pierce', where: on( - 1200, - 300 ), apart: 900, share: 1, thick: 330, least: 110 } ] },
 		] }, realm.levels[ 1 ], { cell: 0, eras: [ { years: 0, steps: 0, acts: realm.levels[ 2 ].eras[ 0 ].acts.filter( ( a ) => a.do !== 'hover' ) } ] } ],
-	}, { chart: { bowls, hollows } } = growFirst( small ), faults = [];
+	}, { chart: { bowls, hollows } } = await growFirst( small ), faults = [];
 	let shore = 0;
 	// ( the water ends a little way outside the line that it is told by: packages/world/land/rivers.ts. The fault: it stands a metre higher than its bowl was made for )
 	const wets = 1.4, over = prove ? 1 : 0, wet = ( x, z ) => { const o = bowlAt( bowls, x, z ); return o && o.past < wets && shapedAt( bowls, x, z, small.seed ) < o.bowl.level + over ? o.bowl : null; };
@@ -389,6 +395,57 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 	}
 	if ( ! holes.length ) say( false, 'no blade is pierced, so the check would say nothing' );
 	expect( shut, `${ holes.length } blades are pierced: air all the way through, asked in ${ Math.min( 3, holes.length ) }, and rock over it` );
+
+}
+
+// 11. the lands of a wide world, in wide cells
+{
+
+	const { realm } = all, [ first, ...finer ] = realm.levels, wide = 192, names = [ 'mountain', 'inner west', 'inner south', 'winged' ];
+	const coarse = { ...realm, levels: [ { ...first, cell: wide, eras: first.eras.map( ( e ) => ( { ...e, cell: Math.max( e.cell ?? 0, wide ) } ) ) }, ...finer ] };
+	// the fault: what is cleft is taken to have nothing to do with any land
+	const told = prove ? { ...makers, processes: { ...makers.processes, cleave: ( a ) => ( { ...makers.processes.cleave( a ), within: () => null } ) } } : makers, off = [];
+	for ( const name of names ) {
+
+		const k = realm.lands.findIndex( ( l ) => l.name === name ), alone = growLand( coarse, recipeOf( coarse, told, k ), makers, k ), whole = growLand( coarse, { ...coarse, lands: undefined }, makers, k );
+		const other = alone.owns.reduce( ( n, o, q ) => n + ( o && [ 'rock', 'flow' ].some( ( v ) => alone.chart[ v ][ q ] !== whole.chart[ v ][ q ] ) ), 0 );
+		if ( other ) off.push( `${ name } in ${ other } cells` );
+
+	}
+	expect( off, `realm: ${ names.join( ', ' ) } come out of their own part of the recipe as out of all of it` );
+	// ( the crown of the mountain: the fault is that it stands on the border )
+	const { bodies } = realm.rock, crown = bodies.reduce( ( m, b, k ) => b.at && b.tall[ 1 ] > ( bodies[ m ]?.tall[ 1 ] ?? 0 ) ? k : m, - 1 ), higher = { ...realm, rock: { ...realm.rock, bodies: bodies.map( ( b, k ) => k === crown ? { ...b, tall: [ b.tall[ 0 ], b.tall[ 1 ] + 100 ] } : b ) } };
+	if ( prove ) higher.rock = { ...higher.rock, regions: [] };
+	const kinds = ( r ) => r.lands.map( ( _, k ) => JSON.stringify( recipeOf( r, makers, k ) ) ), [ was, now ] = [ realm, higher ].map( kinds ), changed = realm.lands.map( ( l ) => l.name ).filter( ( _, k ) => was[ k ] !== now[ k ] );
+	expect( changed.join() === 'mountain' ? [] : [ changed.join( ', ' ) || 'none' ], 'realm: a higher crown of its mountain changes that land alone' );
+	// one that is cut through the middle of the mountain: refused, or the check of the border says nothing
+	const [ x, z ] = bodies[ crown ].at, cut = { ...coarse, lands: [ { name: 'half', within: [ [ x - 4000, z - 4000 ], [ x, z - 4000 ], [ x, z + 4000 ], [ x - 4000, z + 4000 ] ] }, { name: 'rest' } ] };
+	let refused = false;
+	try { growLand( cut, recipeOf( cut, makers, 0 ), makers, 0 ); } catch ( e ) { refused = /over dry ground/.test( e.message ); }
+	say( refused, 'realm: a land whose border runs over dry ground is refused' );
+
+}
+
+// 12. room to live, on a cone and in a valley
+{
+
+	const set = { seed: 3, size: 4096, laws: { sea: null } }, lay = ( high ) => { const c = newChart( 16, - 128, - 128, 256, 256 ); for ( let k = 0; k < c.rock.length; k ++ ) c.rock[ k ] = high( cellX( c, k ), cellZ( c, k ) ); return c; };
+	/** how much ground lies all but level among the cells that are asked for, km² */
+	const level = ( { rock, w, cell }, asked ) => rock.reduce( ( n, _, k ) => n + ( k > w && k < rock.length - w && asked( k ) && Math.hypot( rock[ k + 1 ] - rock[ k - 1 ], rock[ k + w ] - rock[ k - w ] ) < 0.14 * 2 * cell ), 0 ) * cell * cell / 1e6;
+	const cone = ( x, z ) => 40 + Math.max( 0, 1300 - 0.8 * Math.hypot( x, z ) ), hill = lay( cone ), was = hill.rock.slice(), wide = [ 260, 320 ];
+	// the fault: none is found
+	makers.processes.shelve( { apart: 1500, share: prove ? 0 : 1, wide, least: 170 } ).begin( hill, set, null );
+	const moved = hill.rock.map( ( y, k ) => y - was[ k ] ), room = level( hill, ( k ) => moved[ k ] !== 0 );
+	expect( room > 0.12 && moved.every( ( d ) => d < 46 ) ? [] : [ `${ room.toFixed( 2 ) } km², raised by up to ${ Math.max( ...moved ).toFixed( 0 ) } m` ], `a steep mountain has shelves to live on, ${ room.toFixed( 2 ) } km² of them, and is filled up nowhere` );
+	const valley = lay( ( x, z ) => 0.03 * ( z + 2100 ) + 0.35 * Math.abs( x - 8 ) + ( x > 420 ? 300 : 0 ) ), bed = ( k ) => Math.abs( cellX( valley, k ) - 8 ) < 1, before = valley.rock.slice();
+	for ( let k = 0; k < before.length; k ++ ) { valley.to[ k ] = k - valley.w; valley.flow[ k ] = bed( k ) ? 4e7 : 256; }
+	// the fault: nothing holds
+	makers.processes.meander( { gathers: 1.5e6, reach: 130, most: 900, side: 0.02, holds: prove ? 1e9 : 80 } ).begin( valley, set, null );
+	const off = []; let beside = 0;
+	valley.rock.forEach( ( y, k ) => { const x = cellX( valley, k ); if ( y > before[ k ] || ( y !== before[ k ] && ( bed( k ) || x > 420 ) ) ) off.push( `${ ( y - before[ k ] ).toFixed( 1 ) } m at ${ x }, ${ cellZ( valley, k ) }` ); } );
+	beside = level( valley, ( k ) => ! bed( k ) ) / 4.096;
+	if ( beside < 0.3 ) off.push( `a floor only ${ ( beside * 1000 ).toFixed( 0 ) } m wide` );
+	expect( off, `a river has made itself a floor ${ ( beside * 1000 ).toFixed( 0 ) } m wide, and its bed and the wall beside it are as they were` );
 
 }
 
