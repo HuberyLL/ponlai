@@ -35,6 +35,8 @@ export interface Bodies {
 	apart?: number;
 	share?: number;
 	where?: Sketch;
+	/** none of the many reaches into this: the way of a river, or land that is to stay open */
+	off?: Sketch;
 }
 
 export interface CountryNumbers {
@@ -69,11 +71,25 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 		return { x, z, wide: mix( ...f.wide, f.at ? 1 : s ), tall: mix( ...f.tall, f.at ? 1 : t ), blunt: mix( ...f.blunt, lot( 5 ) ), round: mix( ...f.round, lot( 6 ) ), long: mix( ...f.long, lot( 7 ) ), ax, az, mids: new Map() };
 
 	};
+	/** whether a body's middle or its foot, all the way round, is where none may be */
+	const inTheWay = ( off: Sketch, b: Body ): boolean => {
+
+		for ( let k = 0; k < 9; k ++ ) {
+
+			const r = k < 8 ? b.wide * b.long : 0, a = k * Math.PI / 4;
+			if ( weigh( off, b.x + r * Math.cos( a ), b.z + r * Math.sin( a ), seed ) > 0.2 ) return true;
+
+		}
+		return false;
+
+	};
 	/** the body whose middle is in a square of a family's own, if there is one */
 	const inSquare = ( q: number, i: number, j: number ): Body | null => {
 
 		const f = n.bodies[ q ], apart = f.apart!, x = ( i + 0.15 + 0.7 * hash( i, j, 690 + 20 * q, seed ) ) * apart, z = ( j + 0.15 + 0.7 * hash( i, j, 691 + 20 * q, seed ) ) * apart, size = f.where ? weigh( f.where, x, z, seed ) : 1;
-		return hash( i, j, 692 + 20 * q, seed ) < f.share! * size ? shape( f, q, i, j, x, z, size ) : null;
+		if ( hash( i, j, 692 + 20 * q, seed ) >= f.share! * size ) return null;
+		const b = shape( f, q, i, j, x, z, size );
+		return f.off && inTheWay( f.off, b ) ? null : b;
 
 	};
 	/** how far from its middle a body may reach, metres */

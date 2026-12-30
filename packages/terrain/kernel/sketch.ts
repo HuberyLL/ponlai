@@ -6,7 +6,9 @@ import { hash, layered, mix, ramp } from './maths.ts';
 export type Sketch =
 	| { line: [ number, number ][]; width: number; rough?: number }
 	| { area: [ number, number ][]; edge: number; rough?: number }
-	| { spots: Spots; within?: Sketch; rough?: number };
+	| { spots: Spots; within?: Sketch; rough?: number }
+	/** all of several: each place has the weight of the one that weighs most there */
+	| { any: Sketch[]; rough?: undefined };
 
 /** Many round places, large and small. */
 export interface Spots {
@@ -69,6 +71,7 @@ function beyond( points: [ number, number ][], more: number, x: number, z: numbe
 /** the weight of a sketch at a place; `rough` metres of noise keep its edge from looking drawn */
 export function weigh( s: Sketch, x: number, z: number, seed: number ): number {
 
+	if ( 'any' in s ) return s.any.reduce( ( most, one ) => most < 1 ? Math.max( most, weigh( one, x, z, seed ) ) : 1, 0 );
 	const r = s.rough ?? 0;
 	if ( 'spots' in s ) return spotted( s.spots, s.within, x + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 13 ), z + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 14 ), seed );
 	if ( 'line' in s ? beyond( s.line, s.width + 1.5 * r, x, z ) : beyond( s.area, 1.5 * r, x, z ) ) return 0;
