@@ -85,10 +85,11 @@ const WAVES = 9.0;
 	let turns = pools.much.y * 0.0004;
 	// where there is any: in wide fields of many kilometres, of which hollows are full first
 	let field = 0.65 * grained( q, 31000.0, 0.13 + turns ) + 0.35 * grained( q, 9700.0, 0.61 + turns ) + 0.16 * ( walled - 0.5 );
-	// ( the air of a place may have more of it than another, or none )
+	// ( the air of a place may have more of it than another, or none: there it gets shallower and sinks into the ground, for a face
+	// that went back at once would be steeper than poolsseen.wgsl's long steps allow for )
 	let own = select( 1.0, airAt( p ).lies.z, placed_air.size.y > 0.0 );
-	let much = pools.much.x * own;
-	let full = smoothstep( 0.92 - 0.75 * much, 1.2 - 0.75 * much, field ) * smoothstep( 0.0, 0.3, own );
+	let much = pools.much.x * max( own, 1.0 );
+	let full = smoothstep( 0.92 - 0.75 * much, 1.2 - 0.75 * much, field ) * min( own, 1.0 );
 	// its face heaves: broad swells, and lumps on them
 	let heaves = 520.0 * ( grained( w, 6100.0, 0.37 + 2.0 * turns ) - 0.5 ) + 300.0 * ( grained( w, 2300.0, 0.83 + 3.0 * turns ) - 0.5 );
 	let high = lies.x - 90.0 + full * ( 130.0 + ( 0.2 + 0.8 * walled ) * ( 420.0 + heaves ) );

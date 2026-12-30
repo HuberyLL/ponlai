@@ -67,7 +67,7 @@ export interface CloudLight {
 }
 
 /** A shower as wide as this, m, falls everywhere. */
-const BROAD = 9000;
+export const BROAD = 9000;
 const WORDS = { cloud: 24, sheet: 46, shower: 10, light: 124, look: 24, net: 8 };
 const CELLS = ACROSS * ACROSS * HIGH * NETS, GRAINS = [ ACROSS / 2, ACROSS / 2, HIGH / 2 * NETS ];
 const BLOCKS = ( ACROSS / BLOCK ) ** 2 * ( HIGH / BLOCK ) * NETS;

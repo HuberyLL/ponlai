@@ -55,20 +55,28 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	// ( land under the horizon has the clouds before it that are seen there, not those of the sky's lowest line )
 	var clouds = cloudsAt( d, q, depth > 0.0 && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
 	// ( a cloud over burning land is full of its smoke, and lit from below by its glow )
+	var dims = vec3f( 1 );
 	if ( clouds.left < 1.0 && placed_air.size.y > 0.0 ) {
 
 		let a = airAt( frame.eye.xz + way.xz * clouds.far );
-		clouds.light = clouds.light * pastAirBy( a, a.lies.x ).round + ( 1.0 - clouds.left ) * 0.07 * a.glow.rgb;
+		dims = pastAirBy( a, a.lies.x ).round;
+		clouds.light = clouds.light * dims + ( 1.0 - clouds.left ) * 0.07 * a.glow.rgb;
 
 	}
 	var stop = 1e9;
-	// how much of this pixel a cloud is, and not what stands behind it
-	var cloudy = 1.0 - clouds.left;
+	// what of the place's air lies before all that is laid together here
+	var dusty = vec4f( 0, 0, 0, 1 );
 	var l = textureLoad( before, at.xy, 0 ).xyz;
 	if ( depth > 0.0 ) {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
+		dusty = airsBefore( uv, stop );
 		if ( clouds.left < 0.97 && clouds.far < stop ) {
+
+			// ( a part of it stands behind the cloud and hides the land alone )
+			let first = airsBefore( uv, clouds.far );
+			l = airLaid( l, vec4f( dusty.rgb - first.rgb, dusty.a ) / max( first.a, 1e-3 ) );
+			dusty = first;
 
 			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
 			let within = 1 - exp( - ( stop - clouds.far ) / DEEP_IN );
@@ -78,15 +86,15 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )
 			let air = airTo( d, stop );
 			let grey = skyLight( vec3f( 0.0, 1.0, 0.0 ) ) / PI * ( 1.0 - air.left ) * ( 1.0 - min( clouds.kept / max( clouds.left, 0.02 ), vec3f( 1.0 ) ) );
-			let over = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light;
-			let covers = within * own * smoothstep( 0.97, 0.5, clouds.left );
-			l = mix( l, over, covers );
-			cloudy *= covers;
+			let over = max( clouds.light - clouds.left * grey * dims, vec3f( 0.0 ) ) + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims;
+			l = mix( l, over, within * own * smoothstep( 0.97, 0.5, clouds.left ) );
 
-		} else { cloudy = 0.0; }
+		}
 
 	} else {
 
+		// ( before a cloud lies only as much of it as there is up to that )
+		dusty = mix( airsBefore( uv, clouds.far ), airsBefore( uv, stop ), clouds.left );
 		let level = vec3f( d.xy, max( d.z, 0.0005 ) );
 		l = held( d ) * ( clouds.light + clouds.kept * textureSampleLevel( world, smooth_, round_at( level ), 0.0 ).xyz ) + clouds.left * textureLoad( heaven, at.xy, 0 ).xyz + rings( d, clouds.far, 1.0 - clouds.left, q );
 		if ( heavens.ring.w > 0.0 ) { l += heavens.ring.w * ( textureSampleLevel( flash, smooth_, q, 0.0 ).xyz + textureLoad( bolt, at.xy, 0 ).xyz ); }
@@ -103,12 +111,10 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	}
 	// ( from high up one sees it through the clouds, and those hide it )
 	let pool = poolsBefore( q, stop );
-	// ( before a cloud lies only as much of the place's air as there is up to it )
-	let dusty = mix( airsBefore( uv, stop ), airsBefore( uv, min( stop, clouds.far ) ), cloudy );
-	l = max( l * dusty.a + dusty.rgb, vec3f( 0.0 ) );
+	l = airLaid( l, dusty );
 	let shows = mix( 1.0, clouds.left, smoothstep( 1.0, 1.3, pool.far / max( clouds.far, 1.0 ) ) );
 	let dusty_pool = airsBefore( uv, pool.far );
-	l = l * mix( 1.0, pool.seen.a, shows ) + ( pool.seen.rgb * dusty_pool.a + dusty_pool.rgb * ( 1.0 - pool.seen.a ) ) * shows;
+	l = l * mix( 1.0, pool.seen.a, shows ) + airLaid( pool.seen.rgb, vec4f( dusty_pool.rgb * ( 1.0 - pool.seen.a ), dusty_pool.a ) ) * shows;
 	if ( free[ 1 ] > 0.0 ) { l += heavens.ring.z * placed_air.eye.w * sunlight( V.eye.z ) * free[ 1 ] * astray( apart( d, normalize( vec3f( free[ 2 ], free[ 3 ], free[ 4 ] ) ) ) ); }
 	l += bow( V.eye.xyz, d, min( stop, select( 140000.0, clouds.far, rnd() > clouds.left ) ) );
 	textureStore( after, at.xy, vec4f( min( l, vec3f( 60000.0 ) ), 1.0 ) );

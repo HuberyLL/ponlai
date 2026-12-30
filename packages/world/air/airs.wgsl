@@ -4,6 +4,7 @@
 struct Airs {
 	size: vec4f,            // the world's side, metres; 1 where any of it lies anywhere, else 0; the second it is; how much of the dust the wind has raised, 1 on a quiet day
 	eye: vec4f,             // what is left of the lamp's light where the eye is, by colour; and the share of its face that is seen from there
+	glows: vec4f,           // how many times brighter the grounds glow than at night
 }
 @group( 0 ) @binding( 140 ) var<uniform> placed_air: Airs;
 @group( 0 ) @binding( 141 ) var airs_lie: texture_2d_array<f32>;
@@ -20,25 +21,30 @@ struct PlaceAir {
 fn airAt( at: vec2f ) -> PlaceAir {
 
 	let uv = at / placed_air.size.x + 0.5;
-	return PlaceAir( textureSampleLevel( airs_lie, airs_by, uv, 0, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 1, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 2, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 3, 0.0 ) );
+	return PlaceAir( textureSampleLevel( airs_lie, airs_by, uv, 0, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 1, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 2, 0.0 ) * vec4f( placed_air.glows.xxx, 1.0 ), textureSampleLevel( airs_lie, airs_by, uv, 3, 0.0 ) );
 
 }
-/** how much of it stands over a height: 1 leaves a third of what goes straight through */
-fn airOver( a: PlaceAir, y: f32 ) -> f32 {
+/** how much of the dust, and of the pall, stands over a height: 1 leaves a third of what goes straight through */
+fn airsOver( a: PlaceAir, y: f32 ) -> vec2f {
 
-	return placed_air.size.w * a.dust.w * a.lies.y * exp( - max( y - a.lies.x, 0.0 ) / a.lies.y ) + a.pall.w * clamp( a.pall.x + a.pall.y - y, 0.0, 2.0 * a.pall.y );
+	return vec2f( placed_air.size.w * a.dust.w * a.lies.y * exp( - max( y - a.lies.x, 0.0 ) / a.lies.y ), a.pall.w * clamp( a.pall.x + a.pall.y - y, 0.0, 2.0 * a.pall.y ) );
 
 }
+fn airOver( a: PlaceAir, y: f32 ) -> f32 { let over = airsOver( a, y ); return over.x + over.y; }
+/** a pall is a lid with open sides: so much of the light from all round comes in under it, from the sky beyond ( Airs.ts knows it too ) */
+const SIDEWAYS = 0.3;
 
 /** What it makes of the light on its way down to a place: of the lamp's, of the sky's, how much of the lamp's comes from all over instead, and what the ground's glow adds. ( Airs.ts `past` works the same out for the eye. ) */
 struct PastAir { lamp: vec3f, round: vec3f, astray: vec3f, glow: vec3f }
 fn pastAirBy( a: PlaceAir, y: f32 ) -> PastAir {
 
 	// ( grains send most of the light on ahead, so it finds its way through much more of them than would hide what lies behind; at each turn some of its colour stays behind )
-	let deep = airOver( a, y );
+	let over = airsOver( a, y );
+	let deep = over.x + over.y;
 	let own = a.dust.rgb;
 	// ( the more uneven it is the more comes in where it is thin )
-	let round = exp( - deep * ( 1.0 - 0.6 * a.lies.w ) * sqrt( 3.0 * ( 1.0 - own ) * ( 1.0 - 0.7 * own ) ) );
+	let loses = ( 1.0 - 0.6 * a.lies.w ) * sqrt( 3.0 * ( 1.0 - own ) * ( 1.0 - 0.7 * own ) );
+	let round = exp( - over.x * loses ) * mix( exp( - over.y * loses ), vec3f( 1.0 ), SIDEWAYS * sqrt( own ) );
 	let straight = exp( - 0.35 * deep / max( frame.sun.y, 0.15 ) );
 	return PastAir( round * straight, round, round * ( 1.0 - straight ) * max( frame.sun.y, 0.0 ), a.glow.rgb * exp( - max( y - a.lies.x, 0.0 ) / a.glow.w ) );
 
@@ -62,5 +68,12 @@ fn airsBefore( uv: vec2f, far: f32 ) -> vec4f {
 	let n = vec3f( textureDimensions( airs_seen ) );
 	let w = airSlice( min( far, AIRS_FAR ) );
 	return mix( vec4f( 0, 0, 0, 1 ), textureSampleLevel( airs_seen, airs_by, vec3f( uv, w ), 0.0 ), min( w * n.z * 2.0, 1.0 ) );
+
+}
+/** A light behind it as it is seen. ( Where it dims the clean air as well it takes light away: at the most in proportion, for behind a mountain there was less of that light than it knows of. ) */
+fn airLaid( l: vec3f, it: vec4f ) -> vec3f {
+
+	let left = max( l * it.a, vec3f( 0.0 ) );
+	return left * left / max( left + max( - it.rgb, vec3f( 0.0 ) ), vec3f( 1e-7 ) ) + max( it.rgb, vec3f( 0.0 ) );
 
 }

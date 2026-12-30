@@ -217,15 +217,15 @@ export class Sky {
 	/** Whether the clouds of so many seconds later are here: without them it would stand still ( `go` ). It asks for them. */
 	comes( seconds: number ): boolean { return this.live!.ready( this.s + seconds ); }
 
-	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. Before the clouds are asked for as the camera sees them comes `looks`. */
-	go( seconds: number, still: View, sea: number ): void {
+	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. Before the clouds are asked for as the camera sees them comes `looks`. `wets`: how much of a shower comes down as rain on the land at a place, by its x and z. */
+	go( seconds: number, still: View, sea: number, wets?: ( x: number, z: number ) => number ): void {
 
 		const live = this.live!, next = this.s + seconds;
 		this.lent.splice( 0 ).forEach( ( one ) => one.destroy() );
 		this.look( still, sea );
 		// ( where the next clouds have not come yet it waits for them )
 		if ( live.ready( next ) ) this.s = next;
-		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true } );
+		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true, wets: wets && ( ( [ x, y ] ) => wets( x, - y ) ) } );
 		this.hasty --;
 		this.tell();
 		if ( ! this.flashes ) this.kit.submit( 'heavens, between strokes', ( encoder ) => encoder.copyBufferToBuffer( live.falls, 0, this.calm, 0, 16 ) );

@@ -20,6 +20,8 @@ const POOLS_END = 60000.0;
 const MANY = 96;
 /** how steep its face is at most, for the long steps */
 const STEEP = 0.55;
+/** m: about half as wide as the narrowest bands are */
+const WIDTH = 380.0;
 /** a step within it: so many metres at least, and such a share of how far off it is */
 const SHORTEST = 24.0;
 const GROWS = 0.016;
@@ -128,7 +130,10 @@ fn endsAt( shifted: vec2f ) -> f32 {
 		if ( m.z > 0.01 ) { gap = min( gap, abs( p.y - m.y ) - BAND - 0.7 * FACED ); }
 		if ( gap > 0.0 ) {
 
-			let goes = min( max( long, gap / ( abs( way.y ) + STEEP ) ), stop - t );
+			var goes = max( long, gap / ( abs( way.y ) + STEEP ) );
+			// ( a band may begin ahead where there is none here: at its height no step is longer than one is wide )
+			if ( m.z <= 0.01 && pools.size.z > 0.0 ) { goes = min( goes, max( WIDTH + 0.03 * t, ( abs( p.y - m.y ) - BAND - 0.7 * FACED ) / ( abs( way.y ) + STEEP ) ) ); }
+			goes = min( goes, stop - t );
 			let over = max( p.y + 0.5 * goes * way.y - m.x, 0.0 );
 			let part_ = exp( - 0.86 * goes * close * VEIL * exp( - over / VEILS ) * smoothstep( 0.0, 250.0, m.x - m.w ) );
 			if ( part_ < 0.9995 ) {
