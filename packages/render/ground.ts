@@ -5,4 +5,5 @@
 // world generator's pin while none of it lies in the world.
 export type { FloorNumbers, SurfaceNumbers } from './ground/Floor.ts';
 export type { GroundNumbers } from './ground/Ground.ts';
+export type { Leaf, Paving } from './ground/Pieces.ts';
 export type { StoneSet } from './ground/Strewn.ts';

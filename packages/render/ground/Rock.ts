@@ -56,6 +56,8 @@ export interface Spot {
 	wet: number;
 	/** how far apart the mesh's points are, metres: they can show no finer pattern */
 	cell: number;
+	/** where in its own stone the point lies, metres along x and z, if that is not where it is: of a piece that was laid or fell there */
+	own?: readonly [ number, number ];
 }
 
 /** Writes a spot's colour (linear), its roughness, how wet it is and how much moss it holds to `out`. */
