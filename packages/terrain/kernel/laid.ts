@@ -92,8 +92,10 @@ export function looseOn( chart: Chart ): Float64Array | null {
 /** a layer thinner than this is not there, metres */
 const THIN = 0.1;
 
-/** each layer has so many numbers for its beds */
-const BEDS = 65536;
+/** each layer has so many numbers for its beds, half of them below nought: enough for a thousand kinds of rock side by side */
+const BEDS = 2 ** 22;
+/** which layer a bed is in: 0 for the rock there was from the first */
+export const layerOf = ( bed: number ): number => Math.floor( bed / BEDS + 0.5 );
 
 /** The rock of a world: what has been laid on its first chart so far, and under that the rock there was from the first. `finer` is the chart that asks, if it is another one. */
 export function withLaid( first: Chart, base: Rock, kinds: Record<string, Rock>, finer: Chart | null ): Rock {
@@ -150,7 +152,7 @@ export function withLaid( first: Chart, base: Rock, kinds: Record<string, Rock>,
 		},
 		hardness( bed ) {
 
-			const l = Math.floor( bed / BEDS + 0.5 );
+			const l = layerOf( bed );
 			return ( l ? kinds[ laid[ l - 1 ].kind ] : base ).hardness( bed - l * BEDS );
 
 		},

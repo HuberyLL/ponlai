@@ -3,27 +3,31 @@
 //
 //   node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder]
 //     [--least=n] [--fine=x0,z0,x1,z1[,m];...]     tiles no finer than of level n, but in these areas, down to m or 0
+//     [--changed]     cooks only what a change of the recipe has made another than it was, into the world that is there and as
+//                     fine as that is
 //
 // Writes artifacts/world/<recipe>/: world.json, tiles.bin with tiles.list ( packages/world/land/format.ts ),
 // maps.bin ( what is told of the world from above ) and rivers.bin. Needs no graphics card.
 //
 // A world wider than eight kilometres has wider tiles too, so that there are never many of the widest. Those of cells as wide as
 // the first level's are cut from that alone; the parts of the finer ground are grown as they come up, and kept on the disk.
-import { closeSync, createWriteStream, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
+import '../kit/qos.mjs';
+import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { bowlAt } from '../../packages/terrain/kernel/bowls.ts';
 import { linearAt } from '../../packages/terrain/kernel/chart.ts';
 import { around, growGround, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
+import { layerOf } from '../../packages/terrain/kernel/laid.ts';
 import { layered } from '../../packages/terrain/kernel/maths.ts';
 import { weigh } from '../../packages/terrain/kernel/sketch.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
-import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
+import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, readTiles, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
 import { bedAt, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
-import { growFirst, partsOf, share } from '../terrain/grow.mjs';
+import { changedSince, growFirst, partsOf, share } from '../terrain/grow.mjs';
 import { meshTile, withoutCrumbs } from '../terrain/mesh.mjs';
 
 /** a stone less wide than this that hangs on nothing is no part of the ground, metres */
@@ -34,8 +38,8 @@ const JOB = TOP;
 const topOf = ( size ) => { let level = TOP; while ( size / sideOf( level ) > 12 ) level ++; return level; };
 /** a tile of level 1 or 2 is cut finer where it lies further than this from the ground under it, metres */
 const FAR = [ 0, 0.24, 0.07 ];
-/** below the sea by more than this the ground is not cut finer than 4, 2, 1 m, metres */
-const DEEP = [ 60, 25, 9 ];
+/** below the sea by more than this the ground is not cut finer than 8, 4, 2, 1 m, metres: so deep nobody sees what finer ground would add, and none is grown */
+const DEEP = [ 78, 60, 25, 9 ];
 /** beside a coarser tile a tile's first so many steps are the coarser one's, and over so many more it passes into its own */
 const SAME = 2, BLEND = 8;
 /** more than a mesh has corners */
@@ -109,24 +113,26 @@ function pack( { pos, idx, cells }, level, i, j, half, ends ) {
 
 if ( ! isMainThread && workerData?.cook ) {
 
-	const { cook: recipe, chart, parts: of, pieces, least, fine } = workerData;
-	const world = { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts: of }, partOf = partsOf( world ), half = recipe.size / 2, sea = recipe.laws.sea ?? - Infinity, TOPMOST = topOf( recipe.size );
+	const { cook: recipe, chart, parts, of, lands, keys, pieces, least, fine } = workerData;
+	const world = { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts, of, lands, keys }, partOf = partsOf( world ), half = recipe.size / 2, sea = recipe.laws.sea ?? - Infinity, TOPMOST = topOf( recipe.size );
 	const soft = Object.keys( recipe.lays ?? {} );
 
-	/** Whether an area lies all so deep in the sea that nobody sees what the finer ground would add. */
+	/** Whether an area lies all so deep in the sea that the first level's ground will do. */
 	const drowned = ( area ) => {
 
 		const { x0, z0, x1, z1 } = around( world, area ), { rock, cell, i0, j0, w, h } = chart;
-		for ( let j = Math.max( 0, Math.floor( z0 / cell ) - j0 ); j <= Math.min( h - 1, Math.floor( z1 / cell ) - j0 ); j ++ ) for ( let i = Math.max( 0, Math.floor( x0 / cell ) - i0 ); i <= Math.min( w - 1, Math.floor( x1 / cell ) - i0 ); i ++ ) if ( rock[ j * w + i ] > sea - 1.3 * DEEP[ 0 ] ) return false;
+		for ( let j = Math.max( 0, Math.floor( z0 / cell ) - j0 ); j <= Math.min( h - 1, Math.floor( z1 / cell ) - j0 ); j ++ ) for ( let i = Math.max( 0, Math.floor( x0 / cell ) - i0 ); i <= Math.min( w - 1, Math.floor( x1 / cell ) - i0 ); i ++ ) if ( rock[ j * w + i ] > sea - DEEP[ 0 ] ) return false;
 		return true;
 
 	};
 
+	/** Whether an area is cut finer than the first level's ground is anywhere: of a world cooked coarse that alone is grown. */
+	const finer = ( { x0, z0, x1, z1 } ) => least < JOB || fine.some( ( [ a, b, c, d ] ) => x0 < c && x1 > a && z0 < d && z1 > b );
 	/** The ground of a tile's area with its rivers' beds cut in, and what it tells of a place. */
 	const groundOf = ( level, x0, z0, x1, z1 ) => {
 
 		const pad = 2 * cellOf( level ), area = { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
-		const g = growGround( world, area, level > JOB || drowned( area ) ? [] : partsFor( world, area ).map( partOf ) ), near = { far: 0, half: 0, level: 0 }, river = riversNear( pieces, area.x0, area.z0, area.x1, area.z1, REACH );
+		const g = growGround( world, area, level > JOB || ! finer( area ) || drowned( area ) ? [] : partsFor( world, area ).map( partOf ) ), near = { far: 0, half: 0, level: 0 }, river = riversNear( pieces, area.x0, area.z0, area.x1, area.z1, REACH );
 		const bed = ( x, z ) => {
 
 			river( x, z, near );
@@ -166,7 +172,7 @@ if ( ! isMainThread && workerData?.cook ) {
 			const tell = ( k ) => {
 
 				if ( told.has( k ) ) return told.get( k );
-				const x = pos[ k * 3 ], y = pos[ k * 3 + 1 ], z = pos[ k * 3 + 2 ], up = nor[ k * 3 + 1 ], { rock } = set, bedded = rock.bed( x, y - 0.3, z ), loose = linearAt( c, c.loose, x, z ), layer = Math.floor( bedded / 65536 + 0.5 );
+				const x = pos[ k * 3 ], y = pos[ k * 3 + 1 ], z = pos[ k * 3 + 2 ], up = nor[ k * 3 + 1 ], { rock } = set, bedded = rock.bed( x, y - 0.3, z ), loose = linearAt( c, c.loose, x, z ), layer = layerOf( bedded );
 				const lot = ( Math.imul( bedded, 0x9e3779b1 ) >>> 24 ) / 255;
 				const laid = layer > 0 && soft.length ? 1 : 0;
 				river( x, z, near );
@@ -279,10 +285,10 @@ if ( ! isMainThread && workerData?.cook ) {
 			if ( alone || l === ( level > JOB ? JOB + 1 : 0 ) ) return;
 			if ( l <= least ) { const s = sideOf( l ), x = a * s - half, z = b * s - half; if ( ! fine.some( ( [ x0, z0, x1, z1, to = 0 ] ) => l > to && x < x1 && x + s > x0 && z < z1 && z + s > z0 ) ) return; }
 			const depth = sea - tile.high;
-			if ( l <= 3 && depth > DEEP[ 3 - l ] ) return;
+			if ( l <= 4 && depth > DEEP[ 4 - l ] ) return;
 			if ( l <= 2 && tile.error < FAR[ l ] ) return;
-			const finer = [ 0, 1, 2, 3 ].map( ( q ) => [ l - 1, a * 2 + ( q & 1 ), b * 2 + ( q >> 1 ) ] ).map( ( t ) => [ ...t, cut( ...t ) ] );
-			if ( ! finer.some( ( t ) => t[ 3 ] === TOO_MANY ) ) for ( const t of finer ) down( ...t );
+			const four = [ 0, 1, 2, 3 ].map( ( q ) => [ l - 1, a * 2 + ( q & 1 ), b * 2 + ( q >> 1 ) ] ).map( ( t ) => [ ...t, cut( ...t ) ] );
+			if ( ! four.some( ( t ) => t[ 3 ] === TOO_MANY ) ) for ( const t of four ) down( ...t );
 
 		};
 		down( level, i, j );
@@ -299,7 +305,7 @@ if ( ! isMainThread && workerData?.cook ) {
 				const x = ( i0 + q % w + 0.5 ) * cell - half, z = ( j0 + Math.floor( q / w ) + 0.5 ) * cell - half, y = linearAt( c, c.rock, x, z );
 				map.height[ q ] = Math.min( y, ground.bed( x, z ) );
 				map.flow[ q ] = Math.max( linearAt( c, c.flow, x, z ), linearAt( chart, chart.flow, x, z ) );
-				map.loose[ q ] = Math.max( linearAt( c, c.loose, x, z ), ground.g.set.rock.bed( x, y - 0.3, z ) > 32768 ? 1 : 0 );
+				map.loose[ q ] = Math.max( linearAt( c, c.loose, x, z ), layerOf( ground.g.set.rock.bed( x, y - 0.3, z ) ) > 0 ? 1 : 0 );
 
 			}
 
@@ -313,39 +319,71 @@ if ( ! isMainThread && workerData?.cook ) {
 
 if ( isMainThread ) {
 
-	const [ name, ...rest ] = process.argv.slice( 2 ), given = Object.fromEntries( rest.map( ( a ) => a.replace( /^--/, '' ).split( '=' ) ) );
+	const [ name, ...rest ] = process.argv.slice( 2 ), given = Object.fromEntries( rest.map( ( a ) => { const [ key, value = '' ] = a.replace( /^--/, '' ).split( '=' ); return [ key, value ]; } ) );
 	if ( ! recipes[ name ] || given.help !== undefined ) {
 
-		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder] [--least=n] [--fine=x0,z0,x1,z1[,m];...]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
+		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder] [--least=n] [--fine=x0,z0,x1,z1[,m];...] [--changed]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
 		process.exit( name === '--help' ? 0 : 1 );
 
 	}
 	const recipe = { ...recipes[ name ], ...( given.seed ? { seed: Number( given.seed ) } : {} ) }, half = recipe.size / 2, sea = recipe.laws.sea ?? - Infinity, t0 = Date.now(), at = () => `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s`;
 	const threads = Number( given.threads ?? Math.max( 1, availableParallelism() - 2 ) ), out = new URL( `../../artifacts/world/${ given.into ?? name }/`, import.meta.url ).pathname;
 	mkdirSync( out, { recursive: true } );
-	const world = growFirst( recipe ), TOPMOST = topOf( recipe.size );
+	const world = await growFirst( recipe, { threads, told: ( land ) => console.log( at(), land, 'grown' ) } ), TOPMOST = topOf( recipe.size );
 	console.log( at(), 'the first level grown' );
 	const { bowls } = world.chart, streams = piecesOf( streamsIn( world.chart, - half, - half, half, half ), sea ), bowlOf = ( x, z, past ) => { const at = bowlAt( bowls, x, z ); return at && at.past < past ? at.bowl : null; };
 	// ( a stream that comes to where water stands in bowls ends there: from then on that is its bed )
 	const pieces = streams.filter( ( _, k ) => { const o = k - k % PIECE; return ! bowlOf( ( streams[ o ] + streams[ o + 4 ] ) / 2, ( streams[ o + 2 ] + streams[ o + 6 ] ) / 2, 6 ); } ), only = given.only?.split( ',' ).map( Number ) ?? [ - half, - half, half, half ], queue = [];
+	// What the folder was cooked from is told beside the tiles. With that, only the squares that a change has reached are cooked again: a tile sees two cells of the next wider one round it.
+	const was = given.changed !== undefined && existsSync( `${ out }from.json` ) ? JSON.parse( readFileSync( `${ out }from.json`, 'utf8' ) ) : null, least = given.least ?? was?.least, fine = given.fine ?? was?.fine;
+	const from = { keys: world.keys ?? null, laws: recipe.laws, later: recipe.levels.slice( 1 ), least, fine }, sameAs = ( key ) => JSON.stringify( was?.[ key ] ) === JSON.stringify( JSON.parse( JSON.stringify( from[ key ] ?? null ) ) ?? undefined );
+	const changed = was?.keys && world.keys && [ 'later', 'least', 'fine' ].every( sameAs ) ? changedSince( world, was.keys ) : null;
+	if ( given.changed !== undefined && ! changed ) console.log( at(), 'what has changed cannot be told: all of it is cooked' );
+	const touched = ( level, i, j ) => {
+
+		if ( ! changed ) return true;
+		const { cell, w } = world.chart, s = sideOf( level ), pad = 4 * cellOf( level ), low = ( v ) => Math.max( 0, Math.floor( ( v * s - pad ) / cell ) ), high = ( v ) => Math.min( w, Math.ceil( ( v * s + s + pad ) / cell ) );
+		for ( let b = low( j ); b < high( j ); b ++ ) for ( let a = low( i ); a < high( i ); a ++ ) if ( changed[ b * w + a ] ) return true;
+		return false;
+
+	};
 	// ( those under one of the widest tiles follow each other: they share the ground of that )
 	for ( let n = recipe.size / sideOf( TOPMOST ), o = 0; o < n * n; o ++ ) {
 
 		const i = o % n, j = Math.floor( o / n ), up = TOPMOST - JOB, many = 2 ** up, of = [];
+		if ( ! touched( TOPMOST, i, j ) ) continue;
 		if ( up ) of.push( { level: TOPMOST, i, j } );
 		for ( let q = 0; q < many * many; q ++ ) {
 
 			const a = i * many + q % many, b = j * many + Math.floor( q / many ), s = sideOf( JOB ), x = a * s - half, z = b * s - half;
 			// ( of the widest there has to be one everywhere )
-			if ( x < only[ 2 ] && x + s > only[ 0 ] && z < only[ 3 ] && z + s > only[ 1 ] ) of.push( { level: JOB, i: a, j: b } ); else if ( ! up ) of.push( { level: JOB, i, j, alone: true } );
+			if ( x < only[ 2 ] && x + s > only[ 0 ] && z < only[ 3 ] && z + s > only[ 1 ] ) { if ( touched( JOB, a, b ) ) of.push( { level: JOB, i: a, j: b } ); } else if ( ! up ) of.push( { level: JOB, i, j, alone: true } );
 
 		}
 		queue.push( of );
 
 	}
-	const shared = { cook: recipe, chart: world.chart, parts: world.parts, pieces: share( pieces ), least: Number( given.least ?? 0 ), fine: given.fine?.split( ';' ).map( ( a ) => a.split( ',' ).map( Number ) ) ?? [] }, tiles = [], file = createWriteStream( `${ out }tiles.bin` );
+	const shared = { cook: recipe, chart: world.chart, parts: world.parts, of: world.of, lands: world.lands, keys: world.keys, pieces: share( pieces ), least: Number( least ?? 0 ), fine: fine?.split( ';' ).map( ( a ) => a.split( ',' ).map( Number ) ) ?? [] }, tiles = [], file = createWriteStream( `${ out }tiles.bin`, changed ? { flags: 'a' } : {} );
 	const maps = { height: new Float32Array( MAP * MAP ).fill( - 80 ), flow: new Float32Array( MAP * MAP ), loose: new Float32Array( MAP * MAP ) };
 	let where = 0;
+	const old = new Map();
+	if ( changed ) {
+
+		// ( what stays, stays where it lies; the new goes behind it )
+		const anew = new Set( queue.flat().map( ( { level, i, j } ) => `${ level } ${ i } ${ j }` ) ), bytes = readFileSync( `${ out }maps.bin` );
+		for ( const t of readTiles( new Float64Array( new Uint8Array( readFileSync( `${ out }tiles.list` ) ).buffer ) ) ) {
+
+			old.set( `${ t.level } ${ t.i } ${ t.j }`, t );
+			const key = t.level > JOB ? `${ TOPMOST } ${ t.i >> TOPMOST - t.level } ${ t.j >> TOPMOST - t.level }` : `${ JOB } ${ t.i >> JOB - t.level } ${ t.j >> JOB - t.level }`;
+			if ( ! anew.has( key ) ) tiles.push( t );
+
+		}
+		Object.values( maps ).forEach( ( m, k ) => new Uint8Array( m.buffer ).set( bytes.subarray( k * m.byteLength, ( k + 1 ) * m.byteLength ) ) );
+		where = statSync( `${ out }tiles.bin` ).size;
+		console.log( at(), `${ queue.flat().filter( ( q ) => q.level === JOB ).length } squares of ${ sideOf( JOB ) } m have changed: ${ old.size - tiles.length } of ${ old.size } tiles are cut anew` );
+
+	}
+	const stay = tiles.length;
 	/** Gives the workers all of a list, each a run of jobs at a time, and what each sends back to `take`. */
 	const work = ( list, take ) => Promise.all( Array.from( { length: Math.min( threads, list.length ) }, () => new Promise( ( done, fail ) => {
 
@@ -374,23 +412,25 @@ if ( isMainThread ) {
 
 	} );
 	await new Promise( ( done ) => file.end( done ) );
-	console.log( at(), `${ tiles.length } tiles cut` );
+	console.log( at(), `${ tiles.length - stay } tiles cut` );
 	// what has a coarser one beside it is cut once more, now that it is known where those are
 	const there = new Map( tiles.map( ( t ) => [ `${ t.level } ${ t.i } ${ t.j }`, t ] ) ), jobs = new Map();
-	const goneBeside = ( level, i, j ) => {
+	const goneBeside = ( level, i, j, there ) => {
 
 		const n = recipe.size / sideOf( level ), list = [];
 		for ( let b = j - 1; b <= j + 1; b ++ ) for ( let a = i - 1; a <= i + 1; a ++ ) if ( a >= 0 && b >= 0 && a < n && b < n && ! there.has( `${ level } ${ a } ${ b }` ) ) list.push( [ a * sideOf( level ) - half, b * sideOf( level ) - half ] );
 		return list;
 
 	};
-	for ( const { level, i, j, error } of tiles ) {
+	for ( const [ k, { level, i, j, error } ] of tiles.entries() ) {
 
 		// ( also where only the coarser ground that it goes over into has a coarser one beside it )
 		if ( level >= JOB ) continue;
 		const gone = [], up = JOB - level, key = `${ i >> up } ${ j >> up }`;
-		for ( let l = level; l < JOB; l ++ ) gone[ l ] = goneBeside( l, i >> l - level, j >> l - level );
-		if ( ! gone.some( ( g ) => g.length ) ) continue;
+		for ( let l = level; l < JOB; l ++ ) gone[ l ] = goneBeside( l, i >> l - level, j >> l - level, there );
+		// ( one that was there before is cut again only where another has come or gone beside it )
+		if ( k < stay && gone.every( ( g, l ) => g.length === goneBeside( l, i >> l - level, j >> l - level, old ).length ) ) continue;
+		if ( ! gone.some( ( g ) => g.length ) && k >= stay ) continue;
 		if ( ! jobs.has( key ) ) jobs.set( key, { level: JOB, i: i >> up, j: j >> up, again: [] } );
 		jobs.get( key ).again.push( { level, i, j, error, gone } );
 
@@ -424,9 +464,12 @@ if ( isMainThread ) {
 	writeFileSync( `${ out }tiles.list`, new Uint8Array( list.buffer ) );
 	writeFileSync( `${ out }rivers.bin`, Buffer.concat( [ pieces, standing( bowls, ( x, z ) => bowlOf( x, z, 2 )?.level ?? null ) ].map( ( p ) => Buffer.from( p.buffer ) ) ) );
 	const { dry, cold, burnt, snow } = recipe.laws, climate = Boolean( dry || cold || burnt );
-	if ( climate ) maps.climate = Float32Array.from( { length: MAP * MAP }, ( _, q ) => { const x = ( q % MAP + 0.5 ) / MAP * recipe.size - half, z = ( Math.floor( q / MAP ) + 0.5 ) / MAP * recipe.size - half; return climateOf( ...[ dry, cold, burnt ].map( ( s ) => s ? weigh( s, x, z, recipe.seed ) : 0 ) ); } );
+	if ( climate && changed && sameAs( 'laws' ) ) maps.climate = new Float32Array( new Uint8Array( readFileSync( `${ out }maps.bin` ).subarray( 3 * MAP * MAP * 4 ) ).buffer ); else if ( climate ) maps.climate = Float32Array.from( { length: MAP * MAP }, ( _, q ) => { const x = ( q % MAP + 0.5 ) / MAP * recipe.size - half, z = ( Math.floor( q / MAP ) + 0.5 ) / MAP * recipe.size - half; return climateOf( ...[ dry, cold, burnt ].map( ( s ) => s ? weigh( s, x, z, recipe.seed ) : 0 ) ); } );
 	writeFileSync( `${ out }maps.bin`, Buffer.concat( Object.values( maps ).map( ( m ) => Buffer.from( m.buffer ) ) ) );
-	writeFileSync( `${ out }world.json`, JSON.stringify( { name, size: recipe.size, sea: recipe.laws.sea, snow, climate, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
+	writeFileSync( `${ out }from.json`, JSON.stringify( from ) );
+	// ( what the other tools have told there of a world stays: they are asked anew, or what they made will do )
+	const told = changed ? JSON.parse( readFileSync( `${ out }world.json`, 'utf8' ) ) : {};
+	writeFileSync( `${ out }world.json`, JSON.stringify( { ...told, name: given.into ?? name, size: recipe.size, sea: recipe.laws.sea, snow, climate, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
 	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / PIECE } pieces of river, ${ bowls.length } bowls` );
 	for ( let l = TOPMOST; l >= 0; l -- ) { const of = tiles.filter( ( t ) => t.level === l ), e = of.map( ( t ) => t.error ).sort( ( a, b ) => a - b ); console.log( `level ${ l }: ${ of.length } tiles, ${ Math.round( of.reduce( ( s, t ) => s + t.quads, 0 ) / ( of.length || 1 ) ) } quads each, error ${ [ 0.1, 0.5, 0.9 ].map( ( q ) => e[ Math.floor( q * e.length ) ]?.toFixed( 2 ) ).join( ' ' ) }` ); }
 

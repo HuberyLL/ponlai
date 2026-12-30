@@ -637,6 +637,13 @@ async function start(): Promise<void> {
 		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
 	} );
 	loop.start();
+	// ( with `watch` the page begins again, where the eye is, as soon as the world is another: tools/world/shape.mjs writes that file last )
+	if ( query.has( 'watch' ) ) {
+
+		const written = async (): Promise<string | null> => ( await fetch( `artifacts/world/${ name }/above.bin`, { method: 'HEAD', cache: 'no-store' } ) ).headers.get( 'last-modified' ), was = await written();
+		setInterval( async () => { if ( await written() !== was ) location.search = new URLSearchParams( { ...Object.fromEntries( query ), ...walker.here() } ).toString(); }, 1500 );
+
+	}
 
 }
 start().catch( ( error: Error ) => {

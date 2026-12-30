@@ -66,6 +66,11 @@ they come up.
 a list, it may also say where, when, how large and more (`packages/world/guests/Happens.ts` `Wanted`):
 `world.html?happens={"kind":"campfire","at":[-63,556]}`. The key F lets the next of a short list happen before one who walks.
 
+## A world that is being shaped
+
+`world.html?world=<name>&watch` begins again, where the eye is, each time `tools/world/shape.mjs` has cooked a change into that
+world.
+
 ## Twice as many pictures
 
 `world.html?between` shows one more picture between every two that are drawn (`packages/world/picture/Between.ts`): what moves

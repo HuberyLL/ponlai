@@ -90,6 +90,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Whether every shader and pipeline of the frame can be made, on the pages themselves and without drawing (no turn on the card) | `tools/world/verify-compiles.mjs` |
 | Whether the pages on the small land (`cameras.html`, `motions.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
 | Cook a world: grow all of a recipe's ground and cut it into tiles of every fineness | `tools/world/cook.mjs` |
+| Shape a world while looking at it: each saved change of its recipe is cooked into it, that alone | `tools/world/shape.mjs` |
 | Work out of a cooked world where what grows and what water does | `tools/world/plant.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
 | Make a cooked world small enough for a page to fetch it over a network as one goes; whether it is still the same (`--check`) | `tools/world/squeeze.mjs` |

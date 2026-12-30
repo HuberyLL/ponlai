@@ -74,6 +74,14 @@ export class Walker {
 
 	}
 
+	/** What of the page's address says where the eye is, how it goes, and what the weather and the hour are. */
+	here(): Record<string, string> {
+
+		const [ x, y, z ] = this.eye.map( ( v ) => v.toFixed( 1 ) );
+		return { x, y, z, turn: this.turn.toFixed( 3 ), lift: this.lift.toFixed( 3 ), hour: this.world.sky.hour.toFixed( 2 ), weather: this.weather, way: this.way };
+
+	}
+
 	private go( way: Way ): void {
 
 		if ( way === 'above' && this.way !== 'above' ) this.on.splice( 0, 3, ...this.eye );
