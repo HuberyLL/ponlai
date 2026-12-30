@@ -38,6 +38,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
+import { leave } from './leaving.mjs';
 
 /** The exit code of a tool that does not run while the user plays. */
 export const EXIT_PLAYING = 4;
@@ -99,18 +100,27 @@ export function playing() {
 
 }
 
-/** Ends this process: what it would do cannot be done beside a game. */
+const say = ( what ) => console.error( `[playing] the user is playing: ${ what } does not run now (exit ${ EXIT_PLAYING }). Go on with other work and report it as pending.` );
+
+/** Ends this process at once: what it would do cannot be done beside a game. */
 export function stopForPlay( what ) {
 
-	console.error( `[playing] the user is playing: ${ what } does not run now (exit ${ EXIT_PLAYING }). Go on with other work and report it as pending.` );
+	say( what );
 	process.exit( EXIT_PLAYING );
 
 }
 
-/** Stops this process (stopForPlay) once the user plays; returns what ends the watch. */
+/** Stops this process once the user plays, its browser closed first; returns what ends the watch. */
 export function watchForPlay( what ) {
 
-	const timer = setInterval( () => { if ( playing() ) stopForPlay( what ); }, 5000 );
+	const timer = setInterval( () => {
+
+		if ( ! playing() ) return;
+		clearInterval( timer );
+		say( what );
+		void leave( EXIT_PLAYING );
+
+	}, 5000 );
 	timer.unref();
 	return () => clearInterval( timer );
 

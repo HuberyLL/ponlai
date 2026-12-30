@@ -55,6 +55,12 @@ tools already waiting follow it.
 - A script of your own that keeps a page open closes it when it stands idle and `pageWanted()` holds.
 - A tool that opens a page takes its place first (`reservePage`) and the GPU lock after it. The other
   way round, tools could wait for each other for ever.
+- A page is closed at rest: it gives the GPU nothing more, and the GPU has done what it had
+  ([tools/kit/gentle-pages.mjs](../../tools/kit/gentle-pages.mjs)). A browser that ends in the middle
+  of its work can hang the graphics driver, and the whole machine then restarts. A tool takes its
+  browser from `gentle-pages.mjs` or `launchCapture` and closes it before `process.exit`. A running
+  one is stopped with `job.mjs stop` or SIGTERM to the tool, never SIGKILL and never a signal to the
+  browser.
 
 ## Work for the CPU
 
