@@ -6,11 +6,13 @@
 // linked package lives.
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { searchForWorkspaceRoot } from 'vite';
 
 export function fsAllow() {
 
-	const root = searchForWorkspaceRoot( process.cwd() );
+	// ( this checkout's, from whatever folder the command was given )
+	const root = searchForWorkspaceRoot( fileURLToPath( new URL( '../../', import.meta.url ) ) );
 	try {
 
 		return [ root, path.dirname( realpathSync( path.join( root, 'node_modules', 'vite' ) ) ) ];
