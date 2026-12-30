@@ -1,6 +1,6 @@
 // needs: common.wgsl ( of the light )
 // What a pixel of the world shows, as the light asks it: the stand-in for render/light/faces.wgsl. What it is stands in the fourth
-// number of `moves`: 0 the ground, 1 grass, 2 a far tree, from 3 on what the things are made of, from 131 on what the guests are, 163 the ground under a puddle. What lies farther off than
+// number of `moves`: 0 the ground, 1 grass, from 2 to 2.45 a far plant ( frame.wgsl `FAR_PLANT` ), from 3 on what the things are made of, from 131 on what the guests are, 163 the ground under a puddle. What lies farther off than
 // this light goes is as if it were not there: light.wgsl lights it.
 @group( 0 ) @binding( 3 ) var moves: texture_2d<f32>;
 @group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
