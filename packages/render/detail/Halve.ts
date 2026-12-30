@@ -68,7 +68,10 @@ export function halve( m: Mesh, locked: Uint8Array, target: number, bare = false
 
 		const mine = kinds.size === 1 ? m.index.slice() : Uint32Array.from( [ ...m.index ].filter( ( _, i ) => m.material[ ( i / 3 ) | 0 ] === kind ) );
 		const want = Math.max( 1, Math.round( target * mine.length / m.index.length ) ) * 3;
-		const [ left, moved ] = simplifier.simplifyWithUpdate( mine, places, 3, attributes, STEERS, weights, locked, Math.min( want, mine.length ), 1e9, [ 'ErrorAbsolute' ] );
+		// ( it writes all corners anew, and nought into those that none of these triangles has: so with several materials each is given its own copy, and only its own corners are taken from that )
+		const alone = kinds.size === 1, at = alone ? places : places.slice(), carried = alone ? attributes : attributes.slice(), its = alone ? null : new Set( mine );
+		const [ left, moved ] = simplifier.simplifyWithUpdate( mine, at, 3, carried, STEERS, weights, locked, Math.min( want, mine.length ), 1e9, [ 'ErrorAbsolute' ] );
+		if ( its ) for ( const c of its ) { places.set( at.subarray( c * 3, c * 3 + 3 ), c * 3 ); attributes.set( carried.subarray( c * STEERS, c * STEERS + STEERS ), c * STEERS ); }
 		error = Math.max( error, moved );
 		for ( let i = 0; i < left; i ++ ) index.push( mine[ i ] );
 		for ( let i = 0; i < left; i += 3 ) material.push( kind );
