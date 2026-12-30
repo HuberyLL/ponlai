@@ -105,6 +105,7 @@ export class LiveSky {
 	private second: number | null = null;
 	private last: SkyNow | null = null;
 	private lost: Error | null = null;
+	private gone = false;
 	/** the coloured light as a lamp for the air: when it was asked for, and what came; whether an answer is on its way */
 	private glow: { at: number; lamp: SkyLamp | null } | null = null;
 	private asked = false;
@@ -217,6 +218,8 @@ export class LiveSky {
 		for ( const one of slicer.held ) if ( one !== slice ) one.pages.forEach( ( page ) => book.ask( page ) );
 		book.bringAll( slice.pages ).then( () => {
 
+			// ( one that was left meanwhile must not ask for its pages again: the book has no room for two skies )
+			if ( this.gone ) return;
 			this.clouds.stage( slice );
 			this.here.add( k );
 
@@ -269,6 +272,7 @@ export class LiveSky {
 
 	destroy(): void {
 
+		this.gone = true;
 		this.slicer.destroy();
 		for ( const one of [ this.clear, this.air, this.clouds, this.main, this.rest, this.dome, this.falls, this.shadow, this.Q, this.opens ] ) one.destroy();
 
