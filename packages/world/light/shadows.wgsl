@@ -23,6 +23,18 @@ fn withinAt( at: vec3f, first: u32 ) -> Within {
 /** past the clouds of the sky; and past the sea of clouds too */
 fn underSky( at: vec3f ) -> f32 { return through_clouds( placed( at, frame.lens.w ), 0.0 ); }
 fn underClouds( at: vec3f ) -> f32 { return underSky( at ) * past_pools( at ); }
+/** Both at once: how much of the lamp's light comes straight to a place; and how much of it, on level ground, from all over, turned in what shades it. */
+fn underAll( at: vec3f ) -> vec2f {
+
+	let w = placed( at, frame.lens.w );
+	let sky = through_clouds( w, 0.0 );
+	let deep = pools_deep( at );
+	let mist = past_deep( deep );
+	let heaped = placed_air.glows.y;
+	let turned = heaped * max( through_clouds( w, 1.0 ) - sky, 0.0 ) + select( 0.0, sky * max( 1.0 / ( 1.0 + 0.092 * deep ) - mist, 0.0 ), heaped > 0.0 );
+	return vec2f( sky * mist, turned * max( frame.sun.y, 0.0 ) );
+
+}
 
 /** one look, for the air */
 fn sunThere( at: vec3f, first: u32 ) -> f32 { return sunPast( at, first ) * underClouds( at ); }

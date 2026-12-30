@@ -30,10 +30,10 @@ fn poolsUnder( p: vec3f, n: vec3f ) -> f32 {
 	return smoothstep( 40.0, 260.0, m.x - m.w ) * exp( - max( p.y - m.x, 0.0 ) / 1800.0 ) * ( 0.5 - 0.5 * n.y );
 
 }
-/** How much of the lamp's light the mist over a place lets through: straight on, and all that finds its way down through it. */
-fn past_pools( p: vec3f ) -> f32 {
+/** How much mist lies between a place and the lamp. */
+fn pools_deep( p: vec3f ) -> f32 {
 
-	if ( pools.much.x <= 0.0 || p.y > pools.much.z ) { return 1.0; }
+	if ( pools.much.x <= 0.0 || p.y > pools.much.z ) { return 0.0; }
 	// ( three looks on the way to the lamp, each for the stretch about it )
 	var deep = 0.0;
 	var before = 0.0;
@@ -46,7 +46,9 @@ fn past_pools( p: vec3f ) -> f32 {
 		before = to;
 
 	}
-	deep *= POOL * pools.size.w;
-	return 0.5 * exp( - deep ) + 0.5 / ( 1.0 + 0.13 * deep );
+	return deep * POOL * pools.size.w;
 
 }
+/** How much of the lamp's light so much mist lets through: straight on, and of what finds its way down through it that which still comes from the lamp's side. */
+fn past_deep( deep: f32 ) -> f32 { return 0.5 * exp( - deep ) + 0.5 / ( 1.0 + 0.13 * deep ); }
+fn past_pools( p: vec3f ) -> f32 { return past_deep( pools_deep( p ) ); }

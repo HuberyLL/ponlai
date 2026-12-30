@@ -106,8 +106,9 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	let sun = frame.sun.xyz;
 	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
 	let hollow = textureSampleLevel( hollows, smoothly, uv, 0 );
-	let clouds = underClouds( p );
-	strays = sunlight( p.y - frame.lens.w ) * above.astray * clouds;
+	let under_all = underAll( p );
+	let clouds = under_all.x;
+	strays = sunlight( p.y - frame.lens.w ) * ( above.astray * clouds + above.round * under_all.y );
 	let past_land = sunByLand( p, n, turn );
 	let shade = past_land * clouds;
 	let lamp_ = sunlight( p.y - frame.lens.w ) * above.lamp;

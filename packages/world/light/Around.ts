@@ -274,7 +274,7 @@ export class Around implements Stuff, Stands {
 
 		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
-		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ), ...[ past.lamp, past.round, past.astray, past.glow ].flatMap( ( v ) => [ ...v, 0 ] ) ) );
+		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ), ...past.lamp, 0, ...past.round, 0, ...past.astray, past.turned, ...past.glow, 0 ) );
 		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
 		// ( what a stroke of lightning adds comes at once from the sky itself: light.wgsl `flash` )
 		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && ( this.since -= seconds ) <= 0;
