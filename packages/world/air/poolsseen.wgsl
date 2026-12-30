@@ -67,7 +67,8 @@ fn thickAt( p: vec3f, m: vec4f, far: f32 ) -> vec2f {
 fn sends_( c: f32, lean: f32 ) -> f32 { return ( 1.0 - lean * lean ) / pow( 1.0 + lean * lean - 2.0 * lean * c, 1.5 ); }
 
 struct Lamplight { sun: vec3f, round: vec3f }
-fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.lens.w ) * underSky( p ), round_light( placed( p, frame.lens.w ) ) ); }
+// ( from all round it gets what the land beside it gets, a little by how thick the clouds are right over it: under a closed sky these alone know it too dark )
+fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.lens.w ) * underSky( p ), mix( round_light( placed( p, frame.lens.w ) ), skyLight( vec3f( 0.0, 1.0, 0.0 ) ), 0.5 ) ); }
 
 @compute @workgroup_size( 8, 8 ) fn look( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -154,7 +155,7 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 			}
 			let over = max( max( m.x - p.y, 0.0 ), m.z * max( m.y + BAND - p.y, 0.0 ) * step( abs( p.y - m.y ), BAND ) );
 			let open = 0.5 + 0.5 * exp( - over / 160.0 );
-			let adds = lamp_.sun * sunPast( p, 0u ) * sunny * mix( 0.65, 1.1, here.y ) / ( 4.0 * PI ) + lamp_.round * open * mix( 0.7, 1.05, here.y ) / PI;
+			let adds = lamp_.sun * sunPast( p, 0u ) * sunny * mix( 0.5, 1.0, here.y ) / ( 4.0 * PI ) + lamp_.round * open * mix( 0.7, 1.05, here.y ) / PI;
 			let part_ = exp( - much * long );
 			light += left * ( 1.0 - part_ ) * adds;
 			off += left * ( 1.0 - part_ ) * t;

@@ -60,10 +60,11 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
 		// ( what hides little is rain, which stands all along the way: most of it is behind what is near. Far water has its clouds already )
-		if ( clouds.left < 0.97 && clouds.far < stop ) {
+		let there = select( clouds.far, 0.0, clouds.far > 139000.0 );
+		if ( clouds.left < 0.97 && there < stop ) {
 
 			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
-			let within = 1 - exp( - max( stop - clouds.far, 0.0 ) / DEEP_IN );
+			let within = 1 - exp( - max( stop - there, 0.0 ) / DEEP_IN );
 			let wet = textureLoad( depths, at.xy, 0 ) < depth;
 			let own = select( 1.0, smoothstep( 2.0 * NEAR_SEA, NEAR_SEA, stop ), wet );
 			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides )

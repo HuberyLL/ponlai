@@ -98,6 +98,8 @@ export class Sight {
 	/** what went on since it looked last */
 	private owed: { share: number; seconds: number; gain: number; moved: V3[] } = { share: 0, seconds: 0, gain: 1, moved: [] };
 	private readonly none: Flashes;
+	/** what stands before a sky that is free */
+	private readonly nothing: GpuTexture;
 
 	constructor( private readonly kit: Kit, /** px; another one counts from the next frame on */ public size: readonly [ number, number ], private readonly options: SightOptions = {} ) {
 
@@ -105,6 +107,7 @@ export class Sight {
 		this.C = kit.buffer( 'clouds, what covers them', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.here = this.from = this.sized();
 		this.none = this.flashing( [ 1, 1 ], 1, [ 1, 1, 1 ] );
+		this.nothing = kit.texture( 'clouds, nothing before them', 'depth32float', [ 1, 1 ], TEXTURE.SAMPLED );
 
 	}
 
@@ -203,7 +206,7 @@ export class Sight {
 			kit.compute( 'clouds, covers', shader( 'covers.wgsl' ), 'covers' ).run( pass, { E, depths: before.depth, covers_out: covers }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
 
 		}
-		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED } ).run( pass, { E, C, rays, crowded, shots, covers, far0 }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
+		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED } ).run( pass, { E, C, rays, crowded, shots, covers, far0, before: before?.depth ?? this.nothing }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
 		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, COVERED, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: veils[ this.turn ], gleam: this.now.gleam }, groups );
 
 	}
@@ -255,7 +258,7 @@ export class Sight {
 	destroy(): void {
 
 		this.sizes.clear();
-		for ( const one of [ this.E, this.C, ...flashing( this.none ) ] ) one.destroy();
+		for ( const one of [ this.E, this.C, this.nothing, ...flashing( this.none ) ] ) one.destroy();
 
 	}
 

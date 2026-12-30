@@ -76,6 +76,6 @@ fn toldOf( through: f32, agree: f32 ) -> f32 { return 2 * round( clamp( agree, 0
 fn throughOf( told: f32 ) -> f32 { return ( told - 2 * floor( told / 2 ) ) / 0.98; }
 fn agreeOf( told: f32 ) -> f32 { return floor( told / 2 ) / 15; }
 
-/** from how high over the sea the rain falls, metres; and how much of the light on its way through it a metre scatters: from a downpour one sees half a mile ( about twice what Atlas 1953 measured, as a rain that is seen has large drops ) */
+/** from how high over the sea the rain falls, metres; and how much of the light on its way through it a metre scatters: from a downpour one sees two miles. ( A real one leaves half a mile, Atlas 1953: a land of many miles would be lost in it ) */
 const RAINS_FROM = 900.0;
-fn rainVeil( hard: f32 ) -> f32 { return 0.005 * pow( hard, 1.3 ); }
+fn rainVeil( hard: f32 ) -> f32 { return 0.0015 * pow( hard, 1.3 ); }
