@@ -18,13 +18,17 @@ import settle from './settle.wgsl?raw';
 import { DAMP } from '../water/damp.ts';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
-export interface Built { /** of what is written down of them ( render/detail/Pack.ts `FORM` ) */ form: number; side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
+export interface Built { /** of what is written down of them ( render/detail/Pack.ts `FORM` ) */ form: number; side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** of what people have made: which it is, and how far it reaches to either side and to the front */ made?: string; half?: [ number, number ]; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
 /** What has its pictures ( Far.ts ): a crowd as it lies on the disk; how many pixels a picture's side has; and how far one is drawn whole: until it is `until` pixels wide, but at least and at most so far, metres. */
 export interface Pictured { name: string; crowd: ArrayBuffer; side: number; until: number; nearest: number; farthest: number }
 /** of the first crowd and of the second; from `BEGINS` of that distance on the picture comes in */
 const PICTURES = [ { name: 'trees', side: 80, until: 48, nearest: 34, farthest: 800 }, { name: 'bushes', side: 48, until: 30, nearest: 20, farthest: 260 } ];
 export const BEGINS = 0.78;
+/** What is large and made by people, a house or a ship ( tools/world/plant.mjs puts it with the trees by its size ), is all of straight edges, which no picture taken beforehand has where they are; and there are few of them, which cost little from afar. So each is drawn itself until it is this small. */
+const BUILT = { until: 22, farthest: 6000 };
+/** How far one with a picture is drawn whole: until it is `until` pixels wide, and never farther than `farthest`. */
+export const wholeTill = ( { made }: { made?: string }, how: Pictured ): { until: number; farthest: number } => made && how.name === 'trees' ? BUILT : how;
 /** a small one is drawn until it is so many pixels wide; and how far each crowd is fetched, metres: the light asks for the middling ones farther out than the eye does */
 export const FETCHED = [ 0, 280, 130 ];
 const SMALLEST = 7;
@@ -41,12 +45,16 @@ const EYE = { queue: 2e6, picks: 1.6e6, places: 1.2e6, late: 1.2e6 };
 /** in how many pictures a small one that is fetched on the way grows to its size */
 const GROWS = 90;
 
+/** What flies or drives, a ship or a carriage: which thing it is, the three rows of its matrix, which sizes all sides alike, and those of the last picture. It stands in no cell and in none of what the light keeps ( guests/Movers.ts ). */
+export interface Rider { thing: number; rows: ArrayLike<number>; was: ArrayLike<number> }
+/** how many of them there may be ( settle.wgsl ) */
+const RIDERS = 32;
 /** One of the large ones, for whoever draws it from afar. */
 export interface Stands { thing: number; at: Vec; size: number; turn: number; /** metres */ wide: number }
 /** What a picture is drawn into; `own` is null where the card cannot keep what is drawn on the way. */
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
-export interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
+export interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** the largest of what a pixel's share of their widths lets each be seen from, for the crowd it is in, metres for a focal length of one, and what that may be at the most */ till: number; farthest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
 interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number }
 
 /** What lies in which cell, for whoever asks what may reach to a place. */
@@ -123,6 +131,9 @@ export class Things {
 	private near: Crowd = { count: 0, places: new Float32Array( PLACE * 4096 ) };
 	private words = new Uint32Array( this.near.places.buffer );
 	private from: { eye: Vec; focal: number } | null = null;
+	/** what moves by itself; it lies behind what stands in `near` */
+	private riders: readonly Rider[] = [];
+	private readonly rides: GpuBuffer;
 	private busy = 0;
 
 	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'form' | 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, crowds: readonly [ ArrayBuffer, ArrayBuffer ], read: Read ) {
@@ -135,6 +146,7 @@ export class Things {
 		this.trunks = new Lying( size );
 		this.byCell = new Lying( size );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.rides = kit.buffer( 'riders', 16 + RIDERS * 96, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.before = kit.buffer( 'before', 112, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.bare = { before: kit.uniform( 'nothing before', new Float32Array( 28 ) ), farthest: kit.texture( 'no farthest', 'r32float', [ 2, 2, 2 ], TEXTURE.SAMPLED ) };
 		this.motion = { code: WGSL.wind, carries: WGSL.carried, bindings: { wind: this.wind }, strays: 0 };
@@ -172,14 +184,15 @@ export class Things {
 			by.get( key )!.push( o );
 
 		}
-		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); }
+		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at, 0 ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); }
 
 	}
 
 	/** Those of a crowd that lie at these places of it, made ready to stand. */
-	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[] ): Lot {
+	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[], crowd: 0 | 1 ): Lot {
 
-		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length );
+		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length ), how = this.pictured[ crowd ];
+		let till = 0, farthest = 0;
 		const stones: Lot[ 'stones' ] = [], which = new Uint8Array( at.length );
 		let widest = 0, low = Infinity, high = - Infinity;
 		at.forEach( ( o, k ) => {
@@ -200,13 +213,16 @@ export class Things {
 			places[ p + 14 ] = 1;
 			wides[ k ] = this.built.things[ thing ].ball[ 3 ] * size * 2;
 			widest = Math.max( widest, wides[ k ] );
+			const whole = wholeTill( this.built.things[ thing ], how );
+			till = Math.max( till, wides[ k ] / whole.until );
+			farthest = Math.max( farthest, whole.farthest );
 			which[ k ] = thing;
 			low = Math.min( low, f[ o + 1 ] );
 			high = Math.max( high, f[ o + 1 ] );
 			if ( this.built.things[ thing ].tops ) stones.push( { at: p, thing } );
 
 		} );
-		return { stones, count: at.length, places, words, which, wides, widest, low, high };
+		return { stones, count: at.length, places, words, which, wides, widest, till, farthest, low, high };
 
 	}
 
@@ -266,7 +282,7 @@ export class Things {
 		for ( let many = 0; this.arrived.length && many < AT_ONCE; ) {
 
 			const { cell, bytes, grows } = this.arrived.shift()!, all = this.fresh || ! grows;
-			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ) );
+			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ), 1 );
 			// ( where the eye has only just come to nobody has seen it bare )
 			cell.grown = all ? 1 : 0;
 			if ( ! all ) this.growing.add( cell );
@@ -280,8 +296,7 @@ export class Things {
 
 			this.near.count = 0;
 			this.from = { eye: [ ...eye ], focal };
-			const { until, nearest, farthest } = this.pictured[ 0 ];
-			for ( const place of this.byPlace ) { const d = off( place ); if ( d < farthest ) this.take( place.lot, d, eye, focal / until, nearest, farthest, true ); }
+			for ( const place of this.byPlace ) { const d = off( place ); if ( d < place.lot.farthest ) this.take( place.lot, d, eye, focal, this.pictured[ 0 ] ); }
 
 		}
 		// ( a world of solids alone hands over no second crowd: those have no pictures and are fetched )
@@ -294,8 +309,7 @@ export class Things {
 			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
 			if ( cell.held ) {
 
-				const { until, nearest, farthest } = this.pictured[ 1 ];
-				if ( fresh && d < far ) if ( crowd === known ) this.take( cell.held, d, eye, focal / until, nearest, farthest, true ); else this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false, cell.grown );
+				if ( fresh && d < far ) this.take( cell.held, d, eye, focal, crowd === known ? this.pictured[ 1 ] : null, far, cell.grown );
 				continue;
 
 			}
@@ -320,30 +334,67 @@ export class Things {
 
 	}
 
-	/** Adds to `near` those of a lot that are within their reach: `per` metres for each metre they are wide, at least and at most so much. `d`: how far off the lot begins; `grown`: to how much of their size they have grown. */
-	private take( lot: Lot, d: number, eye: Vec, per: number, least: number, most: number, pictured: boolean, grown = 1 ): void {
+	/** Sees to it that so many fit into `near`. */
+	private holds( count: number ): void {
 
-		if ( d >= Math.min( most, Math.max( least, lot.widest * per ) ) ) return;
-		const { near, built: { things } } = this, need = ( near.count + lot.count ) * PLACE;
-		if ( need > near.places.length ) {
+		const { near } = this;
+		if ( count * PLACE <= near.places.length ) return;
+		const places = new Float32Array( 2 ** Math.ceil( Math.log2( count * PLACE ) ) );
+		places.set( near.places.subarray( 0, near.count * PLACE ) );
+		near.places = places;
+		this.words = new Uint32Array( places.buffer );
 
-			const places = new Float32Array( 2 ** Math.ceil( Math.log2( need ) ) );
-			places.set( near.places.subarray( 0, near.count * PLACE ) );
-			near.places = places;
-			this.words = new Uint32Array( places.buffer );
+	}
 
-		}
+	/** What moves by itself, for the pictures from the next `draw` on: all that there is of it. */
+	ride( riders: readonly Rider[] ): void {
+
+		if ( riders.length > RIDERS ) throw new RangeError( `things: ${ riders.length } that move, ${ RIDERS } at most` );
+		this.riders = riders;
+
+	}
+
+	/** All that is drawn: what is near, and what moves. */
+	private drawnNow(): Crowd {
+
+		const { near, riders, detail } = this, count = near.count + riders.length;
+		this.holds( count );
+		const { places } = near, { words } = this, told = new Float32Array( 4 + riders.length * 24 );
+		new Uint32Array( told.buffer )[ 0 ] = near.count;
+		riders.forEach( ( { thing, rows, was }, k ) => {
+
+			const o = ( near.count + k ) * PLACE;
+			places.set( rows, o );
+			words[ o + 12 ] = detail.nodeOf( thing );
+			places[ o + 13 ] = 0;
+			places[ o + 14 ] = 1;
+			words[ o + 15 ] = near.count + k;
+			told.set( rows, 4 + k * 24 );
+			told.set( was, 16 + k * 24 );
+
+		} );
+		this.kit.device.queue.writeBuffer( this.rides, 0, told );
+		return { count, places };
+
+	}
+
+	/** Adds to `near` those of a lot that are within their reach. `d`: how far off the lot begins; `how`: how those give way to their pictures; where they have none they are drawn as far as `far`, and `grown`: to how much of their size they have grown. */
+	private take( lot: Lot, d: number, eye: Vec, focal: number, how: Pictured | null, far = 0, grown = 1 ): void {
+
+		if ( d >= ( how ? Math.min( lot.farthest, Math.max( how.nearest, lot.till * focal ) ) : Math.min( far, lot.widest * focal / SMALLEST ) ) ) return;
+		const { near, built: { things } } = this;
+		this.holds( near.count + lot.count );
 		const { places: from, words: read, wides } = lot, { places: to } = near, { words } = this;
 		for ( let k = 0; k < lot.count; k ++ ) {
 
-			const p = k * PLACE, reach = Math.min( most, Math.max( least, wides[ k ] * per ) ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], far = Math.sqrt( x * x + y * y + z * z );
-			if ( far >= reach || things[ lot.which[ k ] ].unseen ) continue;
-			const o = near.count * PLACE, gone = Math.max( 0, ( far / reach - BEGINS ) / ( 1 - BEGINS ) ), size = pictured ? 1 : ( 1 - gone ) * grown;
+			const p = k * PLACE, whole = how && wholeTill( things[ lot.which[ k ] ], how ), reach = whole ? Math.min( whole.farthest, Math.max( how.nearest, wides[ k ] * focal / whole.until ) ) : Math.min( far, wides[ k ] * focal / SMALLEST ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], away = Math.sqrt( x * x + y * y + z * z );
+			if ( away >= reach || things[ lot.which[ k ] ].unseen ) continue;
+			const o = near.count * PLACE, gone = Math.max( 0, ( away / reach - BEGINS ) / ( 1 - BEGINS ) ), size = how ? 1 : ( 1 - gone ) * grown;
 			for ( let i = 0; i < 12; i ++ ) to[ o + i ] = i % 4 === 3 ? from[ p + i ] : from[ p + i ] * size;
 			words[ o + 12 ] = read[ p + 12 ];
 			to[ o + 13 ] = from[ p + 13 ];
 			to[ o + 14 ] = from[ p + 14 ];
-			words[ o + 15 ] = near.count | ( pictured ? Math.min( 255, Math.floor( gone * 256 ) ) << 24 : 0 );
+			words[ o + 15 ] = near.count | ( how ? Math.min( 255, Math.floor( gone * 256 ) ) << 24 : 0 );
 			near.count ++;
 
 		}
@@ -389,7 +440,7 @@ export class Things {
 
 		} );
 		// ( what the last picture hides holds in any size )
-		const { ids, depths } = this.target, own = this.sorts ? this.target.own : null, things = this.near, seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near, sorts: own !== null }, wide = [ 1 / view.wide, 1 / view.half ] as const;
+		const { ids, depths } = this.target, own = this.sorts ? this.target.own : null, things = this.drawnNow(), seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near, sorts: own !== null }, wide = [ 1 / view.wide, 1 / view.half ] as const;
 		const drawing = ( go: 1 | 2 ): void => {
 
 			const look = this.look( `eye look ${ go }`, view.clip, [ ...view.eye, 1 ], this.eyes.begins( go ), width, height, THINS );
@@ -449,9 +500,9 @@ export class Things {
 	/** Writes down what is seen of them for the light. */
 	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture, water: Bindings ): void {
 
-		if ( ! this.near.count || ! this.target ) return;
+		if ( ! this.near.count && ! this.riders.length || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + rained + own + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + rained + own + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, rides: this.rides, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}

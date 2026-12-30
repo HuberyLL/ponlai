@@ -1,11 +1,11 @@
 // needs: common.wgsl ( of the light )
 // What a pixel of the world shows, as the light asks it: the stand-in for render/light/faces.wgsl. What it is stands in the fourth
-// number of `moves`: 0 the ground, 1 grass, from 2 to 2.45 a far plant ( frame.wgsl `FAR_PLANT` ), from 3 on what the things are made of, from 131 on what the guests are, 163 the ground under a puddle. What lies farther off than
+// number of `moves`: 0 the ground, 1 grass, from 2 to 2.45 a far plant ( frame.wgsl `FAR_PLANT` ), from 3 on what the things are made of, from 259 on what the guests are, 291 the ground under a puddle. What lies farther off than
 // this light goes is as if it were not there: light.wgsl lights it.
 @group( 0 ) @binding( 3 ) var moves: texture_2d<f32>;
 @group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 6 ) var rests: texture_2d<u32>;                    // of a thing: the way its triangle faces, and how far the wind has brought it ( settle.wgsl )
-@group( 0 ) @binding( 24 ) var<uniform> whats: array<vec4f, 164>;        // of each of those: its kind ( common.wgsl ), what part of it is glossy, and how strong its gloss is
+@group( 0 ) @binding( 24 ) var<uniform> whats: array<vec4f, 292>;        // of each of those: its kind ( common.wgsl ), what part of it is glossy, and how strong its gloss is
 
 @group( 0 ) @binding( 4 ) var colours: texture_2d<f32>;
 
@@ -13,7 +13,7 @@ const REACHES_TO = 400.0;
 /** From here on that number says that the pixel tells of itself what it is, for no other is made of the same ( guests/writes.wgsl ): then `moves` holds how it glows, and `rests` its kind and how it shines. */
 const SAYS_ITSELF = 500.0;
 /** Whether it is a thing or a guest, that has told the way its triangle faces and how far the wind has brought it. */
-fn standsAlone( what: f32 ) -> bool { return what > 2.5 && what < 162.5; }
+fn standsAlone( what: f32 ) -> bool { return what > 2.5 && what < 290.5; }
 /** How much of a pixel wears a film of rain: where it has rained, which the fourth number of `eye.jitter` says, nothing else is as smooth ( rain/rained.wgsl ). */
 fn filmed( rough: f32 ) -> f32 { return smoothstep( 0.4, 0.19, rough ) * step( 0.001, rough ) * eye.jitter.w; }
 

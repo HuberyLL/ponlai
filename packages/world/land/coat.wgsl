@@ -16,7 +16,7 @@ override BEGINS = 0.78;
 /** `ids` where nothing has been drawn over the ground ( Things.ts ) */
 const NOTHING = 0xffffffffu;
 /** what the ground under a puddle is called in the fourth number of `moves` ( light/faces.wgsl ) */
-const PUDDLED = 163.0;
+const PUDDLED = 291.0;
 
 /** How far apart on the triangle what this pixel sees is from what the one beside it does, whose way is `beside`. */
 fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {

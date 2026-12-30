@@ -61,7 +61,7 @@ const PIECES = 12, COMES = 12;
 /** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
 const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
 /** so many materials the things may have ( settle.wgsl ), and so many more the guests */
-const MATERIALS = 128, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
+const MATERIALS = 256, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
 /** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
 const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** so much must a mist scatter, a metre, that the light of a fire in it is seen: clear air does a tenth of that */

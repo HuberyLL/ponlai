@@ -191,7 +191,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |
 | `packages/world/rain/` | The rain: what it meets, how wet it leaves what is seen, puddles and rings, and the drops that fall and splash. |
 | `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |
-| `packages/world/guests/` | What a page adds to the world's frame: how it casts shade, is drawn, is lit and keeps the sky from what is near it; and people as such a guest (`People.ts`). |
+| `packages/world/guests/` | What a page adds to the world's frame: how it casts shade, is drawn, is lit and keeps the sky from what is near it; and as such guests people (`People.ts`) and ships that fly (`Movers.ts`). |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
 | `game/content/buildings/` | How houses of any age are put together: walls, roofs, openings, floors, and the builders that lay a whole skeleton by a list of materials (`Carried.ts`, `Coated.ts`, `Massed.ts`, `Storeyed.ts`). |

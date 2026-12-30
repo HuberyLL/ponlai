@@ -16,6 +16,11 @@
 @group( 0 ) @binding( 12 ) var moves: texture_storage_2d<rgba16float, write>;        // how far the wind has taken it since the last picture, metres; and what it is made of ( light/faces.wgsl )
 @group( 0 ) @binding( 13 ) var rests: texture_storage_2d<rgba16uint, write>;         // the way its triangle faces the eye, and how far the wind has taken it from where it rests ( light/shown.wgsl )
 
+/** Of what moves by itself ( Things.ts `Rider` ): the rows of its matrix now, and those of the last picture. */
+struct Ride { a: vec4f, b: vec4f, c: vec4f, wasA: vec4f, wasB: vec4f, wasC: vec4f }
+struct Rides { first: u32, none0: u32, none1: u32, none2: u32, all: array<Ride, 32> }
+@group( 0 ) @binding( 14 ) var<uniform> rides: Rides;
+
 /** Drops that stand on a leaf: which way their face looks at a place, and how much of it is theirs. A cell of the room holds one ball at
  * the most, and where a leaf cuts through it stands a drop as wide as the cut; `wide`: how much of it a pixel sees, metres. Those smaller than a pixel are the film. */
 fn beaded( q: vec3f, n: vec3f, wide: f32, much: f32 ) -> vec4f {
@@ -60,7 +65,24 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 	let v = - way;
 	let sheet = u32( skins[ a.material ].ages[ 0 ].w ) == SHEET;
 	let face = select( 1, faceSeen( a.normal / max( long, 1e-4 ), agree, v ), sheet );
-	let p = painted( a, face );
+	// ( what moves carries its grain and its dirt along: it is painted as it lies in its own space )
+	let rides_ = a.thing >= rides.first;
+	var ride: Ride;
+	var own_ = a;
+	if ( rides_ ) {
+
+		ride = rides.all[ a.thing - rides.first ];
+		let size = length( vec3f( ride.a.x, ride.b.x, ride.c.x ) );
+		let back = mat3x3f( ride.a.xyz / size, ride.b.xyz / size, ride.c.xyz / size );
+		own_.rest = back * ( a.rest - vec3f( ride.a.w, ride.b.w, ride.c.w ) );
+		own_.normal = back * a.normal;
+		own_.flat_ = back * a.flat_;
+		own_.dx = back * a.dx;
+		own_.dy = back * a.dy;
+
+	}
+	var p = painted( own_, face );
+	if ( rides_ ) { p.normal = normalize( vec3f( dot( ride.a.xyz, p.normal ), dot( ride.b.xyz, p.normal ), dot( ride.c.xyz, p.normal ) ) ); }
 	var colour = p.front;
 	var rough = p.rough;
 	var through = 0.0;
@@ -81,7 +103,7 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 	}
 	// ( by where its root stands, as its picture has it: far.wgsl )
 	let root = places[ a.thing ];
-	colour *= ownOf( vec2f( root.a.w, root.c.w ) );
+	if ( u32( skins[ a.material ].ages[ 0 ].w ) < MINERAL ) { colour *= ownOf( vec2f( root.a.w, root.c.w ) ); }
 	let rained = rainedOn( a.rest, n, vec2f( at.xy ) );
 	if ( rained > 0 ) {
 
@@ -105,7 +127,15 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 	}
 	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), rough ) );
 	let now = movedAt( a.rest, a.sway, frame.eye.w );
-	textureStore( moves, at.xy, vec4f( now - movedAt( a.rest, a.sway, frame.was.x ), f32( a.material + 3 ) ) );
+	var before = movedAt( a.rest, a.sway, frame.was.x );
+	if ( rides_ ) {
+
+		let size = length( vec3f( ride.a.x, ride.b.x, ride.c.x ) );
+		let q = vec4f( own_.rest / size, 1 );
+		before = vec3f( dot( ride.wasA, q ), dot( ride.wasB, q ), dot( ride.wasC, q ) );
+
+	}
+	textureStore( moves, at.xy, vec4f( now - before, f32( a.material + 3 ) ) );
 	let own = select( a.flat_, - a.flat_, dot( a.flat_, v ) < 0 );
 	textureStore( rests, at.xy, vec4u( pack4x8snorm( vec4f( flat8( own ), 0, 0 ) ), bitcast<vec3u>( vec3i( round( clamp( now - a.rest, vec3f( -0.5 ), vec3f( 0.5 ) ) * 65534 ) ) ) ) & vec4u( 0xffff ) );
 	textureStore( facing, at.xy, vec4f( flat8( n ), 1, toldOf( through, agree ) ) );

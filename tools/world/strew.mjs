@@ -25,6 +25,8 @@ const given = Object.fromEntries( process.argv.slice( 2 ).map( ( a ) => a.replac
 const HIGH_ONES = /^(canopy-tree|laurel-tree|umbrella-tree|giant-tree|tiered-pine|beach-palm|little-fig)$/;
 /** The finest cells the points of a thing serve, metres: a crown has a hundred times the surface of a fern and stands farther from the eye. */
 const FINEST = { high: 0.2, low: 0.1, firm: 0.1 }, OWN = { 'giant-tree': 0.4, 'little-fig': 0.1, 'beach-palm': 0.1 };
+/** What people have made counts as a building from this reach on, metres, whatever it is called: a house, a ship. */
+const LARGE = 3;
 /** How much surface a point stands for, over the square of those cells: a crown's leaves lie so thickly that fewer tell as much. */
 const EACH = { high: 0.17, low: 0.06, firm: 0.06 };
 /** The most points of a set, and the fewest ( packages/render/light/Volume.ts `LEAST` ). */
@@ -32,7 +34,7 @@ const CLUMP = 24576, LEAST = 8;
 /** On so many places of a thing's surface a material's colour is asked. */
 const ASKED = 40000;
 // ( common.wgsl's kinds )
-const LEAF = 1, HIGH = 2, THICK = 8, SMALL = 32, FIRM = 64;
+const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, SMALL = 32, FIRM = 64;
 
 const told = JSON.parse( readFileSync( path.join( FROM, 'things.json' ), 'utf8' ) );
 const read = ( name ) => { const b = readFileSync( path.join( FROM, `${ name }.bin` ) ); return new Uint32Array( b.buffer, b.byteOffset, b.length / 4 ); };
@@ -159,6 +161,14 @@ function painted( material, { uv, tone, light } ) {
 		return { front, back: front, through: [ 0, 0, 0 ], rough, matt: rough, mirrors: 0.04, share: 0 };
 
 	}
+	if ( what === 4 || what === 5 ) {
+
+		// ( half worn and half dirty: the light asks for the mean of all of it )
+		const rough = Math.min( 1, Math.max( 0.2, what === 4 ? tone[ 3 ] + 0.1 : s[ 32 ] + 0.08 ) ), bright = Math.min( 1, tone[ 1 ] * light ) ** 2;
+		const front = what === 4 ? [ tone[ 0 ], Math.max( 0, 1 - tone[ 0 ] - tone[ 2 ] ), tone[ 2 ] ].map( ( v, c ) => mix( v * 3 * bright, s[ c ], 0.3 * s[ 4 ] ) ) : [ 0, 1, 2 ].map( ( c ) => mix( mix( mix( s[ 20 + c ], s[ 24 + c ], 0.3 ), s[ 28 + c ], 0.25 ), s[ 12 + c ], tone[ 3 ] ) * bright * 4 * 0.85 );
+		return { front, back: front, through: [ 0, 0, 0 ], rough, matt: rough, mirrors: 0.08 * s[ 34 ], share: 0 };
+
+	}
 	const on = ( v ) => Math.min( side - 1, Math.floor( ( v - Math.floor( v ) ) * side ) ), own = layer + ( on( uv[ 1 ] ) * side + on( uv[ 0 ] ) ) * 4, veins = sheets[ own + 1 ] / 255;
 	const age = Math.min( 1, Math.max( 0, tone[ 0 ] + 2 * ( sheets[ own + 2 ] / 255 - 0.5 ) * s[ 11 ] ) ), bright = Math.min( 1, tone[ 1 ] * light ) * 2, warm = tone[ 2 ] * 2 - 1;
 	const colour = [ 0.3, 0.04, - 0.22 ].map( ( w, c ) => { let v = s[ c ]; for ( let k = 1; k < 6; k ++ ) v = mix( v, s[ k * 4 + c ], rising( age, STOPS[ k - 1 ], STOPS[ k ] ) ); return v * bright * ( 1 + warm * w ); } ), mirrors = 0.08 * s[ 34 ];
@@ -207,9 +217,9 @@ function along( points, k, [ lo, size ] ) {
 
 const sets = [], laid = [], means = told.materials.map( () => ( { area: 0, front: [ 0, 0, 0 ], through: [ 0, 0, 0 ], rough: 0, matt: 0, mirrors: 0, share: 0, pieces: new Map(), high: false } ) ), kinds = [];
 let total = 0;
-told.things.forEach( ( { name, kind, node, tops }, thing ) => {
+told.things.forEach( ( { name, kind, node, tops, made, ball: [ , , , reach ] }, thing ) => {
 
-	const shape = shapeOf( node ), which = tops ? 'firm' : HIGH_ONES.test( kind ) ? 'high' : 'low', finest = OWN[ kind ] ?? FINEST[ which ], per = EACH[ which ] * finest ** 2, said = [], first = total;
+	const shape = shapeOf( node ), large = made && reach > LARGE, which = large ? 'high' : tops || made ? 'firm' : HIGH_ONES.test( kind ) ? 'high' : 'low', finest = large ? 0.4 : OWN[ kind ] ?? FINEST[ which ], per = EACH[ which ] * finest ** 2, said = [], first = total;
 	kinds.push( which );
 	for ( const [ material, { area, pieces } ] of [ ...shape ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) {
 
@@ -254,14 +264,14 @@ told.things.forEach( ( { name, kind, node, tops }, thing ) => {
 const materials = means.map( ( m, i ) => {
 
 	// ( some that a plant could have none of its own does have: nothing is strewn over them, and they turn back nothing )
-	const { name, sheet, thing, surface } = told.materials[ i ], of = ( v ) => m.area ? v / m.area : 0, stone = surface.kind === 'stone', small = m.high && ( sheet || /twig|stem/.test( name ) );
+	const { name, sheet, thing, surface } = told.materials[ i ], of = ( v ) => m.area ? v / m.area : 0, stone = /^(stone|mineral|wood)$/.test( surface.kind ), small = m.high && ( sheet || /twig|stem/.test( name ) );
 	// ( how far one of its pieces goes on: half of all its surface lies on larger ones )
 	let half = 0, wide = 0;
 	for ( const [ k, v ] of [ ...m.pieces ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) if ( ( half += v ) >= m.area / 2 ) { wide = Math.sqrt( 2 ** ( k / 8 ) ); break; }
 	const gloss = of( m.rough ), matt = of( m.matt ), shine = of( m.mirrors ) / 0.08;
 	return {
 		name: `${ thing }/${ name }`, front: m.front.map( of ), gloss, through: m.through.map( of ), matt, shine,
-		kind: ( sheet ? LEAF : 0 ) | ( m.high ? HIGH : 0 ) | ( stone ? THICK | FIRM : small ? SMALL : 0 ) | ( stone || small ? 0 : Math.max( 1, Math.min( 255, Math.round( wide * 2000 ) ) ) << 8 ),
+		kind: ( sheet ? LEAF : 0 ) | ( m.high ? HIGH : 0 ) | ( surface.metal ? METAL : 0 ) | ( stone ? THICK | FIRM : small ? SMALL : 0 ) | ( stone || small ? 0 : Math.max( 1, Math.min( 255, Math.round( wide * 2000 ) ) ) << 8 ),
 		waxy: 1 - of( m.share ), sheen: ( glossShare( gloss, shine ) + glossShare( matt, shine ) ) / 2,
 	};
 

@@ -10,4 +10,5 @@ export { plainWorld, Ruled, Shapes, type High, type PlainPart, type PlainSolid, 
 export { CAST_DEPTH, GUEST, GUESTS, type Guest, type Moment, type Rod } from './guests/Guest.ts';
 export { Happens, type Wanted } from './guests/Happens.ts';
 export { Lens } from './guests/Lens.ts';
+export { Movers } from './guests/Movers.ts';
 export { People } from './guests/People.ts';

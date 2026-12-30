@@ -12,7 +12,7 @@
 //   late     what is so fine and so fast that no picture tells anything of the next: rain, over what is gathered from many
 //
 // A guest keeps nothing of the wall clock: what it shows follows from the second of the picture and from what it was told.
-import type { Bindings, ComputePass, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
+import type { Bindings, ComputePass, Encoder, GpuBuffer, GpuTexture, RenderPass } from '../../render/detail/index.ts';
 import type { Lamp, Light, SeenFrame } from '../../render/light/index.ts';
 import type { Vec, View } from '../maths.ts';
 import code from './guest.wgsl?raw';
@@ -48,12 +48,16 @@ export interface Combed { width: number; height: number; colours: GpuTexture; fa
 /** A rod with round ends, or a ball, when both of them are one place: metres, in the world. */
 export interface Rod { a: Vec; b: Vec; thick: number }
 
+export interface CastMap { toClip: GpuBuffer; matrix: Float32Array<ArrayBuffer>; rows: GpuBuffer; flat: number; k: number }
+
 export interface Guest {
 	find?( now: Moment ): void;
 	/** After `find`: nothing of it is there in this picture, and it is asked for nothing but `lamps`. */
 	readonly idle?: boolean;
-	/** `toClip`: from the world into the map, a uniform of one matrix; `rows`: the same as render/effects/castmap.wgsl `Cast` has it; `flat`: how wide one of its texels is, metres; `k`: which of the two maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
-	cast?( pass: RenderPass, map: { toClip: GpuBuffer; rows: GpuBuffer; flat: number; k: number } ): void;
+	/** `toClip`: from the world into the map, a uniform of one matrix, and `matrix` the same numbers; `rows`: the same as render/effects/castmap.wgsl `Cast` has it; `flat`: how wide one of its texels is, metres; `k`: which of the three maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
+	cast?( pass: RenderPass, map: CastMap ): void;
+	/** Before `cast`, for what is to be worked out for all of the maps that are drawn. */
+	sift?( encoder: Encoder, maps: readonly CastMap[], toward: Readonly<Vec> ): void;
 	/** Balls that hold what it casts; none: it casts nothing now. */
 	round?(): readonly { at: Readonly<Vec>; far: number }[];
 	lamps?( now: Moment ): readonly Lamp[];
