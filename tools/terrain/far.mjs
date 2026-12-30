@@ -16,6 +16,7 @@
 //   --fov D             how wide it sees from top to bottom, degrees (45)
 //   --size WxH          of a picture (1280x720)
 //   --air M             how far one sees through the air (26000)
+//   --round KM          bends what is far down, as on a ball of that radius ( 0: it lies flat )
 //   --sun X,Y,Z         the way to the sun (-0.6,0.42,0.5)
 //   --snow M            where snow begins to lie, metres ( the recipe's own, or 2700 )
 //   --seed N            another world of the same recipe (its own seed)
@@ -43,7 +44,7 @@ const mix = ( a, b, t ) => a + ( b - a ) * t, clamp = ( v, a, b ) => Math.max( a
 if ( isMainThread ) {
 
 	const one = ( d ) => ( { type: 'string', default: d } ), many = { type: 'string', multiple: true };
-	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: { eye: many, to: many, map: { type: 'boolean' }, cell: { type: 'string' }, fov: one( '45' ), size: one( '1280x720' ), air: one( '26000' ), sun: one( '-0.6,0.42,0.5' ), snow: { type: 'string' }, seed: { type: 'string' } } } );
+	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: { eye: many, to: many, map: { type: 'boolean' }, cell: { type: 'string' }, fov: one( '45' ), size: one( '1280x720' ), round: one( '0' ), air: one( '26000' ), sun: one( '-0.6,0.42,0.5' ), snow: { type: 'string' }, seed: { type: 'string' } } } );
 	const from = name?.endsWith( '.json' ) ? JSON.parse( readFileSync( name, 'utf8' ) ) : recipes[ name ];
 	if ( ! from || ! out || ( o.eye ?? [] ).length !== ( o.to ?? [] ).length ) {
 
@@ -70,7 +71,7 @@ if ( isMainThread ) {
 	const place = ( s ) => { const [ x, y, z ] = s.split( ',' ); return [ Number( x ), Number( y ) + ( y.startsWith( '+' ) ? ground( Number( x ), Number( z ) ) : 0 ), Number( z ) ]; };
 	const [ W, H ] = o.size.split( 'x' ).map( Number ), views = ( o.eye ?? [] ).map( ( e, k ) => ( { eye: place( e ), to: place( o.to[ k ] ), W, H } ) );
 	if ( o.map ) views.unshift( { map: true, W: 1280, H: 1280 } );
-	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), snow: Number( o.snow ?? recipe.laws.snow ?? 2700 ), dry: recipe.laws.dry, cold: recipe.laws.cold, burnt: recipe.laws.burnt, seed: recipe.seed, fov: Number( o.fov ) } );
+	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), ball: Number( o.round ), snow: Number( o.snow ?? recipe.laws.snow ?? 2700 ), dry: recipe.laws.dry, cold: recipe.laws.cold, burnt: recipe.laws.burnt, seed: recipe.seed, fov: Number( o.fov ) } );
 	const threads = Math.max( 1, availableParallelism() - 4 ), workers = Array.from( { length: threads }, () => new Worker( new URL( import.meta.url ), { workerData: { far: shared } } ) );
 	let k = 0;
 	for ( const v of views ) {
@@ -86,7 +87,7 @@ if ( isMainThread ) {
 
 } else if ( workerData?.far ) {
 
-	const { highs, flow, pool, w, h, cell, i0, j0, sea, sun, air, snow, dry, cold, burnt, seed, fov } = workerData.far, own = highs[ 0 ], x0 = i0 * cell, z0 = j0 * cell, levels = highs.length;
+	const { highs, flow, pool, w, h, cell, i0, j0, sea, sun, air, ball, snow, dry, cold, burnt, seed, fov } = workerData.far, own = highs[ 0 ], x0 = i0 * cell, z0 = j0 * cell, levels = highs.length;
 	/** the height between the middles of four cells */
 	const high = ( x, z ) => {
 
@@ -96,23 +97,23 @@ if ( isMainThread ) {
 	};
 	const topAt = ( level, i, j ) => { const a = Math.ceil( w / 2 ** level ); let y = - Infinity; for ( let q = 0; q < 4; q ++ ) { const c = clamp( i + ( q & 1 ), 0, a - 1 ), d = clamp( j + ( q >> 1 ), 0, a - 1 ); y = Math.max( y, highs[ level ][ d * a + c ] ); } return y; };
 	/** how far along a ray the ground is, or Infinity */
-	const meet = ( x, y, z, dx, dy, dz, from, most ) => {
+	const meet = ( x, y, z, dx, dy, dz, from, most, bend = 0 ) => {
 
 		let t = from, level = 3;
 		while ( t < most ) {
 
-			const px = x + dx * t, pz = z + dz * t, py = y + dy * t, side = cell * 2 ** level;
+			const px = x + dx * t, pz = z + dz * t, py = y + dy * t + bend * t * t, side = cell * 2 ** level;
 			if ( dy >= 0 && py > highs[ levels - 1 ][ 0 ] ) return Infinity;
 			// (between the middles of cells, so that a square's corners are those that `high` reads)
 			const gx = ( px - x0 ) - cell / 2, gz = ( pz - z0 ) - cell / 2, i = Math.floor( gx / side ), j = Math.floor( gz / side );
 			const tx = dx === 0 ? Infinity : ( ( i + ( dx > 0 ? 1 : 0 ) ) * side - gx ) / dx, tz = dz === 0 ? Infinity : ( ( j + ( dz > 0 ? 1 : 0 ) ) * side - gz ) / dz, on = Math.max( Math.min( tx, tz ), 0 ) + 1e-3 * cell;
-			if ( Math.min( py, py + dy * on ) > topAt( level, i, j ) ) { t += on; if ( level < levels - 2 ) level ++; continue; }
+			if ( Math.min( py, py + dy * on + bend * on * ( 2 * t + on ) ) - bend * on * on / 4 > topAt( level, i, j ) ) { t += on; if ( level < levels - 2 ) level ++; continue; }
 			if ( level > 0 ) { level --; continue; }
 			let before = py - high( px, pz ), a = t;
 			if ( before <= 0 ) return t;
 			for ( let q = 1; q <= 4; q ++ ) {
 
-				const b = t + on * q / 4, d = y + dy * b - high( x + dx * b, z + dz * b );
+				const b = t + on * q / 4, d = y + dy * b + bend * b * b - high( x + dx * b, z + dz * b );
 				if ( d <= 0 ) return a + ( b - a ) * before / ( before - d );
 				before = d; a = b;
 
@@ -163,9 +164,9 @@ if ( isMainThread ) {
 			if ( map ) c = shade( x0 + ( i + 0.5 ) / W * w * cell, z0 + ( j + 0.5 ) / H * h * cell, 0 );
 			else {
 
-				const a = ( i + 0.5 - W / 2 ) * s, b = ( H / 2 - j - 0.5 ) * s, d = norm( [ 0, 1, 2 ].map( ( q ) => F[ q ] + a * R[ q ] + b * U[ q ] ) ), t = meet( ...eye, ...d, 2, 90000 ), far = Math.min( t, 90000 ), back = sky( ...d );
+				const a = ( i + 0.5 - W / 2 ) * s, b = ( H / 2 - j - 0.5 ) * s, d = norm( [ 0, 1, 2 ].map( ( q ) => F[ q ] + a * R[ q ] + b * U[ q ] ) ), bend = ball ? ( 1 - d[ 1 ] * d[ 1 ] ) / ( 2000 * ball ) : 0, t = meet( ...eye, ...d, 2, 90000, bend ), far = Math.min( t, 90000 ), back = sky( ...d );
 				// the air thins out upwards: how much of it lies on the way
-				const y1 = eye[ 1 ] + d[ 1 ] * far, dense = Math.abs( y1 - eye[ 1 ] ) < 1 ? Math.exp( - eye[ 1 ] / RISE ) : RISE * ( Math.exp( - Math.min( eye[ 1 ], y1 ) / RISE ) - Math.exp( - Math.max( eye[ 1 ], y1 ) / RISE ) ) / Math.abs( y1 - eye[ 1 ] );
+				const y1 = eye[ 1 ] + d[ 1 ] * far + bend * far * far, dense = Math.abs( y1 - eye[ 1 ] ) < 1 ? Math.exp( - eye[ 1 ] / RISE ) : RISE * ( Math.exp( - Math.min( eye[ 1 ], y1 ) / RISE ) - Math.exp( - Math.max( eye[ 1 ], y1 ) / RISE ) ) / Math.abs( y1 - eye[ 1 ] );
 				const through = Math.exp( - far * dense / air ), veil = sky( d[ 0 ], Math.max( 0, d[ 1 ] ) * 0.4, d[ 2 ] );
 				const px = eye[ 0 ] + d[ 0 ] * far, pz = eye[ 2 ] + d[ 2 ] * far, own = t === Infinity ? back : px < x0 || pz < z0 || px > x0 + w * cell || pz > z0 + h * cell ? OPEN : shade( px, pz, far );
 				c = own.map( ( v, q ) => t === Infinity ? v : v * through + veil[ q ] * ( 1 - through ) );

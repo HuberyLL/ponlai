@@ -5,7 +5,7 @@
 // The first level is kept in artifacts/terrain/cache/ under a hash of the code and of the recipe's part in it, and so are the
 // parts of a world that is grown bit by bit, by `partsOf( world )`.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { deserialize, serialize } from 'node:v8';
 import { isMainThread, parentPort, threadId, Worker, workerData } from 'node:worker_threads';
@@ -39,20 +39,61 @@ function keyOf( { seed, size, start, rock, lays, laws, levels }, many = 1 ) {
 
 }
 
-export function growFirst( recipe ) {
+/** how much of a file is read or written at a time: no more than 2 GiB can be */
+const PIECE = 2 ** 28;
+/** A first level on the disk: how it is put together, with a number in place of each array, and then the arrays one after another. A wide world's are more than one file read or one buffer can hold. */
+function keep( file, all ) {
 
-	const file = `${ CACHE }/${ keyOf( recipe ) }.bin`;
-	let kept;
-	if ( existsSync( file ) ) kept = deserialize( readFileSync( file ) );
-	else {
+	const arrays = [], numbered = ( v ) => {
 
-		const { chart, parts } = growWorld( recipe, makers );
-		kept = { chart, parts };
-		mkdirSync( CACHE, { recursive: true } );
-		writeFileSync( file, serialize( kept ) );
+		if ( ArrayBuffer.isView( v ) ) { arrays.push( v ); return { kept: v.constructor.name, length: v.length }; }
+		if ( Array.isArray( v ) ) return v.map( numbered );
+		return v && typeof v === 'object' ? Object.fromEntries( Object.entries( v ).map( ( [ k, e ] ) => [ k, numbered( e ) ] ) ) : v;
+
+	};
+	const head = serialize( numbered( all ) ), size = Buffer.alloc( 8 ), own = `${ file }.${ process.pid }`, to = openSync( own, 'w' );
+	size.writeDoubleLE( head.length );
+	for ( const a of [ size, head, ...arrays ] ) for ( let at = 0; at < a.byteLength; at += PIECE ) {
+
+		const bytes = Buffer.from( a.buffer, a.byteOffset + at, Math.min( PIECE, a.byteLength - at ) );
+		for ( let done = 0; done < bytes.length; ) done += writeSync( to, bytes, done );
 
 	}
-	const { chart, parts } = share( kept );
+	closeSync( to );
+	renameSync( own, file );
+
+}
+/** The same read again, its arrays at once in memory that worker threads share. */
+function kept( file ) {
+
+	const from = openSync( file, 'r' ), read = ( to ) => { for ( let at = 0; at < to.byteLength; ) { const n = readSync( from, to, at, Math.min( PIECE, to.byteLength - at ), null ); if ( ! n ) throw new Error( `${ file } ends too soon` ); at += n; } return to; };
+	const filled = ( v ) => {
+
+		if ( Array.isArray( v ) ) return v.map( filled );
+		if ( ! v || typeof v !== 'object' ) return v;
+		if ( ! ( 'kept' in v ) ) return Object.fromEntries( Object.entries( v ).map( ( [ k, e ] ) => [ k, filled( e ) ] ) );
+		const of = globalThis[ v.kept ], memory = new SharedArrayBuffer( v.length * of.BYTES_PER_ELEMENT );
+		read( new Uint8Array( memory ) );
+		return new of( memory );
+
+	};
+	const all = filled( deserialize( read( Buffer.alloc( read( Buffer.alloc( 8 ) ).readDoubleLE() ) ) ) );
+	closeSync( from );
+	return all;
+
+}
+
+export function growFirst( recipe ) {
+
+	const file = `${ CACHE }/${ keyOf( recipe ) }.first`;
+	if ( ! existsSync( file ) ) {
+
+		const { chart, parts } = growWorld( recipe, makers );
+		mkdirSync( CACHE, { recursive: true } );
+		keep( file, { chart, parts } );
+
+	}
+	const { chart, parts } = kept( file );
 	return { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts };
 
 }
