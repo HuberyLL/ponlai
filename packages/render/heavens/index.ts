@@ -10,6 +10,6 @@ export { pooledBy, raisedBy, type Pooled } from './Pooled.ts';
 export { HALO, RAINBOW } from './rings.ts';
 export { FILES as SHADERS } from './shaders.ts';
 export { LiveSky, type LiveSkyOptions } from './LiveSky.ts';
-export { rainsBy, skiesBy, turnBy, type Rains, type Told } from './Told.ts';
+export { rainsBy, skiesBy, soonerAt, turnBy, type Rains, type Told } from './Told.ts';
 export { leaning, NO_LEAN, type Lean } from './Tone.ts';
 export { Skies, type SkyName, type Turn } from './Weathers.ts';

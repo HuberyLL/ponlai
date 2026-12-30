@@ -5,7 +5,7 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, pooledBy, RAINBOW, raisedBy, SHADERS, rainsBy, strokeAt, sunAt, turnBy, type Lean, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, pooledBy, RAINBOW, raisedBy, SHADERS, rainsBy, soonerAt, strokeAt, sunAt, turnBy, type Lean, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
@@ -268,17 +268,20 @@ export class Sky {
 	/** Whether a stroke of lightning burns. */
 	get flashes(): boolean { return !! this.live!.now.stroke; }
 
+	/** By how many seconds a new weather is over the eye before it is in the middle of the world: the clouds bring it with the wind, and what falls, or lies in the hollows, is that of the clouds over it. */
+	private get sooner(): number { return soonerAt( this.told!, this.view!.eye ); }
+
 	/** How hard it rains, how wet that has left all that lies open, and how much drips from the leaves. */
-	get rains(): Rains { return rainsBy( this.told!, this.s ); }
+	get rains(): Rains { return rainsBy( this.told!, this.s + this.sooner ); }
 
 	/** How much mist lies in the hollows of the land. */
-	get pooled(): Pooled { return pooledBy( this.told!, this.s ); }
+	get pooled(): Pooled { return pooledBy( this.told!, this.s, this.sooner ); }
 
 	/** How much dust the wind has raised where the land is dry, 1 as on a quiet day. */
-	get raised(): number { return raisedBy( this.told!, this.s ); }
+	get raised(): number { return raisedBy( this.told!, this.s, this.sooner ); }
 
 	/** The weather that it is, or is on its way to. */
-	get weather(): SkyName { return turnBy( this.told!, this.told!.own + this.s * PACE ).to; }
+	get weather(): SkyName { return turnBy( this.told!, this.told!.own + ( this.s + this.sooner ) * PACE ).to; }
 
 	/** The hour it is. */
 	get hour(): number {

@@ -248,13 +248,13 @@ export class Skies {
 
 	}
 
-	/** All but the clouds: the weather and its air, the layers over the whole sky, and the rain. */
-	layers( t: number, still = false ): Omit<Above, 'clouds'> {
+	/** All but the clouds: the weather over the eye and its air, the layers over the whole sky, and the rain. */
+	layers( t: number, still = false, [ x, y ]: readonly number[] = [ 0, 0 ] ): Omit<Above, 'clouds'> {
 
-		const { bare } = this, kind = this.kind( t ), high = this.options.sun( t );
+		const { bare } = this, front = this.front(), kind = this.kind( t + x * front[ 0 ] + y * front[ 1 ] ), high = this.options.sun( t );
 		return {
 			kind, under: { high: kind.low.base + 200, share: bare ? 0 : shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
-			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, kind ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
+			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, this.kind( t ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
 		};
 
 	}
@@ -267,12 +267,7 @@ export class Skies {
 	}
 
 	/** s/m: a place so far along it has now the weather that comes here so much later. */
-	private front(): V2 {
-
-		const { wind = [ 0, 0 ], comes = 0 } = this.options, fast = Math.hypot( ...wind );
-		return comes > 0 && fast > 0 ? [ - wind[ 0 ] / fast / comes, - wind[ 1 ] / fast / comes ] : [ 0, 0 ];
-
-	}
+	private front(): V2 { return frontOf( this.options ); }
 
 	/** How far rain stays behind its cloud for each metre that it falls. */
 	private lean(): [ number, number ] {
@@ -328,6 +323,14 @@ export class Skies {
 		return out;
 
 	}
+
+}
+
+/** By how many seconds sooner a new weather is over a place for each metre that it lies east and north: it comes with the wind. */
+export function frontOf( { wind = [ 0, 0 ], comes = 0 }: { wind?: readonly [ number, number ]; comes?: number } ): V2 {
+
+	const fast = Math.hypot( ...wind );
+	return comes > 0 && fast > 0 ? [ - wind[ 0 ] / fast / comes, - wind[ 1 ] / fast / comes ] : [ 0, 0 ];
 
 }
 

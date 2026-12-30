@@ -84,14 +84,18 @@ fn held( d: vec3f ) -> f32 {
 /** The clouds as the eye sees them one way. */
 struct Clouds { light: vec3f, left: f32, kept: vec3f, far: f32 };
 /** `uv`: where that way stands in the picture; `texel`: how high one of theirs is there, as an angle; `wet`: whether it is the sea that lies there, or the sky. A texel that the horizon crosses is of both its sides: so near it the next one is asked that lies all on its own. */
-fn cloudsAt( d: vec3f, uv: vec2f, wet: bool ) -> Clouds {
+fn cloudsAt( d: vec3f, uv: vec2f, wet: bool ) -> Clouds { return cloudsAside( d, uv, wet, 1.5 ); }
+/** The clouds before land, that may stand up over the round sea's edge: over it they are those of a way that has no end, under it of one that ends at the sea. So far on both sides, in texels, one is
+ * not taken for the other: what is half of each would take the grey light out of the land twice, and draw a dark line along the edge. */
+fn cloudsBefore( d: vec3f, uv: vec2f ) -> Clouds { return cloudsAside( d, uv, d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ), 4.0 ); }
+fn cloudsAside( d: vec3f, uv: vec2f, wet: bool, aside: f32 ) -> Clouds {
 
 	let texels = vec2f( textureDimensions( front ) );
 	// ( how far the round sea's edge lies under the eye's level, and how many texels it is from there to this way )
 	let texel = 2.0 * heavens.up.w / texels.y;
 	let off = ( d.z + 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) ) / texel;
 	// ( the sampler goes round, a picture does not )
-	let q = vec2f( clamp( uv.x, 0.5 / texels.x, 1.0 - 0.5 / texels.x ), clamp( uv.y + select( - max( 1.5 - off, 0.0 ), max( 1.5 + off, 0.0 ), wet ) / texels.y, 0.0, 1.0 ) );
+	let q = vec2f( clamp( uv.x, 0.5 / texels.x, 1.0 - 0.5 / texels.x ), clamp( uv.y + select( - max( aside - off, 0.0 ), max( aside + off, 0.0 ), wet ) / texels.y, 0.0, 1.0 ) );
 	let c = textureSampleLevel( front, smooth_, q, 0.0 );
 	let f = textureSampleLevel( front_far, smooth_, q, 0.0 ).xy;
 	return Clouds( c.xyz, c.w, textureSampleLevel( front_kept, smooth_, q, 0.0 ).xyz, select( 140000.0, f.x / max( f.y, 1e-6 ) * 1000.0, f.y > 0.001 ) );
@@ -103,7 +107,7 @@ fn cloudsAt( d: vec3f, uv: vec2f, wet: bool ) -> Clouds {
  * place as well ( heaven.wgsl ), so the more it hides the less of its light is added here. */
 fn airUnder( d: vec3f, far: f32, ends: f32, uv: vec2f, laid: bool ) -> vec3f {
 
-	let c = cloudsAt( d, uv, d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
+	let c = cloudsBefore( d, uv );
 	let air = airTo( d, far );
 	let part = min( ( 1.0 - air.left.y ) / max( 1.0 - airTo( d, max( ends, far ) ).left.y, 1e-4 ), 1.0 );
 	return held( d ) * ( mix( vec3f( 0.35 ), min( c.kept / max( c.left, 0.02 ), vec3f( 1.0 ) ), smoothstep( 0.02, 0.2, c.left ) ) * air.light + select( smoothstep( 0.15, 0.6, c.left ), smoothstep( 0.5, 0.97, c.left ), laid ) * part * c.light );

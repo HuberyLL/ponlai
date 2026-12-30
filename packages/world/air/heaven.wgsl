@@ -53,7 +53,9 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	// ( the clouds' picture stands without this one's shift )
 	let q = straightAt( &frame, way );
 	// ( land under the horizon has the clouds before it that are seen there, not those of the sky's lowest line )
-	var clouds = cloudsAt( d, q, depth > 0.0 && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
+	let wet = textureLoad( depths, at.xy, 0 ) < depth;
+	var clouds = cloudsAt( d, q, wet && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
+	if ( depth > 0.0 && ! wet ) { clouds = cloudsBefore( d, q ); }
 	// ( a cloud over burning land is full of its smoke, and lit from below by its glow )
 	var dims = vec3f( 1 );
 	if ( clouds.left < 1.0 && placed_air.size.y > 0.0 ) {
@@ -80,7 +82,6 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 
 			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
 			let within = 1 - exp( - ( stop - clouds.far ) / DEEP_IN );
-			let wet = textureLoad( depths, at.xy, 0 ) < depth;
 			let own = select( 1.0, smoothstep( 2.0 * NEAR_SEA, NEAR_SEA, stop ), wet );
 			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides. And the grey light under a closed
 			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )

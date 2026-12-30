@@ -1,7 +1,7 @@
 // A sky told by numbers alone, so that a worker can make the very same one.
 import type { Library } from '../clouds/Roster.ts';
 import { sunAt } from './Day.ts';
-import { SKIES, Skies, type SkyName, type Turn } from './Weathers.ts';
+import { frontOf, SKIES, Skies, type SkyName, type Turn } from './Weathers.ts';
 
 export interface Told {
 	seed: number;
@@ -26,6 +26,14 @@ export function turnBy( { own, pace, weathers, takes }: Told, t: number ): Turn 
 
 	const s = ( t - own ) / pace, k = Math.max( weathers.filter( ( [ from ] ) => from <= s ).length - 1, 0 ), [ from, to ] = weathers[ k ], f = Math.min( Math.max( ( s - from ) / takes, 0 ), 1 );
 	return k === 0 ? { from: to, to, progress: 1 } : { from: weathers[ k - 1 ][ 1 ], to, progress: f * f * ( 3 - 2 * f ) };
+
+}
+
+/** By how many of the scene's seconds sooner than in the middle of the world a new weather is over a place, metres east and north: over one that lies downwind it is late, and the sum less than nothing. */
+export function soonerAt( told: Told, [ x, y ]: readonly number[] ): number {
+
+	const front = frontOf( told );
+	return ( x * front[ 0 ] + y * front[ 1 ] ) / told.pace;
 
 }
 
@@ -54,8 +62,8 @@ function rainedOn( { wet, drips }: Rains, hard: number, long: number ): Rains {
 
 }
 
-/** how far each sky has been added up: whole steps from its first change on, so it never matters who asked before */
-const added = new WeakMap<Told, { steps: number; is: Rains }>();
+/** what each sky has come to after so many times MARK whole steps from its first change on: so it never matters who asked before, and who goes to where a weather comes later need not begin again */
+const added = new WeakMap<Told, Rains[]>(), MARK = 60;
 
 /** The rain at one of the scene's seconds and what it has left behind: the same however the scene got there. */
 export function rainsBy( told: Told, s: number ): Rains {
@@ -64,11 +72,16 @@ export function rainsBy( told: Told, s: number ): Rains {
 	const first = told.weathers[ 1 ]?.[ 0 ] ?? Infinity, before = rainAt( told, Math.min( first, s ) ), begins: Rains = { hard: before, wet: before > 0 ? 1 : 0, drips: before };
 	if ( s <= first ) return begins;
 	const steps = Math.floor( ( s - first ) / STEP );
-	let sum = added.get( told );
-	if ( ! sum || sum.steps > steps ) sum = { steps: 0, is: begins };
-	for ( ; sum.steps < steps; sum.steps ++ ) sum.is = rainedOn( sum.is, rainAt( told, first + sum.steps * STEP ), STEP );
-	added.set( told, sum );
-	const { wet, drips } = rainedOn( sum.is, rainAt( told, first + steps * STEP ), s - first - steps * STEP );
+	const marks = added.get( told ) ?? [ begins ], from = Math.min( marks.length - 1, Math.floor( steps / MARK ) );
+	let is = marks[ from ];
+	for ( let k = from * MARK; k < steps; k ++ ) {
+
+		is = rainedOn( is, rainAt( told, first + k * STEP ), STEP );
+		if ( ( k + 1 ) % MARK === 0 ) marks[ ( k + 1 ) / MARK ] = is;
+
+	}
+	added.set( told, marks );
+	const { wet, drips } = rainedOn( is, rainAt( told, first + steps * STEP ), s - first - steps * STEP );
 	return { hard: rainAt( told, s ), wet, drips: drips > 0.004 ? drips : 0 };
 
 }
