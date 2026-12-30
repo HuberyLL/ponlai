@@ -208,6 +208,9 @@ export class Sky {
 
 	}
 
+	/** Whether the clouds of so many seconds later are here: without them it would stand still ( `go` ). It asks for them. */
+	comes( seconds: number ): boolean { return this.live!.ready( this.s + seconds ); }
+
 	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. Before the clouds are asked for as the camera sees them comes `looks`. */
 	go( seconds: number, still: View, sea: number ): void {
 

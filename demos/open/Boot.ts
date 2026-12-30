@@ -175,6 +175,8 @@ async function start(): Promise<void> {
 		await settle( 0, 0 );
 		for ( let k = 1; k <= frames; k ++ ) {
 
+			// ( a day in a few minutes: the clouds come more slowly than that )
+			while ( job.quick && ! world.sky.comes( quick ) ) await tick();
 			world.draw( { ...at( k / frames ), time: k * quick, leaps: Math.max( 0.1, quick ) }, width, height, scale );
 			await tick();
 			if ( k % keep ) continue;
