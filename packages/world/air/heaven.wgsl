@@ -51,7 +51,8 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	let d = aloft( way );
 	// ( the clouds' picture stands without this one's shift )
 	let q = straightAt( &frame, way );
-	let clouds = cloudsAt( d, q, false );
+	// ( land under the horizon has the clouds before it that are seen there, not those of the sky's lowest line )
+	let clouds = cloudsAt( d, q, depth > 0.0 && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
 	var stop = 1e9;
 	var l = textureLoad( before, at.xy, 0 ).xyz;
 	if ( depth > 0.0 ) {
