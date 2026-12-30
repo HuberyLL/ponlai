@@ -3,6 +3,7 @@
 //
 // Usage:
 //   node tools/world/squeeze.mjs <world> [--threads=n]     the world is a folder of artifacts/world
+//   node tools/world/squeeze.mjs <world> --lists           only what a page reads whole, anew: enough when another tool has written one of those files again
 //   node tools/world/squeeze.mjs <world> --check=n         undoes n tiles spread over one that is squeezed already, and says how far each is from what it was
 //
 // Reads artifacts/world/<world>/ and writes beside it tiles.small, where each tile stands by itself ( packages/world/land/squeezed.ts ), and what a page
@@ -22,6 +23,7 @@ import { opened, squeezed } from '../../packages/world/land/squeezed.ts';
 const listOf = ( dir ) => readTiles( new Float64Array( new Uint8Array( readFileSync( `${ dir }tiles.list` ) ).buffer ) ), plainOf = ( { level } ) => riseOf( { level, low: 0, high: 0 } );
 /** the files that a page reads whole, but the list of the tiles' places that is made here */
 const filesOf = ( dir, name ) => ( { maps: `${ dir }maps.bin`, above: `${ dir }above.bin`, rivers: `${ dir }rivers.bin`, 'tiles.list': `${ dir }tiles.list`, soil: `${ dir }soil.bin`, tides: new URL( `../../artifacts/world/tides/${ name }.bin`, import.meta.url ).pathname } ), bytesIn = ( f ) => new Uint8Array( readFileSync( f ) ).buffer;
+const placesIn = ( dir ) => new Float64Array( got( 'places.list', new Uint8Array( inflateRawSync( readFileSync( `${ dir }places.list.small` ) ) ).buffer ) );
 const tileAt = ( file, t ) => { const b = new Uint8Array( bytesOf( t ) ); readSync( file, b, 0, b.length, t.at ); return b.buffer; };
 
 if ( ! isMainThread ) {
@@ -42,7 +44,7 @@ if ( ! isMainThread ) {
 	const dir = new URL( `../../artifacts/world/${ name }/`, import.meta.url ).pathname, tiles = listOf( dir ), t0 = performance.now(), since = () => `${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s`;
 	if ( given.check ) {
 
-		const places = new Float64Array( got( 'places.list', new Uint8Array( inflateRawSync( readFileSync( `${ dir }places.list.small` ) ) ).buffer ) ), was = openSync( `${ dir }tiles.bin` ), is = openSync( `${ dir }tiles.small` ), many = Number( given.check );
+		const places = placesIn( dir ), was = openSync( `${ dir }tiles.bin` ), is = openSync( `${ dir }tiles.small` ), many = Number( given.check );
 		let far = 0, turned = 0, ms = 0, wrong = 0;
 		for ( let q = 0; q < many; q ++ ) {
 
@@ -72,9 +74,11 @@ if ( ! isMainThread ) {
 		process.exit( wrong || far > 0.1 || turned > 2 ? 1 : 0 );
 
 	}
-	const places = new Float64Array( tiles.length * 2 ), file = createWriteStream( `${ dir }tiles.small` );
-	let next = 0, at = 0;
-	await Promise.all( Array.from( { length: Number( given.threads ?? Math.max( 1, availableParallelism() - 4 ) ) }, () => new Promise( ( done, fail ) => {
+	const lists = 'lists' in given, places = lists ? placesIn( dir ) : new Float64Array( tiles.length * 2 );
+	if ( places.length !== tiles.length * 2 ) { console.error( `squeeze: ${ places.length / 2 } tiles are squeezed and ${ tiles.length } are there: without --lists` ); process.exit( 1 ); }
+	const file = lists ? null : createWriteStream( `${ dir }tiles.small` );
+	let next = 0, at = lists ? places.reduce( ( s, v, k ) => k % 2 ? s + v : s, 0 ) : 0;
+	if ( file ) await Promise.all( Array.from( { length: Number( given.threads ?? Math.max( 1, availableParallelism() - 4 ) ) }, () => new Promise( ( done, fail ) => {
 
 		const w = new Worker( new URL( import.meta.url ), { workerData: { dir } } ), ask = () => w.postMessage( next < tiles.length ? next ++ : - 1 );
 		w.on( 'message', async ( { k, out } ) => {
@@ -91,7 +95,7 @@ if ( ! isMainThread ) {
 		ask();
 
 	} ) ) );
-	await new Promise( ( done ) => file.end( done ) );
+	if ( file ) await new Promise( ( done ) => file.end( done ) );
 	let whole = 0;
 	for ( const [ n, bytes ] of [ ...Object.entries( filesOf( dir, name ) ).filter( ( [ , f ] ) => existsSync( f ) ).map( ( [ n, f ] ) => [ n, bytesIn( f ) ] ), [ 'places.list', places.buffer ] ] ) {
 
