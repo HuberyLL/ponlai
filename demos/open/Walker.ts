@@ -1,5 +1,5 @@
 // Moves the eye through the open world: on foot, in the air, or from above as a game's camera does.
-import { courseOf, type SkyName } from '../../packages/render/heavens/index.ts';
+import { weathersFrom, type SkyName } from '../../packages/render/heavens/index.ts';
 import { SKY_SEED, type Sight, type OpenWorld } from '../../packages/world/index.ts';
 
 type Way = 'walk' | 'fly' | 'above';
@@ -90,7 +90,7 @@ export class Walker {
 	}
 
 	/** What comes after the weather there is. */
-	private comes(): void { this.then = this.changes ? courseOf( SKY_SEED, this.weather ) : undefined; }
+	private comes(): void { this.then = this.changes ? weathersFrom( SKY_SEED, this.weather ) : undefined; }
 
 	private go( way: Way ): void {
 

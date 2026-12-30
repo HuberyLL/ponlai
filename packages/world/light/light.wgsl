@@ -17,6 +17,8 @@
 @group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown; from where on, metres, it gives way to what this file tells, and to where
 @group( 0 ) @binding( 50 ) var<storage, read> calm: vec4f;                // the sky's light on all faces together, the first of `fallen`, as it was when no lightning burned
 
+/** how much of the light that falls on it the sea of clouds throws back */
+const WHITE_POOLS = 0.75;
 fn fresnel( c: f32, f0: f32 ) -> f32 { return f0 + ( 1 - f0 ) * pow( 1 - c, 5.0 ); }
 /** light that is thrown back, without its colour ( GGX, Smith's shadowing by Hammon 2017 ) */
 fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
@@ -47,6 +49,7 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
 	c = mix( c, by_near.rgb + flash( at.xy, uv, p, sunk ), close );
+	if ( ! sunk ) { c += fromPools( at.xy, uv, p ); }
 	// ( under water, what the air takes and adds is added at the water's face )
 	if ( ! sunk ) {
 
@@ -58,6 +61,18 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 
 }
 
+/** What the sea of clouds under a place throws back at it of the light of the lamp and the sky. */
+fn fromPools( at: vec2u, uv: vec2f, p: vec3f ) -> vec3f {
+
+	let more = textureLoad( facing, at, 0 );
+	let n = round8( more.xy );
+	let under = poolsUnder( p, n );
+	if ( under <= 0.0 ) { return vec3f( 0 ); }
+	let kept = textureLoad( colours, at, 0 ).rgb;
+	let falls = skyLight( vec3f( 0, 1, 0 ) ) + sunlight( p.y - frame.lens.w ) * max( frame.sun.y, 0.0 ) * underSky( p );
+	return kept * kept * falls * ( WHITE_POOLS * under * min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) / PI );
+
+}
 /** What a stroke of lightning adds to what lies near by, whose light comes from a sky that is asked a few times a second only ( Around.ts ). */
 fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
 

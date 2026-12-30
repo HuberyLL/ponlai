@@ -14,7 +14,7 @@
 fn farOf( w: f32 ) -> f32 { return FOG_FINE * ( exp2( w * log2( 1 + FOG_FAR / FOG_FINE ) ) - 1 ); }
 
 /** the mist that lies on the low ground and the water: how much it scatters, a metre */
-fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ) + select( 0.0, rainVeil( frame.rain.x ), p.y - frame.lens.w < RAINS_FROM ); }
+fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame.lens.w ) / 45 ) + rainVeil( &frame ) * ( 1.0 - smoothstep( 0.6, 1.0, ( p.y - frame.lens.w ) / rainsFrom( &frame ) ) ); }
 /** The mist at the feet of falls ( water/Falls.ts ): clouds, thick in the middle, each told by where it is and how wide, and how much it scatters there, a metre. */
 struct Mists { count: vec4f, clouds: array<array<vec4f, 2>, 12> }
 @group( 0 ) @binding( 121 ) var<uniform> mists: Mists;
@@ -125,8 +125,8 @@ fn mistOver( way: vec3f, far: f32 ) -> f32 {
 	let q = way.y * far / 45;
 	let here = max( 0.0, frame.eye.y - frame.lens.w ) / 45;
 	let mist = select( ( exp( -here ) - exp( min( -here - q, 60.0 ) ) ) / q, exp( -here ) * ( 1 - q / 2 ), abs( q ) < 1e-3 );
-	let over = RAINS_FROM - ( frame.eye.y - frame.lens.w );
+	let over = rainsFrom( &frame ) - ( frame.eye.y - frame.lens.w );
 	let wet = select( clamp( far - over / min( way.y, -1e-4 ), 0.0, far ), min( far, max( over, 0.0 ) / max( way.y, 1e-4 ) ), way.y > 0 );
-	return frame.wind.w * far * mist + rainVeil( frame.rain.x ) * select( wet, far, over > 0 && way.y <= 0 );
+	return frame.wind.w * far * mist + rainVeil( &frame ) * select( wet, far, over > 0 && way.y <= 0 );
 
 }

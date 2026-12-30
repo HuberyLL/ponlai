@@ -19,7 +19,7 @@ const NEXT: Readonly<Record<SkyName, readonly ( readonly [ SkyName, number ] )[]
 const STAYS = [ 420, 1080 ] as const, WET = 0.6;
 
 /** The weathers after the first one, each with the second from which on it is on its way, `many` of them ( Told.ts `weathers` ). */
-export function courseOf( seed: number, first: SkyName, many = 120 ): [ number, SkyName ][] {
+export function weathersFrom( seed: number, first: SkyName, many = 120 ): [ number, SkyName ][] {
 
 	const out: [ number, SkyName ][] = [];
 	let now = first, t = 0;

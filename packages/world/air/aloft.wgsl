@@ -99,20 +99,21 @@ fn cloudsAt( d: vec3f, uv: vec2f, wet: bool ) -> Clouds {
 }
 
 /** What the air on the way to a place adds where clouds shade it: its own light where the lamp comes through to it, and the grey light under the clouds, of which their
- * picture tells for the whole way that it looked along, up to `ends`. ( Behind a thick cloud nobody has looked: about a third. ) */
-fn airUnder( d: vec3f, far: f32, ends: f32, uv: vec2f ) -> vec3f {
+ * picture tells for the whole way that it looked along, up to `ends`. ( Behind a thick cloud nobody has looked: about a third. ) `laid`: that picture is laid over the
+ * place as well ( heaven.wgsl ), so the more it hides the less of its light is added here. */
+fn airUnder( d: vec3f, far: f32, ends: f32, uv: vec2f, laid: bool ) -> vec3f {
 
 	let c = cloudsAt( d, uv, d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
 	let air = airTo( d, far );
 	let part = min( ( 1.0 - air.left.y ) / max( 1.0 - airTo( d, max( ends, far ) ).left.y, 1e-4 ), 1.0 );
-	return held( d ) * ( mix( vec3f( 0.35 ), min( c.kept / max( c.left, 0.02 ), vec3f( 1.0 ) ), smoothstep( 0.02, 0.2, c.left ) ) * air.light + smoothstep( 0.15, 0.6, c.left ) * part * c.light );
+	return held( d ) * ( mix( vec3f( 0.35 ), min( c.kept / max( c.left, 0.02 ), vec3f( 1.0 ) ), smoothstep( 0.02, 0.2, c.left ) ) * air.light + select( smoothstep( 0.15, 0.6, c.left ), smoothstep( 0.5, 0.97, c.left ), laid ) * part * c.light );
 
 }
 /** What it adds beyond the last of the haze's cells: without it far mountains would be dark, not pale. */
 fn airBeyond( d: vec3f, far: f32, uv: vec2f ) -> vec3f {
 
 	if ( far <= FOG_FAR ) { return vec3f( 0.0 ); }
-	return max( airUnder( d, far, far, uv ) - airUnder( d, FOG_FAR, far, uv ), vec3f( 0.0 ) );
+	return max( airUnder( d, far, far, uv, true ) - airUnder( d, FOG_FAR, far, uv, true ), vec3f( 0.0 ) );
 
 }
 

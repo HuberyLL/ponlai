@@ -59,16 +59,17 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	if ( depth > 0.0 ) {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
-		// ( what hides little is rain, which stands all along the way: most of it is behind what is near. Far water has its clouds already )
-		let there = select( clouds.far, 0.0, clouds.far > 139000.0 );
-		if ( clouds.left < 0.97 && there < stop ) {
+		if ( clouds.left < 0.97 && clouds.far < stop ) {
 
 			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
-			let within = 1 - exp( - max( stop - there, 0.0 ) / DEEP_IN );
+			let within = 1 - exp( - ( stop - clouds.far ) / DEEP_IN );
 			let wet = textureLoad( depths, at.xy, 0 ) < depth;
 			let own = select( 1.0, smoothstep( 2.0 * NEAR_SEA, NEAR_SEA, stop ), wet );
-			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides )
-			let over = clouds.light + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * airTo( d, stop ).light;
+			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides. And the grey light under a closed
+			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )
+			let air = airTo( d, stop );
+			let grey = skyLight( vec3f( 0.0, 1.0, 0.0 ) ) / PI * ( 1.0 - air.left ) * ( 1.0 - min( clouds.kept / max( clouds.left, 0.02 ), vec3f( 1.0 ) ) );
+			let over = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light;
 			l = mix( l, over, within * own * smoothstep( 0.97, 0.5, clouds.left ) );
 
 		}
@@ -82,7 +83,7 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 		if ( frame.rain.x > 0.0 ) {
 
 			let n = vec2f( textureDimensions( fog ).xy );
-			let air = textureSampleLevel( fog, smooth_, vec3f( clamp( uv, 0.5 / n, 1.0 - 0.5 / n ), slice( min( 0.95 * FOG_FAR, RAINS_FROM / max( way.y, 1e-3 ) ) ) ), 0.0 );
+			let air = textureSampleLevel( fog, smooth_, vec3f( clamp( uv, 0.5 / n, 1.0 - 0.5 / n ), slice( min( 0.95 * FOG_FAR, rainsFrom( &frame ) / max( way.y, 1e-3 ) ) ) ), 0.0 );
 			l = l * air.a + air.xyz * ( 1.0 - air.a );
 
 		}

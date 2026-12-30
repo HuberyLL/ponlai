@@ -137,13 +137,14 @@ const LAYERS = {
 	} },
 } as const;
 type LayerName = keyof typeof LAYERS;
-/** Rain over high land, which is seen from miles away, hides so much of what it hides over the sea. */
-const THINNER = 0.35;
+/** Rain over high land, which is seen from miles away, hides so much of what it hides over the sea: a mountain ten miles off stands pale behind a shower, and is not gone. */
+const THINNER = { drizzle: 0.12, curtains: 0.04 };
 /**
  * Over high land all of the dark layer hangs over the eye, which stands among it by the sea. A closed one lets less light in under its rim there: that
- * lights a whole sea of clouds, not a narrow strip. And a storm's is thinner, or it would be night under it; `g`: how much of a storm it is.
+ * lights a whole sea of clouds, not a narrow strip. One that rains goes on without end, or far mountains would stand in the sun behind the rain, whiter than
+ * the sky. And a storm's is thinner, or it would be night under it.
  */
-const overHigh = ( { ebb, faint }: Laid, g: number ): Pick<Laid, 'ebb' | 'faint'> => ( { ebb: ebb * ( 0.6 + 0.4 * g ), faint: faint * 0.45 ** g } );
+const overHigh = ( { ebb, faint }: Laid, of: SkyKind ): Pick<Laid, 'ebb' | 'faint'> => ( { ebb: ebb * ( 0.6 * ( 1 - Math.min( of.drops, 1 ) ) + stormy( of ) ), faint: faint * 0.45 ** stormy( of ) } );
 /** How little the weather one step of time before or after counts beside the one here and now for a layer's numbers. */
 const OTHERS = 0.01;
 const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries( ( Object.keys( a ) as ( keyof Laid )[] ).map( ( key ) => [ key, a[ key ] === b[ key ] ? a[ key ] : between( a[ key ], b[ key ], f ) ] ) ) as unknown as Laid;
@@ -299,15 +300,15 @@ export class Skies {
 
 		}
 		if ( ! own ) return [];
-		return [ { ...own, base: own.base + ( name === 'dark' ? this.options.lift ?? 0 : 0 ), ...name === 'dark' && this.options.lift ? overHigh( own, stormy( this.kind( t ) ) ) : {}, seed: own.seed + 10 * seed, turn: own.turn * Math.PI / 180, page, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front, soon } ];
+		return [ { ...own, base: own.base + ( name === 'dark' ? this.options.lift ?? 0 : 0 ), ...name === 'dark' && this.options.lift ? overHigh( own, this.kind( t ) ) : {}, seed: own.seed + 10 * seed, turn: own.turn * Math.PI / 180, page, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front, soon } ];
 
 	}
 
 	private showers( t: number, { drops, low }: SkyKind ): Shower[] {
 
-		const { seed, wind = [ 0, 0 ] } = this.options, front = this.front(), lean = this.lean(), base = low.base + LEAVES, less = this.options.lift ? THINNER : 1;
+		const { seed, wind = [ 0, 0 ] } = this.options, front = this.front(), lean = this.lean(), base = low.base + LEAVES, less = this.options.lift ? THINNER : { drizzle: 1, curtains: 1 };
 		const heavy = ( q: number ) => Math.min( Math.max( q - 1, 0 ), 1 ), out: Shower[] = [];
-		if ( drops > 0.02 ) out.push( { at: [ 0, 0 ], lean, base, wide: DRIZZLE.wide, thick: less * ( DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ) ), seed: 2, uneven: 1 } );
+		if ( drops > 0.02 ) out.push( { at: [ 0, 0 ], lean, base, wide: DRIZZLE.wide, thick: less.drizzle * ( DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ) ), seed: 2, uneven: 1 } );
 		for ( const [ n, name ] of ( [ 'rain', 'storm' ] as const ).entries() ) {
 
 			const { side, span, long, many, near, reach, wide, thick, uneven } = CURTAINS[ name ], key = ( n + 7 ) * 100003 + seed * 7, x0 = - wind[ 0 ] * t, y0 = - wind[ 1 ] * t;
@@ -319,7 +320,7 @@ export class Skies {
 				if ( age <= 0 || age >= 1 || far >= reach ) continue;
 				const there = this.kind( t + x * front[ 0 ] + y * front[ 1 ] ).drops, share = name === 'storm' ? heavy( there ) : Math.min( there, 1 ) * ( 1 - heavy( there ) ), w = hash( i, j, slot * 4 + 2 + key );
 				const full = between( ...thick, v[ 2 ] ) * share * Math.sin( Math.PI * age ) ** 2 * step( ...near, far ) * ( 1 - step( 0.8 * reach, reach, far ) );
-				if ( full > 1e-5 ) out.push( { at: [ x, y ], lean, base, wide: between( ...wide, w[ 0 ] ), thick: less * full, seed: Math.floor( w[ 1 ] * 9000 ) + 3, uneven } );
+				if ( full > 1e-5 ) out.push( { at: [ x, y ], lean, base, wide: between( ...wide, w[ 0 ] ), thick: less.curtains * full, seed: Math.floor( w[ 1 ] * 9000 ) + 3, uneven } );
 
 			}
 

@@ -17,7 +17,7 @@ struct Numbers {
 	white: vec4f,		// w: contrast
 	darks: vec4f,		// what the darks lean to; w: how much colour is left
 	lights: vec4f,		// what the lights lean to; w: how much of a blue's
-	print: vec4f,		// how hard the print is, about which brightness, and how bright its black is
+	print: vec4f,		// how hard the print is, about which brightness, how bright its black is, and how much more light the darks are given
 };
 struct Blur { way: vec2i, sigma: f32, block: u32 };
 
@@ -138,9 +138,10 @@ fn amber( x: vec3f, much: f32 ) -> vec3f {
 // lights each lean to a colour of their own, so a picture is of one piece whatever stands in it. The print is harder about a middle brightness.
 fn printed( a: vec3f ) -> vec3f {
 
-	let y = max( dot( a, LIGHT ), 1e-5 );
+	let was = max( dot( a, LIGHT ), 1e-5 );
+	let y = was * ( 1.0 + D.print.w * exp( - was / 0.2 ) );
 	let blue = clamp( 3.0 * ( a.z - max( a.x, a.y ) ) / max( a.z, 1e-4 ), 0.0, 1.0 );
-	let c = ( a - y ) * D.darks.w * mix( 1.0, D.lights.w, blue );
+	let c = ( a - was ) * ( y / was ) * D.darks.w * mix( 1.0, D.lights.w, blue );
 	let hard = D.print.y * pow( y / D.print.y, D.print.x );
 	// ( what would be brighter than white comes near it )
 	let to = D.print.z + ( 1.0 - D.print.z ) * hard / ( 1.0 + max( hard - 0.85, 0.0 ) );

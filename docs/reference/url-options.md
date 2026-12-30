@@ -74,7 +74,7 @@ world.
 ## The hours and the weather of the open world
 
 In `world.html` a day takes forty minutes and one weather follows another by the seed (`packages/render/heavens/Course.ts`);
-the line at the foot tells which it is. `hour` is where it begins, `hours` how many go by in a second (`hours=0` holds the
+the line at the foot tells which it is. `hour` is where it begins, `hours` how many go by in a second (`hours` at 0 holds the
 sun), and `weather` holds that one weather. The key C changes it by hand.
 
 ## Twice as many pictures

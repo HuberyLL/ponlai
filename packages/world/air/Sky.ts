@@ -73,7 +73,7 @@ export class Sky {
 	private making = false;
 	private lost: Error | null = null;
 	/** m by which the low clouds hang higher than over the sea */
-	private lift = 0;
+	lift = 0;
 	/** the sky's own second, which stands still until it is shown */
 	private s = 0;
 	/** how many pictures it stands yet at its first second, after a stroke that was not of its weather */

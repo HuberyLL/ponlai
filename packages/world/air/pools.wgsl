@@ -22,6 +22,14 @@ fn poolAt( at: vec2f ) -> vec4f { return textureSampleLevel( pooled, pools_by, a
 /** how much of it there is at a height, 0 to 1, without what is finer than the map */
 fn poolThere( m: vec4f, y: f32 ) -> f32 { return max( clamp( ( m.x - y ) / FACED + 0.5, 0.0, 1.0 ), m.z * clamp( ( BAND - abs( y - m.y ) ) / FACED + 0.5, 0.0, 1.0 ) ); }
 
+/** How much of what a face looks down on is mist, 0 to 1: as snow would, it throws the light of the sky back up at the mountains that stand in it. */
+fn poolsUnder( p: vec3f, n: vec3f ) -> f32 {
+
+	if ( pools.much.x <= 0.0 ) { return 0.0; }
+	let m = poolAt( p.xz + 500.0 * n.xz );
+	return smoothstep( 40.0, 260.0, m.x - m.w ) * exp( - max( p.y - m.x, 0.0 ) / 1800.0 ) * ( 0.5 - 0.5 * n.y );
+
+}
 /** How much of the lamp's light the mist over a place lets through: straight on, and all that finds its way down through it. */
 fn past_pools( p: vec3f ) -> f32 {
 

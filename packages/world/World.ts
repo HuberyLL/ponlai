@@ -83,7 +83,7 @@ const DRY = 30;
 const NO_LAMPS: readonly Lamp[] = [];
 
 /** Where the eye is and what it sees by. Angles in radians, `angle` in degrees; `hour` is the one that the sky begins with, 0 to 24, `time` the second it is; `mist`: how much the mist that lies low scatters, a metre; `still`: the clouds stand, and the hour; `lean`: how far the eye is laid over to its left. */
-export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number }
+export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number; /** how many seconds may go by at most from one picture to the next: a page that was hidden does not leap */ leaps?: number }
 
 /** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and dry or cold it is. */
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
@@ -278,7 +278,7 @@ export class OpenWorld {
 	/** One picture of this size, drawn at `scale` of it and gathered to the whole from one to the next. It is left in what `shown` gives. */
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
-		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
+		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( look.leaps ?? 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
 		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
 		this.told.begin();
 		sky.adapt( this.crownsAt( look.eye ), gone );
@@ -290,7 +290,7 @@ export class OpenWorld {
 		const turns = this.squares.turn( still, sun, this.tiles.turn, n, ! last ), { shown: squares } = this.squares;
 		const numbers = [
 			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, sunWide, 0, 0, 0, sky.gain, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
-			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, this.cooked.snow ?? 1e6, squares.length, last ? 1 : 0, ...BLOWS, blows, look.mist, ...inAll( squares.flatMap( ( s ) => [ ...s.matrix ] ), 16 ), ...inAll( squares.flatMap( ( s ) => [ 2 * this.squares.sizes[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), 4 ), last?.time ?? look.time, this.mean.count, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
+			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, this.cooked.snow ?? 1e6, squares.length, last ? 1 : 0, ...BLOWS, blows, look.mist, ...inAll( squares.flatMap( ( s ) => [ ...s.matrix ] ), 16 ), ...inAll( squares.flatMap( ( s ) => [ 2 * this.squares.sizes[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), 4 ), last?.time ?? look.time, this.mean.count, sky.lift, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
 		];
 		kit.device.queue.writeBuffer( uniform, 0, Float32Array.from( numbers ) );
 		this.last = { still: still.clip, shift, time: look.time, look: { ...look, eye: [ ...look.eye ] }, back: view.back, gone, drawn: t.drawn };

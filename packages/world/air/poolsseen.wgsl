@@ -172,7 +172,7 @@ fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.len
 
 		let d = aloft( way );
 		let air = airTo( d, far );
-		light = light * air.left + airUnder( d, far, ends, straightAt( &frame, way ) ) * all_;
+		light = light * air.left + airUnder( d, far, ends, straightAt( &frame, way ), false ) * all_;
 
 	}
 	textureStore( into, at.xy, vec4f( light, left ) );

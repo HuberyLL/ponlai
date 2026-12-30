@@ -13,7 +13,7 @@ import { Unsqueezer } from './Unsqueezer.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** how many seconds of the world go by from one picture to the next ( `keep` ), a sixtieth unless told */ quick?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
@@ -162,7 +162,7 @@ async function start(): Promise<void> {
 	/** Pictures taken on the way from one view to another, each handed over at once, and, but for `stands: false`, each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
 	async function film( job: Job ): Promise<object> {
 
-		const { width, height, scale = 1, frames = 60, keep = 6, stands = true } = job;
+		const { width, height, scale = 1, frames = 60, keep = 6, stands = true, quick = 1 / 60 } = job;
 		let missing = 0;
 		const take = async ( name: string ): Promise<void> => window.__TAKE__?.( name, await printed( world.shown ) );
 		const at = wayOf( job );
@@ -175,7 +175,7 @@ async function start(): Promise<void> {
 		await settle( 0, 0 );
 		for ( let k = 1; k <= frames; k ++ ) {
 
-			world.draw( { ...at( k / frames ), time: k / 60 }, width, height, scale );
+			world.draw( { ...at( k / frames ), time: k * quick, leaps: Math.max( 0.1, quick ) }, width, height, scale );
 			await tick();
 			if ( k % keep ) continue;
 			await take( `m${ k / keep - 1 }` );
@@ -183,7 +183,7 @@ async function start(): Promise<void> {
 
 		}
 		const told = { ...await world.things.tell(), missing };
-		if ( stands ) for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k / 60 ); await take( `s${ k / keep - 1 }` ); }
+		if ( stands ) for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k * quick ); await take( `s${ k / keep - 1 }` ); }
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
 		return told;
 

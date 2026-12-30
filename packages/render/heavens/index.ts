@@ -1,7 +1,7 @@
 // The entry point of what stands in the sky beside the clouds: what is beyond the air, the hours, the colour step.
 export { Beyond, type Heaven } from './Beyond.ts';
 export { boltIn } from './Bolt.ts';
-export { courseOf } from './Course.ts';
+export { weathersFrom } from './Course.ts';
 export { dayAt, nightAt, sunAt, type Day } from './Day.ts';
 export { moonShines } from './Hours.ts';
 export { Grading, type Screen } from './Grading.ts';
