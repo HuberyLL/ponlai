@@ -45,7 +45,7 @@ export async function plainWorld( kit: Kit, plain: Plain, sky: Sky, upscaler: Ma
 	const high = landOf( plain ), { level, reach = 0, solids = [] } = plain, sea = level - UNDER, { list, read } = tilesOf( high ), maps = mapsOf( high, reach ), { baked, read: soil } = soils();
 	const [ surfaces, { built, packed, list: stand, read: fetch, told }, swell ] = await Promise.all( [ surfacesOf( kit, baked, soil ), solidsOf( solids ), Swell.draw( kit ) ] );
 	const cooked = { name: 'plain', size: SIZE, sea, low: level, high: level + 2 * HILLS, tiles: list.length };
-	const things = new Things( kit, SIZE, built, packed, new ArrayBuffer( 0 ), stand, new ArrayBuffer( 0 ), fetch );
+	const things = new Things( kit, SIZE, built, packed, new ArrayBuffer( 0 ), stand, [ new ArrayBuffer( 0 ), new ArrayBuffer( 0 ) ], fetch );
 	return new OpenWorld( kit, cooked, list, read, { ...maps, tides: null, rivers: new Float32Array( 0 ) }, surfaces, things, GREEN, sky, swell, upscaler, { ...told, soil: soilOf( high, sea, SIZE ) } );
 
 }

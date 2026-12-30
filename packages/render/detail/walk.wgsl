@@ -67,12 +67,25 @@ struct Counts {
 @group( 0 ) @binding( 12 ) var<storage, read> blockSways: array<vec2f>;
 @group( 0 ) @binding( 9 ) var farthest: texture_2d_array<f32>;      // how deep the farthest of 2 x 2 pixels lies, and of 4 x 4, and so on; the nearer the larger
 
+/** Whether the eye stands inside the ball that holds all of the thing whose place this is. */
+fn within( v: u32, p: Place, size: f32 ) -> bool {
+
+	let all = nodes[ p.node ];
+	return distance( stands( p, all.ball.xyz ), walk.views[ v ].eye.xyz ) < all.hold * size + walk.strays;
+
+}
+
+/** The error that may be seen in what stands there, pixels: more where next to nothing of it shows ( heed.wgsl ). */
+fn limitOf( v: u32, p: Place ) -> f32 { return walk.views[ v ].limit * exp2( f32( ( p.thing >> 20 ) & 15 ) / 7.5 ); }
+
 /** An error as the eye sees it, pixels, from the nearest place of the ball it holds for. */
 fn seen( v: u32, p: Place, size: f32, ball: vec4f, error: f32 ) -> f32 {
 
 	let view = &walk.views[ v ];
-	if ( error * size <= view.flat_ ) { return 0; }
-	return error * size * view.eye.w / max( distance( stands( p, ball.xyz ), view.eye.xyz ) - ball.w * size - walk.strays, view.near );
+	// ( a picture taken from afar is taken from outside of everything )
+	if ( abs( error ) * size <= view.flat_ ) { return 0; }
+	if ( error < 0 && within( v, p, size ) ) { return 1e20; }
+	return abs( error ) * size * view.eye.w / max( distance( stands( p, ball.xyz ), view.eye.xyz ) - ball.w * size - walk.strays, view.near );
 
 }
 
@@ -177,7 +190,7 @@ fn close( v: u32, middle: vec3f, reach: f32 ) -> bool {
 fn picked( v: u32, place: u32, k: u32, middle: vec3f, reach: f32 ) {
 
 	// (a view's list is filled from both ends: those with few triangles from the front, the others from the back; or those for raster.wgsl, and the card's)
-	let triangles = blocks[ k ].count & 0xffff;
+	let triangles = trianglesIn( blocks[ k ] );
 	let full = select( 0u, 1u, select( triangles > FEW_TRIANGLES, close( v, middle, reach ), walk.views[ v ].sorts == 1 ) );
 	let at = atomicAdd( &counts.picks[ v ][ full ], 1 );
 	if ( at + atomicLoad( &counts.picks[ v ][ 1 - full ] ) < walk.picks ) {
@@ -207,7 +220,7 @@ fn picked( v: u32, place: u32, k: u32, middle: vec3f, reach: f32 ) {
 /** Whether a node has to be gone into: what it was made into is too coarse, it is in the picture, and nothing stands before it. */
 fn opens( v: u32, place: u32, p: Place, size: f32, what: u32, n: Node ) -> bool {
 
-	if ( seen( v, p, size, n.ball, n.error ) <= walk.views[ v ].limit ) { return false; }
+	if ( seen( v, p, size, n.ball, n.error ) <= limitOf( v, p ) ) { return false; }
 	let ball = ballOf( p, size, n.ball.xyz, n.hold, nodeSways[ what & NUMBER ] );
 	return inView( v, ball.xyz, ball.w ) && ! hides( v, place, what, ball.xyz, ball.w );
 
@@ -217,7 +230,7 @@ fn opens( v: u32, place: u32, p: Place, size: f32, what: u32, n: Node ) -> bool 
 fn matters( v: u32, p: Place, size: f32, node: u32 ) -> bool {
 
 	let n = nodes[ node ];
-	if ( seen( v, p, size, n.ball, n.error ) <= walk.views[ v ].limit ) { return false; }
+	if ( seen( v, p, size, n.ball, n.error ) <= limitOf( v, p ) ) { return false; }
 	let ball = ballOf( p, size, n.ball.xyz, n.hold, nodeSways[ node ] );
 	return inView( v, ball.xyz, ball.w );
 
@@ -232,7 +245,7 @@ fn takes( v: u32, place: u32, p: Place, size: f32, mine: u32, n: Node ) {
 		for ( var k = n.first; k < n.first + count; k ++ ) {
 
 			let b = blocks[ k ];
-			if ( seen( v, p, size, b.ball, b.error ) > walk.views[ v ].limit ) { continue; }
+			if ( seen( v, p, size, b.ball, b.error ) > limitOf( v, p ) ) { continue; }
 			let ball = ballOf( p, size, b.tight.xyz, b.tight.w, blockSways[ k ] );
 			if ( inView( v, ball.xyz, ball.w ) && ! hides( v, place, A_BLOCK | mine | k, ball.xyz, ball.w ) ) { picked( v, place, k, ball.xyz, ball.w ); }
 

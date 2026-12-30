@@ -79,6 +79,9 @@ const OPEN_EACH = 8, OPEN_IN_ALL = 256;
 const GAP = 0.1;
 /** The fewest points that stand for a small thing, as long as few of its like share a cell; and the size of the cells from which on they grow fewer, metres. */
 const LEAST = 8, SHARED = 0.4;
+/** What reaches no farther than this part of a cell is not missed in it. It goes by the cell alone: were it left out of what a cell shows ( `fillIn` ) and not of
+ * what sends light there ( `pass` ), next to nothing would shine with all of that light, and hand on more than it gets. */
+const MISSED = 1 / 8;
 
 /** Points of one thing, for so many copies of it standing one after another in the list's buffer; `finest`: they are strewn closely enough for cells of this size, metres. */
 export interface Strewn { firstPoint: number; points: number; firstRow: number; rows: number; material: number; finest: number }
@@ -94,7 +97,8 @@ export interface Stuff<List extends { instances: GpuBuffer } = { instances: GpuB
 	readonly soil: Vec | SoilMap;
 	/** the heights of its lowest and its highest spot */
 	readonly floor: readonly [ lo: number, hi: number ];
-	strewn( list: List ): Strewn[];
+	/** The points on all that reaches into a box, six half spaces. What reaches no farther than `least` metres from its middle may be left out, but then in every box. */
+	strewn( planes: readonly Plane[], least: number ): { instances: GpuBuffer; strewn: Strewn[] };
 }
 
 /** What shines from near by, flames (Lamps.ts) or what glows (Glows.ts): `code` answers the questions of lamps.wgsl. */
@@ -300,9 +304,9 @@ export class Volume {
 
 		const { kit, stuff } = this;
 		const planes = [ 0, 1, 2 ].flatMap( ( a ): Plane[] => [ [ + ( a === 0 ), + ( a === 1 ), + ( a === 2 ), - at[ a ] ], [ - ( a === 0 ), - ( a === 1 ), - ( a === 2 ), end[ a ] ] ] );
-		const list = stuff.list( planes, [ 'low', 'firm', 'high' ] ), least = Math.max( 1, LEAST * Math.min( 1, SHARED / cell ) ), many = end.map( ( e, a ) => Math.round( ( e - at[ a ] ) / cell ) ), numbers = Float32Array.from( [ ...at, cell, this.brightest, 0, 0, 0, 0, 0, 0, 0 ] );
+		const { instances, strewn } = stuff.strewn( planes, MISSED * cell * ratio ), least = Math.max( 1, LEAST * Math.min( 1, SHARED / cell ) ), many = end.map( ( e, a ) => Math.round( ( e - at[ a ] ) / cell ) ), numbers = Float32Array.from( [ ...at, cell, this.brightest, 0, 0, 0, 0, 0, 0, 0 ] );
 		// (any part of a thing's points is strewn evenly over it, too)
-		const strewn = stuff.strewn( list ), packed = new Uint32Array( Math.max( 1, strewn.length ) * SET );
+		const packed = new Uint32Array( Math.max( 1, strewn.length ) * SET );
 		let groups = 0;
 		strewn.forEach( ( { firstPoint, points: all, firstRow, rows, material, finest }, i ) => {
 
@@ -316,7 +320,7 @@ export class Volume {
 		const box = kit.uniform( 'box', numbers );
 		return {
 
-			run: ( step, bindings ) => { if ( groups > 0 ) kit.computing( step.label, ( pass ) => step.run( pass, { ...bindings, box, sets, points: stuff.points, rows: list.instances, materials: stuff.materials }, across, Math.ceil( groups / across ) ) ); },
+			run: ( step, bindings ) => { if ( groups > 0 ) kit.computing( step.label, ( pass ) => step.run( pass, { ...bindings, box, sets, points: stuff.points, rows: instances, materials: stuff.materials }, across, Math.ceil( groups / across ) ) ); },
 			done: () => { for ( const b of [ sets, box ] ) b.destroy(); },
 
 		};

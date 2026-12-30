@@ -278,5 +278,8 @@ fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return falls[ 0
 /** How much of all of it reaches a place in the air. `turn`: any number, another for each that asks. */
 fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ) * veiled( p ); }
 
+/** The same past what stands there alone, whatever clouds and mist take. */
+fn beamPast( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ); }
+
 /** And how much of it the mist there turns toward one who looks along `d`, for each steradian. */
 fn beamTurned( p: vec3f, d: vec3f, turn: u32 ) -> f32 { return beamReaching( p, turn ) * turnedBy( dot( d, mist.toward ), mist.ahead ); }

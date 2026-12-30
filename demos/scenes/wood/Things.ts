@@ -13,6 +13,7 @@ import worn from '../../../packages/render/effects/worn.wgsl?raw';
 import straight from './straight.wgsl?raw';
 import wood from './wood.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';
+import packed from '../../../packages/render/detail/packed.wgsl?raw';
 import finely from './finely.wgsl?raw';
 import sight from './sight.wgsl?raw';
 import flame from './flame.wgsl?raw';
@@ -58,7 +59,7 @@ export class Things {
 		this.eye = kit.uniform( 'eye', this.numbers );
 		const code = [ common, volume, writes, place.sway.code, rain, weather, worn, how, wood ], targets = this.shown.map( ( t ) => ( { format: t.format } ) );
 		this.step = kit.render( 'things', code, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
-		this.painting = kit.render( 'things, pixel by pixel', [ ...code, format, finely, sight ], { vertex: 'whole', fragment: 'asked', targets, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always' } } );
+		this.painting = kit.render( 'things, pixel by pixel', [ ...code, format, packed, finely, sight ], { vertex: 'whole', fragment: 'asked', targets, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always' } } );
 
 	}
 

@@ -4,11 +4,13 @@
 // Each is grown whole from the island's numbers, taken through packages/render/detail with every coarser level of it, and
 // kept without the levels that are finer than an eye on foot can tell ( `least`, metres ), which are most of its bytes.
 // Then all are joined into one: artifacts/world/things/{things.json,nodes.bin,blocks.bin,parts.bin,corners.bin,triangles.bin,
-// sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for with other numbers or by --only.
+// sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for by --only, with another `least` or in another form ( Pack.ts `FORM` ); its colours are always those of today.
 import '../kit/qos.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { FORM } from '../../packages/render/detail/Pack.ts';
+import { unpacked } from '../../packages/render/detail/Unpack.ts';
 import { TOPS } from '../../packages/world/things/format.ts';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), load = ( file ) => import( `${ root }/${ file }` ), OUT = path.join( root, 'artifacts/world/things' ), SIDE = 512;
@@ -22,7 +24,7 @@ export const THINGS = [
 ];
 
 /** Whether it lies there as it is asked for now. */
-const built = ( t ) => { const file = path.join( OUT, t.name, 'thing.json' ); return existsSync( file ) && JSON.parse( readFileSync( file, 'utf8' ) ).least === t.least; };
+const built = ( t ) => { const file = path.join( OUT, t.name, 'thing.json' ), is = existsSync( file ) && JSON.parse( readFileSync( file, 'utf8' ) ); return is && is.least === t.least && is.form === FORM; };
 
 /** A thing without what is finer than `least`. */
 function coarsened( thing, least ) {
@@ -76,7 +78,7 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 		if ( ! FLORA[ kind ] ) throw new Error( `no plant '${ kind }'` );
 		const plant = growPlant( FLORA[ kind ], seed );
 		( { surfaces, height } = plant );
-		thing = plantThing( kind, plant );
+		thing = plantThing( kind, plant, 1, least );
 		for ( const s of Object.values( surfaces ) ) sheets.push( layered( ( s.kind === 'sheet' ? paintBlade : paintRind )( s.paint, 7 ) ) );
 
 	} else {
@@ -94,7 +96,7 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 	mkdirSync( dir, { recursive: true } );
 	for ( const key of [ 'nodes', 'blocks', 'parts', 'corners', 'triangles' ] ) writeFileSync( path.join( dir, `${ key }.bin` ), Buffer.from( p[ key ].buffer ?? p[ key ], p[ key ].byteOffset ?? 0, p[ key ].byteLength ) );
 	writeFileSync( path.join( dir, 'sheets.bin' ), Buffer.concat( sheets ) );
-	writeFileSync( path.join( dir, 'thing.json' ), JSON.stringify( { name, kind: kind ?? rock, least, height, node: p.roots[ 0 ].node, ball: p.roots[ 0 ].ball, finest: p.roots[ 0 ].finest, materials: p.materials.map( ( m ) => ( { ...m, surface: { ...surfaces[ m.name ], paint: undefined } } ) ) } ) );
+	writeFileSync( path.join( dir, 'thing.json' ), JSON.stringify( { form: p.form, name, kind: kind ?? rock, least, height, node: p.roots[ 0 ].node, ball: p.roots[ 0 ].ball, finest: p.roots[ 0 ].finest, materials: p.materials.map( ( m ) => ( { ...m, surface: { ...surfaces[ m.name ], paint: undefined } } ) ) } ) );
 	console.log( name, `${ ( thing.report.triangles / 1e6 ).toFixed( 2 ) } M triangles as grown, kept ${ ( ( p.corners.byteLength + p.triangles.byteLength + p.blocks.byteLength + p.nodes.byteLength + p.parts.byteLength ) / 1e6 ).toFixed( 1 ) } MB, ${ height.toFixed( 1 ) } m high, ${ p.materials.length } surfaces, ${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) } s` );
 
 }
@@ -102,14 +104,14 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 /** How high a stone is, seen from above ( packages/world/things/format.ts `TOPS` ), metres: the highest of what its triangles have over each square. */
 function topsOf( { blocks, corners, triangles }, [ x, , z, r ], side ) {
 
-	const tops = Array( side * side ).fill( null ), f = new Float32Array( blocks.buffer ), on = ( v ) => Math.min( side - 1, Math.max( 0, Math.floor( ( v / r + 1 ) / 2 * side ) ) );
-	for ( let b = 0; b < blocks.length; b += 16 ) {
+	const tops = Array( side * side ).fill( null ), on = ( v ) => Math.min( side - 1, Math.max( 0, Math.floor( ( v / r + 1 ) / 2 * side ) ) );
+	for ( let b = 0; b < blocks.length / 16; b ++ ) {
 
-		const at = ( k ) => { const c = ( blocks[ b + 9 ] + k ) * 6, step = f[ b + 15 ]; return [ f[ b + 12 ] + ( corners[ c ] & 0xffff ) * step, f[ b + 13 ] + ( corners[ c ] >>> 16 ) * step, f[ b + 14 ] + ( corners[ c + 1 ] & 0xffff ) * step ]; };
-		for ( let t = 0; t < ( blocks[ b + 11 ] & 0xffff ); t ++ ) {
+		const { places, index } = unpacked( blocks, corners, triangles, b ), at = ( k ) => places.subarray( k * 3, k * 3 + 3 );
+		for ( let t = 0; t < index.length; t += 3 ) {
 
 			// ( a triangle of a coarse level is wider than a square: it is asked at places closer together than that )
-			const word = triangles[ blocks[ b + 10 ] + t ], [ A, B, C ] = [ word & 255, word >>> 8 & 255, word >>> 16 & 255 ].map( at ), n = Math.ceil( Math.max( Math.hypot( A[ 0 ] - B[ 0 ], A[ 2 ] - B[ 2 ] ), Math.hypot( A[ 0 ] - C[ 0 ], A[ 2 ] - C[ 2 ] ), 1e-9 ) / ( r / side ) );
+			const [ A, B, C ] = [ index[ t ], index[ t + 1 ], index[ t + 2 ] ].map( at ), n = Math.ceil( Math.max( Math.hypot( A[ 0 ] - B[ 0 ], A[ 2 ] - B[ 2 ] ), Math.hypot( A[ 0 ] - C[ 0 ], A[ 2 ] - C[ 2 ] ), 1e-9 ) / ( r / side ) );
 			for ( let i = 0; i <= n; i ++ ) for ( let j = 0; j <= n - i; j ++ ) {
 
 				const p = ( a ) => A[ a ] + ( B[ a ] - A[ a ] ) * i / n + ( C[ a ] - A[ a ] ) * j / n, o = on( p( 2 ) - z ) * side + on( p( 0 ) - x ), y = p( 1 );
@@ -124,11 +126,11 @@ function topsOf( { blocks, corners, triangles }, [ x, , z, r ], side ) {
 
 }
 
-/** All of them as one: every number that says where something lies is moved on by what stands before it. */
-function join( list ) {
+/** All of them as one: every number that says where something lies is moved on by what stands before it. A plant's surfaces have the colours that its numbers tell now: for another colour nothing has to grow again. */
+async function join( list ) {
 
 	const all = { nodes: [], blocks: [], parts: [], corners: [], triangles: [], sheets: [] }, at = { nodes: 0, blocks: 0, parts: 0, corners: 0, triangles: 0, sheets: 0 }, told = [], materials = [], known = new Map();
-	const EACH = { nodes: 8, blocks: 16, parts: 16, corners: 6, triangles: 1 };
+	const EACH = { nodes: 8, blocks: 16, parts: 16, corners: 1, triangles: 1 }, { FLORA } = await load( 'game/content/plants/index.ts' );
 	for ( const { name } of list ) {
 
 		const dir = path.join( OUT, name ), t = JSON.parse( readFileSync( path.join( dir, 'thing.json' ), 'utf8' ) ), read = ( k ) => { const b = readFileSync( path.join( dir, `${ k }.bin` ) ); return new Uint32Array( b.buffer.slice( b.byteOffset, b.byteOffset + b.length ) ); }, got = Object.fromEntries( Object.keys( EACH ).map( ( k ) => [ k, read( k ) ] ) ), sheets = readFileSync( path.join( dir, 'sheets.bin' ) ), one = sheets.length / t.materials.length;
@@ -136,26 +138,27 @@ function join( list ) {
 		const own = t.materials.map( ( m, k ) => {
 
 			const key = `${ t.kind }/${ m.name }`;
-			if ( ! known.has( key ) ) { known.set( key, materials.length ); materials.push( { ...m, surface: { ...m.surface, sheet: at.sheets } } ); all.sheets.push( sheets.subarray( k * one, ( k + 1 ) * one ) ); at.sheets ++; }
+			if ( ! known.has( key ) ) { known.set( key, materials.length ); materials.push( { ...m, surface: { ...( FLORA[ t.kind ]?.surfaces[ m.name ] ?? m.surface ), paint: undefined, sheet: at.sheets } } ); all.sheets.push( sheets.subarray( k * one, ( k + 1 ) * one ) ); at.sheets ++; }
 			return known.get( key );
 
 		} );
+		// ( a block says which is the first of its kind's: they lie side by side, as the kind has them )
+		if ( own.some( ( k, i ) => k !== own[ 0 ] + i ) ) throw new Error( `${ name } has other surfaces than another ${ t.kind }` );
 		told.push( { name, kind: t.kind, height: t.height, node: t.node + at.nodes, ball: t.ball, finest: t.finest, tops: list.find( ( l ) => l.name === name ).stone && topsOf( got, t.ball, TOPS ) } );
 		for ( let k = 0; k < got.nodes.length; k += 8 ) got.nodes[ k + 5 ] += [ at.nodes, at.blocks, at.parts ][ got.nodes[ k + 6 ] >>> 24 ];
-		for ( let k = 0; k < got.blocks.length; k += 16 ) { got.blocks[ k + 9 ] += at.corners; got.blocks[ k + 10 ] += at.triangles; }
+		for ( let k = 0; k < got.blocks.length; k += 16 ) { got.blocks[ k + 9 ] += at.corners; got.blocks[ k + 10 ] += at.triangles; got.blocks[ k + 11 ] += own[ 0 ] * 2 ** 18; }
 		if ( got.parts.length > 16 || got.nodes.some( ( _, i ) => i % 8 === 6 && got.nodes[ i ] >>> 24 === 2 ) ) for ( let k = 0; k < got.parts.length; k += 16 ) got.parts[ k + 12 ] += at.nodes;
-		for ( let k = 0; k < got.triangles.length; k ++ ) got.triangles[ k ] = ( got.triangles[ k ] & 0xffffff ) | own[ got.triangles[ k ] >>> 24 ] << 24;
 		for ( const k in EACH ) { all[ k ].push( Buffer.from( got[ k ].buffer ) ); at[ k ] += got[ k ].length / EACH[ k ]; }
 
 	}
-	if ( materials.length > 256 ) throw new RangeError( `${ materials.length } surfaces, 256 at most` );
+	if ( materials.length > 16384 ) throw new RangeError( `${ materials.length } surfaces, 16384 at most` );
 	for ( const k in all ) writeFileSync( path.join( OUT, `${ k }.bin` ), Buffer.concat( all[ k ] ) );
-	writeFileSync( path.join( OUT, 'things.json' ), JSON.stringify( { side: SIDE, sheets: at.sheets, things: told, materials } ) );
+	writeFileSync( path.join( OUT, 'things.json' ), JSON.stringify( { form: FORM, side: SIDE, sheets: at.sheets, things: told, materials } ) );
 	console.log( `${ told.length } things, ${ materials.length } surfaces, ${ ( Object.values( all ).flat().reduce( ( n, b ) => n + b.length, 0 ) / 1e6 ).toFixed( 0 ) } MB` );
 
 }
 
-const args = process.argv.slice( 2 ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) );
+const args = process.argv.slice( 2 ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => [ ...a.slice( 2 ).split( '=' ), '' ].slice( 0, 2 ) ) );
 if ( given.help !== undefined ) console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 8 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 else if ( given.one ) await make( THINGS.find( ( t ) => t.name === given.one ) );
 else {
@@ -168,7 +171,7 @@ else {
 		for ( let t; ( t = todo.shift() ); ) failed += await new Promise( ( done ) => spawn( process.execPath, [ '--max-old-space-size=12000', new URL( import.meta.url ).pathname, `--one=${ t.name }` ], { stdio: 'inherit' } ).on( 'exit', ( code ) => { if ( code ) console.log( `${ t.name } failed` ); done( code ? 1 : 0 ); } ) );
 
 	} ) );
-	join( THINGS.filter( built ) );
+	await join( THINGS.filter( built ) );
 	process.exit( failed ? 1 : 0 );
 
 }

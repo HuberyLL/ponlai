@@ -7,6 +7,7 @@
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
+import probes from '../../render/light/probes.wgsl?raw';
 import fresnel from '../../render/sea/fresnel.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -26,6 +27,7 @@ import glows from './glows.wgsl?raw';
 import lampwater from './lampwater.wgsl?raw';
 import landlamp from './landlamp.wgsl?raw';
 import landmap from './landmap.wgsl?raw';
+import meter from './meter.wgsl?raw';
 import past from './past.wgsl?raw';
 import shown from './shown.wgsl?raw';
 import veil from './veil.wgsl?raw';
@@ -39,7 +41,6 @@ export interface Told {
 	kinds: readonly Which[ number ][];
 	materials: readonly { front: Vec; gloss: number; through: Vec; matt: number; shine: number; kind: number; waxy: number; sheen: number }[];
 }
-interface Found { instances: GpuBuffer; strewn: Strewn[] }
 /** What of a picture this reads ( faces.wgsl, shown.wgsl ), and where it leaves the light of each pixel. */
 export interface Pictured { readonly width: number; readonly height: number; depth: GpuTexture; front: GpuTexture; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; /** ( sunken.wgsl ) */ sunken: GpuTexture; /** ( shown.wgsl ) */ bodies: GpuBuffer; hidden: GpuTexture; near: GpuBuffer; /** how much of the lamp's light gets to the water's face ( beams.wgsl ) */ watered: GpuTexture; /** the water's face, and what stands where it mirrors ( water/mirrors.wgsl ) */ faces: GpuTexture; met: GpuTexture }
 
@@ -51,6 +52,8 @@ const TALL = 45;
 const LAMPLIT = 30;
 /** the picture of the sky that is read back, texels, and after how many seconds it is asked anew */
 const WIDE = 256, HIGH = 128, EVERY = 0.6;
+/** how far round the eye the light is asked that the lens goes by, metres, and at how many places ( meter.wgsl ) */
+const METERED = 16, PLACES = 64;
 /** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
 const VEIL = 1024, VEILS = 128;
 /** how many pieces of a light that starts anew are worked out in one picture, and in how many pictures it then comes in */
@@ -71,7 +74,7 @@ const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
 
 const READER: Reader = { faces, shown: waters + SOAKED + shown };
 
-export class Around implements Stuff<Found>, Stands {
+export class Around implements Stuff, Stands {
 
 	/** ( the detail system draws all there is: nothing comes copy by copy ) */
 	readonly layout = [ { arrayStride: 60, stepMode: 'instance', attributes: [ [ 0, 0, 'float32x3' ], [ 1, 12, 'float32x3' ], [ 2, 0, 'float32x4' ], [ 3, 16, 'float32x4' ], [ 4, 32, 'float32x4' ], [ 5, 48, 'uint32' ] ].map( ( [ shaderLocation, offset, format ] ) => ( { shaderLocation, offset, format } ) ) } ];
@@ -118,6 +121,11 @@ export class Around implements Stuff<Found>, Stands {
 	private heard: { sky: Panorama; lamp: Vec } | null = null;
 	private asking = false;
 	private since = 0;
+	/** what light there is round the eye, as the card told it last, four numbers a place ( meter.wgsl ); null: nothing yet since the eye leapt */
+	measured: Float32Array | null = null;
+	private meeting = false;
+	private readonly meters: GpuBuffer;
+	private readonly metered: GpuBuffer;
 	/** which leap this is: what was asked before it is not worth hearing */
 	private leaps = 0;
 	/** what is still to be done of a light that has just started */
@@ -176,6 +184,8 @@ export class Around implements Stuff<Found>, Stands {
 		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
 		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
 		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
+		this.meters = kit.uniform( 'light, meters', new Float32Array( 4 ) );
+		this.metered = kit.buffer( 'light, metered', PLACES * 16 );
 		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, breadth: kit.uniform( 'light, breadth', Float32Array.of( half, told.kinds.some( ( kind ) => kind !== 'firm' ) ? 1 : 0, 0, 0 ) ), terrain: land } };
 		this.veil = { code: veil, bindings: { veiling: this.veiling, veils: this.veils, softly_: kit.sampler( 'veils', true ) } };
 		this.fine = new ByDetail( kit, this );
@@ -190,6 +200,7 @@ export class Around implements Stuff<Found>, Stands {
 
 		this.starts = true;
 		this.heard = null;
+		this.measured = null;
 		this.since = 0;
 		this.leaps ++;
 		this.left = [];
@@ -322,6 +333,24 @@ export class Around implements Stuff<Found>, Stands {
 
 		}
 		for ( const piece of this.left.splice( 0, PIECES ) ) piece.run();
+		this.meet( view.eye );
+
+	}
+
+	/** Asks what light there is round the eye; it is told a few pictures later. ( What it hears before all of the light is there counts for nothing, but then its shader is made while the world loads. ) */
+	private meet( eye: Vec ): void {
+
+		if ( this.meeting ) return;
+		const { kit, leaps, ready } = this;
+		this.meeting = true;
+		kit.device.queue.writeBuffer( this.meters, 0, Float32Array.of( ...eye, METERED ) );
+		this.light.asking( 'light, metered', probes + meter, 'main', { eye: this.meters, met: this.metered }, 1, 1 );
+		void kit.read( this.metered ).then( ( bytes ) => {
+
+			this.meeting = false;
+			if ( ready && leaps === this.leaps ) this.measured = new Float32Array( bytes );
+
+		}, () => { this.meeting = false; } );
 
 	}
 
@@ -458,13 +487,14 @@ export class Around implements Stuff<Found>, Stands {
 
 	}
 
-	/** The points on what stands in a box, six half spaces ( Volume.ts ); for maps nothing is left that the detail system does not draw. */
-	list( planes: readonly Plane[], which: Which, some?: 'thick' | 'thin' | 'left' ): Found {
+	/** ( for maps nothing is left that the detail system does not draw ) */
+	list(): { instances: GpuBuffer } { return { instances: this.rows }; }
 
-		if ( some !== undefined ) return { instances: this.rows, strewn: [] };
+	/** The points on what stands in a box ( Volume.ts ). */
+	strewn( planes: readonly Plane[], least: number ): { instances: GpuBuffer; strewn: Strewn[] } {
+
 		const { here, sets, things } = this, from = [ 0, 1, 2 ].map( ( a ) => - planes[ 2 * a ][ 3 ] ), to = [ 0, 1, 2 ].map( ( a ) => planes[ 2 * a + 1 ][ 3 ] );
-		// ( what is far smaller than a cell of so many is not missed )
-		const least = Math.max( ...to.map( ( t, a ) => t - from[ a ] ) ) / 512, apart = ( v: number, a: number ): number => Math.max( from[ a ] - v, 0, v - to[ a ] );
+		const apart = ( v: number, a: number ): number => Math.max( from[ a ] - v, 0, v - to[ a ] );
 		for ( const of of here ) of.length = 0;
 		for ( const { lot, x, z } of things.lots( from[ 0 ] - TALL, from[ 2 ] - TALL, to[ 0 ] + TALL, to[ 2 ] + TALL ) ) {
 
@@ -473,7 +503,7 @@ export class Around implements Stuff<Found>, Stands {
 			for ( let k = 0; k < lot.count; k ++ ) {
 
 				const o = k * PLACE, { places } = lot, r = lot.wides[ k ];
-				if ( r < least || Math.hypot( apart( places[ o + 3 ], 0 ), apart( places[ o + 7 ], 1 ), apart( places[ o + 11 ], 2 ) ) > r || ! which.includes( this.which[ lot.which[ k ] ] ) ) continue;
+				if ( r < least || Math.hypot( apart( places[ o + 3 ], 0 ), apart( places[ o + 7 ], 1 ), apart( places[ o + 11 ], 2 ) ) > r ) continue;
 				here[ lot.which[ k ] ].push( { places, at: o, size: Math.hypot( places[ o ], places[ o + 4 ], places[ o + 8 ] ) } );
 
 			}
@@ -511,8 +541,6 @@ export class Around implements Stuff<Found>, Stands {
 		return { instances: this.rows, strewn };
 
 	}
-
-	strewn( { strewn }: Found ): Strewn[] { return strewn; }
 
 	draw(): void {}
 

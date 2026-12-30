@@ -14,12 +14,15 @@
 // Whichever it is, what is left hides as much as before, seen from all round: it is measured, and made wider or
 // narrower until it does (Measure.ts).
 //
-// Parts that stand in a thing many times keep their own levels. The coarsest of each, one block, goes into the
-// thing's first groups as if it were a block of its own, and from there on they are one with it.
-import { CORNER, PART, type Material, type Mesh, type Parts } from './Mesh.ts';
+// Parts that stand in a thing many times keep their own levels. What one who stands outside the thing needs of each goes into
+// the thing's first groups as if it were blocks of its own, and from there on they are one with it.
+//
+// Those levels are for one who stands outside, and what he sees from no side at all is left out of them: of a crown's
+// leaves nearly half ( Measure.ts `outermost` ). Such a group says so ( `outer` ), and to an eye inside the thing it is never fine enough.
+import { CORNER, PART, apart, type Material, type Mesh, type Parts } from './Mesh.ts';
 import { areaOf, compact, halve } from './Halve.ts';
 import { joinedGroups, packed } from './Group.ts';
-import { hidden } from './Measure.ts';
+import { hidden, outermost } from './Measure.ts';
 import { grown, merge } from './Merge.ts';
 import { clusterizer } from './Meshopt.ts';
 
@@ -31,6 +34,12 @@ const TOGETHER = 8;
 const STUCK = 0.8;
 /** and after so many times it is taken for loose */
 const PATIENCE = 3;
+/** levels for one who stands outside begin with an error of this much of twice a thing's reach: so far away an eye tells them from the finest no more */
+const OUTSIDE = 0.0011;
+/** and where that would copy more than so many times the triangles that all parts have at their coarsest, later */
+const COPIES = 1.5;
+/** how wide the pixels are in which it is looked for what is seen, against the error of what is looked at */
+const FINE = 0.7;
 
 /** Middle and radius. */
 export type Ball = [ number, number, number, number ];
@@ -50,6 +59,8 @@ export interface Group {
 	ball: Ball;
 	blocks: number[];
 	parts: number[];
+	/** what it was thinned to lacks what is seen from inside the thing alone */
+	outer: boolean;
 }
 
 export interface Thing {
@@ -63,11 +74,11 @@ export interface Thing {
 	parts?: Parts<Thing>;
 	/** its coarsest block, and how far that lies from the finest */
 	top: { block: number; ball: Ball; error: number; hides: number };
-	report: { triangles: number; halved: number; merged: number; stuck: number; hides: number[]; levels: number[] };
+	report: { triangles: number; halved: number; merged: number; stuck: number; kept: number; inside: number; hides: number[]; levels: number[] };
 }
 
-/** One while it waits for its group: a block, or a part that stands for its coarsest one. `hides`: how much it hides of what the finest does. */
-interface Waiting { block: number; part: number; loose: boolean; tried: number; ball: Ball; error: number; tight: Ball; hides: number }
+/** One while it waits for its group: a block, or a part that stands for the blocks of it that are fine enough from outside. `hides`: how much it hides of what the finest does; `seen`: which of its triangles are seen from outside, where that has been asked. */
+interface Waiting { block: number; part: number; of: readonly number[]; loose: boolean; tried: number; ball: Ball; error: number; tight: Ball; hides: number; seen?: Uint8Array }
 
 class Pool {
 
@@ -283,11 +294,21 @@ export function placed( at: Float32Array, part: number, ball: Ball ): Ball {
 
 }
 
-/** Builds a thing's levels. The same mesh, parts and seed give the same levels. */
-export function build( name: string, mesh: Mesh, materials: readonly Material[], parts?: Parts<Thing>, seed = 1 ): Thing {
+/** The blocks of a thing where an error of so many metres may be seen, and the largest that is then. */
+function takenAt( { blocks, groups, top }: Thing, error: number ): { of: number[]; error: number } {
+
+	const own = ( b: number ): number => blocks[ b ].from < 0 ? 0 : groups[ blocks[ b ].from ].error;
+	if ( top.error <= error ) return { of: [ top.block ], error: top.error };
+	const of = groups.flatMap( ( g ) => g.error > error ? g.blocks.filter( ( b ) => own( b ) <= error ) : [] );
+	return { of, error: of.reduce( ( most, b ) => Math.max( most, own( b ) ), 0 ) };
+
+}
+
+/** Builds a thing's levels. The same mesh, parts and seed give the same levels. `least`: what is finer than this, metres, will not be kept: such levels are whole. */
+export function build( name: string, mesh: Mesh, materials: readonly Material[], parts?: Parts<Thing>, seed = 1, least = 0 ): Thing {
 
 	const pool = new Pool( mesh.corners ), blocks: Block[] = [], groups: Group[] = [], sheets = materials.map( ( m ) => m.sheet );
-	const report: Thing[ 'report' ] = { triangles: mesh.index.length / 3, halved: 0, merged: 0, stuck: 0, hides: [], levels: [] };
+	const report: Thing[ 'report' ] = { triangles: mesh.index.length / 3, halved: 0, merged: 0, stuck: 0, kept: 0, inside: 0, hides: [], levels: [] };
 	// (a part's materials are found among the thing's by their names)
 	const toOwn = parts?.kinds.map( ( kind ) => kind.materials.map( ( m ) => materials.findIndex( ( o ) => o.name === m.name ) ) ) ?? [];
 	/** Cuts triangles, already in the pool, into blocks; `held`: the corners at an edge that goes on elsewhere. */
@@ -299,7 +320,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 		for ( let i = 0; i < count; i ++ ) first[ i + 1 ] = first[ i ] + triangles[ i ];
 		const order = new Int32Array( of.length ), next = first.slice();
 		for ( let t = 0; t < of.length; t ++ ) order[ next[ of[ t ] ] ++ ] = t;
-		const fill = new Float64Array( count ), middle = new Float64Array( count * 3 ), loose: number[] = [], wide: number[] = [];
+		const fill = new Float64Array( count ), middle = new Float64Array( count * 3 ), loose: number[] = [], lone: number[] = [], wide: number[] = [];
 		for ( let i = 0; i < count; i ++ ) {
 
 			if ( triangles[ i ] > TRIANGLES ) {
@@ -308,17 +329,19 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 				continue;
 
 			}
-			const own = new Set<number>();
+			const own = new Set<number>(), mine = new Uint32Array( triangles[ i ] * 3 );
 			for ( let q = first[ i ]; q < first[ i + 1 ]; q ++ ) for ( let k = 0; k < 3; k ++ ) {
 
-				const c = index[ order[ q ] * 3 + k ];
+				const c = mine[ ( q - first[ i ] ) * 3 + k ] = index[ order[ q ] * 3 + k ];
 				own.add( c );
 				for ( let a = 0; a < 3; a ++ ) middle[ i * 3 + a ] += pool.data[ c * S + a ] / triangles[ i ] / 3;
 
 			}
-			fill[ i ] = Math.max( triangles[ i ], own.size / CORNERS * TRIANGLES );
+			// (those whose corners share nothing with another's lie in a shorter form, Pack.ts, as many as a block may hold)
+			const alone = from >= 0 && own.size > 2 * triangles[ i ] && apart( pool.data, mine );
+			fill[ i ] = alone ? triangles[ i ] : Math.max( triangles[ i ], own.size / CORNERS * TRIANGLES );
 			if ( fast[ i ] || fill[ i ] > TRIANGLES ) wide.push( i );
-			else loose.push( i );
+			else ( alone ? lone : loose ).push( i );
 
 		}
 		const out: Waiting[] = [];
@@ -326,7 +349,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 
 			const tight = ballOf( pool.data, list );
 			blocks.push( { index: list, material: kinds, from, ball: tight } );
-			out.push( { block: blocks.length - 1, part: - 1, loose: isLoose, tried: 0, ball: from < 0 ? tight : groups[ from ].ball, error: from < 0 ? 0 : groups[ from ].error, tight, hides } );
+			out.push( { block: blocks.length - 1, part: - 1, of: [], loose: isLoose, tried: 0, ball: from < 0 ? tight : groups[ from ].ball, error: from < 0 ? 0 : groups[ from ].error, tight, hides } );
 
 		};
 		const take = ( islands: number[] ) => {
@@ -343,7 +366,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 			return { list, kinds };
 
 		};
-		for ( const box of packed( loose, ( i, k ) => middle[ i * 3 + k ], ( i ) => fill[ i ], TRIANGLES ) ) {
+		for ( const some of [ loose, lone ] ) for ( const box of some.length > 0 ? packed( some, ( i, k ) => middle[ i * 3 + k ], ( i ) => fill[ i ], TRIANGLES ) : [] ) {
 
 			const { list, kinds } = take( box );
 			add( list, kinds, true );
@@ -377,61 +400,101 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 
 	}
 
-	/** The triangles of a group, parts and all, with corners of its own; `spots` is where each lies. */
-	function gathered( members: readonly Waiting[] ): { mesh: Mesh; spots: Int32Array } {
+	/** The triangles of a group, parts and all, with corners of its own; `spots` is where each lies. Without `all` those that are not seen from outside are left out. */
+	function gathered( members: readonly Waiting[], all = false ): { mesh: Mesh; spots: Int32Array; without: number } {
 
 		const corners: Float32Array[] = [], index: number[] = [], material: number[] = [], spots: number[] = [];
-		let count = 0;
+		let count = 0, without = 0;
 		for ( const m of members ) {
 
-			const kind = m.part < 0 ? null : parts!.kinds[ parts!.kind[ m.part ] ], b = kind ? kind.blocks[ kind.top.block ] : blocks[ m.block ];
-			const own = compact( { corners: kind ? kind.corners : pool.data, index: b.index, material: b.material } );
-			if ( kind ) {
+			const kind = m.part < 0 ? null : parts!.kinds[ parts!.kind[ m.part ] ], at = parts?.at, o = m.part * PART, own2 = kind && toOwn[ parts!.kind[ m.part ] ], size = kind ? sizeAt( at!, m.part ) : 1;
+			const spotAt = new Map<number, number>();
+			let t = 0;
+			for ( const k of kind ? m.of : [ m.block ] ) {
 
-				const at = parts!.at, o = m.part * PART, size = sizeAt( at, m.part ), c = own.corners, own2 = toOwn[ parts!.kind[ m.part ] ];
-				for ( let i = 0; i < c.length; i += S ) {
+				const b = kind ? kind.blocks[ k ] : blocks[ k ], first = t;
+				t += b.material.length;
+				const some = all || ! m.seen ? null : m.seen.subarray( first, t ), stays = some ? Array.from( b.material.keys() ).filter( ( i ) => some[ i ] ) : null;
+				without += stays ? b.material.length - stays.length : 0;
+				if ( stays?.length === 0 ) continue;
+				const own = compact( { corners: kind ? kind.corners : pool.data, index: stays ? Uint32Array.from( stays.flatMap( ( i ) => [ b.index[ i * 3 ], b.index[ i * 3 + 1 ], b.index[ i * 3 + 2 ] ] ) ) : b.index, material: b.material } );
+				if ( kind ) {
 
-					const [ x, y, z ] = c.subarray( i, i + 3 ), [ u, v, w ] = c.subarray( i + 3, i + 6 );
-					for ( let k = 0; k < 3; k ++ ) {
+					const c = own.corners;
+					for ( let i = 0; i < c.length; i += S ) {
 
-						c[ i + k ] = at[ o + k * 4 ] * x + at[ o + k * 4 + 1 ] * y + at[ o + k * 4 + 2 ] * z + at[ o + k * 4 + 3 ];
-						c[ i + 3 + k ] = ( at[ o + k * 4 ] * u + at[ o + k * 4 + 1 ] * v + at[ o + k * 4 + 2 ] * w ) / size;
+						const [ x, y, z ] = c.subarray( i, i + 3 ), [ u, v, w ] = c.subarray( i + 3, i + 6 );
+						for ( let k = 0; k < 3; k ++ ) {
+
+							c[ i + k ] = at![ o + k * 4 ] * x + at![ o + k * 4 + 1 ] * y + at![ o + k * 4 + 2 ] * z + at![ o + k * 4 + 3 ];
+							c[ i + 3 + k ] = ( at![ o + k * 4 ] * u + at![ o + k * 4 + 1 ] * v + at![ o + k * 4 + 2 ] * w ) / size;
+
+						}
+						c[ i + CORNER.sway ] = c[ i + CORNER.sway ] * size + at![ o + 12 ];
+						c[ i + CORNER.tone + 1 ] = Math.min( 1, c[ i + CORNER.tone + 1 ] * at![ o + 13 ] );
+						// ( its blocks go on into one another )
+						const was = kind.spots[ own.was[ i / S ] ];
+						if ( ! spotAt.has( was ) ) spotAt.set( was, pool.spots ++ );
+						spots.push( spotAt.get( was )! );
 
 					}
-					c[ i + CORNER.sway ] = c[ i + CORNER.sway ] * size + at[ o + 12 ];
-					c[ i + CORNER.tone + 1 ] = Math.min( 1, c[ i + CORNER.tone + 1 ] * at[ o + 13 ] );
-					spots.push( pool.spots ++ );
 
-				}
-				for ( const k of b.material ) material.push( own2[ k ] );
-
-			} else {
-
-				for ( const c of own.was ) spots.push( pool.spot[ c ] );
-				for ( const k of b.material ) material.push( k );
+				} else for ( const c of own.was ) spots.push( pool.spot[ c ] );
+				for ( const i of stays ?? b.material.keys() ) material.push( own2 ? own2[ b.material[ i ] ] : b.material[ i ] );
+				for ( const i of own.index ) index.push( i + count );
+				count += own.was.length;
+				corners.push( own.corners );
 
 			}
-			for ( const i of own.index ) index.push( i + count );
-			count += own.was.length;
-			corners.push( own.corners );
 
 		}
-		const all = new Float32Array( count * S );
+		const joined = new Float32Array( count * S );
 		let at = 0;
 		for ( const c of corners ) {
 
-			all.set( c, at );
+			joined.set( c, at );
 			at += c.length;
 
 		}
-		return { mesh: { corners: all, index: Uint32Array.from( index ), material: Uint8Array.from( material ) }, spots: Int32Array.from( spots ) };
+		return { mesh: { corners: joined, index: Uint32Array.from( index ), material: Uint8Array.from( material ) }, spots: Int32Array.from( spots ), without };
+
+	}
+
+	/** Asks of all that waits what of it is seen from outside. Of what is joined the neighbours of what is seen stay too, that no gap opens. */
+	function look( all: readonly Waiting[], pixel: number ): void {
+
+		const each = all.map( ( w ) => gathered( [ w ], true ) ), n = each.reduce( ( sum, { mesh } ) => sum + mesh.material.length, 0 ), places = new Float32Array( n * 9 ), sheet = new Uint8Array( n );
+		let t = 0;
+		for ( const { mesh: { corners, index, material } } of each ) for ( let i = 0; i < material.length; i ++, t ++ ) {
+
+			sheet[ t ] = sheets[ material[ i ] ] ? 1 : 0;
+			for ( let c = 0; c < 3; c ++ ) for ( let k = 0; k < 3; k ++ ) places[ t * 9 + c * 3 + k ] = corners[ index[ i * 3 + c ] * S + k ];
+
+		}
+		const seen = outermost( places, sheet, pixel ), near = new Set<number>();
+		t = 0;
+		for ( const { mesh: { index, material }, spots } of each ) for ( let i = 0; i < material.length; i ++, t ++ ) if ( seen[ t ] ) for ( let c = 0; c < 3; c ++ ) near.add( spots[ index[ i * 3 + c ] ] );
+		t = 0;
+		each.forEach( ( { mesh: { index, material }, spots }, k ) => {
+
+			const mine = all[ k ].seen = new Uint8Array( material.length );
+			for ( let i = 0; i < material.length; i ++, t ++ ) if ( seen[ t ] || near.has( spots[ index[ i * 3 ] ] ) || near.has( spots[ index[ i * 3 + 1 ] ] ) || near.has( spots[ index[ i * 3 + 2 ] ] ) ) mine[ i ] = 1;
+
+		} );
 
 	}
 
 	/** Thins a group and cuts what is left into blocks; nothing where its held edges leave too little to take away. */
 	function thin( members: readonly Waiting[], held: ( spot: number ) => boolean ): Waiting[] | null {
 
-		const { mesh: raw, spots: rawSpots } = gathered( members ), n = raw.index.length / 3, target = Math.max( 1, Math.floor( n / 2 ) );
+		const whole = members.reduce( ( most, w ) => Math.max( most, w.error ), 0 ), first = members.some( ( w ) => w.part >= 0 );
+		const { mesh: raw, spots: rawSpots, without } = gathered( members, ! first && whole < begins ), n = raw.index.length / 3, target = Math.max( 1, Math.floor( ( n + without ) / 2 ) );
+		report.inside += without;
+		const outer = without > 0 || members.some( ( w ) => w.part < 0 && blocks[ w.block ].from >= 0 && groups[ blocks[ w.block ].from ].outer );
+		/** What comes in the place of the members, `error` metres from the finest. */
+		const stands = ( error: number ): void => { groups.push( { error: Math.max( error, 1e-7, whole ) * ( 1 + 1e-6 ), ball: round( members.map( ( w ) => w.ball ) ), blocks: members.filter( ( w ) => w.part < 0 ).map( ( w ) => w.block ), parts: members.filter( ( w ) => w.part >= 0 ).map( ( w ) => w.part ), outer } ); };
+		// ( nothing of them is seen from outside )
+		if ( n === 0 ) { stands( 0 ); return []; }
 		// (corners two blocks share are one again)
 		const same = new Map<string, number>(), to = new Uint32Array( rawSpots.length );
 		for ( let i = 0; i < to.length; i ++ ) {
@@ -460,7 +523,10 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 		};
 		interface Way { corners: Float32Array; index: Uint32Array; material: Uint8Array; error: number; /** its shape's alone, for the choice */ shape: number; spots: ( corner: number ) => number; hides: number; merged: boolean }
 		const ways: Way[] = [];
-		const halved = halve( m, locked, target ), little = halved.index.length / 3 <= n * STUCK && halved.index.length > 0;
+		// ( where enough was not seen from outside the rest stays as it is, and parts become one with their thing as fine as they were taken )
+		const enough = first || ( without > 0 && n <= target );
+		if ( enough ) ways.push( { corners: m.corners, index: m.index, material: m.material, error: 0, shape: 0, spots: ( c ) => spots[ c ], hides: kept, merged: false } );
+		const halved = enough ? null : halve( m, locked, target ), little = halved !== null && halved.index.length / 3 <= n * STUCK && halved.index.length > 0;
 		if ( little ) {
 
 			// loose islands grow again by what their edges have lost: wider sooner than longer, or their tips would leave their places
@@ -503,7 +569,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 		}
 		// (stand-ins lie about as far from what they stand for as they are from one another)
 		const lossy = ways.length === 0 || Math.abs( ways[ 0 ].hides - 1 ) > 0.02;
-		if ( free ? lossy || ways[ 0 ].shape > 0.2 * spacing : ! little && ! patient ) {
+		if ( ! enough && ( free ? lossy || ways[ 0 ].shape > 0.2 * spacing : ! little && ! patient ) ) {
 
 			const j = merge( m, sheets, target, Math.imul( seed, 0x9E3779B1 ) ^ groups.length );
 			let share = hides( j.corners, j.index, j.material ), by = 1, corners = j.corners;
@@ -526,10 +592,10 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 
 		}
 		const worth = ( w: Way ) => w.shape * ( 1 + 20 * Math.max( 0, Math.abs( w.hides - 1 ) - 0.01 ) ), best = ways.reduce( ( a, b ) => worth( b ) < worth( a ) ? b : a );
-		report[ best.merged ? 'merged' : 'halved' ] ++;
+		report[ enough ? 'kept' : best.merged ? 'merged' : 'halved' ] ++;
 		report.hides.push( best.hides );
 		// (never nothing: only the finest is that)
-		groups.push( { error: Math.max( best.error, 1e-7, ...members.map( ( w ) => w.error ) ) * ( 1 + 1e-6 ), ball: round( members.map( ( w ) => w.ball ) ), blocks: members.filter( ( w ) => w.part < 0 ).map( ( w ) => w.block ), parts: members.filter( ( w ) => w.part >= 0 ).map( ( w ) => w.part ) } );
+		stands( best.error );
 		// (corners that were at one place are so again, wherever that is now)
 		const moved = new Map<number, number>(), own = new Int32Array( best.corners.length / S );
 		for ( let c = 0; c < own.length; c ++ ) {
@@ -545,21 +611,37 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 			}
 
 		}
-		const first = pool.add( best.corners, own );
-		return cut( best.index.map( ( c ) => c + first ), best.material, groups.length - 1, best.hides, held );
+		const begin = pool.add( best.corners, own );
+		return cut( best.index.map( ( c ) => c + begin ), best.material, groups.length - 1, best.hides, held );
 
 	}
 
+	const balls = [ ...( mesh.index.length > 0 ? [ ballOf( pool.data, mesh.index ) ] : [] ), ...Array.from( parts?.kind ?? [], ( k, p ) => placed( parts!.at, p, parts!.kinds[ k ].top.ball ) ) ];
+	/** the error from which on levels are for one outside */
+	const begins = beginsAt( Math.max( least, 2 * round( balls )[ 3 ] * OUTSIDE ) );
+	/** The same or later: from there on every part has triangles of its own, of which a kind had one set for all, and those may not be many more than at the parts' coarsest, where it comes to that anyway. */
+	function beginsAt( error: number ): number {
+
+		if ( ! parts ) return error;
+		const copied = ( e: number ): number => { let n = 0; for ( let p = 0; p < parts.kind.length; p ++ ) { const kind = parts.kinds[ parts.kind[ p ] ]; for ( const b of takenAt( kind, e / sizeAt( parts.at, p ) ).of ) n += kind.blocks[ b ].material.length; } return n; };
+		const most = copied( Infinity ) * COPIES;
+		let e = error;
+		while ( copied( e ) > most ) e *= 1.1;
+		return e;
+
+	}
 	let waiting: Waiting[] = mesh.index.length > 0 ? cut( mesh.index, mesh.material, - 1, 1, () => false ) : [];
 	if ( parts ) for ( let p = 0; p < parts.kind.length; p ++ ) {
 
-		const { top } = parts.kinds[ parts.kind[ p ] ], ball = placed( parts.at, p, top.ball );
-		waiting.push( { block: - 1, part: p, loose: true, tried: 0, ball, error: top.error * sizeAt( parts.at, p ), tight: ball, hides: top.hides } );
+		const kind = parts.kinds[ parts.kind[ p ] ], { top } = kind, size = sizeAt( parts.at, p ), ball = placed( parts.at, p, top.ball ), { of, error } = takenAt( kind, begins / size );
+		waiting.push( { block: - 1, part: p, of, loose: true, tried: 0, ball, error: error * size, tight: ball, hides: of[ 0 ] === top.block ? top.hides : 1 } );
 
 	}
 	while ( waiting.length > 1 || waiting[ 0 ].part >= 0 ) {
 
 		report.levels.push( waiting.length );
+		const errors = waiting.map( ( w ) => w.error ).sort( ( a, b ) => a - b );
+		if ( waiting.some( ( w ) => w.part >= 0 ) || errors[ errors.length - 1 ] >= begins ) look( waiting, FINE * Math.max( begins, errors[ errors.length >> 1 ] ) );
 		const loose = waiting.filter( ( w ) => w.loose ), fast = waiting.filter( ( w ) => ! w.loose );
 		let list: Waiting[][];
 		const owner = new Int32Array( pool.spots ).fill( - 1 );
@@ -601,7 +683,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 	}
 	const [ last ] = waiting;
 	report.levels.push( 1 );
-	groups.push( { error: Infinity, ball: last.ball, blocks: [ last.block ], parts: [] } );
+	groups.push( { error: Infinity, ball: last.ball, blocks: [ last.block ], parts: [], outer: blocks[ last.block ].from >= 0 && groups[ blocks[ last.block ].from ].outer } );
 	return { name, materials, corners: pool.data.subarray( 0, pool.count * S ), spots: pool.spot.subarray( 0, pool.count ), blocks, groups, parts, top: { block: last.block, ball: last.ball, error: last.error, hides: last.hides }, report };
 
 }

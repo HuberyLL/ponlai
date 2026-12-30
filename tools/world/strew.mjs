@@ -14,6 +14,7 @@ import '../kit/qos.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
+import { carriedAt, unpacked } from '../../packages/render/detail/Unpack.ts';
 import { skinOf } from '../../packages/render/detail/Skins.ts';
 import { glossShare } from '../../packages/render/light/Gloss.ts';
 
@@ -46,10 +47,6 @@ function lots( seed ) {
 
 }
 
-/** A number from a half float's bits. */
-const fromHalf = ( h ) => { const e = h >> 10 & 31, m = h & 1023; return ( h & 0x8000 ? - 1 : 1 ) * ( e === 0 ? m * 2 ** - 24 : ( 1 + m / 1024 ) * 2 ** ( e - 15 ) ); };
-/** A corner's place in its thing's own space ( packages/render/detail/format.wgsl ). */
-const placeOf = ( block, corner ) => { const o = block * 16, w = ( blocks[ o + 9 ] + corner ) * 6, step = blockF[ o + 15 ]; return [ blockF[ o + 12 ] + ( corners[ w ] & 0xffff ) * step, blockF[ o + 13 ] + ( corners[ w ] >>> 16 ) * step, blockF[ o + 14 ] + ( corners[ w + 1 ] & 0xffff ) * step ]; };
 const areaOf = ( [ a, b, c ], [ d, e, f ], [ g, h, i ] ) => Math.hypot( ( e - b ) * ( i - c ) - ( f - c ) * ( h - b ), ( f - c ) * ( g - a ) - ( d - a ) * ( i - c ), ( d - a ) * ( h - b ) - ( e - b ) * ( g - a ) ) / 2;
 
 /** What stands under a root in the finest form that is kept: for each material its triangles and what area lies before the end of each; its
@@ -75,20 +72,20 @@ function shapeOf( node ) {
 	const piece = ( pieces, area, much ) => { const k = Math.round( Math.log2( area ) * 8 ); pieces.set( k, ( pieces.get( k ) ?? 0 ) + much ); };
 	for ( const b of own ) {
 
-		const o = b * 16, many = blocks[ o + 11 ] & 0xffff, places = Array.from( { length: blocks[ o + 11 ] >>> 16 }, ( _, k ) => placeOf( b, k ) ), joined = places.map( ( _, k ) => k ), areas = new Map();
+		const { places: flat, index, material } = unpacked( blocks, corners, triangles, b ), many = material.length, places = Array.from( { length: flat.length / 3 }, ( _, k ) => flat.subarray( k * 3, k * 3 + 3 ) ), joined = places.map( ( _, k ) => k ), areas = new Map();
 		const find = ( k ) => { while ( joined[ k ] !== k ) k = joined[ k ] = joined[ joined[ k ] ]; return k; };
-		for ( let t = 0; t < many; t ++ ) { const w = triangles[ blocks[ o + 10 ] + t ]; joined[ find( w & 255 ) ] = find( w >>> 8 & 255 ); joined[ find( w >>> 8 & 255 ) ] = find( w >>> 16 & 255 ); }
+		for ( let t = 0; t < many; t ++ ) { joined[ find( index[ t * 3 ] ) ] = find( index[ t * 3 + 1 ] ); joined[ find( index[ t * 3 + 1 ] ) ] = find( index[ t * 3 + 2 ] ); }
 		for ( let t = 0; t < many; t ++ ) {
 
-			const w = triangles[ blocks[ o + 10 ] + t ], area = areaOf( places[ w & 255 ], places[ w >>> 8 & 255 ], places[ w >>> 16 & 255 ] ), m = of( w >>> 24 ), key = find( w & 255 ) * 256 + ( w >>> 24 );
+			const [ k0, k1, k2 ] = index.subarray( t * 3, t * 3 + 3 ), area = areaOf( places[ k0 ], places[ k1 ], places[ k2 ] ), m = of( material[ t ] ), key = `${ find( k0 ) } ${ material[ t ] }`;
 			if ( area === 0 ) continue;
 			m.block.push( b );
-			m.triangle.push( w & 0xffffff );
+			m.triangle.push( [ k0, k1, k2 ] );
 			m.ends.push( m.own += area );
 			areas.set( key, ( areas.get( key ) ?? 0 ) + area );
 
 		}
-		for ( const [ key, area ] of areas ) piece( of( key & 255 ).pieces, area, area );
+		for ( const [ key, area ] of areas ) piece( of( Number( key.split( ' ' )[ 1 ] ) ).pieces, area, area );
 
 	}
 	for ( const m of by.values() ) m.area = m.own;
@@ -119,7 +116,7 @@ function past( ends, v ) {
 
 }
 
-const tenBits = ( v, at ) => ( v << 22 - at >> 22 ) / 511;
+const opened = new Map(), blockOf = ( b ) => { if ( ! opened.has( b ) ) opened.set( b, unpacked( blocks, corners, triangles, b ) ); return opened.get( b ); };
 /** The place on a material's surface with so much of it before: where it is, which way it faces, and what its corners carry there. */
 function placeAt( shape, material, v, lot ) {
 
@@ -130,16 +127,16 @@ function placeAt( shape, material, v, lot ) {
 		return { ...q, at: [ 0, 4, 8 ].map( ( r ) => row( r, q.at ) + partF[ p + r + 3 ] ), faces: [ 0, 4, 8 ].map( ( r ) => row( r, q.faces ) / Math.sqrt( size ) ), light: q.light * partF[ p + 14 ] };
 
 	}
-	const k = past( m.ends, v ), b = m.block[ k ], each = [ 0, 8, 16 ].map( ( s ) => m.triangle[ k ] >>> s & 255 );
+	const k = past( m.ends, v ), b = m.block[ k ], each = m.triangle[ k ], own = blockOf( b );
 	let f = lot(), g = lot();
 	if ( f + g > 1 ) { f = 1 - f; g = 1 - g; }
 	const at = [ 0, 0, 0 ], faces = [ 0, 0, 0 ], uv = [ 0, 0 ], tone = [ 0, 0, 0, 0 ];
 	each.forEach( ( c, i ) => {
 
-		const share = [ 1 - f - g, f, g ][ i ], w = ( blocks[ b * 16 + 9 ] + c ) * 6, n = corners[ w + 2 ];
-		placeOf( b, c ).forEach( ( q, a ) => { at[ a ] += share * q; faces[ a ] += share * tenBits( n, a * 10 ); } );
-		for ( let a = 0; a < 2; a ++ ) uv[ a ] += share * fromHalf( corners[ w + 3 ] >>> a * 16 & 0xffff );
-		for ( let a = 0; a < 4; a ++ ) tone[ a ] += share * ( corners[ w + 4 ] >>> a * 8 & 255 ) / 255;
+		const share = [ 1 - f - g, f, g ][ i ], of = carriedAt( own, corners, triangles, blocks[ b * 16 + 10 ], c );
+		for ( let a = 0; a < 3; a ++ ) { at[ a ] += share * own.places[ c * 3 + a ]; faces[ a ] += share * of.normal[ a ]; }
+		for ( let a = 0; a < 2; a ++ ) uv[ a ] += share * of.uv[ a ];
+		for ( let a = 0; a < 4; a ++ ) tone[ a ] += share * of.tone[ a ];
 
 	} );
 	return { at, faces, uv, tone, light: 1 };

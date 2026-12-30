@@ -93,7 +93,7 @@ export async function solidsOf( solids: readonly PlainSolid[] ): Promise<{ built
 	}
 	if ( list.length % ENTRY ) throw new Error( 'solids: a list of another form' );
 	return {
-		built: { side: 4, sheets: 0, things: roots.map( ( { name, node, ball, finest } ) => ( { name, kind: 'solid', height: ball[ 1 ] + ball[ 3 ], node, ball, finest, unseen: true } ) ), materials: materials.map( ( m ) => ( { ...m, surface: { kind: 'stone', relief: 0 } } ) ) },
+		built: { form: packed.form, side: 4, sheets: 0, things: roots.map( ( { name, node, ball, finest } ) => ( { name, kind: 'solid', height: ball[ 1 ] + ball[ 3 ], node, ball, finest, unseen: true } ) ), materials: materials.map( ( m ) => ( { ...m, surface: { kind: 'stone', relief: 0 } } ) ) },
 		packed, list: Uint32Array.from( list ), read: ( from, bytes ) => Promise.resolve( stand.slice( from, from + bytes ) ),
 		told: { points: laid.buffer, sets, kinds: all.map( () => 'firm' as const ), materials: looks.map( ( { colour, rough } ) => ( { front: [ ...colour ], gloss: rough, through: [ 0, 0, 0 ], matt: rough, kind: STONE, ...DULL } ) ) },
 	};

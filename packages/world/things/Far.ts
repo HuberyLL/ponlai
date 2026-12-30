@@ -1,9 +1,10 @@
-// The trees that are too far away to be drawn whole: pictures of them, taken once from the trees themselves.
+// What is too far away to be drawn whole: pictures of it, taken once from the things themselves.
 //
-// Each kind stands for its portrait from 64 ways above it, colours, the ways its leaves face and how far each stands out. A far
-// tree is put together from the four taken from nearest to where the eye is, so that it goes over from
-// one to the next as one walks past ( Brucks, Octahedral Impostors, 2018 ). Which of all of them are in sight is found on
-// the graphics card. The sun's widest squares are drawn from the same pictures.
+// Each kind stands for its portrait from 64 ways above it: how much of a place its leaves fill and in what colour, the ways they
+// face and how far that agrees, how far they stand out and stray, what they let through, how they shine. A speck of a far one shows
+// one of the four taken from nearest to where the eye is ( Brucks, Octahedral Impostors, 2018 ), and of the leaves there a single
+// one, both by lots ( far.wgsl ): what is lit is a leaf as near by, not the mean of many, which would neither shine nor stand in the sun.
+// Which of all of them are in sight is found on the graphics card. The sun's widest squares are drawn from the same pictures.
 import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -13,13 +14,20 @@ import far from './far.wgsl?raw';
 import halve from './halve.wgsl?raw';
 import portray from './portray.wgsl?raw';
 import sift from './sift.wgsl?raw';
-import { BEGINS, FARTHEST, NEAREST, PICTURED, type Things } from './Things.ts';
+import stand from './stand.wgsl?raw';
+import { ONE } from './format.ts';
+import own from './own.wgsl?raw';
+import { BEGINS, type Pictured, sizeOf, type Things, turnOf } from './Things.ts';
 import ways from './ways.wgsl?raw';
 
-/** ways.wgsl; a picture's side, pixels, how many smaller ones go into each way of one, and how many times each sheet is halved */
-const WAYS = 8, SIDE = 112, FINE = 4, LEVELS = 5, SHEETS = 32;
-/** smaller than so many pixels round its middle a tree is not drawn */
-const LEAST = 0.45;
+/** ways.wgsl; how many smaller pixels go into each way of a picture's one, how many times each sheet is halved, and how many there may be */
+const WAYS = 8, FINE = 4, LEVELS = 5, SHEETS = 128;
+/** smaller than so many pixels round its middle nothing is drawn */
+const SMALLEST = 0.45;
+/** no more groups than this side by side: the card allows 65535 */
+const ROW = 1024;
+/** how many numbers tell of one ( stand.wgsl ) */
+const TOLD = 8;
 
 function wayFrom( i: number, j: number ): Vec {
 
@@ -33,34 +41,54 @@ interface Crowd { sift: GpuBuffer; seen: GpuBuffer; args: GpuBuffer }
 export class Far {
 
 	private readonly kit: Kit;
-	private readonly trees: GpuBuffer;
+	readonly how: Pictured;
+	private readonly stands: GpuBuffer;
 	private readonly balls: GpuBuffer;
 	private readonly colours: GpuTexture;
 	private readonly faces: GpuTexture;
-	private readonly count: number;
+	private readonly looks: GpuTexture;
+	/** the colours as light: so the card blends them */
+	private readonly light: { texture: GpuTexture; view: GpuView };
+	readonly count: number;
 	private readonly crowds = new Map<string, Crowd>();
 
-	constructor( kit: Kit, things: Things ) {
+	constructor( kit: Kit, things: Things, how: Pictured ) {
 
 		this.kit = kit;
-		const kinds = [ ...new Set( things.large.map( ( s ) => s.thing ) ) ], numbers = new Float32Array( Math.max( 1, things.large.length ) * 8 ), balls = new Float32Array( SHEETS * 4 );
-		if ( kinds.length > SHEETS ) throw new RangeError( `world: ${ kinds.length } kinds of far trees, ${ SHEETS } at most` );
-		this.count = things.large.length;
-		// ( a lot of its own for each, so that no two beside each other are of one green )
-		things.large.forEach( ( s, k ) => numbers.set( [ ...s.at, s.size, kinds.indexOf( s.thing ), s.turn, s.wide, ( k * 0.6180339887 ) % 1 ], k * 8 ) );
-		kinds.forEach( ( k, sheet ) => { const [ x, y, z, r ] = things.built.things[ k ].ball; balls.set( [ y, r + Math.hypot( x, z ), 0, 0 ], sheet * 4 ); } );
-		this.trees = kit.filled( 'trees', numbers );
+		this.how = how;
+		const u = new Uint32Array( how.crowd ), f = new Float32Array( how.crowd ), count = u.length / ONE, sheets = new Map<number, number>(), numbers = new Float32Array( Math.max( 1, count ) * TOLD ), words = new Uint32Array( numbers.buffer ), balls = new Float32Array( SHEETS * 4 ), { things: built } = things.built;
+		for ( let o = 0, k = 0; k < count; k ++, o += ONE ) {
+
+			const word = u[ o + 3 ], thing = word & 255, size = sizeOf( word ), lean = ( v: number ): number => ( v & 255 ) / 127.5 - 1, nx = lean( u[ o + 4 ] ), nz = lean( u[ o + 4 ] >>> 8 ), level = Math.hypot( nx, nz ) < 0.02, short = ( v: number ): number => Math.round( v * 32767 ) & 0xffff;
+			if ( ! sheets.has( thing ) ) sheets.set( thing, sheets.size );
+			numbers.set( [ f[ o ], f[ o + 1 ], f[ o + 2 ], size, 0, turnOf( word ), built[ thing ].ball[ 3 ] * size * 2 ], k * TOLD );
+			words[ k * TOLD + 4 ] = sheets.get( thing )!;
+			words[ k * TOLD + 7 ] = level ? 0 : short( nx ) | short( nz ) << 16;
+
+		}
+		if ( sheets.size > SHEETS ) throw new RangeError( `world: ${ sheets.size } kinds have pictures, ${ SHEETS } at most` );
+		this.count = count;
+		for ( const [ thing, sheet ] of sheets ) { const [ x, y, z, r ] = built[ thing ].ball; balls.set( [ y, r + Math.hypot( x, z ), 0, 0 ], sheet * 4 ); }
+		this.stands = kit.filled( `far ${ how.name }, stands`, numbers );
 		this.balls = kit.uniform( 'balls', balls );
-		const side = WAYS * SIDE, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
-		[ this.colours, this.faces ] = [ 'far colours', 'far faces' ].map( ( name ) => kit.texture( name, 'rgba8unorm', [ side, side, Math.max( 2, kinds.length ) ], usage, '2d', LEVELS ) );
-		this.portray( things, kinds, balls );
+		const side = WAYS * how.side, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, many = Math.max( 2, sheets.size );
+		[ this.faces, this.looks ] = [ 1, 2 ].map( ( half ) => kit.texture( `far ${ how.name }, ${ half === 1 ? 'faces' : 'looks' }`, 'rgba8unorm', [ side / half, side / half, many ], usage, '2d', LEVELS ) );
+		this.colours = kit.device.createTexture( { label: `far ${ how.name }, colours`, format: 'rgba8unorm', viewFormats: [ 'rgba8unorm-srgb' ], size: [ side, side, many ], usage, mipLevelCount: LEVELS } );
+		this.light = { texture: this.colours, view: this.asLight( 0, LEVELS ) };
+		this.portray( things, [ ...sheets.keys() ], balls );
+
+	}
+
+	private asLight( level: number, levels: number ): GpuView {
+
+		return this.colours.createView( { dimension: '2d-array', format: 'rgba8unorm-srgb', usage: TEXTURE.SAMPLED, baseMipLevel: level, mipLevelCount: levels } );
 
 	}
 
 	/** Takes every kind's pictures. */
 	private portray( things: Things, kinds: readonly number[], balls: Float32Array ): void {
 
-		const { kit } = this, { detail } = things, side = WAYS * SIDE, fine = side * FINE, { ids, depth, idView, depthView } = idTarget( kit, fine, fine ), picks = new Picks( kit, 'portraits', { queue: 2e6, picks: 8e5, places: 8e5 } ), level = ( t: GpuTexture, k: number ): { texture: GpuTexture; view: GpuView } => ( { texture: t, view: t.createView( { dimension: '2d-array', baseMipLevel: k, mipLevelCount: 1 } ) } );
+		const { kit, how: { side: SIDE } } = this, { detail } = things, side = WAYS * SIDE, fine = side * FINE, { ids, depth, idView, depthView } = idTarget( kit, fine, fine ), picks = new Picks( kit, 'portraits', { queue: 2e6, picks: 8e5, places: 8e5 } ), level = ( t: GpuTexture, k: number ): { texture: GpuTexture; view: GpuView } => ( { texture: t, view: t.createView( { dimension: '2d-array', baseMipLevel: k, mipLevelCount: 1 } ) } );
 		things.blow( [ 1, 0 ], 0, 0 );
 		kinds.forEach( ( kind, sheet ) => {
 
@@ -88,7 +116,7 @@ export class Far {
 				pass.end();
 				// ( two rows of the sheet at a time )
 				const compute = encoder.beginComputePass( { label: 'portrait' } );
-				kit.compute( 'portray', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + ways + portray, 'main', { ROW: Math.floor( first / WAYS ) } ).run( compute, { portrait, blocks: detail.blocks, places: picks.places, picks: picks.picks, corners: detail.corners, triangles: detail.triangles, ids, sheets: things.sheets, weave: things.weave, skins: things.skins, wind: things.wind, colours: level( this.colours, 0 ), faces: level( this.faces, 0 ) }, side / 8, 2 * SIDE / 8 );
+				for ( const [ entry, half ] of [ [ 'main', 1 ], [ 'rest', 2 ] ] as const ) kit.compute( `portray, ${ entry }`, frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + ways + portray, entry, { ROW: Math.floor( first / WAYS ) } ).run( compute, { portrait, blocks: detail.blocks, places: picks.places, picks: picks.picks, corners: detail.corners, triangles: detail.triangles, ids, sheets: things.sheets, weave: things.weave, skins: things.skins, wind: things.wind, colours: level( this.colours, 0 ), faces: level( this.faces, 0 ), looks: level( this.looks, 0 ) }, side / half / 8, Math.ceil( 2 * SIDE / half / 8 ) );
 				compute.end();
 
 			} );
@@ -97,7 +125,13 @@ export class Far {
 		} );
 		kit.computing( 'halve portraits', ( pass ) => {
 
-			for ( let k = 1; k < LEVELS; k ++ ) kit.compute( 'halve', halve ).run( pass, { colours: level( this.colours, k - 1 ), faces: level( this.faces, k - 1 ), lessColours: level( this.colours, k ), lessFaces: level( this.faces, k ) }, Math.ceil( ( side >> k ) / 8 ), Math.ceil( ( side >> k ) / 8 ), Math.max( 2, kinds.length ) );
+			for ( let k = 1; k < LEVELS; k ++ ) {
+
+				const both = { colours: { texture: this.colours, view: this.asLight( k - 1, 1 ) }, faces: level( this.faces, k - 1 ), looks: level( this.looks, k - 1 ), lessColours: level( this.colours, k ), lessFaces: level( this.faces, k ), lessLooks: level( this.looks, k ), halved: level( this.colours, k ), halvedFaces: level( this.faces, k ) }, many = Math.max( 2, kinds.length );
+				kit.compute( 'halve', halve ).run( pass, both, Math.ceil( ( side >> k ) / 8 ), Math.ceil( ( side >> k ) / 8 ), many );
+				kit.compute( 'halve, rest', halve, 'rest' ).run( pass, both, Math.ceil( ( side >> k + 1 ) / 8 ), Math.ceil( ( side >> k + 1 ) / 8 ), many );
+
+			}
 
 		} );
 		void kit.device.queue.onSubmittedWorkDone().then( () => { ids.destroy(); depth.destroy(); picks.destroy(); } );
@@ -107,7 +141,7 @@ export class Far {
 	private crowd( name: string ): Crowd {
 
 		const { kit } = this;
-		if ( ! this.crowds.has( name ) ) this.crowds.set( name, { sift: kit.buffer( `sift ${ name }`, 128, BUFFER.UNIFORM | BUFFER.COPY_DST ), seen: kit.buffer( `seen ${ name }`, Math.max( 4, this.count * 4 ) ), args: kit.buffer( `far args ${ name }`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC ) } );
+		if ( ! this.crowds.has( name ) ) this.crowds.set( name, { sift: kit.buffer( `sift ${ this.how.name } ${ name }`, 128, BUFFER.UNIFORM | BUFFER.COPY_DST ), seen: kit.buffer( `seen ${ this.how.name } ${ name }`, Math.max( 4, this.count * 4 ) ), args: kit.buffer( `far args ${ this.how.name } ${ name }`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC ) } );
 		return this.crowds.get( name )!;
 
 	}
@@ -115,20 +149,20 @@ export class Far {
 	/** Finds those in sight of a matrix, and not hidden by what is in the picture `before` them; `whole`: also those that are drawn whole for the eye. */
 	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean, before: Bindings ): void {
 
-		const c = this.crowd( name ), { kit, trees, balls } = this, all = { sift: c.sift, trees, balls, seen: c.seen, args: c.args, ...before };
-		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / PICTURED, view.focal, LEAST, this.count, whole ? 1 : 0 ) );
-		const pass = encoder.beginComputePass( { label: 'sift' } );
-		kit.compute( 'sift clear', behind + sift, 'clear' ).run( pass, all, 1 );
-		kit.compute( 'sift', behind + sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.ceil( this.count / 64 ) );
+		const c = this.crowd( name ), { kit, stands, balls, how: { until, nearest: NEAREST, farthest: FARTHEST } } = this, all = { sift: c.sift, stands, balls, seen: c.seen, args: c.args, ...before };
+		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / until, view.focal, SMALLEST, this.count, whole ? 1 : 0 ) );
+		const groups = Math.max( 1, Math.ceil( this.count / 64 ) ), pass = encoder.beginComputePass( { label: 'sift' } );
+		kit.compute( 'sift clear', behind + stand + sift, 'clear' ).run( pass, all, 1 );
+		kit.compute( 'sift', behind + stand + sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
 		pass.end();
 
 	}
 
 	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
-		const { kit, trees, balls, colours, faces } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { PICTURED, NEAREST, FARTHEST, BEGINS, SIDE, LEVELS };
-		const step = square < 0 ? kit.render( 'far trees', frame + ways + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
-		step.set( pass, { frame: uniform, trees, balls, seen: c.seen, colours, faces, smoothly } );
+		const { kit, stands, balls, light, faces, looks, how: { until: PICTURED, nearest: NEAREST, farthest: FARTHEST, side: SIDE } } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { PICTURED, NEAREST, FARTHEST, BEGINS, SIDE, LEVELS };
+		const step = square < 0 ? kit.render( 'far trees', frame + ways + own + stand + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + own + stand + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
+		step.set( pass, { frame: uniform, stands, balls, seen: c.seen, colours: light, faces, looks, smoothly } );
 		pass.drawIndirect( c.args, 0 );
 
 	}

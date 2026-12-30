@@ -556,11 +556,11 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
-	strewn( list: DrawList ): Strewn[] {
+	strewn( planes: readonly Plane[] ): { instances: GpuBuffer; strewn: Strewn[] } {
 
-		const { meshes } = this.file;
+		const { meshes } = this.file, { instances, draws } = this.list( planes, [ 'low', 'firm', 'high' ] );
 		// (a water lies as flat as the ground: in cells it too would stop rays that only pass over it)
-		return list.draws.filter( ( { mesh } ) => meshes[ mesh ].of !== 'water' ).map( ( { mesh, first, count } ) => ( { firstPoint: this.firstPoint[ mesh ], points: meshes[ mesh ].points[ 1 ] / 8, firstRow: first, rows: count, material: meshes[ mesh ].material, finest: meshes[ mesh ].finest ?? 0.1 } ) );
+		return { instances, strewn: draws.filter( ( { mesh } ) => meshes[ mesh ].of !== 'water' ).map( ( { mesh, first, count } ) => ( { firstPoint: this.firstPoint[ mesh ], points: meshes[ mesh ].points[ 1 ] / 8, firstRow: first, rows: count, material: meshes[ mesh ].material, finest: meshes[ mesh ].finest ?? 0.1 } ) ) };
 
 	}
 

@@ -3,7 +3,7 @@
 //
 // A job is demos/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
-// answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
+// answered is printed. { "name": "trees", "peek": "far trees, colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
 // With "keep": n it is a film: the eye goes on to the job's "to" in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
 // s<k>.png once more after standing there, but for "stands": false. "js" is run in the page before a job, to turn a part off.
 // With "stops": n it is measured how steady the picture is on that way ( demos/open/Ruler.ts ): the share, in hundredths, that leaps by more
@@ -31,7 +31,7 @@ import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
-if ( given.help !== undefined || ! args.length ) {
+if ( 'help' in given || ! args.length ) {
 
 	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 25 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
@@ -44,7 +44,7 @@ let code = 0, browser = null;
 try {
 
 	await server.listen();
-	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ given.far === undefined ? '' : '&far' }${ given.with ? `&${ given.with }` : '' }`;
+	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ 'far' in given ? '&far' : '' }${ given.with ? `&${ given.with }` : '' }`;
 	await reservePage( { url } );
 	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows || j.paces ), timeout: 7200 } );
 	// ( where it is told how evenly pictures come, they come by the screen's own beat )

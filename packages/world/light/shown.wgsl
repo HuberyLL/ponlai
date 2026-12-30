@@ -17,7 +17,9 @@ fn shownAt( pixel: vec2u ) -> Shown {
 	let kept = textureLoad( colours, pixel, 0 );
 	let more = textureLoad( facing, pixel, 0 );
 	let which = textureLoad( moves, pixel, 0 ).w;
-	let what = whats[ min( u32( which + 0.5 ), 163 ) ];
+	var what = whats[ min( u32( which + 0.5 ), 163 ) ];
+	// ( frame.wgsl `FAR_PLANT` )
+	if ( u32( which + 0.5 ) == 2 ) { what.z = ( which - 2 ) / 0.45; }
 	let colour = kept.rgb * kept.rgb;
 	// ( frame.wgsl `throughOf`; through a leaf comes what it does not keep, yellower than what it throws back )
 	let leaf = ( more.w - 2 * floor( more.w / 2 ) ) / 0.98;
