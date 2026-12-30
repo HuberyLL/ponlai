@@ -24,6 +24,8 @@ export interface Air {
 	dust: { colour: Vec; thick: number; tall: number };
 	/** what hangs higher, of the same colour: how high over the ground its middle is, and half its depth, metres */
 	pall?: { thick: number; high: number; deep: number };
+	/** how much more of what lies there a storm raises than from ordinary dry land, 1 as much */
+	stirs?: number;
 	/** how uneven both are, 0 to 1 */
 	uneven: number;
 	/** the light of the ground, a white card in the sun being about 1, and over how many metres it is lost */
@@ -35,8 +37,9 @@ export interface Air {
 	snows?: number;
 	/** what drifts in it close to the ground, 0 to 1, by a quiet day */
 	drifts?: Partial<Drifts>;
-	/** how a picture leans that is taken in it ( render/heavens/Tone.ts ) */
+	/** how a picture leans that is taken in it ( render/heavens/Tone.ts ); and by how many stops more the lens closes where all the ground is white, once the lamp stands high over it */
 	lean: Lean;
+	glares?: number;
 }
 
 const CLEAN: Vec = [ 0.86, 0.93, 1 ];
@@ -48,18 +51,18 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	high: { dust: { colour: CLEAN, thick: 0.012, tall: 1600 }, uneven: 0.5, pools: 1.3, rains: 1, lean: { ...NO_LEAN, darks: [ 0.98, 1, 1.03 ], lights: [ 0.99, 1.005, 1.02 ], chroma: 0.95, blues: 1.1 } },
 	// all is brown and red: the sun a disc behind smoke, the ground lit from its own cracks
 	burnt: {
-		dust: { colour: [ 0.56, 0.26, 0.11 ], thick: 0.16, tall: 900 }, pall: { thick: 1.4, high: 3000, deep: 800 }, uneven: 0.8, glow: { light: [ 0.66, 0.21, 0.06 ], tall: 700 },
-		pools: 0, rains: 0, drifts: { ash: 0.55, embers: 0.5 }, lean: { ...NO_LEAN, darks: [ 1.06, 0.98, 0.9 ], lights: [ 1.06, 0.98, 0.87 ], wb: [ 1.03, 1, 0.9 ], chroma: 1.04, blues: 0.4, print: 1.12, fill: 1.3, ev: - 0.25, open: 0.75 },
+		dust: { colour: [ 0.56, 0.26, 0.11 ], thick: 0.16, tall: 900 }, pall: { thick: 1.4, high: 3000, deep: 800 }, uneven: 0.8, glow: { light: [ 0.5, 0.165, 0.05 ], tall: 950 },
+		pools: 0, rains: 0, drifts: { ash: 0.55, embers: 0.5 }, lean: { ...NO_LEAN, darks: [ 1.06, 0.98, 0.9 ], lights: [ 1.06, 0.98, 0.87 ], wb: [ 1.03, 1, 0.9 ], chroma: 1.04, blues: 0.4, print: 1.06, fill: 1.9, ev: - 0.2, open: 0.75 },
 	},
 	// fine ice in the air over land that never thaws: a pale sun, and white all round when the wind takes the snow up again
 	ice: {
 		dust: { colour: [ 0.95, 0.98, 1 ], thick: 0.05, tall: 380 }, uneven: 0.7,
-		pools: 0.7, rains: 1, snows: 1, drifts: { snow: 0.12 }, lean: { ...NO_LEAN, darks: [ 0.95, 1, 1.06 ], lights: [ 0.98, 1.005, 1.03 ], wb: [ 0.98, 1, 1.03 ], chroma: 0.85, blues: 1.15 },
+		pools: 0.4, rains: 1, snows: 1, drifts: { snow: 0.12 }, lean: { ...NO_LEAN, darks: [ 0.95, 1, 1.06 ], lights: [ 0.98, 1.005, 1.03 ], wb: [ 0.99, 1, 1.02 ], chroma: 0.85, blues: 0.75, ev: - 0.4 }, glares: 0.55,
 	},
 	// dust as far as one sees, red gold against the sun
 	sands: {
-		dust: { colour: [ 0.9, 0.57, 0.27 ], thick: 0.12, tall: 1300 }, pall: { thick: 0.22, high: 2800, deep: 900 }, uneven: 0.75,
-		pools: 0, rains: 0, drifts: { sand: 0.35 }, lean: { ...NO_LEAN, darks: [ 1.06, 0.975, 0.91 ], lights: [ 1.06, 0.975, 0.89 ], wb: [ 1.05, 0.99, 0.95 ], chroma: 1.04, blues: 0.45, print: 1.12, fill: 0.7, ev: - 0.5, open: 0.7 },
+		dust: { colour: [ 0.9, 0.57, 0.27 ], thick: 0.12, tall: 1300 }, stirs: 2.2, pall: { thick: 0.22, high: 2800, deep: 900 }, uneven: 0.75,
+		pools: 0, rains: 0, drifts: { sand: 0.35 }, lean: { ...NO_LEAN, darks: [ 1.06, 0.975, 0.91 ], lights: [ 1.06, 0.975, 0.89 ], wb: [ 1.05, 0.99, 0.95 ], chroma: 1.04, blues: 0.45, print: 1.06, fill: 1.8, ev: - 0.45, open: 0.7 },
 	},
 };
 
@@ -67,7 +70,7 @@ export const AIRS: Readonly<Record<string, Air>> = {
 export interface Past { lamp: Vec; round: Vec; astray: Vec; glow: Vec; /** the share of the lamp's face that is seen */ free: number }
 const NOTHING: Past = { lamp: [ 1, 1, 1 ], round: [ 1, 1, 1 ], astray: [ 0, 0, 0 ], glow: [ 0, 0, 0 ], free: 1 };
 /** What the eye finds where it stands. */
-export interface Here { past: Past; /** stops that all of it keeps from what lies there */ dusty: number; rains: number; snows: number; drifts: Drifts; lean: Lean }
+export interface Here { past: Past; /** stops that all of it keeps from what lies there */ dusty: number; /** how far the lens closes toward the bright side of the sky ( Sky.ts `adapt` ) */ squints: number; rains: number; snows: number; drifts: Drifts; lean: Lean }
 
 /** over how many metres above the ground there is a third left of what drifts */
 const DRIFTS: Drifts = { snow: 1e6, sand: 90, ash: 1500, embers: 350 };
@@ -77,13 +80,15 @@ const EACH = 16, CELLS = [ 160, 90, 56 ] as const;
 const ROUND = 3;
 /** airs.wgsl has it too: how much of the light from all round comes in under a pall */
 const SIDEWAYS = 0.3;
+/** Haze that lies over so many miles shines toward the sun, and all on that side would be white: for each stop that it is brighter there the lens closes by so many. */
+const SQUINTS = 0.65;
 /** by how many stops a picture is darker for all the dust that a wind raises beyond a quiet day's */
-const STORMS = 0.7;
+const STORMS = 0.28;
 /** What falls is a place's own before its air is: from such a share of that on, all of it. ( Who stands at the edge of the burning land and looks at it does not see it through rain. ) */
 const EARLY = 0.3;
 /** The grounds' glow is told for a night's lens, which multiplies light by so much. The day here is not as many times brighter than the night as in truth: a glow that stayed as it is would be
  * lost by day, and at dusk most of all, where the lens is shut for the sky. So it goes along with the lens, by this power. */
-const NIGHT = 26, GLOWS = 0.5;
+const NIGHT = 26, GLOWS = 0.8;
 
 export class Airs {
 
@@ -98,8 +103,8 @@ export class Airs {
 	/** whether there is any */
 	readonly some: boolean;
 
-	/** `names`, `lie`: whose air lies where ( airs.bin ); `height`: how high the land lies, MAP by MAP, `side` metres wide; `sea`: its level. */
-	constructor( private readonly kit: Kit, names: readonly string[], lie: Uint8Array, height: Float32Array, private readonly side: number, sea: number ) {
+	/** `names`, `lie`: whose air lies where ( airs.bin ); `heights`: how high the land lies, MAP by MAP ( and `height`, the same as numbers ), `side` metres wide; `sea`: its level. */
+	constructor( private readonly kit: Kit, names: readonly string[], lie: Uint8Array, private readonly heights: GpuTexture, private readonly height: Float32Array, private readonly side: number, sea: number ) {
 
 		const all = AIRED * AIRED;
 		this.mine = names.map( ( name, k ) => {
@@ -142,7 +147,7 @@ export class Airs {
 				...[ 0, 1, 2 ].map( ( c ) => mean( ( air ) => air.dust.colour[ c ], thick ) ), mean( low ) / 1000,
 				y, mean( ( air ) => air.dust.tall, low ), mean( ( air ) => air.pools ), mean( ( air ) => air.uneven, thick ),
 				...[ 0, 1, 2 ].map( ( c ) => mean( ( air ) => air.glow?.light[ c ] ?? 0 ) ), mean( ( air ) => air.glow?.tall ?? 500, shines ) || 500,
-				y + mean( ( air ) => air.pall?.high ?? 3000, hangs ), mean( ( air ) => air.pall?.deep ?? 500, hangs ), 0, mean( hangs ) / 1000,
+				y + mean( ( air ) => air.pall?.high ?? 3000, hangs ), mean( ( air ) => air.pall?.deep ?? 500, hangs ), mean( ( air ) => air.stirs ?? 1, low ), mean( hangs ) / 1000,
 			], k * EACH );
 
 		}
@@ -157,11 +162,11 @@ export class Airs {
 
 	}
 
-	/** Between which texels of the maps a place lies: what they tell of it, from the first one's number on. */
-	private between( x: number, z: number ): { k: number; mid( of: ArrayLike<number>, step?: number, first?: number ): number } {
+	/** Between which texels of a map, `wide` of them a side, a place lies: what they tell of it, from the first one's number on. */
+	private between( x: number, z: number, wide = AIRED ): { k: number; mid( of: ArrayLike<number>, step?: number, first?: number ): number } {
 
-		const at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / this.side + 0.5 ) * AIRED - 0.5, 0 ), AIRED - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ], k = j * AIRED + i;
-		return { k, mid( of, step = 1, first = 0 ) { const n = ( o: number ): number => of[ ( k + o ) * step + first ]; return ( n( 0 ) * ( 1 - u ) + n( 1 ) * u ) * ( 1 - v ) + ( n( AIRED ) * ( 1 - u ) + n( AIRED + 1 ) * u ) * v; } };
+		const at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / this.side + 0.5 ) * wide - 0.5, 0 ), wide - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ], k = j * wide + i;
+		return { k, mid( of, step = 1, first = 0 ) { const n = ( o: number ): number => of[ ( k + o ) * step + first ]; return ( n( 0 ) * ( 1 - u ) + n( 1 ) * u ) * ( 1 - v ) + ( n( wide ) * ( 1 - u ) + n( wide + 1 ) * u ) * v; } };
 
 	}
 
@@ -173,23 +178,25 @@ export class Airs {
 	/** What the eye finds at a place and a second, when the lamp stands `high` ( the sine of that ), the wind has raised so much, and the lens multiplies light by `gain`. */
 	here( [ x, y, z ]: Vec, time: number, high: number, raised: number, gain: number ): Here {
 
-		if ( ! this.some ) return { past: NOTHING, dusty: 0, rains: 1, snows: 0, drifts: STILL, lean: NO_LEAN };
+		if ( ! this.some ) return { past: NOTHING, dusty: 0, squints: 0, rains: 1, snows: 0, drifts: STILL, lean: NO_LEAN };
 		const { k, mid } = this.between( x, z ), n = Array.from( { length: EACH }, ( _, q ) => mid( this.own, EACH, q ) ), over = Math.max( y - n[ 4 ], 0 ), three = ( of: ( c: number ) => number ): Vec => [ of( 0 ), of( 1 ), of( 2 ) ];
-		const low = raised * n[ 3 ] * n[ 5 ] * Math.exp( - over / n[ 5 ] ), hung = n[ 15 ] * Math.min( Math.max( n[ 12 ] + n[ 13 ] - y, 0 ), 2 * n[ 13 ] ), deep = low + hung, straight = Math.exp( - 0.35 * deep / Math.max( high, 0.15 ) );
+		const low = ( 1 + ( raised - 1 ) * n[ 14 ] ) * n[ 3 ] * n[ 5 ] * Math.exp( - over / n[ 5 ] ), hung = n[ 15 ] * Math.min( Math.max( n[ 12 ] + n[ 13 ] - y, 0 ), 2 * n[ 13 ] ), deep = low + hung, straight = Math.exp( - 0.35 * deep / Math.max( high, 0.15 ) );
 		const round = three( ( c ) => { const loses = ( 1 - 0.6 * n[ 7 ] ) * Math.sqrt( 3 * ( 1 - n[ c ] ) * ( 1 - 0.7 * n[ c ] ) ), sides = SIDEWAYS * Math.sqrt( n[ c ] ); return Math.exp( - low * loses ) * ( Math.exp( - hung * loses ) * ( 1 - sides ) + sides ); } );
 		const glows = Math.max( NIGHT / gain, 1 ) ** GLOWS, free = Math.exp( - deep / Math.max( high, 0.05 ) ), shares = this.shares( k, ( of ) => mid( of ) ), airs = [ ...this.mine.map( ( { air } ) => air ), PLAIN ];
 		const past: Past = { lamp: three( ( c ) => round[ c ] * straight ), round, astray: three( ( c ) => round[ c ] * ( 1 - straight ) * Math.max( high, 0 ) ), glow: three( ( c ) => glows * n[ 8 + c ] * Math.exp( - over / n[ 11 ] ) ), free };
-		const drifts = ( name: keyof Drifts ): number => airs.reduce( ( sum, air, q ) => sum + shares[ q ] * ( air.drifts?.[ name ] ?? 0 ), 0 ) * Math.exp( - over / DRIFTS[ name ] );
+		// ( what drifts does so over the ground itself, which may lie some hundred metres higher than the dust's )
+		const stands = Math.max( y - this.between( x, z, MAP ).mid( this.height ), 0 );
+		const drifts = ( name: keyof Drifts ): number => airs.reduce( ( sum, air, q ) => sum + shares[ q ] * ( air.drifts?.[ name ] ?? 0 ), 0 ) * Math.exp( - stands / DRIFTS[ name ] );
 		this.go( time, raised, glows, past );
 		// ( what is lost of the light on level ground, about: a third of it comes from all round )
 		const lit = 0.2126 * round[ 0 ] + 0.7152 * round[ 1 ] + 0.0722 * round[ 2 ];
 		return {
-			past, dusty: - Math.log2( Math.max( lit * ( 1 - 0.5 * ( 1 - straight ) ), 1e-3 ) ),
+			past, squints: SQUINTS, dusty: - Math.log2( Math.max( lit * ( 1 - 0.5 * ( 1 - straight ) ), 1e-3 ) ),
 			rains: this.wetsBy( mid ), snows: Math.max( ...this.mine.map( ( { air, much } ) => early( mid( much ) ) * ( air.snows ?? 0 ) ) ),
 			// ( where no rain falls a storm brings more of what the place has )
 			drifts: { snow: drifts( 'snow' ), sand: Math.min( drifts( 'sand' ) * raised, 1 ), ash: Math.min( drifts( 'ash' ) * Math.sqrt( raised ), 1 ), embers: Math.min( drifts( 'embers' ) * Math.sqrt( raised ), 1 ) },
 			// ( a lens is not opened for a storm of sand )
-			lean: leaning( airs.map( ( { lean, drifts }, q ) => [ { ...lean, ev: lean.ev - STORMS * ( raised - 1 ) * ( drifts?.sand ?? 0 ) }, shares[ q ] ] ) ),
+			lean: leaning( airs.map( ( { lean, drifts, glares = 0 }, q ) => [ { ...lean, ev: lean.ev - STORMS * ( raised - 1 ) * ( drifts?.sand ?? 0 ) - glares * Math.min( Math.max( high, 0 ) / 0.6, 1 ) }, shares[ q ] ] ) ),
 		};
 
 	}
@@ -200,7 +207,7 @@ export class Airs {
 	/** Works out what of it stands before the eye. `asks`: what such a shader begins with; `falls`: the light on the air ( fog.wgsl `fill` ); `grain`: what makes it uneven ( Pools.ts ). */
 	look( run: Runs, asks: readonly string[], falls: GpuTexture, grain: Bindings ): void {
 
-		if ( this.some ) run( 'airs, look', [ ...asks, seen ], { ...grain, fog: falls, airs_out: this.cells }, CELLS[ 0 ] / 8, Math.ceil( CELLS[ 1 ] / 8 ) );
+		if ( this.some ) run( 'airs, look', [ ...asks, seen ], { ...grain, land: this.heights, fog: falls, airs_out: this.cells }, CELLS[ 0 ] / 8, Math.ceil( CELLS[ 1 ] / 8 ) );
 
 	}
 

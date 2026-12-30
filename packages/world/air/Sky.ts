@@ -45,6 +45,8 @@ const DARKER = 0.3, DEEPER = 0.6;
 const UNDER = 0.7;
 /** and for each that the air of the place keeps ( Airs.ts ) */
 const DUSTY = 0.35;
+/** between what heights of the sun, degrees, the lens begins to close for a bright side of the sky: against a low sun the land is dark as it is */
+const SQUINTS = [ 6, 16 ] as const;
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
@@ -89,7 +91,7 @@ export class Sky {
 	/** how open the sky is, and in stops how bright it is, how brightly ground lies in this light and how much of that the mist over the eye keeps, as the last answers from the card told; null: nothing is known yet */
 	private heard: { open: number; bright: number; ground: number; under: number } | null = null;
 	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
-	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ), dusty: new Follows( 1.2 ) };
+	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ), dusty: new Follows( 1.2 ), squint: new Follows( 1.2 ) };
 	/** how a picture leans at the place where the eye is */
 	private lean: Lean = NO_LEAN;
 	/** how bright it is to each side, and which is asked next */
@@ -337,7 +339,7 @@ export class Sky {
 			const [ lamp, round ] = new Float32Array( level ), past = new Float32Array( free )[ 5 ];
 			this.heard = { open: Math.max( open, 0 ), bright: Math.log2( Math.max( round_, 1e-9 ) ), ground: Math.log2( Math.max( PALE / Math.PI * ( lamp * sunnyAt( open ) + round ) * unit, 1e-9 ) ), under: past > 0 ? - Math.log2( past ) * sunnyAt( open ) : 0 };
 			// ( what was heard before the eye leapt is no light that it was used to )
-			if ( this.anew ) for ( const one of [ this.used.open, this.used.bright, this.used.ground, this.used.under ] ) one.jump();
+			if ( this.anew ) for ( const one of [ this.used.open, this.used.bright, this.used.ground, this.used.under, this.used.squint ] ) one.jump();
 			this.anew = false;
 
 		} ).catch( ( error: Error ) => { this.lost = error; } );
@@ -352,8 +354,17 @@ export class Sky {
 
 	}
 
-	/** The eye gets used to the light, `seconds` after the last picture, where the crowns keep back such a share of it, the air of the place so many stops, and pictures lean so. */
-	adapt( share: number, dusty: number, lean: Lean, seconds: number ): void {
+	/** By how many stops the sky is brighter on the side that the eye looks to than all round, at least 0. */
+	private get dazzles(): number {
+
+		const { brights } = this, [ x, y ] = this.view!.ahead, side = ( Math.atan2( y, x ) / ( 2 * Math.PI ) + 1 ) * LEVEL.sides, k = Math.floor( side ), f = side - k, at = ( n: number ): number => brights[ n % LEVEL.sides ] ?? 0;
+		return Math.max( Math.log2( Math.max( at( k ) * ( 1 - f ) + at( k + 1 ) * f, 1e-9 ) ) - this.heard!.bright, 0 );
+
+	}
+
+	/** The eye gets used to the light, `seconds` after the last picture, where the crowns keep back such a share of it, the air of the place so many stops, and pictures lean so. `squints`: for each stop that the
+	 * side it looks to is brighter than all round, by how much the lens closes. */
+	adapt( share: number, dusty: number, lean: Lean, squints: number, seconds: number ): void {
 
 		const { heard, used } = this;
 		this.lean = lean;
@@ -366,6 +377,7 @@ export class Sky {
 		used.under.after( heard.under, on );
 		used.wider.after( - 0.75 * Math.log2( 1 - 0.88 * share ), on );
 		used.dusty.after( dusty, on );
+		used.squint.after( squints && squints * this.dazzles * Math.min( Math.max( ( this.live!.now.day.sun.up - SQUINTS[ 0 ] ) / ( SQUINTS[ 1 ] - SQUINTS[ 0 ] ), 0 ), 1 ), on );
 
 	}
 
@@ -387,7 +399,7 @@ export class Sky {
 		// ( under a closed sky all of the ground is darker than what lights it, and in a wood no sun comes through: the lens opens for them )
 		// ( and in the mist: the sky that the lens goes by is the one over it )
 		const wider = this.used.wider.value ?? 0;
-		return wider + DUSTY * ( this.used.dusty.value ?? 0 ) + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
+		return wider - ( this.used.squint.value ?? 0 ) + DUSTY * ( this.used.dusty.value ?? 0 ) + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
 
 	}
 

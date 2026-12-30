@@ -16,7 +16,7 @@ struct PlaceAir {
 	dust: vec4f,            // its colour, the share of light that it sends on; how much of the light a metre of it takes out of its way at the ground
 	lies: vec4f,            // how high that ground is, metres; over how many metres it thins to a third; the sea of clouds there, times what the weather gives; how uneven it is, 0 to 1
 	glow: vec4f,            // the light of the ground; over how many metres that is lost
-	pall: vec4f,            // how high the middle of what hangs there is, and half its depth, metres; as `dust` its fourth
+	pall: vec4f,            // how high the middle of what hangs there is, and half its depth, metres; how much more dust a storm raises there than elsewhere; as `dust` its fourth
 }
 fn airAt( at: vec2f ) -> PlaceAir {
 
@@ -24,10 +24,12 @@ fn airAt( at: vec2f ) -> PlaceAir {
 	return PlaceAir( textureSampleLevel( airs_lie, airs_by, uv, 0, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 1, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 2, 0.0 ) * vec4f( placed_air.glows.xxx, 1.0 ), textureSampleLevel( airs_lie, airs_by, uv, 3, 0.0 ) );
 
 }
+/** how much of the dust the wind has raised there, 1 on a quiet day */
+fn raisedOf( a: PlaceAir ) -> f32 { return 1.0 + ( placed_air.size.w - 1.0 ) * a.pall.z; }
 /** how much of the dust, and of the pall, stands over a height: 1 leaves a third of what goes straight through */
 fn airsOver( a: PlaceAir, y: f32 ) -> vec2f {
 
-	return vec2f( placed_air.size.w * a.dust.w * a.lies.y * exp( - max( y - a.lies.x, 0.0 ) / a.lies.y ), a.pall.w * clamp( a.pall.x + a.pall.y - y, 0.0, 2.0 * a.pall.y ) );
+	return vec2f( raisedOf( a ) * a.dust.w * a.lies.y * exp( - max( y - a.lies.x, 0.0 ) / a.lies.y ), a.pall.w * clamp( a.pall.x + a.pall.y - y, 0.0, 2.0 * a.pall.y ) );
 
 }
 fn airOver( a: PlaceAir, y: f32 ) -> f32 { let over = airsOver( a, y ); return over.x + over.y; }

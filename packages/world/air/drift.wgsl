@@ -50,7 +50,11 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 	var hides = 0.0;
 	var white = 0.0;
 	var tint = vec3f( 1 );
+	var wisp = false;
+	var lasts = drifting.open;      // s: for how long a way of its own it is seen
 	var side = select( vec3f( 20, 11, 20 ), vec3f( 90, 40, 90 ), farther );
+	// ( a storm throws coarse grains up as high as a house )
+	let thrown = smoothstep( 0.6, 1.0, much[ SAND ] );
 	if ( kind == SNOW ) {
 
 		goes = blows * 1.6 + vec3f( 0, -0.9 - 0.5 * own.x, 0 );
@@ -65,11 +69,20 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		// ( it runs over the ground in snakes: gusts that go with it )
 		goes = blows * mix( 5.0, 11.0, own.x );
 		aside = vec3f( 0, 0.12, 0 ) * sin( 5.0 * t + turns );
-		wide = mix( 0.0008, 0.0016, own.y );
-		hides = 0.3;
+		wide = mix( 0.0008, 0.0016, own.y ) * mix( 1.0, 2.2, thrown );
+		hides = mix( 0.3, 0.55, thrown );
 		white = 0.75;
 		tint = vec3f( 1.0, 0.82, 0.58 );
-		side.y = select( 5.0, 16.0, farther );
+		side.y = select( mix( 5.0, 11.0, thrown ), mix( 16.0, 34.0, thrown ), farther );
+		// ( farther off no eye tells the grains apart: there some of them are wisps of very many, drawn out by the wind )
+		wisp = farther && ( i & 12u ) == 0u;
+		if ( wisp ) {
+
+			wide = mix( 0.12, 0.4, own.y );
+			hides = 0.15 * thrown;
+			lasts = 0.25;
+
+		}
 
 	} else if ( kind == ASH ) {
 
@@ -95,16 +108,17 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 	let off = distance( from_, eye.at.xyz );
 	if ( farther && off < 11.0 ) { return; }
 	// ( while the picture is open it is nowhere for long )
-	let way = goes * drifting.open;
-	hides *= clamp( 5.0 * wide / max( length( way ), 1e-5 ), 0.25, 1.0 );
+	let way = goes * lasts;
+	// ( but in a storm of sand so many go the same way that where one was the next is )
+	hides *= clamp( 5.0 * wide / max( length( way ), 1e-5 ), select( 0.25, mix( 0.25, 0.7, thrown ), kind == SAND ), 1.0 );
 	// ( at the box's sides it goes out, or it would be seen to end there )
 	let edge = max( abs( from_ - mid ) / ( 0.5 * side ), vec3f( 0 ) );
-	var cover = hides * smoothstep( 1.0, 0.75, max( edge.x, max( edge.y, edge.z ) ) ) * select( 1.0, 4.0, farther );
+	var cover = hides * smoothstep( 1.0, 0.75, max( edge.x, max( edge.y, edge.z ) ) ) * select( 1.0, 4.0, farther && ! wisp );
 	if ( kind == SAND ) {
 
 		// ( low over the ground the most of it, and it comes in waves )
 		let gust = 0.5 + 0.5 * sin( 0.35 * dot( from_.xz, vec2f( 0.8, 0.55 ) ) - 3.0 * t + 2.0 * sin( 0.13 * from_.x + 0.9 * t ) );
-		cover *= exp( -max( from_.y - drifting.level, 0.0 ) / 2.2 ) * ( 0.25 + 0.75 * gust );
+		cover *= exp( -max( from_.y - drifting.level, 0.0 ) / mix( 2.2, 9.0, thrown ) ) * ( 0.25 + 0.75 * gust );
 
 	}
 	let clip = eye.toClip * vec4f( from_, 1 );
@@ -119,6 +133,6 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		cover *= step( 0.02, heat );
 
 	}
-	specks[ i ] = Speck( from_, wide, from_ + way, cover, shines, 0.5, 0.35, white, i, pack4x8unorm( vec4f( tint, 1 ) ) );
+	specks[ i ] = Speck( from_, wide, from_ + way, cover, shines, select( 0.5, 1.0, wisp ), 0.35, white, i, pack4x8unorm( vec4f( tint, 1 ) ) );
 
 }

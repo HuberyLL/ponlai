@@ -7,13 +7,32 @@
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;                   // what falls on the air before the eye from all round; the fourth: the share of the lamp's light ( fog.wgsl `fill` )
+@group( 0 ) @binding( 122 ) var land: texture_2d<f32>;                // how high the ground lies, over the whole world
 @group( 0 ) @binding( 133 ) var grains: texture_3d<f32>;               // poolsgrain.wgsl
 @group( 0 ) @binding( 134 ) var rolling_: sampler;
 @group( 0 ) @binding( 3 ) var airs_out: texture_storage_3d<rgba16float, write>;
 
+// A storm drives loose sand along the ground in sheets, one behind the other, and what is high stands out of them: how much of the light a metre in the middle of one takes out
+// of its way, over how many metres it thins to a third, how fast they go, m/s, and from what a storm raises on they are there, and are all there ( airs.wgsl `raisedOf` ).
+// They run over the ground itself, up one dune and down the next, and not as the dust does over the lowest of it far round.
+const GUSTS = 0.016;
+const LOW_GUSTS = 55.0;
+const FAST = 22.0;
+const DRIVEN = vec2f( 4.0, 6.5 );
+
 fn airFar( w: f32 ) -> f32 { return AIRS_FINE * ( exp2( w * log2( 1.0 + AIRS_FAR / AIRS_FINE ) ) - 1.0 ); }
 /** the sum up to a height of what thins out from the ground on, and is one all the way down in it */
 fn lowUpTo( y: f32, thins: f32 ) -> f32 { return select( y - thins, - thins * exp( - y / thins ), y > 0.0 ); }
+
+fn landAt( at: vec2f ) -> f32 {
+
+	let side = vec2f( textureDimensions( land ) );
+	let q = clamp( ( at / placed_air.size.x + 0.5 ) * side - 0.5, vec2f( 0 ), side - 1.001 );
+	let i = vec2i( q );
+	let f = fract( q );
+	return mix( mix( textureLoad( land, i, 0 ).r, textureLoad( land, i + vec2i( 1, 0 ), 0 ).r, f.x ), mix( textureLoad( land, i + vec2i( 0, 1 ), 0 ).r, textureLoad( land, i + vec2i( 1, 1 ), 0 ).r, f.x ), f.y );
+
+}
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -68,7 +87,23 @@ fn lowUpTo( y: f32, thins: f32 ) -> f32 { return select( y - thins, - thins * ex
 			let low = select( exp( - max( 0.5 * ( y0 + y1 ), 0.0 ) / thins ), ( lowUpTo( y1, thins ) - lowUpTo( y0, thins ) ) / ( y1 - y0 ), abs( y1 - y0 ) > 0.05 * thins );
 			let foot = a.pall.x - a.pall.y - a.lies.x;
 			let hangs = select( smoothstep( a.pall.y, 0.55 * a.pall.y, abs( 0.5 * ( y0 + y1 ) - foot - a.pall.y ) ), 0.8 * max( min( max( y0, y1 ), foot + 2.0 * a.pall.y ) - max( min( y0, y1 ), foot ), 0.0 ) / max( abs( y1 - y0 ), 1.0 ), abs( y1 - y0 ) > 0.5 * a.pall.y );
-			let thick = ( placed_air.size.w * a.dust.w * low + a.pall.w * hangs ) * uneven * long;
+			var thick = ( raisedOf( a ) * a.dust.w * low + a.pall.w * hangs ) * uneven * long;
+			let driven = smoothstep( DRIVEN.x, DRIVEN.y, raisedOf( a ) );
+			if ( driven > 0.0 ) {
+
+				let over0 = frame.eye.y + way.y * before - landAt( frame.eye.xz + way.xz * before );
+				let over1 = frame.eye.y + way.y * far - landAt( frame.eye.xz + way.xz * far );
+				// ( lying along the wind, long and flat; farther off a step is longer than they are, and has their mean )
+				let blows = vec2f( frame.wind.x, frame.wind.y );
+				let q = p.xz - blows * placed_air.size.z * FAST;
+				let laid = vec3f( dot( q, blows ) / 800.0, dot( q, vec2f( - blows.y, blows.x ) ) / 260.0, p.y / 260.0 );
+				let one = textureSampleLevel( grains, rolling_, laid, 0.0 );
+				let two = textureSampleLevel( grains, rolling_, laid * 2.7 + vec3f( 0.31, 0.0, 0.17 ), 0.0 );
+				let gust = smoothstep( 0.44, 0.8, 0.5 + 1.3 * ( one.y - 0.5 ) + 0.9 * ( two.z - 0.5 ) );
+				let lies = select( exp( - max( 0.5 * ( over0 + over1 ), 0.0 ) / LOW_GUSTS ), ( lowUpTo( over1, LOW_GUSTS ) - lowUpTo( over0, LOW_GUSTS ) ) / ( over1 - over0 ), abs( over1 - over0 ) > 0.05 * LOW_GUSTS );
+				thick += driven * GUSTS * mix( gust, 0.27, smoothstep( 120.0, 700.0, long ) ) * lies * long;
+
+			}
 			if ( thick > 1e-5 ) {
 
 				var falls = vec4f( 0 );
