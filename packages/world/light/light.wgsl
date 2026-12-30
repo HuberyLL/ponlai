@@ -17,6 +17,8 @@
 @group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown; from where on, metres, it gives way to what this file tells, and to where
 @group( 0 ) @binding( 50 ) var<storage, read> calm: vec4f;                // the sky's light on all faces together, the first of `fallen`, as it was when no lightning burned
 
+/** how much of the sky the crowns of the map's woods keep: all they can; 0 in a world whose woods stand on the map alone ( World.ts ) */
+override CROWNS: f32 = 1;
 /** how much of the light that falls on it the sea of clouds throws back */
 const WHITE_POOLS = 0.75;
 fn fresnel( c: f32, f0: f32 ) -> f32 { return f0 + ( 1 - f0 ) * pow( 1 - c, 5.0 ); }
@@ -81,7 +83,7 @@ fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
 	let more = textureLoad( facing, at, 0 );
 	let n = round8( more.xy );
 	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
-	let open = min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * map.g );
+	let open = min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * CROWNS * map.g );
 	let share = max( vec3f( 0 ), 1 - calm.xyz / max( fallen[ 0 ].xyz, vec3f( 1e-9 ) ) );
 	return kept * kept * ( skyLight( n ) + throughOf( more.w ) * skyLight( -n ) ) * share * open / PI;
 
@@ -120,7 +122,7 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 
 	// what little of it is open: hollows of the surface, what stands near, what the land hides; light goes on between bright walls ( Jimenez 2016 )
 	// ( under the trees the crowns keep most of the sky )
-	let crowns = map.g * smoothstep( 13.0, 2.0, p.y - textureSampleLevel( grounds, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 ).r );
+	let crowns = CROWNS * map.g * smoothstep( 13.0, 2.0, p.y - textureSampleLevel( grounds, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 ).r );
 	let open = min( more.z, hollow.r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * crowns );
 	let much = max( vec3f( open ), ( ( open * ( 2.0404 * colour - 0.3324 ) + ( -4.7951 * colour + 0.6417 ) ) * open + ( 2.7552 * colour + 0.6903 ) ) * open );
 	// the ground beside it, lit by the sun and the sky, lights what does not look up

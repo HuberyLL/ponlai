@@ -108,7 +108,7 @@ fn over_round( mid: vec3f, wide: f32, k: u32 ) -> vec3f {
 	return normalize( mid + tan( radians( wide ) ) * sqrt( ( f32( k ) + 0.5 ) / 64.0 ) * ( q.x * over + q.y * cross( over, mid ) ) );
 
 }
-/** How much of the great moon and of the sun's face is seen from the eye, past the clouds; the sun past the land and the trees too. */
+/** How much of the great moon and of the sun's face is seen from the eye, past the clouds; the sun past the land and the trees too. And how much of the lamp's light the mist over the eye lets down to it. */
 @compute @workgroup_size( 1 ) fn stand_free() {
 
 	var moon = 0.0;
@@ -129,5 +129,6 @@ fn over_round( mid: vec3f, wide: f32, k: u32 ) -> vec3f {
 	free_out[ 2 ] = sun.x;
 	free_out[ 3 ] = sun.y;
 	free_out[ 4 ] = sun.z;
+	free_out[ 5 ] = past_pools( frame.eye.xyz );
 
 }

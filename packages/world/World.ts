@@ -99,6 +99,8 @@ export class OpenWorld {
 	fine = LIMIT;
 	readonly tiles: Tiles;
 	readonly cooked: Cooked;
+	/** for whoever asks the map for the shade of a wood: no crowns are over a place where the woods stand on the map alone */
+	private readonly shaded: { CROWNS: number };
 	private readonly kit: Kit;
 	readonly sky: Sky;
 	private readonly frame: GpuBuffer;
@@ -156,6 +158,7 @@ export class OpenWorld {
 		this.kit = kit;
 		this.surfaces = surfaces;
 		this.cooked = cooked;
+		this.shaded = { CROWNS: cooked.crowned && things.none ? 0 : 1 };
 		this.tiles = new Tiles( kit, list, cooked.size, read );
 		this.sky = sky;
 		sky.over( cooked.high - ( cooked.sea ?? 0 ) );
@@ -271,7 +274,7 @@ export class OpenWorld {
 
 		const { from: { above, height }, cooked } = this, at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / cooked.size + 0.5 ) * MAP - 0.5, 0 ), MAP - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ];
 		const mid = ( of: ArrayLike<number>, step: number, first: number ): number => { const k = j * MAP + i, n = ( o: number ): number => of[ ( k + o ) * step + first ]; return ( n( 0 ) * ( 1 - u ) + n( 1 ) * u ) * ( 1 - v ) + ( n( MAP ) * ( 1 - u ) + n( MAP + 1 ) * u ) * v; }, over = Math.min( Math.max( ( 14 - ( y - mid( height, 1, 0 ) ) ) / 8, 0 ), 1 );
-		return mid( above, 4, 1 ) / 255 * over * over * ( 3 - 2 * over );
+		return this.shaded.CROWNS * mid( above, 4, 1 ) / 255 * over * over * ( 3 - 2 * over );
 
 	}
 
@@ -410,11 +413,11 @@ export class OpenWorld {
 
 			const aloft = [ ALOFT, frame, POOLS, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
 			within( 'pools, lay', ( pass ) => this.pools.lay( pass, uniform, look.time, sky.pooled ) );
-			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds, airs: this.around?.airs ?? this.none }, 40, 23, 24, 'fill', RIMS );
+			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds, airs: this.around?.airs ?? this.none }, 40, 23, 24, 'fill', { ...RIMS, ...this.shaded } );
 			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ], glows: this.around?.glowing ?? this.none, mists: water.falls.mists }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows, near: t.near, nearer: this.nearer }, ...half );
 			this.hollowed = hollows;
-			run( 'light', [ ...aloft, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', RIMS );
+			run( 'light', [ ...aloft, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', { ...RIMS, ...this.shaded } );
 			run( 'water', [ ...aloft, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			const pools = this.pools.look( ( name, code, bindings, x, y, z, entry ) => run( name, code, bindings, x, y, z, entry, RIMS ), aloft, t.front, this.fog[ 2 ], n );

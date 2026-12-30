@@ -232,6 +232,9 @@ export class Things {
 
 	}
 
+	/** whether nothing at all stands in this world */
+	get none(): boolean { return this.large.length === 0 && this.cells.every( ( all ) => all.length === 0 ); }
+
 	/** how many cells are still on their way */
 	get missing(): number {
 

@@ -41,6 +41,8 @@ const STRUCK = 60;
 const CALMS = 40;
 /** by how many stops the lens opens further under a closed sky, and how much more for a wood under one */
 const DARKER = 0.3, DEEPER = 0.6;
+/** for each stop of the light that the mist over the eye keeps, how much the lens opens */
+const UNDER = 0.7;
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
@@ -82,10 +84,10 @@ export class Sky {
 	private struck = 0;
 	private hasty = 0;
 	private view: SkyView | null = null;
-	/** how open the sky is, and in stops how bright it is and how brightly ground lies in this light, as the last answers from the card told; null: nothing is known yet */
-	private heard: { open: number; bright: number; ground: number } | null = null;
+	/** how open the sky is, and in stops how bright it is, how brightly ground lies in this light and how much of that the mist over the eye keeps, as the last answers from the card told; null: nothing is known yet */
+	private heard: { open: number; bright: number; ground: number; under: number } | null = null;
 	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
-	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), wider: new Follows( 0.8 ) };
+	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ) };
 	/** how bright it is to each side, and which is asked next */
 	private readonly brights: number[] = [];
 	private side = 0;
@@ -313,7 +315,7 @@ export class Sky {
 		if ( this.asking ) return;
 		this.asking = true;
 		const live = this.live!, { day: { sun, unit }, stroke } = live.now, { side } = this;
-		Promise.all( [ this.grading.bright( { light: this.alone, unit, view: this.levelView, sun: this.sunWay, high: sun.up } ), live.open(), this.kit.read( this.onLevel ) ] ).then( ( [ bright, open, level ] ) => {
+		Promise.all( [ this.grading.bright( { light: this.alone, unit, view: this.levelView, sun: this.sunWay, high: sun.up } ), live.open(), this.kit.read( this.onLevel ), this.kit.read( this.free ) ] ).then( ( [ bright, open, level, free ] ) => {
 
 			this.asking = false;
 			if ( this.live !== live ) return;
@@ -322,10 +324,10 @@ export class Sky {
 			// ( an answer from before the eye leapt may have come first: only what is known counts )
 			const known = this.brights.filter( ( v ) => v >= 0 ), round_ = known.reduce( ( a, b ) => a + b, 0 ) / LEVEL.sides;
 			if ( known.length < LEVEL.sides ) return;
-			const [ lamp, round ] = new Float32Array( level );
-			this.heard = { open: Math.max( open, 0 ), bright: Math.log2( Math.max( round_, 1e-9 ) ), ground: Math.log2( Math.max( PALE / Math.PI * ( lamp * sunnyAt( open ) + round ) * unit, 1e-9 ) ) };
+			const [ lamp, round ] = new Float32Array( level ), past = new Float32Array( free )[ 5 ];
+			this.heard = { open: Math.max( open, 0 ), bright: Math.log2( Math.max( round_, 1e-9 ) ), ground: Math.log2( Math.max( PALE / Math.PI * ( lamp * sunnyAt( open ) + round ) * unit, 1e-9 ) ), under: past > 0 ? - Math.log2( past ) * sunnyAt( open ) : 0 };
 			// ( what was heard before the eye leapt is no light that it was used to )
-			if ( this.anew ) for ( const one of [ this.used.open, this.used.bright, this.used.ground ] ) one.jump();
+			if ( this.anew ) for ( const one of [ this.used.open, this.used.bright, this.used.ground, this.used.under ] ) one.jump();
 			this.anew = false;
 
 		} ).catch( ( error: Error ) => { this.lost = error; } );
@@ -350,6 +352,7 @@ export class Sky {
 		used.open.after( heard.open, on );
 		used.bright.after( heard.bright, on );
 		used.ground.after( heard.ground, on );
+		used.under.after( heard.under, on );
 		used.wider.after( - 0.75 * Math.log2( 1 - 0.88 * share ), on );
 
 	}
@@ -370,8 +373,9 @@ export class Sky {
 	private get stops(): number {
 
 		// ( under a closed sky all of the ground is darker than what lights it, and in a wood no sun comes through: the lens opens for them )
+		// ( and in the mist: the sky that the lens goes by is the one over it )
 		const wider = this.used.wider.value ?? 0;
-		return wider + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
+		return wider + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
 
 	}
 

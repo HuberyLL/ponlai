@@ -11,6 +11,8 @@
 @group( 0 ) @binding( 5 ) var cells: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 7 ) var maps: texture_2d<f32>;                   // the world from above: how open to the sky, how deep in the wood
 @group( 0 ) @binding( 8 ) var grounds: texture_2d<f32>;                // and how high the ground lies
+/** how much of the sky the crowns of the map's woods keep: all they can; 0 in a world whose woods stand on the map alone ( World.ts ) */
+override CROWNS: f32 = 1;
 fn farOf( w: f32 ) -> f32 { return FOG_FINE * ( exp2( w * log2( 1 + FOG_FAR / FOG_FINE ) ) - 1 ); }
 
 /** the mist that lies on the low ground and the water: how much it scatters, a metre */
@@ -53,7 +55,7 @@ const ROUND = 0.6 / PI;
 	let p = frame.eye.xyz + wayOf( &frame, uvw.xy ) * farOf( uvw.z );
 	// ( under the crowns the air sees little of the sky )
 	let uv = p.xz / ( 2 * frame.world.x ) + 0.5;
-	let crowns = textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
+	let crowns = CROWNS * textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
 	var beams = vec4f( 0 );
 	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
