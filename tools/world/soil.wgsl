@@ -64,7 +64,7 @@ fn grassAt( at: vec2f, turf: f32, wood: f32, broad: f32, close: f32 ) -> vec4f {
 
 	let n = normalize( i.faces );
 	// ( as from afar: the finest grain of it is not asked )
-	let s = groundAt( i.at, n, i.what, dpdx( i.at ), dpdy( i.at ), 1e3, i.clip.xy );
+	let s = groundAt( i.at, n, i.what, dpdx( i.at ), dpdy( i.at ), 1e4, i.clip.xy );
 	let lies = sharesAt( i.at, n, i.what, 0 );
 	let turf = lies.share[ TURF ] * smoothstep( 0.6, 0.2, lies.bare ) * smoothstep( 0.1, 0.35, lies.share[ TURF ] );
 	let grass = grassAt( i.at.xz, turf, lies.seen.y, lies.broad, lies.close );

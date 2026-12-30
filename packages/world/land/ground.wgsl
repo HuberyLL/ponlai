@@ -56,7 +56,13 @@ const HARDLY = 0.02;
 /** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off, and dunes lie bare for as far: what is left of their lights and darks there would come again in rows and columns. */
 fn widely( layer: u32 ) -> f32 { return select( 1.0, 4.0, layers[ layer ].sheer == 0 || layer == SAND ); }
 /** What the years make of the grains and the stones of a desert: iron coats them, and they are golden where those of a shore are pale. */
-fn rustOf( layer: u32 ) -> vec3f { return select( vec3f( 1.45, 1.0, 0.66 ), vec3f( 0.67, 0.45, 0.27 ), layer == SAND ); }
+fn rustOf( layer: u32 ) -> vec3f {
+
+	if ( layer == SAND ) { return vec3f( 0.67, 0.45, 0.27 ); }
+	// ( the same sand under water, whose pictures are darker by themselves )
+	return select( vec3f( 1.45, 1.0, 0.66 ), vec3f( 0.95, 0.68, 0.45 ), layer == WET || layer == SEABED );
+
+}
 
 /** The colour of one surface where it is laid, and how high it stands; of `l` it leaves how much each piece is seen: what is higher there is seen the more. */
 fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid> ) -> vec4f {
@@ -140,6 +146,67 @@ fn snowOn( at: vec3f, n: vec3f, climate: f32, high: f32, wide: f32 ) -> f32 {
 	let holds = mix( 0.9, 0.5, clamp( much, 0.0, 1.0 ) );
 	// ( what the sea washes stays bare )
 	return smoothstep( -0.04, 0.08, much ) * smoothstep( 0.6, 3.0, at.y - frame.lens.w + drifts * 0.01 ) * smoothstep( holds - 0.07, holds + 0.05, n.y + 0.16 * ( 0.5 - high ) );
+
+}
+
+/** From where on a wall is told by its cracks and no more by its stone, by how much of it a pixel sees, metres. */
+const CRACKED = vec2f( 0.12, 0.45 );
+/** How a wall is broken that is seen from so far off: how deep a place lies in a crack or under a ledge, 0 to 1, and how its face rises along it and upwards. A
+ * square of stone that is laid over and over shows its blocks there as bricks, and a mountain looks like a garden wall. Here cracks as wide as a house
+ * are broken by finer ones and those again, down to what a pixel sees, so that the eye finds no size at which the wall ends. They are cut
+ * into the rock from above, by where a place lies on the map, and so go round every corner. */
+fn cracksAt( at: vec3f, along: vec2f, wide: f32 ) -> vec3f {
+
+	const E = 0.09;
+	var out = vec3f( 0 );
+	var long = 74.0;
+	for ( var k = 0; k < 5; k ++ ) {
+
+		let seen = 1 - smoothstep( 0.14, 0.42, wide / long );
+		if ( seen <= 0 ) { break; }
+		let own = f32( k ) * 7.31;
+		// ( they lean and wander a little as they go down, and the beds of the rock dip )
+		let about = at.xz / ( 3.1 * long );
+		let lean = vec2f( mess( about + own ), mess( about.yx + own + 19.7 ) );
+		let p = at.xz / long + 0.9 * vec2f( mess( vec2f( at.y / ( 5.3 * long ) + 2 * lean.x, own ) ), mess( vec2f( at.y / ( 5.3 * long ) + 2 * lean.y, own + 3.5 ) ) );
+		let q = vec2f( at.y / ( 1.7 * long ) + 0.9 * lean.x, own + 2.5 + 0.8 * lean.y );
+		// ( none runs on for ever: each is deep in one place and gone in the next, and so no line can be followed over the wall )
+		let round = at.xz + 2.6 * long * vec2f( mess( vec2f( at.y / ( 2.3 * long ), own + 11.9 ) ), mess( vec2f( at.y / ( 1.9 * long ), own + 23.3 ) ) );
+		let holds = smoothstep( vec2f( 0.3, 0.52 ), vec2f( 0.72, 0.85 ), vec2f( mess( round / ( 1.9 * long ) + own + 5.7 ), mess( round.yx / ( 1.3 * long ) + own + 31.1 ) ) );
+		let here = abs( vec2f( mess( p ), mess( q ) ) * 2 - 1 );
+		let there = abs( vec2f( mess( p + E * along ), mess( q + vec2f( E, 0 ) ) ) * 2 - 1 );
+		// ( faces that lean together in a crease, more than lines on a flat wall )
+		let deep = ( 1 - here ) * ( 1 - here );
+		let next = ( 1 - there ) * ( 1 - there );
+		let much = seen * holds * vec2f( 0.46, 0.3 );
+		out.x += dot( deep * deep, much );
+		out += vec3f( 0, ( deep - next ) * much * vec2f( 1, 1.2 ) / E * 0.42 );
+		long /= 2.7;
+
+	}
+	return out;
+
+}
+
+/** Crowns that stand here and there or close together, by how much of the place they are to cover: how high one is there, 0 between them; a lot of its own; and its slope. `at` in crowns. */
+fn crownsAt( at: vec2f, covers: f32 ) -> vec4f {
+
+	var out = vec4f( 0 );
+	// ( no crown is a ball: its edge goes in and out by the branch )
+	let ragged = 0.45 + 1.5 * mess( at * 5.3 );
+	let base = vec2i( floor( at - 0.5 ) );
+	for ( var k = 0; k < 4; k ++ ) {
+
+		let cell = base + vec2i( k & 1, k >> 1 );
+		let lot = lots( cell );
+		if ( fract( lot.z * 61.7 ) > covers ) { continue; }
+		let size = 0.24 + 0.5 * lot.z * lot.z + 0.12 * lot.y;
+		let off = ( at - vec2f( cell ) - 0.5 - 0.6 * ( lot.xy - 0.5 ) ) / size;
+		let high = 1 - dot( off, off ) * ragged;
+		if ( high > out.x ) { out = vec4f( high, lot.x, -2 * off * size ); }
+
+	}
+	return out;
 
 }
 
@@ -258,6 +325,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 
 	// ---- bare rock, seen from the side it shows
 	var face = 0.5;
+	var cracks = vec3f( 0 );
 	if ( bare > 0.005 ) {
 
 		let hard = smoothstep( 0.4, 0.6, what.x );
@@ -300,11 +368,26 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		let side = select( vec2f( at.x, at.y ), vec2f( at.z, at.y ), w.x > w.z );
 		let sx = select( vec2f( dx.x, dx.y ), vec2f( dx.z, dx.y ), w.x > w.z );
 		let sy = select( vec2f( dy.x, dy.y ), vec2f( dy.z, dy.y ), w.x > w.z );
-		let ledge = takeLayer( layer, side / LARGE + 0.37, sx / LARGE, sy / LARGE );
 		let wall = 1 - w.y;
-		rc *= mix( 1.0, clamp( 0.45 + 1.15 * ledge.high, 0.45, 1.4 ), wall );
-		rs = rs * mix( 1.0, 0.8, wall ) + wall * 0.75 * select( vec3f( ledge.slope, 0 ), vec3f( 0, ledge.slope.y, ledge.slope.x ), w.x > w.z );
-		ro *= mix( 1.0, 0.55 + 0.45 * ledge.open, wall );
+		let cracked = smoothstep( CRACKED.x, CRACKED.y, wide );
+		if ( cracked < 1 ) {
+
+			let ledge = takeLayer( layer, side / LARGE + 0.37, sx / LARGE, sy / LARGE );
+			let much = wall * ( 1 - cracked );
+			rc *= mix( 1.0, clamp( 0.45 + 1.15 * ledge.high, 0.45, 1.4 ), much );
+			rs = rs * mix( 1.0, 0.8, much ) + much * 0.75 * select( vec3f( ledge.slope, 0 ), vec3f( 0, ledge.slope.y, ledge.slope.x ), w.x > w.z );
+			ro *= mix( 1.0, 0.55 + 0.45 * ledge.open, much );
+
+		}
+		if ( cracked > 0 ) {
+
+			let along = normalize( vec2f( -n.z, n.x ) + vec2f( 1e-4, 0 ) );
+			cracks = cracksAt( at, along, wide ) * cracked * mix( 0.45, 1.0, wall );
+			rc *= mix( 1.0, 1.22 * exp( -1.9 * cracks.x ), cracked );
+			rs = rs * ( 1 - 0.6 * cracked ) + vec3f( along.x * cracks.y, cracks.z * wall, along.y * cracks.y );
+			ro *= exp( -1.1 * cracks.x );
+
+		}
 		// each bed has a colour of its own; rain has drawn dark streaks down it, and what is level on it is green
 		let bedded = mix( vec3f( 0.86, 0.84, 0.82 ), vec3f( 1.16, 1.08, 0.96 ), what.y ) * mix( 0.9, 1.12, what.x );
 		let streaks = wanderSeen( vec2f( ( at.x + at.z ) * 0.9, at.y * 0.07 ), 3.0, wide );
@@ -331,24 +414,31 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	if ( CROWNED > 0 && far > CROWNS.x ) {
 
 		let climbs = 1 - smoothstep( 0.5, 0.78, ( at.y + 260 * lies.broad ) / max( snowsFrom( seen.w ), 1.0 ) );
-		let ledges = bare * climbs * ( 1 - lies.dry ) * smoothstep( 3.0, 9.0, over ) * smoothstep( 0.14, 0.42, n.y + 0.26 * lies.broad + 0.18 * close + 0.3 * ( seen.z - 0.3 ) );
-		let crowns = smoothstep( CROWNS.x, CROWNS.y, far ) * max( lies.share[ WOOD ] * ( 1 - bare ), 0.92 * ledges );
-		if ( crowns > 0.01 ) {
+		// ( on a wall they hold on in its cracks and on its ledges, in clumps, wherever it is not too dry )
+		let holds = bare * climbs * ( 1 - lies.dry ) * smoothstep( 3.0, 9.0, over ) * smoothstep( 0.05, 0.75, 0.9 * n.y + 0.42 * lies.broad + 0.3 * close + 0.5 * cracks.x + 0.35 * ( seen.z - 0.3 ) );
+		// ( and in open grass one stands by itself here and there, and a few together in the hollows: without them nobody can tell a slope of a kilometre from a lawn )
+		let strays = lies.share[ TURF ] * ( 1 - bare ) * climbs * ( 1 - lies.dry ) * ( 0.05 + 0.5 * smoothstep( 0.12, 0.5, wanderSeen( at.xz + 911, 270, wide ) + 0.5 * ( seen.z - 0.3 ) ) );
+		// ( whoever looks along the ground sees that they lie flat on it, and is shown them only from farther off )
+		let down = smoothstep( 0.1, 0.45, abs( dot( n, normalize( frame.eye.xyz - at ) ) ) );
+		let covers = smoothstep( CROWNS.x, CROWNS.y, far * mix( 0.36, 1.0, down ) ) * max( max( 1.25 * lies.share[ WOOD ] * ( 1 - bare ), strays ), 0.85 * holds );
+		if ( covers > 0.01 ) {
 
-			let own = at.xz / CROWN;
+			let upright = n.y < 0.5;
+			let one = crownsAt( select( at.xz, select( at.xy, at.zy, abs( n.x ) > abs( n.z ) ), upright ) / CROWN, covers );
 			let fine = 1 - smoothstep( 0.35, 1.0, wide / CROWN );
-			let high = mix( 0.5, mess( own ), fine );
-			let e = 0.18;
-			let steps = vec2f( mess( own + vec2f( e, 0 ) ) - mess( own - vec2f( e, 0 ) ), mess( own + vec2f( 0, e ) ) - mess( own - vec2f( 0, e ) ) ) / ( 2 * e );
+			let high = mix( 0.5, one.x, fine );
 			let kinds = wanderSeen( at.zx, 640, wide );
-			let tone = clamp( 0.42 + 0.7 * kinds + 0.45 * lies.broad + 0.25 * close, 0.0, 1.0 );
-			let green = mix( vec3f( 0.014, 0.031, 0.013 ), vec3f( 0.042, 0.066, 0.018 ), tone ) * mix( 0.4, 1.4, high );
-			let e2 = crowns * mix( 1.0, smoothstep( 0.1, 0.4, high + crowns - 0.5 ), fine );
-			colour = mix( colour, green, e2 );
-			bump = mix( bump, vec3f( steps.x, 0, steps.y ) * fine * 0.75, e2 );
-			rough = mix( rough, 0.92, e2 );
-			open = mix( open, mix( 0.45, 1.0, high ), e2 );
-			through = mix( through, 0.35, e2 );
+			let tone = clamp( 0.24 + 0.7 * kinds + 0.45 * lies.broad + 0.25 * close + 0.3 * ( one.y - 0.4 ) * fine, 0.0, 1.0 );
+			// ( what is left between them lies in their shade )
+			let shaded = mix( 1.0, 0.45, min( covers, 1.0 ) * fine );
+			let green = mix( vec3f( 0.014, 0.031, 0.013 ), vec3f( 0.042, 0.066, 0.018 ), tone ) * mix( 0.35, 1.25, high );
+			let e = mix( min( covers, 1.0 ) * 0.9, smoothstep( 0.0, 0.3 + 1.5 * wide / CROWN, one.x ), fine );
+			colour = mix( colour * shaded, green, e );
+			let steps = 0.75 * fine * one.zw;
+			bump = mix( bump, select( vec3f( steps.x, 0, steps.y ), select( vec3f( steps, 0 ), vec3f( 0, steps.y, steps.x ), abs( n.x ) > abs( n.z ) ), upright ), e );
+			rough = mix( rough, 0.92, e );
+			open = mix( open * mix( 1.0, 0.7, min( covers, 1.0 ) ), mix( 0.45, 1.0, high ), e );
+			through = mix( through, 0.35, e );
 
 		}
 
