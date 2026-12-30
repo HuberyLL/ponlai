@@ -52,8 +52,8 @@ export function sunAt( hour: number ): Place {
 /** What a night has of its own: the coloured light, and the shooting stars at that moment. */
 export interface NightsOwn { curtains: Partial<CurtainLook> | null; meteors: Heaven[ 'meteors' ] }
 const starsTurned = ( hour: number ) => ( hour - 19 ) * 15 - 95;
-/** The same, by the seed and the scene's clock: `t`, s since the first midnight, 60 to the hour. */
-export const nightAt = ( seed: number, t: number ): NightsOwn => ( { curtains: curtainsAt( seed, t ), meteors: meteorsAt( seed, t, starsTurned( t / 60 % 24 ) ) } );
+/** The same, by the seed and the scene's clock: `t`, s since the first midnight, 60 to the hour; `least`: how strong the coloured light is at least. */
+export const nightAt = ( seed: number, t: number, least = 0 ): NightsOwn => ( { curtains: curtainsAt( seed, t, least ), meteors: meteorsAt( seed, t, starsTurned( t / 60 % 24 ) ) } );
 
 export function dayAt( hour: number, { curtains, meteors }: NightsOwn = { curtains: null, meteors: [] } ): Day {
 

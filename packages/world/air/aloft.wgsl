@@ -7,7 +7,7 @@
 //!use sun.wgsl
 
 struct Heavens {
-	right: vec4f, up: vec4f, ahead: vec4f,		// the level picture that the exposure goes by: half its breadth and height at distance 1, and where it looks; up.w: half the height of the eye's own picture
+	right: vec4f, up: vec4f, ahead: vec4f,		// the level picture that the exposure goes by: half its breadth and height at distance 1, and where it looks; up.w: half the height of the eye's own picture; right.w: how many times as wide the sun's face is shown as it is
 	moon: vec4f,		// the way to the great moon's middle; w: half its breadth, degrees
 	held: vec4f,		// what stands before the moon is held back: the share that is left there; to how many degrees from its middle, and from how many none is; how far all this goes
 	ring: vec4f,		// how strong the ring round the moon is, and the sun's; z: whether the sun's own face shows; w: how brightly a stroke of lightning burns

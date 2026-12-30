@@ -5,7 +5,7 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, pooledBy, RAINBOW, raisedBy, SHADERS, rainsBy, soonerAt, strokeAt, sunAt, turnBy, type Lean, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, pooledBy, RAINBOW, raisedBy, SHADERS, rainsBy, soonerAt, strokeAt, sunAt, turnBy, type Lean, type OwnSky, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
@@ -92,6 +92,8 @@ export class Sky {
 	private heard: { open: number; bright: number; ground: number; under: number } | null = null;
 	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
 	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ), dusty: new Follows( 1.2 ), squint: new Follows( 1.2 ) };
+	/** what the land under the eye has of its own in the sky */
+	private own: OwnSky | undefined;
 	/** how a picture leans at the place where the eye is */
 	private lean: Lean = NO_LEAN;
 	/** how bright it is to each side, and which is asked next */
@@ -130,11 +132,12 @@ export class Sky {
 	/** The land under it reaches so high over its sea, metres. */
 	over( high: number ): void { this.lift = Math.min( LIFTED, Math.max( 0, ( high - LOW_LAND ) * LIFTS ) ); }
 
-	/** Whether a sky of that hour and weather is there to be drawn. What is not there is brought on, a little with each asking. */
-	ready( { hour, weather, hours, then = [] }: Weather, view: View, sea: number, size: readonly [ number, number ] ): boolean {
+	/** Whether a sky of that hour and weather is there to be drawn, over a land that has so much of its `own` in it. What is not there is brought on, a little with each asking. */
+	ready( { hour, weather, hours, then = [] }: Weather, view: View, sea: number, size: readonly [ number, number ], own?: OwnSky ): boolean {
 
 		if ( this.lost ) throw this.lost;
 		if ( this.making ) return false;
+		this.own = own;
 		const { told, live } = this;
 		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
 
@@ -146,7 +149,7 @@ export class Sky {
 		if ( live.shown && this.heard && this.calms <= 0 ) return true;
 		if ( ! live.ready( this.s ) ) return false;
 		this.look( view, sea );
-		live.frame( { s: this.s, seconds: 1 / 60, view: this.view!, strikes: this.struck > 0 } );
+		live.frame( { s: this.s, seconds: 1 / 60, view: this.view!, strikes: this.struck > 0, own } );
 		if ( this.struck === 0 ) this.calms --;
 		// ( one second later nothing of it is left )
 		if ( this.struck > 0 ) {
@@ -203,6 +206,7 @@ export class Sky {
 	jump(): void {
 
 		this.hasty = HASTY;
+		this.live?.air.anew();
 		this.anew = true;
 		this.brights.length = 0;
 		this.side = 0;
@@ -219,15 +223,16 @@ export class Sky {
 	/** Whether the clouds of so many seconds later are here: without them it would stand still ( `go` ). It asks for them. */
 	comes( seconds: number ): boolean { return this.live!.ready( this.s + seconds ); }
 
-	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. Before the clouds are asked for as the camera sees them comes `looks`. `wets`: how much of a shower comes down as rain on the land at a place, by its x and z. */
-	go( seconds: number, still: View, sea: number, wets?: ( x: number, z: number ) => number ): void {
+	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. Before the clouds are asked for as the camera sees them comes `looks`. `wets`: how much of a shower comes down as rain on the land at a place, by its x and z; `own`: as for `ready`. */
+	go( seconds: number, still: View, sea: number, wets?: ( x: number, z: number ) => number, own?: OwnSky ): void {
 
+		this.own = own;
 		const live = this.live!, next = this.s + seconds;
 		this.lent.splice( 0 ).forEach( ( one ) => one.destroy() );
 		this.look( still, sea );
 		// ( where the next clouds have not come yet it waits for them )
 		if ( live.ready( next ) ) this.s = next;
-		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true, wets: wets && ( ( [ x, y ] ) => wets( x, - y ) ) } );
+		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true, wets: wets && ( ( [ x, y ] ) => wets( x, - y ) ), own } );
 		this.hasty --;
 		this.tell();
 		if ( ! this.flashes ) this.kit.submit( 'heavens, between strokes', ( encoder ) => encoder.copyBufferToBuffer( live.falls, 0, this.calm, 0, 16 ) );
@@ -246,7 +251,7 @@ export class Sky {
 	private tell(): void {
 
 		const { up: over } = this.view!, { day: { rings, held }, heaven: { moon }, stroke } = this.live!.now, level = this.levelView;
-		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.from( [ ...level.right, 0, ...level.up, Math.hypot( ...over ), ...level.ahead, 0, ...moon!.way, moon!.wide / 2, ...HELD, held, ...rings, stroke?.burns ?? 0 ] ) );
+		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.from( [ ...level.right, this.own?.face ?? 1, ...level.up, Math.hypot( ...over ), ...level.ahead, 0, ...moon!.way, moon!.wide / 2, ...HELD, held, ...rings, stroke?.burns ?? 0 ] ) );
 
 	}
 

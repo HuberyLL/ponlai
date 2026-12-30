@@ -27,6 +27,7 @@ import type { StockOptions } from '../clouds/Stock.ts';
 import { Beyond, type Heaven } from './Beyond.ts';
 import { dayAt, nightAt, type Day } from './Day.ts';
 import { flares, strokeNext, type Stroke } from './Lightning.ts';
+import { airOver, type OwnSky } from './Own.ts';
 import { shader } from './shaders.ts';
 import { Slicer } from './Slicer.ts';
 import { skiesBy, type Told } from './Told.ts';
@@ -60,7 +61,7 @@ export interface LiveSkyOptions {
 	stock?: StockOptions;
 }
 /** `s`: the scene's second, which may stand still; `seconds`: how many went by for the eye since the last frame: what it saw before counts for less and less. */
-export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace>; /** the camera's picture waits for `looks` */ waits?: boolean; /** lightning strikes whatever the weather: for who makes its shaders ready */ strikes?: boolean; /** how much of what a shower brings falls as rain at a place, metres east and north, 0 to 1: not all lands let it */ wets?( at: readonly [ number, number ] ): number }
+export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace>; /** the camera's picture waits for `looks` */ waits?: boolean; /** lightning strikes whatever the weather: for who makes its shaders ready */ strikes?: boolean; /** how much of what a shower brings falls as rain at a place, metres east and north, 0 to 1: not all lands let it */ wets?( at: readonly [ number, number ] ): number; /** what the land under the eye has of its own */ own?: OwnSky }
 /** What goes on in the sky at that moment. */
 export interface SkyNow {
 	day: Day;
@@ -155,7 +156,7 @@ export class LiveSky {
 
 	}
 
-	frame( { s, seconds, view, pace, waits, strikes = false, wets }: Moment ): SkyNow {
+	frame( { s, seconds, view, pace, waits, strikes = false, wets, own }: Moment ): SkyNow {
 
 		const { options: { kit, told, beyond }, skies, clouds, main, rest, slicer, air } = this, t = told.own + s * told.pace, k = this.sliceAt( s );
 		if ( this.taken !== k ) {
@@ -164,12 +165,12 @@ export class LiveSky {
 			this.taken = k;
 
 		}
-		const weather = skies.layers( t, false, view.eye ), clock_ = told.hour * 60 + s, day = dayAt( told.hour + s * told.hours, nightAt( told.seed, clock_ ) ), { lamp: { way, up, half }, unit } = day, lamp = { way: toward( way, up ), half: half * RAD }, heaven: Heaven = { ...day.heaven, moon: { ...day.heaven.moon, way: toward( ...day.heaven.moon.at ) } };
+		const weather = skies.layers( t, false, view.eye ), clock_ = told.hour * 60 + s, day = dayAt( told.hour + s * told.hours, nightAt( told.seed, clock_, own?.drapes ) ), { lamp: { way, up, half }, unit } = day, lamp = { way: toward( way, up ), half: half * RAD }, heaven: Heaven = { ...day.heaven, moon: { ...day.heaven.moon, way: toward( ...day.heaven.moon.at ) } };
 
 		// the clear sky, and what stands beyond it
 		beyond.clear = air;
-		kit.submit( 'sky, air', ( encoder ) => air.frame( encoder, s, seconds, ( at ) => this.airAt( at, view.eye ) ) );
-		beyond.goOn( s, ( at ) => dayAt( told.hour + at * told.hours, nightAt( told.seed, told.hour * 60 + at ) ).heaven.curtains );
+		kit.submit( 'sky, air', ( encoder ) => air.frame( encoder, s, seconds, ( at ) => this.airAt( at, view.eye, own ) ) );
+		beyond.goOn( s, ( at ) => dayAt( told.hour + at * told.hours, nightAt( told.seed, told.hour * 60 + at, own?.drapes ) ).heaven.curtains );
 		if ( this.frames % BEYOND === 0 ) beyond.all_round( heaven, unit );
 		this.gleam( s, day );
 		beyond.on_ground();
@@ -227,9 +228,9 @@ export class LiveSky {
 
 	}
 
-	private airAt( s: number, eye: V3 ): AirState {
+	private airAt( s: number, eye: V3, own?: OwnSky ): AirState {
 
-		const { told, beyond } = this.options, { lamps, heaven: { moon }, unit } = dayAt( told.hour + s * told.hours ), air = { ...PLAIN_AIR, ...this.skies.layers( told.own + s * told.pace, false, eye ).air };
+		const { told, beyond } = this.options, { lamps, heaven: { moon }, unit } = dayAt( told.hour + s * told.hours ), air = airOver( { ...PLAIN_AIR, ...this.skies.layers( told.own + s * told.pace, false, eye ).air }, own );
 		return { lamps: [ ...lamps.map( ( { way, up, moon: wide } ): SkyLamp => wide ? beyond.moon.lampNow( { ...moon, way: toward( ...moon.at ) }, air ) : { way: toward( way, up ) } ), ...this.glow?.lamp ? [ this.glow.lamp ] : [] ], air, eye: eye[ 2 ] / 1e3, unit };
 
 	}
