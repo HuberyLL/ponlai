@@ -4,7 +4,7 @@
 // A job is demos/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
 // answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
-// With "keep": n it is a film: the eye goes on to the job's "to" in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
+// With "keep": n it is a film: the eye goes on to the job's "to", past the views of "via" if there are any, in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
 // s<k>.png once more after standing there, but for "stands": false; "quick": n lets n seconds of the world go by from one picture to the next, for a day in a few minutes. The sky goes on by half a second at most. "js" is run in the page before a job, to turn a part off.
 // With "stops": n it is measured how steady the picture is on that way ( demos/open/Ruler.ts ): the share, in hundredths, that leaps by more
 // than 2, 4, 8, 16 and 32 of 255 from one stop to the next; <name>/where.png shows where, and with "keep" also the two worst.

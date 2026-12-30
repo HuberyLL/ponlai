@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, pools.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, pools.wgsl, airs.wgsl
 // The sea of clouds as the eye sees it, in a picture of its own with half as many lines. `look` goes along each way through what the map
 // tells, in long steps where there is none, and adds up what the lamp and the sky make of it: with each picture along every other way, as
 // the squares of a chessboard. `settle` fills in those between and lays all of it over what the last pictures found there. It stands without the picture's own shift, as the picture of the clouds does.
@@ -70,7 +70,13 @@ fn sends_( c: f32, lean: f32 ) -> f32 { return ( 1.0 - lean * lean ) / pow( 1.0 
 
 struct Lamplight { sun: vec3f, round: vec3f }
 // ( from all round it gets what the land beside it gets, a little by how thick the clouds are right over it: under a closed sky these alone know it too dark )
-fn lampAt( p: vec3f ) -> Lamplight { return Lamplight( sunlight( p.y - frame.lens.w ) * underSky( p ), mix( round_light( placed( p, frame.lens.w ) ), skyLight( vec3f( 0.0, 1.0, 0.0 ) ), 0.5 ) ); }
+fn lampAt( p: vec3f ) -> Lamplight {
+
+	let past = pastAir( p );
+	let sun = sunlight( p.y - frame.lens.w ) * underSky( p );
+	return Lamplight( sun * past.lamp, mix( round_light( placed( p, frame.lens.w ) ), skyLight( vec3f( 0.0, 1.0, 0.0 ) ), 0.5 ) * past.round + sun * past.astray + past.glow );
+
+}
 
 /** whether `look` goes along this way with this picture, or `settle` fills it in: 0 or 1 */
 fn turnOf( at: vec2u ) -> u32 { return ( at.x + at.y + u32( frame.lens.z ) ) & 1u; }

@@ -1,4 +1,4 @@
-// needs: frame.wgsl, pools.wgsl
+// needs: frame.wgsl, pools.wgsl, airs.wgsl
 // Where the sea of clouds lies. Once for a world: how low the land is round a place, for there the mist gathers, and how high it
 // stands about it, for that keeps the wind out. Then with each picture: how high the mist stands now, as it drifts, swells and sinks.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -85,13 +85,16 @@ const WAVES = 9.0;
 	let turns = pools.much.y * 0.0004;
 	// where there is any: in wide fields of many kilometres, of which hollows are full first
 	let field = 0.65 * grained( q, 31000.0, 0.13 + turns ) + 0.35 * grained( q, 9700.0, 0.61 + turns ) + 0.16 * ( walled - 0.5 );
-	let full = smoothstep( 0.92 - 0.75 * pools.much.x, 1.2 - 0.75 * pools.much.x, field );
+	// ( the air of a place may have more of it than another, or none )
+	let own = select( 1.0, airAt( p ).lies.z, placed_air.size.y > 0.0 );
+	let much = pools.much.x * own;
+	let full = smoothstep( 0.92 - 0.75 * much, 1.2 - 0.75 * much, field ) * smoothstep( 0.0, 0.3, own );
 	// its face heaves: broad swells, and lumps on them
 	let heaves = 520.0 * ( grained( w, 6100.0, 0.37 + 2.0 * turns ) - 0.5 ) + 300.0 * ( grained( w, 2300.0, 0.83 + 3.0 * turns ) - 0.5 );
 	let high = lies.x - 90.0 + full * ( 130.0 + ( 0.2 + 0.8 * walled ) * ( 420.0 + heaves ) );
 	// the bands: where mountains stand up out of it, some hundred metres over its face
 	let some = smoothstep( 0.5, 0.68, grained( vec2f( q.x * 0.7 + q.y * 0.3, q.y ), 5300.0, 0.29 + 2.0 * turns ) );
 	let hangs = lies.x + 650.0 + 1100.0 * grained( q, 12500.0, 0.47 ) + 160.0 * ( grained( q, 2900.0, 0.71 ) - 0.5 );
-	textureStore( into, at.xy, vec4f( high, hangs, some * peaks * pools.size.z, lies.x ) );
+	textureStore( into, at.xy, vec4f( high, hangs, some * peaks * pools.size.z * min( own, 1.0 ), lies.x ) );
 
 }

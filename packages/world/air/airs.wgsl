@@ -1,0 +1,66 @@
+// needs: frame.wgsl
+// The air that a place has of its own ( Airs.ts ): dust, ash or smoke that lies over its ground, a pall that hangs higher, and the light of
+// a ground that glows. A small map of the whole world tells of all of it, so whoever asks what comes down through it reads four texels.
+struct Airs {
+	size: vec4f,            // the world's side, metres; 1 where any of it lies anywhere, else 0; the second it is; how much of the dust the wind has raised, 1 on a quiet day
+	eye: vec4f,             // what is left of the lamp's light where the eye is, by colour; and the share of its face that is seen from there
+}
+@group( 0 ) @binding( 140 ) var<uniform> placed_air: Airs;
+@group( 0 ) @binding( 141 ) var airs_lie: texture_2d_array<f32>;
+@group( 0 ) @binding( 142 ) var airs_by: sampler;
+/** what of it stands before the eye ( airsseen.wgsl ): the light, and what is left of what stands behind it */
+@group( 0 ) @binding( 143 ) var airs_seen: texture_3d<f32>;
+
+struct PlaceAir {
+	dust: vec4f,            // its colour, the share of light that it sends on; how much of the light a metre of it takes out of its way at the ground
+	lies: vec4f,            // how high that ground is, metres; over how many metres it thins to a third; the sea of clouds there, times what the weather gives; how uneven it is, 0 to 1
+	glow: vec4f,            // the light of the ground; over how many metres that is lost
+	pall: vec4f,            // how high the middle of what hangs there is, and half its depth, metres; as `dust` its fourth
+}
+fn airAt( at: vec2f ) -> PlaceAir {
+
+	let uv = at / placed_air.size.x + 0.5;
+	return PlaceAir( textureSampleLevel( airs_lie, airs_by, uv, 0, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 1, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 2, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 3, 0.0 ) );
+
+}
+/** how much of it stands over a height: 1 leaves a third of what goes straight through */
+fn airOver( a: PlaceAir, y: f32 ) -> f32 {
+
+	return placed_air.size.w * a.dust.w * a.lies.y * exp( - max( y - a.lies.x, 0.0 ) / a.lies.y ) + a.pall.w * clamp( a.pall.x + a.pall.y - y, 0.0, 2.0 * a.pall.y );
+
+}
+
+/** What it makes of the light on its way down to a place: of the lamp's, of the sky's, how much of the lamp's comes from all over instead, and what the ground's glow adds. ( Airs.ts `past` works the same out for the eye. ) */
+struct PastAir { lamp: vec3f, round: vec3f, astray: vec3f, glow: vec3f }
+fn pastAirBy( a: PlaceAir, y: f32 ) -> PastAir {
+
+	// ( grains send most of the light on ahead, so it finds its way through much more of them than would hide what lies behind; at each turn some of its colour stays behind )
+	let deep = airOver( a, y );
+	let own = a.dust.rgb;
+	// ( the more uneven it is the more comes in where it is thin )
+	let round = exp( - deep * ( 1.0 - 0.6 * a.lies.w ) * sqrt( 3.0 * ( 1.0 - own ) * ( 1.0 - 0.7 * own ) ) );
+	let straight = exp( - 0.35 * deep / max( frame.sun.y, 0.15 ) );
+	return PastAir( round * straight, round, round * ( 1.0 - straight ) * max( frame.sun.y, 0.0 ), a.glow.rgb * exp( - max( y - a.lies.x, 0.0 ) / a.glow.w ) );
+
+}
+const NO_AIR = PastAir( vec3f( 1 ), vec3f( 1 ), vec3f( 0 ), vec3f( 0 ) );
+fn pastAir( p: vec3f ) -> PastAir {
+
+	if ( placed_air.size.y <= 0.0 ) { return NO_AIR; }
+	return pastAirBy( airAt( p.xz ), p.y );
+
+}
+
+/** What stands before the eye of it is kept in cells that grow with their distance, as the light in the clean air is ( aloft.wgsl ): how far they reach, metres, and where between the eye, 0, and there, 1, a distance lies. */
+const AIRS_FAR = 50000.0;
+const AIRS_FINE = 150.0;
+fn airSlice( far: f32 ) -> f32 { return log2( 1.0 + far / AIRS_FINE ) / log2( 1.0 + AIRS_FAR / AIRS_FINE ); }
+/** what it adds before so many metres of a way, and what it leaves */
+fn airsBefore( uv: vec2f, far: f32 ) -> vec4f {
+
+	if ( placed_air.size.y <= 0.0 ) { return vec4f( 0, 0, 0, 1 ); }
+	let n = vec3f( textureDimensions( airs_seen ) );
+	let w = airSlice( min( far, AIRS_FAR ) );
+	return mix( vec4f( 0, 0, 0, 1 ), textureSampleLevel( airs_seen, airs_by, vec3f( uv, w ), 0.0 ), min( w * n.z * 2.0, 1.0 ) );
+
+}

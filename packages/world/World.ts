@@ -24,6 +24,8 @@ import fog from './air/fog.wgsl?raw';
 import heaven from './air/heaven.wgsl?raw';
 import { Pools, POOLS } from './air/Pools.ts';
 import upon from './air/poolsupon.wgsl?raw';
+import { AIR_LIT, Airs } from './air/Airs.ts';
+import { Drift } from './air/Drift.ts';
 import { ALOFT, RIMS, type Sky, type Weather } from './air/Sky.ts';
 import { Casts } from './guests/Casts.ts';
 import { Hides } from './guests/Hides.ts';
@@ -77,6 +79,8 @@ const BLOWS = [ 0.86, 0.51 ] as const;
 const gale = ( hard: number ): number => 1 + 0.2 * hard + 1.1 * hard ** 3;
 /** how far the wind takes the rain aside for each metre that it falls */
 const LEANS = 0.24;
+/** from how far under the height where snow stays all the year on it snows, and from where on it no longer rains, metres; how bright an ember is shown, 1 as white */
+const SNOWS = [ 900, 350 ] as const, EMBERS = 5;
 /** how many pictures without any water it takes until its waves stand still */
 const DRY = 30;
 /** the lamps of a world without guests: always the same list, for another one is looked through ( render/light/Lamps.ts ) */
@@ -86,7 +90,7 @@ const NO_LAMPS: readonly Lamp[] = [];
 export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number; /** how many seconds may go by at most from one picture to the next: a page that was hidden does not leap */ leaps?: number }
 
 /** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and dry or cold it is. */
-export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
+export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array; /** whose air lies where ( land/format.ts `airs` ) */ airs?: Uint8Array }
 
 /** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. `past`: what the last picture left for the one in between, where one is wanted: the two are drawn into in turns. */
 interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer | null; near: GpuBuffer; watered: GpuTexture; met: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; laid: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[]; past: { front: GpuTexture; moves: GpuTexture } | null }
@@ -133,6 +137,8 @@ export class OpenWorld {
 	private readonly casts: Casts;
 	private readonly rain: Rainfall;
 	private readonly pools: Pools;
+	private readonly airs: Airs;
+	private readonly drift: Drift;
 	readonly told: Told;
 	private readonly surfaces: Surfaces;
 	private readonly squares: Squares;
@@ -190,6 +196,8 @@ export class OpenWorld {
 		this.casts = new Casts( kit );
 		this.rain = new Rainfall( kit, this.around, [ BLOWS[ 0 ] * LEANS, BLOWS[ 1 ] * LEANS ] );
 		this.pools = new Pools( kit, this.heights, from.height, cooked.size, cooked.sea ?? 0 );
+		this.airs = new Airs( kit, cooked.airs ?? [], from.airs ?? new Uint8Array( 0 ), from.height, cooked.size, cooked.sea ?? 0 );
+		this.drift = new Drift( kit );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );
 		this.told.heard = ( { full } ) => { this.fine = full > FULL ? Math.min( AT_ALL, this.fine * Math.min( 1.3, Math.sqrt( full / NEARLY ) ) ) : full < NEARLY ? Math.max( LIMIT, this.fine * 0.995 ) : this.fine; };
@@ -284,10 +292,11 @@ export class OpenWorld {
 		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( look.leaps ?? 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
 		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
 		this.told.begin();
-		sky.adapt( this.crownsAt( look.eye ), gone );
 		sky.go( look.still ? 0 : gone, still, sea );
-		const rains = sky.rains, blows = gale( rains.hard );
-		const { way: sun, half: sunWide } = sky.lamp;
+		const { way: sun, half: sunWide } = sky.lamp, here = this.airs.here( look.eye, look.time, sun[ 1 ], sky.raised );
+		sky.adapt( this.crownsAt( look.eye ), here.dusty, here.lean, gone );
+		const falls = sky.rains, blows = gale( falls.hard ), snows = Math.min( Math.max( ( look.eye[ 1 ] - ( this.cooked.snow ?? 1e6 ) + SNOWS[ 0 ] ) / ( SNOWS[ 0 ] - SNOWS[ 1 ] ), 0 ), 1 ), some = here.rains * ( 1 - snows ), rains = some === 1 ? falls : { hard: falls.hard * some, wet: falls.wet * some, drips: falls.drips * some };
+		this.drift.go( { ...here.drifts, snow: Math.min( here.drifts.snow + Math.sqrt( falls.hard * here.rains ) * snows, 1 ) }, this.tiles.highAt( look.eye[ 0 ], look.eye[ 2 ] ) ?? sea, EMBERS / sky.gain );
 		this.tiles.choose( look.eye );
 		this.things.gather( look.eye, view.focal );
 		const turns = this.squares.turn( still, sun, this.tiles.turn, n, ! last ), { shown: squares } = this.squares;
@@ -308,7 +317,7 @@ export class OpenWorld {
 		for ( const guest of this.guests ) guest.find?.( moment );
 		const guests = this.guests.filter( ( guest ) => ! guest.idle ), lamps = this.guests.flatMap( ( guest ) => guest.lamps?.( moment ) ?? [] );
 		if ( around ) around.lamps = lamps.length ? lamps : NO_LAMPS;
-		around?.go( still, sky, sea, look.still ? 0 : gone );
+		around?.go( still, sky, sea, look.still ? 0 : gone, here.past );
 		if ( guests.length ) this.casts.draw( guests, moment, sunWide );
 		if ( turns.length ) kit.submit( 'sun', ( encoder ) => {
 
@@ -405,15 +414,16 @@ export class OpenWorld {
 				return got;
 
 			};
-			fill( within, ( name, code, bindings, x, y, z = 1, entry = 'main', constants = {} ) => within( name, ( pass ) => kit.compute( name, code, entry, constants ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, ...sky.lies, ...this.pools.lies, ...bindings }, x, y, z ) ) );
+			fill( within, ( name, code, bindings, x, y, z = 1, entry = 'main', constants = {} ) => within( name, ( pass ) => kit.compute( name, code, entry, constants ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, ...sky.lies, ...this.pools.lies, ...this.airs.lies, ...bindings }, x, y, z ) ) );
 			all?.end();
 
 		}, [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ];
 		kit.submit( 'light', ( encoder ) => passes( encoder, 'light', ( within, run ) => {
 
-			const aloft = [ ALOFT, frame, POOLS, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
-			within( 'pools, lay', ( pass ) => this.pools.lay( pass, uniform, look.time, sky.pooled ) );
+			const aloft = [ ALOFT, frame, AIR_LIT, POOLS, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
+			within( 'pools, lay', ( pass ) => this.pools.lay( pass, uniform, look.time, sky.pooled, this.airs.lies ) );
 			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds, airs: this.around?.airs ?? this.none }, 40, 23, 24, 'fill', { ...RIMS, ...this.shaded } );
+			this.airs.look( ( name, code, bindings, x, y, z, entry ) => run( name, code, bindings, x, y, z, entry, RIMS ), aloft, this.fog[ now ], this.pools.grain );
 			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ], glows: this.around?.glowing ?? this.none, mists: water.falls.mists }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows, near: t.near, nearer: this.nearer }, ...half );
 			this.hollowed = hollows;
@@ -438,7 +448,7 @@ export class OpenWorld {
 		}
 		// ( from here on the picture is as large as it is shown )
 		gathers.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves, laid: thin.length ? t.laid : this.bareLaid }, t.whole.gathered );
-		const late = round > 0 ? [ ...guests, ...( this.rain.falls ? [ this.rain ] : [] ) ].filter( ( guest ) => guest.late ) : [];
+		const late = round > 0 ? [ ...guests, ...( this.rain.falls ? [ this.rain ] : [] ), ...( this.drift.some ? [ this.drift ] : [] ) ].filter( ( guest ) => guest.late ) : [];
 		for ( const guest of late ) guest.late!( lit( 'water' ), t.whole.gathered );
 		sky.measure();
 		const follows = this.halfway > 0 && last?.drawn === t.drawn;

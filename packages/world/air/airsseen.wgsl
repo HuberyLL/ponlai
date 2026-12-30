@@ -1,0 +1,91 @@
+// needs: aloft.wgsl, frame.wgsl, pools.wgsl, shadows.wgsl, airs.wgsl, airslit.wgsl
+// The air of places as the eye sees it: along each way, step by step, what it adds before a distance and what it leaves of what lies
+// behind, for heaven.wgsl to lay over the picture. A wall of dust thirty kilometres off is told by the same steps as the haze one stands in.
+//
+// The clean air stands among it. The picture has all of that in it already, as if nothing hid any of it: so what is told here to be laid over is
+// the light of the dust, dimmed by the clean air before it, and that part of the clean air's own that stands before the dust and not behind it.
+@group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
+@group( 0 ) @binding( 1 ) var smoothly: sampler;
+@group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;                   // what falls on the air before the eye from all round; the fourth: the share of the lamp's light ( fog.wgsl `fill` )
+@group( 0 ) @binding( 133 ) var grains: texture_3d<f32>;               // poolsgrain.wgsl
+@group( 0 ) @binding( 134 ) var rolling_: sampler;
+@group( 0 ) @binding( 3 ) var airs_out: texture_storage_3d<rgba16float, write>;
+
+fn airFar( w: f32 ) -> f32 { return AIRS_FINE * ( exp2( w * log2( 1.0 + AIRS_FAR / AIRS_FINE ) ) - 1.0 ); }
+/** the sum up to a height of what thins out from the ground on, and is one all the way down in it */
+fn lowUpTo( y: f32, thins: f32 ) -> f32 { return select( y - thins, - thins * exp( - y / thins ), y > 0.0 ); }
+
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
+
+	let size = vec3u( textureDimensions( airs_out ) );
+	if ( any( at.xy >= size.xy ) ) { return; }
+	let uv = ( vec2f( at.xy ) + 0.5 ) / vec2f( size.xy );
+	let way = wayOf( &frame, uv );
+	let d = aloft( way );
+	let c = dot( way, frame.sun.xyz );
+	// ( clouds shade the clean air as well: aloft.wgsl `airUnder` )
+	let q = straightAt( &frame, way );
+	// ( by their mean far round this way: a single look for each of so few ways would be seen as a square )
+	let under = d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND );
+	var shaded = vec3f( 0 );
+	for ( var k = 0; k < 12; k ++ ) {
+
+		let clouds = cloudsAt( d, clamp( q + 0.09 * sqrt( ( f32( k ) + 0.5 ) / 12.0 ) * cis( f32( k ) * 2.399963 ), vec2f( 0.0 ), vec2f( 1.0 ) ), under );
+		shaded += held( d ) * mix( vec3f( 0.35 ), min( clouds.kept / max( clouds.left, 0.02 ), vec3f( 1.0 ) ), smoothstep( 0.02, 0.2, clouds.left ) ) / 12.0;
+
+	}
+	let wind = vec3f( frame.wind.x, 0.0, frame.wind.y ) * placed_air.size.z;
+	var sum = vec3f( 0 );
+	var left = 1.0;
+	var before = 0.0;
+	var clean = vec3f( 0 );            // the clean air's own light so far
+	var clean_seen = vec3f( 0 );       // and what of it the dust before it leaves
+	for ( var k = 0u; k < size.z; k ++ ) {
+
+		let far = airFar( ( f32( k ) + 0.5 ) / f32( size.z ) );
+		let mid = 0.5 * ( before + far );
+		let p = frame.eye.xyz + way * mid;
+		let a = airAt( p.xz );
+		let air = airTo( d, far );
+		let light = air.light * shaded;
+		let past = pastAirBy( a, p.y );
+		// ( the clean air among it is dimmed as all else is there, and the picture has it undimmed: so this may take light away )
+		clean_seen += left * max( light - clean, vec3f( 0 ) ) * past.round;
+		clean = light;
+		let long = far - before;
+		if ( left > 0.004 && a.dust.w + a.pall.w > 1e-8 ) {
+
+			// ( it goes with the wind in billows, the lower the slower, so they lean and roll )
+			let rolls = p - wind * ( 6.0 + 0.012 * clamp( p.y - a.lies.x, 0.0, 900.0 ) );
+			let n = textureSampleLevel( grains, rolling_, rolls.xzy / vec3f( 9300.0, 9300.0, 6100.0 ), 0.0 );
+			let fine = textureSampleLevel( grains, rolling_, rolls.xzy / vec3f( 2700.0, 2700.0, 1900.0 ) + 0.37, 0.0 ).y;
+			let billow = clamp( 0.5 + 2.4 * ( n.y - 0.5 ) + 1.5 * ( n.x - 0.5 ) + 0.9 * ( fine - 0.5 ), 0.0, 1.4 );
+			let uneven = mix( 1.0, billow * 1.6, a.lies.w );
+			let y0 = frame.eye.y + way.y * before - a.lies.x;
+			let y1 = frame.eye.y + way.y * far - a.lies.x;
+			// ( how thick it is on the whole step: where that goes steeply down a look at its middle would miss most of it )
+			let thins = a.lies.y * mix( 1.0, 0.45 + billow, a.lies.w );
+			let low = select( exp( - max( 0.5 * ( y0 + y1 ), 0.0 ) / thins ), ( lowUpTo( y1, thins ) - lowUpTo( y0, thins ) ) / ( y1 - y0 ), abs( y1 - y0 ) > 0.05 * thins );
+			let foot = a.pall.x - a.pall.y - a.lies.x;
+			let hangs = select( smoothstep( a.pall.y, 0.55 * a.pall.y, abs( 0.5 * ( y0 + y1 ) - foot - a.pall.y ) ), 0.8 * max( min( max( y0, y1 ), foot + 2.0 * a.pall.y ) - max( min( y0, y1 ), foot ), 0.0 ) / max( abs( y1 - y0 ), 1.0 ), abs( y1 - y0 ) > 0.5 * a.pall.y );
+			let thick = ( placed_air.size.w * a.dust.w * low + a.pall.w * hangs ) * uneven * long;
+			if ( thick > 1e-5 ) {
+
+				var falls = vec4f( 0 );
+				if ( mid < 0.9 * FOG_FAR ) { falls = textureSampleLevel( fog, smoothly, vec3f( uv, slice( mid ) ), 0.0 ); }
+				else { falls = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * past.round + past.glow, underSky( p ) ); }
+				let lamp_ = sunlight( p.y - frame.lens.w ) * falls.a;
+				let adds = airSends( a, past, lamp_, falls.rgb, c );
+				let part = exp( - thick );
+				sum += left * ( 1.0 - part ) * air.left * adds;
+				left *= part;
+
+			}
+
+		}
+		textureStore( airs_out, vec3u( at.xy, k ), vec4f( sum + clean_seen - left * clean, left ) );
+		before = far;
+
+	}
+
+}

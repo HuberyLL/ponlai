@@ -8,6 +8,7 @@ import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuB
 import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import fresnel from '../../render/sea/fresnel.wgsl?raw';
+import type { Past } from '../air/Airs.ts';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
@@ -171,7 +172,7 @@ export class Around implements Stuff, Stands {
 		this.which = told.kinds;
 		this.rows = kit.buffer( 'light, rows', this.numbers.byteLength );
 		this.eye = kit.uniform( 'light, eye', this.eyes );
-		this.asked = kit.uniform( 'light, asked', new Float32Array( 12 ) );
+		this.asked = kit.uniform( 'light, asked', new Float32Array( 28 ) );
 		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
 		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
 		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
@@ -268,12 +269,12 @@ export class Around implements Stuff, Stands {
 	/** Whether it is all there and shown: until then a tool goes on. */
 	get ready(): boolean { return this.comes === 1; }
 
-	/** Goes on with the eye and the sky to the next picture, so many seconds later: draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
-	go( view: View, sky: Sky, sea: number, seconds: number ): void {
+	/** Goes on with the eye and the sky to the next picture, so many seconds later; `past`: what the air of the place makes of the light on its way down. Draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
+	go( view: View, sky: Sky, sea: number, seconds: number, past: Past ): void {
 
 		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
-		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ) ) );
+		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ), ...[ past.lamp, past.round, past.astray, past.glow ].flatMap( ( v ) => [ ...v, 0 ] ) ) );
 		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
 		// ( what a stroke of lightning adds comes at once from the sky itself: light.wgsl `flash` )
 		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && ( this.since -= seconds ) <= 0;

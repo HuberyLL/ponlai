@@ -275,6 +275,8 @@ export interface Recipe {
 	/** the kinds of rock that its processes lay on that, each by a name of its own */
 	lays?: Record<string, Kind>;
 	laws: Laws;
+	/** where the air is another than elsewhere, by the names that the open world has for them ( packages/world/air/Airs.ts ). The ground does not ask. */
+	airs?: Record<string, Sketch>;
 	/** from the large and slow to the small and quick */
 	levels: Level[];
 }

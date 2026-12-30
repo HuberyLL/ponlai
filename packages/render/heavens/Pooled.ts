@@ -3,6 +3,8 @@
 // It comes down in the night, is at its fullest when the sun comes up, sinks and tears as that climbs, and rises again toward the
 // evening; after rain the land steams. Of two days with the same weather one is fuller than the other. All of it goes on evenly, so the
 // sea of clouds is always on its way from one state to another, and any second can be asked for by itself.
+//
+// And where the land is dry, how much of its dust the wind has raised: there a storm that rains elsewhere is one of sand.
 import { hash } from '../clouds/Roster.ts';
 import { along, step } from './Hours.ts';
 import { rainsBy, turnBy, type Told } from './Told.ts';
@@ -24,5 +26,16 @@ export function pooledBy( told: Told, s: number ): Pooled {
 	const own = ( n: number ): number => hash( n, told.seed, 9300 )[ 0 ] * 2 - 1, day = own( k ) * ( 1 - f ) + own( k + 1 ) * f, { wet } = rainsBy( told, s ), steams = STEAMS * wet * ( 1 - Math.min( kind.drops, 1 ) );
 	const much = Math.min( Math.max( kind.pools * along( HOURS, ( hours % 24 + 24 ) % 24 ) + OWN * day + steams, 0 ), 1 );
 	return { much, bands: Math.min( kind.bands + steams, 1 ), thick: 1 + 0.4 * Math.min( kind.drops, 1 ) };
+
+}
+
+/** how many hours it takes until a quiet day's dust is another; how much that differs; and what a storm raises */
+const SETTLES = 3, DIFFERS = 0.3, RAISES = 2.6;
+/** How much dust hangs over dry land, 1 as on a quiet day. */
+export function raisedBy( told: Told, s: number ): number {
+
+	const { from, to, progress } = turnBy( told, told.own + s * told.pace ), { drops, rags } = skyBetween( SKIES[ from ], SKIES[ to ], progress ), hours = ( told.hour + s * told.hours ) / SETTLES, k = Math.floor( hours ), f = step( 0, 1, hours - k );
+	const own = ( n: number ): number => hash( n, told.seed, 9400 )[ 0 ] * 2 - 1;
+	return 1 + DIFFERS * ( own( k ) * ( 1 - f ) + own( k + 1 ) * f ) + RAISES * Math.min( 0.6 * Math.min( drops, 1 ) + 0.5 * rags, 1 );
 
 }

@@ -83,6 +83,8 @@ export function climateOf( dry: number, cold: number, burnt: number ): number {
 
 /** The maps of a whole world, seen from above: how many texels a side. */
 export const MAP = 2048;
+/** and of the map of whose air lies where */
+export const AIRED = 256;
 
 /** What is told of a whole world. */
 export interface Cooked {
@@ -95,6 +97,8 @@ export interface Cooked {
 	climate?: boolean;
 	/** whether its woods stand on the map alone, with their trees only here and there: from afar the ground is then painted as their crowns */
 	crowned?: boolean;
+	/** whose air lies where ( tools/world/airs.mjs ): the names, in the order in which airs.bin tells how much of each a place has, AIRED by AIRED bytes for each */
+	airs?: string[];
 	/** whether the colours of its ground from above lie there ( tools/world/soil.mjs ) */
 	soil?: boolean;
 	/** whether all of it lies there small as well ( tools/world/squeeze.mjs ): its tiles, each packed by itself ( squeezed.ts ), in tiles.small, where and how long each is there, in the list's order, in places.list, and what is read whole ( sent.ts ) */

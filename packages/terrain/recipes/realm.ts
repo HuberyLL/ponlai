@@ -157,6 +157,8 @@ export const realm: Recipe = {
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
+	// ( each reaches some kilometres farther than its ground, for one is to come into it little by little )
+	airs: { high: { area: round( MOUNTAIN, 15500 ), edge: 7500, rough: 2500 }, burnt: { area: round( FIRE, 10500, 0.12 ), edge: 6500, rough: 2500 }, sands: { area: SANDS, edge: 5000, rough: 2500 } },
 	levels: [
 		{ cell: 16, eras: [
 			{ years: 3e6, steps: 44, cell: 64, acts: [

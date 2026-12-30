@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -17,6 +17,10 @@
 const FORWARD = 5.0;
 /** how many of its small faces a pixel draws in a picture for what of the sky it mirrors */
 const OWN_FACES = 4;
+
+/** what the air of the place makes of the light on its way down to it ( airs.wgsl ) */
+var<private> past_air: PastAir = NO_AIR;
+fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_air.glow; }
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -65,9 +69,10 @@ const OWN_FACES = 4;
 	let by_near = textureLoad( watered, at.xy, 0 );
 	var shade = by_near.x;
 	if ( by_near.y < 1 ) { shade = mix( sunAt( p + vec3f( 0, 0.05, 0 ), vec3f( 0, 1, 0 ), turn ), shade, by_near.y ); }
-	let lamp_ = sunlight( p.y - frame.lens.w );
+	past_air = pastAir( p );
+	let lamp_ = sunlight( p.y - frame.lens.w ) * past_air.lamp;
 	let sunny = lamp_ * shade;
-	let above = skyLight( vec3f( 0, 1, 0 ) );
+	let above = fromSky( vec3f( 0, 1, 0 ) ) + sunlight( p.y - frame.lens.w ) * past_air.astray * shade;
 	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - fresnel( max( sun.y, 0.0 ), WATER ) ) + above * 0.94 ) / PI;
 	// ( light that is on its way down is lost as well as what comes back: about twice the way )
 	let gone = exp( -takes * long );
@@ -103,7 +108,7 @@ const OWN_FACES = 4;
 	for ( var k = 0; k < OWN_FACES; k ++ ) {
 
 		let one = facetOf( n, v, r, drawn( at.xy, frame.lens.z * f32( OWN_FACES ) + f32( k ) ) );
-		sky += bright( one.back ) * one.sent;
+		sky += airAcross( p, one.back, bright( one.back ), shade ) * one.sent;
 		sent += one.sent;
 		stood += one.stood + one.inner;
 
@@ -148,12 +153,12 @@ const OWN_FACES = 4;
 
 		let thin = select( mix( THIN_FOAM, OVER_FOAM, shoal ), mix( RIVER_THIN, RIVER_OVER, shoal ), river );
 		let colour = mix( thin, select( THICK_FOAM, RIVER_THICK, river ), max( froth.w, froth.z * 0.6 ) );
-		let given = ( sunny * max( mix( sun.y, dot( n, sun ), 0.7 ), 0.04 ) + mix( above, skyLight( n ), 0.7 ) ) / PI;
+		let given = ( sunny * max( mix( sun.y, dot( n, sun ), 0.7 ), 0.04 ) + mix( above, fromSky( n ), 0.7 ) ) / PI;
 		c = mix( c, colour * given + froth.w * ( seen + glint_ ), foam );
 
 	}
 	// ( what falls is drops and air: light goes round in it, so that it is white on all sides )
-	if ( falls ) { c = RIVER_THICK * ( sunny * max( 0.42 + 0.58 * dot( n, sun ), 0.12 ) + mix( above, skyLight( n ), 0.6 ) ) / PI; }
+	if ( falls ) { c = RIVER_THICK * ( sunny * max( 0.42 + 0.58 * dot( n, sun ), 0.12 ) + mix( above, fromSky( n ), 0.6 ) ) / PI; }
 	// ( no hard edge where the water ends )
 	if ( ground > 0 && ! falls ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.03, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) ) ); }
 

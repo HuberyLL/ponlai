@@ -4,7 +4,7 @@ import type { View } from '../clouds/Lists.ts';
 import { shader } from '../clouds/shaders.ts';
 import { Glare } from './Glare.ts';
 import code from './grade.wgsl?raw';
-import { WHITE, exposed, tone, type Grade } from './Tone.ts';
+import { WHITE, exposed, leant, NO_LEAN, tone, type Grade, type Lean } from './Tone.ts';
 
 /** A picture's light, and how it was taken. */
 export interface Shot {
@@ -18,6 +18,8 @@ export interface Shot {
 	high: number;
 	/** how far the print and the balance of the colours that suit a picture of the clouds alone are taken back, 0 to 1: under a closed sky they would leave the land under it all but black, and blue */
 	eased?: number;
+	/** what the place where it is taken has of its own */
+	lean?: Lean;
 }
 
 /** Where a finished picture is wanted at once in the eight bits of a screen. */
@@ -76,9 +78,10 @@ export class Grading {
 	}
 
 	/** What `develop` does with a picture. */
-	gradeOf( { high, eased = 0 }: Pick<Shot, 'high' | 'eased'>, open: number, bright: number ): Grade {
+	gradeOf( { high, eased = 0, lean = NO_LEAN }: Pick<Shot, 'high' | 'eased' | 'lean'>, open: number, bright: number ): Grade {
 
-		const grade = exposed( tone( high, open ), bright ), [ r, g, b ] = grade.wb.map( ( v ) => v ** ( 1 - EASES.colours * eased ) );
+		// ( only the colours are an open sky's: how dark a closed one is stays )
+		const own = exposed( tone( high, open ), bright ), grade = leant( lean.open > 0 ? { ...exposed( tone( high, open + ( 1 - open ) * lean.open ), bright ), ev: own.ev } : own, lean ), [ r, g, b ] = grade.wb.map( ( v ) => v ** ( 1 - EASES.colours * eased ) );
 		return eased === 0 ? grade : { ...grade, wb: [ r, g, b ], dusk: 1 + ( grade.dusk - 1 ) * ( 1 - EASES.print * eased ) };
 
 	}

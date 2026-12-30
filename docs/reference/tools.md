@@ -93,6 +93,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Shape a world while looking at it: each saved change of its recipe is cooked into it, that alone | `tools/world/shape.mjs` |
 | Work out of a cooked world where what grows and what water does | `tools/world/plant.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
+| Say anew where the places of a world lie that have an air of their own | `tools/world/airs.mjs` |
 | Make a cooked world small enough for a page to fetch it over a network as one goes; whether it is still the same (`--check`) | `tools/world/squeeze.mjs` |
 | Bake the surfaces of the ground | `tools/world/surfaces.mjs` |
 | Build what stands in the world, plants and stones, for the detail system | `tools/world/things.mjs` |

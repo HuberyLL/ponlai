@@ -7,7 +7,7 @@
 //                     fine as that is
 //
 // Writes artifacts/world/<recipe>/: world.json, tiles.bin with tiles.list ( packages/world/land/format.ts ),
-// maps.bin ( what is told of the world from above ) and rivers.bin. Needs no graphics card.
+// maps.bin ( what is told of the world from above ), airs.bin ( airs.mjs ) and rivers.bin. Needs no graphics card.
 //
 // A world wider than eight kilometres has wider tiles too, so that there are never many of the widest. Those of cells as wide as
 // the first level's are cut from that alone; the parts of the finer ground are grown as they come up, and kept on the disk.
@@ -25,6 +25,7 @@ import { weigh } from '../../packages/terrain/kernel/sketch.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
+import { airsInto } from './airs.mjs';
 import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, readTiles, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
 import { bedAt, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
 import { changedSince, growFirst, partsOf, share } from '../terrain/grow.mjs';
@@ -470,6 +471,7 @@ if ( isMainThread ) {
 	// ( what the other tools have told there of a world stays: they are asked anew, or what they made will do )
 	const told = changed ? JSON.parse( readFileSync( `${ out }world.json`, 'utf8' ) ) : {};
 	writeFileSync( `${ out }world.json`, JSON.stringify( { ...told, name: given.into ?? name, size: recipe.size, sea: recipe.laws.sea, snow, climate, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
+	airsInto( out, recipe );
 	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / PIECE } pieces of river, ${ bowls.length } bowls` );
 	for ( let l = TOPMOST; l >= 0; l -- ) { const of = tiles.filter( ( t ) => t.level === l ), e = of.map( ( t ) => t.error ).sort( ( a, b ) => a - b ); console.log( `level ${ l }: ${ of.length } tiles, ${ Math.round( of.reduce( ( s, t ) => s + t.quads, 0 ) / ( of.length || 1 ) ) } quads each, error ${ [ 0.1, 0.5, 0.9 ].map( ( q ) => e[ Math.floor( q * e.length ) ]?.toFixed( 2 ) ).join( ' ' ) }` ); }
 

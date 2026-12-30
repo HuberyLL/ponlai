@@ -9,6 +9,7 @@ import { shadersOf } from '../../render/clouds/index.ts';
 import { BUFFER, Sizes, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { SHADERS, type Pooled } from '../../render/heavens/index.ts';
 import { MAP } from '../land/format.ts';
+import { AIR_OF } from './Airs.ts';
 import frame from '../picture/frame.wgsl?raw';
 import grain from './poolsgrain.wgsl?raw';
 import lie from './poolslie.wgsl?raw';
@@ -80,7 +81,7 @@ export class Pools {
 		const { kit, heights, grains } = this, places = [ 0, 1 ].map( ( k ) => kit.texture( `pools, where ${ k }`, 'rgba16float', [ LIES, LIES ] ) ), B = kit.uniform( 'pools, grain', Uint32Array.of( GRAINS, 11, 0, 0 ) );
 		this.tell( 0, { much: 0, bands: 0, thick: 1 } );
 		kit.computing( 'pools, grain', ( pass ) => kit.compute( 'pools, grain', [ shadersOf( SHADERS )( 'noise.wgsl' ), grain ], 'grain' ).run( pass, { B, grain_out: grains }, GRAINS / 4, GRAINS / 4, GRAINS / 4 ) );
-		for ( const [ k, entry ] of [ 'begin', 'gather_x', 'gather_y', 'smooth_x', 'smooth_y' ].entries() ) kit.computing( `pools, ${ entry }`, ( pass ) => kit.compute( `pools, ${ entry }`, [ frame, code, lie ], entry ).run( pass, { pools: this.numbers, land: heights, from_: places[ ( k + 1 ) % 2 ], into: places[ k % 2 ] }, LIES / 8, LIES / 8 ) );
+		for ( const [ k, entry ] of [ 'begin', 'gather_x', 'gather_y', 'smooth_x', 'smooth_y' ].entries() ) kit.computing( `pools, ${ entry }`, ( pass ) => kit.compute( `pools, ${ entry }`, [ frame, code, AIR_OF, lie ], entry ).run( pass, { pools: this.numbers, land: heights, from_: places[ ( k + 1 ) % 2 ], into: places[ k % 2 ] }, LIES / 8, LIES / 8 ) );
 		B.destroy();
 		places[ 1 ].destroy();
 		return places[ 0 ];
@@ -93,16 +94,19 @@ export class Pools {
 
 	}
 
+	/** What makes it uneven, for whoever else makes clouds of anything. */
+	get grain(): Bindings { return { grains: this.grains, rolling_: this.rolling }; }
+
 	/** What a shader that asks for its shade is given. */
 	get lies(): Bindings { return { pools: this.numbers, pooled: this.stands, pools_by: this.smooth }; }
 
-	/** How it lies at a second. */
-	lay( pass: ComputePass, frames: GpuBuffer, time: number, much: Pooled ): void {
+	/** How it lies at a second. `airs`: of whose air there is how much where, for not all places have as much of it ( Airs.ts ). */
+	lay( pass: ComputePass, frames: GpuBuffer, time: number, much: Pooled, airs: Bindings ): void {
 
 		this.much = this.side > SMALL ? much : { ...much, much: 0, bands: 0 };
 		this.tell( time, this.much );
 		if ( ! this.some ) return;
-		this.kit.compute( 'pools, lay', [ frame, code, lie ], 'lay' ).run( pass, { frame: frames, pools: this.numbers, pools_by: this.smooth, from_: this.gathers, into: this.stands, grains: this.grains, rolling_: this.rolling }, STANDS / 8, STANDS / 8 );
+		this.kit.compute( 'pools, lay', [ frame, code, AIR_OF, lie ], 'lay' ).run( pass, { ...airs, ...this.grain, frame: frames, pools: this.numbers, pools_by: this.smooth, from_: this.gathers, into: this.stands }, STANDS / 8, STANDS / 8 );
 
 	}
 

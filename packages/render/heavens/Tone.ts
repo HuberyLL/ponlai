@@ -28,6 +28,16 @@ interface Print {
 	/** how much more light the darks are given, as from a lamp held up before them: rock in the shade shows that it is rock */
 	fill: number;
 }
+/** What a place has of its own in how it is shown, on top of its light: each number times that of the light, `ev` in stops beside it. `open`: how far, 0 to 1, a closed sky is shown as an open one is: a grey day's cold and pale print would take the colour out of dust. */
+export interface Lean { darks: Three; lights: Three; wb: Three; chroma: number; blues: number; print: number; fill: number; ev: number; open: number }
+export const NO_LEAN: Lean = { darks: [ 1, 1, 1 ], lights: [ 1, 1, 1 ], wb: [ 1, 1, 1 ], chroma: 1, blues: 1, print: 1, fill: 1, ev: 0, open: 0 };
+/** Between several, each by its share: all together 1. */
+export function leaning( of: readonly ( readonly [ Lean, number ] )[] ): Lean {
+
+	const sum = ( one: ( lean: Lean ) => number ): number => of.reduce( ( s, [ lean, share ] ) => s + share * one( lean ), 0 ), three = ( name: 'darks' | 'lights' | 'wb' ): Three => [ sum( ( l ) => l[ name ][ 0 ] ), sum( ( l ) => l[ name ][ 1 ] ), sum( ( l ) => l[ name ][ 2 ] ) ];
+	return { darks: three( 'darks' ), lights: three( 'lights' ), wb: three( 'wb' ), chroma: sum( ( l ) => l.chroma ), blues: sum( ( l ) => l.blues ), print: sum( ( l ) => l.print ), fill: sum( ( l ) => l.fill ), ev: sum( ( l ) => l.ev ), open: sum( ( l ) => l.open ) };
+
+}
 /** What grade.wgsl does with a picture. */
 export interface Grade extends Print {
 	/** stops */
@@ -131,6 +141,14 @@ function set( { mean, follow, most, least, gives, hard, grey, ...grade }: Light,
 	const ev = Math.max( needs > most ? most + ( needs - most ) * gives : needs, least ), light = step( 0.2, 0.36, bright * 2 ** ev );
 	const [ r, g, b ] = grade.wb.map( ( v, c ) => v * grey[ c ] ** ( 1 - light ) );
 	return { ...grade, ev, wb: [ r, g, b ], dusk: grade.dusk * ( 1 + ( hard - 1 ) * light ), fill: grade.fill * ( 0.5 + 0.5 * light ) };
+
+}
+
+/** The colour step of a light in a place that leans so. */
+export function leant( grade: Grade, lean: Lean ): Grade {
+
+	const by = ( a: Three, b: Three ): Three => [ a[ 0 ] * b[ 0 ], a[ 1 ] * b[ 1 ], a[ 2 ] * b[ 2 ] ];
+	return { ...grade, darks: by( grade.darks, lean.darks ), lights: by( grade.lights, lean.lights ), wb: by( grade.wb, lean.wb ), chroma: grade.chroma * lean.chroma, blues: grade.blues * lean.blues, print: grade.print * lean.print, fill: grade.fill * lean.fill, ev: grade.ev + lean.ev };
 
 }
 

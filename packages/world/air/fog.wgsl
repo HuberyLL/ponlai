@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, airs.wgsl
 // The light in the air before the eye, in cells that grow with their distance ( Wronski 2014 ). What the clear air takes and adds is the
 // sky's own, so far land goes over into it without a seam; found here is how much of the lamp's light gets to each place in the air, past
 // hills, trees and clouds, so a shadow stands in the air as it lies on the ground, and what the mist that lies low adds. `fill` finds that
@@ -60,6 +60,7 @@ const ROUND = 0.6 / PI;
 	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
 	var now = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * ( 1 - 0.75 * crowns ), beams.x );
+	if ( placed_air.size.y > 0 ) { let past = pastAir( p ); now = vec4f( now.rgb * past.round + past.glow, now.a ); }
 	if ( frame.world.w > 0 ) {
 
 		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );
@@ -79,6 +80,8 @@ const ROUND = 0.6 / PI;
 	let d = aloft( way );
 	let much = held( d );
 	let sends = sentBy( dot( way, frame.sun.xyz ) );
+	// ( the mist lies close to the eye: the air of a place dims what falls on all of it as it does there )
+	let lamp_ = select( vec3f( 1 ), placed_air.eye.rgb, placed_air.size.y > 0 );
 	var sum = vec3f( 0 );
 	var gone = 1.0;
 	var before = 0.0;
@@ -110,7 +113,7 @@ const ROUND = 0.6 / PI;
 		let part = exp( -thick );
 		var fires = vec3f( 0 );
 		if ( all( vec3u( at.xy, k ) < textureDimensions( glows ) ) ) { fires = textureLoad( glows, vec3u( at.xy, k ), 0 ).rgb; }
-		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + mix( s.rgb, whiter( s.rgb ), fell / max( thick, 1e-6 ) ) * ROUND + fires ) * ( 1 - part ) );
+		sum += much * gone * ( adds + air.left * ( lamp_ * sunlight( p.y - frame.lens.w ) * s.a * sends + mix( s.rgb, whiter( s.rgb ), fell / max( thick, 1e-6 ) ) * ROUND + fires ) * ( 1 - part ) );
 		gone *= part;
 		// ( the fourth: what the mist alone leaves; the clean air's share is told by its colours elsewhere )
 		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) - within ) ) );

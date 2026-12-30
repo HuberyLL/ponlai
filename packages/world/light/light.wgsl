@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -35,6 +35,12 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 
 }
 
+/** what the air of the place that is asked for makes of the light on its way down to it ( airs.wgsl ), and what of the lamp's comes from all over for it */
+var<private> above: PastAir = NO_AIR;
+var<private> strays: vec3f = vec3f( 0 );
+/** the sky's light on a face, through that */
+fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays + above.glow ) * ( 0.6 + 0.4 * n.y ); }
+
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
@@ -46,6 +52,7 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 	let p = placeOf( &frame, uv, depth );
 	let far = distance( p, frame.eye.xyz );
 	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
+	above = pastAir( p );
 	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
 	let close = select( 0.0, nearer.x * ( 1 - smoothstep( nearer.y, nearer.z, far ) ), by_near.w > 0 );
 	var c = vec3f( 0 );
@@ -71,7 +78,7 @@ fn fromPools( at: vec2u, uv: vec2f, p: vec3f ) -> vec3f {
 	let under = poolsUnder( p, n );
 	if ( under <= 0.0 ) { return vec3f( 0 ); }
 	let kept = textureLoad( colours, at, 0 ).rgb;
-	let falls = skyLight( vec3f( 0, 1, 0 ) ) + sunlight( p.y - frame.lens.w ) * max( frame.sun.y, 0.0 ) * underSky( p );
+	let falls = fromSky( vec3f( 0, 1, 0 ) ) + sunlight( p.y - frame.lens.w ) * above.lamp * max( frame.sun.y, 0.0 ) * underSky( p );
 	return kept * kept * falls * ( WHITE_POOLS * under * min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) / PI );
 
 }
@@ -85,7 +92,7 @@ fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
 	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
 	let open = min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * CROWNS * map.g );
 	let share = max( vec3f( 0 ), 1 - calm.xyz / max( fallen[ 0 ].xyz, vec3f( 1e-9 ) ) );
-	return kept * kept * ( skyLight( n ) + throughOf( more.w ) * skyLight( -n ) ) * share * open / PI;
+	return kept * kept * ( fromSky( n ) + throughOf( more.w ) * fromSky( -n ) ) * share * open / PI;
 
 }
 /** The light of what lies far off, from what is known of the whole world: the sun's by its squares, the sky's by the way a face looks and how open the land lies. */
@@ -100,9 +107,10 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
 	let hollow = textureSampleLevel( hollows, smoothly, uv, 0 );
 	let clouds = underClouds( p );
+	strays = sunlight( p.y - frame.lens.w ) * above.astray * clouds;
 	let past_land = sunByLand( p, n, turn );
 	let shade = past_land * clouds;
-	let lamp_ = sunlight( p.y - frame.lens.w );
+	let lamp_ = sunlight( p.y - frame.lens.w ) * above.lamp;
 	var sunny = lamp_ * shade;
 	// under water the light has come through some of it, and its waves have gathered it into lines
 	var left = vec3f( 1 );
@@ -128,8 +136,8 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	// the ground beside it, lit by the sun and the sky, lights what does not look up
 	let ground = vec3f( 0.13, 0.12, 0.075 );
 	let onLevel = lamp_ * max( 0.0, sun.y ) * clouds;
-	let below = ground * ( onLevel * mix( 0.35 - 0.3 * crowns, 1.0, past_land ) * 0.75 + skyLight( vec3f( 0, 1, 0 ) ) * map.r * ( 1 - 0.68 * crowns ) );
-	let around_ = mix( ( skyLight( vec3f( 0, 1, 0 ) ) + skyLight( vec3f( 0, -1, 0 ) ) ) * 0.5, skyLight( n ), agree );
+	let below = ground * ( onLevel * mix( 0.35 - 0.3 * crowns, 1.0, past_land ) * 0.75 + fromSky( vec3f( 0, 1, 0 ) ) * map.r * ( 1 - 0.68 * crowns ) );
+	let around_ = mix( ( fromSky( vec3f( 0, 1, 0 ) ) + fromSky( vec3f( 0, -1, 0 ) ) ) * 0.5, fromSky( n ), agree );
 	// ( and what the lit leaves over it let through, green, from all sides )
 	let leafy = onLevel * crowns * vec3f( 0.05, 0.075, 0.02 ) * ( 0.7 + 0.3 * n.y );
 	let given = left * ( around_ + leafy / max( 1 - 0.68 * crowns, 0.3 ) ) * much + below * ( 0.5 - 0.5 * n.y ) * mix( 0.4, 1.0, hollow.r );
@@ -138,7 +146,7 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	if ( leaf > 0 ) {
 
 		let past = colour * vec3f( 1.25, 1.2, 0.55 ) * leaf;
-		c += past * ( sunny * nb + ( skyLight( -n ) * much + below * ( 0.5 + 0.5 * n.y ) ) * 0.8 ) / PI;
+		c += past * ( sunny * nb + ( fromSky( -n ) * much + below * ( 0.5 + 0.5 * n.y ) ) * 0.8 ) / PI;
 
 	}
 	let f0 = 0.04;
@@ -147,7 +155,8 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	c += sunny * shine( n, v, sun, max( kept.a, 0.5 * smoothstep( 0.1, 2.0, distance( p, frame.eye.xyz ) / frame.lens.y ) ), f0 );
 	let back = reflect( way, n );
 	let rough = kept.a;
-	c += bright( normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) ) ) * fresnel( max( dot( n, v ), 0.0 ), f0 ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
+	let mirrors = normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) );
+	c += airAcross( p, mirrors, bright( mirrors ), clouds ) * fresnel( max( dot( n, v ), 0.0 ), f0 ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
 	return c;
 
 }

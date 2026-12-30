@@ -12,8 +12,10 @@ import { Tries, flameFile } from './Tries.ts';
 import { Unsqueezer } from './Unsqueezer.ts';
 import { Walker } from './Walker.ts';
 
+/** A view on the way of a film; what it leaves out stays as it was. */
+type Stop = Partial<Record<'x' | 'z' | 'y' | 'over' | 'turn' | 'lift', number>>;
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** how many seconds of the world go by from one picture to the next ( `keep` ), a sixtieth unless told */ quick?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** how many seconds of the world go by from one picture to the next ( `keep` ), a sixtieth unless told */ quick?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Stop; /** and the views that it goes past on the way there */ via?: Stop[]; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
@@ -46,9 +48,9 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	const cooked = told<Cooked>( await file( `${ place }world.json` ) ), hands = cooked.squeezed ? new Unsqueezer() : null;
 	/** one of the files that are read whole, as it is or from what is kept small of it */
 	const whole = async ( name: Whole, plain: () => Promise<ArrayBuffer> ): Promise<ArrayBuffer> => hands ? hands.open( name, await file( `${ place }${ name }.small` ) ) : plain();
-	const [ list, heights, above, crowd, rivers, tides, lie ] = await Promise.all( [
+	const [ list, heights, above, crowd, rivers, tides, lie, airs ] = await Promise.all( [
 		whole( 'tiles.list', () => file( `${ place }tiles.list` ) ), whole( 'maps', () => some( 'maps.bin', 0, MAP * MAP * 4 ) ), whole( 'above', () => file( `${ place }above.bin` ) ), file( `${ place }things.list` ), whole( 'rivers', () => file( `${ place }rivers.bin` ) ),
-		cooked.sea === null ? null : whole( 'tides', () => file( `artifacts/world/tides/${ cooked.name }.bin` ) ), hands && whole( 'places.list', () => file( `${ place }places.list` ) ),
+		cooked.sea === null ? null : whole( 'tides', () => file( `artifacts/world/tides/${ cooked.name }.bin` ) ), hands && whole( 'places.list', () => file( `${ place }places.list` ) ), cooked.airs && file( `${ place }airs.bin` ),
 	] );
 	/** what colour the ground is from above. Where nobody has worked that out for this world it is grass all over: another world's would be wrong at every place */
 	const soilOf = async (): Promise<Surfaced[ 'soil' ]> => {
@@ -69,7 +71,7 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: await soilOf() };
 	const tiles = readTiles( new Float64Array( list ) ), places = lie && new Float64Array( lie ), of = new Map( tiles.map( ( t, k ) => [ t, k ] ) );
 	const read = async ( tile: Tile ): Promise<ArrayBuffer> => { if ( ! places || ! hands ) return some( 'tiles.bin', tile.at, bytesOf( tile ) ); const k = of.get( tile )!; return hands.open( tile, await some( 'tiles.small', places[ k * 2 ], places[ k * 2 + 1 ] ) ); };
-	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ) }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
+	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ), airs: airs && new Uint8Array( airs ) }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
 
 }
 
@@ -151,12 +153,26 @@ async function start(): Promise<void> {
 		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell(), exposed: world.sky.exposed };
 
 	}
-	/** What is seen on the way of a job, from 0 to 1 of it. */
-	const wayOf = ( job: Job ): ( t: number ) => Sight => ( t ) => {
+	/** What is seen on the way of a job, from 0 to 1 of it: evenly from one view to the next, past those of `via` in a smooth line ( Catmull and Rom 1974 ). What one of them leaves out stays as it is. */
+	const wayOf = ( job: Job ): ( t: number ) => Sight => {
 
-		const { to = {} } = job, mid = ( a: number, b: number | undefined ): number => a + ( ( b ?? a ) - a ) * t, x = mid( job.x, to.x ), z = mid( job.z, to.z ), over = mid( job.over ?? 1.7, to.over );
-		const y = job.y === undefined ? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( x, z ) ?? 0 ) + over : mid( job.y, to.y );
-		return { ...DEFAULTS, ...job, eye: [ x, y, z ], turn: mid( job.turn ?? 0, to.turn ), lift: mid( job.lift ?? 0, to.lift ) };
+		const { via = [], to = {} } = job, stops = [ job, ...via, to ], last = stops.length - 1;
+		const along = ( name: keyof Stop, plain: number ): ( t: number ) => number => {
+
+			const all: number[] = [];
+			for ( const stop of stops ) all.push( stop[ name ] ?? all.at( - 1 ) ?? plain );
+			// ( beyond the ends it goes straight on, so between two views alone the way is a straight line )
+			const at = ( k: number ): number => k < 0 ? 2 * all[ 0 ] - all[ 1 ] : k > last ? 2 * all[ last ] - all[ last - 1 ] : all[ k ];
+			return ( t ) => {
+
+				const k = Math.min( Math.max( Math.floor( t * last ), 0 ), last - 1 ), f = t * last - k, [ a, b, c, d ] = [ at( k - 1 ), at( k ), at( k + 1 ), at( k + 2 ) ];
+				return b + f * ( ( c - a ) / 2 + f * ( a - 2.5 * b + 2 * c - d / 2 + f * ( 1.5 * ( b - c ) + ( d - a ) / 2 ) ) );
+
+			};
+
+		};
+		const x = along( 'x', 0 ), z = along( 'z', 0 ), y = along( 'y', 0 ), over = along( 'over', 1.7 ), turn = along( 'turn', 0 ), lift = along( 'lift', 0 );
+		return ( t ) => ( { ...DEFAULTS, ...job, eye: [ x( t ), job.y === undefined ? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( x( t ), z( t ) ) ?? 0 ) + over( t ) : y( t ), z( t ) ], turn: turn( t ), lift: lift( t ) } );
 
 	};
 	/** Pictures taken on the way from one view to another, each handed over at once, and, but for `stands: false`, each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */

@@ -5,7 +5,7 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, pooledBy, RAINBOW, SHADERS, rainsBy, strokeAt, sunAt, turnBy, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, pooledBy, RAINBOW, raisedBy, SHADERS, rainsBy, strokeAt, sunAt, turnBy, type Lean, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
@@ -43,6 +43,8 @@ const CALMS = 40;
 const DARKER = 0.3, DEEPER = 0.6;
 /** for each stop of the light that the mist over the eye keeps, how much the lens opens */
 const UNDER = 0.7;
+/** and for each that the air of the place keeps ( Airs.ts ) */
+const DUSTY = 0.35;
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
@@ -87,7 +89,9 @@ export class Sky {
 	/** how open the sky is, and in stops how bright it is, how brightly ground lies in this light and how much of that the mist over the eye keeps, as the last answers from the card told; null: nothing is known yet */
 	private heard: { open: number; bright: number; ground: number; under: number } | null = null;
 	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
-	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ) };
+	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ), dusty: new Follows( 1.2 ) };
+	/** how a picture leans at the place where the eye is */
+	private lean: Lean = NO_LEAN;
 	/** how bright it is to each side, and which is asked next */
 	private readonly brights: number[] = [];
 	private side = 0;
@@ -270,6 +274,9 @@ export class Sky {
 	/** How much mist lies in the hollows of the land. */
 	get pooled(): Pooled { return pooledBy( this.told!, this.s ); }
 
+	/** How much dust the wind has raised where the land is dry, 1 as on a quiet day. */
+	get raised(): number { return raisedBy( this.told!, this.s ); }
+
 	/** The weather that it is, or is on its way to. */
 	get weather(): SkyName { return turnBy( this.told!, this.told!.own + this.s * PACE ).to; }
 
@@ -342,10 +349,11 @@ export class Sky {
 
 	}
 
-	/** The eye gets used to the light, `seconds` after the last picture, where the crowns keep back such a share of it. */
-	adapt( share: number, seconds: number ): void {
+	/** The eye gets used to the light, `seconds` after the last picture, where the crowns keep back such a share of it, the air of the place so many stops, and pictures lean so. */
+	adapt( share: number, dusty: number, lean: Lean, seconds: number ): void {
 
 		const { heard, used } = this;
+		this.lean = lean;
 		if ( ! heard ) return;
 		// ( in a picture of a moment that stands still, too )
 		const on = Math.max( seconds, 1 / 60 );
@@ -354,6 +362,7 @@ export class Sky {
 		used.ground.after( heard.ground, on );
 		used.under.after( heard.under, on );
 		used.wider.after( - 0.75 * Math.log2( 1 - 0.88 * share ), on );
+		used.dusty.after( dusty, on );
 
 	}
 
@@ -375,7 +384,7 @@ export class Sky {
 		// ( under a closed sky all of the ground is darker than what lights it, and in a wood no sun comes through: the lens opens for them )
 		// ( and in the mist: the sky that the lens goes by is the one over it )
 		const wider = this.used.wider.value ?? 0;
-		return wider + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
+		return wider + DUSTY * ( this.used.dusty.value ?? 0 ) + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
 
 	}
 
@@ -383,7 +392,7 @@ export class Sky {
 	get gain(): number {
 
 		const { day: { sun, unit } } = this.live!.now;
-		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up, eased: this.closed }, this.open, this.bright ).ev + this.stops );
+		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up, eased: this.closed, lean: this.lean }, this.open, this.bright ).ev + this.stops );
 
 	}
 
@@ -398,7 +407,7 @@ export class Sky {
 	show( light: GpuTexture, screen: Screen ): void {
 
 		const { day: { sun, unit } } = this.live!.now;
-		this.grading.show( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up, eased: this.closed }, this.open, this.bright, screen );
+		this.grading.show( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up, eased: this.closed, lean: this.lean }, this.open, this.bright, screen );
 
 	}
 
