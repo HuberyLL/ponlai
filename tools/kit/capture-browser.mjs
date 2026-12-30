@@ -55,6 +55,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import PROJECT from '../project.mjs';
 import { lockState } from './gpu-lock.mjs';
+import { leaveOnSignals } from './leaving.mjs';
 import { patient, playing } from './playing.mjs';
 import { takeTurn } from './turn.mjs';
 import { ROOT as REPO, outputDir } from './root.mjs';
@@ -254,11 +255,7 @@ function installRelease() {
 	if ( installed ) return;
 	installed = true;
 	process.on( 'exit', release );
-	for ( const [ signal, code ] of [ [ 'SIGINT', 130 ], [ 'SIGTERM', 143 ], [ 'SIGHUP', 129 ] ] ) {
-
-		process.on( signal, () => { release(); process.exit( code ); } );
-
-	}
+	leaveOnSignals();
 
 }
 
@@ -283,7 +280,7 @@ export async function reservePage( { url = null } = {} ) {
  * ; `headless: false` opens a window on the real
  * display. Returns { context, page, version, slot, profile, close }: `version` as Playwright's
  * browser.version() reports it, `close()` closes the
- * browser and frees the slot. Waits for a place among the open pages (reservePage). */
+ * browser, once its page stands still (tools/kit/gentle-pages.mjs), and frees the slot. Waits for a place among the open pages (reservePage). */
 export async function launchCapture( { viewport, deviceScaleFactor = 1, args = LAUNCH_ARGS, url = null, headless = true } ) {
 
 	if ( ! reserved ) await reservePage( { url } );

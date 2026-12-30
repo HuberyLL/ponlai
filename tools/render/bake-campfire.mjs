@@ -91,7 +91,7 @@ async function record() {
 	const warm = Number( option( '--warm', 480 ) ), count = Number( option( '--frames', 150 ) ), every = Number( option( '--every', 2 ) );
 	mkdirSync( RAW, { recursive: true } );
 	const { createServer } = await import( 'vite' );
-	const { chromium } = await import( 'playwright' );
+	const { chromium } = await import( '../kit/gentle-pages.mjs' );
 	const { acquireGpuLock } = await import( '../kit/gpu-lock.mjs' );
 	const PAGE = '<!doctype html><html><head><link rel="icon" href="data:,"></head><body>'
 		+ '<script type="module">import \'/tools/render/bake-campfire/page.mjs\';</script></body></html>';

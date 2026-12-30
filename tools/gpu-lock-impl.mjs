@@ -4,4 +4,4 @@
 // LOCK_VERSION equal to the kit's; tools import the entry, tools/kit/gpu-lock.mjs, never this file.
 export * from './kit/gpu-lock-impl.mjs';
 
-export const LOCK_VERSION = 7;
+export const LOCK_VERSION = 8;
