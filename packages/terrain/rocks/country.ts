@@ -3,7 +3,7 @@
 // What a body is worth shows once water has carried off the softer rock round it: then it stands there alone, as high as
 // it reaches, straight out of level ground. A body is known by how high it reaches at each place; nothing here raises or
 // cuts anything.
-import type { Rock } from '../kernel/types.ts';
+import type { Near as Land, Rock } from '../kernel/types.ts';
 import { clamp, hash, layered, mix, noise, ramp } from '../kernel/maths.ts';
 import { weigh, type Sketch } from '../kernel/sketch.ts';
 import { bedded, type BeddedNumbers } from './bedded.ts';
@@ -24,6 +24,9 @@ export interface Bodies {
 	round: Range;
 	/** how much longer than wide */
 	long: Range;
+	/** 0 for a round outline, 1 for a four-square one, and which way its long side or a face of it looks, degrees from east round by south; any way if that is not told */
+	square?: number;
+	way?: number;
 	/** a bowl in its top, as wide as this share of it: a mountain that fire came out of */
 	mouth?: number;
 	/** how uneven the outline is, as a share of the width */
@@ -57,6 +60,33 @@ interface Body { x: number; z: number; wide: number; tall: number; blunt: number
 interface Near { q: number; body: Body; family: Bodies }
 const STRETCH = 512;
 
+/** What stands in the lists for a region or a family that a land has nothing of: the others keep their places, by which their lots are drawn. */
+const NOWHERE: Sketch = { any: [] }, NO_ROCK: Plain = { of: 'bedded', wear: 1, stands: 1, rests: 1, clears: 0, beds: { thick: 1, differ: 0, tilt: [ 0, 0 ] } };
+const NO_REGION: CountryNumbers[ 'regions' ][ number ] = { where: NOWHERE, rock: NO_ROCK }, NO_BODY: Bodies = { rock: NO_ROCK, foot: 0, wide: [ 1, 1 ], tall: [ 1, 1 ], blunt: [ 0, 0 ], round: [ 0, 0 ], long: [ 1, 1 ], rough: 0, apart: 1e5, share: 0 };
+/** a list without what stands at its end for nothing: so one more family elsewhere changes nothing here */
+const shortened = <T>( all: T[], none: T ): T[] => { let n = all.length; while ( n && all[ n - 1 ] === none ) n --; return all.slice( 0, n ); };
+
+/** how far from its middle a body may reach that is so wide and so much longer, metres */
+const reachOf = ( { rough, parts, square }: Bodies, wide: number, long: number ): number => 1.3 * wide * long * ( 1 + 0.4 * ( square ?? 0 ) ) * ( 1 + rough ) + ( parts?.wide ?? 0 ) * wide;
+
+/** So much of a country as one land of a world has to do with. A body belongs to the land its middle is in. */
+function within( n: CountryNumbers, land: Land ): CountryNumbers {
+
+	return { ...n,
+		regions: shortened( n.regions.map( ( r ) => { const where = land.trim( r.where ); return where ? { ...r, where } : NO_REGION; } ), NO_REGION ),
+		bodies: shortened( n.bodies.map( ( f ) => {
+
+			if ( f.at ) return land.holds( f.at ) ? f : NO_BODY;
+			if ( f.where && ! land.trim( f.where ) ) return NO_BODY;
+			// ( one whose middle is beyond the border may still reach over it, and what keeps it off lies as far again )
+			const far = reachOf( f, f.wide[ 1 ], f.long[ 1 ] ), off = f.off && land.trim( f.off, 2 * far );
+			return { ...f, ...( f.where ? { where: land.trim( f.where, far )! } : {} ), off: off ?? undefined };
+
+		} ), NO_BODY ),
+	};
+
+}
+
 export function country( n: CountryNumbers, seed: number ): Rock {
 
 	const make = ( p: Plain ): Rock => p.of === 'strata' ? strata( p, seed ) : bedded( p, seed );
@@ -65,7 +95,7 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 	const shape = ( f: Bodies, q: number, i: number, j: number, x: number, z: number, size: number ): Body => {
 
 		const lot = ( k: number ): number => hash( i, j, 700 + 20 * q + k, seed ), s = size * lot( 0 ) * lot( 1 ), t = clamp( 0.75 * s + 0.4 * lot( 2 ) * size, 0, 1 );
-		let ax = 2 * lot( 3 ) - 1, az = 2 * lot( 4 ) - 1;
+		let ax = f.way === undefined ? 2 * lot( 3 ) - 1 : Math.cos( f.way * Math.PI / 180 ), az = f.way === undefined ? 2 * lot( 4 ) - 1 : Math.sin( f.way * Math.PI / 180 );
 		const l = Math.max( 0.05, Math.sqrt( ax * ax + az * az ) );
 		ax /= l; az /= l;
 		return { x, z, wide: mix( ...f.wide, f.at ? 1 : s ), tall: mix( ...f.tall, f.at ? 1 : t ), blunt: mix( ...f.blunt, lot( 5 ) ), round: mix( ...f.round, lot( 6 ) ), long: mix( ...f.long, lot( 7 ) ), ax, az, mids: new Map() };
@@ -93,7 +123,7 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 
 	};
 	/** how far from its middle a body may reach, metres */
-	const reach = ( f: Bodies, b: Body ): number => 1.3 * b.wide * b.long * ( 1 + f.rough ) + ( f.parts?.wide ?? 0 ) * b.wide;
+	const reach = ( f: Bodies, b: Body ): number => reachOf( f, b.wide, b.long );
 	const single = n.bodies.map( ( f, q ) => f.at ? shape( f, q, 0, 0, f.at[ 0 ], f.at[ 1 ], 1 ) : null );
 	/** the bodies that may reach into a stretch of the land, STRETCH metres a side: whoever asks, asks many places in one after another */
 	const stretches = new Map<number, Near[]>();
@@ -113,7 +143,7 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 
 			};
 			if ( f.at ) { take( single[ q ] ); continue; }
-			const r = 1.3 * f.wide[ 1 ] * f.long[ 1 ] * ( 1 + f.rough ) + ( f.parts?.wide ?? 0 ) * f.wide[ 1 ] + 0.5 * STRETCH, a = f.apart!;
+			const r = reachOf( f, f.wide[ 1 ], f.long[ 1 ] ) + 0.5 * STRETCH, a = f.apart!;
 			for ( let v = Math.floor( ( z - r ) / a ); v <= Math.floor( ( z + r ) / a ); v ++ ) for ( let u = Math.floor( ( x - r ) / a ); u <= Math.floor( ( x + r ) / a ); u ++ ) take( inSquare( q, u, v ) );
 
 		}
@@ -122,13 +152,13 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 	};
 
 	/** how high a body reaches at a place over its foot if it is whole, as a share of its height; below 0 beside it */
-	const whole = ( b: Body, { rough, mouth }: Bodies, x: number, z: number ): number => {
+	const whole = ( b: Body, { rough, mouth, square = 0 }: Bodies, x: number, z: number ): number => {
 
-		const dx = x - b.x, dz = z - b.z, far = 1.3 * b.wide * b.long * ( 1 + rough );
+		const dx = x - b.x, dz = z - b.z, far = 1.3 * b.wide * b.long * ( 1 + 0.4 * square ) * ( 1 + rough );
 		if ( dx * dx + dz * dz > far * far ) return - 1;
 		// (its outline is drawn out and in at the size of the body and at a third of that)
 		const u = x + rough * b.wide * ( 1.5 * layered( x, z, 1.1 * b.wide, 4, seed + 611 ) ) - b.x, v = z + rough * b.wide * ( 1.5 * layered( x, z, 1.1 * b.wide, 4, seed + 612 ) ) - b.z;
-		const along = ( u * b.ax + v * b.az ) / b.long, across = v * b.ax - u * b.az, r = Math.sqrt( along * along + across * across ) / b.wide;
+		const along = ( u * b.ax + v * b.az ) / b.long, across = v * b.ax - u * b.az, r = mix( Math.sqrt( along * along + across * across ), Math.max( Math.abs( along ), Math.abs( across ) ), square ) / b.wide;
 		if ( r >= 1 ) return - 1;
 		const t = Math.max( 0, ( Math.max( r, mouth ?? 0 ) - b.blunt ) / ( 1 - b.blunt ) ), t2 = t * t, down = b.round < 0 ? mix( t * ( 2 - t ), t, 1 + b.round ) : b.round < 1 ? mix( t, t2, b.round ) : mix( t2, t2 * t2, b.round - 1 );
 		return 1 - down - ( mouth && r < mouth ? 0.6 * mouth * b.wide / b.tall * ( 1 - ( r / mouth ) * ( r / mouth ) ) : 0 );
@@ -230,6 +260,7 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 
 	};
 	return {
+		within: ( land ) => ( { of: 'country', ...within( n, land ) } ),
 		wear: asked( 'wear' ), stands: asked( 'stands' ), rests: asked( 'rests' ),
 		clears: n.clears,
 		cracks: null,

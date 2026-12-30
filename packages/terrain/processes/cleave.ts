@@ -19,10 +19,12 @@ export interface CleaveNumbers {
 /** its walls are this uneven, as a share of its width */
 const ROUGH = 0.16;
 
-export function cleave( { from, to, wide, floor }: CleaveNumbers ): Process {
+export function cleave( p: CleaveNumbers ): Process {
 
+	const { from, to, wide, floor } = p;
 	return {
 		name: 'cleave',
+		within: ( land ) => land.trim( { line: [ from, to ], width: wide } ) && p,
 		begin( chart, set, above ) {
 
 			// (the finer levels have it from the first)

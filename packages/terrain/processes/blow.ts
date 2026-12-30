@@ -90,11 +90,12 @@ function pieceOf( chart: Chart, where: Sketch | undefined, seed: number ): Chart
 		if ( weigh( where, cellX( chart, k ), cellZ( chart, k ), seed ) > 0 ) { i0 = Math.min( i0, i ); j0 = Math.min( j0, j ); i1 = Math.max( i1, i ); j1 = Math.max( j1, j ); }
 
 	}
+	if ( i1 < i0 ) return chart;
 	i0 = Math.max( 0, i0 - ROUND_IT );
 	j0 = Math.max( 0, j0 - ROUND_IT );
 	i1 = Math.min( w, i1 + ROUND_IT );
 	j1 = Math.min( h, j1 + ROUND_IT );
-	if ( i1 <= i0 || i1 - i0 === w && j1 - j0 === h ) return chart;
+	if ( i1 - i0 === w && j1 - j0 === h ) return chart;
 	return newChart( cell, chart.i0 + i0, chart.j0 + j0, i1 - i0, j1 - j0 );
 
 }
@@ -107,11 +108,23 @@ function pass( from: Chart, to: Chart, what: 'rock' | 'pool' | 'loose' ): void {
 
 }
 
-export function blow( { of, lies, winds, carries }: BlowNumbers ): Process {
+/** how deep the open sea is for the wind, metres */
+const DEEP = 200;
+/** Beyond the border of a land there is nothing for the wind but open sea: `chart` is the piece of it that is blown over. */
+function openSea( whole: Chart, chart: Chart, floor: Float64Array, sea: number ): void {
 
+	const di = chart.i0 - whole.i0, dj = chart.j0 - whole.j0;
+	for ( let k = 0; k < chart.rock.length; k ++ ) if ( whole.part[ ( Math.floor( k / chart.w ) + dj ) * whole.w + k % chart.w + di ] < 0 ) chart.rock[ k ] = floor[ k ] = sea - DEEP;
+
+}
+
+export function blow( p: BlowNumbers ): Process {
+
+	const { of, lies, winds, carries } = p;
 	let s: Scratch, piece: Chart;
 	return {
 		name: 'blow',
+		within( land ) { const where = lies.where && land.trim( lies.where ); return where ? { ...p, lies: { ...lies, where } } : lies.where ? null : p; },
 		halo: ( cell, years ) => Math.max( ROUND * cell, carries * years / HIGH ),
 		begin( whole, set, above ) {
 
@@ -148,7 +161,7 @@ export function blow( { of, lies, winds, carries }: BlowNumbers ): Process {
 		step( whole, set, years ) {
 
 			const chart = piece, { rock, cell } = chart, { floor, air } = s;
-			if ( chart !== whole ) { pass( whole, chart, 'rock' ); pass( whole, chart, 'pool' ); }
+			if ( chart !== whole ) { pass( whole, chart, 'rock' ); pass( whole, chart, 'pool' ); if ( set.laws.sea !== null ) openSea( whole, chart, s.floor, set.laws.sea ); }
 			// what other processes have cut away since is gone from under it too
 			for ( let k = 0; k < rock.length; k ++ ) if ( rock[ k ] < floor[ k ] ) floor[ k ] = rock[ k ];
 			winds.forEach( ( { to, share }, q ) => {

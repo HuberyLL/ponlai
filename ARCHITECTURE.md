@@ -59,7 +59,9 @@ from `game/`.
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
   how high the sea stands, where it is dry and where it freezes) and what happened there, from the
   large and slow to the small and quick. One recipe may be a world of many lands, with a map of rough
-  outlines that says which rock and which climate lies where (`recipes/realm.ts`).
+  outlines that says which rock and which climate lies where (`recipes/realm.ts`). Such a world is cut
+  along deep water into lands that are each grown from their own part of the recipe (`kernel/lands.ts`),
+  so a change to one place grows and cooks that land alone.
   It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
   Its tools (`tools/terrain/`) and the open world's (`tools/world/`) use it.
 - **The state of a world** (`packages/state/`) holds all that is so in a world and cannot be worked out

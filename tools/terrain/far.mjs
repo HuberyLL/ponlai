@@ -12,6 +12,7 @@
 //   --eye, --to X,Y,Z   where a camera is and what it looks at, metres; +Y is so high above the ground. Several of each make
 //                       several pictures: <out>.png, <out>-2.png and so on
 //   --map               first a map of the whole, <out>-map.png
+//   --side N            how many pixels a side of that has (1280)
 //   --cell M            works the first level out in cells no narrower than this, metres: a quick look ( the recipe's own )
 //   --fov D             how wide it sees from top to bottom, degrees (45)
 //   --size WxH          of a picture (1280x720)
@@ -20,6 +21,7 @@
 //   --sun X,Y,Z         the way to the sun (-0.6,0.42,0.5)
 //   --snow M            where snow begins to lie, metres ( the recipe's own, or 2700 )
 //   --seed N            another world of the same recipe (its own seed)
+//   --land NAME         of a world of lands grows that one alone, which takes seconds, and leaves the sea where the others are; several of them as well
 // A value that starts with a minus is written with =, as --to=-300,40,300.
 //
 // Output: the pictures, and what share of the world is land and how high it goes.
@@ -44,7 +46,7 @@ const mix = ( a, b, t ) => a + ( b - a ) * t, clamp = ( v, a, b ) => Math.max( a
 if ( isMainThread ) {
 
 	const one = ( d ) => ( { type: 'string', default: d } ), many = { type: 'string', multiple: true };
-	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: { eye: many, to: many, map: { type: 'boolean' }, cell: { type: 'string' }, fov: one( '45' ), size: one( '1280x720' ), round: one( '0' ), air: one( '26000' ), sun: one( '-0.6,0.42,0.5' ), snow: { type: 'string' }, seed: { type: 'string' } } } );
+	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: { eye: many, to: many, map: { type: 'boolean' }, side: one( '1280' ), cell: { type: 'string' }, land: many, fov: one( '45' ), size: one( '1280x720' ), round: one( '0' ), air: one( '26000' ), sun: one( '-0.6,0.42,0.5' ), snow: { type: 'string' }, seed: { type: 'string' } } } );
 	const from = name?.endsWith( '.json' ) ? JSON.parse( readFileSync( name, 'utf8' ) ) : recipes[ name ];
 	if ( ! from || ! out || ( o.eye ?? [] ).length !== ( o.to ?? [] ).length ) {
 
@@ -54,7 +56,15 @@ if ( isMainThread ) {
 	}
 	const t0 = performance.now(), since = () => ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) + ' s', least = Number( o.cell ?? 0 ), [ first, ...rest ] = from.levels;
 	const recipe = { ...from, seed: Number( o.seed ?? from.seed ), levels: [ { ...first, cell: Math.max( first.cell, least ), eras: first.eras.map( ( e ) => ( { ...e, ...( e.cell || least > first.cell ? { cell: Math.max( e.cell ?? first.cell, least ) } : {} ) } ) ) }, ...rest ] };
-	const { chart } = growFirst( recipe ), { w, h, cell, rock, flow, pool, i0, j0 } = chart, sea = recipe.laws.sea ?? - 1e9;
+	// ( each era's cells are to lie whole in those of the one before, or it would never be done )
+	const cells = [ ...recipe.levels[ 0 ].eras.map( ( e ) => e.cell ?? recipe.levels[ 0 ].cell ), recipe.levels[ 0 ].cell ];
+	if ( cells.some( ( c, k ) => k && cells[ k - 1 ] % c ) ) {
+
+		console.error( `far: cells of ${ least } m do not lie whole in those of ${ Math.max( ...cells ) } m` );
+		process.exit( 1 );
+
+	}
+	const { chart } = await growFirst( recipe, { only: o.land ?? null, told: ( land, s ) => console.log( `${ land }: ${ s.toFixed( 1 ) } s` ) } ), { w, h, cell, rock, flow, pool, i0, j0 } = chart, sea = recipe.laws.sea ?? - 1e9;
 	let land = 0, top = - Infinity;
 	for ( const y of rock ) { if ( y > sea ) land ++; top = Math.max( top, y ); }
 	console.log( `${ name }: ${ ( land * cell * cell / 1e6 ).toFixed( 0 ) } km² of land, up to ${ top.toFixed( 0 ) } m, ${ since() }` );
@@ -70,7 +80,7 @@ if ( isMainThread ) {
 	const ground = ( x, z ) => Math.max( sea, rock[ clamp( Math.floor( z / cell ) - j0, 0, h - 1 ) * w + clamp( Math.floor( x / cell ) - i0, 0, w - 1 ) ] );
 	const place = ( s ) => { const [ x, y, z ] = s.split( ',' ); return [ Number( x ), Number( y ) + ( y.startsWith( '+' ) ? ground( Number( x ), Number( z ) ) : 0 ), Number( z ) ]; };
 	const [ W, H ] = o.size.split( 'x' ).map( Number ), views = ( o.eye ?? [] ).map( ( e, k ) => ( { eye: place( e ), to: place( o.to[ k ] ), W, H } ) );
-	if ( o.map ) views.unshift( { map: true, W: 1280, H: 1280 } );
+	if ( o.map ) views.unshift( { map: true, W: Number( o.side ), H: Number( o.side ) } );
 	const shared = share( { highs, flow: Float32Array.from( flow ), pool: Float32Array.from( pool ), w, h, cell, i0, j0, sea, sun: norm( o.sun.split( ',' ).map( Number ) ), air: Number( o.air ), ball: Number( o.round ), snow: Number( o.snow ?? recipe.laws.snow ?? 2700 ), dry: recipe.laws.dry, cold: recipe.laws.cold, burnt: recipe.laws.burnt, seed: recipe.seed, fov: Number( o.fov ) } );
 	const threads = Math.max( 1, availableParallelism() - 4 ), workers = Array.from( { length: threads }, () => new Worker( new URL( import.meta.url ), { workerData: { far: shared } } ) );
 	let k = 0;

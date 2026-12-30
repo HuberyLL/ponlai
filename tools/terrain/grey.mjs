@@ -21,6 +21,7 @@
 //   --dry               leaves the streams uncoloured
 //   --loose R,G,B       a colour, each part from 0 to 1, for what lies loose on the ground
 //   --seed N            another world of the same recipe (its own seed)
+//   --land NAME         of a world of lands grows that one alone, which is quicker; several of them if the view needs more
 //   --law JSON          changes laws of the recipe, as '{"fall":true}': the same recipe in another world
 // A value that starts with a minus is written with =, as --to=-300,40,300.
 //
@@ -85,7 +86,7 @@ if ( isMainThread ) {
 
 	const one = ( d ) => ( { type: 'string', default: d } ), many = { type: 'string', multiple: true };
 	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: {
-		eye: many, to: many, fov: one( '44' ), step: one( '2' ), far: one( '1800' ), size: one( '960x540' ), smooth: one( '1' ), sky: one( '48' ), grain: one( '2048' ), haze: one( '5200' ), sun: one( '-0.55,0.62,0.55' ), seed: { type: 'string' }, law: one( '{}' ), dry: { type: 'boolean' }, loose: { type: 'string' },
+		eye: many, to: many, fov: one( '44' ), step: one( '2' ), far: one( '1800' ), size: one( '960x540' ), smooth: one( '1' ), sky: one( '48' ), grain: one( '2048' ), haze: one( '5200' ), sun: one( '-0.55,0.62,0.55' ), seed: { type: 'string' }, law: one( '{}' ), dry: { type: 'boolean' }, loose: { type: 'string' }, land: many,
 	} } );
 	const nums = ( s ) => s.split( /[,x]/ ).map( Number ), step = Number( o.step ), far = Number( o.far ), [ W, H ] = nums( o.size ), smooth = Number( o.smooth ), fov = Number( o.fov );
 	const threads = Math.max( 1, availableParallelism() - 1 ), t0 = performance.now(), since = () => ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) + ' s';
@@ -122,7 +123,7 @@ if ( isMainThread ) {
 	for ( let z = - Math.ceil( edge / big ) * big; z < edge; z += big ) for ( let x = - Math.ceil( edge / big ) * big; x < edge; x += big ) lay( x, z, 4 );
 	const area = { x0: Math.min( ...tiles.map( ( t ) => t[ 0 ] ) ) - 16, z0: Math.min( ...tiles.map( ( t ) => t[ 1 ] ) ) - 16, x1: Math.max( ...tiles.map( ( t ) => t[ 0 ] + TILE * t[ 2 ] ) ) + 16, z1: Math.max( ...tiles.map( ( t ) => t[ 1 ] + TILE * t[ 2 ] ) ) + 16 };
 
-	const { world, parts } = await growArea( recipe, area ), g = growGround( world, area, parts ), { sea } = recipe.laws, { chart } = g;
+	const { world, parts } = await growArea( recipe, area, { only: o.land ?? null } ), g = growGround( world, area, parts ), { sea } = recipe.laws, { chart } = g;
 	console.log( `${ name }: ${ parts.length } parts grown, ${ g.pieces.length } pieces loose, ${ since() }` );
 	const { set, close, ...plain } = g, data = share( plain ), meshes = [];
 	await Promise.all( Array.from( { length: threads }, () => new Promise( ( done, fail ) => {

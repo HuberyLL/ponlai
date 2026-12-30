@@ -11,7 +11,7 @@
 // they are, and the ground between them falls into parts that no water crosses. So a part can be
 // worked out alone, in any order, and its neighbour fits.
 import type { Chart, Process, Setting } from '../kernel/types.ts';
-import { cellAt, cellX, cellZ, DI, DIAGONAL, DJ, smoothAt } from '../kernel/chart.ts';
+import { cellAt, cellX, cellZ, DI, DIAGONAL, DJ, FAR, smoothAt } from '../kernel/chart.ts';
 import { hash } from '../kernel/maths.ts';
 import { newQueue, type Queue } from '../kernel/queue.ts';
 import { weigh } from '../kernel/sketch.ts';
@@ -60,6 +60,7 @@ export function water( p: WaterNumbers ): Process {
 	};
 	return {
 		name: 'water',
+		within: ( land ) => p.springs ? { ...p, springs: p.springs.filter( ( { at } ) => land.holds( at ) ) } : p,
 		begin( chart, set, above ) {
 
 			const n = chart.rock.length, key = new Float64Array( n );
@@ -69,10 +70,11 @@ export function water( p: WaterNumbers ): Process {
 			// (a finer level's slopes run down to the water that the coarser one has left standing, wherever that goes from there)
 			if ( above ) for ( let k = 0; k < n; k ++ ) s.shut[ k ] = under( chart, k ) ? 1 : 0;
 			if ( above ) layStreams( chart, above, s.edge );
-			else for ( let k = 0; k < n; k ++ ) {
+			else for ( let k = 0, { part } = chart; k < n; k ++ ) {
 
 				const i = k % chart.w, j = ( k - i ) / chart.w;
-				if ( i === 0 || j === 0 || i === chart.w - 1 || j === chart.h - 1 ) s.edge[ k ] = 1;
+				// ( and what is outside begins beyond it: a land's own water leaves it there )
+				if ( i === 0 || j === 0 || i === chart.w - 1 || j === chart.h - 1 || part[ k - 1 ] < 0 || part[ k + 1 ] < 0 || part[ k - chart.w ] < 0 || part[ k + chart.w ] < 0 ) s.edge[ k ] = 1;
 
 			}
 			drain( chart, set, s );
@@ -139,7 +141,7 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 	};
 
 	rank.fill( - 1 );
-	for ( let k = 0; k < n; k ++ ) {
+	for ( let k = 0; k < n; k ++ ) if ( part[ k ] > FAR ) {
 
 		fixed[ k ] = s.edge[ k ] || sinks[ k ] || s.shut[ k ] || ( sea !== null && rock[ k ] <= sea ) ? 1 : 0;
 		if ( ! fixed[ k ] ) continue;

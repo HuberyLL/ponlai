@@ -14,10 +14,12 @@ export interface SubsideNumbers {
 	uneven: number;
 }
 
-export function subside( { where, floor, uneven }: SubsideNumbers ): Process {
+export function subside( p: SubsideNumbers ): Process {
 
+	const { where, floor, uneven } = p;
 	return {
 		name: 'subside',
+		within( land ) { const own = land.trim( where ); return own && { ...p, where: own }; },
 		begin( chart, set, above ) {
 
 			// (the finer levels have it from the first)

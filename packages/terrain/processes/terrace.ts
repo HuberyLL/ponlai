@@ -6,6 +6,7 @@
 import type { Chart, Process, Setting } from '../kernel/types.ts';
 import { bowlAt, pastOf, shapedAt, type Bowl } from '../kernel/bowls.ts';
 import { cellX, cellZ, smoothAt } from '../kernel/chart.ts';
+import { holds } from '../kernel/lands.ts';
 import { clamp, hash, mix } from '../kernel/maths.ts';
 import { weigh, type Sketch } from '../kernel/sketch.ts';
 
@@ -27,6 +28,7 @@ export function terrace( p: Partial<TerraceNumbers> ): Process {
 	let first = false;
 	return {
 		name: 'terrace',
+		within( land ) { const where = p.where && land.trim( p.where ); return where ? { ...p, where } : p.where ? null : p; },
 		begin( _chart, _set, above ) { first = above === null; },
 		end( chart, set ) {
 
@@ -61,7 +63,7 @@ function find( chart: Chart, set: Setting, { where, apart, step, wide, long }: T
 	for ( let j = - n; j < n; j ++ ) for ( let i = - n; i < n; i ++ ) {
 
 		const lot = ( k: number ): number => hash( i, j, 160 + k, set.seed ), x = ( i + lot( 0 ) ) * apart, z = ( j + lot( 1 ) ) * apart;
-		if ( weigh( where, x, z, set.seed ) < 0.35 + 0.3 * lot( 2 ) ) continue;
+		if ( ! holds( chart, x, z ) || weigh( where, x, z, set.seed ) < 0.35 + 0.3 * lot( 2 ) ) continue;
 		const y = high( x, z ), gx = ( high( x + LOOK, z ) - high( x - LOOK, z ) ) / ( 2 * LOOK ), gz = ( high( x, z + LOOK ) - high( x, z - LOOK ) ) / ( 2 * LOOK ), s = Math.max( 1e-3, Math.sqrt( gx * gx + gz * gz ) );
 		if ( s > STEEP || y < ( set.laws.sea ?? - Infinity ) + 2 ) continue;
 		const half = clamp( 0.5 * step / s, ...wide ) * mix( 0.7, 1.3, lot( 3 ) ), far = half * mix( ...long, lot( 4 ) ), ax = - gz / s, az = gx / s, a: [ number, number ] = [ x - ax * far, z - az * far ], b: [ number, number ] = [ x + ax * far, z + az * far ];

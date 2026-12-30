@@ -24,7 +24,8 @@ export interface Spots {
 function toSegment( x: number, z: number, a: [ number, number ], b: [ number, number ] ): number {
 
 	const dx = b[ 0 ] - a[ 0 ], dz = b[ 1 ] - a[ 1 ];
-	let t = ( ( x - a[ 0 ] ) * dx + ( z - a[ 1 ] ) * dz ) / ( dx * dx + dz * dz );
+	// ( two points in one place are no way at all )
+	let t = dx || dz ? ( ( x - a[ 0 ] ) * dx + ( z - a[ 1 ] ) * dz ) / ( dx * dx + dz * dz ) : 0;
 	t = t < 0 ? 0 : t > 1 ? 1 : t;
 	const ex = x - a[ 0 ] - dx * t, ez = z - a[ 1 ] - dz * t;
 	return Math.sqrt( ex * ex + ez * ez );
@@ -53,6 +54,29 @@ function spotted( { apart, share, wide, rings }: Spots, within: Sketch | undefin
 
 const boxes = new WeakMap<object, [ number, number, number, number ]>();
 
+/** how far a place is from a line through points, or from one that closes, metres */
+export function toLines( points: [ number, number ][], closed: boolean, x: number, z: number ): number {
+
+	let d = Infinity;
+	for ( let k = closed ? 0 : 1, n = points.length; k < n; k ++ ) d = Math.min( d, toSegment( x, z, points[ ( k || n ) - 1 ], points[ k ] ) );
+	return d;
+
+}
+
+/** whether a place lies inside an outline */
+export function inside( points: [ number, number ][], x: number, z: number ): boolean {
+
+	let is = false;
+	for ( let k = 0, n = points.length; k < n; k ++ ) {
+
+		const a = points[ k ], b = points[ ( k + 1 ) % n ];
+		if ( ( a[ 1 ] > z ) !== ( b[ 1 ] > z ) && x < a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * ( z - a[ 1 ] ) / ( b[ 1 ] - a[ 1 ] ) ) is = ! is;
+
+	}
+	return is;
+
+}
+
 /** Whether a place is so far outside the box round a sketch's points that no noise brings it in: most places are, and need no closer look. */
 function beyond( points: [ number, number ][], more: number, x: number, z: number ): boolean {
 
@@ -76,21 +100,7 @@ export function weigh( s: Sketch, x: number, z: number, seed: number ): number {
 	if ( 'spots' in s ) return spotted( s.spots, s.within, x + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 13 ), z + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 14 ), seed );
 	if ( 'line' in s ? beyond( s.line, s.width + 1.5 * r, x, z ) : beyond( s.area, 1.5 * r, x, z ) ) return 0;
 	const px = x + r * layered( x, z, 1400, 4, seed + 11 ), pz = z + r * layered( x, z, 1400, 4, seed + 12 );
-	let d = Infinity;
-	if ( 'line' in s ) {
-
-		for ( let k = 1; k < s.line.length; k ++ ) d = Math.min( d, toSegment( px, pz, s.line[ k - 1 ], s.line[ k ] ) );
-		return 1 - ramp( 0, s.width, d );
-
-	}
-	let inside = false;
-	for ( let k = 0, n = s.area.length; k < n; k ++ ) {
-
-		const a = s.area[ k ], b = s.area[ ( k + 1 ) % n ];
-		d = Math.min( d, toSegment( px, pz, a, b ) );
-		if ( ( a[ 1 ] > pz ) !== ( b[ 1 ] > pz ) && px < a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * ( pz - a[ 1 ] ) / ( b[ 1 ] - a[ 1 ] ) ) inside = ! inside;
-
-	}
-	return inside ? ramp( 0, s.edge, d ) : 0;
+	if ( 'line' in s ) return 1 - ramp( 0, s.width, toLines( s.line, false, px, pz ) );
+	return inside( s.area, px, pz ) ? ramp( 0, s.edge, toLines( s.area, true, px, pz ) ) : 0;
 
 }

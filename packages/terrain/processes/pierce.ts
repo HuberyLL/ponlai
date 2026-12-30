@@ -6,6 +6,7 @@
 // so the finer levels know it exactly.
 import type { Chart, Process, Setting } from '../kernel/types.ts';
 import { linearAt } from '../kernel/chart.ts';
+import { holds } from '../kernel/lands.ts';
 import { addHollow } from '../kernel/hollow.ts';
 import { clamp, hash, mix } from '../kernel/maths.ts';
 import { weigh, type Sketch } from '../kernel/sketch.ts';
@@ -30,6 +31,7 @@ export function pierce( p: PierceNumbers ): Process {
 
 	return {
 		name: 'pierce',
+		within( land ) { const where = land.trim( p.where ); return where && { ...p, where }; },
 		end( chart, set ) {
 
 			// (the finer levels have it from the first)
@@ -41,7 +43,7 @@ export function pierce( p: PierceNumbers ): Process {
 				let best: Way | null = null;
 				for ( let z = j * p.apart; z < ( j + 1 ) * p.apart; z += GRID ) for ( let x = i * p.apart; x < ( i + 1 ) * p.apart; x += GRID ) {
 
-					if ( weigh( p.where, x, z, set.seed ) < 0.5 ) continue;
+					if ( ! holds( chart, x, z ) || weigh( p.where, x, z, set.seed ) < 0.5 ) continue;
 					const way = through( chart, set, p, x, z );
 					if ( way && ( ! best || way.worth > best.worth ) ) best = way;
 

@@ -9,11 +9,14 @@
 import type { Act, Area, Chart, Ground, Heap, Kind, Level, Makers, Process, Recipe, Rock, Setting } from './types.ts';
 import { cellX, cellZ, newChart, smoothAt } from './chart.ts';
 import { join, layHeap, seam, spread } from './ground.ts';
+import { joinLands } from './joined.ts';
+import { chartOfLand, checkBorder, own, recipeOf, type Grown } from './lands.ts';
 import { withLaid } from './laid.ts';
 import { coneOf, layered } from './maths.ts';
 import { chartOfPart, layLow, partsIn } from './refine.ts';
 
-export interface World { recipe: Recipe; makers: Makers; set: Setting; chart: Chart; parts: Int32Array }
+/** `of` tells the land of each cell of the first level, where a world has lands, and `lands` what of the recipe each has to do with. */
+export interface World { recipe: Recipe; makers: Makers; set: Setting; chart: Chart; parts: Int32Array; of?: Uint8Array; lands?: Recipe[] }
 export interface Part { id: number; chart: Chart; heaps: Heap[] }
 
 /** What holds in a world: its laws, and its rock with all that lies on its first chart. A finer chart of it knows more closely where that lies loose. */
@@ -70,11 +73,29 @@ function handOn( above: Chart, cell: number, seed: number ): Chart {
 
 }
 
-/** The first level: the whole world, once. */
+/** The first level: the whole world, once, or land by land where it has such. */
 export function growWorld( recipe: Recipe, makers: Makers ): World {
 
-	const level = recipe.levels[ 0 ], widths = [ ...level.eras.map( ( e ) => e.cell ?? level.cell ), level.cell ], n = Math.round( recipe.size / widths[ 0 ] );
-	let chart = newChart( widths[ 0 ], - n / 2, - n / 2, n, n ), set = settingOf( recipe, makers, chart );
+	if ( ! recipe.lands ) return growFrom( recipe, makers, ( cell ) => { const n = Math.round( recipe.size / cell ); return newChart( cell, - n / 2, - n / 2, n, n ); } );
+	const lands = recipe.lands.map( ( _, k ) => recipeOf( recipe, makers, k ) ), { chart, parts, of } = joinLands( recipe, lands.length, ( k ) => growLand( recipe, lands[ k ], makers, k ) );
+	return { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts, of, lands };
+
+}
+
+/** The first level of one land, from what of the recipe has to do with it. Nothing of the lands round it is asked for. */
+export function growLand( recipe: Recipe, near: Recipe, makers: Makers, k: number ): Grown {
+
+	const { chart, parts } = growFrom( near, makers, ( cell ) => chartOfLand( recipe, k, cell ), ( finer ) => own( finer, recipe, k ) );
+	checkBorder( chart, recipe, k );
+	return { chart, parts, owns: Uint8Array.from( chart.part, ( p ) => p < 0 ? 0 : 1 ) };
+
+}
+
+/** Grows the first level on a chart that is given in the first era's cells; `mark` tells a finer one what of it is outside. */
+function growFrom( recipe: Recipe, makers: Makers, empty: ( cell: number ) => Chart, mark?: ( finer: Chart ) => void ): World {
+
+	const level = recipe.levels[ 0 ], widths = [ ...level.eras.map( ( e ) => e.cell ?? level.cell ), level.cell ];
+	let chart = empty( widths[ 0 ] ), set = settingOf( recipe, makers, chart );
 	// ground is never quite level, and water finds its way by the little there is
 	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * chart.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * chart.cell, 3, recipe.seed + 90 );
 	const all: Process[] = [];
@@ -83,6 +104,7 @@ export function growWorld( recipe: Recipe, makers: Makers ): World {
 		all.push( ...run( { cell: widths[ q ], eras: [ era ] }, chart, set, null, makers ) );
 		if ( widths[ q + 1 ] === widths[ q ] ) return;
 		chart = handOn( chart, widths[ q + 1 ], recipe.seed );
+		mark?.( chart );
 		set = settingOf( recipe, makers, chart );
 
 	} );
@@ -95,11 +117,23 @@ export function growWorld( recipe: Recipe, makers: Makers ): World {
 
 }
 
+/** What holds in the land that a cell of the first level is in, by so much of the recipe as has to do with that: or it would hang on what is done elsewhere. */
+const sets = new WeakMap<Recipe, Setting>();
+function landOf( world: World, id: number ): { recipe: Recipe; set: Setting } {
+
+	if ( ! world.lands ) return world;
+	const recipe = world.lands[ world.of![ id ] ];
+	let set = sets.get( recipe );
+	if ( ! set ) sets.set( recipe, set = settingOf( recipe, world.makers, world.chart ) );
+	return { recipe, set };
+
+}
+
 /** One part of the second level. It is the same whoever asks, and whatever was asked before. */
 export function growPart( world: World, id: number ): Part {
 
-	const level = world.recipe.levels[ 1 ], halo = level.eras.flatMap( ( e ) => make( e.acts, world.makers ).map( ( p ) => p.halo?.( level.cell, e.years ) ?? 0 ) ).reduce( ( m, r ) => Math.max( m, r ), 0 );
-	const chart = chartOfPart( world.chart, world.parts, id, level.cell, world.set, halo ), set = settingOf( world.recipe, world.makers, world.chart, chart );
+	const { recipe, set: first } = landOf( world, id ), level = recipe.levels[ 1 ], halo = level.eras.flatMap( ( e ) => make( e.acts, world.makers ).map( ( p ) => p.halo?.( level.cell, e.years ) ?? 0 ) ).reduce( ( m, r ) => Math.max( m, r ), 0 );
+	const chart = chartOfPart( world.chart, world.parts, id, level.cell, first, halo ), set = settingOf( recipe, world.makers, world.chart, chart );
 	const heaps = run( level, chart, set, world.chart, world.makers ).flatMap( ( p ) => p.left?.() ?? [] );
 	layLow( chart, set );
 	return { id, chart, heaps };

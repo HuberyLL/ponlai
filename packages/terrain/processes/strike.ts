@@ -16,10 +16,15 @@ export interface StrikeNumbers {
 	hill: number;
 }
 
-export function strike( { at, wide, deep, rim, hill }: StrikeNumbers ): Process {
+/** so many times its width squared from the middle nothing of it is left */
+const FAR = 6;
 
+export function strike( p: StrikeNumbers ): Process {
+
+	const { at, wide, deep, rim, hill } = p;
 	return {
 		name: 'strike',
+		within: ( land ) => land.within( at, Math.sqrt( FAR ) * wide ) ? p : null,
 		begin( chart, set, above ) {
 
 			// (the finer levels have it from the first)
@@ -30,7 +35,7 @@ export function strike( { at, wide, deep, rim, hill }: StrikeNumbers ): Process 
 			for ( let k = 0; k < rock.length; k ++ ) {
 
 				const x = cellX( chart, k ), z = cellZ( chart, k ), dx = x - at[ 0 ], dz = z - at[ 1 ], d2 = dx * dx + dz * dz;
-				if ( d2 > 6 * wide * wide ) continue;
+				if ( d2 > FAR * wide * wide ) continue;
 				// (not quite round, and thrown out in tongues)
 				const r = Math.sqrt( d2 ) / half * ( 1 + 0.3 * layered( x, z, 0.45 * wide, 5, set.seed + 135 ) ), out = r > 1 ? 1 / ( r * r * r ) : 1;
 				if ( r >= 1 ) { rock[ k ] += rim * out * ( 1 + 0.7 * ( 1 - out ) * layered( x, z, 0.2 * wide, 3, set.seed + 136 ) ); continue; }

@@ -35,6 +35,8 @@ export interface Rock {
 	hardness( bed: number ): number;
 	/** how high there is rock at a place that would stand there alone if all the softer round it were gone, metres; - Infinity where there is none. Of what is so wide, half its width at the foot from `least` to `most`. A rock that has none leaves this out */
 	firm?( x: number, z: number, least: number, most: number ): number;
+	/** so much of its numbers as has to do with one land of a world. A rock that is the same everywhere leaves this out */
+	within?( land: Near ): Kind;
 }
 
 /** Two families of upright cracks: the lines k and k + 1 of each family bound a block. */
@@ -83,7 +85,7 @@ export interface Chart {
 	low: Float64Array;
 	/** 1 where the height is given from outside: water leaves the chart here */
 	fixed: Uint8Array;
-	/** the part of the ground a cell belongs to; nothing passes from one part to another. - 1 is outside */
+	/** the part of the ground a cell belongs to; nothing passes from one part to another. - 1 is outside, and what is less so far off that nothing is asked of it */
 	part: Int32Array;
 	/** the cell its water runs to */
 	to: Int32Array;
@@ -200,6 +202,8 @@ export interface Ground {
 
 export interface Process {
 	name: string;
+	/** So much of its line of the recipe as has to do with one land of a world, or null where it does nothing there. Without this it is the same for all */
+	within?( land: Near ): object | null;
 	/** called once on a chart before its first span; `above` is the coarser chart, or null on the first level */
 	begin?( chart: Chart, set: Setting, above: Chart | null ): void;
 	/** works on a chart for a span of years, side by side with the other processes of its era */
@@ -233,6 +237,19 @@ export interface Process {
 	spans?( ground: Ground, x: number, z: number, reach: number, out: Float64Array ): void;
 }
 
+/** A piece of a world with its outline, in metres; the last has none and takes what is left. */
+export interface Land { name: string; within?: [ number, number ][] }
+
+/** What has to do with one land of a world. */
+export interface Near {
+	/** what of a sketch has weight in the land, or less than so many metres from it; null if nothing has */
+	trim( s: Sketch, more?: number ): Sketch | null;
+	/** whether a place is in it */
+	holds( at: [ number, number ] ): boolean;
+	/** whether it comes so near to a place, metres */
+	within( at: [ number, number ], far: number ): boolean;
+}
+
 /** One line of a recipe: which process, and its numbers. */
 export interface Act { do: string; [ number: string ]: unknown }
 
@@ -252,6 +269,8 @@ export interface Recipe {
 	size: number;
 	/** the height of the ground before anything happened, metres */
 	start: number;
+	/** a wide world in pieces that deep water parts, each grown by itself ( lands.ts ): a place is in the first of them whose outline it lies in */
+	lands?: Land[];
 	rock: Kind;
 	/** the kinds of rock that its processes lay on that, each by a name of its own */
 	lays?: Record<string, Kind>;

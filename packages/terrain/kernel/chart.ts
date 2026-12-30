@@ -6,6 +6,9 @@ export const DI = [ 1, - 1, 0, 0, 1, - 1, 1, - 1 ];
 export const DJ = [ 0, 0, 1, - 1, 1, 1, - 1, - 1 ];
 export const DIAGONAL = 1.4142135623730951;
 
+/** what `part` is where a cell is not only outside but so far off that nothing is asked of it */
+export const FAR = - 2;
+
 export function newChart( cell: number, i0: number, j0: number, w: number, h: number ): Chart {
 
 	const n = w * h;
