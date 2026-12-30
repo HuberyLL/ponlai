@@ -14,6 +14,10 @@
 
 /** so far behind a cloud's face two thirds of what stands there are lost in it, m */
 const DEEP_IN = 400.0;
+/** who stands under smoke looks through it at whatever lies over him farther than this, metres */
+const UNDER_SMOKE = 5000.0;
+/** over how many metres of height burning ground lights the clouds a third as much */
+const HIGH_GLOW = 6000.0;
 /** how bright a sun is shown at most whose face is wide, beside its light on what faces it: brighter, all of it would be white */
 const GREAT = 9.0;
 
@@ -75,9 +79,16 @@ fn face( off: f32 ) -> vec3f {
 		let there = frame.eye.xz + way.xz * clouds.far;
 		let a = airAt( there );
 		// ( where the smoke over them is thin they are as any other: a single dark one against a bright sky looks cut out )
-		let under = smoothstep( 0.6, 1.9, 2.0 * a.pall.w * a.pall.y );
-		dims = pastAirBy( a, a.lies.x ).round * mix( 1.0, daySent( there ), under );
-		clouds.light = clouds.light * dims + ( 1.0 - clouds.left ) * 0.07 * under * a.glow.rgb;
+		// ( and who stands under the smoke sees all clouds over him from there, those too that lie beyond it: else a near one is cut out of those behind. Only low over the horizon there is a way out )
+		let here = frame.eye.xz + way.xz * min( clouds.far, UNDER_SMOKE );
+		let near = airAt( here );
+		let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, near.pall.w * near.pall.y * smoothstep( 0.12, 0.35, way.y ) ) );
+		dims = pastAirBy( a, a.lies.x ).round * mix( 1.0, sqrt( min( daySent( there ), daySent( here ) ) ), under );
+		// ( and what of them the sky leaves dark looks down on the burning ground: the lower the more )
+		let sky = skyLight( vec3f( 0.0, 1.0, 0.0 ) ).y / PI * ( 1.0 - clouds.left );
+		let below = 1.0 - clouds.light.y / max( clouds.light.y + 0.25 * sky, 1e-9 );
+		let over = max( frame.eye.y + way.y * clouds.far - a.lies.x, 0.0 );
+		clouds.light = clouds.light * dims + ( 1.0 - clouds.left ) * 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, near.glow.rgb );
 
 	}
 	var stop = 1e9;
@@ -166,6 +177,8 @@ fn over_round( mid: vec3f, wide: f32, k: u32 ) -> vec3f {
 	free_out[ 2 ] = sun.x;
 	free_out[ 3 ] = sun.y;
 	free_out[ 4 ] = sun.z;
-	free_out[ 5 ] = past_pools( frame.eye.xyz );
+	// ( the lens opens in the mist; but where what the mist turns aside comes down all the same the mist is bright itself, and it opens half as far )
+	let deep = pools_deep( frame.eye.xyz );
+	free_out[ 5 ] = select( past_deep( deep ), 1.0 / sqrt( 1.0 + 0.092 * deep ), placed_air.glows.y > 0.0 );
 
 }
