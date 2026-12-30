@@ -4,7 +4,7 @@
 struct Airs {
 	size: vec4f,            // the world's side, metres; 1 where any of it lies anywhere, else 0; the second it is; how much of the dust the wind has raised, 1 on a quiet day
 	eye: vec4f,             // what is left of the lamp's light where the eye is, by colour; and the share of its face that is seen from there
-	glows: vec4f,           // how many times brighter the grounds glow than at night
+	glows: vec4f,           // how many times brighter the grounds glow than at night; what of the lamp's light that the clouds hold back comes down all the same, from all over
 }
 @group( 0 ) @binding( 140 ) var<uniform> placed_air: Airs;
 @group( 0 ) @binding( 141 ) var airs_lie: texture_2d_array<f32>;
@@ -24,6 +24,8 @@ fn airAt( at: vec2f ) -> PlaceAir {
 	return PlaceAir( textureSampleLevel( airs_lie, airs_by, uv, 0, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 1, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 2, 0.0 ) * vec4f( placed_air.glows.xxx, 1.0 ), textureSampleLevel( airs_lie, airs_by, uv, 3, 0.0 ) );
 
 }
+/** how much of the day's light what hangs there sends on, 1 as much as the dust does */
+fn daySent( at: vec2f ) -> f32 { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 4, 0.0 ).x; }
 /** how much of the dust the wind has raised there, 1 on a quiet day */
 fn raisedOf( a: PlaceAir ) -> f32 { return 1.0 + ( placed_air.size.w - 1.0 ) * a.pall.z; }
 /** how much of the dust, and of the pall, stands over a height: 1 leaves a third of what goes straight through */

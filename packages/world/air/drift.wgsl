@@ -1,5 +1,5 @@
 // needs: common.wgsl, speck.wgsl ( of the light ), frame.wgsl
-// What drifts in the air round the eye ( Drift.ts ): snow, sand, ash and embers. Where each is, is told by its number and the second alone.
+// What drifts in the air round the eye ( Drift.ts ): snow, sand, ash, embers, petals and motes of light. Where each is, is told by its number and the second alone.
 //
 // Every one of them goes with the wind through a box that has no ends: what leaves it on one side comes in on the other. The box stands in the
 // world and not with the eye, so that one walks through what is there.
@@ -10,19 +10,22 @@ struct Drifting {
 	far: f32,         // how far beyond the middle that of what falls farther off is
 	mid: vec3f,       // where what is near the eye is thickest
 	shines: f32,      // how brightly an ember glows
-	much: vec4f,      // how much there is of each, 0 to 1
+	much: array<vec4f, 2>,      // how much there is of each, 0 to 1
+	tint: vec4f,      // the motes' colour
 }
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<uniform> drifting: Drifting;
 @group( 0 ) @binding( 2 ) var<storage, read_write> specks: array<Speck>;
 @group( 0 ) @binding( 3 ) var<uniform> frame: Frame;
 
-/** so many altogether, shared among the four by how much there is of each */
+/** so many altogether, shared among them by how much there is of each */
 const DRIFTS = 32768u;
 const SNOW = 0u;
 const SAND = 1u;
 const ASH = 2u;
 const EMBER = 3u;
+const PETAL = 4u;
+const MOTE = 5u;
 
 /** The one of all the places so far apart from each other that lies in the box round a middle. */
 fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( ( p - mid ) / side + 0.5 ) - 0.5 ) * side; }
@@ -36,10 +39,10 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 	// ( a quarter of them lies far off, and there each stands for many )
 	let farther = ( i & 3u ) == 0u;
 	let much = drifting.much;
-	let drawn = fract( more.x * 17.0 ) * max( dot( much, vec4f( 1 ) ), 1.0 );
+	let drawn = fract( more.x * 17.0 ) * max( dot( much[ 0 ] + much[ 1 ], vec4f( 1 ) ), 1.0 );
 	var kind = SNOW;
-	var upTo = much.x;
-	while ( kind < EMBER && drawn >= upTo ) { kind ++; upTo += much[ kind ]; }
+	var upTo = much[ 0 ].x;
+	while ( kind < MOTE && drawn >= upTo ) { kind ++; upTo += much[ kind >> 2u ][ kind & 3u ]; }
 	if ( drawn >= upTo ) { return; }
 	let t = drifting.moment;
 	let blows = vec3f( frame.wind.x, 0, frame.wind.y ) * frame.wind.z;
@@ -51,10 +54,11 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 	var white = 0.0;
 	var tint = vec3f( 1 );
 	var wisp = false;
+	var along = vec3f( 0 );           // m: how long it is itself
 	var lasts = drifting.open;      // s: for how long a way of its own it is seen
 	var side = select( vec3f( 20, 11, 20 ), vec3f( 90, 40, 90 ), farther );
 	// ( a storm throws coarse grains up as high as a house )
-	let thrown = smoothstep( 0.6, 1.0, much[ SAND ] );
+	let thrown = smoothstep( 0.6, 1.0, much[ 0 ].y );
 	if ( kind == SNOW ) {
 
 		goes = blows * 1.6 + vec3f( 0, -0.9 - 0.5 * own.x, 0 );
@@ -93,6 +97,25 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		white = 0.22;
 		tint = vec3f( 1.0, 0.95, 0.9 );
 
+	} else if ( kind == PETAL ) {
+
+		// ( it sails from side to side as it sinks, and turns over )
+		goes = blows * 1.4 + vec3f( 0, -0.35 - 0.35 * own.x, 0 );
+		aside = 0.55 * sin( vec3f( 1.2, 1.9, 1.0 ) * t * ( 0.6 + 0.5 * own.y ) + turns );
+		wide = mix( 0.0045, 0.009, own.z );
+		let rolls = ( 1.4 + 1.6 * own.y ) * t + turns.x;
+		hides = 0.35 + 0.65 * abs( sin( rolls ) );
+		along = normalize( vec3f( cos( rolls + turns.y ), 0.5 * sin( 1.3 * rolls ), sin( rolls + turns.z ) ) ) * wide * 1.3;
+		white = 0.95;
+		tint = mix( vec3f( 1.0, 0.72, 0.78 ), vec3f( 1.0, 0.93, 0.92 ), more.y );
+
+	} else if ( kind == MOTE ) {
+
+		goes = blows * 0.15 + vec3f( 0, 0.12 + 0.3 * own.x, 0 );
+		aside = 0.9 * sin( vec3f( 0.41, 0.33, 0.37 ) * t * ( 0.6 + 0.8 * own.y ) + turns );
+		wide = mix( 0.0025, 0.007, own.z * own.z );
+		hides = 0.85;
+
 	} else {
 
 		goes = blows * 1.2 + vec3f( 0, 0.5 + 1.1 * own.x, 0 );
@@ -108,9 +131,9 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 	let off = distance( from_, eye.at.xyz );
 	if ( farther && off < 11.0 ) { return; }
 	// ( while the picture is open it is nowhere for long )
-	let way = goes * lasts;
+	let way = goes * lasts + along;
 	// ( but in a storm of sand so many go the same way that where one was the next is )
-	hides *= clamp( 5.0 * wide / max( length( way ), 1e-5 ), select( 0.25, mix( 0.25, 0.7, thrown ), kind == SAND ), 1.0 );
+	hides *= clamp( 5.0 * wide / max( length( goes * lasts ), 1e-5 ), select( 0.25, mix( 0.25, 0.7, thrown ), kind == SAND ), 1.0 );
 	// ( at the box's sides it goes out, or it would be seen to end there )
 	let edge = max( abs( from_ - mid ) / ( 0.5 * side ), vec3f( 0 ) );
 	var cover = hides * smoothstep( 1.0, 0.75, max( edge.x, max( edge.y, edge.z ) ) ) * select( 1.0, 4.0, farther && ! wisp );
@@ -131,6 +154,14 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		let heat = smoothstep( 0.0, 0.08, lives ) * ( 1.0 - smoothstep( 0.35, 1.0, lives ) ) * ( 0.65 + 0.35 * sin( ( 9.0 + 8.0 * more.z ) * t + turns.x ) );
 		shines = drifting.shines * mix( vec3f( 0.9, 0.12, 0.012 ), vec3f( 1.0, 0.42, 0.08 ), heat ) * heat;
 		cover *= step( 0.02, heat );
+
+	}
+	if ( kind == MOTE ) {
+
+		// ( each breathes at its own pace )
+		let breath = pow( 0.5 + 0.5 * sin( ( 0.5 + 0.7 * own.y ) * t + turns.x ), 2.0 );
+		shines = drifting.shines * 0.55 * mix( drifting.tint.rgb, vec3f( 1 ), 0.25 * breath ) * breath;
+		cover *= step( 0.02, breath );
 
 	}
 	specks[ i ] = Speck( from_, wide, from_ + way, cover, shines, select( 0.5, 1.0, wisp ), 0.35, white, i, pack4x8unorm( vec4f( tint, 1 ) ) );

@@ -20,6 +20,10 @@ const LOW_GUSTS = 55.0;
 const FAST = 22.0;
 const DRIVEN = vec2f( 4.0, 6.5 );
 
+// how wide and how high a block of the noise is that smoke is heaped by, a fourth of it a heap, metres; and how fast they go, m/s for each of the wind's
+const HEAPS = vec3f( 5600.0, 5600.0, 4200.0 );
+const HEAPS_GO = 14.0;
+
 fn airFar( w: f32 ) -> f32 { return AIRS_FINE * ( exp2( w * log2( 1.0 + AIRS_FAR / AIRS_FINE ) ) - 1.0 ); }
 /** the sum up to a height of what thins out from the ground on, and is one all the way down in it */
 fn lowUpTo( y: f32, thins: f32 ) -> f32 { return select( y - thins, - thins * exp( - y / thins ), y > 0.0 ); }
@@ -85,9 +89,11 @@ fn landAt( at: vec2f ) -> f32 {
 			// ( how thick it is on the whole step: where that goes steeply down a look at its middle would miss most of it )
 			let thins = a.lies.y * mix( 1.0, 0.45 + billow, a.lies.w );
 			let low = select( exp( - max( 0.5 * ( y0 + y1 ), 0.0 ) / thins ), ( lowUpTo( y1, thins ) - lowUpTo( y0, thins ) ) / ( y1 - y0 ), abs( y1 - y0 ) > 0.05 * thins );
-			let foot = a.pall.x - a.pall.y - a.lies.x;
+			// ( its lower face hangs down in some places and is drawn up in others )
+			let foot = a.pall.x - a.pall.y - a.lies.x + a.pall.y * a.lies.w * clamp( 3.0 * ( n.y - 0.5 ) + 1.5 * ( fine - 0.5 ), - 0.9, 0.6 );
 			let hangs = select( smoothstep( a.pall.y, 0.55 * a.pall.y, abs( 0.5 * ( y0 + y1 ) - foot - a.pall.y ) ), 0.8 * max( min( max( y0, y1 ), foot + 2.0 * a.pall.y ) - max( min( y0, y1 ), foot ), 0.0 ) / max( abs( y1 - y0 ), 1.0 ), abs( y1 - y0 ) > 0.5 * a.pall.y );
-			var thick = ( raisedOf( a ) * a.dust.w * low + a.pall.w * hangs ) * uneven * long;
+			let hung = a.pall.w * hangs * uneven * long;
+			var thick = raisedOf( a ) * a.dust.w * low * uneven * long + hung;
 			let driven = smoothstep( DRIVEN.x, DRIVEN.y, raisedOf( a ) );
 			if ( driven > 0.0 ) {
 
@@ -110,7 +116,20 @@ fn landAt( at: vec2f ) -> f32 {
 				if ( mid < 0.9 * FOG_FAR ) { falls = textureSampleLevel( fog, smoothly, vec3f( uv, slice( mid ) ), 0.0 ); }
 				else { falls = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * past.round + past.glow, underSky( p ) ); }
 				let lamp_ = sunlight( p.y - frame.lens.w ) * falls.a;
-				let adds = airSends( a, past, lamp_, falls.rgb, c );
+				// ( smoke hangs in heaps: the lower one of them bulges the less of the day comes through it, and the more it has of the glow under it )
+				var day = 1.0;
+				var night = 1.0;
+				if ( hung > 0.0 ) {
+
+					let sends = daySent( p.xz );
+					let heaps = p - wind * HEAPS_GO;
+					let bulges = smoothstep( 0.3, 0.72, textureSampleLevel( grains, rolling_, heaps.xzy / HEAPS + 0.19, 0.0 ).y );
+					day = mix( 1.0, pow( sends, 0.5 + 1.5 * bulges ), hung / thick );
+					night = mix( 1.0, mix( 0.45, 1.55, bulges ), ( 1.0 - sends ) * hung / thick );
+
+				}
+				let glows = min( falls.rgb, past.glow );
+				let adds = airSends( a, past, lamp_ * day, ( falls.rgb - glows ) * day + glows * night, c );
 				let part = exp( - thick );
 				sum += left * ( 1.0 - part ) * air.left * adds;
 				left *= part;

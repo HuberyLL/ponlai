@@ -273,7 +273,7 @@ export class OpenWorld {
 	ready( look: Sight, wide: number, high: number, scale = 1 ): boolean {
 
 		const width = Math.round( wide * scale ), height = Math.round( high * scale );
-		return this.sky.ready( look, viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), this.cooked.sea ?? 0, [ width, height ] );
+		return this.sky.ready( look, viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), this.cooked.sea ?? 0, [ width, height ], this.airs.skyAt( look.eye ) );
 
 	}
 
@@ -292,11 +292,11 @@ export class OpenWorld {
 		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( look.leaps ?? 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
 		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
 		this.told.begin();
-		sky.go( look.still ? 0 : gone, still, sea, this.airs.some ? this.airs.wets : undefined );
+		sky.go( look.still ? 0 : gone, still, sea, this.airs.some ? this.airs.wets : undefined, this.airs.skyAt( look.eye ) );
 		const { way: sun, half: sunWide } = sky.lamp, here = this.airs.here( look.eye, look.time, sun[ 1 ], sky.raised, sky.gain );
 		sky.adapt( this.crownsAt( look.eye ), here.dusty, here.lean, here.squints, gone );
 		const falls = sky.rains, blows = gale( falls.hard ), snows = Math.min( Math.max( ( look.eye[ 1 ] - ( this.cooked.snow ?? 1e6 ) + SNOWS[ 0 ] ) / ( SNOWS[ 0 ] - SNOWS[ 1 ] ), here.snows ), 1 ), some = here.rains * ( 1 - snows ), rains = some === 1 ? falls : { hard: falls.hard * some, wet: falls.wet * some, drips: falls.drips * some };
-		this.drift.go( { ...here.drifts, snow: Math.min( here.drifts.snow + Math.sqrt( falls.hard * here.rains ) * snows, 1 ) }, this.tiles.highAt( look.eye[ 0 ], look.eye[ 2 ] ) ?? sea, EMBERS / sky.gain );
+		this.drift.go( { ...here.drifts, snow: Math.min( here.drifts.snow + Math.sqrt( falls.hard * here.rains ) * snows, 1 ) }, this.tiles.highAt( look.eye[ 0 ], look.eye[ 2 ] ) ?? sea, EMBERS / sky.gain, here.motes );
 		this.tiles.choose( look.eye );
 		this.things.gather( look.eye, view.focal );
 		const turns = this.squares.turn( still, sun, this.tiles.turn, n, ! last ), { shown: squares } = this.squares;

@@ -14,6 +14,8 @@
 
 /** so far behind a cloud's face two thirds of what stands there are lost in it, m */
 const DEEP_IN = 400.0;
+/** how bright a sun is shown at most whose face is wide, beside its light on what faces it: brighter, all of it would be white */
+const GREAT = 9.0;
 
 // The mean light turned once in the clouds within a degree of a place in their picture ( rings.wgsl ).
 fn thin_about( uv: vec2f ) -> f32 {
@@ -42,6 +44,17 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 
 }
 
+/** The sun's own face, so many degrees off its middle. The wider it is shown the more its light is spread, and no more of it is told than lets it keep its colour. */
+fn face( off: f32 ) -> vec3f {
+
+	let wide = heavens.right.w;
+	if ( wide <= 1.0 ) { return select( vec3f( 0.0 ), SHINES * sunlight( V.eye.z ), off < FACE ); }
+	let at = off / ( FACE * wide );
+	let edge = 2.0 * heavens.up.w * frame.size.w / radians( FACE * wide );
+	return min( SHINES / ( wide * wide ), GREAT ) * ( 0.55 + 0.45 * sqrt( max( 1.0 - at * at, 0.0 ) ) ) * smoothstep( 1.0 + edge, 1.0 - edge, at ) * sunlight( V.eye.z );
+
+}
+
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
@@ -59,9 +72,12 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	var dims = vec3f( 1 );
 	if ( clouds.left < 1.0 && placed_air.size.y > 0.0 ) {
 
-		let a = airAt( frame.eye.xz + way.xz * clouds.far );
-		dims = pastAirBy( a, a.lies.x ).round;
-		clouds.light = clouds.light * dims + ( 1.0 - clouds.left ) * 0.07 * a.glow.rgb;
+		let there = frame.eye.xz + way.xz * clouds.far;
+		let a = airAt( there );
+		// ( where the smoke over them is thin they are as any other: a single dark one against a bright sky looks cut out )
+		let under = smoothstep( 0.6, 1.9, 2.0 * a.pall.w * a.pall.y );
+		dims = pastAirBy( a, a.lies.x ).round * mix( 1.0, daySent( there ), under );
+		clouds.light = clouds.light * dims + ( 1.0 - clouds.left ) * 0.07 * under * a.glow.rgb;
 
 	}
 	var stop = 1e9;
@@ -106,7 +122,7 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 			l = l * air.a + air.xyz * ( 1.0 - air.a );
 
 		}
-		if ( heavens.ring.z > 0.0 && apart( d, V.sun.xyz ) < FACE ) { l += clouds.left * SHINES * heavens.ring.z * sunlight( V.eye.z ); }
+		if ( heavens.ring.z > 0.0 ) { l += clouds.left * heavens.ring.z * face( apart( d, V.sun.xyz ) ); }
 
 	}
 	// ( from high up one sees it through the clouds, and those hide it )
@@ -137,7 +153,7 @@ fn over_round( mid: vec3f, wide: f32, k: u32 ) -> vec3f {
 	for ( var k = 0u; k < 64u; k ++ ) {
 
 		moon += textureSampleLevel( dome, smooth_, domed( over_round( heavens.moon.xyz, heavens.moon.w, k ) ), 0.0 ).w / 64.0;
-		let d = over_round( V.sun.xyz, FACE, k );
+		let d = over_round( V.sun.xyz, FACE * heavens.right.w, k );
 		if ( meets_sea( V.eye.xyz, d ) > 1e8 ) { sun += textureSampleLevel( dome, smooth_, domed( d ), 0.0 ).w / 64.0 * vec4f( d, 1.0 ); }
 
 	}

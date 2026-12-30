@@ -19,6 +19,8 @@ const round = ( [ x, z ]: Place, far: number, uneven = 0, from = 0, to = 360, ma
 
 /** points by the way they lie from the middle of the world ( degrees, from east round by south ) and how far ( kilometres ) */
 const about = ( ...points: [ number, number ][] ): Place[] => points.map( ( [ way, far ] ) => [ 1000 * far * Math.cos( way * Math.PI / 180 ), 1000 * far * Math.sin( way * Math.PI / 180 ) ] );
+/** where the air of a place lies: all of it from `edge` metres inside on */
+const airy = ( area: Place[], edge: number ): Sketch => ( { area, edge, rough: 900 } );
 
 // The lie of the land is that of the Classic of Mountains and Seas: a country within the four seas, and beyond these, round about,
 // the outer lands and the great wilds, to where the sun comes up and goes down. Each has its quarter there: the mountain of the
@@ -157,8 +159,15 @@ export const realm: Recipe = {
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
-	// ( each reaches some kilometres farther than its ground, for one is to come into it little by little )
-	airs: { high: { area: round( MOUNTAIN, 15500 ), edge: 7500, rough: 2500 }, burnt: { area: round( FIRE, 10500, 0.12 ), edge: 6500, rough: 2500 }, sands: { area: SANDS, edge: 5000, rough: 2500 }, ice: { area: FROZEN, edge: 5500, rough: 2500 } },
+	// ( each reaches so far beyond its ground that who sees all of a place from outside stands in its air already, and comes into it over kilometres )
+	airs: {
+		high: airy( round( MOUNTAIN, 17500 ), 8000 ), burnt: airy( round( [ FIRE[ 0 ] + 1700, FIRE[ 1 ] + 500 ], 11000, 0.1 ), 5500 ), sands: airy( SANDS, 5000 ),
+		ice: airy( [ [ - 22500, - 60000 ], [ - 22500, - 31500 ], [ - 19500, - 28500 ], [ 0, - 28500 ], [ 17500, - 28500 ], [ 24500, - 32000 ], [ 29500, - 38500 ], [ 29500, - 60000 ] ], 5500 ),
+		gloom: airy( round( [ DARKEST[ 0 ] + 800, DARKEST[ 1 ] - 2000 ], 15000, 0.12 ), 6000 ), rent: airy( round( BROKEN, 15500, 0.1 ), 7000 ),
+		dusk: airy( [ [ - 60000, - 21000 ], [ - 31500, - 21000 ], [ - 28000, - 9000 ], [ - 28000, 2000 ], [ - 30500, 13000 ], [ - 38000, 16500 ], [ - 60000, 14000 ] ], 5000 ),
+		jade: airy( [ [ - 17000, 25000 ], [ 23000, 25000 ], [ 27000, 36000 ], [ 22000, 60000 ], [ - 18000, 60000 ], [ - 20500, 40000 ] ], 7000 ),
+		pearl: airy( round( ISLAND, 14500, 0.1 ), 6500 ), dawn: airy( round( about( [ 2, 41 ] )[ 0 ], 14000, 0.1 ), 6500 ), abyss: airy( round( HOLE, 12500 ), 6000 ),
+	},
 	levels: [
 		{ cell: 16, eras: [
 			{ years: 3e6, steps: 44, cell: 64, acts: [
