@@ -13,6 +13,10 @@ follows.
   added there, for every thing of its kind.
 - Sizes, counts and colours are those of the real thing, and a file's header names it. A colour is a
   linear reflectance in white light, never one that makes up for the light of a picture.
+- What this world is told beyond the real one is told once, and what things are made of stays real. How far
+  its greens and stones stand from nature's is `ColourLaw.ts`, through which the catalogues pass every plant
+  and ground: no list presses a colour itself. How high its eaves sweep is `SOARING` in
+  `buildings/cultivation/Planning.ts`; the buildings of real ages keep their own rules.
 - What several things share has a name and is told once (`Common.ts`, `Coats.ts`, `Ground.ts`).
 - A way of building stands at the root of `buildings/`, whatever age it was first made for, and imports nothing
   from an age's folder. An age's folder holds its numbers, its lists of materials, its plans and its samples.

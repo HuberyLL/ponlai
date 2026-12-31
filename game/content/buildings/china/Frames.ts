@@ -62,5 +62,9 @@ export function oldHall( part: number, steps: 1 | 2 | 3 | 4 ): Hall {
 
 }
 
-/** How a corner sweeps in the Qing: three rafters out, four up, from the first purlin inside the posts. */
-export const sweptQing = ( { rafter }: SmallHouse, reach: number ) => ( { out: 3 * rafter, up: 4 * rafter, reach } );
+/** How far the corners of an eave go out and up, in rafters. */
+export interface Swept { out: number; up: number }
+/** by the rule of the Qing: three out, four up */
+export const QING: Swept = { out: 3, up: 4 };
+/** How a corner sweeps, from so far inside the posts. */
+export const sweptBy = ( { rafter }: SmallHouse, reach: number, { out, up } = QING ) => ( { out: out * rafter, up: up * rafter, reach } );

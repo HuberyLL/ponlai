@@ -6,7 +6,7 @@
 // moulded foot.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Corner, type FramePlan, type Rail, type Skeleton, type Wall, bones, frameOf, inBays, rectangle, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { greatHall, smallHouse, stepped } from './Frames.ts';
+import { type Swept, QING, greatHall, smallHouse, stepped, sweptBy } from './Frames.ts';
 import { all } from './Houses.ts';
 
 const level = ( long: number, high: number ): Wall[ 'head' ] => [ [ 0, high ], [ long, high ] ];
@@ -59,17 +59,16 @@ export function hangingGate( bay: number, { deep = 2.2, out = 0.9, high = 0.95 }
 
 }
 
-/** How a crest is drawn: how steep its roof is at the ridge, and how far out and up its corners sweep, in rafters. */
-export interface Crest { steep: number; out: number; up: number }
-/** as the Qing board has it */
-const PLAIN: Crest = { steep: 0.6, out: 3, up: 4 };
+/** How a crest is drawn: how steep its roof is, and how its corners sweep. */
+export interface Crest extends Swept { steep: number }
+const PLAIN: Crest = { steep: 0.6, ...QING };
 /** A roof on a line, with the brackets that carry it: what stands over a bay of a memorial arch. */
-function crest( wide: number, x: number, y: number, mouth: number, tiers: 3 | 5 | 7, sets: number, { steep, out, up }: Crest ): Skeleton {
+function crest( wide: number, x: number, y: number, mouth: number, tiers: 3 | 5 | 7, sets: number, { steep, ...swept }: Crest ): Skeleton {
 
 	const h = greatHall( mouth, tiers ), first = h.brackets!.reach, THIN = 0.04;
 	const plan: FramePlan = {
 		...h, corners: rectangle( wide, THIN ).map( ( [ a, b ] ): Corner => [ a + x, b ] ), bays: [ [ wide ], [ THIN ], [ wide ], [ THIN ] ], posts: { high: 0, radius: h.posts.radius }, brackets: { ...h.brackets!, between: [ [ sets ], [ 0 ], [ sets ], [ 0 ] ] },
-		steps: [ [ first, steep * first ], [ THIN / 2, 0.02 ] ], eave: { out: first + 11 * mouth, flatter: { share: 1 / 3, slope: 0.4 } }, closing: { as: 'hips' }, sweep: { out: out * h.rafter, up: up * h.rafter, reach: THIN / 2 }, floor: { high: 0, out: 0 }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ], wall: { thick: 0.1, out: 0.05 },
+		steps: [ [ first, steep * first ], [ THIN / 2, 0.02 ] ], eave: { out: first + 11 * mouth, flatter: { share: 1 / 3, slope: 0.4 } }, closing: { as: 'hips' }, sweep: sweptBy( h, THIN / 2, swept ), floor: { high: 0, out: 0 }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ], wall: { thick: 0.1, out: 0.05 },
 	}, s = frameOf( plan, y ), flat = ( v: Vec ): Vec => [ v[ 0 ], v[ 1 ], 0 ];
 	return bones( {
 		roofs: s.roofs, bars: s.bars.filter( ( { as } ) => as === 'purlin' || as === 'hip' ),

@@ -4,11 +4,16 @@
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Skeleton, bones, moved, rectangle, ringOf, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { put } from '../Put.ts';
+import type { Swept } from '../china/Frames.ts';
 import { lifted } from '../china/Houses.ts';
 
 type Tiers = Parameters<typeof terraced>[ 1 ];
 type Stairs = NonNullable<NonNullable<Parameters<typeof terraced>[ 2 ]>[ 'stairs' ]>;
 export const highOf = ( tiers: Tiers ): number => tiers.reduce( ( t, q ) => t + q.high, 0 );
+/** So many steps of a terrace, each so high, each so far within the one below. */
+export const tiered = ( count: number, high: number, within: number ): Tiers => Array.from( { length: count }, ( _, k ) => ( { high, out: ( count - 1 - k ) * within } ) );
+/** How the corners of an eave sweep where people fly: three times as far up as a carpenter would dare. */
+export const SOARING: Swept = { out: 6, up: 13 };
 /** Things set down and nothing else. */
 export const things = ( ...of: ReadonlyArray<ReturnType<typeof put>> ): Skeleton => bones( { posts: [ ...of ] } );
 /** A terrace of some tiers round an outline, with rails and stairs, and what stands on it. */
