@@ -47,8 +47,8 @@ const UNDER = 0.7;
 const DUSTY = 0.35;
 /** between what heights of the sun, degrees, the lens begins to close for a bright side of the sky: against a low sun the land is dark as it is */
 const SQUINTS = [ 6, 16 ] as const;
-/** And how low, so that it does for the moon. */
-const NIGHT = - 6;
+/** And how low, so that it does for the moon, and how much more: that is as wide as a hand at arm's length, and so is its light on the sea. */
+const NIGHT = - 6, MOONLIT = 1.7;
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
@@ -385,7 +385,8 @@ export class Sky {
 		used.under.after( heard.under, on );
 		used.wider.after( - 0.75 * Math.log2( 1 - 0.88 * share ), on );
 		used.dusty.after( dusty, on );
-		used.squint.after( squints && squints * this.dazzles * Math.min( Math.max( ( this.live!.now.day.sun.up - SQUINTS[ 0 ] ) / ( SQUINTS[ 1 ] - SQUINTS[ 0 ] ), ( NIGHT - this.live!.now.day.sun.up ) / 6, 0 ), 1 ), on );
+		const { up: high } = this.live!.now.day.sun, within = ( v: number ): number => Math.min( Math.max( v, 0 ), 1 );
+		used.squint.after( squints && squints * this.dazzles * ( within( ( high - SQUINTS[ 0 ] ) / ( SQUINTS[ 1 ] - SQUINTS[ 0 ] ) ) + MOONLIT * within( ( NIGHT - high ) / 6 ) ), on );
 
 	}
 

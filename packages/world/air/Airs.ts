@@ -122,8 +122,8 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	},
 	// where the foxes with nine tails are: a rose haze in which nothing is quite sure, and small blue fires once it gets dark
 	foxes: {
-		sky: { turns: [ 2.1, 0.95, 1.2 ], sun: [ 1.08, 0.97, 0.88 ], haze: 1.7, face: 6 }, dust: { colour: [ 1, 0.84, 0.82 ], thick: 0.075, tall: 420 }, uneven: 0.8,
-		pools: 0.65, rains: 0.6, drifts: { petals: 0.16, motes: 0.3 }, motes: [ 0.3, 0.75, 1 ], lean: { ...SOFT, darks: [ 0.98, 0.96, 1.08 ], lights: [ 1.1, 0.965, 0.95 ], chroma: 1.05, blues: 0.8, print: 1.02, fill: 2, foot: 0.045, ev: - 0.45 }, glares: 0.55,
+		sky: { turns: [ 2.3, 0.9, 1.15 ], sun: [ 1.16, 0.94, 0.84 ], haze: 1.7, face: 6 }, dust: { colour: [ 1, 0.8, 0.8 ], thick: 0.075, tall: 420 }, uneven: 0.8,
+		pools: 0.65, rains: 0.6, drifts: { petals: 0.16, motes: 0.3 }, motes: [ 0.3, 0.75, 1 ], lean: { ...SOFT, darks: [ 0.98, 0.96, 1.08 ], lights: [ 1.14, 0.95, 0.94 ], chroma: 1.15, blues: 0.8, print: 1.02, fill: 2, foot: 0.045, ev: - 0.35 }, glares: 0.35,
 	},
 	// a lake as a painter of old has it: rain like smoke, and one ink, thinner and thinner with the distance
 	ink: {
