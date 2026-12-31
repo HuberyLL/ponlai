@@ -9,6 +9,7 @@
 import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
 import { type Vec, GOLDEN, along, axisThrough, gauss, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { GrownMesh } from './GrownMesh.ts';
+import { placeOneOf } from './Repeat.ts';
 import type { Span } from './Ring.ts';
 import { type Roots, growRoots } from './Roots.ts';
 import { type Shoot, addShoot } from './Shoot.ts';
@@ -41,6 +42,8 @@ export interface Branched {
 	limbs?: {
 		/** off each stem's head */
 		count: number;
+		/** they stand at the same angle from one to the next, as roads do at a crossing, not at a leaf's golden one, and are about as long as each other */
+		even?: boolean;
 		/** from the upright, radians: the steepest's and the flattest's */
 		angle: Span;
 		/** metres of a main limb before it forks */
@@ -68,14 +71,19 @@ export interface Branched {
 	/** the finest twig's radius, metres, and the pipe rule's power */
 	twig: number;
 	pipe: number;
+	/** where it forks, over how many metres its thickness passes from the one to the other (0: at once) */
+	ease?: number;
 	surface: string;
+	/** the side of the bark's tile, metres (0.35), and how long the swellings along the wood are (0.6): both for a common tree's thickness, and as much more on a stem of metres, or it is woven all over and stands in rings */
+	tile?: number;
+	swells?: number;
 	/** the age of old and of young wood (Surface.ts) */
 	age: Span;
 	flare: { by: number; over: number; roots: number };
 	/** the bark's own shape on the stems and the great limbs: its ridges, how many on a metre of the girth, and the metres from one vertex to the next */
 	relief?: Omit<Cords, 'count'> & { across: number; fine: number };
 	/** the leafy twigs: how many different ones, and where a limb is thin enough to bear them, metres */
-	spray: { shoot: Shoot; variants: number; size: Span; below: number; /** share of the places used, and how many stand on each (1) */ share: number; per?: number; /** how far they turn to the outside and to the sky */ out: number; sky: number; age: Span; /** how much one tree and one twig differ in warmth, against what leaves do (1): a pale flower turned as far would be of another colour */ hue?: number };
+	spray: { shoot: Shoot; variants: number; /** what hangs from them hangs straight down, whichever way they point: each of the variants is grown at every slope */ plumb?: boolean; size: Span; below: number; /** share of the places used, and how many stand on each (1) */ share: number; per?: number; /** how far they turn to the outside and to the sky */ out: number; sky: number; age: Span; /** how much one tree and one twig differ in warmth, against what leaves do (1): a pale flower turned as far would be of another colour */ hue?: number };
 	/** how many sprays over one it takes to shade it off */
 	shade: number;
 	/** the height under which none stands, metres: 0.8 of the fork by itself; a spruce, whose stem goes to its very top, has its lowest far below that */
@@ -177,8 +185,8 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		if ( limbs ) for ( let j = 0; j < limbs.count; j ++ ) {
 
 			// (a stem that leans has its limbs on the side it leans to)
-			const share = ( j + 0.5 ) / limbs.count, tilt = mix( limbs.angle[ 0 ], limbs.angle[ 1 ], share ) * vary( rng, 0.12 ), round = stems > 1 ? a + ( ( j * 0.618 % 1 ) - 0.5 ) * ( 9.4 / stems + 1.2 ) : a + j * GOLDEN;
-			limb( from, [ Math.sin( tilt ) * Math.cos( round ), Math.cos( tilt ), Math.sin( tilt ) * Math.sin( round ) ], 0, mix( 0.4, 1.1, rng() ) );
+			const share = ( j + 0.5 ) / limbs.count, tilt = mix( limbs.angle[ 0 ], limbs.angle[ 1 ], share ) * vary( rng, 0.12 ), round = stems > 1 ? a + ( ( j * 0.618 % 1 ) - 0.5 ) * ( 9.4 / stems + 1.2 ) : a + j * ( limbs.even ? 6.283 / limbs.count : GOLDEN );
+			limb( from, [ Math.sin( tilt ) * Math.cos( round ), Math.cos( tilt ), Math.sin( tilt ) * Math.sin( round ) ], 0, mix( limbs.even ? 0.85 : 0.4, 1.1, rng() ) );
 
 		}
 
@@ -270,7 +278,7 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 	// the leafy twigs: on every tip and along the thin wood, out and to the sky
 	// (one tree is greener, browner or paler than the next)
 	const { spray } = plant, kinds: number[] = [], lightness = vary( rng, 0.16 ), hue = spray.hue ?? 1, warmth = gauss( rng ) * 0.55 * hue, older = gauss( rng ) * 0.05;
-	for ( let k = 0; k < spray.variants; k ++ ) {
+	if ( ! spray.plumb ) for ( let k = 0; k < spray.variants; k ++ ) {
 
 		const kind = new GrownMesh(), own = mulberry32( ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 11, 0x27D4EB2F ) ) >>> 0 );
 		addShoot( kind, spray.shoot, [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], { age: mix( spray.age[ 0 ], spray.age[ 1 ], own() ) + older, lightness: lightness * vary( own, 0.12 ), warmth: warmth + gauss( own ) * 0.3 * hue, reach: 0, phase: own(), size: 1, broad: 1 }, own );
@@ -323,7 +331,8 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 		let over = 0;
 		for ( let i = - 2; i <= 2; i ++ ) for ( let j = - 2; j <= 2; j ++ ) for ( const y of columns.get( column( a.at[ 0 ] + i * cell, a.at[ 2 ] + j * cell ) ) ?? [] ) if ( y - a.at[ 1 ] > 0.25 + 0.5 * cell * Math.hypot( i, j ) ) over ++;
 		if ( rng() > Math.exp( - Math.max( 0, over - plant.shade ) / plant.shade ) ) continue;
-		mesh.repeats.place( a.at, a.dir, a.face, a.size, kinds[ Math.floor( rng() * spray.variants ) ], a.reach, vary( rng, 0.1 ) );
+		if ( spray.plumb ) placeOneOf( mesh, spray.shoot, { count: spray.variants, age: spray.age }, a.at, a.dir, { size: a.size, broad: 1, reach: a.reach, phase: 0, age: 0, warmth: 0, lightness: lightness * vary( rng, 0.1 ) }, rng );
+		else mesh.repeats.place( a.at, a.dir, a.face, a.size, kinds[ Math.floor( rng() * spray.variants ) ], a.reach, vary( rng, 0.1 ) );
 		alive[ a.on ] = 2;
 
 	}
@@ -364,6 +373,24 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 		// a side limb comes out of its bearer's middle with a collar
 		if ( before >= 0 ) r[ 0 ] = Math.min( radius[ before ] * 0.9, r[ 1 ] * 1.7 );
 		else points[ 0 ] = [ points[ 0 ][ 0 ], - 0.25, points[ 0 ][ 2 ] ];
+		if ( plant.ease ) {
+
+			const reach = Math.ceil( plant.ease / plant.step ), own = [ ...r ];
+			for ( let k = 0; k < r.length; k ++ ) {
+
+				let sum = 0, all = 0;
+				for ( let j = Math.max( 0, k - reach ); j <= Math.min( r.length - 1, k + reach ); j ++ ) {
+
+					const w = 1 + reach - Math.abs( j - k );
+					sum += w * own[ j ];
+					all += w;
+
+				}
+				r[ k ] = sum / all;
+
+			}
+
+		}
 		const axis = axisThrough( points, [ 0.31, 0.2, 0.93 ] ), steps = axis.steps, foot = before < 0;
 		const at = ( u: number ) => {
 
@@ -376,7 +403,7 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 		const shape = ( a: number, u: number ) => {
 
 			const big = at( u );
-			let k = 1 + ( big > 0.02 ? 0.13 * fbm2( Math.cos( a ) * 1.1 + u * axis.length * 1.6 + o + limb, Math.sin( a ) * 1.1 + limb * 3.7, 3 ) : 0 );
+			let k = 1 + ( big > 0.02 ? 0.13 * fbm2( Math.cos( a ) * 1.1 + u * axis.length * ( plant.swells ? 1 / plant.swells : 1.6 ) + o + limb, Math.sin( a ) * 1.1 + limb * 3.7, 3 ) : 0 );
 			if ( foot ) {
 
 				const h = Math.max( 0, points[ 0 ][ 1 ] + u * axis.length ), lobe = Math.max( - 0.3, Math.cos( a * flare.roots + spin ) + 0.5 * Math.cos( a * ( flare.roots + 2 ) + 2 * spin ) );
@@ -388,7 +415,7 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 
 		};
 		const own = rng();
-		addStem( wood, axis, at, sides, { tone: ( u ) => [ mix( plant.age[ 1 ], plant.age[ 0 ], Math.min( 1, at( u ) / 0.05 ) ), 1, 0, own ], shape, tile: 0.35, rows: ridges ? Math.round( axis.length / relief!.fine ) : steps * ( r[ 1 ] > 0.03 ? 3 : 1 ), reach: points[ 0 ][ 1 ], phase: own } );
+		addStem( wood, axis, at, sides, { tone: ( u ) => [ mix( plant.age[ 1 ], plant.age[ 0 ], Math.min( 1, at( u ) / 0.05 ) ), 1, 0, own ], shape, tile: plant.tile ?? 0.35, rows: ridges ? Math.round( axis.length / relief!.fine ) : steps * ( r[ 1 ] > 0.03 ? 3 : 1 ), reach: points[ 0 ][ 1 ], phase: own } );
 		if ( r[ 1 ] > 0.02 ) limbs.forEach( ( d, k ) => dressStem( mesh, axis, ( u, a ) => at( u ) * shape( a, u ), d, 0, ( Math.imul( seed + limb * 131, 0x9E3779B1 ) ^ Math.imul( k + 5, 0x85EBCA6B ) ) >>> 0 ) );
 		limb ++;
 

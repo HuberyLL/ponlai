@@ -19,6 +19,8 @@ export interface Trunk {
 	sides: number;
 	/** rows a metre (as many as its scales or its scars need) */
 	fine?: number;
+	/** the side of its surface's tile, metres (0.18) */
+	tile?: number;
 	bend: Bend;
 	/** how far it leans at the foot, radians */
 	lean?: number;
@@ -136,7 +138,7 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 	const skin = addStem( mesh.surface( plant.surface ), axis, radius, plant.sides, {
 		tone,
 		...( source ? { fused: { skin: source.skin, body: body! }, relief: ( a, u, own ) => radius( u ) * lumpy( a, u * axis.length ) * smoothstep( 0.5, 1, own ) + ( scales ? scales( a, u * axis.length )[ 0 ] : 0 ) } : { shape } ),
-		stain: scales && ( ( a, u ) => scales( a, u * axis.length )[ 1 ] ), tile: 0.18, rows: Math.round( axis.length * ( plant.fine ?? ( plant.cobbles ? 7 / plant.cobbles.small : scars ? 260 : 60 ) ) ), reach: 0, phase: 0,
+		stain: scales && ( ( a, u ) => scales( a, u * axis.length )[ 1 ] ), tile: plant.tile ?? 0.18, rows: Math.round( axis.length * ( plant.fine ?? ( plant.cobbles ? 7 / plant.cobbles.small : scars ? 260 : 60 ) ) ), reach: 0, phase: 0,
 	} );
 	( plant.dress ?? [] ).forEach( ( d, k ) => dressStem( mesh, axis, skin, d, 0, ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 5, 0x85EBCA6B ) ) >>> 0 ) );
 	if ( source ) source.later.forEach( ( write ) => write() );
