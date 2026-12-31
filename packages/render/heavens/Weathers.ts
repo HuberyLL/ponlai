@@ -157,6 +157,8 @@ const OTHERS = 0.01;
 const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries( ( Object.keys( a ) as ( keyof Laid )[] ).map( ( key ) => [ key, a[ key ] === b[ key ] ? a[ key ] : between( a[ key ], b[ key ], f ) ] ) ) as unknown as Laid;
 /** m: from how far off the lightning of a place's own storm is seen: always, and hardly ever; and how large the squares are into which the weather's own storm is parted for it, over a land that is wider than one storm. */
 const FLASHES = [ 15e3, 32e3 ] as const, FIELD = 9000;
+/** m: from how far off its strokes are as bright as they look: under a place's own low and thick clouds, and in the weather's own storm, whose clouds let far more of it through. */
+const GLARE = [ 3500, 1900 ] as const;
 /** The share of what lifts the clouds over high land that a place's own weather is lifted by: it hangs low, and the mountains round it stand out of it. */
 const LOWER = 0.45;
 /** g/m3 less, and nothing is left of a layer that belongs to one place; it is closed over all of that but for a few thin places, and ends softly, for its rim is seen from near, and about where the place does. */
@@ -283,9 +285,9 @@ export class Skies {
 		const { climes, lift = 0 } = this.options, front = this.front(), all = Math.min( Math.max( this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ).drops - 1, 0 ), 1 );
 		if ( ! climes ) return { share: all, up: lift };
 		const off = ( { at }: Clime ): number => Math.hypot( x - at[ 0 ], y - at[ 1 ] ), one = climes.filter( ( { weather } ) => SKIES[ weather ].drops > 1 ).sort( ( a, b ) => off( a ) - off( b ) )[ 0 ];
-		if ( one && ( all === 0 || climeAt( one, [ x, y ] ) > 0 ) ) return { share: 1 - step( ...FLASHES, off( one ) ), field: { at: one.at, wide: one.wide, seed: climes.indexOf( one ) + 1 }, up: LOWER * lift };
+		if ( one && ( all === 0 || climeAt( one, [ x, y ] ) > 0 ) ) return { share: 1 - step( ...FLASHES, off( one ) ), field: { at: one.at, wide: one.wide, seed: climes.indexOf( one ) + 1, off: GLARE[ 0 ] }, up: LOWER * lift };
 		const [ i, j ] = [ x, y ].map( ( v ) => Math.round( v / FIELD ) );
-		return { share: all, field: { at: [ i * FIELD, j * FIELD ], wide: FIELD, seed: 100 + Math.floor( 900 * hash( i, j, 9301 )[ 0 ] ) }, up: lift };
+		return { share: all, field: { at: [ i * FIELD, j * FIELD ], wide: FIELD, seed: 100 + Math.floor( 900 * hash( i, j, 9301 )[ 0 ] ), off: GLARE[ 1 ] }, up: lift };
 
 	}
 

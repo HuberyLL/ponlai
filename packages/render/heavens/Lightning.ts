@@ -22,8 +22,8 @@ export interface Stroke extends Flash {
 	beats: [ number, number ][];
 }
 
-/** A storm that stands somewhere else than round the origin: its middle, m, how far it goes, and a number of its own. */
-export interface Field { at: readonly [ number, number ]; wide: number; seed: number }
+/** A storm that stands somewhere else than round the origin: its middle, m, how far it goes, and a number of its own. Its strokes are all as bright as if they were `off` so many m, for the eye may be anywhere. */
+export interface Field { at: readonly [ number, number ]; wide: number; seed: number; off: number }
 
 /** s that have one stroke at most, how likely one is in a full storm, and how late in them it may begin: between two there is a second or nearly, in which the light of the next one is found. */
 const SLOT = 3, OFTEN = 0.9, LATE = 0.9;
@@ -34,8 +34,8 @@ const DOWN = 0.35;
 const TINT: V3 = [ 0.7, 0.88, 1 ];
 /** Its light by how far off it is, so that one far out over the sea still tells; m. */
 const LIGHT = { within: 0.02, down: 0.011, nearest: 2400 };
-/** m: a storm round the origin has its strokes so far out, about; and those of another are as bright as if all were so far off, for the eye may be anywhere. */
-const OUT = 9000, OFF = 3500;
+/** m: a storm round the origin has its strokes so far out, about. */
+const OUT = 9000;
 const PIECES = 24;
 
 type Random = () => number;
@@ -79,7 +79,7 @@ function struck( seed: number, slot: number, share: number, field?: Field, up = 
 	const own = crooked( ends, down ? 0.17 : 0.3, 5, next ), long = far( ends[ 0 ], ends[ 1 ] );
 	// what lights the clouds: places along it, each with the share of the piece after it
 	const uneven = Array.from( { length: PIECES }, () => Math.exp( normal( next ) * ( down ? 0.15 : 0.5 ) ) ), mean = uneven.slice( 0, - 1 ).reduce( ( s, v ) => s + v, 0 ) / ( PIECES - 1 );
-	const bolt = uneven.map( ( v, k ) => [ ...own[ Math.round( k * ( own.length - 1 ) / ( PIECES - 1 ) ) ], v / mean ] ), light = ( down ? LIGHT.down : LIGHT.within * ( 0.8 + 0.5 * next() ) ) * ( field ? OFF : Math.max( off, LIGHT.nearest ) ) ** 2;
+	const bolt = uneven.map( ( v, k ) => [ ...own[ Math.round( k * ( own.length - 1 ) / ( PIECES - 1 ) ) ], v / mean ] ), light = ( down ? LIGHT.down : LIGHT.within * ( 0.8 + 0.5 * next() ) ) * ( field ? field.off : Math.max( off, LIGHT.nearest ) ) ** 2;
 	// for the eye: the same line with finer bends, and a few forks
 	const lines: { line: V3[]; much: number }[] = [ { line: crooked( own, 0.12, 3, next ), much: 1 } ];
 	for ( let k = 0; k < 4; k ++ ) {
@@ -117,6 +117,14 @@ export function strokeNext( seed: number, t: number, share: number, ahead: numbe
 
 	}
 	return null;
+
+}
+
+/** By how much one of a field is dimmed for an eye that is nearer to it than all of them are taken to be: right under it the whole sky would be white. */
+export function nearBy( { bolt }: Stroke, { off }: Field, eye: readonly number[] ): number {
+
+	const [ x, y, z ] = bolt[ PIECES / 2 ];
+	return Math.min( Math.hypot( x - eye[ 0 ], y - eye[ 1 ], z - eye[ 2 ] ) / off, 1 ) ** 2;
 
 }
 
