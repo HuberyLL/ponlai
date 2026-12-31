@@ -118,27 +118,27 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	// the thunder's own lake: it never clears up here, all is slate and violet, and the water has a charge on it that glows
 	thunder: {
 		weather: 'storm', sky: { turns: [ 1.25, 0.72, 1.45 ], sun: [ 0.86, 0.84, 1 ], haze: 1.4 }, dust: { colour: [ 0.72, 0.69, 0.92 ], thick: 0.045, tall: 420 }, uneven: 0.85, glow: { light: [ 0.03, 0.016, 0.075 ], tall: 260 },
-		pools: 0.2, rains: 0.7, drifts: { motes: 0.25 }, motes: [ 0.7, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.94, 0.94, 1.12 ], lights: [ 1, 0.975, 1.05 ], chroma: 0.72, print: 1.12, fill: 1.3, foot: 0.035, ev: - 0.65 }, glares: 0.2,
+		pools: 0.2, rains: 0.7, drifts: { motes: 0.25 }, motes: [ 0.7, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.94, 0.94, 1.12 ], lights: [ 1, 0.975, 1.05 ], chroma: 0.72, blues: 0.72, print: 1.12, fill: 1.3, foot: 0.035, ev: - 0.65 }, glares: 0.2,
 	},
 	// where the foxes with nine tails are: a rose haze in which nothing is quite sure, and small blue fires once it gets dark
 	foxes: {
-		sky: { turns: [ 2.1, 0.95, 1.2 ], sun: [ 1.08, 0.97, 0.88 ], haze: 1.7, face: 6 }, dust: { colour: [ 1, 0.84, 0.82 ], thick: 0.06, tall: 420 }, uneven: 0.8,
-		pools: 1.15, rains: 0.6, drifts: { petals: 0.16, motes: 0.3 }, motes: [ 0.3, 0.75, 1 ], lean: { ...SOFT, darks: [ 0.98, 0.96, 1.08 ], lights: [ 1.07, 0.985, 0.94 ], chroma: 1.02, print: 1.02, fill: 2, foot: 0.045, ev: - 0.45 }, glares: 0.3,
+		sky: { turns: [ 2.1, 0.95, 1.2 ], sun: [ 1.08, 0.97, 0.88 ], haze: 1.7, face: 6 }, dust: { colour: [ 1, 0.84, 0.82 ], thick: 0.075, tall: 420 }, uneven: 0.8,
+		pools: 0.65, rains: 0.6, drifts: { petals: 0.16, motes: 0.3 }, motes: [ 0.3, 0.75, 1 ], lean: { ...SOFT, darks: [ 0.98, 0.96, 1.08 ], lights: [ 1.1, 0.965, 0.95 ], chroma: 1.05, blues: 0.8, print: 1.02, fill: 2, foot: 0.045, ev: - 0.45 }, glares: 0.55,
 	},
 	// a lake as a painter of old has it: rain like smoke, and one ink, thinner and thinner with the distance
 	ink: {
 		weather: 'rain', sky: { turns: [ 0.95, 1.05, 0.95 ], sun: [ 0.98, 1, 0.98 ], haze: 1.8 }, dust: { colour: [ 0.92, 0.96, 0.97 ], thick: 0.1, tall: 480 }, uneven: 0.8,
-		pools: 1, rains: 0.5, lean: { ...SOFT, darks: [ 0.96, 1, 1.03 ], lights: [ 1.005, 1.005, 0.985 ], chroma: 0.4, print: 1.06, fill: 1.3, foot: 0.05, ev: - 0.25 }, glares: 0.2,
+		pools: 0.5, rains: 0.5, lean: { ...SOFT, darks: [ 0.96, 1, 1.03 ], lights: [ 1.005, 1.005, 0.985 ], chroma: 0.24, print: 1.06, fill: 1.3, foot: 0.05, ev: - 0.25 }, glares: 0.2,
 	},
 	// where people have wings: over all weather, a deep sky and white light, and nothing under one but clouds
 	winged: {
-		weather: 'clear', sky: { turns: [ 0.72, 0.85, 1.3 ], sun: [ 1.08, 1.03, 0.94 ], haze: 0.8 }, dust: { colour: CLEAN, thick: 0.006, tall: 1200 }, uneven: 0.5,
-		pools: 1.55, rains: 0, drifts: { motes: 0.05 }, motes: [ 1, 0.95, 0.75 ], lean: { ...SOFT, darks: [ 0.95, 0.99, 1.08 ], lights: [ 1.03, 1.01, 0.97 ], chroma: 1.15, blues: 1.05, print: 1.12, fill: 1.4, foot: 0.03, ev: - 0.3 }, glares: 0.3,
+		weather: 'clear', sky: { turns: [ 0.8, 0.9, 1.2 ], sun: [ 1.08, 1.03, 0.94 ], haze: 0.8 }, dust: { colour: CLEAN, thick: 0.006, tall: 1200 }, uneven: 0.5,
+		pools: 1.55, rains: 0, drifts: { motes: 0.05 }, motes: [ 1, 0.95, 0.75 ], lean: { ...SOFT, darks: [ 0.95, 0.99, 1.08 ], lights: [ 1.03, 1.01, 0.97 ], chroma: 1.15, blues: 0.9, print: 1.12, fill: 1.4, foot: 0.03, ev: - 0.3 }, glares: 0.3,
 	},
 	// the plain on which all grain sows itself: warm light through green, and seeds of light that rise from the ground
 	field: {
-		weather: 'fair', sky: { turns: [ 1.05, 1.4, 0.6 ], sun: [ 1.1, 1.04, 0.78 ], haze: 1.2 }, dust: { colour: [ 0.96, 0.97, 0.7 ], thick: 0.03, tall: 320 }, uneven: 0.7, glow: { light: [ 0.012, 0.02, 0.003 ], tall: 160 },
-		pools: 0.7, rains: 1, drifts: { motes: 0.4, petals: 0.05 }, motes: [ 0.75, 1, 0.28 ], lean: { ...SOFT, darks: [ 0.96, 1.03, 0.95 ], lights: [ 1.04, 1.02, 0.88 ], chroma: 1.18, print: 1.06, fill: 1.8, foot: 0.035, ev: - 0.25 }, glares: 0.3,
+		weather: 'fair', sky: { turns: [ 0.95, 1.12, 0.88 ], sun: [ 1.12, 1.03, 0.76 ], haze: 1.1 }, dust: { colour: [ 0.98, 0.96, 0.74 ], thick: 0.022, tall: 320 }, uneven: 0.7, glow: { light: [ 0.005, 0.008, 0.0012 ], tall: 160 },
+		pools: 0.15, rains: 1, drifts: { motes: 0.4, petals: 0.05 }, motes: [ 0.75, 1, 0.28 ], lean: { ...SOFT, darks: [ 0.96, 1.01, 0.98 ], lights: [ 1.05, 1.015, 0.89 ], chroma: 1.18, print: 1.06, fill: 1.8, foot: 0.035, ev: - 0.25 }, glares: 0.3,
 	},
 };
 

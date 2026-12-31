@@ -160,7 +160,7 @@ const FLASHES = [ 15e3, 32e3 ] as const, FIELD = 9000;
 /** The share of what lifts the clouds over high land that a place's own weather is lifted by: it hangs low, and the mountains round it stand out of it. */
 const LOWER = 0.45;
 /** g/m3 less, and nothing is left of a layer that belongs to one place; it is closed over all of that but for a few thin places, and ends softly, for its rim is seen from near. */
-const ENDED = 3.5;
+const ENDED = 3.5, SHUT = 0.7;
 /** m/s: a layer is no board that slides by. Where it is damp goes along it by itself, and its eddies rise. */
 const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
 
@@ -278,14 +278,14 @@ export class Skies {
 	}
 
 	/** How much of a storm there is whose lightning is seen from a place, 0 to 1, and where it stands: where a place has one always, that is seen from far away; else it is the weather's own, round the eye. */
-	strikes( t: number, [ x, y ]: readonly number[] ): { share: number; field?: Field } {
+	strikes( t: number, [ x, y ]: readonly number[] ): { share: number; field?: Field; up: number } {
 
-		const { climes } = this.options, front = this.front(), all = Math.min( Math.max( this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ).drops - 1, 0 ), 1 );
-		if ( ! climes ) return { share: all };
+		const { climes, lift = 0 } = this.options, front = this.front(), all = Math.min( Math.max( this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ).drops - 1, 0 ), 1 );
+		if ( ! climes ) return { share: all, up: lift };
 		const off = ( { at }: Clime ): number => Math.hypot( x - at[ 0 ], y - at[ 1 ] ), one = climes.filter( ( { weather } ) => SKIES[ weather ].drops > 1 ).sort( ( a, b ) => off( a ) - off( b ) )[ 0 ];
-		if ( one && ( all === 0 || climeAt( one, [ x, y ] ) > 0 ) ) return { share: 1 - step( ...FLASHES, off( one ) ), field: { at: one.at, wide: one.wide, seed: climes.indexOf( one ) + 1 } };
+		if ( one && ( all === 0 || climeAt( one, [ x, y ] ) > 0 ) ) return { share: 1 - step( ...FLASHES, off( one ) ), field: { at: one.at, wide: one.wide, seed: climes.indexOf( one ) + 1 }, up: LOWER * lift };
 		const [ i, j ] = [ x, y ].map( ( v ) => Math.round( v / FIELD ) );
-		return { share: all, field: { at: [ i * FIELD, j * FIELD ], wide: FIELD, seed: 100 + Math.floor( 900 * hash( i, j, 9301 )[ 0 ] ) } };
+		return { share: all, field: { at: [ i * FIELD, j * FIELD ], wide: FIELD, seed: 100 + Math.floor( 900 * hash( i, j, 9301 )[ 0 ] ) }, up: lift };
 
 	}
 
@@ -334,7 +334,7 @@ export class Skies {
 
 		const { seed, wind = [ 0, 0 ], lift = 0 } = this.options, { page, laid } = LAYERS[ name ], kind = this.held[ weather ], own = laid( kind, high );
 		if ( ! own ) return [];
-		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.5 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] ) } ];
+		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.35 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] + SHUT ) } ];
 
 	}
 

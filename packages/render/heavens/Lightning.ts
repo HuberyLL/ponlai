@@ -69,13 +69,13 @@ function crooked( line: V3[], bends: number, times: number, next: Random ): V3[]
 
 }
 
-function struck( seed: number, slot: number, share: number, field?: Field ): Stroke | null {
+function struck( seed: number, slot: number, share: number, field?: Field, up = 0 ): Stroke | null {
 
 	const [ often, when, one ] = hash( slot, seed + 7919 * ( field?.seed ?? 0 ), 9300 ), [ mx, my ] = field?.at ?? [ 0, 0 ];
 	if ( often >= OFTEN * share ) return null;
 	const next = random( Math.floor( one * 2 ** 32 ) ), down = next() < DOWN, way = 2 * Math.PI * next(), off = ( down ? 1800 + 4200 * next() : 3200 + 5600 * next() ) * ( field ? field.wide / OUT : 1 ), at = ( along: number, aside: number, high: number ): V3 => [ mx + off * Math.cos( way ) + along * Math.cos( way ) - aside * Math.sin( way ), my + off * Math.sin( way ) + along * Math.sin( way ) + aside * Math.cos( way ), high ];
 	const side = next() < 0.5 ? - 1 : 1, wide = 0.6 + 0.6 * next();
-	const ends = down ? [ at( 100 * ( next() - 0.5 ), 0, 900 + 300 * next() ), at( - 100, side * 600 * wide, 0 ) ] : [ at( 0, - side * 650 * wide, 420 + 250 * next() ), at( 300 * ( next() - 0.5 ), side * 650 * wide, 850 + 450 * next() ) ];
+	const ends = down ? [ at( 100 * ( next() - 0.5 ), 0, up + 900 + 300 * next() ), at( - 100, side * 600 * wide, 0 ) ] : [ at( 0, - side * 650 * wide, up + 420 + 250 * next() ), at( 300 * ( next() - 0.5 ), side * 650 * wide, up + 850 + 450 * next() ) ];
 	const own = crooked( ends, down ? 0.17 : 0.3, 5, next ), long = far( ends[ 0 ], ends[ 1 ] );
 	// what lights the clouds: places along it, each with the share of the piece after it
 	const uneven = Array.from( { length: PIECES }, () => Math.exp( normal( next ) * ( down ? 0.15 : 0.5 ) ) ), mean = uneven.slice( 0, - 1 ).reduce( ( s, v ) => s + v, 0 ) / ( PIECES - 1 );
@@ -106,13 +106,13 @@ export function strokeAt( seed: number, t: number, share: number ): Stroke | nul
 
 }
 
-/** The stroke that burns at a time, or that begins within `ahead` s from then: its light in the clouds takes a while to find. */
-export function strokeNext( seed: number, t: number, share: number, ahead: number, field?: Field ): Stroke | null {
+/** The stroke that burns at a time, or that begins within `ahead` s from then: its light in the clouds takes a while to find. `up`: m by which those hang higher than over the sea. */
+export function strokeNext( seed: number, t: number, share: number, ahead: number, field?: Field, up = 0 ): Stroke | null {
 
 	if ( share <= 0 ) return null;
 	for ( let slot = Math.floor( t / SLOT ); slot <= Math.floor( ( t + ahead ) / SLOT ); slot ++ ) {
 
-		const one = struck( seed, slot, share, field );
+		const one = struck( seed, slot, share, field, up );
 		if ( one && t < one.to && t + ahead >= one.from ) return one;
 
 	}

@@ -161,7 +161,8 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		// ( each breathes at its own pace )
 		let breath = pow( 0.5 + 0.5 * sin( ( 0.5 + 0.7 * own.y ) * t + turns.x ), 2.0 );
 		shines = drifting.shines * 0.55 * mix( drifting.tint.rgb, vec3f( 1 ), 0.25 * breath ) * breath;
-		cover *= step( 0.02, breath );
+		// ( one before the very eye is a disc and no spark )
+		cover *= step( 0.02, breath ) * smoothstep( 1.2, 3.0, off );
 
 	}
 	specks[ i ] = Speck( from_, wide, from_ + way, cover, shines, select( 0.5, 1.0, wisp ), 0.35, white, i, pack4x8unorm( vec4f( tint, 1 ) ) );
