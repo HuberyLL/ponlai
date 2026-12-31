@@ -1,5 +1,5 @@
 // needs: common.wgsl, speck.wgsl ( of the light ), frame.wgsl
-// What drifts in the air round the eye ( Drift.ts ): snow, sand, ash, embers, petals and motes of light. Where each is, is told by its number and the second alone.
+// What drifts in the air round the eye ( Drift.ts ): snow, sand, ash, embers, petals, motes of light and dew. Where each is, is told by its number and the second alone.
 //
 // Every one of them goes with the wind through a box that has no ends: what leaves it on one side comes in on the other. The box stands in the
 // world and not with the eye, so that one walks through what is there.
@@ -26,6 +26,7 @@ const ASH = 2u;
 const EMBER = 3u;
 const PETAL = 4u;
 const MOTE = 5u;
+const DEW = 6u;
 
 /** The one of all the places so far apart from each other that lies in the box round a middle. */
 fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( ( p - mid ) / side + 0.5 ) - 0.5 ) * side; }
@@ -42,7 +43,7 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 	let drawn = fract( more.x * 17.0 ) * max( dot( much[ 0 ] + much[ 1 ], vec4f( 1 ) ), 1.0 );
 	var kind = SNOW;
 	var upTo = much[ 0 ].x;
-	while ( kind < MOTE && drawn >= upTo ) { kind ++; upTo += much[ kind >> 2u ][ kind & 3u ]; }
+	while ( kind < DEW && drawn >= upTo ) { kind ++; upTo += much[ kind >> 2u ][ kind & 3u ]; }
 	if ( drawn >= upTo ) { return; }
 	let t = drifting.moment;
 	let blows = vec3f( frame.wind.x, 0, frame.wind.y ) * frame.wind.z;
@@ -116,6 +117,16 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		wide = mix( 0.0025, 0.007, own.z * own.z );
 		hides = 0.85;
 
+	} else if ( kind == DEW ) {
+
+		// ( it comes down as if it weighed next to nothing, and is long for how it falls )
+		goes = blows * 0.12 + vec3f( 0, -0.45 - 0.45 * own.x, 0 );
+		aside = vec3f( 0.12, 0, 0.12 ) * sin( vec3f( 0.7, 0, 0.6 ) * t * ( 0.6 + 0.8 * own.y ) + turns );
+		wide = mix( 0.0014, 0.0034, own.z * own.z );
+		along = vec3f( 0, -5.0 * wide, 0 );
+		hides = 0.45;
+		white = 0.8;
+
 	} else {
 
 		goes = blows * 1.2 + vec3f( 0, 0.5 + 1.1 * own.x, 0 );
@@ -163,6 +174,14 @@ fn boxed( p: vec3f, mid: vec3f, side: vec3f ) -> vec3f { return mid + ( fract( (
 		shines = drifting.shines * 0.55 * mix( drifting.tint.rgb, vec3f( 1 ), 0.25 * breath ) * breath;
 		// ( one before the very eye is a disc and no spark )
 		cover *= step( 0.02, breath ) * smoothstep( 1.2, 3.0, off );
+
+	}
+	if ( kind == DEW ) {
+
+		// ( now and then one catches the light )
+		let glints = pow( 0.5 + 0.5 * sin( ( 1.1 + 1.3 * own.y ) * t + turns.y ), 4.0 );
+		shines = drifting.shines * mix( drifting.tint.rgb, vec3f( 1 ), 0.3 ) * ( 0.1 + 0.5 * glints );
+		cover *= smoothstep( 1.0, 2.5, off );
 
 	}
 	specks[ i ] = Speck( from_, wide, from_ + way, cover, shines, select( 0.5, 1.0, wisp ), 0.35, white, i, pack4x8unorm( vec4f( tint, 1 ) ) );

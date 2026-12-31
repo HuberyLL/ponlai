@@ -119,6 +119,8 @@ const WALL: Place[] = [ ...HIGH, HIGH[ 0 ] ];
 const HERBS: Place = [ - 30500, - 4300 ];
 /** the running sands, with one green valley open to the sea in them, where what fell from the sky has left a bowl, and the tables left standing in the northern part of them */
 const SANDS: Place[] = about( [ 112, 34 ], [ 122, 28.5 ], [ 136, 27 ], [ 150, 28.5 ], [ 161, 33 ], [ 164, 40 ], [ 162, 50 ], [ 147, 49 ], [ 137, 51 ], [ 134, 50 ], [ 133.4, 36.4 ], [ 122.6, 36.4 ], [ 122, 49 ], [ 113, 49 ] );
+/** the middle of that bowl */
+const DEWY: Place = about( [ 128, 40 ] )[ 0 ];
 const TABLES: Place[] = about( [ 141, 33 ], [ 150, 32.5 ], [ 159, 36 ], [ 160, 44 ], [ 150, 45 ], [ 142, 44 ] );
 
 /** a forest of peaks in the far south, and where it walks out into the sea towards the inner land */
@@ -334,6 +336,7 @@ export const realm: Recipe = {
 		pearl: airy( round( ISLAND, 14500, 0.1 ), 6500 ), dawn: airy( round( about( [ 2, 41 ] )[ 0 ], 14000, 0.1 ), 6500 ), abyss: airy( round( HOLE, 12500 ), 6000 ),
 		thunder: airy( round( THUNDER, 8000 ), 4000 ), ink: airy( round( [ LAKE[ 0 ], LAKE[ 1 ] + 700 ], 6300 ), 3000 ), foxes: airy( round( FOXES, 9000 ), 4500 ),
 		winged: airy( round( about( [ 45, 39 ] )[ 0 ], 10500, 0.1 ), 4000 ), field: airy( [ [ - 18000, 900 ], [ - 10500, 200 ], [ - 2500, - 200 ], [ 300, 4500 ], [ - 2000, 9000 ], [ - 9000, 7600 ], [ - 16500, 9000 ] ], 2200 ),
+		dew: airy( round( DEWY, 9000 ), 4500 ),
 	},
 	levels: [
 		{ cell: 16, eras: [
@@ -410,7 +413,7 @@ export const realm: Recipe = {
 				{ do: 'subside', where: { line: TOWN, width: 880, rough: 160 }, floor: 460, uneven: 10 },
 				{ do: 'cleave', from: [ HIDDEN[ 0 ] + 350, HIDDEN[ 1 ] + 100 ], to: [ HIDDEN[ 0 ] + 700, HIDDEN[ 1 ] + 3000 ], wide: 170, floor: [ 448, 300 ] },
 				{ do: 'cleave', from: [ - 52500, 0 ], to: [ - 28500, 0 ], wide: 1250, floor: [ - 60, - 60 ] },
-				{ do: 'strike', at: about( [ 128, 40 ] )[ 0 ], wide: 6400, deep: 18, rim: 230, hill: 300 },
+				{ do: 'strike', at: DEWY, wide: 6400, deep: 18, rim: 230, hill: 300 },
 				{ do: 'water', cut: 3e-6 },
 				{ do: 'collapse' },
 			] },

@@ -39,10 +39,10 @@ export interface Air {
 	rains: number;
 	/** how much of what falls there is snow at any height, 0 to 1 */
 	snows?: number;
-	/** what drifts in it close to the ground, 0 to 1, by a quiet day; and the colour of its motes of light, which come out as it gets dark */
+	/** what drifts in it close to the ground, 0 to 1, by a quiet day; and the colour of its motes of light, which come out as it gets dark, and of its dew */
 	drifts?: Partial<Drifts>;
 	motes?: Vec;
-	/** how a picture leans that is taken in it ( render/heavens/Tone.ts ); and by how many stops more the lens closes once the lamp stands high: most of all where all the ground is white */
+	/** how a picture leans that is taken in it ( render/heavens/Tone.ts ); and by how many stops more the lens closes once the lamp stands high, or opens if less than 0: most of all where all the ground is white */
 	lean: Lean;
 	glares?: number;
 }
@@ -118,7 +118,7 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	// the thunder's own lake: it never clears up here, all is slate and violet, and the water has a charge on it that glows
 	thunder: {
 		weather: 'storm', sky: { turns: [ 1.25, 0.72, 1.45 ], sun: [ 0.86, 0.84, 1 ], haze: 1.4 }, dust: { colour: [ 0.72, 0.69, 0.92 ], thick: 0.045, tall: 420 }, uneven: 0.85, glow: { light: [ 0.03, 0.016, 0.075 ], tall: 260 },
-		pools: 0.2, rains: 0.7, drifts: { motes: 0.25 }, motes: [ 0.7, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.94, 0.94, 1.12 ], lights: [ 1, 0.975, 1.05 ], chroma: 0.72, blues: 0.72, print: 1.12, fill: 1.8, foot: 0.042, ev: - 0.15 }, glares: 0,
+		pools: 0.2, rains: 0.7, drifts: { motes: 0.25 }, motes: [ 0.7, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.94, 0.94, 1.12 ], lights: [ 1, 0.975, 1.05 ], chroma: 0.72, blues: 0.72, print: 1.1, fill: 3, foot: 0.045, ev: - 0.05 }, glares: - 0.6,
 	},
 	// where the foxes with nine tails are: a rose haze in which nothing is quite sure, and small blue fires once it gets dark
 	foxes: {
@@ -140,6 +140,11 @@ export const AIRS: Readonly<Record<string, Air>> = {
 		weather: 'fair', sky: { turns: [ 0.95, 1.12, 0.88 ], sun: [ 1.12, 1.03, 0.76 ], haze: 1.1 }, dust: { colour: [ 0.98, 0.96, 0.74 ], thick: 0.022, tall: 320 }, uneven: 0.7, glow: { light: [ 0.005, 0.008, 0.0012 ], tall: 160 },
 		pools: 0.15, rains: 1, drifts: { motes: 0.4, petals: 0.05 }, motes: [ 0.75, 1, 0.28 ], lean: { ...SOFT, darks: [ 0.96, 1.01, 0.98 ], lights: [ 1.05, 1.015, 0.89 ], chroma: 1.18, print: 1.06, fill: 1.8, foot: 0.035, ev: - 0.25 }, glares: 0.3,
 	},
+	// the one green valley in the sands, where sweet dew falls for people to drink: washed air like jade, gold light, mist on the grass, and the dust of the desert all round
+	dew: {
+		weather: 'fair', sky: { turns: [ 0.72, 1.16, 1.06 ], sun: [ 1.02, 1.05, 0.92 ], haze: 1.2 }, dust: { colour: [ 0.94, 1, 0.94 ], thick: 0.085, tall: 130 }, uneven: 0.6, glow: { light: [ 0.005, 0.006, 0.0025 ], tall: 120 },
+		pools: 0.7, rains: 0, drifts: { dew: 0.13, petals: 0.03 }, motes: [ 1, 0.92, 0.5 ], lean: { ...SOFT, darks: [ 0.94, 1.03, 1.02 ], lights: [ 1, 1.02, 0.97 ], chroma: 1.05, print: 1.05, fill: 3, foot: 0.04, ev: - 0.2 }, glares: 0.3,
+	},
 };
 
 /** What the light has become that comes down to the eye: of the lamp's, of the sky's, what of the lamp's comes from all over, and what the ground's glow adds ( airs.wgsl `PastAir` ). */
@@ -152,7 +157,7 @@ const TURNED = 0.5;
 export interface Here { past: Past; /** stops that all of it keeps from what lies there */ dusty: number; /** how far the lens closes toward the bright side of the sky ( Sky.ts `adapt` ) */ squints: number; rains: number; snows: number; drifts: Drifts; /** the colour of the motes */ motes: Vec; lean: Lean }
 
 /** over how many metres above the ground there is a third left of what drifts */
-const DRIFTS: Drifts = { snow: 1e6, sand: 90, ash: 1500, embers: 350, petals: 160, motes: 220 };
+const DRIFTS: Drifts = { snow: 1e6, sand: 90, ash: 1500, embers: 350, petals: 160, motes: 220, dew: 90 };
 /** the numbers of a place on the maps ( airs.wgsl `PlaceAir` ), and the cells before the eye */
 const EACH = 20, CELLS = [ 160, 90, 56 ] as const;
 /** the ground that it lies on is the lowest so many texels round, smoothed over as many */
@@ -168,8 +173,8 @@ const EARLY = 0.3;
 /** The grounds' glow is told for a night's lens, which multiplies light by so much. The day here is not as many times brighter than the night as in truth: a glow that stayed as it is would be
  * lost by day, and at dusk most of all, where the lens is shut for the sky. So it goes along with the lens, by this power. */
 const NIGHT = 26, GLOWS = 0.8;
-/** the motes' colour where a place tells none; and how much of them is seen by day */
-const MOTES: Vec = [ 0.35, 1, 0.75 ], DAYS = 0.2;
+/** the motes' colour where a place tells none; and how much of them is seen by day, and of the dew, which takes the sun */
+const MOTES: Vec = [ 0.35, 1, 0.75 ], DAYS = 0.2, SPARKLES = 0.7;
 
 export class Airs {
 
@@ -293,8 +298,8 @@ export class Airs {
 			past, squints: SQUINTS, dusty: - Math.log2( Math.max( lit * ( 1 - 0.5 * ( 1 - straight ) ), 1e-3 ) ),
 			rains: this.wetsBy( mid ), snows: Math.max( ...this.mine.map( ( { air, much } ) => early( mid( much ) ) * ( air.snows ?? 0 ) ) ),
 			// ( where no rain falls a storm brings more of what the place has )
-			drifts: { snow: drifts( 'snow' ), sand: Math.min( drifts( 'sand' ) * raised, 1 ), ash: Math.min( drifts( 'ash' ) * Math.sqrt( raised ), 1 ), embers: Math.min( drifts( 'embers' ) * Math.sqrt( raised ), 1 ), petals: drifts( 'petals' ), motes: drifts( 'motes' ) * Math.min( DAYS + gain / NIGHT, 1 ) },
-			motes: three( ( c ) => { let sum = 0, all = 0; airs.forEach( ( air, q ) => { const w = shares[ q ] * ( air.drifts?.motes ?? 0 ); sum += w * ( air.motes ?? MOTES )[ c ]; all += w; } ); return all > 0 ? sum / all : MOTES[ c ]; } ),
+			drifts: { snow: drifts( 'snow' ), sand: Math.min( drifts( 'sand' ) * raised, 1 ), ash: Math.min( drifts( 'ash' ) * Math.sqrt( raised ), 1 ), embers: Math.min( drifts( 'embers' ) * Math.sqrt( raised ), 1 ), petals: drifts( 'petals' ), motes: drifts( 'motes' ) * Math.min( DAYS + gain / NIGHT, 1 ), dew: drifts( 'dew' ) * Math.min( SPARKLES + gain / NIGHT, 1 ) },
+			motes: three( ( c ) => { let sum = 0, all = 0; airs.forEach( ( air, q ) => { const w = shares[ q ] * ( ( air.drifts?.motes ?? 0 ) + ( air.drifts?.dew ?? 0 ) ); sum += w * ( air.motes ?? MOTES )[ c ]; all += w; } ); return all > 0 ? sum / all : MOTES[ c ]; } ),
 			// ( a lens is not opened for a storm of sand )
 			lean: leaning( airs.map( ( { lean, drifts, glares = 0 }, q ) => [ { ...lean, ev: lean.ev - STORMS * ( raised - 1 ) * ( drifts?.sand ?? 0 ) - glares * Math.min( Math.max( high, 0 ) / 0.6, 1 ) }, shares[ q ] ] ) ),
 		};
