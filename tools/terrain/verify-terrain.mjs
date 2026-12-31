@@ -27,7 +27,7 @@
 //    where a blade of rock is pierced there is a way through it and a roof over that.
 // 11. A land of a wide world ( packages/terrain/kernel/lands.ts ) comes out the same, to the last bit, of so much of the recipe
 //    as is said to have to do with it as out of all of it, what is changed in one leaves what the others are grown from as it
-//    was, and a border that runs over dry ground is refused.
+//    was, and a border that runs over dry ground is refused. With a crew that helps ( tools/terrain/crew.mjs ) it is the same.
 // 12. There is room to live: a mountain gets a level shelf in its side and no ground but there is touched, and a river makes a floor
 //    beside it, leaves its own bed as it was and what stands high beside it too.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
@@ -52,6 +52,7 @@ import { newQueue } from '../../packages/terrain/kernel/queue.ts';
 import { recipeOf } from '../../packages/terrain/kernel/lands.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as all from '../../packages/terrain/recipes/index.ts';
+import { newCrew } from './crew.mjs';
 import { growArea, growFirst } from './grow.mjs';
 
 const KERNEL = new URL( '../../packages/terrain/kernel/', import.meta.url ), [ option, asked ] = process.argv.slice( 2 ), prove = option === '--prove';
@@ -413,6 +414,14 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 
 	}
 	expect( off, `realm: ${ names.join( ', ' ) } come out of their own part of the recipe as out of all of it` );
+	// ( one that is wide enough in these cells for work to be handed out, and has sand in it. The fault: the crew has another seed in mind )
+	const k = realm.lands.findIndex( ( l ) => l.name === 'inner south' ), near = recipeOf( coarse, makers, k ), crew = newCrew( 2 );
+	let handed = 0;
+	crew.knows( prove ? { ...near, seed: near.seed + 1 } : near );
+	const alone = growLand( coarse, near, makers, k ), helped = growLand( coarse, near, makers, k, { share( ...work ) { handed ++; crew.share( ...work ); } } );
+	await crew.end();
+	const other = [ 'rock', 'flow', 'pool', 'loose', 'to' ].filter( ( v ) => alone.chart[ v ].some( ( y, q ) => y !== helped.chart[ v ][ q ] ) );
+	expect( handed ? other : [ 'nothing was handed out' ], `realm: inner south is the same with two who help, ${ handed } times` );
 	// ( the crown of the mountain: the fault is that it stands on the border )
 	const { bodies } = realm.rock, crown = bodies.reduce( ( m, b, k ) => b.at && b.tall[ 1 ] > ( bodies[ m ]?.tall[ 1 ] ?? 0 ) ? k : m, - 1 ), higher = { ...realm, rock: { ...realm.rock, bodies: bodies.map( ( b, k ) => k === crown ? { ...b, tall: [ b.tall[ 0 ], b.tall[ 1 ] + 100 ] } : b ) } };
 	if ( prove ) higher.rock = { ...higher.rock, regions: [] };

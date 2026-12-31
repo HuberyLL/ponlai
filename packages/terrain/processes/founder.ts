@@ -49,7 +49,7 @@ export function founder(): Process {
 					}
 
 				}
-				if ( sinks.size ) move( chart, ( k ) => - ( sinks.get( k ) ?? 0 ) );
+				if ( sinks.size ) move( chart, { i0: 0, j0: 0, i1: chart.w, j1: chart.h }, ( k ) => - ( sinks.get( k ) ?? 0 ) );
 
 			}
 			if ( open ) cutOpen( chart, set );

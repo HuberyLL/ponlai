@@ -59,6 +59,9 @@ interface Body { x: number; z: number; wide: number; tall: number; blunt: number
 /** a body of the family `q` */
 interface Near { q: number; body: Body; family: Bodies }
 const STRETCH = 512;
+/** What is known of the middles of so many cells a side: bit 1 of `known` says how high a body reaches there and which, bit 2 how much of each ground there is ( null: none of it in the whole block ) */
+interface Block { known: Uint8Array; tops: Float64Array; kinds: Int16Array; shares: ( Float64Array | null )[] }
+const BLOCK = 32;
 
 /** What stands in the lists for a region or a family that a land has nothing of: the others keep their places, by which their lots are drawn. */
 const NOWHERE: Sketch = { any: [] }, NO_ROCK: Plain = { of: 'bedded', wear: 1, stands: 1, rests: 1, clears: 0, beds: { thick: 1, differ: 0, tilt: [ 0, 0 ] } };
@@ -239,11 +242,53 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 		} );
 
 	};
-	const inBody = ( x: number, y: number, z: number ): boolean => { find( x, z ); return y <= top; };
+	/**
+	 * A level asks for the middles of its cells again and again while the ground there comes up and goes down, and neither what
+	 * stands there nor whose land it is changes with that. So both are kept: for each width of cells, and in it for each block of them.
+	 */
+	const held = new Map<number, Map<number, Block>>();
+	let blocksOf = new Map<number, Block>(), block: Block = null!, ofWidth = NaN, ofI = NaN, ofJ = NaN;
+	/** which cell of `block` a place is the middle of, or - 1 */
+	const cellOf = ( x: number, z: number, width: number ): number => {
+
+		const i = Math.floor( x / width ), j = Math.floor( z / width );
+		if ( ( i + 0.5 ) * width !== x || ( j + 0.5 ) * width !== z ) return - 1;
+		const bi = Math.floor( i / BLOCK ), bj = Math.floor( j / BLOCK );
+		if ( bi !== ofI || bj !== ofJ || width !== ofWidth ) {
+
+			if ( width !== ofWidth ) { if ( ! held.has( width ) ) held.set( width, new Map() ); blocksOf = held.get( width )!; }
+			const key = ( bi + 32768 ) * 65536 + bj + 32768;
+			if ( ! blocksOf.has( key ) ) blocksOf.set( key, { known: new Uint8Array( BLOCK * BLOCK ), tops: new Float64Array( BLOCK * BLOCK ), kinds: new Int16Array( BLOCK * BLOCK ), shares: grounds.map( () => null ) } );
+			block = blocksOf.get( key )!;
+			ofWidth = width; ofI = bi; ofJ = bj;
+
+		}
+		return ( j - bj * BLOCK ) * BLOCK + i - bi * BLOCK;
+
+	};
+	const inBody = ( x: number, y: number, z: number, o = - 1 ): boolean => {
+
+		if ( o >= 0 && block.known[ o ] & 1 ) { atX = x; atZ = z; from = 0; to = Infinity; top = block.tops[ o ]; which = block.kinds[ o ]; return y <= top; }
+		find( x, z );
+		if ( o >= 0 ) { block.known[ o ] |= 1; block.tops[ o ] = top; block.kinds[ o ] = which; }
+		return y <= top;
+
+	};
+	const shareOf = ( x: number, z: number, o: number ): void => {
+
+		if ( o < 0 ) return share( x, z );
+		const { shares, known } = block;
+		if ( known[ o ] & 2 ) { forX = x; forZ = z; for ( let q = 0; q < weights.length; q ++ ) weights[ q ] = shares[ q ] ? shares[ q ]![ o ] : 0; return; }
+		share( x, z );
+		known[ o ] |= 2;
+		for ( let q = 0; q < weights.length; q ++ ) if ( weights[ q ] ) ( shares[ q ] ??= new Float64Array( BLOCK * BLOCK ) )[ o ] = weights[ q ];
+
+	};
 	const asked = ( what: 'wear' | 'stands' | 'rests' ) => ( x: number, y: number, z: number, width: number ): number => {
 
-		if ( inBody( x, y, z ) ) return hard[ which ][ what ]( x, y, z, width );
-		share( x, z );
+		const o = cellOf( x, z, width );
+		if ( inBody( x, y, z, o ) ) return hard[ which ][ what ]( x, y, z, width );
+		shareOf( x, z, o );
 		let sum = 0;
 		for ( let q = 0; q < grounds.length; q ++ ) if ( weights[ q ] > 0 ) sum += weights[ q ] * grounds[ q ][ what ]( x, y, z, width );
 		return sum;

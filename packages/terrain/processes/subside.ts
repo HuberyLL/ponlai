@@ -3,9 +3,9 @@
 // Its walls stand where the sketch's edge is. What runs over the ground round it falls from there. What becomes of the
 // walls is for the other processes.
 import type { Process } from '../kernel/types.ts';
-import { cellX, cellZ } from '../kernel/chart.ts';
+import { cellsIn, cellX, cellZ } from '../kernel/chart.ts';
 import { layered, mix } from '../kernel/maths.ts';
-import { weigh, type Sketch } from '../kernel/sketch.ts';
+import { reachOf, weigh, type Sketch } from '../kernel/sketch.ts';
 
 export interface SubsideNumbers {
 	where: Sketch;
@@ -24,7 +24,8 @@ export function subside( p: SubsideNumbers ): Process {
 
 			// (the finer levels have it from the first)
 			if ( above ) return;
-			for ( let k = 0; k < chart.rock.length; k ++ ) {
+			const { i0, j0, i1, j1 } = cellsIn( chart, reachOf( where ) );
+			for ( let j = j0; j < j1; j ++ ) for ( let k = j * chart.w + i0; k < j * chart.w + i1; k ++ ) {
 
 				const x = cellX( chart, k ), z = cellZ( chart, k ), w = weigh( where, x, z, set.seed );
 				if ( w > 0 ) chart.rock[ k ] = Math.min( chart.rock[ k ], mix( chart.rock[ k ], floor + uneven * layered( x, z, 420, 4, set.seed + 155 ), w ) );

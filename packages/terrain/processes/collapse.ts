@@ -7,7 +7,8 @@
 // its cracks are wider apart than a cell. Seen closely, the same thing happens to single beds: the
 // soft ones give way first, and chips fall between the cracks.
 import type { Blocks, Chart, Heap, Process, Setting, Spot } from '../kernel/types.ts';
-import { cellX, cellZ } from '../kernel/chart.ts';
+import { beside, cellX, cellZ } from '../kernel/chart.ts';
+import { eachCell, shared } from '../kernel/crew.ts';
 import { roofed } from '../kernel/hollow.ts';
 import { clamp, coneOf, hash, layered, noise3, ramp } from '../kernel/maths.ts';
 
@@ -17,6 +18,22 @@ const LASTS = 20000;
 /** `firm`: how high the hard rock reaches that stands in the ground of a cell, where the rock knows of any: what slides off it leaves it standing */
 interface Scratch { rests: Float32Array; stands: Float32Array; firm: Float64Array | null; held: Uint8Array; block: Int32Array; edge: Int32Array; sum: Float64Array; count: Int32Array; floor: Float64Array; floors: Int32Array; heaps: Heap[]; steps: number }
 
+/** what the rock at the top of a cell holds */
+type Holds = Pick<Scratch, 'rests' | 'stands' | 'firm'>;
+function ask( chart: Chart, { rock }: Setting, { rests, stands }: Holds, k: number, x: number, z: number ): void {
+
+	rests[ k ] = rock.rests( x, chart.rock[ k ], z, chart.cell );
+	stands[ k ] = rock.stands( x, chart.rock[ k ], z, chart.cell );
+
+}
+const asks = shared<Holds>( 'what the rock of each cell holds', ( chart, set, holds, from, to ) => eachCell( chart, from, to, ( k, x, z ) => {
+
+	if ( chart.part[ k ] < 0 ) return;
+	ask( chart, set, holds, k, x, z );
+	if ( holds.firm ) holds.firm[ k ] = set.rock.firm!( x, z, 0, Infinity );
+
+} ) );
+
 export function collapse(): Process {
 
 	let s: Scratch;
@@ -25,7 +42,7 @@ export function collapse(): Process {
 		begin( chart, set ) {
 
 			const n = chart.rock.length, b = chart.blocks, m = b ? b.top.length : 0;
-			s = { rests: new Float32Array( n ), stands: new Float32Array( n ), firm: ! b && set.rock.firm ? new Float64Array( n ) : null, held: new Uint8Array( m ), block: new Int32Array( b ? n : 0 ), edge: new Int32Array( b ? n : 0 ), sum: new Float64Array( m ), count: new Int32Array( m ), floor: new Float64Array( 2 * m ), floors: new Int32Array( 2 * m ), heaps: [], steps: 0 };
+			s = { rests: beside( chart, Float32Array ), stands: beside( chart, Float32Array ), firm: ! b && set.rock.firm ? beside( chart, Float64Array ) : null, held: new Uint8Array( m ), block: new Int32Array( b ? n : 0 ), edge: new Int32Array( b ? n : 0 ), sum: new Float64Array( m ), count: new Int32Array( m ), floor: new Float64Array( 2 * m ), floors: new Int32Array( 2 * m ), heaps: [], steps: 0 };
 			if ( b ) placeCells( chart, b, set, s );
 
 		},
@@ -34,12 +51,7 @@ export function collapse(): Process {
 			if ( chart.blocks ) blocks( chart, chart.blocks, set, years, s );
 			else {
 
-				if ( s.steps % 4 === 0 ) for ( let k = 0; k < s.rests.length; k ++ ) if ( chart.part[ k ] >= 0 ) {
-
-					ask( chart, set, s, k );
-					if ( s.firm ) s.firm[ k ] = set.rock.firm!( cellX( chart, k ), cellZ( chart, k ), 0, Infinity );
-
-				}
+				if ( s.steps % 4 === 0 ) asks( chart, set, { rests: s.rests, stands: s.stands, firm: s.firm } );
 				cells( chart, set, years, s );
 
 			}
@@ -49,15 +61,6 @@ export function collapse(): Process {
 		left: () => s.heaps,
 		at: chips,
 	};
-
-}
-
-/** what the rock at the top of a cell holds */
-function ask( chart: Chart, { rock }: Setting, s: Scratch, k: number ): void {
-
-	const x = cellX( chart, k ), z = cellZ( chart, k );
-	s.rests[ k ] = rock.rests( x, chart.rock[ k ], z, chart.cell );
-	s.stands[ k ] = rock.stands( x, chart.rock[ k ], z, chart.cell );
 
 }
 
@@ -87,7 +90,7 @@ function cells( chart: Chart, set: Setting, years: number, s: Scratch ): void {
 		const to = low - set.rock.clears * ( low - lo ), stays = firm !== null && rock[ k ] > firm[ k ] && to < firm[ k ];
 		rock[ k ] = stays ? firm[ k ] : to;
 		tired[ k ] = 0;
-		if ( stays ) ask( chart, set, s, k );
+		if ( stays ) ask( chart, set, s, k, cellX( chart, k ), cellZ( chart, k ) );
 
 	}
 

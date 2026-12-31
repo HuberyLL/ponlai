@@ -4,25 +4,27 @@
 // that surface did. What is found at a place is the last layer whose floor is under it: where the
 // ground was cut between two of them, the later one lies lower there.
 import type { Chart, Field, Rock } from './types.ts';
-import { cellAt, DI, DJ, linearAt } from './chart.ts';
+import { beside, cellAt, DI, DJ, linearAt, type Cells } from './chart.ts';
 import { POINT } from './hollow.ts';
 
 /** From now on what a process adds to the first level's chart is this kind of rock, one that the recipe names. */
 export function lay( chart: Chart, kind: string, loose = false ): void {
 
-	chart.laid.push( { kind, floor: Float32Array.from( chart.rock ), loose } );
+	const floor = beside( chart, Float32Array );
+	floor.set( chart.rock );
+	chart.laid.push( { kind, floor, loose } );
 	// a hollow that is open to the sky is from now on ground like any other, or what comes to lie in it would be cut out again
 	for ( const { line } of chart.hollows ) for ( let o = 0; o < line.length; o += POINT ) if ( line[ o + 5 ] >= 0 ) line[ o + 3 ] = 0;
 	chart.sinks.fill( 0 );
 
 }
 
-/** Raises the ground of the first level's chart, or lowers it, with all that lies in it: `by` gives the metres for a cell. */
-export function move( chart: Chart, by: ( k: number ) => number ): void {
+/** Raises the ground of the first level's chart, or lowers it, with all that lies in it: `by` gives the metres for a cell, and `where` has all those that it is not nothing for. */
+export function move( chart: Chart, { i0, j0, i1, j1 }: Cells, by: ( k: number ) => number ): void {
 
-	const { rock, hollows, laid } = chart;
+	const { rock, hollows, laid, w } = chart;
 	for ( const { line } of hollows ) for ( let o = 0; o < line.length; o += POINT ) line[ o + 1 ] += by( cellAt( chart, line[ o ], line[ o + 2 ] ) );
-	for ( let k = 0; k < rock.length; k ++ ) {
+	for ( let j = j0; j < j1; j ++ ) for ( let k = j * w + i0; k < j * w + i1; k ++ ) {
 
 		const m = by( k );
 		if ( ! m ) continue;

@@ -451,8 +451,8 @@ export const realm: Recipe = {
 				{ do: 'terrace', where: { area: BATHS, edge: 260, rough: 300 }, apart: 26, step: 4, wide: [ 10, 46 ], long: [ 0.3, 1.8 ] },
 			] },
 			// and in the desert the wind has had the sand in hand since
-			{ years: 400, steps: 8, acts: [
-				{ do: 'blow', of: 'sand', carries: 40, winds: [ { to: [ 1, 0.35 ], share: 0.75 }, { to: [ 0.5, 1 ], share: 0.25 } ], lies: { thick: 32, uneven: 1.7, where: { area: SANDS, edge: 2200, rough: 1800 } } },
+			{ years: 400, steps: 1, acts: [
+				{ do: 'blow', of: 'sand', carries: 40, turns: 8, winds: [ { to: [ 1, 0.35 ], share: 0.75 }, { to: [ 0.5, 1 ], share: 0.25 } ], lies: { thick: 32, uneven: 1.7, where: { area: SANDS, edge: 2200, rough: 1800 } } },
 			] },
 		] },
 		{ cell: 4, eras: [

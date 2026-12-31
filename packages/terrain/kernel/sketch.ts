@@ -52,7 +52,9 @@ function spotted( { apart, share, wide, rings }: Spots, within: Sketch | undefin
 
 }
 
-const boxes = new WeakMap<object, [ number, number, number, number ]>();
+/** from the least x and z to the greatest, metres */
+export type Box = [ number, number, number, number ];
+const boxes = new WeakMap<object, Box>();
 
 /** how far a place is from a line through points, or from one that closes, metres */
 export function toLines( points: [ number, number ][], closed: boolean, x: number, z: number ): number {
@@ -77,8 +79,8 @@ export function inside( points: [ number, number ][], x: number, z: number ): bo
 
 }
 
-/** Whether a place is so far outside the box round a sketch's points that no noise brings it in: most places are, and need no closer look. */
-function beyond( points: [ number, number ][], more: number, x: number, z: number ): boolean {
+/** the box round points */
+function boxOf( points: [ number, number ][] ): Box {
 
 	let b = boxes.get( points );
 	if ( ! b ) {
@@ -88,7 +90,27 @@ function beyond( points: [ number, number ][], more: number, x: number, z: numbe
 		boxes.set( points, b );
 
 	}
+	return b;
+
+}
+
+/** how far outside the box round its points a sketch may still weigh something: no noise brings in what lies further off */
+const margin = ( s: Exclude<Sketch, { any: Sketch[] } | { spots: Spots }> ): number => ( 'line' in s ? s.width : 0 ) + 1.5 * ( s.rough ?? 0 );
+
+/** Whether a place lies beyond that: most places do, and need no closer look. */
+function beyond( points: [ number, number ][], more: number, x: number, z: number ): boolean {
+
+	const b = boxOf( points );
 	return x < b[ 0 ] - more || z < b[ 1 ] - more || x > b[ 2 ] + more || z > b[ 3 ] + more;
+
+}
+
+/** The box that a sketch weighs nothing outside of. */
+export function reachOf( s: Sketch ): Box {
+
+	if ( 'any' in s ) return s.any.map( reachOf ).reduce( ( a, b ) => [ Math.min( a[ 0 ], b[ 0 ] ), Math.min( a[ 1 ], b[ 1 ] ), Math.max( a[ 2 ], b[ 2 ] ), Math.max( a[ 3 ], b[ 3 ] ) ], [ Infinity, Infinity, - Infinity, - Infinity ] );
+	const more = 'spots' in s ? s.spots.wide[ 1 ] + 1.5 * ( s.rough ?? 0 ) : margin( s ), b: Box = 'spots' in s ? s.within ? reachOf( s.within ) : [ - Infinity, - Infinity, Infinity, Infinity ] : boxOf( 'line' in s ? s.line : s.area );
+	return [ b[ 0 ] - more, b[ 1 ] - more, b[ 2 ] + more, b[ 3 ] + more ];
 
 }
 
@@ -98,7 +120,7 @@ export function weigh( s: Sketch, x: number, z: number, seed: number ): number {
 	if ( 'any' in s ) return s.any.reduce( ( most, one ) => most < 1 ? Math.max( most, weigh( one, x, z, seed ) ) : 1, 0 );
 	const r = s.rough ?? 0;
 	if ( 'spots' in s ) return spotted( s.spots, s.within, x + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 13 ), z + r * layered( x, z, 0.8 * s.spots.wide[ 1 ], 5, seed + 14 ), seed );
-	if ( 'line' in s ? beyond( s.line, s.width + 1.5 * r, x, z ) : beyond( s.area, 1.5 * r, x, z ) ) return 0;
+	if ( beyond( 'line' in s ? s.line : s.area, margin( s ), x, z ) ) return 0;
 	const px = x + r * layered( x, z, 1400, 4, seed + 11 ), pz = z + r * layered( x, z, 1400, 4, seed + 12 );
 	if ( 'line' in s ) return 1 - ramp( 0, s.width, toLines( s.line, false, px, pz ) );
 	return inside( s.area, px, pz ) ? ramp( 0, s.edge, toLines( s.area, true, px, pz ) ) : 0;

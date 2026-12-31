@@ -3,8 +3,9 @@
 // No water makes such a gorge. It runs dead straight through mountain and plain alike down to one even floor, is widest
 // in the middle and comes to a point at both ends. What becomes of its walls is for the other processes.
 import type { Process } from '../kernel/types.ts';
-import { cellX, cellZ } from '../kernel/chart.ts';
+import { cellsIn, cellX, cellZ } from '../kernel/chart.ts';
 import { layered, mix, ramp } from '../kernel/maths.ts';
+import { reachOf } from '../kernel/sketch.ts';
 
 export interface CleaveNumbers {
 	/** where the stroke begins and where it ends: x and z, metres */
@@ -30,7 +31,8 @@ export function cleave( p: CleaveNumbers ): Process {
 			// (the finer levels have it from the first)
 			if ( above ) return;
 			const dx = to[ 0 ] - from[ 0 ], dz = to[ 1 ] - from[ 1 ], l2 = dx * dx + dz * dz, l = Math.sqrt( l2 );
-			for ( let k = 0; k < chart.rock.length; k ++ ) {
+			const { i0, j0, i1, j1 } = cellsIn( chart, reachOf( { line: [ from, to ], width: wide } ) );
+			for ( let j = j0; j < j1; j ++ ) for ( let k = j * chart.w + i0; k < j * chart.w + i1; k ++ ) {
 
 				const x = cellX( chart, k ) - from[ 0 ], z = cellZ( chart, k ) - from[ 1 ], t = ( x * dx + z * dz ) / l2, off = Math.abs( x * dz - z * dx ) / l;
 				if ( t <= 0 || t >= 1 || off > wide ) continue;

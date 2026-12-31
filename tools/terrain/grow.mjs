@@ -4,7 +4,8 @@
 // `growArea( recipe, area, options )` gives { world, parts }; `area` is { x0, z0, x1, z1 } in metres.
 // The first level is kept in artifacts/terrain/cache/ under a hash of the code and of the recipe's part in it, and so are the
 // parts of a world that is grown bit by bit, by `partsOf( world )`. Where a world has lands ( packages/terrain/kernel/lands.ts )
-// each is kept by itself, under a hash of what has to do with it: what is changed in one leaves the others' as they are.
+// each is kept by itself, under a hash of what has to do with it: what is changed in one leaves the others' as they are. The
+// threads that are over help those that grow the lands ( crew.mjs ), and what took a process long is kept as well, as `.done`.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -12,8 +13,9 @@ import { deserialize, serialize } from 'node:v8';
 import { isMainThread, parentPort, threadId, Worker, workerData } from 'node:worker_threads';
 import { growLand, growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { joinLands } from '../../packages/terrain/kernel/joined.ts';
-import { recipeOf } from '../../packages/terrain/kernel/lands.ts';
+import { chartOfLand, recipeOf } from '../../packages/terrain/kernel/lands.ts';
 import { makers } from '../../packages/terrain/makers.ts';
+import { newCrew } from './crew.mjs';
 
 const ROOT = new URL( '../../', import.meta.url ).pathname, CACHE = `${ ROOT }artifacts/terrain/cache`;
 
@@ -32,10 +34,11 @@ export function share( v ) {
 
 }
 
+const code = ( d, f ) => readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` );
 /** What the first so many levels of a recipe come from: its part in them, and the code but for the processes that they do not name. */
 function keyOf( { seed, size, start, rock, lays, laws, levels }, many = 1 ) {
 
-	const code = ( d, f ) => readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ), h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, ...( laws.dry ? [ laws.dry ] : [] ), ...levels.slice( 0, many ) ] ) ), acts = ( some ) => new Set( some.flatMap( ( l ) => l.eras.flatMap( ( e ) => e.acts.map( ( a ) => `${ a.do }.ts` ) ) ) ), own = acts( levels.slice( 0, many ) );
+	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, ...( laws.dry ? [ laws.dry ] : [] ), ...levels.slice( 0, many ) ] ) ), acts = ( some ) => new Set( some.flatMap( ( l ) => l.eras.flatMap( ( e ) => e.acts.map( ( a ) => `${ a.do }.ts` ) ) ) ), own = acts( levels.slice( 0, many ) );
 	// ( with a process goes what it has from others )
 	for ( const f of own ) for ( const [ , more ] of code( 'processes', f ).toString().matchAll( /from '\.\/(\w+\.ts)'/g ) ) own.add( more );
 	// ( nor is it asked how what they leave is put together and looked at place by place )
@@ -88,6 +91,26 @@ function kept( file ) {
 
 }
 
+/**
+ * Keeps on the disk what a process took long over ( Keeper in packages/terrain/kernel/types.ts ), under a hash of all that it was
+ * done from and of the code: the first of `from` is the name of the process.
+ */
+const keeper = {
+	again( from, work ) {
+
+		const h = createHash( 'sha1' );
+		for ( const f of readdirSync( `${ ROOT }packages/terrain/kernel` ).sort() ) h.update( code( 'kernel', f ) );
+		h.update( code( 'processes', `${ from[ 0 ] }.ts` ) );
+		for ( const v of from ) h.update( ArrayBuffer.isView( v ) ? new Uint8Array( v.buffer, v.byteOffset, v.byteLength ) : JSON.stringify( v ) );
+		const file = `${ CACHE }/${ h.digest( 'hex' ).slice( 0, 12 ) }.done`;
+		if ( existsSync( file ) ) return kept( file );
+		const done = work();
+		keep( file, done );
+		return done;
+
+	},
+};
+
 /** What the lands of a recipe are kept under. Where the cells of one lie hangs on the outlines up to its own. */
 export function keysOfLands( recipe, lands = recipe.lands.map( ( _, k ) => recipeOf( recipe, makers, k ) ) ) {
 
@@ -95,14 +118,18 @@ export function keysOfLands( recipe, lands = recipe.lands.map( ( _, k ) => recip
 
 }
 
+/** how many threads a land is worth at the least where there are many to grow, and at the most where there is one: a part of the work has to be done one cell after another */
+const WORTH = [ 3, 8 ];
 /** Has the lands of a recipe that are not kept yet grown by worker threads, and puts them together: all of them, or `only` those of some names. `told` hears of each once it is there. */
 async function growLands( recipe, { threads = Math.max( 1, availableParallelism() - 2 ), told = () => {}, only = null } ) {
 
-	const lands = recipe.lands.map( ( _, k ) => recipeOf( recipe, makers, k ) ), keys = keysOfLands( recipe, lands ), files = keys.map( ( key ) => `${ CACHE }/${ key }.land` ), wanted = ( k ) => ! only || only.includes( recipe.lands[ k ].name ), queue = files.flatMap( ( file, k ) => existsSync( file ) || ! wanted( k ) ? [] : [ k ] ), t0 = Date.now();
+	const lands = recipe.lands.map( ( _, k ) => recipeOf( recipe, makers, k ) ), keys = keysOfLands( recipe, lands ), files = keys.map( ( key ) => `${ CACHE }/${ key }.land` ), wanted = ( k ) => ! only || only.includes( recipe.lands[ k ].name ), t0 = Date.now(), wide = lands.map( ( _, k ) => existsSync( files[ k ] ) || ! wanted( k ) ? 0 : chartOfLand( recipe, k, 1024 ).part.reduce( ( n, p ) => n + ( p === 0 ), 0 ) );
+	// ( the widest first, so that none is left to be waited for at the end )
+	const queue = [ ...wide.keys() ].filter( ( k ) => wide[ k ] ).sort( ( a, b ) => wide[ b ] - wide[ a ] ), side = Math.min( queue.length, Math.max( 1, Math.floor( threads / WORTH[ 0 ] ) ) ), helpers = Math.max( 0, Math.min( WORTH[ 1 ], Math.floor( threads / side ) ) - 1 );
 	mkdirSync( CACHE, { recursive: true } );
-	await Promise.all( Array.from( { length: Math.min( threads, queue.length ) }, () => new Promise( ( done, fail ) => {
+	await Promise.all( Array.from( { length: side }, () => new Promise( ( done, fail ) => {
 
-		const w = new Worker( new URL( import.meta.url ), { workerData: { land: recipe, lands, files } } );
+		const w = new Worker( new URL( import.meta.url ), { workerData: { land: recipe, lands, files, helpers } } );
 		const next = () => queue.length ? w.postMessage( queue.shift() ) : w.terminate().then( done );
 		w.on( 'message', ( k ) => { if ( k !== null ) told( recipe.lands[ k ].name, ( Date.now() - t0 ) / 1000 ); next(); } );
 		w.on( 'error', fail );
@@ -196,10 +223,12 @@ export function keysOfParts( world ) {
  */
 export function partsOf( world, most = 48 ) {
 
-	const dirs = keysOfParts( world ).map( ( key ) => `${ CACHE }/${ key }` ), held = new Map();
-	for ( const dir of dirs ) mkdirSync( dir, { recursive: true } );
+	const held = new Map();
+	let dirs = null;
 	return ( id ) => {
 
+		// ( not before one is asked for: it takes a look at every border of the world )
+		if ( ! dirs ) { dirs = keysOfParts( world ).map( ( key ) => `${ CACHE }/${ key }` ); for ( const dir of dirs ) mkdirSync( dir, { recursive: true } ); }
 		let part = held.get( id );
 		if ( part ) held.delete( id );
 		else {
@@ -254,8 +283,8 @@ if ( ! isMainThread && workerData?.grow ) {
 
 if ( ! isMainThread && workerData?.land ) {
 
-	const { land: recipe, lands, files } = workerData;
-	parentPort.on( 'message', ( k ) => { const { chart, parts, owns } = growLand( recipe, lands[ k ], makers, k ); keep( files[ k ], { chart: { ...chart, order: null, low: null, tired: null }, parts, owns } ); parentPort.postMessage( k ); } );
+	const { land: recipe, lands, files, helpers } = workerData, crew = helpers ? newCrew( helpers ) : undefined;
+	parentPort.on( 'message', ( k ) => { crew?.knows( lands[ k ] ); const { chart, parts, owns } = growLand( recipe, lands[ k ], makers, k, crew, keeper ); keep( files[ k ], { chart: { ...chart, order: null, low: null, tired: null }, parts, owns } ); parentPort.postMessage( k ); } );
 	parentPort.postMessage( null );
 
 }
