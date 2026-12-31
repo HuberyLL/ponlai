@@ -65,6 +65,9 @@ async function start(): Promise<void> {
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );
+	// ( `flies=flyingShip-1,x,z,over,round,size`: a ship goes round a place, so high over it, in so wide a ring, metres, and so many times as large as it was made )
+	const flies = query.get( 'flies' );
+	if ( flies !== null ) world.guests.push( ( await import( './Fleet.ts' ) ).fleet( kit, world, flies ) );
 	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Wanted` has it, one or a list of them )
 	const asked = query.get( 'happens' );
 	if ( asked !== null && world.around ) {

@@ -27,9 +27,10 @@ const LEAVES = array<Wave, 3>(
 
 fn moved( rest: vec3f, sway: vec3f ) -> vec3f { return movedAt( rest, sway, wind.time ); }
 /** The same at another second: where it was in the last picture. */
+// ( below 0 it is no sway: what never moves tells there how old it is, paint.wgsl )
 fn movedAt( rest: vec3f, sway: vec3f, time: f32 ) -> vec3f {
 
-	if ( wind.strength == 0 || sway.x == 0 ) { return rest; }
+	if ( wind.strength == 0 || sway.x <= 0 ) { return rest; }
 	let along = dot( rest.xz, wind.toward );
 	let tall = min( sway.x / 13, 1 );
 	let lean = 0.16 * tall * sqrt( tall ) + 0.02 * min( sway.x, 1 );

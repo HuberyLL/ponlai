@@ -94,7 +94,7 @@ const HOW_STRONGLY = 34u;
 fn mirrorsOf( what: f32 ) -> f32 {
 
 	if ( what > 1.5 && what < 2.5 ) { return 0.0674 * ( what - FAR_PLANT ) / FAR_SHINES; }
-	if ( what > 2.5 && what < 130.5 ) { return 0.0674 * skins[ u32( what - 2.5 ) * SKIN_LONG + HOW_STRONGLY ]; }
+	if ( what > 2.5 && what < 258.5 ) { return 0.0674 * skins[ u32( what - 2.5 ) * SKIN_LONG + HOW_STRONGLY ]; }
 	return 0.04;
 
 }

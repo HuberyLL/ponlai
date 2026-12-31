@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds what stands in the open world, plants and stones, for the detail system: node tools/world/things.mjs [--only=name,…] [--threads=4]
+// Builds what stands in the open world, plants, stones, buildings and what people use, for the detail system: node tools/world/things.mjs [--only=name,…] [--threads=4]
 //
 // Each is grown whole from the island's numbers, taken through packages/render/detail with every coarser level of it, and
 // kept without the levels that are finer than an eye on foot can tell ( `least`, metres ), which are most of its bytes.
@@ -7,20 +7,26 @@
 // sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for by --only, with another `least` or in another form ( Pack.ts `FORM` ); its colours are always those of today.
 import '../kit/qos.mjs';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FORM } from '../../packages/render/detail/Pack.ts';
 import { unpacked } from '../../packages/render/detail/Unpack.ts';
 import { TOPS } from '../../packages/world/things/format.ts';
+import { growMade, madeSurface, madeThing } from './made.mjs';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), load = ( file ) => import( `${ root }/${ file }` ), OUT = path.join( root, 'artifacts/world/things' ), SIDE = 512;
+/** the bytes of a picture and of each half of it */
+const ONE_PICTURE = 4 * ( 4 * SIDE * SIDE - 1 ) / 3;
 const tree = ( name, seeds, least = 0.009 ) => seeds.map( ( seed ) => ( { name: `${ name }-${ seed }`, plant: name, seed, least } ) ), stone = ( kind, long, seeds, least = 0.0018 ) => seeds.map( ( seed ) => ( { name: `${ kind }-${ Math.round( long * 100 ) }-${ seed }`, stone: kind, long, seed, least } ) );
+const made = ( of, kinds, least ) => kinds.map( ( kind ) => ( { name: `${ kind }-1`, made: of, kind, seed: 1, least } ) );
 export const THINGS = [
 	...tree( 'canopy-tree', [ 1, 2 ] ), ...tree( 'laurel-tree', [ 1, 2 ] ), ...tree( 'umbrella-tree', [ 1 ] ), ...tree( 'giant-tree', [ 1 ], 0.03 ), ...tree( 'tiered-pine', [ 1 ] ), ...tree( 'beach-palm', [ 1, 2 ] ),
 	...tree( 'tree-fern', [ 1 ], 0.006 ), ...tree( 'feather-palm', [ 1 ], 0.006 ), ...tree( 'little-fig', [ 1 ], 0.006 ), ...tree( 'fan-palm', [ 1 ], 0.005 ), ...tree( 'beach-feather', [ 1 ], 0.005 ),
 	...tree( 'small-leaf-shrub', [ 1 ], 0.004 ), ...tree( 'blue-shrub', [ 1 ], 0.004 ), ...tree( 'cliff-shrub', [ 1 ], 0.004 ), ...tree( 'beach-strap', [ 1 ], 0.003 ), ...tree( 'plume-grass', [ 1 ], 0.004 ),
 	...tree( 'sword-fern', [ 1, 2 ], 0.0022 ), ...tree( 'shield-fern', [ 1 ], 0.0022 ), ...tree( 'floor-fern', [ 1 ], 0.002 ), ...tree( 'round-leaf', [ 1 ], 0.002 ), ...tree( 'violet-umbel', [ 1 ], 0.006 ), ...tree( 'flower-spire', [ 1 ], 0.004 ), ...tree( 'violet-grass', [ 1 ], 0.002 ),
 	...stone( 'cliff-block', 4.5, [ 1, 2 ], 0.005 ), ...stone( 'cliff-block', 1.6, [ 1, 2, 3 ], 0.003 ), ...stone( 'limestone-rubble', 0.6, [ 1, 2, 3 ] ), ...stone( 'path-stone', 0.3, [ 1, 2 ] ), ...stone( 'wet-boulder', 1.4, [ 1, 2 ], 0.003 ), ...stone( 'stream-rock', 0.5, [ 1, 2 ] ),
+	...made( 'buildings', [ 'cultgate', 'cultcourts', 'southhouse' ], 0.004 ), ...made( 'items', [ 'flyingShip', 'carriage', 'ironGuard', 'warDrum' ], 0.0018 ), ...made( 'items', [ 'furnace', 'lute', 'jadeBox', 'lampOfClouds' ], 0.0006 ),
 ];
 
 /** Whether it lies there as it is asked for now. */
@@ -66,11 +72,11 @@ function layered( { width, height, data } ) {
 
 }
 
-async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
+async function make( { name, plant: kind, stone: rock, made: of, kind: what, long, seed, least } ) {
 
 	const t0 = Date.now(), dir = path.join( OUT, name ), { meshoptReady } = await load( 'packages/render/detail/Meshopt.ts' ), { pack } = await load( 'packages/render/detail/Pack.ts' ), { plantThing, rockThing } = await load( 'demos/scenes/detail/Things.ts' );
 	await meshoptReady();
-	let thing, surfaces, height;
+	let thing, surfaces, height, half;
 	const sheets = [];
 	if ( kind ) {
 
@@ -80,6 +86,19 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 		( { surfaces, height } = plant );
 		thing = plantThing( kind, plant, 1, least );
 		for ( const s of Object.values( surfaces ) ) sheets.push( layered( ( s.kind === 'sheet' ? paintBlade : paintRind )( s.paint, 7 ) ) );
+
+	} else if ( of ) {
+
+		let materials;
+		( { thing, height, half, materials } = madeThing( of, what, seed, least ) );
+		surfaces = {};
+		for ( const { name: m } of thing.materials ) {
+
+			const own = await madeSurface( materials[ m ] );
+			surfaces[ m ] = { ...own.surface, pictures: own.sheets.length };
+			sheets.push( ...own.sheets.map( layered ) );
+
+		}
 
 	} else {
 
@@ -96,7 +115,7 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 	mkdirSync( dir, { recursive: true } );
 	for ( const key of [ 'nodes', 'blocks', 'parts', 'corners', 'triangles' ] ) writeFileSync( path.join( dir, `${ key }.bin` ), Buffer.from( p[ key ].buffer ?? p[ key ], p[ key ].byteOffset ?? 0, p[ key ].byteLength ) );
 	writeFileSync( path.join( dir, 'sheets.bin' ), Buffer.concat( sheets ) );
-	writeFileSync( path.join( dir, 'thing.json' ), JSON.stringify( { form: p.form, name, kind: kind ?? rock, least, height, node: p.roots[ 0 ].node, ball: p.roots[ 0 ].ball, finest: p.roots[ 0 ].finest, materials: p.materials.map( ( m ) => ( { ...m, surface: { ...surfaces[ m.name ], paint: undefined } } ) ) } ) );
+	writeFileSync( path.join( dir, 'thing.json' ), JSON.stringify( { form: p.form, name, kind: kind ?? rock ?? what, least, height, half, node: p.roots[ 0 ].node, ball: p.roots[ 0 ].ball, finest: p.roots[ 0 ].finest, materials: p.materials.map( ( m ) => ( { ...m, surface: { ...surfaces[ m.name ], paint: undefined } } ) ) } ) );
 	console.log( name, `${ ( thing.report.triangles / 1e6 ).toFixed( 2 ) } M triangles as grown, kept ${ ( ( p.corners.byteLength + p.triangles.byteLength + p.blocks.byteLength + p.nodes.byteLength + p.parts.byteLength ) / 1e6 ).toFixed( 1 ) } MB, ${ height.toFixed( 1 ) } m high, ${ p.materials.length } surfaces, ${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) } s` );
 
 }
@@ -129,22 +148,25 @@ function topsOf( { blocks, corners, triangles }, [ x, , z, r ], side ) {
 /** All of them as one: every number that says where something lies is moved on by what stands before it. A plant's surfaces have the colours that its numbers tell now: for another colour nothing has to grow again. */
 async function join( list ) {
 
-	const all = { nodes: [], blocks: [], parts: [], corners: [], triangles: [], sheets: [] }, at = { nodes: 0, blocks: 0, parts: 0, corners: 0, triangles: 0, sheets: 0 }, told = [], materials = [], known = new Map();
+	const all = { nodes: [], blocks: [], parts: [], corners: [], triangles: [], sheets: [] }, at = { nodes: 0, blocks: 0, parts: 0, corners: 0, triangles: 0, sheets: 0 }, told = [], materials = [], known = new Map(), pictures = new Map();
+	// ( two houses are of the same stone )
+	const pictured = ( bytes ) => { const key = createHash( 'sha1' ).update( bytes ).digest( 'hex' ); if ( ! pictures.has( key ) ) { pictures.set( key, at.sheets ++ ); all.sheets.push( bytes ); } return pictures.get( key ); };
 	const EACH = { nodes: 8, blocks: 16, parts: 16, corners: 1, triangles: 1 }, { FLORA } = await load( 'game/content/plants/index.ts' );
 	for ( const { name } of list ) {
 
-		const dir = path.join( OUT, name ), t = JSON.parse( readFileSync( path.join( dir, 'thing.json' ), 'utf8' ) ), read = ( k ) => { const b = readFileSync( path.join( dir, `${ k }.bin` ) ); return new Uint32Array( b.buffer.slice( b.byteOffset, b.byteOffset + b.length ) ); }, got = Object.fromEntries( Object.keys( EACH ).map( ( k ) => [ k, read( k ) ] ) ), sheets = readFileSync( path.join( dir, 'sheets.bin' ) ), one = sheets.length / t.materials.length;
+		const dir = path.join( OUT, name ), t = JSON.parse( readFileSync( path.join( dir, 'thing.json' ), 'utf8' ) ), read = ( k ) => { const b = readFileSync( path.join( dir, `${ k }.bin` ) ); return new Uint32Array( b.buffer.slice( b.byteOffset, b.byteOffset + b.length ) ); }, got = Object.fromEntries( Object.keys( EACH ).map( ( k ) => [ k, read( k ) ] ) ), sheets = readFileSync( path.join( dir, 'sheets.bin' ) ), begins = [];
+		t.materials.reduce( ( n, m, k ) => ( begins[ k ] = n ) + ( m.surface.pictures ?? 1 ), 0 );
 		// ( another one of the same kind has the same surfaces )
 		const own = t.materials.map( ( m, k ) => {
 
 			const key = `${ t.kind }/${ m.name }`;
-			if ( ! known.has( key ) ) { known.set( key, materials.length ); materials.push( { ...m, surface: { ...( FLORA[ t.kind ]?.surfaces[ m.name ] ?? m.surface ), paint: undefined, sheet: at.sheets } } ); all.sheets.push( sheets.subarray( k * one, ( k + 1 ) * one ) ); at.sheets ++; }
+			if ( ! known.has( key ) ) { const own = Array.from( { length: m.surface.pictures ?? 1 }, ( _, n ) => pictured( sheets.subarray( ( begins[ k ] + n ) * ONE_PICTURE, ( begins[ k ] + n + 1 ) * ONE_PICTURE ) ) ); known.set( key, materials.length ); materials.push( { ...m, surface: { ...( FLORA[ t.kind ]?.surfaces[ m.name ] ?? m.surface ), paint: undefined, sheet: own[ 0 ], second: own[ 1 ] } } ); } 
 			return known.get( key );
 
 		} );
 		// ( a block says which is the first of its kind's: they lie side by side, as the kind has them )
 		if ( own.some( ( k, i ) => k !== own[ 0 ] + i ) ) throw new Error( `${ name } has other surfaces than another ${ t.kind }` );
-		told.push( { name, kind: t.kind, height: t.height, node: t.node + at.nodes, ball: t.ball, finest: t.finest, tops: list.find( ( l ) => l.name === name ).stone && topsOf( got, t.ball, TOPS ) } );
+		told.push( { name, kind: t.kind, height: t.height, half: t.half, made: list.find( ( l ) => l.name === name ).made, node: t.node + at.nodes, ball: t.ball, finest: t.finest, tops: list.find( ( l ) => l.name === name ).stone && topsOf( got, t.ball, TOPS ) } );
 		for ( let k = 0; k < got.nodes.length; k += 8 ) got.nodes[ k + 5 ] += [ at.nodes, at.blocks, at.parts ][ got.nodes[ k + 6 ] >>> 24 ];
 		for ( let k = 0; k < got.blocks.length; k += 16 ) { got.blocks[ k + 9 ] += at.corners; got.blocks[ k + 10 ] += at.triangles; got.blocks[ k + 11 ] += own[ 0 ] * 2 ** 18; }
 		if ( got.parts.length > 16 || got.nodes.some( ( _, i ) => i % 8 === 6 && got.nodes[ i ] >>> 24 === 2 ) ) for ( let k = 0; k < got.parts.length; k += 16 ) got.parts[ k + 12 ] += at.nodes;
@@ -165,6 +187,7 @@ else {
 
 	const only = given.only?.split( ',' ), todo = THINGS.filter( ( t ) => only ? only.some( ( o ) => t.name.startsWith( o ) ) : ! built( t ) );
 	let failed = 0;
+	for ( const of of [ 'buildings', 'items' ] ) { const names = todo.filter( ( t ) => t.made === of ).map( ( t ) => `${ t.kind }:${ t.seed }` ); if ( names.length ) growMade( of, names ); }
 	// ( each in a process of its own: a great tree takes gigabytes while it is built )
 	await Promise.all( Array.from( { length: Number( given.threads ?? 4 ) }, async () => {
 

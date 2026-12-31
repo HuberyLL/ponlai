@@ -1,7 +1,7 @@
 // Checks what the detail system builds (packages/render/detail/), on the CPU, with no GPU.
 //
-// It builds five small things, a bumpy closed ball, a crowd of loose leaves, a thing with the crowd standing in
-// it many times over, a tuft of long blades and a flat plate with stains, and checks that
+// It builds six small things, a bumpy closed ball, a crowd of loose leaves, a thing with the crowd standing in
+// it many times over, a tuft of long blades, a flat plate with stains and a beam with ends of another material, and checks that
 // - no level is said to be finer than what it was made from, and a group's ball holds its members' (else a place would be
 //   drawn twice or not at all);
 // - the ball stays closed to the last bit where near and coarse levels meet, seen from close by;
@@ -10,6 +10,8 @@
 // - long loose blades stay where they are: what is drawn of them lies within a pixel of the finest;
 // - stains on a flat plate, which has no shape to lose, are still there where they are many pixels wide;
 // - what is written down of a thing's corners, in either form, reads back as it was built;
+// - where two materials meet, each keeps what its corners carry;
+// - what is left of a thing in the end comes together in one block, whatever it is made of;
 // - the same input gives the same bytes.
 // Which blocks a view takes is found by the rule of the shader (packages/render/detail/walk.wgsl), written again here.
 //
@@ -55,6 +57,29 @@ function ball( rows ) {
 
 	}
 	return { corners: Float32Array.from( corners ), index: Uint32Array.from( index ), material: new Uint8Array( index.length / 3 ) };
+
+}
+
+/** A beam, its sides of one material and its ends of another, which share the places along its edges and nothing else. */
+function beam( n ) {
+
+	const corners = [], index = [], material = [];
+	for ( const [ out, u, v, wide, end ] of [ [ [ 0, 0, 1 ], [ 1, 0, 0 ], [ 0, 1, 0 ], 0.4, 0 ], [ [ 0, 0, - 1 ], [ - 1, 0, 0 ], [ 0, 1, 0 ], 0.4, 0 ], [ [ 0, 1, 0 ], [ 1, 0, 0 ], [ 0, 0, - 1 ], 0.4, 0 ], [ [ 0, - 1, 0 ], [ 1, 0, 0 ], [ 0, 0, 1 ], 0.4, 0 ], [ [ 1, 0, 0 ], [ 0, 0, - 1 ], [ 0, 1, 0 ], 0.05, 1 ], [ [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 1, 0 ], 0.05, 1 ] ] ) {
+
+		const first = corners.length / S, m = Math.round( n * wide / 0.05 );
+		for ( let i = 0; i <= m; i ++ ) for ( let j = 0; j <= n; j ++ ) {
+
+			const x = ( i / m * 2 - 1 ) * wide, y = ( j / n * 2 - 1 ) * 0.05, far = ( end ? 0.4 : 0.05 ) + ( i % m && j % n ? 0.0008 * Math.sin( i * 1.3 ) * Math.sin( j * 1.1 ) : 0 );
+			corners.push( ...out.map( ( o, a ) => o * far + u[ a ] * x + v[ a ] * y ), ...out, x * 10, y * 10, 0.5, 0.5, 0.5, 0.5, 0, 0, 0 );
+			if ( i === m || j === n ) continue;
+			const o = first + i * ( n + 1 ) + j;
+			index.push( o, o + n + 1, o + n + 2, o, o + n + 2, o + 1 );
+			material.push( end, end );
+
+		}
+
+	}
+	return { corners: Float32Array.from( corners ), index: Uint32Array.from( index ), material: Uint8Array.from( material ) };
 
 }
 
@@ -281,5 +306,19 @@ assert.ok( lost[ 1 ].off < lost[ 0 ].off + 0.4 * 0.04 && lost[ 2 ].off < lost[ 0
 assert.ok( lost[ 0 ].count > 4 * lost[ 1 ].count && lost[ 1 ].count > lost[ 2 ].count, 'the plate takes no fewer triangles further away' );
 assert.equal( new Set( [ build( 'ball', ball( 90 ), [ stone ] ), crowd ].flatMap( ( t ) => [ ...written( t ) ] ) ).size, 2, 'blocks were not written in both forms' );
 const bytes = ( t ) => { const p = pack( [ t ] ); return Buffer.concat( [ p.nodes, p.blocks, p.corners.buffer, p.triangles.buffer ].map( ( b ) => Buffer.from( b ) ) ); };
+{
+
+	const { corners } = build( 'beam', beam( 12 ), [ stone, { ...stone, name: 'end' } ] );
+	for ( let o = CORNER.tone; o < corners.length; o += S ) assert.ok( Math.abs( corners[ o ] - 0.5 ) < 0.05, 'beam: a corner of one of two materials has lost what it carries' );
+
+}
+{
+
+	// ( leaves, and one triangle of another material whose corners differ: the last of both end in one block, or there is always one level more )
+	const m = leaves( 400, 0.3 ), last = m.corners.length / S, corner = ( x, y, n ) => [ x, y, 0, ...n, 0, 0, 0.5, 0.5, 0.5, 0.5, 0, 0, 0 ];
+	const { report } = build( 'odd one', { corners: Float32Array.from( [ ...m.corners, ...corner( 0, 0, [ 0, 0, 1 ] ), ...corner( 0.1, 0, [ 1, 0, 0 ] ), ...corner( 0, 0.1, [ 0, 1, 0 ] ) ] ), index: Uint32Array.from( [ ...m.index, last, last + 1, last + 2 ] ), material: Uint8Array.from( [ ...m.material, 1 ] ) }, [ leaf, { ...stone, name: 'end' } ] );
+	assert.ok( report.levels.length < 20, `odd one: ${ report.levels.length } levels of a few hundred triangles` );
+
+}
 assert.ok( bytes( build( 'crowd', leaves( 4000, 0.3 ), [ leaf ] ) ).equals( bytes( crowd ) ), 'the same leaves gave other bytes' );
 console.log( 'verify-detail: ok' );

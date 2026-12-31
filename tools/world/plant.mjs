@@ -3,14 +3,14 @@
 //
 // Reads the ground of artifacts/world/<world>/ and works out from it what a place is like: how open to the sky, how deep in the
 // wood, how wet ( above.bin, what the page shades by, too ), how steep, how near a river. packages/world/things/growth.ts says
-// what grows there. Writes above.bin, things.bin and things.list ( packages/world/things/format.ts ). Needs no graphics card.
+// what grows there, and where buildings stand with what is beside them: nothing grows in those. Writes above.bin, things.bin and things.list ( packages/world/things/format.ts ). Needs no graphics card.
 import '../kit/qos.mjs';
 import { closeSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), load = ( file ) => import( `${ root }/packages/world/${ file }` );
-const { ACROSS, BEFORE, bytesOf, MAP, readTiles, sideOf, TALL, VERTEX } = await load( 'land/format.ts' ), { riversNear } = await load( 'land/rivers.ts' ), { CELL, CROWDS, LEAST, MOST, ONE } = await load( 'things/format.ts' ), { SORTS } = await load( 'things/growth.ts' );
+const { ACROSS, BEFORE, bytesOf, MAP, readTiles, sideOf, TALL, VERTEX } = await load( 'land/format.ts' ), { riversNear } = await load( 'land/rivers.ts' ), { CELL, CROWDS, LEAST, MOST, ONE } = await load( 'things/format.ts' ), { HOUSES, SORTS } = await load( 'things/growth.ts' );
 const ramp = ( v, none, all ) => { const t = Math.min( 1, Math.max( 0, ( v - none ) / ( all - none ) ) ); return t * t * ( 3 - 2 * t ); };
 const mixed = ( h ) => { h = Math.imul( h ^ h >>> 15, 2246822519 ); h = Math.imul( h ^ h >>> 13, 3266489917 ); return ( h ^ h >>> 16 ) >>> 0; }, lot = ( i, j, k ) => mixed( Math.imul( i, 1597334677 ) ^ Math.imul( j, 3812015801 ) ^ Math.imul( k, 668265263 ) ) / 4294967296;
 const mess = ( x, z ) => { const i = Math.floor( x ), j = Math.floor( z ), f = x - i, g = z - j, u = f * f * ( 3 - 2 * f ), v = g * g * ( 3 - 2 * g ), at = ( a, b ) => lot( i + a, j + b, 9 ); return ( at( 0, 0 ) * ( 1 - u ) + at( 1, 0 ) * u ) * ( 1 - v ) + ( at( 0, 1 ) * ( 1 - u ) + at( 1, 1 ) * u ) * v; };
@@ -18,7 +18,7 @@ const wander = ( x, z, long ) => mess( x / long, z / long ) * 0.55 + mess( x / l
 
 if ( ! isMainThread ) {
 
-	const { dir, size, sea, above, kinds } = workerData, half = size / 2, list = readTiles( new Float64Array( new Uint8Array( readFileSync( path.join( dir, 'tiles.list' ) ) ).buffer ) ), rivers = new Float32Array( new Uint8Array( readFileSync( path.join( dir, 'rivers.bin' ) ) ).buffer ), file = openSync( path.join( dir, 'tiles.bin' ), 'r' );
+	const { dir, size, sea, above, kinds, /** how far each thing reaches, metres */ reach } = workerData, half = size / 2, list = readTiles( new Float64Array( new Uint8Array( readFileSync( path.join( dir, 'tiles.list' ) ) ).buffer ) ), rivers = new Float32Array( new Uint8Array( readFileSync( path.join( dir, 'rivers.bin' ) ) ).buffer ), file = openSync( path.join( dir, 'tiles.bin' ), 'r' );
 	const known = new Map( list.map( ( t ) => [ `${ t.level } ${ t.i } ${ t.j }`, t ] ) ), map = new Uint8Array( above );
 	const seen = ( x, z, k ) => { const u = Math.min( MAP - 1.001, Math.max( 0, ( x + half ) / size * MAP - 0.5 ) ), v = Math.min( MAP - 1.001, Math.max( 0, ( z + half ) / size * MAP - 0.5 ) ), i = Math.floor( u ), j = Math.floor( v ), f = u - i, g = v - j, at = ( a, b ) => map[ ( ( j + b ) * MAP + i + a ) * 4 + k ] / 255; return ( at( 0, 0 ) * ( 1 - f ) + at( 1, 0 ) * f ) * ( 1 - g ) + ( at( 0, 1 ) * ( 1 - f ) + at( 1, 1 ) * f ) * g; };
 	const G = 0.5, HEM = 4, W = CELL / G + 2 * HEM;
@@ -59,10 +59,36 @@ if ( ! isMainThread ) {
 
 	}
 
-	parentPort.on( 'message', ( { i: ci, j: cj } ) => {
+	let houses = [];
+	/** Whether a place lies in a building or nearer to it than so many metres. */
+	const housed = ( x, z, clear, before = 0 ) => houses.some( ( h ) => { const dx = x - h.x, dz = z - h.z, c = Math.cos( h.turn ), s = Math.sin( h.turn ), v = dx * s + dz * c; return Math.abs( dx * c - dz * s ) < h.half[ 0 ] + clear && v > - h.half[ 1 ] - clear && v < h.half[ 1 ] + clear + ( before && Math.max( 7, before * h.half[ 0 ] ) ); } );
+	/** Whether what stands beside a building would be under something that reaches so far, metres. */
+	const covers = ( x, z, far ) => houses.some( ( h ) => h.those.some( ( t, k ) => k > 0 && ( x - t.x ) ** 2 + ( z - t.z ) ** 2 < ( far + reach[ t.thing ] ) ** 2 ) );
+	parentPort.on( 'message', ( { i: ci, j: cj, under, stand } ) => {
+
+		if ( stand ) { houses = stand; return; }
+		// ( how high the ground is under a building that is still to stand )
+		if ( under ) {
+
+			const { high } = groundOf( under.x - CELL / 2, under.z - CELL / 2 );
+			houses = [ under ];
+			let low = Infinity, most = - Infinity;
+			for ( let j = 0; j < W; j ++ ) for ( let i = 0; i < W; i ++ ) if ( housed( under.x - CELL / 2 + ( i - HEM + 0.5 ) * G, under.z - CELL / 2 + ( j - HEM + 0.5 ) * G, 0.4 ) ) { low = Math.min( low, high[ j * W + i ] ); most = Math.max( most, high[ j * W + i ] ); }
+			parentPort.postMessage( { low, most } );
+			return;
+
+		}
 
 		const x0 = ci * CELL - half, z0 = cj * CELL - half, { high, bare } = groundOf( x0, z0 ), near = riversNear( rivers, x0, z0, x0 + CELL, z0 + CELL, 12 ), by = {}, crowds = Array.from( { length: CROWDS }, () => [] ), bytes = new ArrayBuffer( ONE * 4 ), f = new Float32Array( bytes ), u = new Uint32Array( bytes );
 		const at = ( x, z ) => { const a = Math.min( W - 1.001, Math.max( 0, ( x - x0 ) / G + HEM - 0.5 ) ), b = Math.min( W - 1.001, Math.max( 0, ( z - z0 ) / G + HEM - 0.5 ) ), i = Math.floor( a ), j = Math.floor( b ), p = a - i, q = b - j, o = j * W + i; return ( high[ o ] * ( 1 - p ) + high[ o + 1 ] * p ) * ( 1 - q ) + ( high[ o + W ] * ( 1 - p ) + high[ o + W + 1 ] * p ) * q; };
+		for ( const h of houses ) for ( const one of h.those ) if ( one.x >= x0 && one.z >= z0 && one.x < x0 + CELL && one.z < z0 + CELL ) {
+
+			f.set( [ one.x, one.y ?? at( one.x, one.z ) - 0.01, one.z ] );
+			u[ 3 ] = one.thing | one.turn << 8 | Math.round( ( 1 - LEAST ) / ( MOST - LEAST ) * 255 ) << 16;
+			u[ 4 ] = 128 | 128 << 8;
+			crowds[ one.crowd ].push( ...u );
+
+		}
 		SORTS.forEach( ( sort, s ) => {
 
 			const w = sort.apart, spot = ( i, j ) => [ ( i + 0.08 + 0.84 * lot( i, j, s * 8 + 1 ) ) * w, ( j + 0.08 + 0.84 * lot( i, j, s * 8 + 2 ) ) * w, lot( i, j, s * 8 + 3 ) ];
@@ -72,7 +98,7 @@ if ( ! isMainThread ) {
 				if ( x < x0 || z < z0 || x >= x0 + CELL || z >= z0 + CELL ) continue;
 				let gives = false;
 				for ( let b = - 1; b <= 1 && ! gives; b ++ ) for ( let a = - 1; a <= 1; a ++ ) if ( a || b ) { const [ ox, oz, other ] = spot( i + a, j + b ); if ( other > mine && ( ox - x ) ** 2 + ( oz - z ) ** 2 < ( w * 0.72 ) ** 2 ) { gives = true; break; } }
-				if ( gives ) continue;
+				if ( gives || housed( x, z, HOUSES.clear[ sort.crowd === 0 ? 1 : 0 ], sort.crowd === 2 ? 0 : HOUSES.court ) ) continue;
 				const y = at( x, z );
 				if ( y < sea - 6 || y < - 1e8 ) continue;
 				const e = 1.2, gx = ( at( x + e, z ) - at( x - e, z ) ) / ( 2 * e ), gz = ( at( x, z + e ) - at( x, z - e ) ) / ( 2 * e ), up = 1 / Math.sqrt( 1 + gx * gx + gz * gz ), o = Math.round( ( z - z0 ) / G + HEM - 0.5 ) * W + Math.round( ( x - x0 ) / G + HEM - 0.5 );
@@ -86,8 +112,10 @@ if ( ! isMainThread ) {
 					const much = k.much( p );
 					if ( left >= much ) { left -= much; continue; }
 					const of = kinds[ k.kind ], q = lot( i, j, s * 8 + 5 ), size = k.size ?? [ 0.8, 1.2 ], large = size[ 0 ] + ( size[ 1 ] - size[ 0 ] ) * q, turn = Math.floor( lot( i, j, s * 8 + 6 ) * 256 ), lean = Number( k.lies ?? 0 );
+					const thing = of[ Math.floor( lot( i, j, s * 8 + 7 ) * of.length ) ];
+					if ( covers( x, z, reach[ thing ] * large ) ) break;
 					f[ 0 ] = x; f[ 1 ] = y - ( ( k.sunk ?? 0 ) + ( k.foot ?? 0 ) * Math.min( 1.2, Math.hypot( gx, gz ) * ( 1 - lean ) ) ) * large; f[ 2 ] = z;
-					u[ 3 ] = of[ Math.floor( lot( i, j, s * 8 + 7 ) * of.length ) ] | turn << 8 | Math.round( ( large - LEAST ) / ( MOST - LEAST ) * 255 ) << 16 | ( Math.floor( mine * 256 ) << 24 );
+					u[ 3 ] = thing | turn << 8 | Math.round( ( large - LEAST ) / ( MOST - LEAST ) * 255 ) << 16 | ( Math.floor( mine * 256 ) << 24 );
 					const nx = - gx * up * lean, nz = - gz * up * lean;
 					u[ 4 ] = Math.round( ( nx * 0.5 + 0.5 ) * 255 ) | Math.round( ( nz * 0.5 + 0.5 ) * 255 ) << 8 | Math.round( p.wood * 255 ) << 16;
 					crowds[ sort.crowd ].push( ...u );
@@ -126,18 +154,73 @@ if ( ! isMainThread ) {
 	writeFileSync( path.join( dir, 'above.bin' ), map );
 	const { things } = JSON.parse( readFileSync( path.join( root, 'artifacts/world/things/things.json' ), 'utf8' ) ), kinds = {};
 	for ( const sort of SORTS ) for ( const { kind } of sort.kinds ) { kinds[ kind ] = things.flatMap( ( t, k ) => t.name.replace( /-\d+$/, '' ) === kind ? [ k ] : [] ); if ( kinds[ kind ].length === 0 ) console.log( `nothing built is a '${ kind }'` ); }
-	const N = size / CELL, todo = Array.from( { length: N * N }, ( _, k ) => ( { i: k % N, j: Math.floor( k / N ) } ) ), got = Array.from( { length: CROWDS }, () => [] );
-	await Promise.all( Array.from( { length: Number( given.threads ?? 12 ) }, () => new Promise( ( done, fail ) => {
+	/** Every worker takes the next of a list when it is done with one. */
+	const hands = Array.from( { length: Number( given.threads ?? 12 ) }, () => new Worker( new URL( import.meta.url ), { workerData: { dir, size, sea, above, reach: things.map( ( t ) => t.ball[ 3 ] ), kinds: Object.fromEntries( Object.entries( kinds ).filter( ( [ , k ] ) => k.length ) ) } } ) );
+	const each = ( todo, take ) => Promise.all( hands.map( ( w ) => new Promise( ( done, fail ) => {
 
-		const w = new Worker( new URL( import.meta.url ), { workerData: { dir, size, sea, above, kinds: Object.fromEntries( Object.entries( kinds ).filter( ( [ , k ] ) => k.length ) ) } } ), next = () => { const t = todo.pop(); if ( t ) w.postMessage( t ); else w.terminate().then( done ); };
-		w.on( 'message', ( { i, j, crowds } ) => { crowds.forEach( ( c, k ) => { if ( c.length ) got[ k ].push( { i, j, c } ); } ); next(); } );
-		w.on( 'error', fail );
+		const heard = ( said ) => { take( said, now ); next(); };
+		let now;
+		const next = () => { now = todo.pop(); if ( now ) w.postMessage( now ); else { w.off( 'message', heard ); done(); } };
+		w.on( 'message', heard );
+		w.once( 'error', fail );
 		next();
 
 	} ) ) );
+	const houses = await settled();
+	console.log( houses.map( ( h ) => `${ h.kind } at ${ h.x.toFixed( 0 ) } ${ h.z.toFixed( 0 ) }, ${ h.y.toFixed( 1 ) } m high, turned ${ h.turn.toFixed( 2 ) }, on land that falls ${ h.falls.toFixed( 1 ) } m` ).join( '\n' ) );
+	for ( const w of hands ) w.postMessage( { stand: houses } );
+	const N = size / CELL, todo = Array.from( { length: N * N }, ( _, k ) => ( { i: k % N, j: Math.floor( k / N ) } ) ), got = Array.from( { length: CROWDS }, () => [] );
+	await each( todo, ( { i, j, crowds } ) => crowds.forEach( ( c, k ) => { if ( c.length ) got[ k ].push( { i, j, c } ); } ) );
+	await Promise.all( hands.map( ( w ) => w.terminate() ) );
 	const list = [], parts = [], many = new Array( things.length ).fill( 0 );
 	let first = 0;
 	got.forEach( ( cells, k ) => cells.sort( ( a, b ) => a.j - b.j || a.i - b.i ).forEach( ( { i, j, c } ) => { list.push( i, j, k, first, c.length / ONE ); parts.push( Buffer.from( c.buffer ) ); first += c.length / ONE; for ( let o = 3; o < c.length; o += ONE ) many[ c[ o ] & 255 ] ++; } ) );
+	/** Where the buildings stand, each with all that stands by it ( growth.ts `HOUSES` ). */
+	async function settled() {
+
+		const { apart, tries, falls, kinds: all } = HOUSES, found = [], n = Math.floor( size / apart ), of = ( name ) => things.findIndex( ( t ) => t.kind === name && t.made ), known = all.filter( ( k ) => of( k.kind ) >= 0 );
+		const ground = ( x, z ) => { const a = ( x / size + 0.5 ) * MAP - 0.5, b = ( z / size + 0.5 ) * MAP - 0.5, i = Math.floor( a ), j = Math.floor( b ), p = a - i, q = b - j; return ( high( i, j ) * ( 1 - p ) + high( i + 1, j ) * p ) * ( 1 - q ) + ( high( i, j + 1 ) * ( 1 - p ) + high( i + 1, j + 1 ) * p ) * q; };
+		if ( known.length ) for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+
+			const { kind, beside } = known[ Math.floor( lot( i, j, 201 ) * known.length ) ], { half } = things[ of( kind ) ];
+			let best = null;
+			for ( let k = 0; k < tries; k ++ ) {
+
+				const x = ( i + 0.1 + 0.8 * lot( i, j, 210 + k * 2 ) ) * apart - size / 2, z = ( j + 0.1 + 0.8 * lot( i, j, 211 + k * 2 ) ) * apart - size / 2, y = ground( x, z );
+				if ( y < sea + 4 ) continue;
+				const dx = ground( x - 45, z ) - ground( x + 45, z ), dz = ground( x, z - 45 ) - ground( x, z + 45 ), turn = ( Math.round( Math.atan2( dx, dz ) / 2 / Math.PI * 256 ) & 255 ), a = turn / 256 * 2 * Math.PI, c = Math.cos( a ), s = Math.sin( a );
+				let low = Infinity, most = - Infinity, water = false;
+				for ( let u = - 1; u <= 1; u += 0.25 ) for ( let v = - 1; v <= 1.5; v += 0.5 ) {
+
+					const px = x + c * u * half[ 0 ] + s * v * half[ 1 ], pz = z - s * u * half[ 0 ] + c * v * half[ 1 ], h = ground( px, pz );
+					low = Math.min( low, h ); most = Math.max( most, h );
+					if ( flow[ Math.min( MAP - 1, Math.floor( ( pz / size + 0.5 ) * MAP ) ) * MAP + Math.min( MAP - 1, Math.floor( ( px / size + 0.5 ) * MAP ) ) ] > 60000 ) water = true;
+
+				}
+				if ( ! water && most - low < falls && ( ! best || most - low < best.falls ) ) best = { kind, beside, half, x, z, turn: a, way: turn, falls: most - low };
+
+			}
+			if ( best ) found.push( best );
+
+		}
+		const stands = [];
+		await each( found.map( ( h ) => ( { under: h } ) ), ( { low, most }, { under: h } ) => {
+
+			// ( a map tells less than the ground does: what falls away farther than its foundation goes down stands nowhere )
+			if ( ! ( most - low < 3 ) ) return;
+			const c = Math.cos( h.turn ), s = Math.sin( h.turn ), y = most + 0.18, crowdOf = ( t ) => { const wide = things[ t ].ball[ 3 ] * 2; return wide > 6 ? 0 : wide > 1.6 ? 1 : 2; }, placed = h.beside.map( ( { share, metres } ) => { const a = share[ 0 ] * h.half[ 0 ] + metres[ 0 ], b = share[ 1 ] * h.half[ 1 ] + metres[ 1 ]; return [ h.x + c * a + s * b, h.z - s * a + c * b ]; } );
+			const those = [ { thing: of( h.kind ), x: h.x, y, z: h.z, turn: h.way, crowd: 0 }, ...h.beside.flatMap( ( b, k ) => {
+
+				const thing = of( b.kind );
+				return thing < 0 ? [] : [ { thing, x: placed[ k ][ 0 ], z: placed[ k ][ 1 ], turn: h.way + Math.round( ( b.turn ?? 0 ) / 2 / Math.PI * 256 ) & 255, crowd: crowdOf( thing ) } ];
+
+			} ) ];
+			stands.push( { ...h, y, falls: most - low, those } );
+
+		} );
+		return stands.sort( ( a, b ) => a.z - b.z || a.x - b.x );
+
+	}
 	writeFileSync( path.join( dir, 'things.bin' ), Buffer.concat( parts ) );
 	writeFileSync( path.join( dir, 'things.list' ), Buffer.from( Uint32Array.from( list ).buffer ) );
 	console.log( got.map( ( g, k ) => `${ [ 'large', 'middling', 'small' ][ k ] }: ${ g.reduce( ( n, c ) => n + c.c.length / ONE, 0 ) } in ${ g.length } cells` ).join( '; ' ), `${ ( first * ONE * 4 / 1e6 ).toFixed( 0 ) } MB, ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 0 ) } s` );

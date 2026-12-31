@@ -17,7 +17,7 @@ import sift from './sift.wgsl?raw';
 import stand from './stand.wgsl?raw';
 import { ONE } from './format.ts';
 import own from './own.wgsl?raw';
-import { BEGINS, type Pictured, sizeOf, type Things, turnOf } from './Things.ts';
+import { BEGINS, type Pictured, sizeOf, type Things, turnOf, wholeTill } from './Things.ts';
 import ways from './ways.wgsl?raw';
 
 /** ways.wgsl; how many smaller pixels go into each way of a picture's one, how many times each sheet is halved, and how many there may be */
@@ -68,7 +68,12 @@ export class Far {
 		}
 		if ( sheets.size > SHEETS ) throw new RangeError( `world: ${ sheets.size } kinds have pictures, ${ SHEETS } at most` );
 		this.count = count;
-		for ( const [ thing, sheet ] of sheets ) { const [ x, y, z, r ] = built[ thing ].ball; balls.set( [ y, r + Math.hypot( x, z ), 0, 0 ], sheet * 4 ); }
+		for ( const [ thing, sheet ] of sheets ) { const [ x, y, z, r ] = built[ thing ].ball; const { until, farthest } = wholeTill( built[ thing ], how ); 
+
+			// ( below 0: made by people, and each of its kind of one colour )
+			balls.set( [ y, r + Math.hypot( x, z ), built[ thing ].made ? - until : until, farthest ], sheet * 4 );
+
+		}
 		this.stands = kit.filled( `far ${ how.name }, stands`, numbers );
 		this.balls = kit.uniform( 'balls', balls );
 		const side = WAYS * how.side, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, many = Math.max( 2, sheets.size );
@@ -149,18 +154,18 @@ export class Far {
 	/** Finds those in sight of a matrix, and not hidden by what is in the picture `before` them; `whole`: also those that are drawn whole for the eye. */
 	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean, before: Bindings ): void {
 
-		const c = this.crowd( name ), { kit, stands, balls, how: { until, nearest: NEAREST, farthest: FARTHEST } } = this, all = { sift: c.sift, stands, balls, seen: c.seen, args: c.args, ...before };
-		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / until, view.focal, SMALLEST, this.count, whole ? 1 : 0 ) );
+		const c = this.crowd( name ), { kit, stands, balls, how: { nearest: NEAREST } } = this, all = { sift: c.sift, stands, balls, seen: c.seen, args: c.args, ...before };
+		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, 0, view.focal, SMALLEST, this.count, whole ? 1 : 0 ) );
 		const groups = Math.max( 1, Math.ceil( this.count / 64 ) ), pass = encoder.beginComputePass( { label: 'sift' } );
 		kit.compute( 'sift clear', behind + stand + sift, 'clear' ).run( pass, all, 1 );
-		kit.compute( 'sift', behind + stand + sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
+		kit.compute( 'sift', behind + stand + sift, 'main', { NEAREST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
 		pass.end();
 
 	}
 
 	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
-		const { kit, stands, balls, light, faces, looks, how: { until: PICTURED, nearest: NEAREST, farthest: FARTHEST, side: SIDE } } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { PICTURED, NEAREST, FARTHEST, BEGINS, SIDE, LEVELS };
+		const { kit, stands, balls, light, faces, looks, how: { nearest: NEAREST, side: SIDE } } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { NEAREST, BEGINS, SIDE, LEVELS };
 		const step = square < 0 ? kit.render( 'far trees', frame + ways + own + stand + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + own + stand + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
 		step.set( pass, { frame: uniform, stands, balls, seen: c.seen, colours: light, faces, looks, smoothly } );
 		pass.drawIndirect( c.args, 0 );

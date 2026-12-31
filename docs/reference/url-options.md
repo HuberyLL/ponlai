@@ -66,6 +66,9 @@ they come up.
 a list, it may also say where, when, how large and more (`packages/world/guests/Happens.ts` `Wanted`):
 `world.html?happens={"kind":"campfire","at":[-63,556]}`. The key F lets the next of a short list happen before one who walks.
 
+`world.html?flies=flyingShip-1,0,1500,40,80,2` lets a ship go round a place: which thing it is, the place's x and z, how high
+above 0 it flies and how wide its ring is, metres, and how many times as large as it was made it is (`packages/world/guests/Movers.ts`).
+
 ## Twice as many pictures
 
 `world.html?between` shows one more picture between every two that are drawn (`packages/world/picture/Between.ts`): what moves

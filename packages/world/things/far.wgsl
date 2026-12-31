@@ -18,9 +18,7 @@
 @group( 0 ) @binding( 7 ) var looks: texture_2d_array<f32>;
 override SQUARE = -1;       // which of the sun's squares it is drawn for; -1: for the eye
 override ALL = false;       // none is drawn whole there
-override PICTURED = 48.0;   // Things.ts: how far one is drawn whole, and from which part of that on it has its picture as well
-override NEAREST = 34.0;
-override FARTHEST = 800.0;
+override NEAREST = 34.0;    // Things.ts: how far one is drawn whole at the least, and from which part of that on it has its picture as well
 override BEGINS = 0.78;
 override SIDE = 80.0;       // a picture's side, pixels, and how many times it has been halved
 override LEVELS = 5.0;
@@ -34,7 +32,7 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	let id = seen[ instance ];
 	let t = stands[ id ];
 	let sheet = t.sheet;
-	let ball = balls[ sheet ];
+	let ball = vec4f( balls[ sheet ].xy, abs( balls[ sheet ].zw ) );
 	let r = ball.y * t.size;
 	let middle = t.at + upOf( t ) * ball.x * t.size;
 	let away = distance( frame.eye.xyz, middle );
@@ -51,7 +49,7 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	o.on = e;
 	o.middle = vec4f( middle, r );
 	o.id = vec2u( id, sheet );
-	let reach = clamp( t.wide * frame.lens.y / PICTURED, NEAREST, FARTHEST );
+	let reach = clamp( t.wide * frame.lens.y / ball.z, NEAREST, ball.w );
 	o.there = select( clamp( ( distance( t.at, frame.eye.xyz ) / reach - BEGINS ) / ( 1 - BEGINS ), 0.0, 1.0 ), 1.0, ALL );
 	return o;
 
@@ -127,11 +125,12 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @locati
 	let m = into_one( min( l.cell + select( vec2f( 0 ), vec2f( 1 ), which.xy < l.part ), vec2f( WAYS - 1 ) ), l.from_, l.d, i.middle.w, i.id.y, levelOf( i, pixel ), ( 2 * which.z - 1 ) * sqrt( 3.0 ) );
 	if ( lots.x >= m.there * i.there || m.there < 0.004 ) { discard; }
 	let t = stands[ i.id.x ];
+	let own = select( ownOf( t.at.xz ), vec3f( 1 ), balls[ i.id.y ].z < 0 );
 	let v = into( normalize( frame.eye.xyz - i.at ), t );
 	let n = back( oneOf( m.faces / m.there, v, more ), t );
 	let rough = m.rough / m.there;
 	let rains = frame.rain.y;
-	return Kept( vec4f( sqrt( m.colour / m.there * ownOf( t.at.xz ) * ( 1 - 0.12 * soakOf( rains ) ) ), mix( rough, min( rough, 0.5 ), filmOf( rains ) ) ),
+	return Kept( vec4f( sqrt( m.colour / m.there * own * ( 1 - 0.12 * soakOf( rains ) ) ), mix( rough, min( rough, 0.5 ), filmOf( rains ) ) ),
 		vec4f( flat8( n ), 1, toldOf( m.through / m.there, 1 ) ), vec4f( 0, 0, 0, FAR_PLANT + FAR_SHINES * m.shine / m.there ), 0xfffffffe, deepAt( frame.toClip, m.at, i ) );
 
 }

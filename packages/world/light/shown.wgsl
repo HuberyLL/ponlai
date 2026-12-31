@@ -7,7 +7,7 @@
 
 @group( 0 ) @binding( 30 ) var hidden: texture_2d<f32>;                  // what the guests leave of the light from round about ( Hides.ts ); of one texel only: all of it
 /** from here on what a pixel shows is a guest's */
-const GUESTS_FROM = 130.5;
+const GUESTS_FROM = 258.5;
 /** how strongly a film of water shines, an index of 1.33 ( common.wgsl `Material` ) */
 const WATER_SHINE = 0.3;
 
@@ -17,7 +17,7 @@ fn shownAt( pixel: vec2u ) -> Shown {
 	let kept = textureLoad( colours, pixel, 0 );
 	let more = textureLoad( facing, pixel, 0 );
 	let which = textureLoad( moves, pixel, 0 ).w;
-	var what = whats[ min( u32( which + 0.5 ), 163 ) ];
+	var what = whats[ min( u32( which + 0.5 ), 291 ) ];
 	// ( frame.wgsl `FAR_PLANT` )
 	if ( u32( which + 0.5 ) == 2 ) { what.z = ( which - 2 ) / 0.45; }
 	let colour = kept.rgb * kept.rgb;
