@@ -67,6 +67,8 @@ export class Movers implements Guest {
 
 	}
 
+	readonly carries = true;
+
 	get idle(): boolean { return ! this.there.length; }
 
 	/** A place of one's own space in the world. */

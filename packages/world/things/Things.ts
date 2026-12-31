@@ -34,6 +34,8 @@ export const FETCHED = [ 0, 280, 130 ];
 const SMALLEST = 7;
 /** no stone and no trunk reaches farther from its middle than this, metres */
 const WIDE = 5;
+/** the cells that trunks and stones are found by, metres: whoever goes about asks for those round a place many times a picture, and a wood has hundreds in a cell of the crowds' */
+const FINE = 8;
 /** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
 const THINS = 1.3;
 /** how many triangles of a picture may be left for the card once they are looked at ( raster.wgsl ) */
@@ -53,8 +55,9 @@ const RIDERS = 32;
 export interface Stands { thing: number; at: Vec; size: number; turn: number; /** metres */ wide: number }
 /** What a picture is drawn into; `own` is null where the card cannot keep what is drawn on the way. */
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
+interface Stone { at: number; thing: number }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
-export interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** the largest of what a pixel's share of their widths lets each be seen from, for the crowd it is in, metres for a focal length of one, and what that may be at the most */ till: number; farthest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
+export interface Lot { /** which of them are stones, and what each is */ stones: Stone[]; /** the same by where they lie */ strewn: Lying<Stone>; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** the largest of what a pixel's share of their widths lets each be seen from, for the crowd it is in, metres for a focal length of one, and what that may be at the most */ till: number; farthest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
 interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number }
 
 /** What lies in which cell, for whoever asks what may reach to a place. */
@@ -63,11 +66,14 @@ class Lying<T> {
 	private readonly half: number;
 	private readonly all = new Map<number, T[]>();
 
-	constructor( size: number ) {
+	constructor( size: number, private readonly cell: number ) {
 
 		this.half = size / 2;
 
 	}
+
+	/** Puts one where it stands. */
+	stand( x: number, z: number, one: T ): void { this.put( Math.floor( ( x + this.half ) / this.cell ), Math.floor( ( z + this.half ) / this.cell ), one ); }
 
 	put( i: number, j: number, one: T ): void {
 
@@ -78,10 +84,10 @@ class Lying<T> {
 
 	at( i: number, j: number ): readonly T[] { return this.all.get( i * 65536 + j ) ?? []; }
 
-	near( x: number, z: number ): T[] {
+	near( x: number, z: number, reach = WIDE ): T[] {
 
-		const cell = ( v: number ): number => Math.floor( ( v + this.half ) / CELL ), found: T[] = [];
-		for ( let i = cell( x - WIDE ); i <= cell( x + WIDE ); i ++ ) for ( let j = cell( z - WIDE ); j <= cell( z + WIDE ); j ++ ) found.push( ...this.all.get( i * 65536 + j ) ?? [] );
+		const cell = ( v: number ): number => Math.floor( ( v + this.half ) / this.cell ), found: T[] = [], lastI = cell( x + reach ), lastJ = cell( z + reach );
+		for ( let i = cell( x - reach ); i <= lastI; i ++ ) for ( let j = cell( z - reach ); j <= lastJ; j ++ ) { const here = this.all.get( i * 65536 + j ); if ( here ) for ( const one of here ) found.push( one ); }
 		return found;
 
 	}
@@ -143,8 +149,8 @@ export class Things {
 		this.read = read;
 		this.half = size / 2;
 		this.pictured = [ { ...PICTURES[ 0 ], crowd: crowds[ 0 ] }, { ...PICTURES[ 1 ], crowd: crowds[ 1 ] } ];
-		this.trunks = new Lying( size );
-		this.byCell = new Lying( size );
+		this.trunks = new Lying( size, FINE );
+		this.byCell = new Lying( size, CELL );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.rides = kit.buffer( 'riders', 16 + RIDERS * 96, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.before = kit.buffer( 'before', 112, BUFFER.UNIFORM | BUFFER.COPY_DST );
@@ -179,7 +185,7 @@ export class Things {
 			const i = Math.floor( ( f[ o ] + this.half ) / CELL ), j = Math.floor( ( f[ o + 2 ] + this.half ) / CELL ), key = `${ i } ${ j }`, thing = u[ o + 3 ] & 255, large_ = sizeOf( u[ o + 3 ] );
 			const stands: Stands = { thing, at: [ f[ o ], f[ o + 1 ], f[ o + 2 ] ], size: large_, turn: turnOf( u[ o + 3 ] ), wide: built.things[ thing ].ball[ 3 ] * large_ * 2 };
 			this.large.push( stands );
-			this.trunks.put( i, j, stands );
+			this.trunks.stand( f[ o ], f[ o + 2 ], stands );
 			if ( ! by.has( key ) ) by.set( key, [] );
 			by.get( key )!.push( o );
 
@@ -193,7 +199,7 @@ export class Things {
 
 		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length ), how = this.pictured[ crowd ];
 		let till = 0, farthest = 0;
-		const stones: Lot[ 'stones' ] = [], which = new Uint8Array( at.length );
+		const stones: Stone[] = [], strewn = new Lying<Stone>( 2 * this.half, FINE ), which = new Uint8Array( at.length );
 		let widest = 0, low = Infinity, high = - Infinity;
 		at.forEach( ( o, k ) => {
 
@@ -219,10 +225,10 @@ export class Things {
 			which[ k ] = thing;
 			low = Math.min( low, f[ o + 1 ] );
 			high = Math.max( high, f[ o + 1 ] );
-			if ( this.built.things[ thing ].tops ) stones.push( { at: p, thing } );
+			if ( this.built.things[ thing ].tops ) { const stone = { at: p, thing }; stones.push( stone ); strewn.stand( f[ o ], f[ o + 2 ], stone ); }
 
 		} );
-		return { stones, count: at.length, places, words, which, wides, widest, till, farthest, low, high };
+		return { stones, strewn, count: at.length, places, words, which, wides, widest, till, farthest, low, high };
 
 	}
 
@@ -240,11 +246,14 @@ export class Things {
 
 	}
 
+	/** How tall one of the large ones is, metres. */
+	tallOf( { thing, size }: Stands ): number { return this.built.things[ thing ].height * size; }
+
 	/** How high the top of the highest stone is that lies here, metres, but for those that lie higher than `under`; null where none does. */
 	stoneAt( x: number, z: number, under = Infinity ): number | null {
 
 		let top: number | null = null;
-		for ( const { held } of this.byCell.near( x, z ) ) if ( held ) for ( const { at, thing } of held.stones ) {
+		for ( const { held } of this.byCell.near( x, z ) ) if ( held ) for ( const { at, thing } of held.strewn.near( x, z ) ) {
 
 			const p = held.places, dx = x - p[ at + 3 ], dz = z - p[ at + 11 ];
 			if ( Math.abs( dx ) > WIDE || Math.abs( dz ) > WIDE || p[ at + 7 ] > under ) continue;

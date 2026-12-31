@@ -2,6 +2,7 @@
 // for itself what it is, and the world asks it at the right moment of a picture ( World.ts ):
 //
 //   find     where everything of it is now, before anything of the picture is drawn
+//   pick     what of it a picture shows, before the light's maps and the eye's are drawn: hair
 //   cast     its solids once more, as the sun sees them ( Casts.ts ), for the shade that they throw
 //   lamps    the light that it gives
 //   stand    its solids among all else that stands: they tell of themselves what the ground does ( guest.wgsl ), and are lit like it
@@ -34,6 +35,8 @@ export interface Moment {
 	light: Light | null;
 	/** the way to the sun or the great moon */
 	toward: Vec;
+	/** how the wind goes over the open ground, metres a second */
+	wind: Vec;
 	/** how much of its full light the great moon gives, 0 to 1: it is night then */
 	moonlit: number;
 	/** the height of the sea, metres */
@@ -54,18 +57,26 @@ export interface Guest {
 	find?( now: Moment ): void;
 	/** After `find`: nothing of it is there in this picture, and it is asked for nothing but `lamps`. */
 	readonly idle?: boolean;
+	/** Whether all of it is there that the last picture asked for; none: it always is. */
+	readonly ready?: boolean;
+	/** Before each map that it is cast into, and before the eye's picture, then without a map: what of it is drawn there. `holds`: which of the balls of `round` the map needs. */
+	pick?( map?: CastMap, holds?: readonly boolean[] ): void;
 	/** `toClip`: from the world into the map, a uniform of one matrix, and `matrix` the same numbers; `rows`: the same as render/effects/castmap.wgsl `Cast` has it; `flat`: how wide one of its texels is, metres; `k`: which of the three maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
-	cast?( pass: RenderPass, map: CastMap ): void;
+	cast?( pass: RenderPass, map: CastMap, holds: readonly boolean[] ): void;
 	/** Before `cast`, for what is to be worked out for all of the maps that are drawn. */
 	sift?( encoder: Encoder, maps: readonly CastMap[], toward: Readonly<Vec> ): void;
+	/** What of it is large is a place that others stand on: its shade has a map of its own, for in the fine one it would leave them no room. */
+	readonly carries?: boolean;
 	/** Balls that hold what it casts; none: it casts nothing now. */
 	round?(): readonly { at: Readonly<Vec>; far: number }[];
 	lamps?( now: Moment ): readonly Lamp[];
 	stand?( pass: RenderPass, now: Moment ): void;
 	comb?( pass: ComputePass, seen: Combed ): void;
-	/** Each thing or body of it by itself. `of`: what its own pixels are called ( Around.ts `known` ), for a body whose pixels know by themselves what of it is near them. */
-	bulk?(): readonly { rods: readonly Rod[]; of?: readonly number[] }[];
+	/** Each thing or body of it by itself; `near`: whether one is near enough to count, that stands at a place and reaches so far. `of`: what its own pixels are called ( Around.ts `known` ), for a body whose pixels know by themselves what of it is near them. */
+	bulk?( near: ( at: Vec, far: number ) => boolean ): readonly { rods: readonly Rod[]; of?: readonly number[] }[];
 	shade?( lit: Lit ): void;
+	/** Some of its solids give a light of their own, and say so ( glowing.wgsl ). */
+	readonly glows?: boolean;
 	upon?( lit: Lit ): void;
 	/** `gathered`: the picture as large as it is shown; `lit` as for `upon`, but nothing goes into its `sum` any more. */
 	late?( lit: Lit, gathered: GpuTexture ): void;

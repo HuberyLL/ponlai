@@ -31,12 +31,12 @@ export class Hides {
 	/** For a picture whose solids all stand. */
 	draw( guests: readonly Guest[], eye: Readonly<ArrayLike<number>>, uniform: GpuBuffer, { width, height, depth, facing, moves }: Drawn ): GpuTexture {
 
-		const { kit } = this, bulks: number[] = [], rods: number[] = [];
-		for ( const guest of guests ) for ( const { rods: own, of } of guest.bulk?.() ?? [] ) {
+		const { kit } = this, bulks: number[] = [], rods: number[] = [], near = ( [ x, y, z ]: Readonly<ArrayLike<number>> & Iterable<number>, far: number ): boolean => Math.hypot( x - eye[ 0 ], y - eye[ 1 ], z - eye[ 2 ] ) - far <= FAR;
+		for ( const guest of guests ) for ( const { rods: own, of } of guest.bulk?.( near ) ?? [] ) {
 
 			// ( the ball round all of its rods )
 			const ends = own.flatMap( ( { a, b } ) => [ a, b ] ), [ x, y, z ] = [ 0, 1, 2 ].map( ( c ) => ends.reduce( ( s, e ) => s + e[ c ], 0 ) / ends.length ), far = Math.max( ...own.flatMap( ( { a, b, thick } ) => [ a, b ].map( ( e ) => Math.hypot( e[ 0 ] - x, e[ 1 ] - y, e[ 2 ] - z ) + thick ) ) );
-			if ( Math.hypot( x - eye[ 0 ], y - eye[ 1 ], z - eye[ 2 ] ) - far > FAR ) continue;
+			if ( ! near( [ x, y, z ], far ) ) continue;
 			bulks.push( x, y, z, far, rods.length / 8, own.length, of ? Math.min( ...of ) : 1e6, of ? Math.max( ...of ) : 0 );
 			for ( const { a, b, thick } of own ) rods.push( ...a, thick, ...b, 0 );
 
