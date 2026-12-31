@@ -157,7 +157,9 @@ const OTHERS = 0.01;
 const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries( ( Object.keys( a ) as ( keyof Laid )[] ).map( ( key ) => [ key, a[ key ] === b[ key ] ? a[ key ] : between( a[ key ], b[ key ], f ) ] ) ) as unknown as Laid;
 /** m: from how far off the lightning of a place's own storm is seen: always, and hardly ever; and how large the squares are into which the weather's own storm is parted for it, over a land that is wider than one storm. */
 const FLASHES = [ 15e3, 32e3 ] as const, FIELD = 9000;
-/** g/m3 less, and nothing is left of a layer that belongs to one place. */
+/** The share of what lifts the clouds over high land that a place's own weather is lifted by: it hangs low, and the mountains round it stand out of it. */
+const LOWER = 0.45;
+/** g/m3 less, and nothing is left of a layer that belongs to one place; it is closed over all of that but for a few thin places, and ends softly, for its rim is seen from near. */
 const ENDED = 3.5;
 /** m/s: a layer is no board that slides by. Where it is damp goes along it by itself, and its eddies rise. */
 const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
@@ -226,7 +228,7 @@ export class Skies {
 		const { library, seed, wind = [ 0, 0 ], ahead = 0, lift = 0, climes } = options, front = this.front(), shared = { library, carried: wind, front, ahead, ...climes?.length ? { apart: ( at: V2 ) => climes.some( ( one ) => climeAt( one, at ) > 0 ) } : {} };
 		this.bare = library.size === 0;
 		this.lifted = Object.fromEntries( Object.entries( SKIES ).map( ( [ name, kind ] ) => [ name, { ...kind, low: { ...kind.low, base: kind.low.base + lift }, over: { ...kind.over, base: kind.over.base + lift } } ] ) ) as Record<SkyName, SkyKind>;
-		this.held = Object.fromEntries( Object.entries( this.lifted ).map( ( [ name, kind ] ) => [ name, { ...kind, low: { ...kind.low, ebb: 0 } } ] ) ) as Record<SkyName, SkyKind>;
+		this.held = Object.fromEntries( Object.entries( SKIES ).map( ( [ name, kind ] ) => [ name, { ...kind, low: { ...kind.low, base: kind.low.base + LOWER * lift, ebb: 0 }, over: { ...kind.over, base: kind.over.base + LOWER * lift } } ] ) ) as Record<SkyName, SkyKind>;
 		this.low = new Roster( { ...shared, seed, weather: ( t, at ) => lowAt( this.kind( t, at ), options.sun( t ) ) } );
 		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t, at ) => {
 
@@ -332,7 +334,7 @@ export class Skies {
 
 		const { seed, wind = [ 0, 0 ], lift = 0 } = this.options, { page, laid } = LAYERS[ name ], kind = this.held[ weather ], own = laid( kind, high );
 		if ( ! own ) return [];
-		return [ { ...own, base: own.base + ( name === 'dark' ? lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge / 2, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] ) } ];
+		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.5 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] ) } ];
 
 	}
 
