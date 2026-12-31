@@ -1,9 +1,12 @@
 // The trees of the mountains where people sit and cultivate, as the old painters chose them: none
 // stands straight and full. They are old, small for their age, bent by snow and wind, their stems
 // thick against their crowns, and they flower on bare black wood. Each is a real kind at its real
-// size: the peach, the plum, the pear, the yulan, the pine that leans out to greet, the maple, the
-// ginkgo, the willow, the wrung cypress, the spruce, the paulownia, the osmanthus, the wisteria, and
-// one that has died and still stands.
+// size, its leaves, its bark and its flowers as they are: the peach, the plum, the pear, the yulan,
+// the pine that leans out to greet, the maple, the ginkgo, the willow, the wrung cypress, the spruce,
+// the paulownia, the osmanthus, the wisteria, and one that has died and still stands. What the painter
+// adds is the line: a stem has one or two great bends and no small ones, a long bare foot, and a crown
+// of few flat clouds with sky between them. What grows straight in nature, as the spruce and the
+// ginkgo do, still does.
 import type { Blade, Cluster, PlantNumbers, Rind, Sheet, Shoot, Turned } from '../../../packages/render/plants.ts';
 import { blossom, petal, threads } from './Blossom.ts';
 import { TIERED_PINE } from './Cliff.ts';
@@ -23,10 +26,10 @@ const bark = ( ages: Rind[ 'ages' ], paint: Partial<Rind[ 'paint' ]>, relief: nu
 
 /** a small old tree of a garden or a crag: what they have in common, for a crown of 2.5 m */
 const OLD = {
-	habit: 'branched', height: 4.2, fork: 1, stems: 1, crook: { lean: 0.42, swing: 0.5, turns: 0.9 },
-	limbs: { count: 4, angle: [ 0.5, 1.3 ], bare: 0.5, every: [ 0.62, 0.4 ], side: 0.5, fork: 0.9, turn: 0.5, orders: 2, rise: 0.14 },
-	crown: { radius: 2.6, depth: 2.7, lobes: 24, lobe: [ 0.16, 0.28 ], flat: 0.56, uneven: 0.4 }, light: 105, step: 0.072, keep: 0.34, waver: 0.62, rise: 0.04, twig: 0.0056, pipe: 1.95,
-	surface: 'bark', age: [ 0.75, 0.42 ], flare: { by: 0.75, over: 0.24, roots: 5 }, relief: { across: 17, depth: 0.014, run: 0.22, broken: 1, fine: 0.0075 }, shade: 26,
+	habit: 'branched', height: 4.9, fork: 1.6, stems: 1, crook: { lean: 0.62, swing: 0.85, turns: 0.6 },
+	limbs: { count: 4, angle: [ 0.7, 1.45 ], bare: 0.6, every: [ 0.62, 0.4 ], side: 0.5, fork: 0.9, turn: 0.5, orders: 2, rise: 0.12 },
+	crown: { radius: 2.8, depth: 2.9, lobes: 13, lobe: [ 0.22, 0.36 ], flat: 0.42, uneven: 0.55 }, light: 150, step: 0.072, keep: 0.34, waver: 0.62, rise: 0.04, twig: 0.0056, pipe: 1.95,
+	surface: 'bark', age: [ 0.75, 0.42 ], flare: { by: 0.9, over: 0.8, roots: 5 }, relief: { across: 17, depth: 0.014, run: 0.22, broken: 1, fine: 0.0075 }, shade: 26,
 } satisfies Omit<Branched, 'spray' | 'name' | 'surfaces'>;
 
 // ---- the peach (Prunus persica), forty years old: 4 m, wider than high; its long straight twigs carry a flower on every bud before the leaves are out
@@ -68,8 +71,8 @@ const PLUM_WOOD = {
 	bark: bark( [ [ 0.08, 0.066, 0.052 ], [ 0.068, 0.055, 0.044 ], [ 0.052, 0.042, 0.034 ], [ 0.036, 0.029, 0.024 ], [ 0.021, 0.017, 0.015 ], [ 0.01, 0.0085, 0.0075 ] ], { fibres: 16, long: 2, rough: 0.7, cracks: 1, fissures: 9, pits: 0.6, plates: { across: 5, peel: 0.5 } }, 0.009, { weather: { damp: 0.6, algae: 0.45, lichen: 0.75 } } ), ...MOSSES,
 };
 const PLUM: Omit<Branched, 'spray' | 'name' | 'surfaces'> = {
-	...OLD, height: 3.3, fork: 1.05, crook: { lean: 0.55, swing: 0.85, turns: 1.1 }, limbs: { count: 3, angle: [ 0.55, 1.45 ], bare: 0.34, every: [ 0.42, 0.3 ], side: 0.5, fork: 1.15, turn: 0.75, orders: 2, rise: 0.16 },
-	crown: { radius: 2.1, depth: 2, lobes: 14, lobe: [ 0.15, 0.27 ], flat: 0.6, uneven: 0.4 }, light: 62, step: 0.06, keep: 0.26, waver: 0.78, twig: 0.0068, pipe: 1.9, relief: { across: 16, depth: 0.018, run: 0.2, broken: 1.2, fine: 0.007 }, flare: { by: 0.9, over: 0.22, roots: 4 },
+	...OLD, height: 3.9, fork: 1.6, crook: { lean: 0.8, swing: 1, turns: 0.65 }, limbs: { count: 3, angle: [ 0.55, 1.45 ], bare: 0.34, every: [ 0.42, 0.3 ], side: 0.5, fork: 1.15, turn: 0.75, orders: 2, rise: 0.16 },
+	crown: { radius: 2.4, depth: 2.3, lobes: 9, lobe: [ 0.2, 0.34 ], flat: 0.5, uneven: 0.5 }, light: 80, step: 0.06, keep: 0.26, waver: 0.78, twig: 0.0068, pipe: 1.9, relief: { across: 16, depth: 0.018, run: 0.2, broken: 1.2, fine: 0.007 }, flare: { by: 1, over: 0.7, roots: 4 },
 };
 export const OLD_PLUM: PlantNumbers & Branched = {
 	...PLUM, name: 'old-plum', spray: { shoot: PLUM_TWIG, hue: 0.1, variants: 9, size: [ 0.55, 1.25 ], below: 0.0135, share: 0.62, per: 1, out: 0.5, sky: 1.1, age: [ 0.3, 0.55 ] },
@@ -98,7 +101,7 @@ const PEAR_TWIG: Shoot = {
 	member: stalk( { length: 0.02, radius: [ 0.0022, 0.0019 ], surface: 'twig', sides: 5, steps: 3, bend: { arc: - 0.3, wander: 0.2 }, vary: 0.4, terminal: POSY } ), terminal: POSY,
 };
 export const PEAR_TREE: PlantNumbers = {
-	...OLD, name: 'pear-tree', height: 6.8, fork: 1.7, crook: { lean: 0.14, swing: 0.2, turns: 0.8 },
+	...OLD, name: 'pear-tree', height: 7.2, fork: 2, crook: { lean: 0.3, swing: 0.4, turns: 0.55 },
 	limbs: { count: 4, angle: [ 0.25, 0.95 ], bare: 0.7, every: [ 0.9, 0.55 ], side: 0.45, fork: 0.8, turn: 0.35, orders: 2, rise: 0.16 }, crown: { radius: 3, depth: 4.7, lobes: 32, lobe: [ 0.16, 0.27 ], flat: 0.8, uneven: 0.5 }, light: 105, step: 0.092, keep: 0.4, waver: 0.5, twig: 0.0062, pipe: 1.98,
 	spray: { shoot: PEAR_TWIG, hue: 0.12, variants: 9, size: [ 0.75, 1.2 ], below: 0.017, share: 1, per: 2, out: 0.6, sky: 1.1, age: [ 0.3, 0.5 ] }, dress: MOSSY( 500, 0.1, 0.24 ),
 	surfaces: {
@@ -132,11 +135,11 @@ export const YULAN: PlantNumbers = {
 	},
 };
 
-// ---- the greeting pine (Pinus hwangshanensis) that leans out from a crag: 5 m, a stem bent twice, all its long limbs level and to one side, their needles in flat clouds
+// ---- the greeting pine (Pinus hwangshanensis) that leans out from a crag: 7 m, a stem in one great bend and half another, its long limbs level, their needles in a few flat clouds with sky between them
 export const GREETING_PINE: PlantNumbers = {
-	...PINE, name: 'greeting-pine', height: 5.4, fork: 2.7, crook: { lean: 0.62, swing: 0.75, turns: 0.85 },
-	limbs: { count: 6, angle: [ 1.05, 1.62 ], bare: 0.6, every: [ 0.85, 0.6 ], side: 0.5, fork: 0.85, turn: 0.38, orders: 1, rise: 0.02 }, crown: { radius: 4.1, depth: 2.9, lobes: 14, lobe: [ 0.17, 0.3 ], flat: 0.2, uneven: 0.35 }, light: 150, step: 0.1, keep: 0.36, waver: 0.62, twig: 0.0085, pipe: 2, shade: 60,
-	flare: { by: 0.95, over: 0.3, roots: 4 }, relief: { across: 9, depth: 0.026, run: 0.2, broken: 1.1, fine: 0.009 }, spray: { ...PINE.spray, size: [ 0.55, 0.95 ], below: 0.017 },
+	...PINE, name: 'greeting-pine', height: 7.2, fork: 3.8, crook: { lean: 0.7, swing: 0.95, turns: 0.52 },
+	limbs: { count: 5, angle: [ 1.05, 1.62 ], bare: 0.6, every: [ 0.85, 0.6 ], side: 0.5, fork: 0.7, turn: 0.38, orders: 1, rise: 0.02 }, crown: { radius: 4.8, depth: 4, lobes: 9, lobe: [ 0.2, 0.32 ], flat: 0.16, uneven: 0.5 }, light: 150, step: 0.1, keep: 0.36, waver: 0.62, twig: 0.0085, pipe: 2, shade: 60,
+	flare: { by: 1.1, over: 1.5, roots: 4 }, relief: { across: 9, depth: 0.026, run: 0.2, broken: 1.1, fine: 0.009 }, spray: { ...PINE.spray, size: [ 0.55, 0.95 ], below: 0.017 },
 	roots: [ { count: [ 5, 7 ], from: [ 0.08, 0.5 ], out: [ 0.5, 1.1 ], run: [ 0.8, 2.4 ], radius: [ 0.085, 0.014 ], swing: 0.9, over: 0.6, forks: 1.3, part: 0.6, tall: 1.3, surface: 'bark', age: [ 0.5, 0.8 ], sides: 18, fine: 40, tile: 0.35, knots: 0.4 } ],
 };
 
@@ -148,8 +151,8 @@ const MAPLE_SIDE: Shoot = { kind: 'shoot', length: 0.17, radius: [ 0.0017, 0.000
 const MAPLE_SPRAY: Shoot = { ...MAPLE_SIDE, length: 0.4, radius: [ 0.0038, 0.0016 ], steps: 10, bare: 0.2, count: 5, member: MAPLE_SIDE, terminal: true, bend: { wander: 0.22, waves: 1.4, weight: 0.1 } };
 const MAPLE_BARK = bark( [ [ 0.17, 0.155, 0.125 ], [ 0.155, 0.137, 0.112 ], [ 0.13, 0.112, 0.092 ], [ 0.095, 0.08, 0.066 ], [ 0.055, 0.046, 0.039 ], [ 0.026, 0.021, 0.018 ] ], { fibres: 18, long: 4, rough: 0.5, cracks: 0.5, fissures: 5, pits: 0.4, plates: undefined }, 0.0035, { weather: { damp: 0.55, algae: 0.5, lichen: 0.45 } } );
 export const RED_MAPLE: PlantNumbers & Branched = {
-	...OLD, name: 'red-maple', height: 5.2, fork: 0.9, crook: { lean: 0.3, swing: 0.5, turns: 0.9 }, limbs: { count: 4, angle: [ 0.4, 1.2 ], bare: 0.7, every: [ 0.8, 0.5 ], side: 0.5, fork: 0.85, turn: 0.42, orders: 2, rise: 0.08 },
-	crown: { radius: 3.3, depth: 3.6, lobes: 30, lobe: [ 0.18, 0.3 ], flat: 0.36, uneven: 0.5 }, light: 120, step: 0.085, keep: 0.4, waver: 0.5, twig: 0.0052, pipe: 1.96, relief: { across: 15, depth: 0.007, run: 0.5, broken: 0.5, fine: 0.0085 },
+	...OLD, name: 'red-maple', height: 6, fork: 1.7, crook: { lean: 0.4, swing: 0.6, turns: 0.45 }, limbs: { count: 5, angle: [ 0.75, 1.45 ], bare: 0.7, every: [ 0.8, 0.5 ], side: 0.5, fork: 0.85, turn: 0.42, orders: 2, rise: 0.08 },
+	crown: { radius: 3.9, depth: 3.9, lobes: 13, lobe: [ 0.24, 0.38 ], flat: 0.24, uneven: 0.6 }, light: 170, step: 0.085, keep: 0.4, waver: 0.5, twig: 0.0052, pipe: 1.96, relief: { across: 15, depth: 0.007, run: 0.5, broken: 0.5, fine: 0.0085 },
 	spray: { shoot: MAPLE_SPRAY, hue: 0.6, variants: 9, size: [ 0.75, 1.15 ], below: 0.011, share: 0.9, per: 1, out: 0.6, sky: 1.3, age: [ 0.24, 0.66 ] }, dress: MOSSY( 700, 0.09, 0.4 ),
 	surfaces: {
 		leaf: leaves( [ [ 0.2, 0.035, 0.05 ], [ 0.3, 0.03, 0.035 ], [ 0.46, 0.034, 0.022 ], [ 0.55, 0.085, 0.022 ], [ 0.42, 0.13, 0.04 ], [ 0.17, 0.075, 0.035 ] ], MAPLE_OUTLINE, 2.8, { pairs: 6 }, { through: [ 1.5, 1, 0.5 ], share: 0.6, vein: [ 1.1, 0.9, 0.9 ] } ), twig: twigs( [ [ 0.2, 0.06, 0.05 ], [ 0.16, 0.05, 0.042 ], [ 0.11, 0.05, 0.04 ], [ 0.085, 0.055, 0.042 ], [ 0.065, 0.048, 0.038 ], [ 0.045, 0.034, 0.028 ] ], { gloss: 0.5, shine: 0.25 } ), bark: MAPLE_BARK, ...MOSSES,
@@ -180,8 +183,8 @@ const WILLOW_LEAF: Blade = { kind: 'blade', surface: 'leaf', length: 0.092, widt
 const WITHY: Shoot = { kind: 'shoot', length: 1.25, radius: [ 0.0022, 0.0008 ], surface: 'withy', sides: 4, steps: 26, bend: { weight: 6, limp: - 0.6, wander: 0.1, waves: 2 }, bare: 0.06, rank: 'spiral', count: 42, crowd: 1, outline: { widest: 0.4, base: 0.2, tip: 0.6, foot: 0.8, end: 0.35 }, angle: [ 0.85, 0.5 ], member: WILLOW_LEAF, terminal: true, vary: 0.24, aged: - 0.18 };
 const WILLOW_SPRAY: Shoot = { kind: 'shoot', length: 0.65, radius: [ 0.0056, 0.0026 ], surface: 'withy', sides: 5, steps: 16, bend: { arc: 0.4, weight: 3, limp: - 0.3, wander: 0.14 }, bare: 0.1, rank: 'spiral', count: 7, crowd: 0.9, outline: { widest: 0.5, base: 0.2, tip: 0.3, foot: 0.85, end: 0.85 }, angle: [ 0.7, 0.4 ], member: WITHY, terminal: WITHY, vary: 0.3, aged: - 0.05 };
 export const WEEPING_WILLOW: PlantNumbers = {
-	...CANOPY_TREE, name: 'weeping-willow', height: 8.8, fork: 2.3, stems: 1, crook: { lean: 0.3, swing: 0.32, turns: 0.7 }, limbs: { count: 5, angle: [ 0.3, 1 ], bare: 1.1, every: [ 1.2, 0.8 ], side: 0.42, fork: 0.75, turn: 0.32, orders: 2, rise: 0.12 },
-	crown: { radius: 4.1, depth: 4.6, lobes: 26, lobe: [ 0.18, 0.3 ], flat: 0.62, uneven: 0.6 }, light: 60, step: 0.14, keep: 0.42, waver: 0.46, rise: 0.05, twig: 0.0135, pipe: 2.02, age: [ 0.75, 0.42 ], flare: { by: 0.8, over: 0.45, roots: 6 }, relief: { across: 9, depth: 0.03, run: 0.42, broken: 1, fine: 0.011 },
+	...CANOPY_TREE, name: 'weeping-willow', height: 9.6, fork: 3.1, stems: 1, crook: { lean: 0.42, swing: 0.45, turns: 0.5 }, limbs: { count: 5, angle: [ 0.3, 1 ], bare: 1.1, every: [ 1.2, 0.8 ], side: 0.42, fork: 0.75, turn: 0.32, orders: 2, rise: 0.12 },
+	crown: { radius: 4.4, depth: 4.6, lobes: 15, lobe: [ 0.22, 0.36 ], flat: 0.5, uneven: 0.9 }, light: 80, step: 0.14, keep: 0.42, waver: 0.46, rise: 0.05, twig: 0.0135, pipe: 2.02, age: [ 0.75, 0.42 ], flare: { by: 1, over: 1.4, roots: 6 }, relief: { across: 9, depth: 0.03, run: 0.42, broken: 1, fine: 0.011 },
 	spray: { shoot: WILLOW_SPRAY, variants: 9, size: [ 0.75, 1.3 ], below: 0.026, share: 0.6, per: 1, out: 0.7, sky: 0.9, age: [ 0.3, 0.52 ] }, shade: 60, dress: MOSSY( 420, 0.18, 0.4 ),
 	surfaces: {
 		leaf: leaves( [ [ 0.22, 0.3, 0.055 ], [ 0.12, 0.195, 0.04 ], [ 0.062, 0.122, 0.03 ], [ 0.18, 0.17, 0.036 ], [ 0.36, 0.22, 0.05 ], [ 0.16, 0.1, 0.045 ] ], WILLOW_OUTLINE, 7.4, { pairs: 14 }, { share: 0.55, pale: 1.35 } ), withy: twigs( [ [ 0.26, 0.28, 0.06 ], [ 0.23, 0.22, 0.055 ], [ 0.18, 0.15, 0.05 ], [ 0.13, 0.1, 0.045 ], [ 0.08, 0.06, 0.035 ], [ 0.045, 0.035, 0.025 ] ], { gloss: 0.45, shine: 0.3 } ), twig: TWIG,
@@ -200,8 +203,8 @@ const DEAD_LIMB: Shoot = {
 };
 const SILVER: Rind = { ...BARK, ages: [ [ 0.36, 0.33, 0.29 ], [ 0.31, 0.28, 0.245 ], [ 0.25, 0.222, 0.19 ], [ 0.18, 0.156, 0.132 ], [ 0.1, 0.086, 0.072 ], [ 0.042, 0.036, 0.03 ] ], gloss: 0.85, relief: 0.003, weather: { damp: 0.3, algae: 0.12, lichen: 0.35 }, paint: { fibres: 44, long: 12, rough: 0.8, cracks: 0.7, fissures: 3, pits: 0.2, plates: undefined, size: 1024 } };
 export const WRUNG_CYPRESS: PlantNumbers = {
-	...CANOPY_TREE, name: 'wrung-cypress', height: 9.2, fork: 2.9, stems: 1, crook: { lean: 0.24, swing: 0.45, turns: 0.8 }, limbs: { count: 5, angle: [ 0.25, 1.35 ], bare: 0.8, every: [ 1, 0.7 ], side: 0.4, fork: 0.95, turn: 0.6, orders: 2, rise: 0.22 },
-	crown: { radius: 3.4, depth: 6, lobes: 20, lobe: [ 0.19, 0.32 ], flat: 0.85, uneven: 0.7 }, light: 120, step: 0.12, keep: 0.3, waver: 0.66, rise: 0.12, twig: 0.0118, pipe: 1.86, age: [ 0.62, 0.42 ], flare: { by: 1.1, over: 0.6, roots: 6 }, relief: { across: 4.2, depth: 0.1, run: 2.4, broken: 0.35, fine: 0.0125, wrung: 1.7 },
+	...CANOPY_TREE, name: 'wrung-cypress', height: 10.8, fork: 4.4, stems: 1, crook: { lean: 0.34, swing: 0.8, turns: 0.6 }, limbs: { count: 5, angle: [ 0.25, 1.35 ], bare: 0.8, every: [ 1, 0.7 ], side: 0.4, fork: 0.95, turn: 0.6, orders: 2, rise: 0.22 },
+	crown: { radius: 3.8, depth: 6.4, lobes: 11, lobe: [ 0.24, 0.38 ], flat: 0.55, uneven: 0.95 }, light: 190, step: 0.12, keep: 0.3, waver: 0.66, rise: 0.12, twig: 0.0118, pipe: 1.86, age: [ 0.62, 0.42 ], flare: { by: 1.2, over: 1.8, roots: 6 }, relief: { across: 4.2, depth: 0.1, run: 2.4, broken: 0.35, fine: 0.0125, wrung: 1.7 },
 	spray: { shoot: CYPRESS_SPRAY, variants: 9, size: [ 0.75, 1.25 ], below: 0.02, share: 0.8, per: 1, out: 0.5, sky: 1.6, age: [ 0.34, 0.58 ] }, shade: 34, dress: [ { member: DEAD_LIMB, repeat: 5, per: 0.8, girth: 0.3, from: 0.3, slant: [ 0, 0.9 ], size: [ 0.5, 1.35 ], age: [ 0.3, 0.6 ] }, ...MOSSY( 260, 0.3, 0.16 ) ],
 	surfaces: {
 		leaf: leaves( [ [ 0.13, 0.19, 0.055 ], [ 0.055, 0.098, 0.034 ], [ 0.026, 0.052, 0.022 ], [ 0.08, 0.075, 0.026 ], [ 0.15, 0.085, 0.036 ], [ 0.08, 0.05, 0.03 ] ], SCALES_OUTLINE, 3.5, { veins: 'parallel', pairs: 6, quilt: 1 }, { share: 0.2, gloss: 0.6 } ), silver: SILVER, twig: twigs( [ [ 0.1, 0.1, 0.045 ], [ 0.11, 0.075, 0.045 ], [ 0.1, 0.06, 0.04 ], [ 0.08, 0.05, 0.036 ], [ 0.06, 0.042, 0.032 ], [ 0.04, 0.03, 0.024 ] ] ),
@@ -286,7 +289,7 @@ const BONE: Shoot = {
 	member: stalk( { length: 0.2, radius: [ 0.0036, 0.0007 ], surface: 'silver', sides: 4, steps: 9, bend: { wander: 0.8, waves: 2 }, vary: 0.5 } ),
 };
 export const DEAD_TREE: PlantNumbers = {
-	...CANOPY_TREE, name: 'dead-tree', height: 7.2, fork: 2, stems: 1, crook: { lean: 0.35, swing: 0.6, turns: 0.9 }, limbs: { count: 4, angle: [ 0.25, 1.35 ], bare: 0.8, every: [ 0.95, 0.65 ], side: 0.5, fork: 1, turn: 0.6, orders: 2, rise: 0.16 }, surface: 'silver',
-	crown: { radius: 3.4, depth: 5, lobes: 14, lobe: [ 0.14, 0.24 ], flat: 0.75, uneven: 0.7 }, light: 26, step: 0.11, keep: 0.3, waver: 0.74, rise: 0.08, twig: 0.0115, pipe: 1.86, age: [ 0.55, 0.36 ], flare: { by: 1.2, over: 0.45, roots: 5 }, relief: { across: 7, depth: 0.045, run: 1.4, broken: 0.6, fine: 0.0105, wrung: 1 },
+	...CANOPY_TREE, name: 'dead-tree', height: 7.8, fork: 3, stems: 1, crook: { lean: 0.55, swing: 0.9, turns: 0.6 }, limbs: { count: 4, angle: [ 0.25, 1.35 ], bare: 0.8, every: [ 0.95, 0.65 ], side: 0.5, fork: 1, turn: 0.6, orders: 2, rise: 0.16 }, surface: 'silver',
+	crown: { radius: 3.4, depth: 5, lobes: 14, lobe: [ 0.14, 0.24 ], flat: 0.75, uneven: 0.7 }, light: 26, step: 0.11, keep: 0.3, waver: 0.74, rise: 0.08, twig: 0.0115, pipe: 1.86, age: [ 0.55, 0.36 ], flare: { by: 1.2, over: 1.3, roots: 5 }, relief: { across: 7, depth: 0.045, run: 1.4, broken: 0.6, fine: 0.0105, wrung: 1 },
 	spray: { shoot: BONE, variants: 7, size: [ 0.6, 1.3 ], below: 0.021, share: 0.45, per: 1, out: 0.4, sky: 0.8, age: [ 0.35, 0.6 ] }, shade: 90, dress: MOSSY( 240, 0.2, 0.12 ), surfaces: { silver: SILVER, ...MOSSES },
 };

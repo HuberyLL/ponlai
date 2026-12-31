@@ -19,11 +19,11 @@ const PINE_SPRAY: Shoot = {
 	outline: { widest: 0.4, base: 0.4, tip: 0.4, foot: 0.8, end: 0.75 }, angle: [ 1.2, 0.5 ], member: NEEDLES, terminal: true, vary: 0.26, aged: - 0.08,
 };
 export const TIERED_PINE: PlantNumbers = {
-	...CANOPY_TREE, name: 'tiered-pine', height: 9.5, fork: 3.4, stems: 1, limbs: undefined,
-	crown: { radius: 4.3, depth: 6.6, lobes: 19, lobe: [ 0.24, 0.42 ], flat: 0.17, uneven: 0.75 }, light: 190, step: 0.14, keep: 0.42, waver: 0.5, rise: - 0.01, twig: 0.0095, pipe: 2.05,
-	age: [ 0.75, 0.45 ], flare: { by: 0.8, over: 0.4, roots: 5 }, relief: { across: 9, depth: 0.03, run: 0.22, broken: 1, fine: 0.012 },
+	...CANOPY_TREE, name: 'tiered-pine', height: 11, fork: 6.6, stems: 1, crook: { lean: 0.32, swing: 0.62, turns: 0.7 },
+	limbs: { count: 7, angle: [ 1.2, 1.75 ], bare: 0.6, every: [ 0.95, 0.65 ], side: 0.5, fork: 0.6, turn: 0.38, orders: 1, rise: 0.02 }, crown: { radius: 4.4, depth: 7.6, lobes: 10, lobe: [ 0.23, 0.35 ], flat: 0.12, uneven: 0.5 }, light: 190, step: 0.14, keep: 0.42, waver: 0.5, rise: - 0.01, twig: 0.0095, pipe: 2.05,
+	age: [ 0.75, 0.45 ], flare: { by: 1.1, over: 1.5, roots: 5 }, relief: { across: 9, depth: 0.03, run: 0.22, broken: 1, fine: 0.012 },
 	dress: [ { member: MOSS_STEM, repeat: 24, per: 420, girth: 0.12, slant: [ - 0.4, 0.9 ], top: 0.6, to: 0.6, size: [ 0.8, 2 ], age: [ 0.3, 0.7 ], stands: { over: 0.5, share: 0.4 } } ],
-	spray: { shoot: PINE_SPRAY, variants: 8, size: [ 0.7, 1.15 ], below: 0.022, share: 1, per: 1, out: 0.55, sky: 1.3, age: [ 0.3, 0.6 ] }, shade: 40,
+	spray: { shoot: PINE_SPRAY, hue: 0.4, variants: 8, size: [ 0.7, 1.15 ], below: 0.022, share: 1, per: 1, out: 0.55, sky: 1.3, age: [ 0.3, 0.6 ] }, shade: 40,
 	surfaces: {
 		needle: { ...LEAFLET_SHEET, ages: [ [ 0.12, 0.17, 0.035 ], [ 0.055, 0.098, 0.022 ], [ 0.026, 0.055, 0.017 ], [ 0.1, 0.095, 0.024 ], [ 0.2, 0.115, 0.045 ], [ 0.12, 0.07, 0.036 ] ], through: [ 1.4, 1.6, 0.4 ], share: 0.3, gloss: 0.42, shine: 0.35, paint: { veins: 'parallel', outline: NEEDLE.outline, aspect: 38, pairs: 2, midrib: 0.2, size: 64 }, relief: 0.00006 },
 		twig: { ...TWIG, ages: [ [ 0.12, 0.085, 0.045 ], [ 0.105, 0.072, 0.04 ], [ 0.085, 0.056, 0.034 ], [ 0.065, 0.044, 0.028 ], [ 0.045, 0.032, 0.022 ], [ 0.026, 0.02, 0.014 ] ] },
