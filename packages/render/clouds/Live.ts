@@ -10,7 +10,7 @@ import { Rota } from '../detail/Rota.ts';
 import type { Book } from './Book.ts';
 import type { AirTables } from './ClearSky.ts';
 import type { CloudLight, Flash, Sheet, Shower } from './Clouds.ts';
-import { ACROSS, BLOCK, HIGH, NETS, netsRound, type Round, type View } from './Lists.ts';
+import { ACROSS, BLOCK, HIGH, NETS, STRAYS, netsRound, type Round, type View } from './Lists.ts';
 import { RIM, ROUND, Rounds, type Todo } from './Rounds.ts';
 import { shader } from './shaders.ts';
 import type { Before, Between, Sight } from './Sight.ts';
@@ -19,7 +19,7 @@ import { Stock, type StockOptions } from './Stock.ts';
 import { eddiesOf, turnsOf, type Turns } from './Tables.ts';
 
 type V2 = readonly [ number, number ];
-const SHEET = 48, SHOWER = 10, LIGHT = 124, MANY_SHEETS = 12, MANY_SHOWERS = 256;
+const SHEET = 50, SHOWER = 10, LIGHT = 124, MANY_SHEETS = 12, MANY_SHOWERS = 256;
 const BLOCKS = ( ACROSS / BLOCK ) ** 2 * ( HIGH / BLOCK ), GRAINS = [ ACROSS / 2, ACROSS / 2, HIGH / 2 * NETS ], ALL_GRAINS = GRAINS[ 0 ] * GRAINS[ 1 ] * GRAINS[ 2 ];
 /** Where the lists of what is asked for begin, and the bits (asks.wgsl); how much the list of path ends holds (trail.wgsl). */
 const ASKED = { grains: 49168, room: 65536, bits: 114704, ofBricks: 114704 + ALL_GRAINS / 32 }, DEEPER = 65536;
@@ -367,7 +367,7 @@ export class LiveClouds {
 		const s = new Float32Array( Math.max( sheets.length, 1 ) * SHEET ), su = new Uint32Array( s.buffer );
 		sheets.forEach( ( { q, page, n, air }, i ) => {
 
-			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.swing === 0 && q.ebb === 0 && q.soon.every( ( v ) => v === q.soon[ 0 ] ) ? 1 : 0, ...q.soon ], i * SHEET );
+			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.strays ?? STRAYS, q.swing === 0 && q.ebb === 0 && q.soon.every( ( v ) => v === q.soon[ 0 ] ) ? 1 : 0, ...q.soon ], i * SHEET );
 			su[ i * SHEET + 5 ] = n;
 			if ( air > 0 ) {
 

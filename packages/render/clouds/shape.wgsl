@@ -58,6 +58,7 @@ struct Sheet {
 	slip: vec2f,		// m that its damp has gone along it by itself: so it opens and closes in new places
 	mid: vec2f,			// m: the weather that it belongs to sits over this place
 	rise: f32,			// m that its eddies have risen by now
+	strays: f32,		// how unevenly it ends round `mid`: as a power of e, how much farther or nearer for an `astray` of 1
 	even: f32,			// 1 if it is as damp everywhere as the first number after this says: then nobody needs to work that out
 	soon: array<f32, 16>,	// g/m3 more than the page has, at times SOON seconds apart, the third of them now
 };
@@ -177,7 +178,7 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 fn rimmed( v: f32, crisp: f32, steep: f32 ) -> f32 { return select( v, v + crisp * ( 1.0 - exp( - steep * v / max( crisp, 1e-4 ) ) ), v > 0.0 ); }
 
 const SOON = 800.0;
-const STRAY = vec2f( 1200.0, 1.7 );		// s, and as a power of e, for an astray of 1
+const STRAY = 1200.0;		// s, for an astray of 1
 const RISES = 0.01;		// g/m3 more in every metre over a sheet's foot, at most
 const ENDS = 0.95;		// g/m3 less, and a grown layer has no cloud left in most places
 
@@ -187,7 +188,7 @@ fn astray( s: Sheet, w: vec2f ) -> f32 { return 2.0 * patches( ( w - s.shift ) /
 // How damp a sheet is over a place, in the weather that reaches that place now.
 fn wet_at( s: Sheet, w: vec2f, astray: f32 ) -> f32 {
 
-	let k = clamp( ( dot( w, s.front ) + STRAY.x * astray ) / SOON + 2.0, 0.0, 14.999 );
+	let k = clamp( ( dot( w, s.front ) + STRAY * astray ) / SOON + 2.0, 0.0, 14.999 );
 	let i = u32( k );
 	return mix( s.soon[ i ], s.soon[ i + 1u ], k - f32( i ) );
 
@@ -215,7 +216,7 @@ fn layer( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	if ( s.even <= 0.0 ) {
 
 		let stray = astray( s, w.xy );
-		let out_ = smoothstep( 0.5, 1.5, length( w.xy - s.mid ) / max( s.rim * exp( STRAY.y * stray ), 1.0 ) );
+		let out_ = smoothstep( 0.5, 1.5, length( w.xy - s.mid ) / max( s.rim * exp( s.strays * stray ), 1.0 ) );
 		level = wet_at( s, w.xy, stray ) - s.ebb * out_ + s.swing * ( 2.0 * patched( vec2f( ( q.x - s.slip.x ) / s.long_, q.y - s.slip.y ) * s.wide / s.patch_, u32( s.seed ), s.fine ) - 1.0 );
 
 	}

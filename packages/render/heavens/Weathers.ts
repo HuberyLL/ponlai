@@ -159,8 +159,8 @@ const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries
 const FLASHES = [ 15e3, 32e3 ] as const, FIELD = 9000;
 /** The share of what lifts the clouds over high land that a place's own weather is lifted by: it hangs low, and the mountains round it stand out of it. */
 const LOWER = 0.45;
-/** g/m3 less, and nothing is left of a layer that belongs to one place; it is closed over all of that but for a few thin places, and ends softly, for its rim is seen from near. */
-const ENDED = 3.5, SHUT = 0.7;
+/** g/m3 less, and nothing is left of a layer that belongs to one place; it is closed over all of that but for a few thin places, and ends softly, for its rim is seen from near, and about where the place does. */
+const ENDED = 3.5, SHUT = 0.7, STRAYS = 0.25;
 /** m/s: a layer is no board that slides by. Where it is damp goes along it by itself, and its eddies rise. */
 const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
 
@@ -334,7 +334,7 @@ export class Skies {
 
 		const { seed, wind = [ 0, 0 ], lift = 0 } = this.options, { page, laid } = LAYERS[ name ], kind = this.held[ weather ], own = laid( kind, high );
 		if ( ! own ) return [];
-		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.35 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] + SHUT ) } ];
+		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.35 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, strays: STRAYS, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] + SHUT ) } ];
 
 	}
 

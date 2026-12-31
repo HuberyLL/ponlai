@@ -13,6 +13,8 @@ export interface Layer { floor: number; roof: number }
 export interface Above { spans: readonly Span[]; layers: readonly Layer[]; rain: number; showers: number }
 
 export const NETS = 7, ACROSS = 256, HIGH = 64, BLOCK = 8;
+/** How unevenly a layer ends round its middle, as a power of e: a weather goes out over the sea in one place three times as far as in another. */
+export const STRAYS = 1.7;
 /** 1 / ( 2 earth radii ), 1/m, as in nets.wgsl. */
 export const BEND = 6.7270e-8;
 const BLOCKS = ACROSS / BLOCK, FLOORS = HIGH / BLOCK;
