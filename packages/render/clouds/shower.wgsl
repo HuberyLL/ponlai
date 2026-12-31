@@ -10,7 +10,7 @@ struct Shower {
 	thick: f32,			// g/m3 of cloud that would hide as much
 	seed: f32,
 	uneven: f32,		// how far its shafts stand out from what falls between them, 0 to 2
-	pad: f32,
+	stays: f32,			// 1: they stay where they are when it is laid somewhere else
 };
 
 // Smooth noise over the plane, 0 to 1.
@@ -46,7 +46,7 @@ fn curtain( r: Shower, p: vec2f ) -> f32 {
 	let far = dot( q, q );
 	if ( far > 4.0 ) { return 0.0; }
 	// streaks: shafts a tenth as wide as the curtain, the same all the way down
-	let shaft = 1.0 + r.uneven * ( smoothstep( 0.2, 0.9, patches( q * 7.0, u32( r.seed ) ) ) - 0.5 );
+	let shaft = 1.0 + r.uneven * ( smoothstep( 0.2, 0.9, patches( select( q, p / r.wide, r.stays > 0.0 ) * 7.0, u32( r.seed ) ) ) - 0.5 );
 	return r.thick * shaft * exp( - 1.6 * far );
 
 }

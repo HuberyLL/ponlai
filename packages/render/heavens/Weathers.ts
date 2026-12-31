@@ -272,7 +272,7 @@ export class Skies {
 		const { bare } = this, front = this.front(), kind = this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ), high = this.options.sun( t ), climes = bare ? [] : this.options.climes ?? [];
 		return {
 			kind, under: { high: kind.low.base + 200, share: bare ? 0 : shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
-			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => [ ...this.sheet( name, t, high, still ), ...climes.flatMap( ( one, k ) => this.own( name, one, k, t, high, still ) ) ] ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, this.kind( t ) ), ...climes.flatMap( ( one, k ) => this.showers( t, this.held[ one.weather ], one, k + 1, [ x, y ] ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
+			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => [ ...this.sheet( name, t, high, still ), ...climes.flatMap( ( one, k ) => this.own( name, one, k, t, high, still ) ) ] ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, this.kind( t + x * front[ 0 ] + y * front[ 1 ] ), undefined, 0, [ x, y ] ), ...climes.flatMap( ( one, k ) => this.showers( t, this.held[ one.weather ], one, k + 1, [ x, y ] ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
 		};
 
 	}
@@ -338,12 +338,12 @@ export class Skies {
 
 	}
 
-	/** The rain round the middle of the world, or, whatever the weather is, that of a place which has it always: there it thins out before the `eye`, not before that place. */
-	private showers( t: number, { drops, low }: SkyKind, clime?: Clime, salt = 0, eye?: V2 ): Shower[] {
+	/** The rain round the `eye`, or, whatever the weather is, that of a place which has it always. It thins out before the eye. */
+	private showers( t: number, { drops, low }: SkyKind, clime: Clime | undefined, salt: number, eye: V2 ): Shower[] {
 
-		const { seed: all, wind = [ 0, 0 ] } = this.options, seed = all + 131 * salt, [ mx, my ] = clime?.at ?? [ 0, 0 ], front = this.front(), lean = this.lean(), base = low.base + LEAVES, less = this.options.lift ? THINNER : { drizzle: 1, curtains: 1 };
+		const { seed: all, wind = [ 0, 0 ] } = this.options, seed = all + 131 * salt, [ mx, my ] = clime?.at ?? eye, front = this.front(), lean = this.lean(), base = low.base + LEAVES, less = this.options.lift ? THINNER : { drizzle: 1, curtains: 1 };
 		const heavy = ( q: number ) => Math.min( Math.max( q - 1, 0 ), 1 ), out: Shower[] = [];
-		if ( drops > 0.02 ) out.push( { at: [ mx, my ], lean, base, wide: clime ? 0.6 * clime.wide : DRIZZLE.wide, thick: less.drizzle * ( DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ) ), seed: 2, uneven: 1 } );
+		if ( drops > 0.02 ) out.push( { at: [ mx, my ], lean, base, wide: clime ? 0.6 * clime.wide : DRIZZLE.wide, thick: less.drizzle * ( DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ) ), seed: 2, uneven: 1, stays: ! clime } );
 		for ( const [ n, name ] of ( [ 'rain', 'storm' ] as const ).entries() ) {
 
 			const { side, span, long, many, near, reach: far_, wide, thick, uneven } = CURTAINS[ name ], reach = clime ? clime.wide + clime.edge : far_, key = ( n + 7 ) * 100003 + seed * 7, x0 = mx - wind[ 0 ] * t, y0 = my - wind[ 1 ] * t;
@@ -351,10 +351,10 @@ export class Skies {
 
 				const u = hash( i, j, slot * 4 + key );
 				if ( u[ 0 ] > many ) continue;
-				const v = hash( i, j, slot * 4 + 1 + key ), age = ( t - ( slot + u[ 1 ] ) * span ) / ( long * ( 0.75 + 0.5 * u[ 2 ] ) ), x = ( i + v[ 0 ] ) * side + wind[ 0 ] * t, y = ( j + v[ 1 ] ) * side + wind[ 1 ] * t, far = Math.hypot( x - mx, y - my ), off = eye ? Math.hypot( x - eye[ 0 ], y - eye[ 1 ] ) : far;
+				const v = hash( i, j, slot * 4 + 1 + key ), age = ( t - ( slot + u[ 1 ] ) * span ) / ( long * ( 0.75 + 0.5 * u[ 2 ] ) ), x = ( i + v[ 0 ] ) * side + wind[ 0 ] * t, y = ( j + v[ 1 ] ) * side + wind[ 1 ] * t, far = Math.hypot( x - mx, y - my ), off = Math.hypot( x - eye[ 0 ], y - eye[ 1 ] );
 				if ( age <= 0 || age >= 1 || far >= reach ) continue;
 				const there = clime ? drops * climeAt( clime, [ x, y ] ) : this.kind( t + x * front[ 0 ] + y * front[ 1 ] ).drops, share = name === 'storm' ? heavy( there ) : Math.min( there, 1 ) * ( 1 - heavy( there ) ), w = hash( i, j, slot * 4 + 2 + key );
-				const full = between( ...thick, v[ 2 ] ) * share * Math.sin( Math.PI * age ) ** 2 * ( clime ? 0.35 + 0.65 * step( ...near, off ) : step( ...near, far ) ) * ( 1 - step( 0.8 * reach, reach, far ) );
+				const full = between( ...thick, v[ 2 ] ) * share * Math.sin( Math.PI * age ) ** 2 * ( clime ? 0.35 + 0.65 * step( ...near, off ) : step( ...near, off ) ) * ( 1 - step( 0.8 * reach, reach, far ) );
 				if ( full > 1e-5 ) out.push( { at: [ x, y ], lean, base, wide: between( ...wide, w[ 0 ] ), thick: less.curtains * full, seed: Math.floor( w[ 1 ] * 9000 ) + 3, uneven } );
 
 			}

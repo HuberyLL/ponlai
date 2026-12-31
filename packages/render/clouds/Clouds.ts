@@ -49,7 +49,7 @@ export interface Sheet {
 	soon: readonly number[];
 }
 /** Rain under a cloud (shower.wgsl). */
-export interface Shower { at: V2; lean: V2; base: number; wide: number; thick: number; seed: number; uneven: number }
+export interface Shower { at: V2; lean: V2; base: number; wide: number; thick: number; seed: number; uneven: number; /** it goes along with the eye, but not its shafts */ stays?: boolean }
 
 /** A stroke of lightning: 24 places along it, m, each with the share of the piece after it, and all of the light that it sends one way. */
 export interface Flash { bolt: readonly ( readonly number[] )[]; light: V3 }
@@ -261,7 +261,7 @@ export class Clouds {
 		const broad = showers.filter( ( q ) => q.wide >= BROAD ), top = ( q: Shower ) => q.base + 150;
 		[ ...broad, ...showers.filter( ( q ) => q.wide < BROAD ) ].forEach( ( q, i ) => {
 
-			r.set( [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, 0 ], i * WORDS.shower );
+			r.set( [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, q.stays ? 1 : 0 ], i * WORDS.shower );
 			// its foot stands aside from where it leaves its cloud
 			if ( i >= broad.length ) spans.push( { entry: RAINS + i, x: q.at[ 0 ] + q.lean[ 0 ] * q.base / 2, y: q.at[ 1 ] + q.lean[ 1 ] * q.base / 2, reach: 2 * q.wide + Math.hypot( ...q.lean ) * ( q.base / 2 + 150 ), low: 0, high: top( q ) } );
 
