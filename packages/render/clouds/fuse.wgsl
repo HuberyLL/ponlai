@@ -290,8 +290,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 	}
 	let drifts = drifts_by( d );
-	if ( SEARCHES && drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
-	if ( ASKS && drifts > 1.0 && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
+	if ( drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
+	if ( drifts > 1.0 && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
 	known *= E.lasts;
 	var old = vec4f( 0.0 );
 	var old_kept = vec3f( 0.0 );
@@ -341,7 +341,6 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 // While the eye flies fast a near cloud goes by many texels from one picture to the next, and what is seen in one place now has nothing to do with what stood there. So the picture before is
 // gone through along the line on which all lies that may have come here, what is near first: whatever is as far off as it has to be for that has come. ( At a walk that is less than a texel: there the
 // place itself tells enough. )
-override SEARCHES: bool = true;
 const NEAREST = 0.4;			// km: nothing is looked for that is nearer than so,
 const ALONG = 10;				// in so many steps, each as many texels as the next,
 const ASTRAY = 1.5;				// and it may have missed the place by so many texels
@@ -370,7 +369,6 @@ fn sought( d: vec3f, drifts: f32 ) -> Was {
 	return Was( vec2f( - 1.0 ), 0.0, vec4f( 0.0 ) );
 
 }
-override ASKS: bool = true;
 // x: how many texels lie between where the new looks near by say that this stood and where it did, by that of them which agrees most; y: how much say they have.
 fn unlike( d: vec3f, old: vec4f, tile: vec2i, side: vec2i, p: vec2f ) -> vec2f {
 

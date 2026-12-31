@@ -61,7 +61,7 @@ export interface LiveSkyOptions {
 	stock?: StockOptions;
 }
 /** `s`: the scene's second, which may stand still; `seconds`: how many went by for the eye since the last frame: what it saw before counts for less and less. */
-export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace>; /** the camera's picture waits for `looks` */ waits?: boolean; /** lightning strikes whatever the weather: for who makes its shaders ready */ strikes?: boolean; /** how much of what a shower brings falls as rain at a place, metres east and north, 0 to 1: not all lands let it */ wets?( at: readonly [ number, number ] ): number; /** what the land under the eye has of its own */ own?: OwnSky }
+export interface Moment { s: number; seconds: number; view: View; pace?: Partial<Pace>; /** the camera's picture waits for `looks` */ waits?: boolean; /** lightning strikes whatever the weather is, and that of so many seconds later: for a sky that is made ready, while its own time stands */ strikes?: number; /** how much of what a shower brings falls as rain at a place, metres east and north, 0 to 1: not all lands let it */ wets?( at: readonly [ number, number ] ): number; /** what the land under the eye has of its own */ own?: OwnSky }
 /** What goes on in the sky at that moment. */
 export interface SkyNow {
 	day: Day;
@@ -156,7 +156,7 @@ export class LiveSky {
 
 	}
 
-	frame( { s, seconds, view, pace, waits, strikes = false, wets, own }: Moment ): SkyNow {
+	frame( { s, seconds, view, pace, waits, strikes, wets, own }: Moment ): SkyNow {
 
 		const { options: { kit, told, beyond }, skies, clouds, main, rest, slicer, air } = this, t = told.own + s * told.pace, k = this.sliceAt( s );
 		if ( this.taken !== k ) {
@@ -176,7 +176,7 @@ export class LiveSky {
 		beyond.on_ground();
 		clouds.aglow = beyond.aglow;
 
-		const { share: storms, field } = skies.strikes( t, view.eye ), of = strikes ? strokeNext( told.seed, clock_, 1, AHEAD ) : strokeNext( told.seed, clock_, storms, AHEAD, field ), burns = of ? flares( of, clock_ ) : 0, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit ) as unknown as V3 } : undefined;
+		const { share: storms, field } = skies.strikes( t, view.eye ), struck = clock_ + ( strikes ?? 0 ), of = strikes === undefined ? strokeNext( told.seed, struck, storms, AHEAD, field ) : strokeNext( told.seed, struck, 1, AHEAD ), burns = of ? flares( of, struck ) : 0, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit ) as unknown as V3 } : undefined;
 		// ( a sky that is not shown yet, and one that stands still, gets all it can in each frame )
 		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : PACE, ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { through } = rest;
 		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even }, sheets: weather.sheets, showers: wets ? weather.showers.map( ( q ) => q.wide < BROAD ? { ...q, thick: q.thick * wets( q.at ) } : q ) : weather.showers, soon: { after, sheets: skies.layers( t + after ).sheets }, winds: skies.winds, seconds: Math.max( seconds, 1 / 240 ), own: goes, share: hurries ? 1 : roundsIn( seconds ), gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does, waits );

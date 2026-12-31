@@ -86,6 +86,8 @@ export class Sky {
 	private calms = 0;
 	/** how many pictures it stands yet in the stroke that it began with */
 	private struck = 0;
+	/** s by which that stroke is later than the second at which it stands meanwhile */
+	private leads = 0;
 	private hasty = 0;
 	private view: SkyView | null = null;
 	private climes: readonly Clime[] | undefined;
@@ -153,17 +155,12 @@ export class Sky {
 		if ( live.shown && this.heard && this.calms <= 0 ) return true;
 		if ( ! live.ready( this.s ) ) return false;
 		this.look( view, sea );
-		live.frame( { s: this.s, seconds: 1 / 60, view: this.view!, strikes: this.struck > 0, own } );
+		live.frame( { s: this.s, seconds: 1 / 60, view: this.view!, strikes: this.struck > 0 ? this.leads : undefined, own } );
 		if ( this.struck === 0 ) this.calms --;
 		// ( one second later nothing of it is left )
 		if ( this.struck > 0 ) {
 
-			if ( -- this.struck === 0 ) {
-
-				this.beyondIt( view, [ 0, 0 ], size );
-				if ( this.calms > 0 ) this.s = 0;
-
-			}
+			if ( -- this.struck === 0 ) this.beyondIt( view, [ 0, 0 ], size );
 
 		} else if ( live.now.stroke && live.ready( this.s + 1 / 30 ) ) this.s += 1 / 30;
 		if ( live.shown ) { this.tell(); this.kit.computing( 'heavens, level', ( pass ) => this.level( pass ) ); this.measure(); }
@@ -186,9 +183,12 @@ export class Sky {
 			this.s = 0;
 			if ( [ ...told.weathers.map( ( [ , name ] ) => name ), ...told.climes?.map( ( one ) => one.weather ) ?? [] ].includes( 'storm' ) ) {
 
-				while ( ! strokeAt( told.seed, told.hour * 60 + this.s, 1 ) ) this.s += 0.05;
+				let first = 0;
+				while ( ! strokeAt( told.seed, told.hour * 60 + first, 1 ) ) first += 0.05;
 				this.struck = STRUCK;
 				this.calms = told.weathers[ 0 ][ 1 ] === 'storm' ? 0 : CALMS;
+				// ( a sky's time never goes back: where the stroke is not of its weather it waits at its first second for it )
+				[ this.s, this.leads ] = this.calms ? [ 0, first ] : [ first, 0 ];
 
 			} else this.struck = this.calms = 0;
 			this.jump();
