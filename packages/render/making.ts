@@ -8,7 +8,8 @@
 export type { Band as ItemBand } from './making/Band.ts';
 export { growBent, growLeaned } from './making/Bend.ts';
 export { type Block as MasonryBlock, growBlock } from './making/Block.ts';
-export { type Asked, type Bearing, Build as StructureBuild, type Fate, type Line as PieceLine, type PlantPut, type Structure, seedOf } from './making/Build.ts';
+export { type Asked, type Bearing, Build as StructureBuild, type Fate, type Line as PieceLine, type PlantPut, type Structure } from './making/Build.ts';
+export { seedOf } from './util/noise.ts';
 export type { Posture } from './making/Bones.ts';
 export { type Bundle, growBundle } from './making/Bundle.ts';
 export { type Cane, growCane, sheafOf } from './making/Cane.ts';

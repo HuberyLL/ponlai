@@ -25,6 +25,8 @@ export const cut = ( beds: Skin[ 'beds' ], more: Partial<Skin> = {} ): Skin => (
 export const CRUMBS: Coat = { colour: [ [ 0.17, 0.11, 0.055 ], [ 0.09, 0.062, 0.035 ] ], share: 0.24, cover: 0.8, length: 0.013, gather: [ 0.35, 0.8 ], hollow: 0.5, roughness: 0.9 };
 /** The dull green that comes over whatever stays damp, and the dust and earth that feet and rain carry over what is laid. */
 export const GREEN: Coat = { colour: [ [ 0.13, 0.135, 0.062 ], [ 0.075, 0.09, 0.032 ] ], share: 0.3, cover: 0.55, length: 0.13, sharp: 2, gather: [ 1.4, 0.7 ], hollow: 1.5, roughness: 0.9 };
+/** What grows black and green on a face that stands: the rain runs down it and no foot rubs it off. */
+export const SEEP: Coat = { colour: [ [ 0.062, 0.072, 0.032 ], [ 0.034, 0.04, 0.02 ] ], share: 0.62, cover: 0.8, length: 0.12, sharp: 1.5, gather: [ 0.9, 0.6 ], up: - 1.2, hollow: 0.8, roughness: 0.88 };
 export const DUST: Coat = { colour: [ [ 0.24, 0.195, 0.135 ], [ 0.19, 0.15, 0.1 ] ], share: 0.3, cover: 0.45, length: 0.3, gather: [ 1.6, 0.7 ], hollow: 1.1, roughness: 0.93 };
 
 /** Crumbling earth close by. */

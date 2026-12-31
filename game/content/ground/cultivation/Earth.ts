@@ -95,14 +95,15 @@ export const EARTHS: readonly SurfaceNumbers[] = [
 		// under the short grass of a mountain's shoulder: roots, dead blades and what earth they leave bare
 		...LOOSE, name: 'turf-earth', swell: [ [ 2, 0.07 ] ],
 		relief: { dishes: [ { size: 0.3, deep: - 0.018, worn: 0.6 }, { size: 0.08, deep: - 0.009, worn: 0.6 } ], grain: { length: 0.4, high: 0.024, fall: 0.8, least: 0.004 } },
-		skin: earthy( [ [ 0.105, 0.105, 0.042 ], [ 0.08, 0.086, 0.032 ], [ 0.14, 0.13, 0.055 ] ], { grime: { colour: [ 0.035, 0.031, 0.016 ], most: 0.8 }, coats: [ { colour: [ [ 0.27, 0.225, 0.11 ], [ 0.33, 0.28, 0.15 ] ], share: 0.36, cover: 0.6, length: 0.03, gather: [ 0.5, 0.7 ], hollow: - 0.4, roughness: 0.95 }, { colour: [ [ 0.22, 0.165, 0.1 ], [ 0.17, 0.125, 0.077 ] ], share: 0.24, cover: 0.85, length: 0.22, sharp: 3, gather: [ 1.4, 0.9 ], hollow: 0.5, roughness: 0.93 } ] } ),
+		skin: earthy( [ [ 0.105, 0.105, 0.042 ], [ 0.08, 0.086, 0.032 ], [ 0.14, 0.13, 0.055 ] ], { grime: { colour: [ 0.035, 0.031, 0.016 ], most: 0.8 }, coats: [ { colour: [ [ 0.27, 0.225, 0.11 ], [ 0.33, 0.28, 0.15 ] ], share: 0.2, cover: 0.5, length: 0.03, gather: [ 0.5, 0.7 ], hollow: - 0.4, roughness: 0.95 }, { colour: [ [ 0.22, 0.165, 0.1 ], [ 0.17, 0.125, 0.077 ] ], share: 0.24, cover: 0.85, length: 0.22, sharp: 3, gather: [ 1.4, 0.9 ], hollow: 0.5, roughness: 0.93 } ] } ),
 		grain: { ...CRUMBLY, rough: { length: 0.02, high: 0.006, fall: 0.6 }, grains: [ { size: 0.0022, high: 0.0014, differ: 0.5, share: 0.8 } ], shade: 0.6, stain: 0.26 },
 	},
 	{
-		// old wood where nobody walks: moss over earth, stones and roots, in cushions
+		// old wood where nobody walks: moss over earth, stones and roots, in cushions. Its colour is that of a whole cushion, half
+		// of a single leaf's: the shoots stand so close that each shades the next
 		...LOOSE, name: 'moss-ground', swell: [ [ 1.6, 0.09 ] ],
 		relief: { dishes: [ { size: 0.26, deep: - 0.03, worn: 0.6 }, { size: 0.075, deep: - 0.014, worn: 0.6 }, { size: 0.024, deep: - 0.004, worn: 0.6 } ], grain: { length: 0.3, high: 0.018, fall: 0.85, least: 0.004 } },
-		skin: earthy( [ [ 0.115, 0.15, 0.032 ], [ 0.078, 0.112, 0.024 ], [ 0.165, 0.19, 0.048 ] ], { drift: [ 0.9, 0.3 ], mottle: [ [ 0.3, 0.14 ], [ 0.08, 0.2 ], [ 0.02, 0.2 ] ], grime: { colour: [ 0.02, 0.026, 0.009 ], most: 0.85 }, edge: 0.4, coats: [ { colour: [ [ 0.23, 0.215, 0.07 ], [ 0.29, 0.25, 0.095 ] ], share: 0.28, cover: 0.55, length: 0.09, gather: [ 0.8, 0.8 ], hollow: - 0.6, roughness: 0.95 }, { colour: [ [ 0.105, 0.075, 0.045 ], [ 0.07, 0.05, 0.031 ] ], share: 0.18, cover: 0.9, length: 0.18, sharp: 3, gather: [ 1.1, 0.9 ], hollow: 0.8, roughness: 0.93 }, CRUMBS ], roughness: [ 0.97, 0.6 ] } ),
+		skin: earthy( [ [ 0.066, 0.092, 0.013 ], [ 0.045, 0.068, 0.01 ], [ 0.098, 0.12, 0.02 ] ], { drift: [ 0.9, 0.3 ], mottle: [ [ 0.3, 0.14 ], [ 0.08, 0.2 ], [ 0.02, 0.2 ] ], grime: { colour: [ 0.02, 0.026, 0.009 ], most: 0.85 }, edge: 0.4, coats: [ { colour: [ [ 0.15, 0.145, 0.045 ], [ 0.2, 0.175, 0.065 ] ], share: 0.14, cover: 0.45, length: 0.09, gather: [ 0.8, 0.8 ], hollow: - 0.6, roughness: 0.95 }, { colour: [ [ 0.105, 0.075, 0.045 ], [ 0.07, 0.05, 0.031 ] ], share: 0.18, cover: 0.9, length: 0.18, sharp: 3, gather: [ 1.1, 0.9 ], hollow: 0.8, roughness: 0.93 }, CRUMBS ], roughness: [ 0.97, 0.6 ] } ),
 		grain: { side: 0.18, texels: 1024, rough: { length: 0.012, high: 0.0045, fall: 0.55 }, grains: [ { size: 0.0016, high: 0.0012, differ: 0.5, share: 0.9 }, { size: 0.004, high: 0.002, differ: 0.35, share: 0.5 } ], pits: [], shade: 0.75, stain: 0.2 },
 	},
 ];
@@ -115,6 +116,8 @@ export const EARTH_STONES: readonly StoneSet[] = [
 	{ kind: 'cinder', on: [ 'scorched-earth' ], grown: [ 0.12, 0.05, 0.02 ], each: 12, size: [ 0.17, 0.007 ], cover: 0.055, more: 4.7, gather: [ 0.8, 0.8 ], sunk: [ 0.3, 0.7 ], heaped: 0.6, trod: 0.3 },
 	{ kind: 'sharp-stone', on: [ 'drill-ground' ], grown: [ 0.03, 0.014 ], each: 10, size: [ 0.026, 0.006 ], cover: 0.004, more: 5.2, gather: [ 1.6, 0.9 ], sunk: [ 0.4, 0.8 ], heaped: 0, trod: 0.6 },
 	{ kind: 'dark-crumb', on: [ 'tilled-earth' ], grown: [ 0.06, 0.03, 0.012 ], each: 12, size: [ 0.075, 0.007 ], cover: 0.09, more: 4.4, gather: [ 0.5, 0.4 ], sunk: [ 0.35, 0.8 ], heaped: 0.6, trod: 0.1 },
-	{ kind: 'wood-stone', on: [ 'turf-earth', 'moss-ground' ], grown: [ 0.24, 0.1 ], each: 10, size: [ 0.36, 0.03 ], cover: 0.01, more: 4, gather: [ 1.6, 0.9 ], sunk: [ 0.4, 0.8 ], heaped: 0.2 },
+	{ kind: 'wood-stone', on: [ 'turf-earth' ], grown: [ 0.24, 0.1 ], each: 10, size: [ 0.36, 0.03 ], cover: 0.006, more: 4, gather: [ 1.6, 0.9 ], sunk: [ 0.4, 0.8 ], heaped: 0.2 },
+	// ( what is small the moss has long covered )
+	{ kind: 'wood-stone', on: [ 'moss-ground' ], grown: [ 0.24, 0.1 ], each: 10, size: [ 0.4, 0.13 ], cover: 0.005, more: 3, gather: [ 1.6, 0.9 ], sunk: [ 0.55, 0.85 ], heaped: 0.2 },
 ];
 

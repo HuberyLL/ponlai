@@ -1,5 +1,6 @@
 // The plants grown from numbers, by name.
 import type { PlantNumbers } from '../../../packages/render/plants.ts';
+import { plantToned } from '../ColourLaw.ts';
 import { BAMBOO_SHOOTS, BLACK_BAMBOO, LAMP_BAMBOO, TIMBER_BAMBOO } from './Bamboo.ts';
 import { AZALEA, BLUE_STARS, DAY_LILY, GOLD_MUM, LILAC_HEADS, ROOF_IRIS, SPIDER_LILY, TREE_PEONY, WINDFLOWER } from './Blooms.ts';
 import { FUSANG, JIANMU, JIARONG, MIGU, RUOMU, SANZHU, SHATANG, ZHUYU } from './Classics.ts';
@@ -62,4 +63,4 @@ export const FLORA: Readonly<Record<string, PlantNumbers>> = Object.fromEntries(
 	TREE_PEONY, GOLD_MUM, SPIDER_LILY, AZALEA, ROOF_IRIS, DAY_LILY, WINDFLOWER, BLUE_STARS, LILAC_HEADS,
 	PAPER_LANTERN, SPIRIT_LANTERN, GOURD_VINE, LAMP_GOURD, KNOTWEED, OLD_TEA, GREAT_PEACH_TREE, ICE_TREE, SOUL_WOOD, THUNDER_WOOD, GLASS_LILY, FLAME_CORAL, ROSE_CORAL, FROST_CORAL, CLOUD_CAP,
 	SLENDER_TREE, TRAILING_VINE, SALAD_HEAD, IVY, MEADOW_GRASS, ELDER,
-].map( ( p ) => [ p.name, p ] ) );
+].map( ( p ) => [ p.name, plantToned( p ) ] ) );

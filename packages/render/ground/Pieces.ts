@@ -42,6 +42,9 @@ export interface Paving {
 	leans: number;
 	/** how far each lies level at the height of its own middle, 0 to 1, and not on the slope: at 1 rows across a rising way are steps */
 	level?: number;
+	/** how far a step's front leans back over its height, metres: without it as sheer as its sides, and too few points of the net
+	 * lie on it for its stone to show */
+	front?: number;
 	/** the share of pieces that are gone, and of those that have cracked across */
 	gone?: number;
 	split?: number;
@@ -94,15 +97,28 @@ export interface Met {
 	edge: number;
 	level: number;
 	rib: number;
+	/** how far the point is inside the nearer of the piece's two long sides, metres: for a step its front or its back */
+	side: number;
 }
 
-export const met = (): Met => ( { high: - Infinity, key: 0, x: 0, z: 0, u: 0, v: 0, edge: 0, level: 0, rib: 0 } );
+export const met = (): Met => ( { high: - Infinity, key: 0, x: 0, z: 0, u: 0, v: 0, edge: 0, level: 0, rib: 0, side: 0 } );
 
 /** How steeply a piece's side falls at least, metres a metre: a sheer one would come out as a comb on the net it is read on. In a
  * narrow joint it falls so that it reaches the ground there well before the middle. */
 const SHEER = 2.5;
 /** How far a laid piece has fallen at a place `edge` beside it, metres and below 0, where the ground lies `deep` metres below its face. */
 export const falls = ( n: Paving, edge: number, deep: number ): number => edge < 0 ? edge * Math.max( SHEER, 3 * deep / n.joint ) : 0;
+
+/** How far a step's front has fallen at a place `side` inside its long side, metres and below 0, where the next step lies `rise` metres
+ * lower. It is as uneven down its height as along it: `x`, `z` in the piece's own measure. */
+export function front( n: Paving, side: number, rise: number, x: number, z: number ): number {
+
+	const back = n.front ?? 0;
+	if ( side >= back || rise <= 0 ) return 0;
+	const down = ( t: number ): number => Math.max( 0, Math.min( 1, 1 - t / back ) );
+	return - rise * down( side + 0.6 * roll( n.ragged ?? [], x, z + rise * down( side ), 5.1 ) );
+
+}
 
 const keyOf = ( i: number, j: number, seed: number ): number => {
 
@@ -192,6 +208,7 @@ function laid( n: Paving, seed: number, u: number, v: number, lies: ( du: number
 	out.u = du;
 	out.v = dv;
 	if ( n.gone && chance( key, 31 ) < n.gone || ! lies( du, dv, key ) ) return;
+	out.side = b - Math.abs( dv ) - joint / 2;
 	const own = chance( key, 32 ) * 90;
 	let d = edge - joint / 2, half = 0;
 	if ( n.split && chance( key, 33 ) < n.split ) {

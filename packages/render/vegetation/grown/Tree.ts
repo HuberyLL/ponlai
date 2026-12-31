@@ -6,7 +6,7 @@
 // the outer twigs only, and those that others shade are dropped. The crown is many unequal domes, as
 // every limb makes its own: where the main limbs are given (`limbs`), they are drawn first, out from
 // the stem's head, turning where they fork, and a dome stands on the end of each.
-import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
+import { fbm2, mulberry32, seedOf, type Rng } from '../../util/noise.ts';
 import { type Vec, GOLDEN, along, axisThrough, gauss, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { GrownMesh } from './GrownMesh.ts';
 import { placeOneOf } from './Repeat.ts';
@@ -93,11 +93,15 @@ export interface Branched {
 	roots?: Roots[];
 }
 
+/** steps of wood that one leafy twig feeds */
+const FEEDS = 8;
+
 interface Dome { c: Vec; r: number }
 /** `over`: where the crown's middle stands, off the foot */
 interface Skeleton { p: Vec[]; parent: number[]; domes: Dome[]; over: readonly [ number, number ] }
 
-function colonise( plant: Branched, rng: Rng ): Skeleton {
+/** `bends`: what its stem's bends are drawn from, another for every kind: trees of one seed do not all lean alike. */
+function colonise( plant: Branched, rng: Rng, bends: Rng ): Skeleton {
 
 	const { crown, step, limbs, crook } = plant, light: Vec[] = [], domes: Dome[] = [], size = () => crown.radius * mix( crown.lobe[ 0 ], crown.lobe[ 1 ], rng() );
 	const lit = ( { c, r }: Dome ) => {
@@ -123,7 +127,7 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 	if ( crook ) {
 
 		// (it leans most at its foot and rights itself, as wood grows to the sky; the swings go across the lean and along it, out of step)
-		const way = rng() * 6.283, first = rng() * 6.283, second = rng() * 6.283, c = Math.cos( way ), s = Math.sin( way );
+		const way = bends() * 6.283, first = bends() * 6.283, second = bends() * 6.283, c = Math.cos( way ), s = Math.sin( way );
 		while ( p[ head ][ 1 ] < plant.fork ) {
 
 			const t = p.length * step / plant.fork, turn = t * crook.turns * 6.283, a = crook.lean * ( 1.25 - 0.5 * t ) + crook.swing * 0.6 * Math.sin( turn + first ), b = crook.swing * Math.sin( turn * 0.8 + second );
@@ -242,9 +246,9 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 
 }
 
-export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void {
+export function growTree( mesh: GrownMesh, plant: Branched & { name: string }, seed: number ): void {
 
-	const rng = mulberry32( seed ), { p, parent, domes, over } = colonise( plant, rng ), n = p.length, kids: number[][] = p.map( () => [] );
+	const rng = mulberry32( seed ), { p, parent, domes, over } = colonise( plant, rng, mulberry32( ( Math.imul( seed, 0x9E3779B1 ) ^ seedOf( plant.name ) ) >>> 0 ) ), n = p.length, kids: number[][] = p.map( () => [] );
 	for ( let i = 1; i < n; i ++ ) kids[ parent[ i ] ].push( i );
 	// the pipe rule: a limb's cross-section carries all its living twigs'
 	const area = new Float64Array( n ), radius = new Float64Array( n ), alive = new Uint8Array( n ).fill( 1 );
@@ -326,23 +330,43 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 		else columns.set( k, [ b.at[ 1 ] ] );
 
 	}
+	const living: Array<{ a: typeof places[ number ]; kind: number; tone: number }> = [], leaves = new Float64Array( n ), fed = new Float64Array( n );
 	for ( const a of places ) {
 
 		let over = 0;
 		for ( let i = - 2; i <= 2; i ++ ) for ( let j = - 2; j <= 2; j ++ ) for ( const y of columns.get( column( a.at[ 0 ] + i * cell, a.at[ 2 ] + j * cell ) ) ?? [] ) if ( y - a.at[ 1 ] > 0.25 + 0.5 * cell * Math.hypot( i, j ) ) over ++;
 		if ( rng() > Math.exp( - Math.max( 0, over - plant.shade ) / plant.shade ) ) continue;
-		if ( spray.plumb ) placeOneOf( mesh, spray.shoot, { count: spray.variants, age: spray.age }, a.at, a.dir, { size: a.size, broad: 1, reach: a.reach, phase: 0, age: 0, warmth: 0, lightness: lightness * vary( rng, 0.1 ) }, rng );
-		else mesh.repeats.place( a.at, a.dir, a.face, a.size, kinds[ Math.floor( rng() * spray.variants ) ], a.reach, vary( rng, 0.1 ) );
-		alive[ a.on ] = 2;
+		living.push( spray.plumb ? { a, kind: 0, tone: vary( rng, 0.1 ) } : { a, kind: kinds[ Math.floor( rng() * spray.variants ) ], tone: vary( rng, 0.1 ) } );
+		leaves[ a.on ] ++;
 
 	}
-	// a twig that bears no leaf any more dies and falls, and its limb with the last of them; a few still stand
+	// each limb lives by its own leaves: one with too few for the wood it has to feed dies back to its fork, with what is on it
 	for ( let i = n - 1; i > 0; i -- ) {
 
-		if ( alive[ i ] < 2 && ( kids[ i ].length > 0 || rng() > 0.02 ) ) alive[ i ] = 0;
-		if ( alive[ i ] ) alive[ parent[ i ] ] = 2;
+		fed[ i ] ++;
+		if ( leaves[ i ] > 0 && kids[ parent[ i ] ].length > 1 && fed[ i ] > FEEDS * leaves[ i ] ) leaves[ i ] = 0;
+		if ( leaves[ i ] === 0 ) {
+
+			alive[ i ] = 0;
+			continue;
+
+		}
+		leaves[ parent[ i ] ] += leaves[ i ];
+		fed[ parent[ i ] ] += fed[ i ];
 
 	}
+	for ( let i = 1; i < n; i ++ ) alive[ i ] &= alive[ parent[ i ] ];
+	for ( const { a, kind, tone } of living ) {
+
+		if ( ! alive[ a.on ] ) continue;
+		if ( spray.plumb ) placeOneOf( mesh, spray.shoot, { count: spray.variants, age: spray.age }, a.at, a.dir, { size: a.size, broad: 1, reach: a.reach, phase: 0, age: 0, warmth: 0, lightness: lightness * tone }, rng );
+		else mesh.repeats.place( a.at, a.dir, a.face, a.size, kind, a.reach, tone );
+
+	}
+	// of a few of the dead a stub still stands
+	const stubs: number[] = [];
+	for ( let i = 1; i < n; i ++ ) if ( ! alive[ i ] && alive[ parent[ i ] ] && rng() < 0.12 ) stubs.push( i );
+	for ( const foot of stubs ) for ( let i: number | undefined = foot, k = Math.ceil( 0.3 / plant.step ); i !== undefined && k > 0; i = kids[ i ][ 0 ], k -- ) alive[ i ] = 1;
 	for ( let i = 0; i < n; i ++ ) kids[ i ] = kids[ i ].filter( ( k ) => alive[ k ] );
 	thicken();
 

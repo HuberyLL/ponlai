@@ -3,7 +3,9 @@
 // made with the same.
 import type { Carved, Carving, Colour, DrawnStroke as Stroke } from '../../../../packages/render/making.ts';
 import { CAST, TARNISH, plainSkin } from '../Making.ts';
+import { COMMON } from '../Common.ts';
 import { STONES } from '../china/Stones.ts';
+import { WALLS } from '../china/Walls.ts';
 
 export type Look = Omit<Carved, 'form'>;
 export type Phase = 'metal' | 'wood' | 'water' | 'fire' | 'earth';
@@ -61,7 +63,34 @@ export const wire = ( on: Carving[ 'on' ], of: readonly Stroke[], more: Partial<
 
 // ---- stone, as the works of a sect are cut from it
 const { form: _cheek, ...HEWN } = STONES.cheek, stone = ( skin: Look[ 'skin' ], more: Partial<Look> = {} ): Look => ( { ...HEWN, skin, layers: undefined, fine: 0.004, ...more } );
-/** White marble; the grey stone of the hills; one almost black, that is brought from far and taken for what has to hold the breath. */
-export const PALE: Look = { ...stone( STONES.sill.skin ), surface: STONES.sill.surface }, GREY: Look = stone( HEWN.skin ), DARK: Look = { ...stone( { ...HEWN.skin, beds: [ [ 0.062, 0.068, 0.076 ], [ 0.078, 0.084, 0.092 ], [ 0.05, 0.055, 0.062 ] ], coats: [ { colour: [ [ 0.115, 0.125, 0.13 ], [ 0.15, 0.155, 0.155 ] ], share: 0.22, cover: 0.5, length: 0.09, roughness: 0.8 } ], roughness: [ 0.62, 0.24 ] } ), surface: 'blackStone' };
+const WHITE = STONES.sill.skin;
+/** White marble after some hundred years in the mountains' mist: still pale and swept clean, a little warm, darker where the rain does not wash. */
+const IVORY: Look[ 'skin' ] = {
+	...WHITE, beds: [ [ 0.5, 0.468, 0.396 ], [ 0.462, 0.433, 0.369 ], [ 0.535, 0.505, 0.435 ], [ 0.42, 0.397, 0.345 ] ], iron: { ...WHITE.iron!, colour: [ 0.42, 0.345, 0.22 ] }, grime: { ...WHITE.grime, colour: [ 0.17, 0.153, 0.118 ] },
+	coats: [ { ...WHITE.coats[ 0 ], colour: [ [ 0.16, 0.152, 0.134 ], [ 0.095, 0.091, 0.082 ] ] }, { ...WHITE.coats[ 1 ], colour: [ [ 0.37, 0.325, 0.235 ], [ 0.31, 0.268, 0.185 ] ] } ],
+};
+/** Whitewash as old as that. */
+const DULL: Look[ 'skin' ][ 'beds' ] = [ [ 0.56, 0.525, 0.445 ], [ 0.52, 0.486, 0.41 ], [ 0.6, 0.565, 0.485 ] ];
+/** A list of old China's with its white marble and its whitewash grown old, wherever it is of them. */
+export function yellowed<T>( list: T ): T {
+
+	const known = new Map<unknown, unknown>( [ [ WHITE, IVORY ], [ WALLS.white.skin.beds, DULL ], [ COMMON.lime.skin.beds, DULL ] ] ), aged = ( one: unknown ): unknown => {
+
+		if ( typeof one !== 'object' || one === null ) return one;
+		if ( ! known.has( one ) ) {
+
+			const same = Array.isArray( one ) ? one.map( aged ) : Object.fromEntries( Object.entries( one ).map( ( [ k, v ] ) => [ k, aged( v ) ] ) );
+			// ( what has none of it stays the thing it was: what is grown for one house serves the next )
+			known.set( one, Object.entries( one ).some( ( [ k, v ] ) => ( same as Record<string, unknown> )[ k ] !== v ) ? same : one );
+
+		}
+		return known.get( one );
+
+	};
+	return aged( list ) as T;
+
+}
+/** That marble; the grey stone of the hills; one almost black, that is brought from far and taken for what has to hold the breath. */
+export const PALE: Look = { ...stone( IVORY ), surface: STONES.sill.surface }, GREY: Look = stone( HEWN.skin ), DARK: Look = { ...stone( { ...HEWN.skin, beds: [ [ 0.062, 0.068, 0.076 ], [ 0.078, 0.084, 0.092 ], [ 0.05, 0.055, 0.062 ] ], coats: [ { colour: [ [ 0.115, 0.125, 0.13 ], [ 0.15, 0.155, 0.155 ] ], share: 0.22, cover: 0.5, length: 0.09, roughness: 0.8 } ], roughness: [ 0.62, 0.24 ] } ), surface: 'blackStone' };
 /** The living rock of a cliff, and the same where a pick has gone over it. */
 export const ROCK: Look = stone( { ...HEWN.skin, beds: [ [ 0.25, 0.235, 0.21 ], [ 0.3, 0.28, 0.25 ], [ 0.2, 0.19, 0.175 ], [ 0.34, 0.31, 0.265 ] ], band: 0.6, drift: [ 0.9, 0.16 ] }, { edge: 0.05, fine: 0.03, marks: [], warped: { length: 0.9, high: 0.07 }, chips: { per: 1.2, deep: [ 0.02, 0.14 ], long: [ 2, 6 ] } } );

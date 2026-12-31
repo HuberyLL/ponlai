@@ -164,7 +164,43 @@ const winding = ( name, beside, slope ) => {
 
 };
 
-const LANDS = { cove, mouth, point, plain: row(), shallows: row( 0.24 ), deep: row( 3.6 ), cliffs: row( 1.4, 7 ), crags: row( undefined, 7, [ 'summit-earth' ] ) };
+/** The way up to a gate that stands level round the origin and looks toward the viewer: two flights of steps and the landings under them, `approach`; the same with old steps in moss, `approach-mossy`; and one that bends, along a bank with rocks on the left and with nothing on its right, `approach-bent`. */
+const approach = ( bent, mossy ) => {
+
+	const half = 2.9, centre = bent ? ( z ) => 5.2 * smoothstep( 14, 44, z ) - 2.2 * smoothstep( 40, 54, z ) : () => 0;
+	const climb = ( z ) => - 0.4 * ( Math.max( 0, Math.min( 13, z - 9 ) ) + Math.max( 0, Math.min( 13, z - 25 ) ) );
+	const FROM = - 30, STEP = 0.1, long = [ 0 ], lean = ( z ) => ( centre( z + 0.05 ) - centre( z - 0.05 ) ) / 0.1;
+	for ( let z = FROM; z < 64; z += STEP ) long.push( long.at( - 1 ) + STEP * Math.hypot( 1, lean( z + STEP / 2 ) ) );
+	const along = ( z ) => { const t = ( z - FROM ) / STEP, i = Math.max( 0, Math.min( long.length - 2, Math.floor( t ) ) ); return long[ i ] + ( long[ i + 1 ] - long[ i ] ) * ( t - i ); }, middle = along( 0 );
+	const way = ( x, z, out ) => { const l = lean( z ), d = Math.hypot( 1, l ), off = x - centre( z ); out[ 0 ] = middle - along( z ) - off * l / d; out[ 1 ] = off / d; }, at = new Float64Array( 2 );
+	// (a step is level from side to side of the way, so where the way turns the slope turns with it)
+	const level = ( x, z ) => { const l = lean( z ); return z + 4.5 * Math.tanh( ( x - centre( z ) ) / 4.5 ) * l / ( 1 + l * l ); };
+	const aside = ( x, z ) => { way( x, z, at ); return at[ 1 ]; }, open = ( z ) => smoothstep( 6, 11, z );      // (the gate has a terrace of its own)
+	const on = ( x, z ) => open( z ) * ( 1 - smoothstep( half - 0.12, half + 0.12, Math.abs( aside( x, z ) ) + roll( [ [ 1.3, 0.1 ], [ 0.4, 0.05 ] ], x, z, 3 ) ) );
+	const bank = ( x, z ) => {
+
+		const a = aside( x, z ), off = open( z ) * smoothstep( half, half + 1.8, Math.abs( a ) ), wild = roll( [ [ 9, 0.7 ], [ 3.2, 0.24 ], [ 1.1, 0.06 ] ], x, z, 9 );
+		if ( ! bent ) return off * ( wild + 0.15 );
+		// (it falls away beside the way, and further off where the gate's terrace needs the room)
+		const edge = half + 3.4 + 19 * ( 1 - smoothstep( 9, 25, z ) );
+		return off * ( wild + ( a < 0 ? 2.3 * smoothstep( half + 0.5, half + 7.5, - a + roll( [ [ 4, 1.1 ], [ 1.4, 0.35 ] ], x, z, 14 ) ) + 0.1 * Math.max( 0, - a - 7 ) : - 0.1 - 9 * smoothstep( edge, edge + 7.6, a + roll( [ [ 5, 2 ], [ 1.7, 0.6 ] ], x, z, 19 ) ) ) );
+
+	};
+	return {
+		box: [ - 26, 26, - 12, 54 ], ground: mossy ? [ 'wild-steps', 'moss-ground', 'turf-earth' ] : [ 'stone-steps', 'turf-earth' ],
+		land: {
+			way, height: ( x, z ) => climb( level( x, z ) ) + bank( x, z ),
+			asked: { [ mossy ? 'wild-steps' : 'stone-steps' ]: on, ...( mossy ? { 'moss-ground': ( x, z ) => smoothstep( 0.36, 0.6, 0.5 + roll( [ [ 4.2, 0.5 ], [ 1.3, 0.2 ], [ 0.4, 0.08 ] ], x, z, 31 ) + 0.5 * ( 1 - smoothstep( half, half + 2.6, Math.abs( aside( x, z ) ) ) ) ) } : {} ) },
+		},
+		rocks: bent ? [
+			rock( 'shelf-rock', 3, [ - 5.6, - 9.3, 35.5 ], [ 1.9, 2.1, 1.5 ], 0.5, 0.35, 0.3 ), rock( 'shelf-rock', 5, [ 9.9, - 9.6, 32.5 ], [ 2.5, 2.7, 2.1 ], 0.55, 0.7, 0.35 ),
+			rock( 'shelf-rock', 7, [ - 6.4, - 4.6, 23.5 ], [ 2.2, 2.4, 1.6 ], 0.5, 0.2, 0.3 ), rock( 'shelf-rock', 9, [ 9.8, - 6, 21.5 ], [ 2.4, 3, 1.9 ], 0.5, 0.8, 0.3 ), rock( 'shelf-rock', 11, [ 25.4, - 4.4, 14 ], [ 3.8, 3.7, 2.8 ], 0.6, 0.5, 0.4 ),
+		] : [],
+	};
+
+};
+
+const LANDS = { cove, mouth, point, plain: row(), shallows: row( 0.24 ), deep: row( 3.6 ), cliffs: row( 1.4, 7 ), crags: row( undefined, 7, [ 'summit-earth' ] ), approach: approach( false, false ), 'approach-mossy': approach( false, true ), 'approach-bent': approach( true, true ) };
 
 /** A land by its name. */
 export function landOf( name ) {

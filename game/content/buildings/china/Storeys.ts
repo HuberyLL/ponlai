@@ -7,7 +7,7 @@ import type { StructureBuild as Build } from '../../../../packages/render/making
 import { type Corner, type Fill, type FramePlan, type Skeleton, frameOf, inBays, married, ringOf, stacked, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { type HouseKit, housed } from './Building.ts';
-import { greatHall, oldHall, smallHouse, stepped, sweptQing } from './Frames.ts';
+import { type Swept, greatHall, oldHall, smallHouse, stepped, sweptBy } from './Frames.ts';
 import { type Hall, all, palaceHall, setsIn, sizesOf } from './Houses.ts';
 import { HOUSES } from './Lists.ts';
 
@@ -25,11 +25,11 @@ export const deck = ( plan: FramePlan, { high = 0.7, out = 1.1, rail = 1 }: { hi
 /** The same frame with smaller brackets, for a deck: those of a hall of the Song that go out so many steps. */
 const lighter = ( plan: FramePlan, part: number | undefined, steps: number ): FramePlan => part ? { ...plan, brackets: { ...oldHall( part, Math.max( 1, steps ) as 1 | 2 | 3 | 4 ).brackets!, between: plan.brackets!.between } } : plan;
 
-/** A tower: storeys over one another, each a little narrower and lower, each under a skirt of a roof, the last under a point. `decks`: round every storey but the first one can walk outside; `around`: a gallery so wide goes round the first, under a skirt of its own; `spire`: how high what it ends in is; `eave`: how far the eaves hang out, `fill`: what is between the posts, where neither goes by the rule. `shares`: how each side is divided into bays, `above`: how high the posts are over the first storey. `part`: it is built as a hall of the Song or the Liao, with brackets of so many `steps` on each storey from the lowest up. */
-export function tower( n: number, side: number, storeys: number, { narrower = 0.93, lower = 0.96, high = 3.4, above = high * lower, decks = false, around = 0, spire = 0.5 * side, eave, fill, part, steps = [ 1 ], shares = [ 1 ] }: { part?: number; steps?: ReadonlyArray<1 | 2 | 3 | 4>; shares?: readonly number[]; above?: number; eave?: number; fill?: Fill; narrower?: number; lower?: number; high?: number; decks?: boolean; around?: number; spire?: number } = {} ): Skeleton {
+/** A tower: storeys over one another, each a little narrower and lower, each under a skirt of a roof, the last under a point. `decks`: round every storey but the first one can walk outside; `around`: a gallery so wide goes round the first, under a skirt of its own; `spire`: how high what it ends in is; `eave`: how far the eaves hang out, `fill`: what is between the posts, where neither goes by the rule; `swept`: how its corners sweep. `shares`: how each side is divided into bays, `above`: how high the posts are over the first storey. `part`: it is built as a hall of the Song or the Liao, with brackets of so many `steps` on each storey from the lowest up. */
+export function tower( n: number, side: number, storeys: number, { narrower = 0.93, lower = 0.96, high = 3.4, above = high * lower, decks = false, around = 0, spire = 0.5 * side, eave, swept, fill, part, steps = [ 1 ], shares = [ 1 ] }: { part?: number; steps?: ReadonlyArray<1 | 2 | 3 | 4>; shares?: readonly number[]; above?: number; eave?: number; swept?: Swept; fill?: Fill; narrower?: number; lower?: number; high?: number; decks?: boolean; around?: number; spire?: number } = {} ): Skeleton {
 
 	const plans: FramePlan[] = [], round = Math.tan( Math.PI / n ), middle = ( shares.length - 1 ) / 2, sized = ( k: number, tall: number ) => part ? oldHall( part, steps[ Math.min( k, steps.length - 1 ) ] ) : greatHall( tall / 62, 3 );
-	const baysOf = ( wide: number ) => Array.from( { length: n }, () => shares.map( ( s ) => s * wide ) ), one = Array.from( { length: n }, () => shares.map( () => 1 ) ), corner = part ? { out: 6 * part, up: 24 * part } : { out: 0.08, up: 0.3 };
+	const baysOf = ( wide: number ) => Array.from( { length: n }, () => shares.map( ( s ) => s * wide ) ), one = Array.from( { length: n }, () => shares.map( () => 1 ) ), corner = swept ? sweptBy( sized( 0, high ), 0, swept ) : part ? { out: 6 * part, up: 24 * part } : { out: 0.08, up: 0.3 };
 	let tall = high, wide = side;
 	for ( let k = 0; k < storeys; k ++ ) {
 
@@ -143,7 +143,7 @@ export function cornerTower( core = 13, wide = 9, outs: readonly [ number, numbe
 	const h = greatHall( mouth, 5 ), a = h.apart, r = inset * a, { high } = h.posts, rise = h.brackets!.high + 0.6 * r + 0.9, first = h.brackets!.reach, setsIn = ( line: readonly number[] ) => line.map( ( b ) => Math.max( 0, Math.round( b / a ) - 1 ) );
 	const corners = crossOf( core * a, wide * a, outs.map( ( o ) => o * a ) ), third = wide * a / 3, bays = corners.map( ( [ x, z ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % corners.length ], l = Math.hypot( u - x, v - z ); return i % 5 ? [ l ] : [ third, third, third ]; } );
 	const skirt: FramePlan = {
-		...h, corners, bays, brackets: { ...h.brackets!, between: bays.map( setsIn ) }, steps: [ [ first, 0.5 * first ], [ r, 0.55 * r ] ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'skirt', upto: r }, sweep: sweptQing( h, r ),
+		...h, corners, bays, brackets: { ...h.brackets!, between: bays.map( setsIn ) }, steps: [ [ first, 0.5 * first ], [ r, 0.55 * r ] ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'skirt', upto: r }, sweep: sweptBy( h, r ),
 		floor: { high: h.ground, out: h.apron }, fills: bays.map( ( _, i ): Fill[] => i % 5 ? [ i % 5 === 1 || i % 5 === 4 ? 'window' : 'wall' ] : [ 'window', 'leaves', 'window' ] ), wall: { thick: 0.5, out: 0.28, sill: 1 },
 	};
 	const upper = ( k: number, closing: FramePlan[ 'closing' ] ): FramePlan => { const plan = palaceHall( [ core - 2 * inset * k ], [ core - 2 * inset * k ], closing, { mouth } ); return { ...plan, posts: { ...h.posts, high: high + k * rise, lean: 0 }, band: high + ( k - 1 ) * rise, floor: { high: h.ground, out: 0, bare: true }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ] }; };
@@ -163,7 +163,7 @@ export function cornerWalk( front: number, side: number, { bay = 3, deep = 2.6 }
 }
 
 /** A hall round a point, or with `n` sides up to nine, its eaves one over the other, each ring of posts inside the last; the top one goes up to a point. `drum`: how much of a ring's posts is seen over the roof below; `slopes`: of the top roof, from the eave up; `fill`: between the outer posts, but for the front of a hall whose sides are open; `ground`: how high it stands. */
-export function roundHall( n: number, radius: number, eaves: number, { mouth = 0.08, step = 0.24, drum = 1.1, slopes = [ 0.5, 0.6, 0.75, 1 ], fill = 'leaves', ground = 1.2 }: { mouth?: number; step?: number; drum?: number; slopes?: readonly number[]; fill?: Fill; ground?: number } = {} ): Skeleton {
+export function roundHall( n: number, radius: number, eaves: number, { mouth = 0.08, step = 0.24, drum = 1.1, slopes = [ 0.5, 0.6, 0.75, 1 ], fill = 'leaves', ground = 1.2, swept }: { swept?: Swept; mouth?: number; step?: number; drum?: number; slopes?: readonly number[]; fill?: Fill; ground?: number } = {} ): Skeleton {
 
 	const h = greatHall( mouth, 5 ), first = h.brackets!.reach, parts: Skeleton[] = [], round = n > 9, inner = radius * step * Math.cos( Math.PI / n ), count = Math.max( 1, Math.round( ground / 0.14 ) );
 	let high = h.posts.high, below = 0;
@@ -172,7 +172,7 @@ export function roundHall( n: number, radius: number, eaves: number, { mouth = 0
 		const R = radius * ( 1 - k * step ), side = 2 * R * Math.sin( Math.PI / n ), last = k === eaves - 1, deep = R * Math.cos( Math.PI / n );
 		const plan: FramePlan = {
 			...h, corners: ringOf( n, side ), bays: Array.from( { length: n }, () => [ side ] ), posts: { high, radius: h.posts.radius, lean: 0 }, brackets: { ...h.brackets!, between: Array.from( { length: n }, () => [ Math.max( 1, Math.round( side / h.apart ) - 1 ) ] ) },
-			steps: [ [ first, 0.5 * first ], ...last ? stepped( deep / slopes.length, slopes ) : [ [ inner, 0.55 * inner ] as const ] ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: round ? { as: 'cone' } : last ? { as: 'hips' } : { as: 'skirt', upto: inner }, sweep: round ? undefined : sweptQing( h, last ? deep / slopes.length : inner ), crest: last ? { as: 'knob', high: Math.max( 0.69, 0.25 * radius ) } : undefined,
+			steps: [ [ first, 0.5 * first ], ...last ? stepped( deep / slopes.length, slopes ) : [ [ inner, 0.55 * inner ] as const ] ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: round ? { as: 'cone' } : last ? { as: 'hips' } : { as: 'skirt', upto: inner }, sweep: round ? undefined : sweptBy( h, last ? deep / slopes.length : inner, swept ), crest: last ? { as: 'knob', high: Math.max( 0.69, 0.25 * radius ) } : undefined,
 			floor: k ? { high: ground, out: 0, bare: true } : { high: ground, out: h.apron, steps: { count, tread: 0.32, bays: [ 0 ] } }, band: k ? below : undefined,
 			fills: Array.from( { length: n }, ( _, i ): Fill[] => [ k || fill === 'seat' && ! i ? 'open' : fill ] ), wall: { thick: 0.4, out: 0.2, sill: 0.9 },
 		}, one = frameOf( plan );

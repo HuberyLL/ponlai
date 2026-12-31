@@ -5,7 +5,7 @@
 // one and a dozen so low that their eaves lie one on the other.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Corner, type FramePlan, type Hole, type Skeleton, type Wall, bones, frameOf, rectangle, ringOf, terraced, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
-import { greatHall, stepped, sweptQing } from './Frames.ts';
+import { greatHall, stepped, sweptBy } from './Frames.ts';
 import { opened } from './Works.ts';
 
 export interface Level { side: number; high: number }
@@ -26,7 +26,7 @@ function ringed( corners: readonly Corner[], foot: number, high: number, thick: 
 export function capRoof( corners: readonly Corner[], side: number, foot: number, { slopes = [ 0.7, 0.9, 1.2 ], out = 0.35, mouth = 0.035, spire = 0.6 * side }: { slopes?: readonly number[]; out?: number; mouth?: number; spire?: number } = {} ): Skeleton {
 
 	const n = corners.length, h = greatHall( mouth, 3 ), deep = side / 2 / Math.tan( Math.PI / n ), step = deep / slopes.length;
-	const plan: FramePlan = { ...h, corners, bays: Array.from( { length: n }, () => [ side ] ), brackets: undefined, posts: { high: 0, radius: 0.05 }, seat: 0.12, steps: stepped( step, slopes ), eave: { out }, closing: { as: 'hips' }, crest: spire ? { as: 'spire', high: spire } : undefined, sweep: sweptQing( h, step ), floor: { high: 0, out: 0 }, fills: Array.from( { length: n }, () => [ 'open' ] ), wall: { thick: 0.1, out: 0.05 } }, { roofs, bars } = frameOf( plan, foot );
+	const plan: FramePlan = { ...h, corners, bays: Array.from( { length: n }, () => [ side ] ), brackets: undefined, posts: { high: 0, radius: 0.05 }, seat: 0.12, steps: stepped( step, slopes ), eave: { out }, closing: { as: 'hips' }, crest: spire ? { as: 'spire', high: spire } : undefined, sweep: sweptBy( h, step ), floor: { high: 0, out: 0 }, fills: Array.from( { length: n }, () => [ 'open' ] ), wall: { thick: 0.1, out: 0.05 } }, { roofs, bars } = frameOf( plan, foot );
 	return bones( { roofs, bars: bars.filter( ( { as } ) => as === 'purlin' || as === 'hip' ) } );
 
 }

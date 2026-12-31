@@ -13,7 +13,7 @@ import { type Roll, type Stone, roll } from './Body.ts';
 import type { GrainNumbers } from './Grain.ts';
 import { type Land, type Range, type Site, Sites, type Where, share, site } from './Land.ts';
 import { type Body, chance } from './Mass.ts';
-import { falls, type Met, type Pieces, met, piece } from './Pieces.ts';
+import { falls, front, type Met, type Pieces, met, piece } from './Pieces.ts';
 import { type ReliefNumbers, relief } from './Relief.ts';
 import { type RockMesh, SKIN_VALUES, type Skin, type Spot } from './Rock.ts';
 import { DRY, type SkinNumbers, WAVES, skinOf } from './Skin.ts';
@@ -288,6 +288,13 @@ export class Floor implements Under {
 		if ( n.as !== 'fallen' ) {
 
 			if ( n.level ) meets.high += meets.level = n.level * ( land.height( x + meets.u * frame[ 0 ] + meets.v * frame[ 2 ], z + meets.u * frame[ 1 ] + meets.v * frame[ 3 ] ) - land.height( x, z ) );
+			// (the front is where the way itself goes down from the stone's middle, not the ground beside it)
+			if ( n.front && meets.high > - Infinity ) {
+
+				const X = x + meets.u * frame[ 0 ], Z = z + meets.u * frame[ 1 ];
+				meets.high += front( n, meets.side, 2 * ( land.height( X + meets.v * frame[ 2 ], Z + meets.v * frame[ 3 ] ) - land.height( X, Z ) ), meets.x, meets.z );
+
+			}
 			// (a step's front falls to the face of the one below it)
 			meets.high += falls( n, meets.edge, under + 2 * Math.max( 0, meets.level ) );
 
