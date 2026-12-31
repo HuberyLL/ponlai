@@ -201,7 +201,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	let round_ = E.ahead.w > 0.0;
 	var light = vec4f( 0.0 );
 	var kept = vec3f( 0.0 );
-	var flash = vec3f( 0.0 );
+	var flash = vec4f( 0.0 );		// w: how much is known of it
 	var many = 0.0;
 	var spare = vec4f( 0.0 );
 	var spare_kept = vec3f( 0.0 );
@@ -238,7 +238,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 			let hides = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
 			light += w * s.light;
 			kept += w * clear;
-			if ( STRUCK ) { flash += w * vec3f( unpack2x16float( flashes[ shot ].x ), unpack2x16float( flashes[ shot ].y ).x ); }
+			if ( STRUCK ) { let one = vec4f( unpack2x16float( flashes[ shot ].x ), unpack2x16float( flashes[ shot ].y ) ); flash += exp( - far * WIDE ) * one.w * vec4f( one.xyz, 1.0 ); }
 			many += w;
 			there += w * hides;
 			seen += wide * vec4f( hides, 1.0 );
@@ -315,9 +315,24 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 	if ( STRUCK ) {
 
-		var before = vec4f( 0.0 );
-		if ( known > 0.0 ) { before = even( flash0, uv ); before.w *= E.burns; }
-		textureStore( flash_out, g.xy, vec4f( ( flash + before.w * before.xyz ) / max( many + before.w, 1e-6 ), many + before.w ) );
+		// ( a place of which nothing is known has no say )
+		if ( known > 0.0 ) {
+
+			let n = vec2f( textureDimensions( flash0 ) );
+			let at = uv * n - 0.5;
+			for ( var k = 0u; k < 4u; k ++ ) {
+
+				let c = vec2f( f32( k & 1u ), f32( k >> 1u ) );
+				var q = floor( at ) + c;
+				if ( round_ ) { q.x -= n.x * floor( q.x / n.x ); }
+				let there = textureLoad( flash0, vec2u( clamp( q, vec2f( 0.0 ), n - 1.0 ) ), 0 );
+				let part = mix( 1.0 - fract( at ), fract( at ), c );
+				flash += E.burns * part.x * part.y * there.w * vec4f( there.xyz, 1.0 );
+
+			}
+
+		}
+		textureStore( flash_out, g.xy, vec4f( flash.xyz / max( flash.w, 1e-6 ), flash.w ) );
 
 	}
 	let all_ = known + many;

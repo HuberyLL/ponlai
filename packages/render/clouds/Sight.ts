@@ -206,7 +206,7 @@ export class Sight {
 			kit.compute( 'clouds, covers', shader( 'covers.wgsl' ), 'covers' ).run( pass, { E, depths: before.depth, covers_out: covers }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
 
 		}
-		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED } ).run( pass, { E, C, rays, crowded, shots, covers, far0, before: before?.depth ?? this.nothing }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
+		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED, ...this.stroke > 0 ? { STRUCK: 1 } : {} } ).run( pass, { E, C, rays, crowded, shots, covers, far0, before: before?.depth ?? this.nothing }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
 		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, COVERED, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: veils[ this.turn ], gleam: this.now.gleam }, groups );
 
 	}

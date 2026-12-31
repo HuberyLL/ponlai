@@ -21,7 +21,7 @@
 @group( 0 ) @binding( 74 ) var veil: texture_3d<f32>;								// the clouds' shade in the air before them ( before.wgsl )
 @group( 0 ) @binding( 75 ) var gleam: texture_3d<f32>;
 @group( 0 ) @binding( 65 ) var struck: texture_3d<f32>;								// as `glow`, the light of a stroke of lightning alone at its full strength
-@group( 0 ) @binding( 66 ) var<storage, read_write> flashes: array<vec2u>;			// what the clouds make of that, for each look, half floats
+@group( 0 ) @binding( 66 ) var<storage, read_write> flashes: array<vec2u>;			// what the clouds make of that, for each look, and how much of it is known, half floats
 
 override COVERED: bool = false;	// whether anything stands before the sky ( pick.wgsl )
 override SHARE: f32 = 0.3;		// of all that a look can lose: after so much the light is worked out anew
@@ -224,12 +224,22 @@ fn coarse_at( d: vec3f ) -> f32 {
 
 }
 
-fn struck_there( w: vec3f ) -> vec3f {
+const CLEAR = 0.01;		// a look of which clouds hide less tells of a stroke of lightning whatever is known of its light in them
+
+// w: 1, or 0 where none is known yet: that is not the same as dark.
+fn struck_there( w: vec3f ) -> vec4f {
 
 	let k = net_of( w );
-	if ( ! STRUCK || k == NETS ) { return vec3f( 0.0 ); }
+	if ( ! STRUCK || k == NETS ) { return vec4f( 0.0 ); }
 	let v = in_net( struck, broad_net( k ), w );
-	return select( vec3f( 0.0 ), v.xyz / max( v.w, 1e-6 ), v.w > 1e-5 );
+	return select( vec4f( 0.0 ), vec4f( v.xyz / max( v.w, 1e-6 ), 1.0 ), v.w > 1e-5 );
+
+}
+// The light of a stroke that comes from a place, where so much of the look is left when it gets there.
+fn struck_from( q: vec2f, r: f32, left: vec3f, w: vec3f ) -> vec4f {
+
+	let there = struck_there( w );
+	return vec4f( gleam_before( q, r ) + left * there.xyz, 1.0 ) * there.w;
 
 }
 
@@ -271,8 +281,8 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 	var r_ice = 0.0;
 	// the last place whose light was worked out, how far off it is, and what the look lost since then: how much, and that times how far from there; where it was in cloud last
 	var lit = vec3f( 0.0 );
-	var lit2 = vec3f( 0.0 );	// ( the same for the light of a stroke of lightning )
-	var flash = vec3f( 0.0 );
+	var lit2 = vec4f( 0.0 );	// ( the same for the light of a stroke of lightning, as far as it is known )
+	var flash = vec4f( 0.0 );
 	var at = - 1.0;
 	var gone = vec2f( 0.0 );
 	var inside = 0.0;
@@ -300,7 +310,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				lit = l;
 				if ( STRUCK ) {
 
-					let l2 = gleam_before( q, r1 ) + b.left * struck_there( w1 );
+					let l2 = struck_from( q, r1, b.left, w1 );
 					if ( at >= 0.0 ) { flash += gone.x * lit2 + ( l2 - lit2 ) * gone.y / max( r1 - at, 1e-3 ); }
 					lit2 = l2;
 
@@ -339,7 +349,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				if ( lost <= 1e-5 ) { continue; }
 				let b = before( d, r );
 				light += lost * ( air_before( q, r, b.light ) + b.left * ( glow_there( p ) + sunlight( p.z ) * mix( turns.x, turns.y, select( 0.0, icy( p.z ), ice ) ) * exp( - deep_at( p ) * V.wide ) ) );
-				if ( STRUCK ) { flash += lost * ( gleam_before( q, r ) + b.left * struck_there( p ) ); }
+				if ( STRUCK ) { flash += lost * struck_from( q, r, b.left, p ); }
 				left -= lost;
 				far += lost * vec2f( r, 1.0 );
 				if ( ice ) { mine.z += lost; } else { mine.x += lost; }
@@ -352,8 +362,15 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				// all of the air on the way, as far as it is seen: here the grey light in it; whoever shows the picture knows its own
 				let air = dimmed( veil, q, stop, E.ahead.w > 0.0 );
 				light += left * air.grey;
-				if ( STRUCK ) { flash += left * gleam_before( q, stop ); }
-				if ( STRUCK && ! early ) { flashes[ shot ] = vec2u( pack2x16float( flash.xy ), pack2x16float( vec2f( flash.z, 0.0 ) ) ); }
+				if ( STRUCK && ! early ) {
+
+					// ( the clouds of which it is not known are taken to be as the others )
+					let hides = 1.0 - left;
+					let say = select( min( flash.w / max( hides, 1e-6 ), 1.0 ), 1.0, hides < CLEAR );
+					let all_ = select( vec3f( 0.0 ), flash.xyz * hides / max( flash.w, 1e-6 ), flash.w > 0.0 ) + left * gleam_before( q, stop );
+					flashes[ shot ] = vec2u( pack2x16float( all_.xy ), pack2x16float( vec2f( all_.z, say ) ) );
+
+				}
 				let kind = select( select( 0u, 1u, mine.y > mine.x ), 2u, mine.z > max( mine.x, mine.y ) );
 				if ( ! early ) { shots[ shot ] = packed( Shot( vec4f( light, select( left, 0.0, left < last ) ), air.keeps, 0.001 * far.x / max( far.y, 1e-6 ), far.y, kind, lacks, true ), E.frame, rnd() ); }
 				alive = false;
@@ -411,7 +428,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				k = 0u;
 				left = 1.0;
 				light = vec3f( 0.0 );
-				flash = vec3f( 0.0 );
+				flash = vec4f( 0.0 );
 				far = vec2f( 0.0 );
 				mine = vec3f( 0.0 );
 				bare = true;

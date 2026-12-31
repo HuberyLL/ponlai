@@ -13,6 +13,7 @@ struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// m, under w
 @group( 0 ) @binding( 79 ) var<storage, read> covers: array<vec2f>;					// covers.wgsl
 @group( 0 ) @binding( 80 ) var before: texture_depth_2d;							// 1 at the nearest, 0 where nothing stands
 override COVERED: bool = false;														// whether anything stands before the sky
+override STRUCK: bool = false;														// whether there is a stroke of lightning: then each tile is looked at in every round, or its light would come to many when it is over
 
 const KNOWN = 1.2;
 const GAPS = 0.25;																	// where less than so much round a tile is open sky it is looked at only in every fourth round
@@ -103,10 +104,11 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 
 		// ( each tile has its own moment of the round )
 		let own = f32( hash3( vec3u( g.xy, 6u ) ).x >> 8u ) / 16777216.0;
-		let many = u32( E.now / turns + own );
+		let every = select( turns, 1.0, STRUCK );
+		let many = u32( E.now / every + own );
 		let place = place_of( g.xy, many );
 		crowded[ i ] = dealt( 0u, place );
-		if ( many == u32( E.then / turns + own ) ) { shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame ); } else { deal( g.xy, place, 1u ); }
+		if ( many == u32( E.then / every + own ) ) { shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame ); } else { deal( g.xy, place, 1u ); }
 		return;
 
 	}
