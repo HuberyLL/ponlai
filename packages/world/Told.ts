@@ -12,7 +12,7 @@ const NOTHING = '@compute @workgroup_size( 1 ) fn main() {}';
 
 export class Told {
 
-	/** how long the card worked on a picture, from its first pass to its last, milliseconds; 0 where it does not tell */
+	/** how long the card was at a picture, from its first pass to its last and with what it waited for the script in between, milliseconds; 0 where it does not tell */
 	time = 0;
 	/** how full the fullest list was, as a share of its room; more than 1: something was left out of the picture */
 	full = 0;
