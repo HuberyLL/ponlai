@@ -55,7 +55,7 @@ fn deal( tile: vec2u, place: u32, looks: u32 ) {
 			if ( depth > 0.0 ) { ends = C.near / depth * length( E.ahead.xyz + u.x * E.right.xyz - u.y * E.up.xyz ); }
 
 		}
-		shots[ shot_at( tile, k ) ] = a_look( place, ends );
+		shots[ shot_at( tile, k ) ] = a_look( place, ends, E.frame );
 
 	}
 
