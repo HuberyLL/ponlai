@@ -15,12 +15,12 @@ import { WORKS } from './Works.ts';
 const PI = Math.PI, heightOf = ( name: string ): number => { const work = WORKS[ name ]; return work?.as === 'round' ? work.high : 1; };
 const GREAT_FLOOR = heightOf( 'greatFloor' ), GREAT_TRUNK = heightOf( 'greatTrunk' ), FLOOR = heightOf( 'floor' ), TRUNK = heightOf( 'trunk' );
 
-/** A gate of three ways on a terrace, square pillars taller than its roofs on both sides of it. */
-export function pillaredGate(): Skeleton {
+/** A gate of three ways on a terrace, square pillars taller than its roofs on both sides of it. `high`: one drawn as no carpenter would build it: on a terrace of three steps, slenderer, its corners swept far up. */
+export function pillaredGate( { high = false }: { high?: boolean } = {} ): Skeleton {
 
-	const up = 2.4;
-	return together( onTerrace( rectangle( 33, 9 ), [ { high: 1.2, out: 2.6 }, { high: 1.2, out: 0 } ], [ { side: 0, at: 16.5, wide: 11 } ], memorial( [ 5.6, 8, 5.6 ], { high: 12.5, falls: 2.2, mouth: 0.095, tiers: 7 } ) ),
-		things( put( 'greatPillar', [ - 13.4, up, 1.4 ], 13 ), put( 'greatPillar', [ 13.4, up, 1.4 ], 13 ) ) );
+	const tiers = high ? [ { high: 1.5, out: 4.4 }, { high: 1.5, out: 2.2 }, { high: 1.5, out: 0 } ] : [ { high: 1.2, out: 2.6 }, { high: 1.2, out: 0 } ], up = tiers.reduce( ( a, t ) => a + t.high, 0 );
+	const gate = high ? memorial( [ 5.4, 7.8, 5.4 ], { high: 14.4, falls: 3.3, mouth: 0.105, tiers: 7, roof: { steep: 0.86, out: 6, up: 13 } } ) : memorial( [ 5.6, 8, 5.6 ], { high: 12.5, falls: 2.2, mouth: 0.095, tiers: 7 } );
+	return together( onTerrace( rectangle( 33, 9 ), tiers, [ { side: 0, at: 16.5, wide: 11 } ], gate ), things( put( 'greatPillar', [ - 13.4, up, 1.4 ], 13 ), put( 'greatPillar', [ 13.4, up, 1.4 ], 13 ) ) );
 
 }
 

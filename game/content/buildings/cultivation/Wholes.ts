@@ -10,6 +10,7 @@ type Lists = typeof CULTIVATION;
 const whole = ( build: Build, numbers: Lists, seed: number, list: keyof Lists, plan: Skeleton, coarse: number, age = 0.3 ): void => founded( build, { age, damp: 0.1, coarse }, seed, plan, numbers[ list ] );
 export const CULTIVATION_SAMPLES = {
 	cultgate: ( build, numbers, seed ) => whole( build, numbers, seed, 'sect', pillaredGate(), 5 ),
+	cultgatehigh: ( build, numbers, seed ) => whole( build, numbers, seed, 'sect', pillaredGate( { high: true } ), 5 ),
 	culttower: ( build, numbers, seed ) => whole( build, numbers, seed, 'sect', hoopTower(), 6 ),
 	cultcourts: ( build, numbers, seed ) => whole( build, numbers, seed, 'sect', highCourts(), 5 ),
 	cultbookhouse: ( build, numbers, seed ) => whole( build, numbers, seed, 'sect', bookHouse(), 4, 0.2 ),
