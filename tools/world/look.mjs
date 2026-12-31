@@ -82,9 +82,9 @@ try {
 			await within?.send( 'Profiler.enable' );
 			// ( what the world does while it comes is another matter )
 			if ( within ) page.on( 'console', ( m ) => { if ( m.text() === 'steady' ) void within.send( 'Profiler.start' ); } );
-			const { flows, least, most, script, submits, writes, turns, ...adds } = await page.evaluate( ( j ) => window.__WORLD__.flows( j ), job );
+			const { flows, least, most, script, submits, writes, sends, ...adds } = await page.evaluate( ( j ) => window.__WORLD__.flows( j ), job );
 			if ( within ) console.log( busiest( ( await within.send( 'Profiler.stop' ) ).profile ) );
-			console.log( job.name, `flows ${ flows.toFixed( 2 ) } ( ${ least.toFixed( 2 ) } to ${ most.toFixed( 2 ) } ); script ${ script.toFixed( 2 ) }, submits ${ submits.toFixed( 1 ) }, writes ${ writes.toFixed( 1 ) }, turns ${ turns.toFixed( 1 ) }`, Object.entries( adds ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => `; ${ k } ${ v.toFixed( 2 ) }` ).join( '' ) );
+			console.log( job.name, `flows ${ flows.toFixed( 2 ) } ( ${ least.toFixed( 2 ) } to ${ most.toFixed( 2 ) } ); script ${ script.toFixed( 2 ) }, submits ${ submits.toFixed( 1 ) }, writes ${ writes.toFixed( 1 ) }, goes to the card ${ sends.toFixed( 1 ) } times`, Object.entries( adds ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => `; ${ k } ${ v.toFixed( 2 ) }` ).join( '' ) );
 			continue;
 
 		}

@@ -423,12 +423,12 @@ async function start(): Promise<void> {
 
 		}
 		// ( what the script does for a picture, and in how many parts it goes to the card )
-		const { queue } = device, { submit, writeBuffer } = queue, does = { script: 0, submits: 0, writes: 0, turns: 0 };
-		let wrote = true;
+		const { queue } = device, { submit, writeBuffer } = queue, does = { script: 0, submits: 0, writes: 0 };
+		let sends = 0;
 		// ( seconds from one picture to the next, by what is left out )
 		const steps = new Map<string | null, number>();
-		queue.submit = ( commands ) => { does.submits ++; does.turns += Number( wrote ); wrote = false; submit.call( queue, commands ); };
-		queue.writeBuffer = ( ...args ) => { does.writes ++; wrote = true; writeBuffer.apply( queue, args ); };
+		queue.submit = ( commands ) => { does.submits ++; submit.call( queue, commands ); };
+		queue.writeBuffer = ( ...args ) => { does.writes ++; writeBuffer.apply( queue, args ); };
 		const run = async ( without: string | null, many: number ): Promise<number> => {
 
 			const under: Promise<void>[] = [], step = Math.min( steps.get( without ) ?? 0.05, 0.1 );
@@ -455,9 +455,11 @@ async function start(): Promise<void> {
 		}, all: number[] = [], less = ( job.without ?? [] ).map( ( w ) => ( { w, gains: [] as number[] } ) );
 		await run( null, frames );
 		if ( job.host ) console.info( 'steady' );
-		Object.assign( does, { script: 0, submits: 0, writes: 0, turns: 0 } );
+		Object.assign( does, { script: 0, submits: 0, writes: 0 } );
+		sends = kit.sends;
 		await run( null, frames );
-		const { script, submits, writes, turns } = does, calls: Record<string, number> = {}, back: ( () => void )[] = [];
+		sends = kit.sends - sends;
+		const { script, submits, writes } = does, calls: Record<string, number> = {}, back: ( () => void )[] = [];
 		for ( const of of [ 'GPUComputePassEncoder', 'GPURenderPassEncoder', 'GPUCommandEncoder', 'GPUDevice', 'GPUBuffer', 'GPUTexture', 'GPUQueue' ] ) {
 
 			const kind = ( globalThis as unknown as Record<string, { prototype: Record<string, unknown> }> )[ of ].prototype;
@@ -484,7 +486,7 @@ async function start(): Promise<void> {
 			for ( const { w, gains } of less ) { const took = await run( w, frames ), after = await run( null, frames ); gains.push( ( before + after ) / 2 - took ); all.push( after ); before = after; }
 
 		}
-		return { script: script / frames, submits: submits / frames, writes: writes / frames, turns: turns / frames, flows: middle( all ), least: Math.min( ...all ), most: Math.max( ...all ), ...Object.fromEntries( less.map( ( { w, gains } ) => [ `adds, ${ w }`, middle( gains ) ] ) ) };
+		return { script: script / frames, submits: submits / frames, writes: writes / frames, sends: sends / frames, flows: middle( all ), least: Math.min( ...all ), most: Math.max( ...all ), ...Object.fromEntries( less.map( ( { w, gains } ) => [ `adds, ${ w }`, middle( gains ) ] ) ) };
 
 	}
 	/**
