@@ -228,7 +228,7 @@ fn struck_there( w: vec3f ) -> vec3f {
 
 	let k = net_of( w );
 	if ( ! STRUCK || k == NETS ) { return vec3f( 0.0 ); }
-	let v = in_net( struck, k, w );
+	let v = in_net( struck, broad_net( k ), w );
 	return select( vec3f( 0.0 ), v.xyz / max( v.w, 1e-6 ), v.w > 1e-5 );
 
 }

@@ -45,6 +45,11 @@ fn net_of( w: vec3f ) -> u32 {
 
 }
 
+// The light of a stroke of lightning has a second to be found in: near the middle of the nets it is kept in broader grains than all other light, or most of
+// them would have none yet as it burns.
+const BROAD = 2u;
+fn broad_net( k: u32 ) -> u32 { return max( k, BROAD ); }
+
 // Smoothly between the cells of one net; t may have fewer cells than the nets, but as many a side for each.
 fn in_net( t: texture_3d<f32>, k: u32, w: vec3f ) -> vec4f {
 

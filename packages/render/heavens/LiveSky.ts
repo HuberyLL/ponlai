@@ -37,7 +37,7 @@ const RAD = Math.PI / 180;
 /** Texels of the round picture, and of a map of the clouds' shadow; m, a texel of the near one and of the far one. */
 const ROUND: [ number, number ] = [ 1024, 256 ], SHADOW = 512, CELLS = [ 25, 200 ];
 /** s before it burns that a stroke of lightning is told to the clouds. */
-const AHEAD = 0.6;
+const AHEAD = 1.2;
 /** Frames that the light in the clouds is given before a sky is shown for the first time, and how many of them in haste. */
 const COMES = 100, HASTY = 80;
 /** Frames after which what stands beyond the air is looked at anew all round: it goes with the hour. */

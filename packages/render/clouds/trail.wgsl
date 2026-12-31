@@ -147,7 +147,10 @@ fn middle( k: u32, g: vec3u ) -> vec3f { return N[ k ].lo + ( vec3f( g ) + 0.5 )
 @compute @workgroup_size( 64 )
 fn rest( @builtin( global_invocation_id ) which: vec3u ) {
 
-	if ( which.x >= R.ways || ways[ which.x ].how != RESTS ) { return; }
+	if ( which.x >= R.ways ) { return; }
+	// ( those that looked for the stroke before this one end here )
+	if ( ALONE && ways[ which.x ].since < R.since ) { ways[ which.x ].how = RESTS; }
+	if ( ways[ which.x ].how != RESTS ) { return; }
 	atomicStore( &next[ OF_FREE + atomicAdd( &next[ FREE ], 1u ) ], which.x );
 
 }
@@ -159,7 +162,16 @@ fn choose( @builtin( global_invocation_id ) which: vec3u ) {
 	let many = min( grains[ R.count ], R.room );
 	let room = u32( R.share * f32( atomicLoad( &next[ FREE ] ) ) );
 	if ( which.x >= min( many, R.most ) || atomicLoad( &next[ GIVEN ] ) >= room ) { return; }
-	let at = grains[ R.first + ( R.start + which.x ) % many ];
+	var at = grains[ R.first + ( R.start + which.x ) % many ];
+	if ( ALONE ) {
+
+		// ( many small ones ask for the same broad one: about one of them is enough )
+		let small = grain_of( at );
+		state = hash3( vec3u( at, R.frame, 76u ) ).x;
+		if ( small.w < BROAD && rnd() >= exp2( - 2.0 * f32( BROAD - small.w ) ) ) { return; }
+		at = grain_by( broad_net( small.w ), middle( small.w, small.xyz ) );
+
+	}
 	let before = tried( at );
 	if ( R.frame - before.then < WAITS && tries[ at ] > 0u ) { return; }
 	let g = grain_of( at );

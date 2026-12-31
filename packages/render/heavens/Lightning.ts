@@ -25,8 +25,8 @@ export interface Stroke extends Flash {
 /** A storm that stands somewhere else than round the origin: its middle, m, how far it goes, and a number of its own. */
 export interface Field { at: readonly [ number, number ]; wide: number; seed: number }
 
-/** s that have one stroke at most, how likely one is in a full storm, and how late in them it may begin. */
-const SLOT = 2.4, OFTEN = 0.85, LATE = 1.1;
+/** s that have one stroke at most, how likely one is in a full storm, and how late in them it may begin: between two there is a second or nearly, in which the light of the next one is found. */
+const SLOT = 3, OFTEN = 0.9, LATE = 0.9;
 /** s: how fast a flare comes, and goes. */
 const RISES = 0.025, FALLS = 0.075;
 /** The share that strikes down to the sea; the others stay in the clouds. */
