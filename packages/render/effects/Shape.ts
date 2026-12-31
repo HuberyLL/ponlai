@@ -4,6 +4,7 @@
 //
 // A shape lies in its own room: it stands at 0, and up is the way the event goes (Happening.ts `toward`).
 import type { Vec } from '../light/Directions.ts';
+import type { Live } from './Live.ts';
 
 /** Where a thing stands and how it is turned and how large it is, in the event's own room: three rows of four numbers, which are where its x, its up and its z point and then where it is. By the second since its own energy begins, `after` in (Happening.ts): copies that stop together count back from that. */
 export type Way = ( second: number ) => readonly number[];
@@ -21,6 +22,8 @@ export interface Shape {
 	/** how many times it is told, one moment after the other, and how many seconds lie between: a body that moves */
 	moments?: number;
 	each?: number;
+	/** those moments are the last there were, of a body that nobody tells ahead (Live.ts) */
+	live?: Readonly<Live[ 'live' ]>;
 	/** how it goes, each copy of it its own way; without: it stays where the event is */
 	ways?: readonly Way[];
 	/** lines of its own that are seen as it fills, `DRAWN` points each: the signs on a disc */

@@ -8,7 +8,7 @@
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 4 ) var<storage, read> skeins: array<Skein>;
 
-struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f, @location( 1 ) across: f32 }
+struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f, @location( 1 ) across: f32, @location( 2 ) @interpolate( flat ) hides: f32 }
 
 /** The least half width that is drawn, pixels; and how far out a ribbon is drawn, over its half width. */
 const LEAST = 0.62;
@@ -85,8 +85,9 @@ fn shownAt( n: u32, half: vec2f ) -> Shown {
 	out.clip = vec4f( ( place / half + eye.jitter.xy ) * here.clip.w, here.clip.zw );
 	out.sends = opened( own.light ) * ( 1 / ( KEPT * area ) * exp( - mist.thick * ( span.y - span.x ) ) );
 	out.across = side * EDGE;
+	out.hides = powers[ s.power ].hides;
 	return out;
 
 }
 
-@fragment fn fs( i: Corner ) -> @location( 0 ) vec4f { return vec4f( i.sends * exp( - 2 * i.across * i.across ), 0 ); }
+@fragment fn fs( i: Corner ) -> @location( 0 ) vec4f { return vec4f( i.sends, max( i.sends.r, max( i.sends.g, i.sends.b ) ) * i.hides ) * exp( - 2 * i.across * i.across ); }
