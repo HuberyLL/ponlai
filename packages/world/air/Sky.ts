@@ -3,7 +3,7 @@
 // The sky's axes are x east, y north, z up from the sea; the world's are x east, y up, z south. A sky goes on from second to
 // second and cannot leap: for another hour or another weather it is made anew, which takes about two seconds, and
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
-import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
+import { Book, ClearSky, HASTE, PLAIN_AIR, RIMS, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, nameAt, pooledBy, RAINBOW, raisedBy, SHADERS, rainsAt, strokeAt, sunAt, type Clime, type Lean, type OwnSky, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
@@ -22,7 +22,7 @@ const FARTHEST = 60000;
 /** Over high land the low clouds hang higher: by such a share of what it rises over LOW_LAND, m, but no more than so far. So its great peaks stand in them, and the hills are free. */
 const LIFTS = 0.32, LOW_LAND = 1500, LIFTED = 1700;
 /** what every shader that asks the sky begins with, and the constants it is given */
-export const ALOFT = `const NEAR_SEA = ${ NEAR_SEA }.0;\n` + shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' ), RIMS = { RIM };
+export const ALOFT = `const NEAR_SEA = ${ NEAR_SEA }.0;\n` + shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' );
 /** the clouds' own seconds in one of ours, and the wind that carries them, m/s */
 const PACE = 10, WIND = [ 5, - 2 ] as const;
 /** the level pictures of the sky alone that the exposure goes by, one after the other all round: the same however much sky the camera sees and whichever way it looks, or all that is seen would get brighter and darker as one turns */
@@ -147,9 +147,10 @@ export class Sky {
 		if ( this.making ) return false;
 		this.own = own;
 		const { told, live } = this;
-		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
+		const at = up( view.eye );
+		if ( ! live || live.isLeap( at ) || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
 
-			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift, climes: this.climes }, size );
+			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift, climes: this.climes }, size, at );
 			return false;
 
 		}
@@ -170,7 +171,7 @@ export class Sky {
 
 	}
 
-	private async begin( told: Told, size: readonly [ number, number ] ): Promise<void> {
+	private async begin( told: Told, size: readonly [ number, number ], [ x, y ]: Vec ): Promise<void> {
 
 		this.making = true;
 		// ( one sky takes over a gigabyte: the old one goes first )
@@ -179,7 +180,7 @@ export class Sky {
 		try {
 
 			await this.beyond.moon.lamp( { ...dayAt( told.hour ).heaven.moon, way: [ 0, 1, 0 ] }, PLAIN_AIR );
-			this.live = new LiveSky( { kit: this.kit, told, file: this.file, book: this.book, beyond: this.beyond, size: cloudsIn( size ), sight: { fine: STEPS } } );
+			this.live = new LiveSky( { kit: this.kit, told, file: this.file, book: this.book, beyond: this.beyond, size: cloudsIn( size ), eye: [ x, y ], sight: { fine: STEPS } } );
 			this.told = told;
 			this.size = size;
 			this.s = 0;

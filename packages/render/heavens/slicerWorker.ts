@@ -1,5 +1,6 @@
 // The worker of Slicer.ts: works out one slice of time after the other.
 import { BookIndex } from '../clouds/BookIndex.ts';
+import { Along } from '../clouds/Along.ts';
 import { sliceOf, type End, type Slice } from '../clouds/Slices.ts';
 import type { Ask, Begin } from './Slicer.ts';
 import { skiesBy } from './Told.ts';
@@ -8,7 +9,7 @@ let make: ( ( ask: Ask ) => Slice ) | null = null;
 
 function begin( { told, file, long, finest }: Begin ): ( ask: Ask ) => Slice {
 
-	const index = new BookIndex( file ), skies = skiesBy( told, index.library ), ends = new Map<number, End>();
+	const index = new BookIndex( file ), skies = skiesBy( told, index.library ), ends = new Map<number, End>(), along = new Along( finest );
 	const end = ( n: number ): End => {
 
 		let one = ends.get( n );
@@ -21,9 +22,9 @@ function begin( { told, file, long, finest }: Begin ): ( ask: Ask ) => Slice {
 		return one;
 
 	};
-	return ( { k, seen } ) => {
+	return ( { k, eye, seen } ) => {
 
-		const slice = sliceOf( end( k ), end( k + 1 ), { written: ( key ) => index.written( key ), fits: ( keys, spare ) => index.fits( keys, spare ), wind: told.wind, finest }, seen );
+		const [ a, b ] = [ end( k ), end( k + 1 ) ], mid = ( a.t + b.t ) / 2, slice = sliceOf( a, b, { written: ( key ) => index.written( key ), fits: ( keys, spare ) => index.fits( keys, spare ), eye, nets: along.next( eye, [ told.wind[ 0 ] * mid, told.wind[ 1 ] * mid ] ) }, seen );
 		for ( const n of ends.keys() ) if ( n <= k ) ends.delete( n );
 		return slice;
 

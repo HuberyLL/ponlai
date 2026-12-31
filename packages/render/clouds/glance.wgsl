@@ -65,19 +65,6 @@ fn tile_of( n: u32, across: u32 ) -> vec2u {
 
 }
 
-// The finest net that holds a place, from net k on.
-fn net_from( k0: u32, w: vec3f ) -> u32 {
-
-	for ( var k = k0; k < NETS; k ++ ) {
-
-		let q = cells_in( k, w );
-		if ( all( q.xy >= vec2f( RIM ) ) && all( q.xy <= vec2f( f32( ACROSS ) - RIM ) ) && q.z >= 0.0 && q.z <= f32( HIGH ) - 1.0 ) { return k; }
-
-	}
-	return NETS;
-
-}
-
 // Whether there is cloud at a place, or will be in a moment: the nets know it, for theirs are the clouds of a little later ( cells.wgsl ).
 fn comes( w: vec3f ) -> bool {
 
@@ -231,7 +218,7 @@ fn struck_there( w: vec3f ) -> vec4f {
 
 	let k = net_of( w );
 	if ( ! STRUCK || k == NETS ) { return vec4f( 0.0 ); }
-	let v = in_net( struck, broad_net( k ), w );
+	let v = in_nets( struck, broad_net( k ), w );
 	return select( vec4f( 0.0 ), vec4f( v.xyz / max( v.w, 1e-6 ), 1.0 ), v.w > 1e-5 );
 
 }

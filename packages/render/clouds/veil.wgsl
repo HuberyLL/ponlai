@@ -75,7 +75,7 @@ fn veil( @builtin( global_invocation_id ) g: vec3u ) {
 				if ( STRUCK && V.flash.w > 0.0 ) {
 
 					let i = net_of( low );
-					if ( i < NETS ) { let s = in_net( struck, broad_net( i ), low ); gleam += ( 1.0 - v ) / f32( each ) * less * PI / OVERHEAD * V.flash.w * select( vec3f( 0.0 ), s.xyz / max( s.w, 1e-6 ), s.w > 1e-5 ); }
+					if ( i < NETS ) { let s = in_nets( struck, broad_net( i ), low ); gleam += ( 1.0 - v ) / f32( each ) * less * PI / OVERHEAD * V.flash.w * select( vec3f( 0.0 ), s.xyz / max( s.w, 1e-6 ), s.w > 1e-5 ); }
 
 				}
 

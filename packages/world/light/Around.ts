@@ -6,10 +6,11 @@
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { RIMS } from '../../render/clouds/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import fresnel from '../../render/sea/fresnel.wgsl?raw';
 import type { Past } from '../air/Airs.ts';
-import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
+import { ALOFT, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
 import { CELL } from '../things/format.ts';

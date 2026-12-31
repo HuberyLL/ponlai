@@ -532,7 +532,7 @@ fn known_now( k: u32, q: vec3i, by: Goes ) -> vec4f {
 	let sure = min( told_of( j, k, vec3u( q ) ) / SURE, 1.0 );
 	let v = kept( j );
 	if ( sure <= 0.0 || v.w <= 0.0 ) { return vec4f( 0.0 ); }
-	let now = exp( clamp( by.grows * ( age_now( tried( j ) ) + N[ k ].late - R.ahead ), vec3f( - 0.7 ), vec3f( 0.7 ) ) );
+	let now = exp( clamp( by.grows * ( age_now( tried( j ) ) + abs( N[ k ].late ) - R.ahead ), vec3f( - 0.7 ), vec3f( 0.7 ) ) );
 	return vec4f( v.xyz / v.w * now * select( vec3f( 1.0 ), 1.0 + by.more, v.w > AIR ), v.w * sure );
 
 }

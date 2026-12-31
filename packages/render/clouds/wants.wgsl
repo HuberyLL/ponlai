@@ -6,7 +6,9 @@
 fn want_light( w: vec3f ) {
 
 	if ( rnd() >= bitcast<f32>( atomicLoad( &asked[ EAGER ] ) ) ) { return; }
-	let k = net_of( w );
-	if ( k < NETS ) { ask( LIGHT, LISTS[ 3 ], grain_by( k, w ) ); }
+	var k = net_of( w );
+	if ( k == NETS ) { return; }
+	if ( rnd() < gives_way( k, w ) ) { k ++; }
+	ask( LIGHT, LISTS[ 3 ], grain_by( k, w ) );
 
 }

@@ -3,9 +3,9 @@ import type { BookFile } from '../clouds/BookIndex.ts';
 import type { Slice } from '../clouds/Slices.ts';
 import type { Told } from './Told.ts';
 
-/** What the worker is told first, and then for every slice: which one, and how coarse the pages of the one before were. */
+/** What the worker is told first, and then for every slice, one after the other: which one, where the eye will be then, and how coarse the pages of the one before were. */
 export interface Begin { told: Told; file: BookFile; long: number; finest: number }
-export interface Ask { k: number; seen?: number }
+export interface Ask { k: number; eye: readonly [ number, number ]; seen?: number }
 
 export class Slicer {
 
@@ -23,15 +23,15 @@ export class Slicer {
 
 	}
 
-	/** The slice with a number, or null while it is being worked out; those before it are let go. */
-	at( k: number ): Slice | null {
+	/** The slice with a number, or null while it is being worked out; those before it are let go. `eye`: m east and north, where the eye will be then, if it is asked for the first time. */
+	at( k: number, eye: readonly [ number, number ] ): Slice | null {
 
 		if ( this.failed ) throw this.failed;
 		for ( const n of this.slices.keys() ) if ( n < k - 1 ) this.slices.delete( n );
 		if ( ! this.slices.has( k ) ) {
 
 			this.slices.set( k, null );
-			this.worker.postMessage( { k, seen: this.slices.get( k - 1 )?.seen } satisfies Ask );
+			this.worker.postMessage( { k, eye, seen: this.slices.get( k - 1 )?.seen } satisfies Ask );
 
 		}
 		return this.slices.get( k ) ?? null;

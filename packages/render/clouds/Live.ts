@@ -11,7 +11,7 @@ import type { Book } from './Book.ts';
 import type { AirTables } from './ClearSky.ts';
 import type { CloudLight, Flash, Sheet, Shower } from './Clouds.ts';
 import { ACROSS, BLOCK, HIGH, NETS, STRAYS, netsRound, type Round, type View } from './Lists.ts';
-import { RIM, ROUND, Rounds, type Todo } from './Rounds.ts';
+import { RIMS, ROUND, Rounds, type Todo } from './Rounds.ts';
 import { shader } from './shaders.ts';
 import type { Before, Between, Sight } from './Sight.ts';
 import { CLOUD, heightsOf, sheetPage, type Slice } from './Slices.ts';
@@ -212,7 +212,7 @@ export class LiveClouds {
 		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash?.id }, struck = now.flash ? this.strikes( now.flash, ++ this.pictures, now.seconds, pace ) : ( this.pictures ++, null ), burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
 		const sights = this.whole || pace.blind ? views.filter( ( { sight, view } ) => sight.set( view, between, slice.of.top, now.share ) ) : [];
 		const deeper = [ b.deeper0, b.deeper1 ], [ asks, answers ] = [ deeper[ n_ & 1 ], deeper[ n_ & 1 ^ 1 ] ], rain = { F: n.F, rain: this.rain };
-		const step = ( file: string, entry: string, constants: Record<string, number> = {} ) => kit.compute( `clouds, ${ entry }`, shader( file ), entry, constants ), RIMS = { RIM };
+		const step = ( file: string, entry: string, constants: Record<string, number> = {} ) => kit.compute( `clouds, ${ entry }`, shader( file ), entry, constants );
 
 		const seen = { ...lamp, ...book_, ...stock.bindings, ...rain, grams: this.grams, shade: this.shade, glow: this.glow, roams: b.roams, asked: b.asked, struck: struck?.glow ?? this.nothing };
 		type Part = ( name: string, run: ( pass: ComputePass ) => void ) => void;
@@ -336,8 +336,8 @@ export class LiveClouds {
 		// the nets, on their air
 		put( n.N, Float32Array.from( netsRound( 0, 0, this.finest ).flatMap( ( { cell, tall }, k ) => {
 
-			const { i, j } = slice.nets[ k ], block = cell * BLOCK, half = cell * ACROSS / 2, first = ( q: number ) => ( q * BLOCK - ACROSS / 2 ) & ( ACROSS - 1 );
-			return [ i * block + gone[ 0 ][ 0 ] - half, j * block + gone[ 0 ][ 1 ] - half, 0, cell, tall, 1.5 * ROUND[ k ], first( i ), first( j ) ];
+			const { i, j, told } = slice.nets[ k ], block = cell * BLOCK, half = cell * ACROSS / 2, first = ( q: number ) => ( q * BLOCK - ACROSS / 2 ) & ( ACROSS - 1 );
+			return [ i * block + gone[ 0 ][ 0 ] - half, j * block + gone[ 0 ][ 1 ] - half, 0, cell, tall, ( told ? 1.5 : - 1.5 ) * ROUND[ k ], first( i ), first( j ) ];
 
 		} ) ) );
 		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = cells ? this.rounds.next( pace.young, later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds ) : NOTHING_TO_DO;

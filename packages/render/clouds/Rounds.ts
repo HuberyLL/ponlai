@@ -4,6 +4,7 @@
 // clouds in them come round the more often the finer their cells are, for a cloud goes through a small cell sooner. The clear ones only
 // need to know now and then whether a cloud shades them. What a finer net tells of is left out in the wider ones, once it is emptied.
 import { ACROSS, BLOCK, HIGH, NETS } from './Lists.ts';
+import type { Kept } from './Along.ts';
 import type { Slice } from './Slices.ts';
 
 const SIDE = ACROSS / BLOCK, FLOORS = HIGH / BLOCK, PLACES = SIDE * SIDE * FLOORS;
@@ -14,10 +15,14 @@ const CLEAR = 120;
 const SHADED = [ 3, 3, 2, 1, 1, 1, 1 ], NEW = 3;
 /** cells along its sides that a net does not tell of (nets.wgsl). */
 export const RIM = 9;
+/** Beside those so many in which a net and the next wider one tell of a place together; and how deep the wider one is looked after under it: a block that has just come in there is gone through before it is asked. */
+const MEETS = 16, UNDER = MEETS + BLOCK;
+/** What the shaders are to know of both. */
+export const RIMS = { RIM, MEETS };
 
 /** What each block of the nets is to be looked after for, by the place where it is kept: all of it can be found before the slice begins. */
 export interface Placed {
-	/** 1: it has something in it; 2: a finer net tells of it; 0: it is clear */
+	/** 1: it has something in it; 2: another net tells of it; 0: it is clear */
 	how: Uint8Array<ArrayBuffer>;
 	/** those with something in them, by rising places; and where each net's begin, and the last one's end */
 	busy: Uint32Array<ArrayBuffer>;
@@ -25,11 +30,13 @@ export interface Placed {
 }
 
 /** `busy`: the blocks with something in them, as blocksOf names them; `cells`: m, the cells of each net. */
-export function placed( nets: readonly { i: number; j: number }[], busy: Uint32Array, cells: readonly { cell: number; tall: number }[] ): Placed {
+export function placed( nets: readonly Pick<Kept, 'i' | 'j' | 'told' | 'left'>[], busy: Uint32Array, cells: readonly { cell: number; tall: number }[] ): Placed {
 
 	const how = new Uint8Array( NETS * PLACES ), places: number[] = [];
+	nets.forEach( ( { left }, k ) => { if ( left ) how.fill( 2, k * PLACES, ( k + 1 ) * PLACES ); } );
 	for ( let k = 1; k < NETS; k ++ ) {
 
+		if ( ! nets[ k - 1 ].told ) continue;
 		const { cell, tall } = cells[ k ], x0 = nets[ k ].i - SIDE / 2, y0 = nets[ k ].j - SIDE / 2, wide = cell * BLOCK;
 		for ( let sy = 0; sy < SIDE; sy ++ ) for ( let sx = 0; sx < SIDE; sx ++ ) {
 
@@ -183,8 +190,8 @@ export class Rounds {
 /** Whether a block lies where a finer net tells of it, and will for a while. Both in m of the air that carries them. */
 function within( finer: { i: number; j: number }, { cell, tall }: { cell: number; tall: number }, x: number, y: number, top: number, wide: number ): boolean {
 
-	const room = ( ACROSS / 2 - RIM - BLOCK ) * cell, mx = finer.i * cell * BLOCK, my = finer.j * cell * BLOCK;
-	return x > mx - room && x + wide < mx + room && y > my - room && y + wide < my + room && top < ( HIGH - 3 ) * tall;
+	const room = ( ACROSS / 2 - RIM - UNDER ) * cell, mx = finer.i * cell * BLOCK, my = finer.j * cell * BLOCK;
+	return x > mx - room && x + wide < mx + room && y > my - room && y + wide < my + room && top < ( HIGH - 1 - UNDER ) * tall;
 
 }
 

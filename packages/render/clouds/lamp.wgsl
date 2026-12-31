@@ -91,7 +91,7 @@ fn deep_at( w: vec3f ) -> f32 {
 
 	let k = net_of( vec3f( w.xy, max( w.z, 0.0 ) ) );
 	if ( k == NETS ) { return 0.0; }
-	return V.thick * in_net( shade, k, w ).x;
+	return V.thick * in_nets( shade, k, w ).x;
 
 }
 
@@ -103,7 +103,7 @@ fn glow_at( w: vec3f ) -> vec4f {
 
 	for ( var k = net_of( w ); k < NETS; k ++ ) {
 
-		let v = in_net( glow, k, w );
+		let v = in_nets( glow, k, w );
 		if ( v.w > 1e-5 ) { return vec4f( glowing() * v.xyz / v.w, 1.0 ); }
 
 	}

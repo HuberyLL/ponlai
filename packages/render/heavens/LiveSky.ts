@@ -21,7 +21,7 @@ import { BROAD, Openness, type V3 } from '../clouds/Clouds.ts';
 import type { View } from '../clouds/Lists.ts';
 import { HASTE, LiveClouds, PACE, type Pace } from '../clouds/Live.ts';
 import { LiveAir, type AirState } from '../clouds/LiveAir.ts';
-import { RIM } from '../clouds/Rounds.ts';
+import { RIMS } from '../clouds/Rounds.ts';
 import { Sight, type SightOptions } from '../clouds/Sight.ts';
 import type { StockOptions } from '../clouds/Stock.ts';
 import { Beyond, type Heaven } from './Beyond.ts';
@@ -40,6 +40,9 @@ const ROUND: [ number, number ] = [ 1024, 256 ], SHADOW = 512, CELLS = [ 25, 200
 const AHEAD = 1.2;
 /** Frames that the light in the clouds is given before a sky is shown for the first time, and how many of them in haste. */
 const COMES = 100, HASTY = 80;
+type V2 = readonly [ number, number ];
+/** m from one frame to the next that no eye flies, not even the fastest over a frame that took a second. */
+const LEAP = 3000;
 /** Frames after which what stands beyond the air is looked at anew all round: it goes with the hour. */
 const BEYOND = 30;
 /** Frames after which the coloured light is read back as a lamp for the air; s after which what was read tells nothing any more. */
@@ -56,6 +59,8 @@ export interface LiveSkyOptions {
 	beyond: Beyond;
 	/** px of the camera's picture, at first */
 	size: readonly [ number, number ];
+	/** m east and north, where the eye is at first */
+	eye?: V2;
 	sight?: SightOptions;
 	round?: SightOptions;
 	stock?: StockOptions;
@@ -104,6 +109,9 @@ export class LiveSky {
 	private heard = 0;
 	private unit = 1;
 	private second: number | null = null;
+	/** where the eye was last, m east and north, and how fast it goes, m/s */
+	private eye: V2;
+	private goes: V2 = [ 0, 0 ];
 	private last: SkyNow | null = null;
 	private lost: Error | null = null;
 	private gone = false;
@@ -113,7 +121,8 @@ export class LiveSky {
 
 	constructor( private readonly options: LiveSkyOptions ) {
 
-		const { kit, told, file, book, size, sight, round, stock } = options, both = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC;
+		const { kit, told, file, book, size, eye = [ 0, 0 ], sight, round, stock } = options, both = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC;
+		this.eye = eye;
 		this.clear = new ClearSky( kit );
 		this.air = new LiveAir( kit, this.clear );
 		this.clouds = new LiveClouds( kit, book, this.air, 25, stock );
@@ -125,7 +134,7 @@ export class LiveSky {
 		this.shadow = kit.texture( 'sky, shadow of the clouds', 'r16float', [ SHADOW, SHADOW, CELLS.length ], both );
 		this.falls = kit.buffer( 'sky, falls on', 9 * 16 );
 		this.Q = kit.buffer( 'sky, asked', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.opens = new Openness( kit, { RIM } );
+		this.opens = new Openness( kit, RIMS );
 
 	}
 
@@ -135,12 +144,15 @@ export class LiveSky {
 		if ( this.lost ) throw this.lost;
 		const k = this.sliceAt( s );
 		if ( this.taken >= 0 && ( k < this.taken || k > this.taken + 1 ) ) throw new Error( `sky: from slice ${ this.taken } to ${ k }: its time goes on without leaps` );
-		this.bring( k );
+		this.bring( k, s );
 		if ( ! this.here.has( k ) ) return false;
-		this.bring( k + 1 );
+		this.bring( k + 1, s );
 		return true;
 
 	}
+
+	/** Whether a place is so far from where the eye was last that the sky had better be begun anew there than go along ( Along.ts ). */
+	isLeap( eye: readonly number[] ): boolean { return Math.hypot( eye[ 0 ] - this.eye[ 0 ], eye[ 1 ] - this.eye[ 1 ] ) > LEAP; }
 
 	/** The camera's picture takes another size from the next frame on; all else goes on. */
 	resize( size: readonly [ number, number ] ): void {
@@ -159,9 +171,13 @@ export class LiveSky {
 	frame( { s, seconds, view, pace, waits, strikes, wets, own }: Moment ): SkyNow {
 
 		const { options: { kit, told, beyond }, skies, clouds, main, rest, slicer, air } = this, t = told.own + s * told.pace, k = this.sliceAt( s );
+		// ( a leap is no flight )
+		const [ x, y ] = [ 0, 1 ].map( ( c ) => view.eye[ c ] - this.eye[ c ] );
+		this.goes = seconds > 0 && ! this.isLeap( view.eye ) ? [ x / seconds, y / seconds ] : [ 0, 0 ];
+		this.eye = [ view.eye[ 0 ], view.eye[ 1 ] ];
 		if ( this.taken !== k ) {
 
-			clouds.take( slicer.at( k )! );
+			clouds.take( slicer.at( k, this.placeIn( k, s ) )! );
 			this.taken = k;
 
 		}
@@ -209,9 +225,17 @@ export class LiveSky {
 
 	private sliceAt( s: number ): number { return Math.floor( s * this.options.told.pace / this.slicer.long + 1e-6 ); }
 
-	private bring( k: number ): void {
+	/** Where the eye will be half way through a slice, if it goes on as it does. */
+	private placeIn( k: number, s: number ): V2 {
 
-		const { options: { book }, slicer, coming } = this, slice = slicer.at( k );
+		const { eye: [ x, y ], goes } = this, soon = Math.max( ( k + 0.5 ) * this.slicer.long / this.options.told.pace - s, 0 );
+		return [ x + goes[ 0 ] * soon, y + goes[ 1 ] * soon ];
+
+	}
+
+	private bring( k: number, s: number ): void {
+
+		const { options: { book }, slicer, coming } = this, slice = slicer.at( k, this.placeIn( k, s ) );
 		if ( ! slice || coming.has( k ) ) return;
 		coming.add( k );
 		// ( the pages of the slice that is up stay, and those of the one that follows it )
@@ -258,7 +282,7 @@ export class LiveSky {
 	/** Works out what others ask of the sky. */
 	private tell( [ x, y ]: V3, burns: number ): void {
 
-		const { kit, beyond } = this.options, { Q, clouds, rest, dome, falls, shadow } = this, code = shader( 'dome.wgsl' ), step = ( name: string ) => kit.compute( `sky, ${ name }`, code, name, { RIM } ), { light, kept } = rest.seen, flash = rest.flash;
+		const { kit, beyond } = this.options, { Q, clouds, rest, dome, falls, shadow } = this, code = shader( 'dome.wgsl' ), step = ( name: string ) => kit.compute( `sky, ${ name }`, code, name, RIMS ), { light, kept } = rest.seen, flash = rest.flash;
 		kit.device.queue.writeBuffer( Q, 0, Float32Array.from( [ flash ? burns : 0, 0, 0, 0, ...CELLS.flatMap( ( cell ) => [ ( Math.round( x / cell ) - SHADOW / 2 ) * cell, ( Math.round( y / cell ) - SHADOW / 2 ) * cell, cell, 0 ] ) ] ) );
 		kit.computing( 'sky, told', ( pass ) => {
 
