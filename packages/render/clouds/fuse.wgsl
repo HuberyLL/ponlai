@@ -289,6 +289,9 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 		}
 
 	}
+	let drifts = drifts_by( d );
+	if ( SEARCHES && drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
+	if ( ASKS && drifts > 1.0 && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
 	known *= E.lasts;
 	var old = vec4f( 0.0 );
 	var old_kept = vec3f( 0.0 );
@@ -332,6 +335,65 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	textureStore( light_out, g.xy, vec4f( light.xyz, min( light.w, 1.0 ) ) );
 	textureStore( kept_out, g.xy, vec4f( min( kept, vec3f( 1.0 ) ), 0.0 ) );
 	textureStore( far_out, g.xy, vec4f( there.xy, all_, there.z ) );
+
+}
+
+// While the eye flies fast a near cloud goes by many texels from one picture to the next, and what is seen in one place now has nothing to do with what stood there. So the picture before is
+// gone through along the line on which all lies that may have come here, what is near first: whatever is as far off as it has to be for that has come. ( At a walk that is less than a texel: there the
+// place itself tells enough. )
+override SEARCHES: bool = true;
+const NEAREST = 0.4;			// km: nothing is looked for that is nearer than so,
+const ALONG = 10;				// in so many steps, each as many texels as the next,
+const ASTRAY = 1.5;				// and it may have missed the place by so many texels
+struct Was { uv: vec2f, known: f32, far: vec4f };
+// By how many texels a cloud a kilometre off has moved more than the sky.
+fn drifts_by( d: vec3f ) -> f32 { return length( ( stood( d, vec3f( 1.0, 1.0, 0.0 ) ) - stood( d, vec3f( 0.0 ) ) ) * vec2f( E.size0 ) ); }
+fn sought( d: vec3f, drifts: f32 ) -> Was {
+
+	let n = vec2f( E.size0 );
+	for ( var k = 0; k <= ALONG; k ++ ) {
+
+		let all_the_way = k == ALONG;
+		let here = stood( d, select( vec3f( NEAREST / ( 1.0 - f32( k ) / f32( ALONG ) ), 1.0, 0.0 ), vec3f( 0.0 ), all_the_way ) );
+		if ( ! inside( here ) ) { continue; }
+		let f = even( far0, here );
+		if ( f.z < 0.1 || ( f.y <= SOLID && ! all_the_way ) ) { continue; }
+		let uv = stood( d, f.xyw );
+		if ( ! inside( uv ) || ( ! all_the_way && length( ( uv - here ) * n ) > drifts / ( NEAREST * f32( ALONG ) ) + ASTRAY ) ) { continue; }
+		// ( where it stood must be where it was met )
+		let g = even( far0, uv );
+		if ( length( ( stood( d, g.xyw ) - uv ) * n ) <= ASTRAY ) { return Was( uv, g.z, g ); }
+		// no cloud has come here, and one that stood before the sky is gone: what was seen beside it is the best guess
+		if ( all_the_way && ( g.y <= SOLID || g.x * f.y > f.x * g.y / NEARER ) ) { return Was( uv, 0.3 * g.z, g ); }
+
+	}
+	return Was( vec2f( - 1.0 ), 0.0, vec4f( 0.0 ) );
+
+}
+override ASKS: bool = true;
+// x: how many texels lie between where the new looks near by say that this stood and where it did, by that of them which agrees most; y: how much say they have.
+fn unlike( d: vec3f, old: vec4f, tile: vec2i, side: vec2i, p: vec2f ) -> vec2f {
+
+	let was = stood( d, old.xyw );
+	var least = 1e9;
+	var say = 0.0;
+	for ( var i = 0; i < 4; i ++ ) {
+
+		let q = tile + vec2i( i & 1, i >> 1u ) * side;
+		if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( E.tiles ) ) ) { continue; }
+		let told = crowded[ u32( q.y ) * E.tiles.x + u32( q.x ) ];
+		for ( var n = 0u; n < select( 1u, FEW, how_dealt( told ) == 1u ); n ++ ) {
+
+			let s = unpacked( shots[ shot_at( vec2u( q ), n ) ], E.frame );
+			if ( ! s.good || s.poor == 2u ) { continue; }
+			let v = spot( vec2u( q ), n, place_dealt( told ) ) - p;
+			least = min( least, length( ( stood( d, s.hides * vec3f( s.far, 1.0, f32( s.kind ) ) ) - was ) * vec2f( E.size0 ) ) );
+			say += exp( - 0.15 * dot( v, v ) );
+
+		}
+
+	}
+	return vec2f( min( least, 20.0 ), min( say, 1.0 ) );
 
 }
 
