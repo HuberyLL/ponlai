@@ -26,6 +26,7 @@ import { ALOFT, RIMS, type Sky, type Weather } from './air/Sky.ts';
 import { Casts } from './guests/Casts.ts';
 import { Hides } from './guests/Hides.ts';
 import type { Guest, Lit, Moment } from './guests/Guest.ts';
+import glowing from './guests/glowing.wgsl?raw';
 import held from './guests/held.wgsl?raw';
 import coat from './land/coat.wgsl?raw';
 import corner from './land/corner.wgsl?raw';
@@ -39,9 +40,11 @@ import rained from './rain/rained.wgsl?raw';
 import { type Cooked, MAP, type Tile } from './land/format.ts';
 import type { Surfaces } from './land/Surfaces.ts';
 import type { Lamp } from '../render/light/index.ts';
+import common from '../render/light/common.wgsl?raw';
 import { type Read, Tiles } from './land/Tiles.ts';
 import { Around, GIVES, type Told as Surfaced } from './light/Around.ts';
 import hollow from './light/hollow.wgsl?raw';
+import faces from './light/faces.wgsl?raw';
 import light from './light/light.wgsl?raw';
 import shadows from './light/shadows.wgsl?raw';
 import sunken from './light/sunken.wgsl?raw';
@@ -69,6 +72,8 @@ const LOTS = 256;
 const RAINS = 4 * ( 16 * 4 + 4 * 8 + 20 * SQUARES.length + 16 );
 /** which way the wind blows over the ground */
 const BLOWS = [ 0.86, 0.51 ] as const;
+/** how fast a fresh breeze is where beasts and people stand, metres a second */
+const BREEZE = 3.2;
 /** and how hard, 1 a fresh breeze: rain comes with a stronger one, a downpour with a storm */
 const gale = ( hard: number ): number => 1 + 0.2 * hard + 1.1 * hard ** 3;
 /** how far the wind takes the rain aside for each metre that it falls */
@@ -77,6 +82,8 @@ const LEANS = 0.24;
 const DRY = 30;
 /** the lamps of a world without guests: always the same list, for another one is looked through ( render/light/Lamps.ts ) */
 const NO_LAMPS: readonly Lamp[] = [];
+/** how brightly the ends of feathers glow under the moon, over how they do in the sun ( guests/glowing.wgsl ): the eye is wider open then */
+const EMBERS_BY_NIGHT = 0.3;
 
 /** Where the eye is and what it sees by. Angles in radians, `angle` in degrees; `hour` is the one that the sky begins with, 0 to 24, `time` the second it is; `mist`: how much the mist that lies low scatters, a metre; `still`: the clouds stand, and the hour; `lean`: how far the eye is laid over to its left. */
 export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number }
@@ -112,6 +119,8 @@ export class OpenWorld {
 	/** what is asked where nothing was laid over the picture */
 	private readonly bareLaid: GpuTexture;
 	private readonly maps: GpuTexture;
+	/** how deep in the wood each place is, and how high it lies: known of all of it, wherever the eye is */
+	readonly from: FromAbove;
 	private readonly heights: GpuTexture;
 	readonly things: Things;
 	private readonly fars: readonly Far[];
@@ -121,6 +130,7 @@ export class OpenWorld {
 	/** the light round the eye; null: all of it is lit as what lies far off */
 	readonly around: Around | null;
 	private readonly nearer: GpuBuffer;
+	private readonly embers: GpuBuffer;
 	private readonly water: Water;
 	/** what is no part of the cooked world and is drawn with it: people, effects, rain ( guests/Guest.ts ). Whoever puts one there takes it away again */
 	readonly guests: Guest[] = [];
@@ -167,6 +177,7 @@ export class OpenWorld {
 		this.hides = new Hides( kit );
 		this.bareLaid = kit.texture( 'nothing laid', 'r32float', [ 1, 1 ], TEXTURE.SAMPLED );
 		this.fog = [ 0, 1, 2 ].map( ( k ) => kit.texture( `fog ${ k }`, 'rgba16float', [ 160, 90, 96 ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) );
+		this.from = from;
 		( { maps: this.maps, heights: this.heights } = this.fromAbove( from ) );
 		const { cover = new Uint8Array( 4 ) } = from, places = Math.sqrt( cover.length / 4 );
 		this.covers = kit.texture( 'covers', 'rgba8unorm-srgb', [ places, places ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
@@ -182,10 +193,14 @@ export class OpenWorld {
 		this.casts = new Casts( kit );
 		this.rain = new Rainfall( kit, this.around, [ BLOWS[ 0 ] * LEANS, BLOWS[ 1 ] * LEANS ] );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
+		this.embers = kit.uniform( 'embers', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );
 		this.told.heard = ( { full } ) => { this.fine = full > FULL ? Math.min( AT_ALL, this.fine * Math.min( 1.3, Math.sqrt( full / NEARLY ) ) ) : full < NEARLY ? Math.max( LIMIT, this.fine * 0.995 ) : this.fine; };
 
 	}
+
+	/** Whether all is there that the last picture asked for: the ground, what stands on it, and what is drawn with it. */
+	get settled(): boolean { return this.tiles.settled && ! this.things.missing && this.guests.every( ( guest ) => guest.ready ?? true ); }
 
 	/** What is told of the world from above ( tools/world/plant.mjs ), and how high it lies. */
 	private fromAbove( { height, above }: FromAbove ): { maps: GpuTexture; heights: GpuTexture } {
@@ -285,7 +300,7 @@ export class OpenWorld {
 		things.blow( BLOWS, 0, look.time, look.eye, view.focal );
 		kit.device.queue.writeBuffer( uniform, RAINS, Float32Array.from( this.rain.go( rains, this.around?.middle( still ) ?? look.eye, things.whole && this.tiles.whole ) ) );
 		// ( the light that the guests give is told before it is asked for )
-		const { around } = this, moment: Moment = { time: look.time, step: gone, turn: n, view, still, frame: uniform, roofs: lies.roofs, light: around?.by ?? null, toward: sun, sea, moonlit: sky.moonlit };
+		const { around } = this, moment: Moment = { time: look.time, step: gone, turn: n, view, still, frame: uniform, roofs: lies.roofs, light: around?.by ?? null, toward: sun, sea, wind: [ BLOWS[ 0 ] * BREEZE * blows, 0, BLOWS[ 1 ] * BREEZE * blows ], moonlit: sky.moonlit };
 		for ( const guest of this.guests ) guest.find?.( moment );
 		const guests = this.guests.filter( ( guest ) => ! guest.idle ), lamps = this.guests.flatMap( ( guest ) => guest.lamps?.( moment ) ?? [] );
 		if ( around ) around.lamps = lamps.length ? lamps : NO_LAMPS;
@@ -315,6 +330,7 @@ export class OpenWorld {
 			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing, this.told.nearest );
 
 		} else water.rest();
+		for ( const guest of guests ) guest.pick?.();
 		kit.submit( 'eye', ( encoder ) => {
 
 			lawn.lay( encoder, look.eye, this.tiles, { frame: uniform, vertices, slots } );
@@ -373,6 +389,12 @@ export class OpenWorld {
 			const solids = lit( 'solids' );
 			this.casts.shade( solids );
 			for ( const guest of guests ) guest.shade?.( solids );
+			if ( guests.some( ( guest ) => guest.glows ) ) {
+
+				kit.device.queue.writeBuffer( this.embers, 0, Float32Array.of( 1 + ( EMBERS_BY_NIGHT - 1 ) * sky.moonlit, 0, 0, 0 ) );
+				kit.computing( 'what glows', ( pass ) => kit.compute( 'what glows', [ common, faces, glowing ] ).run( pass, { ...solids.seen.told, eye: solids.seen.eye, depth: solids.seen.depth, sum: solids.sum, embers: this.embers }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+			}
 
 		}
 		if ( round === 0 ) kit.computing( 'mirrored alone', ( pass ) => kit.compute( 'mirrored alone', ALONE, 'main' ).run( pass, { frame: uniform, fronts: t.front, depths: t.depth, skin: t.faces, met: t.met }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) ) );

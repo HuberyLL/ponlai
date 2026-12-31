@@ -6,7 +6,7 @@
 // What a pass really adds to a frame tells a frame without it (`without`) beside one with it.
 import type { Encoder, Kit } from '../../packages/render/detail/index.ts';
 
-const MOST = 1024, RESOLVE = 0x200, COPY_SRC = 4;
+const MOST = 4096, RESOLVE = 0x200, COPY_SRC = 4;
 interface Queries { resolveQuerySet( set: object, first: number, count: number, to: object, offset: number ): void }
 
 /** The same pass, in which nothing is done. */

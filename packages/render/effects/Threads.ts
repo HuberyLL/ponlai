@@ -61,10 +61,13 @@ export class Threads {
 
 	}
 
-	/** Finds every thread as it is at a second; `drift`: how the wind goes there, metres a second. */
-	find( time: number, drift: Vec ): void {
+	/** Tells the shapes that live as they are by now (Live.ts): before anything asks where a place on one is. */
+	goOn(): void { this.shapes?.goOn(); }
 
-		const { kit } = this, { queue } = kit.device, skeins = skeinsAt( this.all, time, MOST );
+	/** Finds every thread as it is at a second, for one who looks from `eye`; `drift`: how the wind goes there, metres a second. */
+	find( time: number, drift: Vec, eye: Vec ): void {
+
+		const { kit } = this, { queue } = kit.device, skeins = skeinsAt( this.all, time, MOST, eye );
 		this.open = this.all.flatMap( ( one, form ) => {
 
 			const view = one.held.opens === undefined ? undefined : this.views[ one.held.opens ], since = time - one.begins;
@@ -110,7 +113,7 @@ export class Threads {
 		const code = [ common, mistCode, volume, shape, window_ ], behind = this.open.length === 0 ? null : kit.render( 'an open ring', code, { primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
 		kit.submit( 'threads', ( encoder ) => {
 
-			const pass = encoder.beginRenderPass( { label: 'threads', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
+			const pass = encoder.beginRenderPass( { label: 'drawn', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
 			for ( const { at, view, long } of this.open ) {
 
 				behind!.set( pass, { eye: seen.eye, through: at, picture: view.picture, softly: kit.sampler( 'softly', true ), forms: this.forms, ...mist } );

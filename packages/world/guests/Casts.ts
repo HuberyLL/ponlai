@@ -5,8 +5,12 @@ import { cross, unit, type Vec } from '../../render/light/index.ts';
 import code from './cast.wgsl?raw';
 import type { Guest, Lit, Moment } from './Guest.ts';
 
-/** texels across a map; how far the fine one may reach from the middle of what it holds, metres, and the wide one from the eye; how much farther than what they hold they reach, texels; from which reach on one is large, and how far from the eye and from each other those may be, metres */
+/** texels across a map; how far the fine one may reach from the middle of what it holds, metres, and the wide one from the eye; how much farther than what they hold they reach, texels; from which reach on one that carries others is large, and how far from the eye and from each other those may be, metres */
 const TEXELS = 2048, FINE = 5, WIDE = 60, EDGE = 32, LARGE = 4, AWAY = 1500, APART = 250;
+/** what of a pixel on the nearest of them a texel is at least: one who stands alone would fill a map with strands that nobody sees apart */
+const FINEST = 0.5;
+/** how near its edge a map is not asked any more ( cast.wgsl ), texels */
+const ASKED = 24;
 
 interface Ball { at: Vec; far: number }
 
@@ -33,10 +37,11 @@ export class Casts {
 	}
 
 	/** Draws those of them that are near. `half`: half the sun's width, as a slope. */
-	draw( guests: readonly Guest[], { still: { eye }, toward }: Moment, half: number ): void {
+	draw( guests: readonly Guest[], { still: { eye, focal }, toward }: Moment, half: number ): void {
 
 		const { kit, views, numbers, toClips, rows: byRows } = this, off = ( { at, far }: Ball ): number => Math.max( 0, Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] ) - far );
-		const casting = guests.map( ( guest ) => ( { guest, balls: guest.cast ? guest.round?.() ?? [] : [] } ) ).filter( ( { balls } ) => balls.length > 0 ), all = casting.flatMap( ( { balls } ) => balls ).sort( ( a, b ) => off( a ) - off( b ) ), near = all.filter( ( b ) => b.far <= LARGE && off( b ) < WIDE ), large = all.filter( ( b ) => b.far > LARGE && off( b ) < AWAY );
+		const casting = guests.map( ( guest ) => ( { guest, balls: guest.cast ? guest.round?.() ?? [] : [] } ) ).filter( ( { balls } ) => balls.length > 0 ), isLarge = ( guest: Guest, { far }: Ball ): boolean => guest.carries === true && far > LARGE;
+		const [ near, large ] = [ false, true ].map( ( which ) => casting.flatMap( ( { guest, balls } ) => balls.filter( ( b ) => isLarge( guest, b ) === which && off( b ) < ( which ? AWAY : WIDE ) ) ).sort( ( a, b ) => off( a ) - off( b ) ) );
 		if ( this.any && ! near.length && ! large.length ) kit.device.queue.writeBuffer( numbers, 0, new Float32Array( 48 ) );
 		this.any = near.length + large.length > 0;
 		if ( ! this.any ) return;
@@ -47,38 +52,49 @@ export class Casts {
 			let span: [ number, number ][] | null = null;
 			for ( const { at, far } of balls ) {
 
-				const own = [ u, v, toward ].map( ( axis ) => [ dot( axis, at ) - far, dot( axis, at ) + far ] as [ number, number ] ), held: [ number, number ][] = span ?? own, both = held.map( ( [ a, b ], k ) => [ Math.min( a, own[ k ][ 0 ] ), Math.max( b, own[ k ][ 1 ] ) ] as [ number, number ] );
+				const own = [ u, v ].map( ( axis ) => [ dot( axis, at ) - far, dot( axis, at ) + far ] as [ number, number ] ), held: [ number, number ][] = span ?? own, both = held.map( ( [ a, b ], k ) => [ Math.min( a, own[ k ][ 0 ] ), Math.max( b, own[ k ][ 1 ] ) ] as [ number, number ] );
 				if ( span && Math.max( both[ 0 ][ 1 ] - both[ 0 ][ 0 ], both[ 1 ][ 1 ] - both[ 1 ][ 0 ] ) > 2 * most ) continue;
 				span = both;
 
 			}
 			return span;
 
-		}, told = new Float32Array( 48 ), maps = [ spans( near, FINE ), spans( near, WIDE ), spans( large, APART ) ].map( ( span, k ) => {
+		}, told = new Float32Array( 48 ), all = [ spans( near, FINE ), spans( near, WIDE ), spans( large, APART ) ];
+		// ( where the fine one holds them all there is nothing beside it for the wide one )
+		if ( `${ all[ 0 ] }` === `${ all[ 1 ] }` ) all[ 1 ] = null;
+		// ( of each map its middle and how far it goes from there; and how far from the middle a ball is )
+		const squares: [ x: number, y: number, wide: number ][] = [], from = ( { at }: Ball, [ x, y ]: readonly [ number, number, number ] ): number => Math.max( Math.abs( dot( u, at ) - x ), Math.abs( dot( v, at ) - y ) );
+		const maps = all.flatMap( ( span, k ) => {
 
-			if ( ! span ) return null;
-			const [ [ a0, a1 ], [ b0, b1 ], [ c0, c1 ] ] = span, wide = Math.max( a1 - a0, b1 - b0, 0.5 ) / 2 * TEXELS / ( TEXELS - 2 * EDGE ), flat = 2 * wide / TEXELS, deep = c1 - c0 + 0.2;
+			if ( ! span ) return [];
+			const those = k === 2 ? large : near, [ [ a0, a1 ], [ b0, b1 ] ] = span, least = FINEST * off( those[ 0 ] ) / focal, wide = Math.max( Math.max( a1 - a0, b1 - b0, 0.5 ) / 2 * TEXELS / ( TEXELS - 2 * EDGE ), least * TEXELS / 2 ), flat = 2 * wide / TEXELS;
 			// ( its texels stay where they are while it follows them )
-			const [ x, y ] = [ ( a0 + a1 ) / 2, ( b0 + b1 ) / 2 ].map( ( m ) => Math.round( m / flat ) * flat ), rows = [ [ ...u.map( ( n ) => n / wide ), - x / wide ], [ ...v.map( ( n ) => n / wide ), - y / wide ], [ ...toward.map( ( n ) => - n / deep ), ( c1 + 0.1 ) / deep ] ];
+			const [ x, y ] = [ ( a0 + a1 ) / 2, ( b0 + b1 ) / 2 ].map( ( m ) => Math.round( m / flat ) * flat ), square = squares[ k ] = [ x, y, wide ];
+			// ( it is as deep as all that stands before any part of it; the wide one is asked for no place that the fine one holds, and what stands there shades none beside it )
+			const needs = new Set( those.filter( ( ball ) => from( ball, square ) < wide + ball.far && ! ( k === 1 && from( ball, squares[ 0 ] ) + ball.far < squares[ 0 ][ 2 ] * ( 1 - 2 * ASKED / TEXELS ) ) ) );
+			if ( ! needs.size ) return [];
+			const ends = [ ...needs ].flatMap( ( { at, far } ) => [ dot( toward, at ) - far, dot( toward, at ) + far ] ), c1 = Math.max( ...ends ), deep = c1 - Math.min( ...ends ) + 0.2;
+			const rows = [ [ ...u.map( ( n ) => n / wide ), - x / wide ], [ ...v.map( ( n ) => n / wide ), - y / wide ], [ ...toward.map( ( n ) => - n / deep ), ( c1 + 0.1 ) / deep ] ];
 			told.set( [ ...rows.flat(), 1, flat, deep, half ], k * 16 );
 			const matrix = Float32Array.from( [ 0, 1, 2, 3 ].flatMap( ( c ) => [ rows[ 0 ][ c ], rows[ 1 ][ c ], rows[ 2 ][ c ], c === 3 ? 1 : 0 ] ) );
 			kit.device.queue.writeBuffer( toClips[ k ], 0, matrix );
 			kit.device.queue.writeBuffer( byRows[ k ], 0, Float32Array.of( ...rows.flat(), 1, 0, 0, 0 ) );
-			return { toClip: toClips[ k ], matrix, rows: byRows[ k ], flat, k };
-
-		} ).filter( ( map ) => map !== null );
-		kit.submit( 'guests as the sun sees them', ( encoder ) => {
-
-			for ( const { guest } of casting ) guest.sift?.( encoder, maps, toward );
-			for ( const map of maps ) {
-
-				const pass = encoder.beginRenderPass( { label: 'guests as the sun sees them', colorAttachments: [], depthStencilAttachment: { view: views[ map.k ], depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-				for ( const { guest, balls } of casting ) if ( balls.some( ( b ) => b.far > LARGE === ( map.k === 2 ) ) ) guest.cast!( pass, map );
-				pass.end();
-
-			}
+			return [ { map: { toClip: toClips[ k ], matrix, rows: byRows[ k ], flat, k }, drawn: casting.map( ( { guest, balls } ) => ( { guest, holds: balls.map( ( ball ) => needs.has( ball ) ) } ) ).filter( ( { holds } ) => holds.includes( true ) ) } ];
 
 		} );
+		kit.submit( 'guests, sifted for the sun', ( encoder ) => { for ( const { guest } of casting ) guest.sift?.( encoder, maps.map( ( { map } ) => map ), toward ); } );
+		for ( const { map, drawn } of maps ) {
+
+			for ( const { guest, holds } of drawn ) guest.pick?.( map, holds );
+			kit.submit( 'guests as the sun sees them', ( encoder ) => {
+
+				const pass = encoder.beginRenderPass( { label: 'guests as the sun sees them', colorAttachments: [], depthStencilAttachment: { view: views[ map.k ], depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
+				for ( const { guest, holds } of drawn ) guest.cast!( pass, map, holds );
+				pass.end();
+
+			} );
+
+		}
 		kit.device.queue.writeBuffer( numbers, 0, told );
 
 	}

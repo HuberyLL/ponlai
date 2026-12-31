@@ -5,19 +5,16 @@
 import { BUFFER, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { Effects, KINDS, body, brighter, campfire, flickers, parseFire, spores, tried, type Copies, type Happening, type Kind } from '../../render/effects/index.ts';
 import type { Lamp, Mist, Vec } from '../../render/light/index.ts';
-import common from '../../render/light/common.wgsl?raw';
 import type { Around } from '../light/Around.ts';
-import faces from '../light/faces.wgsl?raw';
 import { GUESTS, type Guest, type Lit, type Moment } from './Guest.ts';
 import { Pieces } from './Pieces.ts';
 import { linesOfFigure } from './Shapes.ts';
 import among from './among.wgsl?raw';
-import glowing from './glowing.wgsl?raw';
 import writes from './writes.wgsl?raw';
 
-/** `at`: where, along x and z, as high over the ground or the water there as such a thing is held, or with its height between the two; none: some metres before the eye that first sees it. The
+/** `sunlit`: how many times as brightly it shines by day, for what has to be seen in the sun. `free`: it lies wherever its shapes do in the world, and no ground is asked for. `at`: where, along x and z, as high over the ground or the water there as such a thing is held, or with its height between the two; none: some metres before the eye that first sees it. The
  * rest as the effects have it ( Happening.ts `Happening` ), but `kind` by its name, an element on a shape ( `water@stream`: trials.ts ), of whose numbers some may be others ( `with` ), or in numbers. */
-export interface Wanted { kind: string | Kind; with?: Parameters<typeof tried>[ 1 ]; at?: readonly number[]; when?: number; until?: number; seed?: number; size?: number; much?: number; hard?: number; places?: Happening[ 'places' ]; toward?: Vec; ground?: Vec; light?: Vec; bright?: number }
+export interface Wanted { kind: string | Kind; free?: boolean; sunlit?: number; with?: Parameters<typeof tried>[ 1 ]; at?: readonly number[]; when?: number; until?: number; seed?: number; size?: number; much?: number; hard?: number; places?: Happening[ 'places' ]; toward?: Vec; ground?: Vec; light?: Vec; bright?: number }
 
 /** What of the world this asks. */
 interface World { readonly around: Around | null; readonly tiles: { highAt( x: number, z: number ): number | null }; readonly cooked: { sea: number | null } }
@@ -58,6 +55,8 @@ const LOGS = [ [ 0.2, 0.46, 1, 0.03, 0.1 ], [ 1.5, 0.4, 0.85, 0.05, 0.13 ], [ 2.
 
 /** The great moon lights a night so many times as brightly as the moon that the effects were made under (energies.ts `GIVES`), and the picture shows it no brighter: what shines in it shines as much more. In how small steps that comes and goes with the moon, stops. */
 const MOONLIGHT = 7, STEPS = 1 / 8;
+/** by day the light of what burns on a body is left out from twice so far on, and grows fainter on the way there, metres */
+const LIT_BY_DAY = 14;
 
 /** Chance by a number, 0 to 1. */
 const lot = ( n: number ): number => { let h = Math.imul( n + 1, 0x9e3779b1 ); h = Math.imul( h ^ h >>> 15, 0x85ebca77 ); return ( ( h ^ h >>> 13 ) >>> 0 ) / 4294967296; };
@@ -73,10 +72,10 @@ export class Happens implements Guest {
 	private readonly mist: Mist;
 	private readonly header: ReturnType<typeof parseFire>[ 'header' ] | null;
 	private asked: readonly Wanted[] = [];
-	/** what was asked for, as it is by day; and as it shines now, by so many times as brightly */
+	/** what was asked for, as it is by day; and as it shines now, by so many times as brightly: on the whole, and then each of them */
 	private plain: readonly Happening[] = [];
 	private told: readonly Happening[] = [];
-	private by = 1;
+	private by: readonly number[] = [ 1 ];
 	/** those of them that are camp fires, and what those burn; and figures that hold something, where a world has none of its own */
 	private burning: readonly boolean[] = [];
 	private fires: readonly Happening[] = [];
@@ -120,18 +119,18 @@ export class Happens implements Guest {
 	private tell( { still: { eye, toward } }: Moment ): void {
 
 		const { world: { around, tiles } } = this, flat = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1, before = [ eye[ 0 ] + toward[ 0 ] / flat * BEFORE, eye[ 2 ] + toward[ 2 ] / flat * BEFORE ];
-		const lies = this.asked.map( ( { at = before } ) => tiles.highAt( at[ 0 ], at[ at.length - 1 ] ) );
+		const lies = this.asked.map( ( { at = before, free } ) => free ? 0 : tiles.highAt( at[ 0 ], at[ at.length - 1 ] ) );
 		if ( ! lies.every( ( high ) => high !== null ) || ( this.settled && lies.every( ( high, k ) => Math.abs( high - this.lain[ k ] ) < SAME ) ) ) return;
 		this.lain = lies;
 		// ( where nobody said where, or which way, it stays as the eye had it that first saw it )
 		this.asked = this.asked.map( ( one ) => {
 
-			const { at = before } = one, { goes, hard } = usual( one ), x = eye[ 0 ] - at[ 0 ], z = eye[ 2 ] - at[ at.length - 1 ], far = Math.hypot( x, z );
+			const { at = one.free ? [ 0, 0, 0 ] : before } = one, { goes, hard } = usual( one ), x = eye[ 0 ] - at[ 0 ], z = eye[ 2 ] - at[ at.length - 1 ], far = Math.hypot( x, z );
 			const toward: Vec | undefined = goes === 'wind' ? [ BLOWS[ 0 ], 0, BLOWS[ 1 ] ] : goes === 'eye' && far > 0 ? [ x / far, 0, z / far ] : undefined;
 			return { ...one, at, toward: one.toward ?? toward, hard: one.hard ?? hard };
 
 		} );
-		const fires: Happening[] = [], happenings = this.asked.map( ( { kind, with: other, at = before, when, seed = 1, light, bright = 1, ...more } ): Happening => {
+		const fires: Happening[] = [], happenings = this.asked.map( ( { kind, free: _, sunlit: __, with: other, at = before, when, seed = 1, light, bright = 1, ...more } ): Happening => {
 
 			const name = typeof kind === 'string' ? kind : '', x = at[ 0 ], z = at[ at.length - 1 ], held = usual( { kind } ).held ?? 0, where: Vec = [ x, at.length === 3 ? at[ 1 ] : this.highAt( x, z ) + held, z ];
 			// ( places on the ground, unless they say how high )
@@ -153,17 +152,17 @@ export class Happens implements Guest {
 		this.settled = true;
 		this.plain = happenings;
 		this.burning = happenings.map( ( one ) => fires.includes( one ) );
-		this.by = 0;
+		this.by = [];
 
 	}
 
 	/** Tells the effects how brightly it all shines under the moon that there is. */
 	private shine( moonlit: number ): void {
 
-		const by = 2 ** ( Math.round( Math.log2( MOONLIGHT ) * moonlit / STEPS ) * STEPS );
-		if ( by === this.by ) return;
-		this.by = by;
-		this.told = this.plain.map( ( one ) => ( by === 1 ? one : { ...one, kind: brighter( one.kind, by ) } ) );
+		const by = ( sunlit: number ): number => 2 ** ( Math.round( ( Math.log2( MOONLIGHT ) * moonlit + Math.log2( sunlit ) * ( 1 - moonlit ) ) / STEPS ) * STEPS ), all = [ 1, ...this.asked.map( ( { sunlit = 1 } ) => sunlit ) ].map( by );
+		if ( all.every( ( much, k ) => much === this.by[ k ] ) ) return;
+		this.by = all;
+		this.told = this.plain.map( ( one, k ) => ( all[ k + 1 ] === 1 ? one : { ...one, kind: brighter( one.kind, all[ k + 1 ] ) } ) );
 		this.fires = this.told.filter( ( _, k ) => this.burning[ k ] );
 		this.effects.happen( this.told );
 
@@ -214,12 +213,13 @@ export class Happens implements Guest {
 		const flat = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1;
 		effects.find( light!, this.eye, { from: time - OPEN / 2, long: OPEN }, ( far ) => eye.map( ( e, a ) => e + far * ( far < 4 ? toward[ a ] : a === 1 ? 0 : toward[ a ] / flat ) ) as unknown as Vec );
 		const [ worn ] = effects.worn( time ).filter( ( w ) => w.thing === 'person' );
-		queue.writeBuffer( this.burns, 0, Float32Array.of( ...FIRE.embers.map( ( c ) => 0.12 * c * this.by ), time, around!.soil.half, worn?.gone ?? 0, 0, 0, ...( worn?.light ?? [ 0, 0, 0 ] ), 0 ) );
+		queue.writeBuffer( this.burns, 0, Float32Array.of( ...FIRE.embers.map( ( c ) => 0.12 * c * this.by[ 0 ] ), time, around!.soil.half, worn?.gone ?? 0, 0, 0, ...( worn?.light ?? [ 0, 0, 0 ] ), 0 ) );
 		this.lay( time );
 
 	}
 
 	get idle(): boolean { return ! this.shows; }
+	readonly glows = true;
 
 	round(): readonly { at: Vec; far: number }[] { return this.shows ? [ ...this.effects.round(), ...this.wood.draws.length ? [ ...this.fires, ...this.told.filter( over ) ].map( ( h ) => ( { at: [ h.at[ 0 ], h.at[ 1 ] + ( over( h ) ? 0.9 : 0.1 ), h.at[ 2 ] ] as Vec, far: ( over( h ) ? 1.05 : 0.65 ) * ( h.size ?? 1 ) } ) ) : [] ] : []; }
 
@@ -230,7 +230,7 @@ export class Happens implements Guest {
 
 	}
 
-	lamps( { time }: Moment ): readonly Lamp[] {
+	lamps( { time, still: { eye }, moonlit }: Moment ): readonly Lamp[] {
 
 		const { effects, fires, header, told } = this;
 		if ( ! told.length ) return [];
@@ -239,7 +239,14 @@ export class Happens implements Guest {
 			const flicker = header ? flickers( header, { wide: FIRE.wide * size, seed }, time ) : 1, bright = ( plays?.bright ?? 1.2 ) / 1.2;
 			return { places: FIRE.places.map( ( [ x, y, z, share ] ) => ( { at: [ at[ 0 ] + x * size, at[ 1 ] + ( y + 0.03 ) * size, at[ 2 ] + z * size ], share } ) ), light: FIRE.light.map( ( c ) => c * bright * size ** 2 ) as unknown as Vec, top: FIRE.top, eyes: 4, size: 512, now: FIRE.places.map( () => flicker ) };
 
-		} ), ...effects.lamps( { from: time - OPEN / 2, long: OPEN } ) ];
+		} ), ...effects.lamps( { from: time - OPEN / 2, long: OPEN } ).flatMap( ( lamp ) => {
+
+			// ( what burns on a body lights hardly more than that body by day, and nobody sees that from afar )
+			if ( ! lamp.goes ) return [ lamp ];
+			const [ { at } ] = lamp.places, far = Math.min( Math.max( ( Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] ) - LIT_BY_DAY ) / LIT_BY_DAY, 0 ), 1 ), shows = 1 - far * ( 1 - moonlit );
+			return shows > 0 ? [ { ...lamp, now: lamp.places.map( () => shows ) } ] : [];
+
+		} ) ];
 
 	}
 
@@ -254,9 +261,7 @@ export class Happens implements Guest {
 	shade( { light, seen, sum, maps, still: { eye } }: Lit ): void {
 
 		if ( ! this.shows ) return;
-		const { kit } = this;
 		this.effects.shade( light, seen, sum, eye, maps );
-		kit.computing( 'what glows', ( pass ) => kit.compute( 'what glows', [ common, faces, glowing ] ).run( pass, { ...seen.told, eye: seen.eye, depth: seen.depth, sum }, Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ) );
 
 	}
 

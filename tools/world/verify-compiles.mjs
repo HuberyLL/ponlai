@@ -41,6 +41,8 @@ const PAGES = {
 	cameras: 'cameras.html',
 	motions: 'motions.html',
 	...( has( 'public/people/create/shared.bin' ) ? { create: 'create.html' } : {} ),
+	// ( straight on, only the one that is followed is there: hair, then scales and fins, then feathers and what burns on them )
+	...( has( 'public/beasts/baihu.coat' ) ? { beasts: 'beasts.html?beastGoes=walk', scales: 'beasts.html?beast=loong&beastGoes=walk', feathers: 'beasts.html?beast=phoenix&beastGoes=walk' } : {} ),
 };
 /** the sun casts no shade in rain, and the moon only at night: each is a frame of its own */
 const SKIES = [ [ 10, 'fair' ], [ 10, 'rain' ], [ 22, 'fair' ] ];

@@ -6,7 +6,9 @@ struct Power {
 	curls: f32,       // how far eddies draw it aside, over what they do to smoke
 	cool: vec3f,      // and where it is coolest
 	torn: f32,        // more than 0: torn, not curled, so far to and fro, over how long an arc of it is
-	spare: vec3f,
+	hides: f32,       // how much of what is behind it hides, over how bright it is
+	spare: f32,
+	spare_: f32,
 	seed: u32,
 	toward: vec3f,    // the way the event goes
 	form: u32,        // which shape holds it (shape.wgsl)

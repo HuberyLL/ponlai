@@ -89,7 +89,7 @@ export default Object.freeze( {
 		// the change of a picture's time (%) a run must be able to see
 		tell: 3,
 		// what has a page of its own, which no view shows
-		unseen: /^packages\/(ui|camera|motion|figure|terrain|state)\/|^packages\/render\/people\/|^game\/|^demos\/(ui|motions|cameras|create|scenes)\//,
+		unseen: /^packages\/(ui|camera|motion|beasts|figure|terrain|state)\/|^packages\/render\/people\/|^game\/|^demos\/(ui|motions|cameras|beasts|create|scenes)\//,
 	} ),
 
 	// the servers tools/kit/serve.mjs starts

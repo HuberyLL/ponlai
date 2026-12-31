@@ -3,7 +3,7 @@
 // point to lies behind them, is put there once and stays: a body that moves has a million points, and to hand those
 // over anew with everything that happens is a stutter.
 import type { GpuBuffer, Kit } from '../detail/Gpu.ts';
-import { FORM, formsOf, partsOf, type Holding, type Part } from './Held.ts';
+import { FORM, formsOf, partsOf, pointsOf, type Holding, type Part } from './Held.ts';
 
 /** Bytes to a row of four numbers; and as long as all of it takes up fewer than so many, shapes stay that hold nothing just now (a shader may be handed twice as many at once). */
 const ROW = 16, PLENTY = 64e6;
@@ -14,8 +14,11 @@ export class Forms {
 	/** for so many energies there is room before the parts, and in which row the next of those will begin */
 	private room = 32;
 	private end = this.room * FORM;
-	/** where each part begins that is there, by what it is made of, and how many rows it has */
-	private parts = new Map<object, { begins: number; rows: number; stays: boolean }>();
+	/** where each part begins that is there, by what it is made of, how many rows it has, and of a shape that lives how many of its moments have been told */
+	private parts = new Map<object, { begins: number; rows: number; stays: boolean; told: number }>();
+	/** the shapes that live, by their points, and what they hold */
+	private living: ReadonlyMap<object, Holding[ 'shape' ]> = new Map();
+	private all: readonly Holding[] = [];
 
 	constructor( private readonly kit: Kit ) {
 
@@ -28,16 +31,40 @@ export class Forms {
 	hold( all: readonly Holding[] ): void {
 
 		const { queue } = this.kit.device, asked = new Map( all.flatMap( partsOf ).map( ( part ) => [ part.of, part ] ) ), fresh = [ ...asked.values() ].filter( ( { of } ) => ! this.parts.has( of ) ).map( ( part ) => ( { part, rows: part.rows() } ) );
+		const living = this.living = new Map<object, Holding[ 'shape' ]>( all.filter( ( { shape } ) => shape.live ).map( ( { shape } ) => [ shape.at, shape ] ) );
+		this.all = all;
 		const more = fresh.reduce( ( n, { rows } ) => n + rows.length / 4, 0 );
 		if ( all.length > this.room || ( this.end + more ) * ROW > this.block.size ) this.move( all.length, asked, more );
 		for ( const { part: { of, stays }, rows } of fresh ) {
 
 			queue.writeBuffer( this.block, this.end * ROW, rows );
-			this.parts.set( of, { begins: this.end, rows: rows.length / 4, stays } );
+			this.parts.set( of, { begins: this.end, rows: rows.length / 4, stays, told: living.get( of )?.live!.told ?? 0 } );
 			this.end += rows.length / 4;
 
 		}
-		queue.writeBuffer( this.block, 0, formsOf( all, ( of ) => this.parts.get( of )!.begins ) );
+		this.stand();
+
+	}
+
+	private stand(): void { this.kit.device.queue.writeBuffer( this.block, 0, formsOf( this.all, ( of ) => this.parts.get( of )!.begins ) ); }
+
+	/** Tells what has moved by itself since the last picture, moment by moment. */
+	goOn(): void {
+
+		if ( this.living.size === 0 ) return;
+		for ( const [ of, shape ] of this.living ) {
+
+			const part = this.parts.get( of )!, { live, moments = 1, at } = shape, wide = at.length / moments;
+			for ( let n = Math.max( part.told, live!.told - moments ); n < live!.told; n ++ ) {
+
+				const from = n % moments * wide;
+				this.kit.device.queue.writeBuffer( this.block, ( part.begins + from / 3 ) * ROW, pointsOf( shape, from, from + wide ) );
+
+			}
+			part.told = live!.told;
+
+		}
+		this.stand();
 
 	}
 

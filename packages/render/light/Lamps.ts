@@ -26,6 +26,8 @@ export interface Lamp {
 	size?: number;
 	/** the way to each of its places is followed, however many eyes it has, so that what stands before a part of it takes that part of its light and no more: for what hangs in the air or lies close round a thing. (A fire among grass would shine through it) */
 	follows?: boolean;
+	/** it goes with something that never stays, a body that burns: it stays the same lamp wherever it has gone. What things pass on to one another knows nothing of it, for it would be long gone when that has gone round */
+	goes?: boolean;
 	/** how many times what it sends on the whole each place sends just now, where it flickers. What falls on a thing from it goes with that; what things pass on to one another takes many pictures to go round, and knows only `light` */
 	now?: readonly number[];
 }
@@ -133,7 +135,7 @@ export class Lamps {
 		return lamps.length === this.lamps.length && lamps.every( ( l, i ) => {
 
 			const own = this.lamps[ i ];
-			return l.places.length === own.places.length && l.eyes === own.eyes && l.size === own.size && l.places.every( ( p, k ) => apart( p.at, own.places[ k ].at ) < SLACK / 2 );
+			return l.places.length === own.places.length && l.eyes === own.eyes && l.size === own.size && l.goes === own.goes && ( l.goes || l.places.every( ( p, k ) => apart( p.at, own.places[ k ].at ) < SLACK / 2 ) );
 
 		} );
 
@@ -165,7 +167,7 @@ export class Lamps {
 
 	private write(): void {
 
-		const packed = new Float32Array( 4 + PLACES * PLACE + EYES * EYE ), whole = new Uint32Array( packed.buffer ), flickers: [ from: number, by: number ][] = [], sides = new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 );
+		const packed = new Float32Array( 4 + PLACES * PLACE + EYES * EYE ), whole = new Uint32Array( packed.buffer ), flickers: [ from: number, by: number ][] = [], gone: number[] = [], sides = new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 );
 		let place = 0, firstEye = 0;
 		packed.set( [ 0, NEAR, PAGE ] );
 		this.lamps.forEach( ( lamp, l ) => {
@@ -177,6 +179,7 @@ export class Lamps {
 				packed.set( [ ...at, lamp.top, ...lamp.light.map( ( c ) => c * share ), gap ], o );
 				whole[ o + 8 ] = firstEye + whose[ i ];
 				if ( lamp.now ) flickers.push( [ o + 4, lamp.now[ i ] ] );
+				if ( lamp.goes ) gone.push( o + 4 );
 
 			} );
 			firstEye += Math.max( ...whose ) + 1;
@@ -200,7 +203,9 @@ export class Lamps {
 			}
 
 		} );
-		this.kit.device.queue.writeBuffer( this.whole, 0, packed );
+		const lasting = packed.slice();
+		for ( const o of gone ) lasting.fill( 0, o, o + 3 );
+		this.kit.device.queue.writeBuffer( this.whole, 0, lasting );
 		for ( const [ from, by ] of flickers ) for ( let c = from; c < from + 3; c ++ ) packed[ c ] *= by;
 		this.kit.device.queue.writeBuffer( this.numbers, 0, packed );
 		this.kit.device.queue.writeBuffer( this.each, 0, sides );

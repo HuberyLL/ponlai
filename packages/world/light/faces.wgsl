@@ -12,6 +12,8 @@
 const REACHES_TO = 400.0;
 /** From here on that number says that the pixel tells of itself what it is, for no other is made of the same ( guests/writes.wgsl ): then `moves` holds how it glows, and `rests` its kind and how it shines. */
 const SAYS_ITSELF = 500.0;
+/** from here on what a pixel shows is a guest's */
+const GUESTS_FROM = 258.5;
 /** Whether it is a thing or a guest, that has told the way its triangle faces and how far the wind has brought it. */
 fn standsAlone( what: f32 ) -> bool { return what > 2.5 && what < 290.5; }
 /** How much of a pixel wears a film of rain: where it has rained, which the fourth number of `eye.jitter` says, nothing else is as smooth ( rain/rained.wgsl ). */
