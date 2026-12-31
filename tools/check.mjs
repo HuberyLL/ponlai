@@ -116,6 +116,7 @@ const all = [
 	...byFiles( 'motion', 'moves', 'holds' ),
 	...checks( 'render', 'graphics-options', 'shaders' ),
 	...byFiles( 'render', 'detail', 'order' ),
+	...byFiles( 'world', 'beat' ),
 	...byFiles( 'camera', 'camera' ),
 	...byFiles( 'state', 'state' ),
 	...byFiles( 'game/tools/items', 'items' ),

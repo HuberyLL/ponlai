@@ -87,6 +87,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | --- | --- |
 | A picture of the open world from anywhere, at any hour and in any weather; a film of a way through it; how steady the picture is on that way; how good a picture made between two is; how evenly they come on the screen; how long the graphics card takes for each pass (renders) | `tools/world/look.mjs` |
 | The views `tools/kit/finish.mjs` compares and times | `tools/world/views.json` |
+| A page keeps the best even rate the graphics card can and finds back to it, on the CPU | `tools/world/verify-beat.mjs` |
 | Whether every shader and pipeline of the frame can be made, on the pages themselves and without drawing (no turn on the card) | `tools/world/verify-compiles.mjs` |
 | Whether the pages on the small land (`cameras.html`, `motions.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
 | Cook a world: grow all of a recipe's ground and cut it into tiles of every fineness | `tools/world/cook.mjs` |

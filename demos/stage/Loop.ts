@@ -137,8 +137,9 @@ export class Loop {
 			// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 			// beat keeps the script from running ahead, and only a card that has fallen behind is waited for )
 			this.beat.every = this.page.rate ? 0 : this.page.picture?.().frameDivisor ?? 0;
-			if ( ! this.beat.due( ms ) || this.ahead >= this.behind || this.stage.kit.waits ) return;
-			this.beat.hear( this.world.told.time );
+			if ( ! this.beat.due( ms ) || this.stage.kit.waits ) return;
+			if ( this.ahead >= this.behind ) return this.beat.waits();
+			this.beat.draws( ms, this.world.told.time );
 			const dt = this.last ? Math.min( LONGEST, ( ms - this.last ) / 1000 ) : 0;
 			this.last = this.now = ms;
 			this.begun ||= ms;

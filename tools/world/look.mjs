@@ -22,18 +22,20 @@
 // "paces": true runs the page's own loop for "seconds" ( demos/stage/Loop.ts ), with "between": true too, and tells how evenly the pictures come on the screen and how long after they were asked for.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
+// --headed opens a window on the real screen, for "paces" alone: a browser without one has a beat of its own ( docs/reference/gpu-lock.md, Headed runs ).
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '../kit/gentle-pages.mjs';
 import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
+import { announceHeadedRun, requireDisplayAllowed } from '../kit/display-gate.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
 if ( 'help' in given || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 25 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 26 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -45,12 +47,19 @@ try {
 
 	await server.listen();
 	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ 'far' in given ? '&far' : '' }${ given.with ? `&${ given.with }` : '' }`;
+	if ( 'headed' in given ) requireDisplayAllowed( 'look.mjs --headed' );
 	await reservePage( { url } );
 	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows || j.paces ), timeout: 7200 } );
+	if ( 'headed' in given ) {
+
+		requireDisplayAllowed( 'look.mjs --headed' );
+		await announceHeadedRun( { label: 'open world', scenes: new Set( jobs.map( ( { x, z } ) => `${ x } ${ z }` ) ).size, minutes: Math.ceil( 1 + jobs.length * 0.15 ) } );
+
+	}
 	// ( where it is told how evenly pictures come, they come by the screen's own beat )
 	const switches = jobs.some( ( j ) => j.paces ) ? LAUNCH_ARGS.filter( ( a ) => ! /vsync|frame-rate/.test( a ) ) : LAUNCH_ARGS;
 	// ( the place among the open pages is held all the same )
-	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: switches, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url, args: switches } );
+	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: switches, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url, args: switches, headless: ! ( 'headed' in given ) } );
 	const page = browser.page ?? browser.pages()[ 0 ];
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );
@@ -82,9 +91,9 @@ try {
 			await within?.send( 'Profiler.enable' );
 			// ( what the world does while it comes is another matter )
 			if ( within ) page.on( 'console', ( m ) => { if ( m.text() === 'steady' ) void within.send( 'Profiler.start' ); } );
-			const { flows, least, most, script, submits, writes, turns, ...adds } = await page.evaluate( ( j ) => window.__WORLD__.flows( j ), job );
+			const { flows, least, most, script, submits, writes, sends, ...adds } = await page.evaluate( ( j ) => window.__WORLD__.flows( j ), job );
 			if ( within ) console.log( busiest( ( await within.send( 'Profiler.stop' ) ).profile ) );
-			console.log( job.name, `flows ${ flows.toFixed( 2 ) } ( ${ least.toFixed( 2 ) } to ${ most.toFixed( 2 ) } ); script ${ script.toFixed( 2 ) }, submits ${ submits.toFixed( 1 ) }, writes ${ writes.toFixed( 1 ) }, turns ${ turns.toFixed( 1 ) }`, Object.entries( adds ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => `; ${ k } ${ v.toFixed( 2 ) }` ).join( '' ) );
+			console.log( job.name, `flows ${ flows.toFixed( 2 ) } ( ${ least.toFixed( 2 ) } to ${ most.toFixed( 2 ) } ); script ${ script.toFixed( 2 ) }, submits ${ submits.toFixed( 1 ) }, writes ${ writes.toFixed( 1 ) }, goes to the card ${ sends.toFixed( 1 ) } times`, Object.entries( adds ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ k, v ] ) => `; ${ k } ${ v.toFixed( 2 ) }` ).join( '' ) );
 			continue;
 
 		}
