@@ -79,10 +79,11 @@ fn face( off: f32 ) -> vec3f {
 		let there = frame.eye.xz + way.xz * clouds.far;
 		let a = airAt( there );
 		// ( where the smoke over them is thin they are as any other: a single dark one against a bright sky looks cut out )
+		// ( in a storm its own clouds hang so low that they hide the smoke, and are black as they are: no colour is laid on them )
 		// ( and who stands under the smoke sees all clouds over him from there, those too that lie beyond it: else a near one is cut out of those behind. Only low over the horizon there is a way out )
 		let here = frame.eye.xz + way.xz * min( clouds.far, UNDER_SMOKE );
 		let near = airAt( here );
-		let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, near.pall.w * near.pall.y * smoothstep( 0.12, 0.35, way.y ) ) );
+		let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, near.pall.w * near.pall.y * smoothstep( 0.12, 0.35, way.y ) ) ) * smoothstep( 1.4, 1.0, placed_air.size.w );
 		dims = pastAirBy( a, a.lies.x ).round * mix( 1.0, sqrt( min( daySent( there ), daySent( here ) ) ), under );
 		// ( and what of them the sky leaves dark looks down on the burning ground: the lower the more )
 		let sky = skyLight( vec3f( 0.0, 1.0, 0.0 ) ).y / PI * ( 1.0 - clouds.left );
