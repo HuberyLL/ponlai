@@ -104,12 +104,12 @@ export const WAYS: readonly SurfaceNumbers[] = [
 	},
 	{
 		// up a mountain, each step one or two long stones laid level across the way
-		...LAID, name: 'stone-steps', on: 'joint-earth', under: 0.012, swell: [ [ 3.6, 0.01 ] ], pieces: rows( [ 0.9, 1.5 ], [ 0.36, 0.36 ], { turn: 1.5708, joint: 0.045, ragged: [ [ 0.3, 0.006 ], [ 0.08, 0.003 ] ], corner: 0.012, round: 0.014, dome: - 0.006, settled: 0.004, leans: 0.012, level: 1, split: 0.1 } ), relief: ROUGH,
+		...LAID, name: 'stone-steps', on: 'joint-earth', under: 0.012, swell: [ [ 3.6, 0.01 ] ], pieces: rows( [ 0.9, 1.5 ], [ 0.36, 0.36 ], { turn: 1.5708, joint: 0.045, ragged: [ [ 0.3, 0.006 ], [ 0.08, 0.003 ] ], corner: 0.012, round: 0.014, dome: - 0.006, settled: 0.004, leans: 0.012, level: 1, front: 0.045, split: 0.1 } ), relief: ROUGH,
 		skin: cut( BLUESTONE, { coats: [ { ...GREEN, share: 0.32, cover: 0.6 }, DUST ] } ),
 	},
 	{
 		// where there were only the mountain's own stones for it
-		...LAID, name: 'wild-steps', on: 'joint-moss', under: 0.02, swell: [ [ 2, 0.03 ] ], pieces: rows( [ 0.7, 1.5 ], [ 0.4, 0.52 ], { turn: 1.5708, joint: 0.05, ragged: [ [ 0.34, 0.034 ], [ 0.12, 0.018 ], [ 0.04, 0.007 ] ], corner: 0.05, round: 0.018, settled: 0.022, leans: 0.06, level: 1, gone: 0.02 } ), relief: ROUGH,
+		...LAID, name: 'wild-steps', on: 'joint-moss', under: 0.02, swell: [ [ 2, 0.03 ] ], pieces: rows( [ 1.3, 2.7 ], [ 0.44, 0.56 ], { turn: 1.5708, joint: 0.034, ragged: [ [ 0.5, 0.03 ], [ 0.16, 0.016 ], [ 0.05, 0.007 ] ], corner: 0.04, round: 0.012, dome: - 0.008, settled: 0.016, leans: 0.012, level: 1, front: 0.075, gone: 0.01 } ), relief: ROUGH,
 		skin: cut( FIELDSTONE, { differ: 0.2, coats: [ { ...GREEN, share: 0.42, cover: 0.75 }, DUST ], roughness: [ 0.86, 0.36 ] } ),
 	},
 	{
