@@ -66,6 +66,8 @@ export interface CloudLight {
 	thick?: number;
 	/** under a closed sky the light in the clear air is followed as well, up to so many metres; `share`, from 0 to 1: how closed it is */
 	under?: { high: number; share: number };
+	/** weathers stand side by side: a storm may stand between a place and a low lamp, and yet far from being over it */
+	beside?: boolean;
 	/** how much of the light comes from all round and not from the lamp, as in the dusk: then it is even over a stretch of cloud, and grains share what they know */
 	even?: number;
 }

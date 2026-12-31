@@ -128,17 +128,17 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	// a lake as a painter of old has it: rain like smoke, and one ink, thinner and thinner with the distance
 	ink: {
 		weather: 'rain', sky: { turns: [ 0.95, 1.05, 0.95 ], sun: [ 0.98, 1, 0.98 ], haze: 1.8 }, dust: { colour: [ 0.92, 0.96, 0.97 ], thick: 0.1, tall: 480 }, uneven: 0.8,
-		pools: 0.5, rains: 0.5, lean: { ...SOFT, darks: [ 0.96, 1, 1.03 ], lights: [ 1.005, 1.005, 0.985 ], chroma: 0.24, print: 1.06, fill: 1.3, foot: 0.05, ev: - 0.25 }, glares: 0.2,
+		pools: 0.5, rains: 0.5, lean: { ...SOFT, darks: [ 0.96, 1, 1.03 ], lights: [ 1.005, 1.005, 0.985 ], chroma: 0.24, print: 1.04, fill: 2.4, foot: 0.055, ev: - 0.1 }, glares: 0,
 	},
 	// where people have wings: over all weather, a deep sky and white light, and nothing under one but clouds
 	winged: {
 		weather: 'clear', sky: { turns: [ 0.8, 0.9, 1.2 ], sun: [ 1.08, 1.03, 0.94 ], haze: 0.8 }, dust: { colour: CLEAN, thick: 0.006, tall: 1200 }, uneven: 0.5,
-		pools: 1.55, rains: 0, drifts: { motes: 0.05 }, motes: [ 1, 0.95, 0.75 ], lean: { ...SOFT, darks: [ 0.95, 0.99, 1.08 ], lights: [ 1.03, 1.01, 0.97 ], chroma: 1.15, blues: 0.9, print: 1.12, fill: 1.4, foot: 0.03, ev: - 0.3 }, glares: 0.3,
+		pools: 1.55, rains: 0, drifts: { motes: 0.05 }, motes: [ 1, 0.95, 0.75 ], lean: { ...SOFT, darks: [ 0.95, 0.99, 1.08 ], lights: [ 1.03, 1.01, 0.97 ], chroma: 1.15, blues: 0.9, print: 1.12, fill: 1.4, foot: 0.03, ev: - 0.3 }, glares: 0.85,
 	},
 	// the plain on which all grain sows itself: warm light through green, and seeds of light that rise from the ground
 	field: {
 		weather: 'fair', sky: { turns: [ 0.95, 1.12, 0.88 ], sun: [ 1.12, 1.03, 0.76 ], haze: 1.1 }, dust: { colour: [ 0.98, 0.96, 0.74 ], thick: 0.022, tall: 320 }, uneven: 0.7, glow: { light: [ 0.005, 0.008, 0.0012 ], tall: 160 },
-		pools: 0.15, rains: 1, drifts: { motes: 0.4, petals: 0.05 }, motes: [ 0.75, 1, 0.28 ], lean: { ...SOFT, darks: [ 0.96, 1.01, 0.98 ], lights: [ 1.05, 1.015, 0.89 ], chroma: 1.18, print: 1.06, fill: 1.8, foot: 0.035, ev: - 0.25 }, glares: 0.3,
+		pools: 0.15, rains: 1, drifts: { motes: 0.4, petals: 0.05 }, motes: [ 0.75, 1, 0.28 ], lean: { ...SOFT, darks: [ 0.96, 1.01, 0.98 ], lights: [ 1.05, 1.015, 0.89 ], chroma: 1.18, print: 1.05, fill: 3.4, foot: 0.045, ev: - 0.2 }, glares: 0.15,
 	},
 	// the one green valley in the sands, where sweet dew falls for people to drink: washed air like jade, gold light, mist on the grass, and the dust of the desert all round
 	dew: {

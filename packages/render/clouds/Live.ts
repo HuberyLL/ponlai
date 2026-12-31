@@ -431,10 +431,11 @@ export class LiveClouds {
 	/** The numbers of lamp.wgsl. */
 	private told( { wide, mean }: Turns, round: number, turns: number ): ArrayBuffer {
 
-		const { way, half = 0, eye, ground, thick = 0.1, under } = this.lit!, f = new Float32Array( LIGHT ), u = new Uint32Array( f.buffer );
+		const { way, half = 0, eye, ground, thick = 0.1, under, beside } = this.lit!, f = new Float32Array( LIGHT ), u = new Uint32Array( f.buffer );
 		f.set( [ ...way, half, ...eye, 0, ...ground, 1, thick, wide, 1 - mean ] );
 		u.set( [ turns, round, 0, 0, 0 ], 15 );
 		f[ 23 ] = under?.share ?? 0;
+		f[ 121 ] = Number( beside ?? false );
 		return f.buffer;
 
 	}
