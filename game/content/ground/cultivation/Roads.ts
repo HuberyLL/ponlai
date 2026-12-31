@@ -3,7 +3,7 @@
 // What is laid is a pattern of pieces and lies on the earth of its joints ( Pieces.ts ); a way that bends or climbs is
 // followed by the scene's `way`, so the same numbers pave a court, a winding lane and a stair.
 import type { Paving, StoneSet, SurfaceNumbers } from '../../../../packages/render/ground.ts';
-import { type Colour, CRUMBLY, CRUMBS, DUST, GREEN, HEWN, LAID, LOOSE, cut, earthy } from './Basis.ts';
+import { type Colour, CRUMBLY, CRUMBS, DUST, GREEN, HEWN, LAID, LOOSE, SEEP, cut, earthy, lit } from './Basis.ts';
 
 /** Blue-grey stone from the quarry, the commonest of all that is laid; the brown and the grey of stones taken as they lie; and brick
  * burnt grey. */
@@ -35,23 +35,23 @@ export const WAYS: readonly SurfaceNumbers[] = [
 	{
 		// what lies in the joints of all that is laid, and here and there comes over a stone's edge
 		...LOOSE, name: 'joint-earth', swell: [ [ 3.6, 0.014 ] ], relief: { grain: { length: 0.34, high: 0.0055, fall: 0.75, least: 0.004 } },
-		skin: earthy( [ [ 0.155, 0.122, 0.082 ], [ 0.115, 0.09, 0.06 ], [ 0.2, 0.16, 0.11 ] ], { coats: [ { ...GREEN, share: 0.42, cover: 0.85 }, CRUMBS ] } ),
+		skin: earthy( [ [ 0.155, 0.122, 0.082 ], [ 0.115, 0.09, 0.06 ], [ 0.2, 0.16, 0.11 ] ], { coats: [ { ...GREEN, share: 0.46, cover: 0.85 }, CRUMBS ] } ),
 	},
 	{
 		// the same where nobody has cleared it for a long time: moss and small weeds in it
 		...LOOSE, name: 'joint-moss', swell: [ [ 3.6, 0.014 ] ], relief: { dishes: [ { size: 0.06, deep: - 0.008, worn: 0.6 } ], grain: { length: 0.4, high: 0.017, fall: 0.75, least: 0.004 } },
-		skin: earthy( [ [ 0.1, 0.122, 0.034 ], [ 0.07, 0.092, 0.026 ], [ 0.142, 0.155, 0.05 ] ], { edge: 0.35, grime: { colour: [ 0.024, 0.027, 0.012 ], most: 0.8 }, coats: [ { colour: [ [ 0.13, 0.1, 0.064 ], [ 0.09, 0.068, 0.044 ] ], share: 0.3, cover: 0.85, length: 0.14, sharp: 2, gather: [ 1, 0.9 ], roughness: 0.93 }, CRUMBS ], roughness: [ 0.96, 0.6 ] } ),
+		skin: earthy( [ [ 0.066, 0.082, 0.022 ], [ 0.046, 0.062, 0.017 ], [ 0.095, 0.107, 0.033 ] ], { edge: 0.35, grime: { colour: [ 0.024, 0.027, 0.012 ], most: 0.8 }, coats: [ { colour: [ [ 0.13, 0.1, 0.064 ], [ 0.09, 0.068, 0.044 ] ], share: 0.3, cover: 0.85, length: 0.14, sharp: 2, gather: [ 1, 0.9 ], roughness: 0.93 }, CRUMBS ], roughness: [ 0.96, 0.6 ] } ),
 		grain: { ...CRUMBLY, rough: { length: 0.012, high: 0.0035, fall: 0.6 }, grains: [ { size: 0.0018, high: 0.0011, differ: 0.4, share: 0.85 } ], shade: 0.65 },
 	},
 	{
 		// single stones to step on, in grass
 		...LAID, name: 'stepping-stones', on: 'turf-earth', under: 0.028, swell: [ [ 2, 0.05 ] ],
 		pieces: cells( 0.66, 0.56, { strays: 0.42, joint: 0.17, corner: 0.09, round: 0.02, ragged: [ [ 0.24, 0.022 ], [ 0.07, 0.006 ] ], settled: 0.008, leans: 0.03, dome: 0.006 } ),
-		relief: ROUGH, skin: cut( FIELDSTONE, { coats: [ GREEN, { ...DUST, share: 0.2 } ] } ),
+		relief: ROUGH, skin: cut( FIELDSTONE, { coats: [ { ...GREEN, share: 0.42, cover: 0.65 }, { ...DUST, share: 0.2 } ] } ),
 	},
 	{
 		// stones laid as they were found, corner to edge
-		...LAID, name: 'flag-way', on: 'joint-earth', under: 0.013, pieces: cells( 0.5, 0.4, { joint: 0.026 } ), relief: ROUGH, skin: cut( FIELDSTONE, { coats: [ { ...GREEN, share: 0.12 }, DUST ] } ),
+		...LAID, name: 'flag-way', on: 'joint-earth', under: 0.013, pieces: cells( 0.5, 0.4, { joint: 0.026 } ), relief: ROUGH, skin: cut( FIELDSTONE, { coats: [ { ...GREEN, share: 0.14 }, { ...DUST, share: 0.24 } ] } ),
 	},
 	{
 		// the street of a market town: long slabs across it, hollowed and polished by feet
@@ -66,7 +66,7 @@ export const WAYS: readonly SurfaceNumbers[] = [
 	{
 		// the same in a court that has been left alone: moss in every joint and over the corners
 		...LAID, name: 'mossy-court', on: 'joint-moss', under: 0.017, pieces: rows( [ 0.62, 0.62 ], [ 0.62, 0.62 ], { bond: 0.5, joint: 0.022, round: 0.012, split: 0.16, settled: 0.006, leans: 0.014 } ), relief: ROUGH,
-		skin: cut( BLUESTONE, { coats: [ { ...GREEN, share: 0.44, cover: 0.7 }, { ...DUST, share: 0.22, cover: 0.4 } ] } ),
+		skin: cut( BLUESTONE, { coats: [ { ...GREEN, share: 0.54, cover: 0.78 }, { ...DUST, share: 0.22, cover: 0.4 } ] } ),
 	},
 	{
 		// a garden path of small grey bricks, set on edge at right angles
@@ -100,17 +100,17 @@ export const WAYS: readonly SurfaceNumbers[] = [
 	{
 		// a road of ages ago: heaved by roots, cracked, a good many of its stones gone
 		...LAID, name: 'old-road', on: 'joint-moss', under: 0.012, swell: [ [ 2.4, 0.09 ] ], pieces: rows( [ 0.6, 1.15 ], [ 0.42, 0.66 ], { joint: 0.036, ragged: [ [ 0.3, 0.018 ], [ 0.09, 0.009 ], [ 0.03, 0.004 ] ], corner: 0.05, round: 0.024, settled: 0.022, leans: 0.075, gone: 0.17, split: 0.4 } ), relief: ROUGH,
-		skin: cut( FIELDSTONE, { differ: 0.2, coats: [ { ...GREEN, share: 0.46, cover: 0.75 }, { colour: [ [ 0.38, 0.39, 0.35 ], [ 0.46, 0.47, 0.42 ] ], share: 0.3, cover: 0.55, length: 0.07, sharp: 2.5, gather: [ 0.6, 0.6 ], roughness: 0.9 }, { ...DUST, share: 0.3 } ], roughness: [ 0.86, 0.36 ] } ),
+		skin: cut( FIELDSTONE, { differ: 0.2, coats: [ { ...GREEN, share: 0.56, cover: 0.8 }, { colour: [ [ 0.38, 0.39, 0.35 ], [ 0.46, 0.47, 0.42 ] ], share: 0.3, cover: 0.55, length: 0.07, sharp: 2.5, gather: [ 0.6, 0.6 ], roughness: 0.9 }, { ...DUST, share: 0.3 } ], roughness: [ 0.86, 0.36 ] } ),
 	},
 	{
 		// up a mountain, each step one or two long stones laid level across the way
 		...LAID, name: 'stone-steps', on: 'joint-earth', under: 0.012, swell: [ [ 3.6, 0.01 ] ], pieces: rows( [ 0.9, 1.5 ], [ 0.36, 0.36 ], { turn: 1.5708, joint: 0.045, ragged: [ [ 0.3, 0.006 ], [ 0.08, 0.003 ] ], corner: 0.012, round: 0.014, dome: - 0.006, settled: 0.004, leans: 0.012, level: 1, front: 0.045, split: 0.1 } ), relief: ROUGH,
-		skin: cut( BLUESTONE, { coats: [ { ...GREEN, share: 0.32, cover: 0.6 }, DUST ] } ),
+		skin: cut( BLUESTONE, { coats: [ { ...GREEN, share: 0.26, cover: 0.6 }, { ...DUST, share: 0.24 }, { ...SEEP, share: 0.36, cover: 0.55 } ] } ),
 	},
 	{
 		// where there were only the mountain's own stones for it
 		...LAID, name: 'wild-steps', on: 'joint-moss', under: 0.02, swell: [ [ 2, 0.03 ] ], pieces: rows( [ 1.3, 2.7 ], [ 0.44, 0.56 ], { turn: 1.5708, joint: 0.034, ragged: [ [ 0.5, 0.03 ], [ 0.16, 0.016 ], [ 0.05, 0.007 ] ], corner: 0.04, round: 0.012, dome: - 0.008, settled: 0.016, leans: 0.012, level: 1, front: 0.075, gone: 0.01 } ), relief: ROUGH,
-		skin: cut( FIELDSTONE, { differ: 0.2, coats: [ { ...GREEN, share: 0.42, cover: 0.75 }, DUST ], roughness: [ 0.86, 0.36 ] } ),
+		skin: cut( FIELDSTONE.map( ( c ) => lit( c, 0.75 ) ), { differ: 0.2, coats: [ { ...GREEN, share: 0.5, cover: 0.8 }, { ...DUST, share: 0.24 }, { ...SEEP, share: 0.76 } ], roughness: [ 0.86, 0.36 ] } ),
 	},
 	{
 		// a walk of boards along a cliff or over a bog; what is under it lies in the dark
