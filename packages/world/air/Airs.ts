@@ -83,7 +83,7 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	// where the dead go: never a whole day, ink and green, a cold light low in the mist
 	gloom: {
 		sky: { turns: [ 0.6, 1.1, 0.8 ], sun: [ 0.46, 0.55, 0.52 ], haze: 1.8, drapes: 0.35 }, dust: { colour: [ 0.5, 0.74, 0.7 ], thick: 0.07, tall: 520 }, pall: { thick: 0.35, high: 3400, deep: 700, sends: 0.8 }, uneven: 0.85, glow: { light: [ 0.008, 0.05, 0.042 ], tall: 380 },
-		pools: 1, rains: 0.6, drifts: { motes: 0.2 }, motes: [ 0.15, 1, 0.7 ], lean: { ...SOFT, darks: [ 0.9, 1.01, 1.07 ], lights: [ 0.93, 1.03, 1 ], chroma: 0.46, print: 1.16, fill: 1.3, foot: 0.035, ev: - 1.25, open: 0.4 }, glares: 0.6,
+		pools: 1, rains: 0.6, drifts: { motes: 0.2 }, motes: [ 0.15, 1, 0.7 ], lean: { ...SOFT, darks: [ 0.9, 1.01, 1.07 ], lights: [ 0.93, 1.03, 1 ], chroma: 0.46, print: 1.1, fill: 3, foot: 0.045, ev: - 1.15, open: 0.4 }, glares: 0.6,
 	},
 	// the sky was torn here: crimson, and violet where it is deep
 	rent: {
