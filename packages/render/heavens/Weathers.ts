@@ -13,6 +13,7 @@ import { Roster, hash, mixed, type Library, type Up, type Weather } from '../clo
 import { PLAIN, SOON, TIMES, layersAloft, towersAt, windsOf, type AloftOptions, type Laid } from './Aloft.ts';
 import { MOON } from './Day.ts';
 import { airAt, step } from './Hours.ts';
+import type { Field } from './Lightning.ts';
 
 type V2 = readonly [ number, number ];
 export type SkyName = 'clear' | 'fair' | 'cloudy' | 'mist' | 'overcast' | 'rain' | 'storm';
@@ -38,6 +39,12 @@ export interface SkyKind {
 	pools: number;
 	bands: number;
 }
+/** A place that has a weather of its own, whatever it is elsewhere: round `at` ( m, east and north ) all is so within `wide` metres, and `edge` metres farther on nothing is. */
+export interface Clime { at: V2; wide: number; edge: number; weather: SkyName }
+/** How much of its own weather a place has, 0 to 1. */
+export const climeAt = ( { at, wide, edge }: Clime, [ x, y ]: readonly number[] ): number => 1 - step( wide, wide + edge, Math.hypot( x - at[ 0 ], y - at[ 1 ] ) );
+/** What a weather is at a place, where that has one of its own. */
+export const locally = ( kind: SkyKind, climes: readonly Clime[] | undefined, at: readonly number[], of: Readonly<Record<SkyName, SkyKind>> = SKIES ): SkyKind => climes?.reduce( ( now, one ) => skyBetween( now, of[ one.weather ], climeAt( one, at ) ), kind ) ?? kind;
 /** The weather over the island at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
 export interface Turn { from: SkyName; to: SkyName; progress: number }
 
@@ -148,6 +155,10 @@ const overHigh = ( { ebb, faint }: Laid, of: SkyKind ): Pick<Laid, 'ebb' | 'fain
 /** How little the weather one step of time before or after counts beside the one here and now for a layer's numbers. */
 const OTHERS = 0.01;
 const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries( ( Object.keys( a ) as ( keyof Laid )[] ).map( ( key ) => [ key, a[ key ] === b[ key ] ? a[ key ] : between( a[ key ], b[ key ], f ) ] ) ) as unknown as Laid;
+/** m: from how far off the lightning of a place's own storm is seen: always, and hardly ever; and how large the squares are into which the weather's own storm is parted for it, over a land that is wider than one storm. */
+const FLASHES = [ 15e3, 32e3 ] as const, FIELD = 9000;
+/** g/m3 less, and nothing is left of a layer that belongs to one place. */
+const ENDED = 3.5;
 /** m/s: a layer is no board that slides by. Where it is damp goes along it by itself, and its eddies rise. */
 const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
 
@@ -184,6 +195,7 @@ export interface SkiesOptions {
 	lift?: number;
 	/** how much of its life ahead the weather lies that a cloud is born for: at a half it is in its prime when that weather is there */
 	ahead?: number;
+	climes?: readonly Clime[];
 }
 export interface Above {
 	clouds: Cloud[];
@@ -206,28 +218,32 @@ export class Skies {
 	/** no cloud was grown for this sky: it is clear in every weather */
 	private readonly bare: boolean;
 	private readonly lifted: Readonly<Record<SkyName, SkyKind>>;
+	/** the same for places with a weather of their own, which does not end round the middle of the world */
+	private readonly held: Readonly<Record<SkyName, SkyKind>>;
 
 	constructor( private readonly options: SkiesOptions ) {
 
-		const { library, seed, wind = [ 0, 0 ], ahead = 0, lift = 0 } = options, front = this.front(), shared = { library, carried: wind, front, ahead };
+		const { library, seed, wind = [ 0, 0 ], ahead = 0, lift = 0, climes } = options, front = this.front(), shared = { library, carried: wind, front, ahead, ...climes?.length ? { apart: ( at: V2 ) => climes.some( ( one ) => climeAt( one, at ) > 0 ) } : {} };
 		this.bare = library.size === 0;
 		this.lifted = Object.fromEntries( Object.entries( SKIES ).map( ( [ name, kind ] ) => [ name, { ...kind, low: { ...kind.low, base: kind.low.base + lift }, over: { ...kind.over, base: kind.over.base + lift } } ] ) ) as Record<SkyName, SkyKind>;
-		this.low = new Roster( { ...shared, seed, weather: ( t ) => lowAt( this.kind( t ), options.sun( t ) ) } );
-		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t ) => {
+		this.held = Object.fromEntries( Object.entries( this.lifted ).map( ( [ name, kind ] ) => [ name, { ...kind, low: { ...kind.low, ebb: 0 } } ] ) ) as Record<SkyName, SkyKind>;
+		this.low = new Roster( { ...shared, seed, weather: ( t, at ) => lowAt( this.kind( t, at ), options.sun( t ) ) } );
+		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t, at ) => {
 
-			const { over } = this.kind( t ), high = options.sun( t ), f = calm( high ), n = moonlit( high );
+			const { over } = this.kind( t, at ), high = options.sun( t ), f = calm( high ), n = moonlit( high );
 			return { ...over, faint: over.faint * ( 1 - ( 0.85 - 0.45 * n ) * f ), torn: Math.max( over.torn, 0.3 * f ), loose: f };
 
 		} } );
-		this.rags = new Roster( { ...shared, seed: seed + 907, reach: 15e3, weather: ( t ) => ( { ...RAGS, base: RAGS.base + lift, puffs: [ RAGS.puffs[ 0 ] * this.kind( t ).rags, RAGS.puffs[ 1 ], RAGS.puffs[ 2 ] ] } ) } );
+		this.rags = new Roster( { ...shared, seed: seed + 907, reach: 15e3, weather: ( t, at ) => ( { ...RAGS, base: RAGS.base + lift, puffs: [ RAGS.puffs[ 0 ] * this.kind( t, at ).rags, RAGS.puffs[ 1 ], RAGS.puffs[ 2 ] ] } ) } );
 		this.aloft = { library, seed, wind, front, high: ( t ) => this.kind( t ) };
 
 	}
 
-	kind( t: number ): SkyKind {
+	/** The weather over the island at a time; at a place, m, the one that it has of its own, if it has any. */
+	kind( t: number, at?: readonly number[] ): SkyKind {
 
-		const { from, to, progress } = this.options.turn( t );
-		return skyBetween( this.lifted[ from ], this.lifted[ to ], progress );
+		const { from, to, progress } = this.options.turn( t ), kind = skyBetween( this.lifted[ from ], this.lifted[ to ], progress );
+		return at ? locally( kind, this.options.climes, at, this.held ) : kind;
 
 	}
 
@@ -251,11 +267,23 @@ export class Skies {
 	/** All but the clouds: the weather over the eye and its air, the layers over the whole sky, and the rain. */
 	layers( t: number, still = false, [ x, y ]: readonly number[] = [ 0, 0 ] ): Omit<Above, 'clouds'> {
 
-		const { bare } = this, front = this.front(), kind = this.kind( t + x * front[ 0 ] + y * front[ 1 ] ), high = this.options.sun( t );
+		const { bare } = this, front = this.front(), kind = this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ), high = this.options.sun( t ), climes = bare ? [] : this.options.climes ?? [];
 		return {
 			kind, under: { high: kind.low.base + 200, share: bare ? 0 : shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
-			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, this.kind( t ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
+			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => [ ...this.sheet( name, t, high, still ), ...climes.flatMap( ( one, k ) => this.own( name, one, k, t, high, still ) ) ] ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, this.kind( t ) ), ...climes.flatMap( ( one, k ) => this.showers( t, this.held[ one.weather ], one, k + 1, [ x, y ] ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
 		};
+
+	}
+
+	/** How much of a storm there is whose lightning is seen from a place, 0 to 1, and where it stands: where a place has one always, that is seen from far away; else it is the weather's own, round the eye. */
+	strikes( t: number, [ x, y ]: readonly number[] ): { share: number; field?: Field } {
+
+		const { climes } = this.options, front = this.front(), all = Math.min( Math.max( this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ).drops - 1, 0 ), 1 );
+		if ( ! climes ) return { share: all };
+		const off = ( { at }: Clime ): number => Math.hypot( x - at[ 0 ], y - at[ 1 ] ), one = climes.filter( ( { weather } ) => SKIES[ weather ].drops > 1 ).sort( ( a, b ) => off( a ) - off( b ) )[ 0 ];
+		if ( one && ( all === 0 || climeAt( one, [ x, y ] ) > 0 ) ) return { share: 1 - step( ...FLASHES, off( one ) ), field: { at: one.at, wide: one.wide, seed: climes.indexOf( one ) + 1 } };
+		const [ i, j ] = [ x, y ].map( ( v ) => Math.round( v / FIELD ) );
+		return { share: all, field: { at: [ i * FIELD, j * FIELD ], wide: FIELD, seed: 100 + Math.floor( 900 * hash( i, j, 9301 )[ 0 ] ) } };
 
 	}
 
@@ -299,22 +327,32 @@ export class Skies {
 
 	}
 
-	private showers( t: number, { drops, low }: SkyKind ): Shower[] {
+	/** The same of a place that has it whatever the weather is: it lies over that and ends all round. */
+	private own( name: LayerName, { at, wide, edge, weather }: Clime, k: number, t: number, high: number, still: boolean ): Sheet[] {
 
-		const { seed, wind = [ 0, 0 ] } = this.options, front = this.front(), lean = this.lean(), base = low.base + LEAVES, less = this.options.lift ? THINNER : { drizzle: 1, curtains: 1 };
+		const { seed, wind = [ 0, 0 ], lift = 0 } = this.options, { page, laid } = LAYERS[ name ], kind = this.held[ weather ], own = laid( kind, high );
+		if ( ! own ) return [];
+		return [ { ...own, base: own.base + ( name === 'dark' ? lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge / 2, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] ) } ];
+
+	}
+
+	/** The rain round the middle of the world, or, whatever the weather is, that of a place which has it always: there it thins out before the `eye`, not before that place. */
+	private showers( t: number, { drops, low }: SkyKind, clime?: Clime, salt = 0, eye?: V2 ): Shower[] {
+
+		const { seed: all, wind = [ 0, 0 ] } = this.options, seed = all + 131 * salt, [ mx, my ] = clime?.at ?? [ 0, 0 ], front = this.front(), lean = this.lean(), base = low.base + LEAVES, less = this.options.lift ? THINNER : { drizzle: 1, curtains: 1 };
 		const heavy = ( q: number ) => Math.min( Math.max( q - 1, 0 ), 1 ), out: Shower[] = [];
-		if ( drops > 0.02 ) out.push( { at: [ 0, 0 ], lean, base, wide: DRIZZLE.wide, thick: less.drizzle * ( DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ) ), seed: 2, uneven: 1 } );
+		if ( drops > 0.02 ) out.push( { at: [ mx, my ], lean, base, wide: clime ? 0.6 * clime.wide : DRIZZLE.wide, thick: less.drizzle * ( DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ) ), seed: 2, uneven: 1 } );
 		for ( const [ n, name ] of ( [ 'rain', 'storm' ] as const ).entries() ) {
 
-			const { side, span, long, many, near, reach, wide, thick, uneven } = CURTAINS[ name ], key = ( n + 7 ) * 100003 + seed * 7, x0 = - wind[ 0 ] * t, y0 = - wind[ 1 ] * t;
+			const { side, span, long, many, near, reach: far_, wide, thick, uneven } = CURTAINS[ name ], reach = clime ? clime.wide + clime.edge : far_, key = ( n + 7 ) * 100003 + seed * 7, x0 = mx - wind[ 0 ] * t, y0 = my - wind[ 1 ] * t;
 			for ( let slot = Math.floor( t / span - long * 1.25 / span ); slot <= Math.floor( t / span ); slot ++ ) for ( let j = Math.floor( ( y0 - reach ) / side ); j * side < y0 + reach; j ++ ) for ( let i = Math.floor( ( x0 - reach ) / side ); i * side < x0 + reach; i ++ ) {
 
 				const u = hash( i, j, slot * 4 + key );
 				if ( u[ 0 ] > many ) continue;
-				const v = hash( i, j, slot * 4 + 1 + key ), age = ( t - ( slot + u[ 1 ] ) * span ) / ( long * ( 0.75 + 0.5 * u[ 2 ] ) ), x = ( i + v[ 0 ] ) * side - x0, y = ( j + v[ 1 ] ) * side - y0, far = Math.hypot( x, y );
+				const v = hash( i, j, slot * 4 + 1 + key ), age = ( t - ( slot + u[ 1 ] ) * span ) / ( long * ( 0.75 + 0.5 * u[ 2 ] ) ), x = ( i + v[ 0 ] ) * side + wind[ 0 ] * t, y = ( j + v[ 1 ] ) * side + wind[ 1 ] * t, far = Math.hypot( x - mx, y - my ), off = eye ? Math.hypot( x - eye[ 0 ], y - eye[ 1 ] ) : far;
 				if ( age <= 0 || age >= 1 || far >= reach ) continue;
-				const there = this.kind( t + x * front[ 0 ] + y * front[ 1 ] ).drops, share = name === 'storm' ? heavy( there ) : Math.min( there, 1 ) * ( 1 - heavy( there ) ), w = hash( i, j, slot * 4 + 2 + key );
-				const full = between( ...thick, v[ 2 ] ) * share * Math.sin( Math.PI * age ) ** 2 * step( ...near, far ) * ( 1 - step( 0.8 * reach, reach, far ) );
+				const there = clime ? drops * climeAt( clime, [ x, y ] ) : this.kind( t + x * front[ 0 ] + y * front[ 1 ] ).drops, share = name === 'storm' ? heavy( there ) : Math.min( there, 1 ) * ( 1 - heavy( there ) ), w = hash( i, j, slot * 4 + 2 + key );
+				const full = between( ...thick, v[ 2 ] ) * share * Math.sin( Math.PI * age ) ** 2 * ( clime ? 0.35 + 0.65 * step( ...near, off ) : step( ...near, far ) ) * ( 1 - step( 0.8 * reach, reach, far ) );
 				if ( full > 1e-5 ) out.push( { at: [ x, y ], lean, base, wide: between( ...wide, w[ 0 ] ), thick: less.curtains * full, seed: Math.floor( w[ 1 ] * 9000 ) + 3, uneven } );
 
 			}

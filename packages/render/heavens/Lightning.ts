@@ -22,6 +22,9 @@ export interface Stroke extends Flash {
 	beats: [ number, number ][];
 }
 
+/** A storm that stands somewhere else than round the origin: its middle, m, how far it goes, and a number of its own. */
+export interface Field { at: readonly [ number, number ]; wide: number; seed: number }
+
 /** s that have one stroke at most, how likely one is in a full storm, and how late in them it may begin. */
 const SLOT = 2.4, OFTEN = 0.85, LATE = 1.1;
 /** s: how fast a flare comes, and goes. */
@@ -31,6 +34,8 @@ const DOWN = 0.35;
 const TINT: V3 = [ 0.7, 0.88, 1 ];
 /** Its light by how far off it is, so that one far out over the sea still tells; m. */
 const LIGHT = { within: 0.02, down: 0.011, nearest: 2400 };
+/** m: a storm round the origin has its strokes so far out, about; and those of another are as bright as if all were so far off, for the eye may be anywhere. */
+const OUT = 9000, OFF = 4500;
 const PIECES = 24;
 
 type Random = () => number;
@@ -64,17 +69,17 @@ function crooked( line: V3[], bends: number, times: number, next: Random ): V3[]
 
 }
 
-function struck( seed: number, slot: number, share: number ): Stroke | null {
+function struck( seed: number, slot: number, share: number, field?: Field ): Stroke | null {
 
-	const [ often, when, one ] = hash( slot, seed, 9300 );
+	const [ often, when, one ] = hash( slot, seed + 7919 * ( field?.seed ?? 0 ), 9300 ), [ mx, my ] = field?.at ?? [ 0, 0 ];
 	if ( often >= OFTEN * share ) return null;
-	const next = random( Math.floor( one * 2 ** 32 ) ), down = next() < DOWN, way = 2 * Math.PI * next(), off = down ? 1800 + 4200 * next() : 3200 + 5600 * next(), at = ( along: number, aside: number, high: number ): V3 => [ off * Math.cos( way ) + along * Math.cos( way ) - aside * Math.sin( way ), off * Math.sin( way ) + along * Math.sin( way ) + aside * Math.cos( way ), high ];
+	const next = random( Math.floor( one * 2 ** 32 ) ), down = next() < DOWN, way = 2 * Math.PI * next(), off = ( down ? 1800 + 4200 * next() : 3200 + 5600 * next() ) * ( field ? field.wide / OUT : 1 ), at = ( along: number, aside: number, high: number ): V3 => [ mx + off * Math.cos( way ) + along * Math.cos( way ) - aside * Math.sin( way ), my + off * Math.sin( way ) + along * Math.sin( way ) + aside * Math.cos( way ), high ];
 	const side = next() < 0.5 ? - 1 : 1, wide = 0.6 + 0.6 * next();
 	const ends = down ? [ at( 100 * ( next() - 0.5 ), 0, 900 + 300 * next() ), at( - 100, side * 600 * wide, 0 ) ] : [ at( 0, - side * 650 * wide, 420 + 250 * next() ), at( 300 * ( next() - 0.5 ), side * 650 * wide, 850 + 450 * next() ) ];
 	const own = crooked( ends, down ? 0.17 : 0.3, 5, next ), long = far( ends[ 0 ], ends[ 1 ] );
 	// what lights the clouds: places along it, each with the share of the piece after it
 	const uneven = Array.from( { length: PIECES }, () => Math.exp( normal( next ) * ( down ? 0.15 : 0.5 ) ) ), mean = uneven.slice( 0, - 1 ).reduce( ( s, v ) => s + v, 0 ) / ( PIECES - 1 );
-	const bolt = uneven.map( ( v, k ) => [ ...own[ Math.round( k * ( own.length - 1 ) / ( PIECES - 1 ) ) ], v / mean ] ), light = ( down ? LIGHT.down : LIGHT.within * ( 0.8 + 0.5 * next() ) ) * Math.max( off, LIGHT.nearest ) ** 2;
+	const bolt = uneven.map( ( v, k ) => [ ...own[ Math.round( k * ( own.length - 1 ) / ( PIECES - 1 ) ) ], v / mean ] ), light = ( down ? LIGHT.down : LIGHT.within * ( 0.8 + 0.5 * next() ) ) * ( field ? OFF : Math.max( off, LIGHT.nearest ) ) ** 2;
 	// for the eye: the same line with finer bends, and a few forks
 	const lines: { line: V3[]; much: number }[] = [ { line: crooked( own, 0.12, 3, next ), much: 1 } ];
 	for ( let k = 0; k < 4; k ++ ) {
@@ -87,7 +92,7 @@ function struck( seed: number, slot: number, share: number ): Stroke | null {
 	for ( let k = 1 + Math.floor( 2.4 * next() ); k > 0; k -- ) beats.push( [ beats[ beats.length - 1 ][ 0 ] + 0.09 + 0.17 * next(), 0.45 + 0.65 * next() ] );
 	const from = ( slot + when * LATE / SLOT ) * SLOT;
 	return {
-		id: slot, from, to: from + beats[ beats.length - 1 ][ 0 ] + 7 * FALLS, bolt, light: [ TINT[ 0 ] * light, TINT[ 1 ] * light, TINT[ 2 ] * light ], long, shows: down ? 0.03 : 0, beats,
+		id: 1000 * slot + ( field?.seed ?? 0 ) % 1000, from, to: from + beats[ beats.length - 1 ][ 0 ] + 7 * FALLS, bolt, light: [ TINT[ 0 ] * light, TINT[ 1 ] * light, TINT[ 2 ] * light ], long, shows: down ? 0.03 : 0, beats,
 		line: Float32Array.from( lines.flatMap( ( { line, much } ) => line.flatMap( ( p, k ) => [ ...p, k < line.length - 1 ? much : 0 ] ) ) ),
 	};
 
@@ -102,12 +107,12 @@ export function strokeAt( seed: number, t: number, share: number ): Stroke | nul
 }
 
 /** The stroke that burns at a time, or that begins within `ahead` s from then: its light in the clouds takes a while to find. */
-export function strokeNext( seed: number, t: number, share: number, ahead: number ): Stroke | null {
+export function strokeNext( seed: number, t: number, share: number, ahead: number, field?: Field ): Stroke | null {
 
 	if ( share <= 0 ) return null;
 	for ( let slot = Math.floor( t / SLOT ); slot <= Math.floor( ( t + ahead ) / SLOT ); slot ++ ) {
 
-		const one = struck( seed, slot, share );
+		const one = struck( seed, slot, share, field );
 		if ( one && t < one.to && t + ahead >= one.from ) return one;
 
 	}

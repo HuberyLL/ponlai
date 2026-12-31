@@ -197,6 +197,7 @@ export class OpenWorld {
 		this.rain = new Rainfall( kit, this.around, [ BLOWS[ 0 ] * LEANS, BLOWS[ 1 ] * LEANS ] );
 		this.pools = new Pools( kit, this.heights, from.height, cooked.size, cooked.sea ?? 0 );
 		this.airs = new Airs( kit, cooked.airs ?? [], from.airs ?? new Uint8Array( 0 ), this.heights, from.height, cooked.size, cooked.sea ?? 0 );
+		if ( this.airs.some ) sky.apart( this.airs.climes );
 		this.drift = new Drift( kit );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );

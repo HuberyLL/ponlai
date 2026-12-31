@@ -5,7 +5,7 @@
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
-import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, pooledBy, RAINBOW, raisedBy, SHADERS, rainsBy, soonerAt, strokeAt, sunAt, turnBy, type Lean, type OwnSky, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, nameAt, pooledBy, RAINBOW, raisedBy, SHADERS, rainsAt, strokeAt, sunAt, type Clime, type Lean, type OwnSky, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
@@ -88,6 +88,7 @@ export class Sky {
 	private struck = 0;
 	private hasty = 0;
 	private view: SkyView | null = null;
+	private climes: readonly Clime[] | undefined;
 	/** how open the sky is, and in stops how bright it is, how brightly ground lies in this light and how much of that the mist over the eye keeps, as the last answers from the card told; null: nothing is known yet */
 	private heard: { open: number; bright: number; ground: number; under: number } | null = null;
 	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
@@ -132,6 +133,9 @@ export class Sky {
 	/** The land under it reaches so high over its sea, metres. */
 	over( high: number ): void { this.lift = Math.min( LIFTED, Math.max( 0, ( high - LOW_LAND ) * LIFTS ) ); }
 
+	/** The places under it that have a weather of their own, metres east and south; before it is asked for the first time. */
+	apart( climes: readonly Clime[] ): void { this.climes = climes.map( ( one ) => ( { ...one, at: [ one.at[ 0 ], - one.at[ 1 ] ] } ) ); }
+
 	/** Whether a sky of that hour and weather is there to be drawn, over a land that has so much of its `own` in it. What is not there is brought on, a little with each asking. */
 	ready( { hour, weather, hours, then = [] }: Weather, view: View, sea: number, size: readonly [ number, number ], own?: OwnSky ): boolean {
 
@@ -141,7 +145,7 @@ export class Sky {
 		const { told, live } = this;
 		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
 
-			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift }, size );
+			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift, climes: this.climes }, size );
 			return false;
 
 		}
@@ -180,7 +184,7 @@ export class Sky {
 			this.told = told;
 			this.size = size;
 			this.s = 0;
-			if ( told.weathers.some( ( [ , name ] ) => name === 'storm' ) ) {
+			if ( [ ...told.weathers.map( ( [ , name ] ) => name ), ...told.climes?.map( ( one ) => one.weather ) ?? [] ].includes( 'storm' ) ) {
 
 				while ( ! strokeAt( told.seed, told.hour * 60 + this.s, 1 ) ) this.s += 0.05;
 				this.struck = STRUCK;
@@ -275,20 +279,17 @@ export class Sky {
 	/** Whether a stroke of lightning burns. */
 	get flashes(): boolean { return !! this.live!.now.stroke; }
 
-	/** By how many seconds a new weather is over the eye before it is in the middle of the world: the clouds bring it with the wind, and what falls, or lies in the hollows, is that of the clouds over it. */
-	private get sooner(): number { return soonerAt( this.told!, this.view!.eye ); }
-
-	/** How hard it rains, how wet that has left all that lies open, and how much drips from the leaves. */
-	get rains(): Rains { return rainsBy( this.told!, this.s + this.sooner ); }
+	/** How hard it rains over the eye, how wet that has left all that lies open, and how much drips from the leaves. */
+	get rains(): Rains { return rainsAt( this.told!, this.s, this.view!.eye ); }
 
 	/** How much mist lies in the hollows of the land. */
-	get pooled(): Pooled { return pooledBy( this.told!, this.s, this.sooner ); }
+	get pooled(): Pooled { return pooledBy( this.told!, this.s, this.view!.eye ); }
 
 	/** How much dust the wind has raised where the land is dry, 1 as on a quiet day. */
-	get raised(): number { return raisedBy( this.told!, this.s, this.sooner ); }
+	get raised(): number { return raisedBy( this.told!, this.s, this.view!.eye ); }
 
-	/** The weather that it is, or is on its way to. */
-	get weather(): SkyName { return turnBy( this.told!, this.told!.own + ( this.s + this.sooner ) * PACE ).to; }
+	/** The weather that it is over the eye, or is on its way to. */
+	get weather(): SkyName { return nameAt( this.told!, this.s, this.view!.eye ); }
 
 	/** The hour it is. */
 	get hour(): number {

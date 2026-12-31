@@ -41,6 +41,8 @@ export interface Sheet {
 	air?: 0 | 1 | 2;
 	/** m that its damp has gone along it, and that its eddies have risen, by themselves */
 	slip?: V2; rise?: number;
+	/** m: round which place it thins out by its `ebb`; the origin, if none is told */
+	mid?: V2;
 	/** g/m3 more than the page has, at sixteen times */
 	soon: readonly number[];
 }
@@ -68,7 +70,7 @@ export interface CloudLight {
 
 /** A shower as wide as this, m, falls everywhere. */
 export const BROAD = 9000;
-const WORDS = { cloud: 24, sheet: 46, shower: 10, light: 124, look: 24, net: 8 };
+const WORDS = { cloud: 24, sheet: 48, shower: 10, light: 124, look: 24, net: 8 };
 const CELLS = ACROSS * ACROSS * HIGH * NETS, GRAINS = [ ACROSS / 2, ACROSS / 2, HIGH / 2 * NETS ];
 const BLOCKS = ( ACROSS / BLOCK ) ** 2 * ( HIGH / BLOCK ) * NETS;
 /** A cell of a page as a share of the distance, below which finer ones show nothing more. */
@@ -248,7 +250,7 @@ export class Clouds {
 		} );
 		const layers = over.map( ( { s: q, page }, i ) => {
 
-			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], q.rise ?? 0, 0, ...q.soon ], i * WORDS.sheet );
+			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, 0, ...q.soon ], i * WORDS.sheet );
 			su[ i * WORDS.sheet + 5 ] = book.ask( page );
 			const { lo, n, tall } = book.written( page )!;
 			return { floor: q.base + ( lo[ 2 ] - 60 ) * q.tall, roof: q.base + ( lo[ 2 ] + n[ 2 ] * tall + 60 ) * q.tall };

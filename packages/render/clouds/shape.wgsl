@@ -48,7 +48,7 @@ struct Sheet {
 	long_: f32,			// patches this many times longer than wide, along the wind
 	torn: f32,			// g/m3 that eddies half a kilometre wide and finer add and take: they tear its edge
 	crisp: f32,			// as a cloud's
-	ebb: f32,			// g/m3 less far from the origin: the weather sits over the island, and the sky is lighter beyond it
+	ebb: f32,			// g/m3 less far from `mid`: the weather sits over the island, and the sky is lighter beyond it
 	rim: f32,			// m, how far out half of that is gone
 	steep: f32,			// how fast its rim thickens: the larger, the nearer to a cut
 	faint: f32,			// as a cloud's
@@ -56,6 +56,7 @@ struct Sheet {
 	foot: f32,			// m, under which its air holds no cloud
 	front: vec2f,		// s/m: weather comes over the sea with the wind; so many seconds from now a place far off is like here
 	slip: vec2f,		// m that its damp has gone along it by itself: so it opens and closes in new places
+	mid: vec2f,			// m: the weather that it belongs to sits over this place
 	rise: f32,			// m that its eddies have risen by now
 	even: f32,			// 1 if it is as damp everywhere as the first number after this says: then nobody needs to work that out
 	soon: array<f32, 16>,	// g/m3 more than the page has, at times SOON seconds apart, the third of them now
@@ -214,7 +215,7 @@ fn layer( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	if ( s.even <= 0.0 ) {
 
 		let stray = astray( s, w.xy );
-		let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim * exp( STRAY.y * stray ), 1.0 ) );
+		let out_ = smoothstep( 0.5, 1.5, length( w.xy - s.mid ) / max( s.rim * exp( STRAY.y * stray ), 1.0 ) );
 		level = wet_at( s, w.xy, stray ) - s.ebb * out_ + s.swing * ( 2.0 * patched( vec2f( ( q.x - s.slip.x ) / s.long_, q.y - s.slip.y ) * s.wide / s.patch_, u32( s.seed ), s.fine ) - 1.0 );
 
 	}

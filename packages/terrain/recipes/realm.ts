@@ -326,12 +326,14 @@ export const realm: Recipe = {
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
 	// ( each reaches so far beyond its ground that who sees all of a place from outside stands in its air already, and comes into it over kilometres )
 	airs: {
-		high: airy( round( MOUNTAIN, 17500 ), 8000 ), burnt: airy( round( [ FIRE[ 0 ] + 2000, FIRE[ 1 ] + 500 ], 10000, 0.1 ), 5000 ), sands: airy( SANDS, 5000 ),
+		high: airy( round( MOUNTAIN, 15000 ), 6500 ), burnt: airy( round( [ FIRE[ 0 ] + 2000, FIRE[ 1 ] + 500 ], 10000, 0.1 ), 5000 ), sands: airy( SANDS, 5000 ),
 		ice: airy( [ [ - 22500, - 60000 ], [ - 22500, - 31500 ], [ - 19500, - 28500 ], [ 0, - 28500 ], [ 17500, - 28500 ], [ 24500, - 32000 ], [ 29500, - 38500 ], [ 29500, - 60000 ] ], 5500 ),
 		gloom: airy( round( [ DARKEST[ 0 ] + 800, DARKEST[ 1 ] - 2000 ], 15000, 0.12 ), 6000 ), rent: airy( round( BROKEN, 15500, 0.1 ), 7000 ),
 		dusk: airy( [ [ - 60000, - 21000 ], [ - 31500, - 21000 ], [ - 28000, - 9000 ], [ - 28000, 2000 ], [ - 30500, 13000 ], [ - 38000, 16500 ], [ - 60000, 14000 ] ], 5000 ),
 		jade: airy( [ [ - 17000, 25000 ], [ 23000, 25000 ], [ 27000, 36000 ], [ 22000, 60000 ], [ - 18000, 60000 ], [ - 20500, 40000 ] ], 7000 ),
 		pearl: airy( round( ISLAND, 14500, 0.1 ), 6500 ), dawn: airy( round( about( [ 2, 41 ] )[ 0 ], 14000, 0.1 ), 6500 ), abyss: airy( round( HOLE, 12500 ), 6000 ),
+		thunder: airy( round( THUNDER, 8000 ), 4000 ), ink: airy( round( [ LAKE[ 0 ], LAKE[ 1 ] + 700 ], 6300 ), 3000 ), foxes: airy( round( FOXES, 9000 ), 4500 ),
+		winged: airy( round( about( [ 45, 39 ] )[ 0 ], 12500, 0.1 ), 5500 ), field: airy( [ [ - 18000, 900 ], [ - 10500, 200 ], [ - 2500, - 200 ], [ - 300, 4500 ], [ - 2500, 8800 ], [ - 9000, 7200 ], [ - 16000, 8600 ] ], 2400 ),
 	},
 	levels: [
 		{ cell: 16, eras: [
