@@ -31,7 +31,8 @@ fn underAll( at: vec3f ) -> vec2f {
 	let deep = pools_deep( at );
 	let mist = past_deep( deep );
 	let heaped = placed_air.glows.y;
-	let turned = heaped * max( through_clouds( w, 1.0 ) - sky, 0.0 ) + select( 0.0, sky * max( 1.0 / ( 1.0 + 0.092 * deep ) - mist, 0.0 ), heaped > 0.0 );
+	if ( heaped <= 0.0 ) { return vec2f( sky * mist, 0.0 ); }
+	let turned = heaped * max( through_clouds( w, 1.0 ) - sky, 0.0 ) + sky * max( 1.0 / ( 1.0 + 0.092 * deep ) - mist, 0.0 );
 	return vec2f( sky * mist, turned * max( frame.sun.y, 0.0 ) );
 
 }
