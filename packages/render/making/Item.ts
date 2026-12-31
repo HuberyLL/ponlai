@@ -16,7 +16,7 @@ import { type Band, growBand, outOf } from './Band.ts';
 import { type Basket, twistRods, weaveBasket } from './Basket.ts';
 import { growAlong } from './Bend.ts';
 import { type Bones, type Posture, stood } from './Bones.ts';
-import { seedOf } from './Build.ts';
+import { seedOf } from '../util/noise.ts';
 import type { Cane } from './Cane.ts';
 import { type Carved, growCarved } from './Carved.ts';
 import type { Stroke } from './Drawing.ts';
