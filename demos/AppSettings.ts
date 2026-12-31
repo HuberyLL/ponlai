@@ -22,6 +22,11 @@ export const PAGE_SETTINGS = {
 	motionWith: { type: 'text', default: 'p03, or p10 beside a woman', about: 'who does with them there what two do together' },
 	motionView: { type: 'choice', default: 'three-quarter', values: [ 'front', 'side', 'top', 'three-quarter' ], about: 'the side `motions.html` looks at the figure from' },
 	joints: { type: 'switch', default: 'off', about: 'shows the figure\'s joints on `motions.html`' },
+	// the beasts' page (beasts.html)
+	beast: { type: 'text', default: 'baihu', about: 'the beast `beasts.html` follows, or those that are there alone, with commas' },
+	beastGoes: { type: 'choice', default: 'none', values: [ 'walk', 'trot', 'run' ], about: 'how the followed beast goes straight on, instead of going about by itself' },
+	beastMany: { type: 'number', default: 'as many as go together', about: 'how many there are of an animal that goes in herds' },
+	beastBeside: { type: 'text', default: 'none', about: 'who stands beside the followed beast, to see how large it is: a person by the name of their file' },
 	// the camera page (cameras.html)
 	shot: { type: 'text', default: 'none', about: 'the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began' },
 	shotAt: { type: 'text', default: '0,2,0', about: 'where the person stands whom that shot is on: x and z (m) and the way they face (degrees)' },

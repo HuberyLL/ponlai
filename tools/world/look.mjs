@@ -12,6 +12,7 @@
 // "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept.
 // With "halves": true the way to "to" is gone in steps of 1/30 s with a picture made in between ( packages/world/picture/Between.ts ) and once more in steps of 1/60 s, where that one is
 // drawn: how far it is off ( the mean, one pixel in a hundred, one in a thousand, of 255 ), beside a plain blend and the older picture again. Every "keep"-th is kept, "off" four times as strong.
+// With "beside": { "beast": "phoenix", "off": [ 3, 1, 2 ] } the eye goes along with a beast ( --with=beasts ), so far to its left, over it and ahead of it.
 // "clock": true tells how long the graphics card takes for each pass, by its own clock. Where every job is one, the card is taken alone.
 // With "without": [ "shade: ", "march: |light: fog" ] what each of these adds to a picture too: the passes whose labels begin so are left out of every other picture.
 // "flows": true tells how long a picture takes while one follows on another, as on the page, and with "without" what each part costs there: that is what
@@ -40,6 +41,14 @@ if ( 'help' in given || ! args.length ) {
 
 }
 const jobs = args.filter( ( a ) => ! a.startsWith( '--' ) ).flatMap( ( a ) => a[ 0 ] === '@' ? JSON.parse( readFileSync( a.slice( 1 ), 'utf8' ) ) : [ JSON.parse( a ) ] ), out = path.resolve( root, given.out ?? 'artifacts/world/out' );
+// ( without a place the page would wait for ever for the ground that it stands on )
+const lost = jobs.filter( ( j ) => ! j.peek && ! ( Number.isFinite( j.x ) && Number.isFinite( j.z ) ) );
+if ( lost.length ) {
+
+	console.error( `look: say "x" and "z" of ${ lost.map( ( j ) => j.name ).join( ', ' ) }` );
+	process.exit( 2 );
+
+}
 // ( nothing is watched: `watch: null` would leave what the project's own settings say, and a long run then fills its memory with what lies in artifacts/ )
 const server = await createServer( { root, logLevel: 'error', server: { port: Number( given.port ?? 6460 ), hmr: false, watch: { ignored: [ '**' ] } } } );
 let code = 0, browser = null;

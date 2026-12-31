@@ -90,6 +90,7 @@ Pages to try:
 | <http://127.0.0.1:5190/cameras.html> | The camera system: every view and move, in a yard with two people |
 | <http://127.0.0.1:5190/create.html> | Making a person: face, body, skin, hair and clothes, once their files are made |
 | <http://127.0.0.1:5190/motions.html> | People moving in every way of the motion library |
+| <http://127.0.0.1:5190/beasts.html> | Beasts of legend walking, running and flying by themselves, once their bodies are made |
 | <http://127.0.0.1:5190/world.html> | The open world, to walk through, once its land is made |
 
 See [URL options](docs/reference/url-options.md) for every option.

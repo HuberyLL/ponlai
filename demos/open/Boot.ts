@@ -10,9 +10,10 @@ import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
 import { Ruler } from './Ruler.ts';
 import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
+import type { Wild } from './Wild.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
+export interface Job extends Partial<Sight> { /** a beast that the eye goes along with ( Wild.ts ), and from where it looks at it: to its left, up and ahead, over its size */ beside?: { beast: string; off: [ number, number, number ] }; name?: string; x: number; z: number; y?: number; over?: number; /** `over` is counted from the ground at this place, x and z, not from that under the eye: for whoever stands there */ on?: [ number, number ]; width: number; height: number; frames?: number; /** how often each is run ( `flows` ), and whether it is told too what the browser itself does for a picture */ runs?: number; host?: boolean; /** what is done over and over to tell how long it takes ( `again` ), and how often in a row */ again?: string; times?: number; /** the ways do the same work, and only its steps are others: it is taken from one picture */ alike?: boolean; /** further ways: only what of it is submitted under such names; `apart`: all of it, each submit by itself, as a picture sends it; `each`: a way for every name there is */ only?: string[]; /** how many pictures a second are drawn meanwhile: at 10 or fewer each does a whole round of what goes by the clock ( Rota.ts ) */ rate?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number; /** at how many places on the way it stops to be measured ( Ruler.ts ), after how many pictures there, how many of them are gathered, and whether wind, waves and clouds stand meanwhile */ stops?: number; warm?: number; gather?: number; stands?: boolean; /** the ways to gather the pictures that are filmed one after the other ( packages/world/picture/Gathers.ts ), and of how many pictures the truth is the mean; none before `from` is kept */ by?: ( 'upscaler' | 'truth' )[]; means?: number; from?: number; /** how good a picture made between two is ( `halves` ) */ halves?: boolean; /** for `paces`: how long, whether a picture is shown in between ( Loop.ts ), how many a second are wanted, and how many may be on their way */ paces?: boolean; seconds?: number; between?: boolean; fps?: number; behind?: number; /** for `time`: passes that are left out in turns, to tell what each adds to a picture ( Clock.ts ) */ without?: string[] }
 
 declare global {
 
@@ -68,6 +69,7 @@ async function start(): Promise<void> {
 	// ( `flies=flyingShip-1,x,z,over,round,size`: a ship goes round a place, so high over it, in so wide a ring, metres, and so many times as large as it was made )
 	const flies = query.get( 'flies' );
 	if ( flies !== null ) world.guests.push( ( await import( './Fleet.ts' ) ).fleet( kit, world, flies ) );
+	if ( query.has( 'beasts' ) ) world.guests.push( ...await ( await import( './Wild.ts' ) ).wild( kit, world, query.get( 'beasts' )! ) );
 	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Wanted` has it, one or a list of them )
 	const asked = query.get( 'happens' );
 	if ( asked !== null && world.around ) {
@@ -122,6 +124,7 @@ async function start(): Promise<void> {
 				await tick();
 
 			}
+			if ( job.beside ) goAlong( look, job.beside );
 			const t = now();
 			quads = world.draw( look, width, height, scale ).quads;
 			took.push( now() - t );
@@ -155,7 +158,7 @@ async function start(): Promise<void> {
 		const at = wayOf( job );
 		const settle = async ( t: number, clock: number ): Promise<void> => {
 
-			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.lit && world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.lit && world.settled ? quiet + 1 : 0; await tick(); }
 
 		};
 		await anew( at( 0 ), width, height, scale );
@@ -186,7 +189,7 @@ async function start(): Promise<void> {
 			world.plain = way === 'truth';
 			world.sky.again();
 			await anew( at( 0 ), width, height, scale );
-			for ( let quiet = 0; quiet < 20; ) { picture( - warm ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+			for ( let quiet = 0; quiet < 20; ) { picture( - warm ); quiet = world.settled ? quiet + 1 : 0; await tick(); }
 			// ( the eye gets used to the light first: else each way would be brighter than the one before it )
 			for ( let calm = 0, was = '', n = 0; calm < 30 && n < 900; n ++ ) { picture( - warm ); await tick(); const now = String( world.sky.exposed ); calm = now === was ? calm + 1 : 0; was = now; }
 			for ( let k = 1 - warm; k <= frames; k ++ ) {
@@ -286,7 +289,7 @@ async function start(): Promise<void> {
 
 		};
 		await anew( at( 0 ), width, height, scale );
-		for ( let quiet = 0; quiet < 60; ) { picture( 0 ); quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0; await tick(); }
+		for ( let quiet = 0; quiet < 60; ) { picture( 0 ); quiet = world.settled ? quiet + 1 : 0; await tick(); }
 		missing = 0;
 		for ( let k = 0; k < stops; k ++ ) {
 
@@ -310,6 +313,17 @@ async function start(): Promise<void> {
 		return { shares, where: map, worst: pictures, at: where, missing };
 
 	}
+	/** Puts the eye beside a beast, looking at it. */
+	const goAlong = ( look: Sight, { beast, off: [ left, up, ahead ] }: NonNullable<Job[ 'beside' ]> ): void => {
+
+		const now = world.guests.map( ( g ) => ( g as Partial<Wild> ).whereIs?.( beast ) ).find( ( w ) => w );
+		if ( ! now ) return;
+		const { at: [ x, y, z ], heading, size } = now, c = Math.cos( heading ) * size, s = Math.sin( heading ) * size, px = x + left * c + ahead * s, pz = z - left * s + ahead * c, py = Math.max( y + up * size, ( world.tiles.highAt( px, pz ) ?? - 1e4 ) + 0.3 );
+		look.eye = [ px, py, pz ];
+		look.turn = Math.atan2( x - px, pz - z );
+		look.lift = Math.atan2( y - py, Math.hypot( x - px, z - pz ) );
+
+	};
 	/** One picture's way on for an eye that goes where it looks. */
 	const onward = ( { eye, turn }: Sight, { speed = 0, y }: Job, over: number, step = 1 / 60 ): void => {
 
@@ -327,8 +341,9 @@ async function start(): Promise<void> {
 
 			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
 			look.time += 1 / 60;
+			if ( job.beside ) goAlong( look, job.beside );
 			world.draw( look, width, height, scale );
-			quiet = world.tiles.settled && ! world.things.missing ? quiet + 1 : 0;
+			quiet = world.settled ? quiet + 1 : 0;
 			await tick();
 
 		}
@@ -337,7 +352,7 @@ async function start(): Promise<void> {
 		const less = ( job.without ?? [] ).map( ( w ) => ( { w, all: [] as number[] } ) ), least = ( of: number[] ): number => of.sort( ( a, b ) => a - b )[ Math.floor( of.length / 4 ) ];
 		for ( let k = 0; k < frames; k ++ ) {
 
-			const next = async ( without: string[] = [] ) => { look.time += 1 / 60; if ( job.speed ) onward( look, job, over ); return clock.time( () => { world.draw( look, width, height, scale ); }, without ); };
+			const next = async ( without: string[] = [] ) => { look.time += 1 / 60; if ( job.speed ) onward( look, job, over ); if ( job.beside ) goAlong( look, job.beside ); return clock.time( () => { world.draw( look, width, height, scale ); }, without ); };
 			all.push( await next() );
 			for ( const one of less ) { one.all.push( ( await next( one.w.split( '|' ) ) ).whole ); all.push( await next() ); }
 

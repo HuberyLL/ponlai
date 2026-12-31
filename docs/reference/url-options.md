@@ -51,7 +51,7 @@ An option a page does not know, or a value outside its range, is reported on the
 
 ## The pages on the small land
 
-`motions.html`, `cameras.html` and `create.html` stand in the open world's own frame (`packages/world/`) on a small land made
+`motions.html`, `cameras.html`, `create.html` and `beasts.html` stand in the open world's own frame (`packages/world/`) on a small land made
 as the page opens (`packages/world/plain/`), without a file of the cooked world; `world.html?world=plain` is that land
 by itself. They share their start (`demos/stage/`) and take `hour`, `weather`, `dpr`, `t` and `paused`. The sky has its
 grown clouds where these were cooked (`artifacts/world/sky/`), and is clear in every weather where not.
@@ -74,6 +74,14 @@ above 0 it flies and how wide its ring is, metres, and how many times as large a
 `world.html?between` shows one more picture between every two that are drawn (`packages/world/picture/Between.ts`): what moves
 goes twice as smoothly, and is seen half a picture later. `tools/world/look.mjs` tells how good these pictures are
 (`halves`) and how evenly they come on the screen (`paces`).
+
+## Beasts in the open world
+
+`world.html?beasts` lets all the beasts live round the place where the eye first stands, `world.html?beasts=phoenix,baihu` some
+(`demos/open/Wild.ts`); `x` and `z` say where that is. Each goes about by itself, round trees, stones and water, and those that
+fly over the crowns. `world.html?beasts=animals` has the animals of the Shan Hai Jing instead, in their herds, flocks and shoals, each
+kind where such land lies as it is at home in (`game/content/beasts/Creatures.ts`): in a wood, on grass, on a slope, at the shore, over the sea
+or in it.
 
 ## The motion preview
 
@@ -112,6 +120,28 @@ own order) and how long it stays at what it does. The keys: space plays or pause
 right arrows step a frame. While the page is paused, the motion stays at its time.
 `__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
 `tools/motion/motion-sheet.mjs` lays a stretch of it out frame by frame as one contact sheet.
+
+## The beasts' page
+
+`beasts.html` shows the beasts of legend as they live, in a field that is level in the middle and hilly round
+it (`demos/beasts/`, `packages/beasts/`), first bare and then with what grows on them (`packages/render/coat/`). Each goes about by itself; the camera
+follows one, which can be steered: the keys are written on the page. The birds land now and then, stand and
+rise again, and one that is steered lands where the ground is clicked. Nothing is played back, so `t` is
+no place in a recording: it is how long they have lived when the page opens, and with `paused` the same
+address shows the same moment. It stands on the small land, takes what the pages there take, and its own:
+
+- `beast` names the one the camera follows (`BEASTS` in `demos/beasts/Herd.ts`; the default is `baihu`; `qilin-jade` is the qilin in another colour), or an animal of
+  `game/content/beasts/Creatures.ts`, which is there without the others. Several names with commas between them put those there and
+  nobody else, one of each; the camera follows the first.
+- `beastMany` says how many of that animal are there; as many as go together, if it is not given.
+- `beastGoes` sends that one straight on, seen from its side, for looking at a gait: `walk`, `trot` or
+  `run`; for one that flies, slowly, at its ease or fast. The others are not there then.
+- `beastBeside` puts a person beside it, for nothing else in the field tells how large it is.
+
+Their files (`public/beasts/<name>`: `.beast` the body, `.coat` its fur, `.laid` its scales, `.plume` its feathers) are
+not in the assets release yet. One of another colour has its own `.coat` and `.laid`, `<name>-<colour>`, on the same body. A body, its scales and its feathers hold thinner meshes of themselves for afar, each with how far it strays
+from the whole one (`packages/render/detail/Levels.ts`); of the fur only as much is loaded as the picture draws (`packages/render/coat/Grown.ts`). Without the bodies the page stops with a message that says so; what else is missing is
+left out.
 
 ## The camera page
 
@@ -176,6 +206,10 @@ the two equal).
 | `motionWith` | text | p03, or p10 beside a woman | who does with them there what two do together |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | the side `motions.html` looks at the figure from |
 | `joints` | named (its value unread) | off | shows the figure's joints on `motions.html` |
+| `beast` | text | baihu | the beast `beasts.html` follows, or those that are there alone, with commas |
+| `beastGoes` | `walk`, `trot`, `run` | none | how the followed beast goes straight on, instead of going about by itself |
+| `beastMany` | a number | as many as go together | how many there are of an animal that goes in herds |
+| `beastBeside` | text | none | who stands beside the followed beast, to see how large it is: a person by the name of their file |
 | `shot` | text | none | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
 | `shotAt` | text | 0,2,0 | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
 | `person` | text | the last one made | the person `create.html` begins with, by the code it hands on |
