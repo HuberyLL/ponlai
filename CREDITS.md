@@ -125,6 +125,11 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
+- *Animal Locomotion*, Eadweard Muybridge, 1887, public domain: the gaits in `packages/beasts/gaits/cat.ts` and
+  `horse.ts` were read off its plates, as numbers.
+- [morphing_birds](https://github.com/LydiaFrance/morphing_birds), © 2023 Lydia France, MIT
+  ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)): the wing beat in `packages/beasts/gaits/pigeon.ts` is the mean of
+  some of its recorded ones.
 - The bodies of the qilin, the dragon and the jingwei (`game/content/creatures/`) are changed from
   *Goat Model*, *Cat Model* and *Raven Model*, Lova Dahn, Sketchfab,
   [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Neither these models nor the bodies are

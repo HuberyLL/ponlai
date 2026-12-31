@@ -123,7 +123,8 @@ character perceived, the rules of its bag and the interface.
 
 The code has four layers. The lowest holds the render pipeline
 ([packages/render/](../../packages/render/)), the motion library
-([packages/motion/](../../packages/motion/)), the camera system
+([packages/motion/](../../packages/motion/)), how beasts move
+([packages/beasts/](../../packages/beasts/)), the camera system
 ([packages/camera/](../../packages/camera/)), the interface system
 ([packages/ui/](../../packages/ui/)), the terrain generator
 ([packages/terrain/](../../packages/terrain/)) and the state of a world
