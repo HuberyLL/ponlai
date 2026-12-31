@@ -1,6 +1,7 @@
 // The processes a recipe can name.
 export { blow } from './blow.ts';
 export { breakOff as break } from './break.ts';
+export { burrow } from './burrow.ts';
 export { cleave } from './cleave.ts';
 export { collapse } from './collapse.ts';
 export { dissolve } from './dissolve.ts';
@@ -10,7 +11,9 @@ export { founder } from './founder.ts';
 export { freeze } from './freeze.ts';
 export { hover } from './hover.ts';
 export { lift } from './lift.ts';
+export { meander } from './meander.ts';
 export { pierce } from './pierce.ts';
+export { shelve } from './shelve.ts';
 export { silt } from './silt.ts';
 export { split } from './split.ts';
 export { strike } from './strike.ts';

@@ -27,7 +27,7 @@ import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { airsInto } from './airs.mjs';
 import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, readTiles, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
-import { bedAt, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
+import { bedAt, lakeAt, lakesOf, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
 import { changedSince, growFirst, partsOf, share } from '../terrain/grow.mjs';
 import { meshTile, withoutCrumbs } from '../terrain/mesh.mjs';
 
@@ -127,8 +127,8 @@ if ( ! isMainThread && workerData?.cook ) {
 
 	};
 
-	/** Whether an area is cut finer than the first level's ground is anywhere: of a world cooked coarse that alone is grown. */
-	const finer = ( { x0, z0, x1, z1 } ) => least < JOB || fine.some( ( [ a, b, c, d ] ) => x0 < c && x1 > a && z0 < d && z1 > b );
+	/** Whether an area is cut finer than the first level's ground is anywhere: of a world cooked coarse that alone is grown, and it does for tiles of half its cells, too. */
+	const finer = ( { x0, z0, x1, z1 } ) => least < JOB - 1 || fine.some( ( [ a, b, c, d ] ) => x0 < c && x1 > a && z0 < d && z1 > b );
 	/** The ground of a tile's area with its rivers' beds cut in, and what it tells of a place. */
 	const groundOf = ( level, x0, z0, x1, z1 ) => {
 
@@ -177,9 +177,9 @@ if ( ! isMainThread && workerData?.cook ) {
 				const lot = ( Math.imul( bedded, 0x9e3779b1 ) >>> 24 ) / 255;
 				const laid = layer > 0 && soft.length ? 1 : 0;
 				river( x, z, near );
-				// ( nothing grows under water: a bowl has stones for its floor, as a river has )
-				const stands = bowlAt( chart.bowls, x, z ), under = ( past, over, level ) => clamp( 1 - past / over, 0, 1 ) * clamp( 1 - ( y - level ) / 1.2, 0, 1 );
-				const wet = Math.max( near.far < Infinity ? under( near.far - near.half, 2 + 1.5 * near.half, near.level ) : 0, stands ? under( stands.past, 2, stands.bowl.level ) : 0, clamp( Math.log2( linearAt( c, c.flow, x, z ) / 2000 ) / 9, 0, 0.7 ) );
+				// ( nothing grows under water: a bowl has stones for its floor, as a river has, and so has a lake )
+				const stands = bowlAt( chart.bowls, x, z ), lake = lakeAt( chart, x, z, sea ), under = ( past, over, level ) => clamp( 1 - past / over, 0, 1 ) * clamp( 1 - ( y - level ) / 1.2, 0, 1 );
+				const wet = Math.max( near.far < Infinity ? under( near.far - near.half, 2 + 1.5 * near.half, near.level ) : 0, stands ? under( stands.past, 2, stands.bowl.level ) : 0, lake > - Infinity ? under( 0, 2, lake ) : 0, clamp( Math.log2( linearAt( c, c.flow, x, z ) / 2000 ) / 9, 0, 0.7 ) );
 				const what = byte( rock.hardness( bedded ) ) + byte( lot ) * 256 + byte( Math.max( laid, loose / 0.6 ) * clamp( ( up - 0.5 ) / 0.2, 0, 1 ) ) * 65536 + byte( wet ) * 16777216;
 				told.set( k, what );
 				return what;
@@ -332,6 +332,7 @@ if ( isMainThread ) {
 	mkdirSync( out, { recursive: true } );
 	const world = await growFirst( recipe, { threads, told: ( land ) => console.log( at(), land, 'grown' ) } ), TOPMOST = topOf( recipe.size );
 	console.log( at(), 'the first level grown' );
+	const lakes = lakesOf( world.chart, recipe.laws.sea ?? - Infinity );
 	const { bowls } = world.chart, streams = piecesOf( streamsIn( world.chart, - half, - half, half, half ), sea ), bowlOf = ( x, z, past ) => { const at = bowlAt( bowls, x, z ); return at && at.past < past ? at.bowl : null; };
 	// ( a stream that comes to where water stands in bowls ends there: from then on that is its bed )
 	const pieces = streams.filter( ( _, k ) => { const o = k - k % PIECE; return ! bowlOf( ( streams[ o ] + streams[ o + 4 ] ) / 2, ( streams[ o + 2 ] + streams[ o + 6 ] ) / 2, 6 ); } ), only = given.only?.split( ',' ).map( Number ) ?? [ - half, - half, half, half ], queue = [];
@@ -463,7 +464,7 @@ if ( isMainThread ) {
 	for ( let level = JOB; level < TOPMOST; level ++ ) for ( const u of tiles ) if ( u.level === level ) { const t = there.get( `${ level + 1 } ${ u.i >> 1 } ${ u.j >> 1 }` ); if ( t ) t.error = Math.max( t.error, u.error * 1.05 ); }
 	const list = Float64Array.from( tiles.flatMap( writeTile ) );
 	writeFileSync( `${ out }tiles.list`, new Uint8Array( list.buffer ) );
-	writeFileSync( `${ out }rivers.bin`, Buffer.concat( [ pieces, standing( bowls, ( x, z ) => bowlOf( x, z, 2 )?.level ?? null ) ].map( ( p ) => Buffer.from( p.buffer ) ) ) );
+	writeFileSync( `${ out }rivers.bin`, Buffer.concat( [ pieces, standing( bowls, ( x, z ) => bowlOf( x, z, 2 )?.level ?? null ), lakes ].map( ( p ) => Buffer.from( p.buffer ) ) ) );
 	const { dry, cold, burnt, snow } = recipe.laws, climate = Boolean( dry || cold || burnt );
 	if ( climate && changed && sameAs( 'laws' ) ) maps.climate = new Float32Array( new Uint8Array( readFileSync( `${ out }maps.bin` ).subarray( 3 * MAP * MAP * 4 ) ).buffer ); else if ( climate ) maps.climate = Float32Array.from( { length: MAP * MAP }, ( _, q ) => { const x = ( q % MAP + 0.5 ) / MAP * recipe.size - half, z = ( Math.floor( q / MAP ) + 0.5 ) / MAP * recipe.size - half; return climateOf( ...[ dry, cold, burnt ].map( ( s ) => s ? weigh( s, x, z, recipe.seed ) : 0 ) ); } );
 	writeFileSync( `${ out }maps.bin`, Buffer.concat( Object.values( maps ).map( ( m ) => Buffer.from( m.buffer ) ) ) );
@@ -472,7 +473,7 @@ if ( isMainThread ) {
 	const told = changed ? JSON.parse( readFileSync( `${ out }world.json`, 'utf8' ) ) : {};
 	writeFileSync( `${ out }world.json`, JSON.stringify( { ...told, name: given.into ?? name, size: recipe.size, sea: recipe.laws.sea, snow, climate, low: Math.min( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOPMOST ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
 	airsInto( out, recipe );
-	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / PIECE } pieces of river, ${ bowls.length } bowls` );
+	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / PIECE } pieces of river, ${ bowls.length } bowls, ${ lakes.length / PIECE } rounds of lakes` );
 	for ( let l = TOPMOST; l >= 0; l -- ) { const of = tiles.filter( ( t ) => t.level === l ), e = of.map( ( t ) => t.error ).sort( ( a, b ) => a - b ); console.log( `level ${ l }: ${ of.length } tiles, ${ Math.round( of.reduce( ( s, t ) => s + t.quads, 0 ) / ( of.length || 1 ) ) } quads each, error ${ [ 0.1, 0.5, 0.9 ].map( ( q ) => e[ Math.floor( q * e.length ) ]?.toFixed( 2 ) ).join( ' ' ) }` ); }
 
 }
