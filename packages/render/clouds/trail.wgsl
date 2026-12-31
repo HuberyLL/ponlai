@@ -566,7 +566,8 @@ fn together( k: u32, c: vec3i, paths: f32 ) -> vec4f {
 		let v = known_now( k, c + e, goes[ e.z + 2 ] );
 		if ( v.w <= 0.0 ) { continue; }
 		let there = told_now( k, c + e );
-		let times = select( 0.0, log2( max( there, 1e-20 ) / max( here, 1e-20 ) ), min( there, here ) > 0.0 );
+		// ( of a stroke of lightning so few paths tell that what is unlike is luck )
+		let times = select( 0.0, log2( max( there, 1e-20 ) / max( here, 1e-20 ) ), ! ALONE && min( there, here ) > 0.0 );
 		s += v.w * exp2( - dot( vec3f( e * e ), soft ) - UNLIKE * times * times ) * vec4f( min( v.xyz, most ), 1.0 );
 
 	}
@@ -600,9 +601,7 @@ fn tell( @builtin( global_invocation_id ) which: vec3u ) {
 		near[ n ] = known_now( g.w, c + e, goes[ e.z + 2 ] );
 
 	}
-	var s = vec4f( 0.0 );
-	if ( ALONE ) { s = settled( g.w, c ); } else { s = together( g.w, c, told_of( at, g.w, g.xyz ) ); }
-	let v = told_light( s, 1.0 );
+	let v = told_light( together( g.w, c, told_of( at, g.w, g.xyz ) ), 1.0 );
 	ways[ i ].l = v.xyz;
 	ways[ i ].much = v.w;
 

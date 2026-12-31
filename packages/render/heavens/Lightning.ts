@@ -35,7 +35,7 @@ const TINT: V3 = [ 0.7, 0.88, 1 ];
 /** Its light by how far off it is, so that one far out over the sea still tells; m. */
 const LIGHT = { within: 0.02, down: 0.011, nearest: 2400 };
 /** m: a storm round the origin has its strokes so far out, about; and those of another are as bright as if all were so far off, for the eye may be anywhere. */
-const OUT = 9000, OFF = 4500;
+const OUT = 9000, OFF = 3500;
 const PIECES = 24;
 
 type Random = () => number;

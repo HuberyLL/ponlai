@@ -422,7 +422,7 @@ export class LiveClouds {
 		f[ 120 ] = 1;
 		new Uint32Array( told )[ 18 ] = bolt.length - 1;
 		put( struck.known.V, told );
-		put( struck.known.H, Float32Array.of( 1, 0, 0, 0 ) );
+		put( struck.known.H, Float32Array.of( SOFT, 0, 0, 0 ) );
 		struck.trails.forEach( ( R ) => put( R, this.trail( { list: 0, share: 1, round: picture, own: ( picture * 0x9e3779b1 ) >>> 8, slice: this.slice!.of, forgets: STRUCK.forgets, young: STRUCK.young, known: STRUCK.known, more: 1, grains: pace.grains, ways: STRUCK.ways, steps: Math.round( STRUCK.steps * Math.min( Math.max( 60 * seconds, 0.5 ), 4 ) ), since: struck.since & 0xffffff, near: [ ...mid, STRUCK.round ] } ) ) );
 		return struck;
 
