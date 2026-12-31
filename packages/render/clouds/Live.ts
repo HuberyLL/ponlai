@@ -159,7 +159,7 @@ export class LiveClouds {
 			asked: kit.buffer( 'clouds, asked for', ( ASKED.ofBricks + Math.ceil( this.stock.places / 32 ) ) * 4 ), deeper0: kit.buffer( 'clouds, asked for by paths', deeper ), deeper1: kit.buffer( 'clouds, asked for by paths', deeper ), next: kit.buffer( 'clouds, free ways', NEXT * 4 ), ways: kit.buffer( 'clouds, paths', WAYS * WAY * 4 ),
 			clouds: kit.buffer( 'clouds, up', 32768 * CLOUD * 4 ), sheets: kit.buffer( 'clouds, sheets', MANY_SHEETS * SHEET * 4 ), clouds1: kit.buffer( 'clouds, up a little later', 32768 * CLOUD * 4 ), sheets1: kit.buffer( 'clouds, sheets a little later', MANY_SHEETS * SHEET * 4 ), showers: kit.buffer( 'clouds, showers', MANY_SHOWERS * SHOWER * 4 ), todo: kit.buffer( 'clouds, blocks', NETS * BLOCKS * 2 * 16 ),
 		};
-		this.numbers = { N: uniform( 'nets', NETS * 8 ), V: uniform( 'light', LIGHT ), F: uniform( 'falls', 8 ), B: uniform( 'baking', 4 ), C: uniform( 'cells', 8 ), H: uniform( 'sharing', 4 ), ride: uniform( 'ride', 8 ) };
+		this.numbers = { N: uniform( 'nets', NETS * 12 ), V: uniform( 'light', LIGHT ), F: uniform( 'falls', 8 ), B: uniform( 'baking', 4 ), C: uniform( 'cells', 8 ), H: uniform( 'sharing', 4 ), ride: uniform( 'ride', 8 ) };
 		this.trails = TURNS.map( () => uniform( 'trails', 24 ) );
 		this.each = Array.from( { length: NETS }, ( _, k ) => kit.uniform( 'clouds, net', Uint32Array.of( k, 0, 0, 0 ) ) );
 
@@ -333,17 +333,17 @@ export class LiveClouds {
 	private set( { t, lit, winds, seconds, share: part, own: went, sheets, soon }: Now, slice: Slice, showers: readonly Shower[], round: number, own: number, pace: Pace, { cells, bricks }: { cells: boolean; bricks: number } ): { lamp: Bindings; todo: Todo } {
 
 		const { kit: { device: { queue } }, buffers: b, numbers: n, clear } = this, put = ( to: GpuBuffer, data: ArrayBufferView ) => queue.writeBuffer( to, 0, data ), /** the clouds' own seconds from round to round */ goes = went / part, gone = winds.map( ( [ x, y ] ) => [ x * t, y * t ] as const );
+		const share = Math.min( Math.max( ( t - slice.from ) / ( slice.to - slice.from ), 0 ), 1 );
 		// the nets, on their air
 		put( n.N, Float32Array.from( netsRound( 0, 0, this.finest ).flatMap( ( { cell, tall }, k ) => {
 
-			const { i, j, told } = slice.nets[ k ], block = cell * BLOCK, half = cell * ACROSS / 2, first = ( q: number ) => ( q * BLOCK - ACROSS / 2 ) & ( ACROSS - 1 );
-			return [ i * block + gone[ 0 ][ 0 ] - half, j * block + gone[ 0 ][ 1 ] - half, 0, cell, tall, ( told ? 1.5 : - 1.5 ) * ROUND[ k ], first( i ), first( j ) ];
+			const { i, j, told, next, gives: [ from, to ] } = slice.nets[ k ], block = cell * BLOCK, half = cell * ACROSS / 2, first = ( q: number ) => ( q * BLOCK - ACROSS / 2 ) & ( ACROSS - 1 );
+			return [ i * block + gone[ 0 ][ 0 ] - half, j * block + gone[ 0 ][ 1 ] - half, 0, cell, tall, ( told ? 1.5 : - 1.5 ) * ROUND[ k ], first( i ), first( j ), next, from + ( to - from ) * share, 0, 0 ];
 
 		} ) ) );
 		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = cells ? this.rounds.next( pace.young, later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds ) : NOTHING_TO_DO;
 		if ( todo.all > 0 ) queue.writeBuffer( b.todo, 0, todo.list, 0, todo.all * 4 );
 		put( n.C, new Uint8Array( words( [], [ round, todo.cells, todo.all, todo.shade ], [ winds[ 0 ][ 0 ] * soon.after, winds[ 0 ][ 1 ] * soon.after, 0, 0 ] ) ) );
-		const share = Math.min( Math.max( ( t - slice.from ) / ( slice.to - slice.from ), 0 ), 1 );
 		// ( a brick is shown as it is till its time is over: so it is made as it ought to be half way )
 		const half = pace.halfway * goes * this.stock.set( round, [ lit.eye[ 0 ], lit.eye[ 1 ] ], gone, goes, parts, heights );
 		put( n.ride, new Uint8Array( words( [ share + half / ( slice.to - slice.from ) ], [ slice.clouds ], [ share + soon.after / ( slice.to - slice.from ), 0, winds[ 0 ][ 0 ] * half, winds[ 0 ][ 1 ] * half, 0, 0 ] ) ) );

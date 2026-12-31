@@ -158,7 +158,7 @@ const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries
 /** m: from how far off the lightning of a place's own storm is seen: always, and hardly ever; and how large the squares are into which the weather's own storm is parted for it, over a land that is wider than one storm. */
 const FLASHES = [ 15e3, 32e3 ] as const, FIELD = 9000;
 /** m: from how far off its strokes are as bright as they look: under a place's own low and thick clouds, and in the weather's own storm, whose clouds let far more of it through. */
-const GLARE = [ 3500, 1900 ] as const;
+const GLARE = [ 3500, 1000 ] as const;
 /** The share of what lifts the clouds over high land that a place's own weather is lifted by: it hangs low, and the mountains round it stand out of it. */
 const LOWER = 0.45;
 /** g/m3 less, and nothing is left of a layer that belongs to one place; it is closed over all of that but for a few thin places, and ends softly, for its rim is seen from near, and about where the place does. */

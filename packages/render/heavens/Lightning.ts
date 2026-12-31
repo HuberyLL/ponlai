@@ -34,8 +34,8 @@ const DOWN = 0.35;
 const TINT: V3 = [ 0.7, 0.88, 1 ];
 /** Its light by how far off it is, so that one far out over the sea still tells; m. */
 const LIGHT = { within: 0.02, down: 0.011, nearest: 2400 };
-/** m: a storm round the origin has its strokes so far out, about. */
-const OUT = 9000;
+/** m: a storm round the origin has its strokes so far out, about; and one of a field that is nearer to the eye than so is no brighter for it. */
+const OUT = 9000, CLOSE = 3500;
 const PIECES = 24;
 
 type Random = () => number;
@@ -120,11 +120,11 @@ export function strokeNext( seed: number, t: number, share: number, ahead: numbe
 
 }
 
-/** By how much one of a field is dimmed for an eye that is nearer to it than all of them are taken to be: right under it the whole sky would be white. */
-export function nearBy( { bolt }: Stroke, { off }: Field, eye: readonly number[] ): number {
+/** By how much one of a field is dimmed for an eye that is close to it: right under it the whole sky would be white. */
+export function nearBy( { bolt }: Stroke, eye: readonly number[] ): number {
 
 	const [ x, y, z ] = bolt[ PIECES / 2 ];
-	return Math.min( Math.hypot( x - eye[ 0 ], y - eye[ 1 ], z - eye[ 2 ] ) / off, 1 ) ** 2;
+	return Math.min( Math.hypot( x - eye[ 0 ], y - eye[ 1 ], z - eye[ 2 ] ) / CLOSE, 1 ) ** 2;
 
 }
 

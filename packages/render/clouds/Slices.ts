@@ -16,6 +16,8 @@ import { placed, type Placed } from './Rounds.ts';
 type V2 = readonly [ number, number ];
 /** What is up at one end of a slice. */
 export interface End { t: number; up: readonly Up[]; sheets: readonly Sheet[]; showers: readonly Shower[] }
+/** Which block of the air a net has its middle over, whether it may be asked and is looked after, and to which one it gives way (Along.ts). */
+export type Laid = Pick<Kept, 'i' | 'j' | 'told' | 'left' | 'next' | 'gives'>;
 export interface Slice {
 	from: number;
 	to: number;
@@ -26,8 +28,7 @@ export interface Slice {
 	/** all pages of the slice, the sheets' too; and for every cloud which two of them show it */
 	pages: PageKey[];
 	which: Uint32Array<ArrayBuffer>;
-	/** which block of the air each net has its middle over, and whether it may be asked and is looked after (Along.ts) */
-	nets: Pick<Kept, 'i' | 'j' | 'told' | 'left'>[];
+	nets: Laid[];
 	/** for every block of the nets which clouds may stand in it (Lists.ts, `placesOf`) */
 	lists: Uint32Array<ArrayBuffer>;
 	/** what every block is to be looked after for */
@@ -148,7 +149,7 @@ export function sliceOf( a: End, b: End, { written, share, before, eye, nets }: 
 	const layers = [ ...a.sheets, ...b.sheets ].map( ( s ) => heightsOf( s, written( sheetPage( s, written, seen ) )! ) );
 	const { todo, list } = blocksOf( nets, { spans, layers, rain: - 1, showers: 0 } ), rain = Math.max( - 1, ...[ ...a.showers, ...b.showers ].map( ( r ) => r.base + LEAVES ) );
 	return {
-		from: a.t, to: b.t, clouds: up.length, begins, ends, pages: [ ...pages ], which, nets: nets.map( ( { i, j, told, left } ) => ( { i, j, told, left } ) ), lists: placesOf( { todo, list } ), placed: placed( nets, withRain( nets, todo, rain ), nets ),
+		from: a.t, to: b.t, clouds: up.length, begins, ends, pages: [ ...pages ], which, nets: nets.map( ( { i, j, told, left, next, gives } ) => ( { i, j, told, left, next, gives } ) ), lists: placesOf( { todo, list } ), placed: placed( nets, withRain( nets, todo, rain ), nets ),
 		top: Math.max( rain, 0, ...layers.map( ( l ) => l.roof ), spans.reduce( ( m, s ) => Math.max( m, s.high ), 0 ) ), foot: Math.min( ...layers.map( ( l ) => l.floor ), spans.reduce( ( m, s ) => Math.min( m, s.low ), 1e6 ) ), rain: Math.max( rain, 0 ), seen,
 	};
 

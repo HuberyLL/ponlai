@@ -297,7 +297,7 @@ export class Clouds {
 		this.lit = lit;
 		const before = this.nets;
 		this.nets = netsRound( ...round, this.finest, moved );
-		this.net = this.kept( kit.uniform( 'clouds, nets', Float32Array.from( this.nets.flatMap( ( n ) => [ n.x, n.y, 0, n.cell, n.tall, 0, 0, 0 ] ) ) ) );
+		this.net = this.kept( kit.uniform( 'clouds, nets', Float32Array.from( this.nets.flatMap( ( n, k ) => [ n.x, n.y, 0, n.cell, n.tall, 0, 0, 0, k + 1, 0, 0, 0 ] ) ) ) );
 		const { todo, list, blocks } = blocksOf( this.nets, this.above, lit.under && lit.under.share > 0 ? lit.under.high : - 1 ), buffer = this.kept( kit.filled( 'clouds, blocks', todo.length > 0 ? todo : new Uint32Array( 4 ) ) ), N = this.net;
 		const shapes = { ...this.shapes, list: this.kept( kit.filled( 'clouds, in blocks', list.length > 0 ? list : new Uint32Array( 1 ) ) ), N };
 		this.todo = { buffer, blocks, list: todo };

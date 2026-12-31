@@ -4,8 +4,7 @@
 // clouds in them come round the more often the finer their cells are, for a cloud goes through a small cell sooner. The clear ones only
 // need to know now and then whether a cloud shades them. What a finer net tells of is left out in the wider ones, once it is emptied.
 import { ACROSS, BLOCK, HIGH, NETS } from './Lists.ts';
-import type { Kept } from './Along.ts';
-import type { Slice } from './Slices.ts';
+import type { Laid, Slice } from './Slices.ts';
 
 const SIDE = ACROSS / BLOCK, FLOORS = HIGH / BLOCK, PLACES = SIDE * SIDE * FLOORS;
 /** Frames in which the blocks with clouds come round, for each net; and the clear ones of all. */
@@ -30,13 +29,13 @@ export interface Placed {
 }
 
 /** `busy`: the blocks with something in them, as blocksOf names them; `cells`: m, the cells of each net. */
-export function placed( nets: readonly Pick<Kept, 'i' | 'j' | 'told' | 'left'>[], busy: Uint32Array, cells: readonly { cell: number; tall: number }[] ): Placed {
+export function placed( nets: readonly Laid[], busy: Uint32Array, cells: readonly { cell: number; tall: number }[] ): Placed {
 
 	const how = new Uint8Array( NETS * PLACES ), places: number[] = [];
 	nets.forEach( ( { left }, k ) => { if ( left ) how.fill( 2, k * PLACES, ( k + 1 ) * PLACES ); } );
 	for ( let k = 1; k < NETS; k ++ ) {
 
-		if ( ! nets[ k - 1 ].told ) continue;
+		if ( ! nets[ k - 1 ].told || nets[ k - 1 ].left ) continue;
 		const { cell, tall } = cells[ k ], x0 = nets[ k ].i - SIDE / 2, y0 = nets[ k ].j - SIDE / 2, wide = cell * BLOCK;
 		for ( let sy = 0; sy < SIDE; sy ++ ) for ( let sx = 0; sx < SIDE; sx ++ ) {
 
