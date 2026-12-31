@@ -80,7 +80,10 @@ export class BookIndex {
 	}
 
 	/** Whether there is room for these pages all at once, with a share of it to `spare`. */
-	fits( keys: Iterable<PageKey>, spare = 0 ): boolean {
+	fits( keys: Iterable<PageKey>, spare = 0 ): boolean { return this.share( keys ) <= 1 - spare; }
+
+	/** What share of a book's room these pages take all at once. */
+	share( keys: Iterable<PageKey> ): number {
 
 		const once = new Set<string>();
 		let bricks = 0, words = 0;
@@ -95,7 +98,7 @@ export class BookIndex {
 
 		}
 		// ( the places in `words` are never quite without gaps )
-		return bricks <= this.room * ( 1 - spare ) && words < WORDS * 0.9 * ( 1 - spare ) && once.size < PAGES * ( 1 - spare );
+		return Math.max( bricks / this.room, words / ( WORDS * 0.9 ), once.size / PAGES );
 
 	}
 

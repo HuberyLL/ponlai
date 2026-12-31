@@ -10,6 +10,7 @@ let make: ( ( ask: Ask ) => Slice ) | null = null;
 function begin( { told, file, long, finest }: Begin ): ( ask: Ask ) => Slice {
 
 	const index = new BookIndex( file ), skies = skiesBy( told, index.library ), ends = new Map<number, End>(), along = new Along( finest );
+	let before: Slice[ 'pages' ] = [];
 	const end = ( n: number ): End => {
 
 		let one = ends.get( n );
@@ -24,7 +25,8 @@ function begin( { told, file, long, finest }: Begin ): ( ask: Ask ) => Slice {
 	};
 	return ( { k, eye, seen } ) => {
 
-		const [ a, b ] = [ end( k ), end( k + 1 ) ], mid = ( a.t + b.t ) / 2, slice = sliceOf( a, b, { written: ( key ) => index.written( key ), fits: ( keys, spare ) => index.fits( keys, spare ), eye, nets: along.next( eye, [ told.wind[ 0 ] * mid, told.wind[ 1 ] * mid ] ) }, seen );
+		const [ a, b ] = [ end( k ), end( k + 1 ) ], mid = ( a.t + b.t ) / 2, slice = sliceOf( a, b, { written: ( key ) => index.written( key ), share: ( keys ) => index.share( keys ), before, eye, nets: along.next( eye, [ told.wind[ 0 ] * mid, told.wind[ 1 ] * mid ] ) }, seen );
+		before = slice.pages;
 		for ( const n of ends.keys() ) if ( n <= k ) ends.delete( n );
 		return slice;
 

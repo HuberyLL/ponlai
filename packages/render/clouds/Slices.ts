@@ -42,8 +42,10 @@ export interface Slice {
 
 /** Numbers of a cloud, as shape.wgsl reads them. */
 export const CLOUD = 24;
-/** A cell of a page as a share of the distance, below which finer ones show nothing more; and how much of the book stays free for the pages of the next slice, or before a crowded sky goes back to finer ones. */
-const SEEN = 0.002, SPARE = [ 0.05, 0.18 ];
+/** A cell of a page as a share of the distance, below which finer ones show nothing more; and how much of the book stays free: less than the first, and the sky gets a little coarser while its new pages still find room beside the old ones; more than the second, and it goes back to finer ones, or begins with them. */
+const SEEN = 0.002, SPARE = [ 0.12, 0.18 ], FULL = 0.97;
+/** At this share of the distance every page is in its coarsest cells. */
+const COARSE = 0.1;
 /** m from which a shower comes over the foot of its cloud. */
 const LEAVES = 150;
 /** g/m3 less, and a cloud is not there. */
@@ -51,14 +53,17 @@ const AWAY = 3;
 
 export interface SliceOptions {
 	written( key: PageKey ): PageFile | null;
-	fits( keys: readonly PageKey[], spare: number ): boolean;
+	/** what share of the book pages take */
+	share( keys: readonly PageKey[] ): number;
+	/** the pages of the slice before, which stay up while those of this one come */
+	before: readonly PageKey[];
 	/** m, where the eye will be, and the nets round it */
 	eye: V2;
 	nets: readonly Kept[];
 }
 
 /** `seen`: that of the slice before. */
-export function sliceOf( a: End, b: End, { written, fits, eye, nets }: SliceOptions, seen = SEEN ): Slice {
+export function sliceOf( a: End, b: End, { written, share, before, eye, nets }: SliceOptions, seen = SEEN ): Slice {
 
 	const later = new Map( b.up.map( ( q ) => [ q.who, q ] ) ), pairs: [ Up, Up ][] = [], gone = ( q: Up ): Up => ( { ...q, wet: q.wet - AWAY } );
 	for ( const q of a.up ) {
@@ -103,13 +108,21 @@ export function sliceOf( a: End, b: End, { written, fits, eye, nets }: SliceOpti
 		return { up, over: [ ...a.sheets, ...b.sheets ].map( ( s ) => numbered( sheetPage( s, written, fine ) ) ) };
 
 	};
+	// The book holds two slices at a time, and for an eye that goes fast the next one is another sky: there must be room for this one beside the one before
+	// ( more than FULL never ), and then for as much that is new again.
+	const stays = share( before ), fits = ( spare: number ): boolean => {
+
+		const both = share( [ ...before, ...pages ] );
+		return both <= FULL && share( pages ) + ( stays > 0 ? both - stays : 0 ) <= 1 - spare;
+
+	};
 	// a crowded sky may need more than the book holds: then all of it is a little coarser, until there is room to spare
 	let what = shown( seen );
-	while ( ! fits( pages, SPARE[ 0 ] ) ) what = shown( seen *= 1.15 );
+	while ( ! fits( SPARE[ stays > 0 ? 0 : 1 ] ) && seen < COARSE ) what = shown( seen *= 1.15 );
 	while ( seen > SEEN ) {
 
 		const finer = Math.max( seen / 1.15, SEEN ), other = shown( finer );
-		if ( ! fits( pages, SPARE[ 1 ] ) ) {
+		if ( ! fits( SPARE[ 1 ] ) ) {
 
 			what = shown( seen );
 			break;
