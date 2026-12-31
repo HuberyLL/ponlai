@@ -366,6 +366,8 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 			return { list, kinds };
 
 		};
+		// ( what all goes into one block is one, or a thing whose last triangles are of both forms would never come to an end )
+		if ( wide.length === 0 && [ ...loose, ...lone ].reduce( ( sum, i ) => sum + Math.max( triangles[ i ], triangles[ i ] * 3 / CORNERS * TRIANGLES ), 0 ) <= TRIANGLES ) loose.push( ...lone.splice( 0 ) );
 		for ( const some of [ loose, lone ] ) for ( const box of some.length > 0 ? packed( some, ( i, k ) => middle[ i * 3 + k ], ( i ) => fill[ i ], TRIANGLES ) : [] ) {
 
 			const { list, kinds } = take( box );

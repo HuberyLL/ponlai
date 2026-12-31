@@ -11,6 +11,7 @@
 // - stains on a flat plate, which has no shape to lose, are still there where they are many pixels wide;
 // - what is written down of a thing's corners, in either form, reads back as it was built;
 // - where two materials meet, each keeps what its corners carry;
+// - what is left of a thing in the end comes together in one block, whatever it is made of;
 // - the same input gives the same bytes.
 // Which blocks a view takes is found by the rule of the shader (packages/render/detail/walk.wgsl), written again here.
 //
@@ -309,6 +310,14 @@ const bytes = ( t ) => { const p = pack( [ t ] ); return Buffer.concat( [ p.node
 
 	const { corners } = build( 'beam', beam( 12 ), [ stone, { ...stone, name: 'end' } ] );
 	for ( let o = CORNER.tone; o < corners.length; o += S ) assert.ok( Math.abs( corners[ o ] - 0.5 ) < 0.05, 'beam: a corner of one of two materials has lost what it carries' );
+
+}
+{
+
+	// ( leaves, and one triangle of another material whose corners differ: the last of both end in one block, or there is always one level more )
+	const m = leaves( 400, 0.3 ), last = m.corners.length / S, corner = ( x, y, n ) => [ x, y, 0, ...n, 0, 0, 0.5, 0.5, 0.5, 0.5, 0, 0, 0 ];
+	const { report } = build( 'odd one', { corners: Float32Array.from( [ ...m.corners, ...corner( 0, 0, [ 0, 0, 1 ] ), ...corner( 0.1, 0, [ 1, 0, 0 ] ), ...corner( 0, 0.1, [ 0, 1, 0 ] ) ] ), index: Uint32Array.from( [ ...m.index, last, last + 1, last + 2 ] ), material: Uint8Array.from( [ ...m.material, 1 ] ) }, [ leaf, { ...stone, name: 'end' } ] );
+	assert.ok( report.levels.length < 20, `odd one: ${ report.levels.length } levels of a few hundred triangles` );
 
 }
 assert.ok( bytes( build( 'crowd', leaves( 4000, 0.3 ), [ leaf ] ) ).equals( bytes( crowd ) ), 'the same leaves gave other bytes' );
