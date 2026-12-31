@@ -6,13 +6,13 @@
 //!use stock.wgsl
 
 @group( 0 ) @binding( 23 ) var grams: texture_3d<f32>;
-@group( 0 ) @binding( 36 ) var<uniform> B: vec4u;					// from where on the old bricks are done this time, and from where on free places are taken
+@group( 0 ) @binding( 36 ) var<uniform> B: vec4u;					// from where on the old bricks are done this time, and from where on free places are taken; z: how many are done, but for the first ones, of which there may be more ( Stock.ts )
 @group( 0 ) @binding( 37 ) var stock_out: texture_storage_3d<rg8unorm, write>;
 @group( 0 ) @binding( 38 ) var<storage, read_write> table_out: array<vec2u>;
 @group( 0 ) @binding( 39 ) var<storage, read_write> free: array<atomic<u32>>;	// keep.wgsl
 @group( 0 ) @binding( 42 ) var<storage, read> asks: array<u32>;		// asks.wgsl
 
-const LISTS = array<u32, 3>( 16u, 16400u, 49168u );
+const LISTS = array<u32, 4>( 16u, 16400u, 49168u, 12304u );
 const MOST = 64u;				// clouds that may come near a brick
 const SIDES = 6u;				// places each way at which a brick asks whether a cloud does
 var<workgroup> maybe: array<u32, MOST>;
@@ -73,10 +73,14 @@ fn nears( c: Cloud, w: vec3f, cell: f32 ) -> bool {
 
 }
 
-// The n-th of the bricks asked for: first those that are missing, then the old ones; none beyond.
-fn brick_of( n: u32 ) -> u32 {
+// The n-th of the bricks asked for: first those without which a look knows nothing, then the others that are missing, then the old ones; none beyond.
+fn brick_of( n_: u32 ) -> u32 {
 
-	let missing = min( asks[ 0 ], LISTS[ 1 ] - LISTS[ 0 ] );
+	let first = min( asks[ 3 ], LISTS[ 1 ] - LISTS[ 3 ] );
+	if ( n_ < first ) { return asks[ LISTS[ 3 ] + n_ ]; }
+	if ( n_ >= B.z ) { return 0xffffffffu; }
+	let n = n_ - first;
+	let missing = min( asks[ 0 ], LISTS[ 3 ] - LISTS[ 0 ] );
 	if ( n < missing ) { return asks[ LISTS[ 0 ] + n ]; }
 	let old = min( asks[ 1 ], LISTS[ 2 ] - LISTS[ 1 ] );
 	if ( n - missing >= old ) { return 0xffffffffu; }

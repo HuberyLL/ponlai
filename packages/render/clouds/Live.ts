@@ -234,6 +234,7 @@ export class LiveClouds {
 			if ( done.bricks ) {
 
 				encoder.clearBuffer( b.asked, 0, 8 );
+				encoder.clearBuffer( b.asked, 12, 4 );
 				encoder.clearBuffer( b.asked, 44, 16 );
 				encoder.clearBuffer( b.asked, ASKED.ofBricks * 4 );
 
@@ -453,7 +454,7 @@ export class LiveClouds {
 
 		const told = new Uint32Array( await this.kit.read( this.buffers.asked, 0, 64 ) ), [ free, taken ] = new Uint32Array( await this.kit.read( this.stock.free, 0, 8 ) ), [ paths ] = new Uint32Array( await this.kit.read( this.rota.count & 1 ? this.buffers.deeper1 : this.buffers.deeper0, 0, 4 ) ), [ ended, begun ] = new Uint32Array( await this.kit.read( this.buffers.next, 0, 8 ) ), there = new Float32Array( await this.kit.read( this.buffers.next, ( NEXT - WIDELY - PARTS * 22 ) * 4, PARTS * 88 ) );
 		const parts = ( j: number, times: number ): string => Array.from( { length: NETS }, ( _, k ) => { const all = Array.from( { length: PARTS / NETS }, ( __, n ) => PARTS / NETS * k + n ).filter( ( n ) => there[ 16 * n + 11 ] > 25600 ).map( ( n ) => times * there[ PARTS * 16 + 6 * n + j ] ).sort( ( a, b ) => a - b ); return all.length ? [ all[ 0 ], all[ all.length >> 1 ], all[ all.length - 1 ] ].map( ( v ) => v.toFixed( 2 ) ).join( ' ' ) : '-'; } ).join( ' | ' );
-		return { bricks: told[ 0 ], old: told[ 1 ], slow: Math.round( new Float32Array( told.buffer )[ 8 ] * 100 ) / 100, crowded: Math.round( new Float32Array( told.buffer )[ 9 ] * 100 ) / 100, eager: Math.round( new Float32Array( told.buffer )[ 10 ] * 1000 ) / 1000, grains: told[ 2 ], paths, ended, begun, free, taken, blocks: this.rounds.waiting, stock: await this.stock.used( this.rota.count ), luck: parts( 1, 1 ), drifts: parts( 4, 1000 ), 'drifts of the red': parts( 3, 1000 ), 'and of the blue': parts( 5, 1000 ), ...told[ 11 ] > 0 ? { 'turns on the way, to the lamp, in rain and ice, waiting': told.slice( 11, 15 ).join( ' ' ) } : {} };
+		return { bricks: told[ 0 ], needed: told[ 3 ], old: told[ 1 ], slow: Math.round( new Float32Array( told.buffer )[ 8 ] * 100 ) / 100, crowded: Math.round( new Float32Array( told.buffer )[ 9 ] * 100 ) / 100, eager: Math.round( new Float32Array( told.buffer )[ 10 ] * 1000 ) / 1000, grains: told[ 2 ], paths, ended, begun, free, taken, blocks: this.rounds.waiting, stock: await this.stock.used( this.rota.count ), luck: parts( 1, 1 ), drifts: parts( 4, 1000 ), 'drifts of the red': parts( 3, 1000 ), 'and of the blue': parts( 5, 1000 ), ...told[ 11 ] > 0 ? { 'turns on the way, to the lamp, in rain and ice, waiting': told.slice( 11, 15 ).join( ' ' ) } : {} };
 
 	}
 

@@ -42,6 +42,7 @@ const LATE = 6.0;				// a brick that has stood so many times too long is as good
 override AWAY: f32 = 3.0;		// and the picture of the whole sky, which looks in every second frame and at far more of them than the camera does, waits so many times as long before it asks
 const DRIPS = vec2f( 300.0, 0.08 );	// m from one place in rain to the next, or as a share of the distance
 const BEYOND = 0xffffffffu;		// what is said of a place where a shelf has no bricks any more
+const NONE = 0xffffffffu;		// no brick ( those of a finer shelf lie before those of a coarser one in the table )
 var<private> state_of: u32;		// what the table says of the brick that was asked last
 var<private> bare_lo: vec3f;	// the box round the last place that has no cloud, if it has none
 var<private> bare_hi: vec3f;
@@ -73,7 +74,8 @@ fn comes( w: vec3f ) -> bool {
 
 }
 
-// How much cloud a cubic metre holds at a place, by one shelf. What is missing there is asked for.
+// How much cloud a cubic metre holds at a place, by one shelf. If its brick is missing, `missing` says which that is.
+var<private> missing: u32;
 fn by_shelf( kind: u32, shelf: u32, w: vec3f ) -> f32 {
 
 	let s = S.shelves[ kind * SHELVES + shelf ];
@@ -97,7 +99,7 @@ fn by_shelf( kind: u32, shelf: u32, w: vec3f ) -> f32 {
 
 		state_of = MISSING;
 		if ( state_ >= 2u && homes[ state_ - 2u ].home == i + 1u ) { atomicStore( &homes[ state_ - 2u ].seen, S.frame ); }
-		ask( BRICKS, OF_BRICKS, i );
+		missing = i;
 		return 0.0;
 
 	}
@@ -126,15 +128,24 @@ fn by_shelf( kind: u32, shelf: u32, w: vec3f ) -> f32 {
 }
 
 // The same by the shelf for a step so long, or by a coarser one while that is missing, or where that ends.
+//
+// Where none of them has it, only the coarsest is asked for, and before all others: when the eye comes out of a thick cloud all of the sky is missing at once,
+// and of the finest there are more bricks in it than the stock holds. Of those a few hundred do, so that all of the picture is there in a round or two and
+// then grows finer; or it would come piece by piece, and what stood there before would stay till then.
 fn by_kind( kind: u32, w: vec3f, h: f32 ) -> f32 {
 
 	let shelf = u32( clamp( floor( log2( h / FINEST ) + S.finer[ kind ] + own_shelf + crowded ), 0.0, f32( SHELVES ) - 1.0 ) );
+	var finest = NONE;
 	for ( var k = shelf; k < min( shelf + 3u, SHELVES ); k ++ ) {
 
 		let v = by_shelf( kind, k, w );
-		if ( state_of != MISSING && state_of != BEYOND ) { return v; }
+		if ( state_of == BEYOND ) { continue; }
+		if ( state_of == MISSING ) { finest = min( finest, missing ); continue; }
+		if ( finest != NONE ) { ask( BRICKS, OF_BRICKS, finest ); }
+		return v;
 
 	}
+	if ( finest != NONE ) { ask( NEEDED, OF_BRICKS, missing ); }
 	lacks = 2u;
 	state_of = MISSING;
 	return 0.0;

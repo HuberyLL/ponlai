@@ -11,6 +11,6 @@ fn want_light( w: vec3f ) {
 	// ( one that is left behind knows enough of it: the one that takes over has to )
 	let next = min( u32( N[ k ].next ), NETS - 1u );
 	if ( ( N[ k ].gives > 0.0 || rnd() < gives_way( k, w ) ) && tells( next, w ) ) { k = next; }
-	ask( LIGHT, LISTS[ 3 ], grain_by( k, w ) );
+	ask( LIGHT, OF_GRAINS, grain_by( k, w ) );
 
 }
