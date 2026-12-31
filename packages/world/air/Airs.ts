@@ -118,7 +118,7 @@ export const AIRS: Readonly<Record<string, Air>> = {
 	// the thunder's own lake: it never clears up here, all is slate and violet, and the water has a charge on it that glows
 	thunder: {
 		weather: 'storm', sky: { turns: [ 1.25, 0.72, 1.45 ], sun: [ 0.86, 0.84, 1 ], haze: 1.4 }, dust: { colour: [ 0.72, 0.69, 0.92 ], thick: 0.045, tall: 420 }, uneven: 0.85, glow: { light: [ 0.03, 0.016, 0.075 ], tall: 260 },
-		pools: 0.2, rains: 0.7, drifts: { motes: 0.25 }, motes: [ 0.7, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.94, 0.94, 1.12 ], lights: [ 1, 0.975, 1.05 ], chroma: 0.72, blues: 0.72, print: 1.12, fill: 1.3, foot: 0.035, ev: - 0.65 }, glares: 0.2,
+		pools: 0.2, rains: 0.7, drifts: { motes: 0.25 }, motes: [ 0.7, 0.55, 1 ], lean: { ...SOFT, darks: [ 0.94, 0.94, 1.12 ], lights: [ 1, 0.975, 1.05 ], chroma: 0.72, blues: 0.72, print: 1.12, fill: 1.5, foot: 0.04, ev: - 0.35 }, glares: 0,
 	},
 	// where the foxes with nine tails are: a rose haze in which nothing is quite sure, and small blue fires once it gets dark
 	foxes: {
