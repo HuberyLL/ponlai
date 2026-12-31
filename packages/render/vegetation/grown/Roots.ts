@@ -30,6 +30,8 @@ export interface Roots {
 	radius: Span;
 	/** how strongly it turns aside on its way, radians, and over how many metres */
 	swing: number;
+	/** in the air, metres from one bend to the next (1.1): as many times more as the root is larger than a common tree's, or a long one is kinked all over */
+	sway?: number;
 	over: number;
 	/** the usual number of forks on its way, and how far the two part, radians */
 	forks?: number;
@@ -117,7 +119,7 @@ export function growRoots( mesh: GrownMesh, roots: Roots, stem: ( height: number
 		} );
 		const ground: Vec[] = flat.map( ( [ x, z ], i ) => {
 
-			const u = i / n, r = radius[ i ], waves = 0.5 * r * fbm2( i * step * 1.7 + o, 31, 2 );
+			const u = i / n, r = radius[ i ], waves = 0.5 * r * fbm2( i * step * ( roots.sway ? 1.9 / roots.sway : 1.7 ) + o, 31, 2 );
 			return [ x, over[ i ] + r * mix( 0.42, - 1.15, smoothstep( 0.62, 1, u ) ) + waves, z ];
 
 		} );
@@ -176,7 +178,7 @@ export function growRoots( mesh: GrownMesh, roots: Roots, stem: ( height: number
 		for ( let k = 0; k <= n; k ++ ) {
 
 			const t = k / n, s = 1 - t, sway = 0.1 * roots.swing * line * Math.sin( Math.PI * t );
-			air.push( [ 0, 1, 2 ].map( ( q ) => s * s * from[ q ] + 2 * s * t * c[ q ] + t * t * to[ q ] + ( q === 1 ? 0.3 : 1 ) * sway * fbm2( t * line * 0.9 + o, 20 * q, 2 ) ) as Vec );
+			air.push( [ 0, 1, 2 ].map( ( q ) => s * s * from[ q ] + 2 * s * t * c[ q ] + t * t * to[ q ] + ( q === 1 ? 0.3 : 1 ) * sway * fbm2( t * line * ( roots.sway ? 1 / roots.sway : 0.9 ) + o, 20 * q, 2 ) ) as Vec );
 
 		}
 		one( air, to[ 0 ], to[ 2 ], a + gauss( rng ) * 0.15, mix( roots.run[ 0 ], roots.run[ 1 ], rng() ), r0, 0, 0, 0 );
