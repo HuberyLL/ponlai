@@ -127,6 +127,8 @@ const GIVES = 4, LIES = 3000, TURNS = 8, SPILLS = 200;
 
 /** What the hands are fitted to: a body on its feet (`turns`, `places`: legs, from the ground under it). */
 export interface Holding {
+	/** its fingers as long as its hands are empty (Fingers.ts `Grasp.bends`) */
+	fingers: ArrayLike<number>;
 	library: Library;
 	body: BodyFigure;
 	space: Space;
@@ -939,7 +941,7 @@ export class Hands {
 			seenFrom( grips, i * 3, now.turned, 0, _p, 0 );
 
 		}
-		if ( body.fingers ) this.clasp( dt, body.fingers, turns, places );
+		if ( body.fingers ) this.clasp( dt, body.fingers, by.fingers, turns, places );
 		this.fresh = false;
 
 	}
@@ -1488,7 +1490,7 @@ export class Hands {
 	}
 
 	// The fingers of each hand, closed on the load by its share in it.
-	private clasp( dt: number, fingers: readonly [ Fingers, Fingers ], turns: Float32Array, places: Float32Array ): void {
+	private clasp( dt: number, fingers: readonly [ Fingers, Fingers ], free: ArrayLike<number>, turns: Float32Array, places: Float32Array ): void {
 
 		const { load, share, leg, single, now } = this;
 		for ( const i of SIDES ) {
@@ -1496,7 +1498,7 @@ export class Hands {
 			const hand = i ? J.rightHand : J.leftHand;
 			if ( ! load || share[ i ] < 1e-3 ) {
 
-				this.grasp.close( dt, i, fingers[ i ], 0, null, this.fresh );
+				this.grasp.close( dt, i, fingers[ i ], 0, null, this.fresh, free );
 				continue;
 
 			}
@@ -1512,7 +1514,7 @@ export class Hands {
 				turn( _v, 0, _q, 0, _v, 0 );
 				return gapTo( load, ( _v[ 0 ] + _u[ 0 ] ) * leg, ( _v[ 1 ] + _u[ 1 ] ) * leg, ( _v[ 2 ] + _u[ 2 ] ) * leg, single ) / leg;
 
-			}, this.fresh );
+			}, this.fresh, free );
 
 		}
 

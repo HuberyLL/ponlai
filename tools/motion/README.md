@@ -74,6 +74,7 @@ A stretch:
 | `close` | The longest gap in a way that is still part of it (s; 0.4). |
 | `cutoff` | A low-pass of its own (Hz), for a blow or a throw. |
 | `rough` | It is a fall, a leap or a blow: its joints may stop harder, its head be tucked further and its feet be off the ground for longer than in a body that goes about its day (`sound.mjs`). |
+| `wrapped` | The fingers of the one hand lie round those of the other: they are left out, for on hands that are thicker than the performer's the one would be in the other. |
 | `skeleton` | Another performer's skeleton, for a take lent to a set. |
 | `on` | The seconds it goes on for past its end, by its last stride gone through again and again, or by its last step and that one's mirror image where the performer goes straight on (`stride.mjs`): a room lets a person run for a second or two. The build fails where none ends as it began. |
 
@@ -117,6 +118,7 @@ which lies along the world's axes in the T pose.
 | `kickcap`, `emokine` | `.mvnx` and `.xlsx` of a suit of sensors | `python3 tools/motion/convert/xsens.py <folder> artifacts/motion-takes/<source>` |
 | `emm-upc` | `.bvh` with other rests | `python3 tools/motion/convert/emm-upc.py <DataEMM> artifacts/motion-takes/emm-upc` |
 | `lanna` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/lanna.py <dumps> artifacts/motion-takes/lanna` |
+| `course` | `.glb` of a character's bones | `python3 tools/motion/convert/course.py artifacts/motion-takes/course <glb>...` |
 | `mixamo` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/mixamo.py <dumps> artifacts/motion-takes/mixamo` (its header says how the files are named) |
 | `jbear`, `rapa`, `rapa-mage`, `backalley` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/vendors.py <dumps> <out>` |
 
@@ -129,6 +131,9 @@ from the one to the other in this order:
 1. **How each bone is turned.** Markers tell a bone's direction well and its turn about its own length badly. So
    the directions are kept and the turns are found: an elbow and a knee are hinges, a foot turned over is turned
    back, and the spine shares what the chest is turned by.
+   A T pose is its solver's drawing, and some have the shoulders higher in it than people do. Whoever was captured on
+   such a one has his turned down for good, and the skin of a figure's neck and back is dragged with them. So a take whose
+   shoulders are mostly far from where a person's are has the drawing put right, not the motion.
 2. **The hands.** How far a palm is turned over is one angle for all of the arm below the elbow, less than half
    round either way from how palms mostly face. Half of it is the forearm's and half the wrist's, and an arm held
    straight turns from the shoulder on. A hand bent as no person's is has had its markers lost, or taken for
@@ -145,6 +150,11 @@ from the one to the other in this order:
    performer on his own bones, and the standard body is fitted to that as a figure is to the library
    ([The fit](../../packages/motion/README.md#the-fit)). A leg is as long as the performer's, read from how far it
    ever stretches, and no straighter than one is in a body that moves (`packages/motion/Feet.ts` `REACHES`).
+
+6. **The fingers**, where the take has them (`SOURCES` `fingers`: the names of their joints). Each is read as how far it leans aside and
+   how far it is bent at each joint (`packages/motion/Fingers.ts` `Shape`), from where its bones point. Many a skeleton
+   has finger joints that nothing ever moved: a hand counts as captured only where one of them really turns. The library
+   keeps the fingers of the stretches that have them and no others; everywhere else a figure's hands are as at rest.
 
 What none of this mends is left out of the manifest.
 
@@ -164,4 +174,4 @@ that weighs this does not get into such a moment by the way.
    the second.
 4. Read the way on the figures: `node tools/motion/verify-moves.mjs --all --table` prints the worst moment of
    every way and names its second; `node tools/motion/motion-sheet.mjs <way> 0 14 --every 6` shows it. Then run
-   `node tools/motion/verify-holds.mjs`.
+   `node tools/motion/verify-holds.mjs` and `node tools/motion/verify-parts.mjs`.

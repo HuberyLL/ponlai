@@ -1,7 +1,7 @@
 import type { BodyFigure, BodyPlace } from './Performer.ts';
 import { newLying, singly, type Hold, type Load } from './Load.ts';
 import { smooth } from './Feet.ts';
-import { BONES, FINGERS_A_HAND } from './Fingers.ts';
+import { BENDS } from './Fingers.ts';
 import { laidOver } from './Fit.ts';
 import { inHand, pointOf, toolOf, type Held } from './Hands.ts';
 import { PALM, type Tool } from './Library.ts';
@@ -66,10 +66,12 @@ export class Moment {
 	 * hands as they are seen) to 1 (it is where this says) */
 	readonly at = Float64Array.of( 0, 0, 0, 0, 0, 0, 1 );
 	near = 1;
-	/** how much further than the figure rests its fingers' joints are bent */
-	readonly bends = new Float64Array( 2 * FINGERS_A_HAND * BONES );
-	/** the way of moving it shows (null: between two), and the library's moment it follows */
+	/** how much further than the figure rests its fingers' joints are bent, and how far each leans aside (Fingers.ts) */
+	readonly bends = new Float64Array( BENDS );
+	/** the way of moving it shows (null: between two), and the one it shows over its hips where that is another (Above.ts); and the library's
+	 * moment it follows */
 	way: string | null = null;
+	above: string | null = null;
 	take = '';
 	frame = 0;
 	mirrored = false;
@@ -79,19 +81,21 @@ export class Moment {
 export class Shown {
 
 	/** the pose the figure takes: each joint's turn in the body's space, and its place there (m); and how much further
-	 * than the figure rests its fingers' joints are bent (Fingers.ts) */
+	 * than the figure rests its fingers' joints are bent, and how far each leans aside (Fingers.ts) */
 	readonly turns = new Float32Array( COUNT * 4 );
 	readonly places = new Float32Array( COUNT * 3 );
-	readonly bends = new Float64Array( 2 * FINGERS_A_HAND * BONES );
+	readonly bends = new Float64Array( BENDS );
 	/** what it has to do with, and whether its hands hold it; the middle of that (world, m), and its turn there */
 	load: Load | null = null;
 	held = false;
 	readonly at = new Float64Array( 3 );
 	readonly turned = Float64Array.of( 0, 0, 0, 1 );
-	/** the way of moving it shows (null: between two), and the moment of the library it follows, for a check or a page
-	 * that shows it */
+	/** the way of moving it shows (null: between two), the one it shows over its hips where that is another, and the moment of the library it
+	 * follows, for a check or a page that shows it */
 	way: string | null = null;
+	above: string | null = null;
 	readonly moment = { frame: 0, mirrored: false, take: '' };
+
 
 	private readonly space = new Space();
 	private readonly kept = Array.from( { length: KEPT }, () => new Moment() );
@@ -218,6 +222,7 @@ export class Shown {
 		through( bends, 0, m0.bends, m1.bends, m2.bends, m3.bends, 0, bends.length );
 		for ( let k = 0; k < places.length; k ++ ) places[ k ] *= leg;
 		this.way = m.way;
+		this.above = m.above;
 		moment.frame = m.frame;
 		moment.mirrored = m.mirrored;
 		moment.take = m.take;

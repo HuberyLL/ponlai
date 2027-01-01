@@ -96,6 +96,39 @@ Three rules follow for whoever changes the fit:
 The library's motions are all kept on one standard body, and were given to it by the same fit, with the performer as
 the captured person ([tools/motion/standard.mjs](../../tools/motion/standard.mjs)).
 
+## What is done over the hips by itself
+
+People wave, speak and strike as they walk. That is two motions at once, and no library has every pair of them. So a body may be
+given a second moment of the library for all that is over its hips (`Intent.upper`, [Above.ts](Above.ts)): the back, the neck, the head
+and both arms. The hips and the legs go by the first, as ever.
+
+- **The chest is turned as the captured one's is, seen from the way that body goes**, and not from its pelvis, which sways with
+  each step. To that comes what the chest of the walking body itself sways by, so that the two are of one body.
+- **It is put together before the fit.** The performer lays the one over the other where it reads the library, and all that
+  comes after knows one captured pose: the fit, the feet, what is seen.
+- **The legs are chosen by the legs alone** while it lasts, so what the arms do never changes where a body walks. And what
+  either half is off by, as it passes to another moment, dies away in a time of its own.
+- **Who is at an act and is then sent off goes on with it** over his hips from the moment he is at, and walks. He need not end it first.
+- It waits while both hands carry something.
+
+An act (`through` in the library) is done once and gives way to the legs' own motion; `nth`, when it changes, begins it anew. A way that can
+be gone on with goes on.
+
+## The fingers
+
+A hand's shape is twenty numbers ([Fingers.ts](Fingers.ts) `Shape`): of each finger how far it leans aside, and how far each of
+its three joints is bent. They are read from where the bones point, never from how a skeleton counts its turns, so a shape
+means the same on any hand, left or right. Whatever is the first of these to be there says what shape a hand has:
+
+1. what it holds: each finger bends until it touches that;
+2. the shape it is asked for (`Intent.shapes`), another for each hand if need be, by its name ([Shapes.ts](Shapes.ts) `SHAPES`: flat, a
+   fist, two fingers held out as a sword, a pinch; a new one is a line of twenty numbers there);
+3. the captured one, where the performer's fingers were captured;
+4. the figure's own at rest.
+
+They pass from one to another as anything else does that a body moves. A thumb turns about its own length as it comes before
+the palm; no capture tells that well, so it is worked out from how far it is bent.
+
 ## What the hands hold
 
 Any thing is held as a person of the body's size would hold it, and none needs a motion of its own. Three
@@ -153,7 +186,7 @@ of the library, and what its hands are at.
 - **Each is drawn into its place** with the least jerk, from the speed it has, and in no less time than that takes.
 - **What touches, touches.** Hands that meet come to the middle between where the two have theirs, or as near to it as the smaller one's
   arm gets; a hand that lies on the other comes to the same place of the skin that one has. It is one more thing asked of the whole body
-  in the fit, and each keeps its arms out of the other's body as out of its own, on the side of it the captured arm is on, from when
+  in the fit, and each keeps its arms, its shins and its feet out of the other's body as out of its own, on the side of it the captured one is on, from when
   they come near each other on.
 - **Two of unlike size** are as far apart as goes with their mean size, and get as far with each step as the smaller can.
 - What can be gone on with (walking arm in arm, talking) goes on from its end by the same question, for as long as it is asked for; two
@@ -196,7 +229,7 @@ not a plain box. The names of a rig's finger bones are optional (`RigNames.finge
 keep the fingers of its rest pose.
 
 `Intent` ([Performer.ts](Performer.ts)) is all a game says: the way to move in (`way`), the one to get
-there in (`by`), where the point it follows will be (`where`), the place and the facing in the end
+there in (`by`), what is done over the hips by itself (`upper`), the shapes of the hands (`shapes`), where the point it follows will be (`where`), the place and the facing in the end
 (`to`), the load (`load`) and where that lies in the world (`lies`). One who is struck down is asked for `fall`, and one whose
 strength goes for `collapse`, with no place to be at (`to: null`), for as long as he is to lie; he gets up when he is asked for
 anything else. `put` in such a way lays him down as it would have left him. `performer.shown` ([Shown.ts](Shown.ts)) is all
@@ -219,7 +252,7 @@ The same calls give the same motion: no clock and no random number is read.
 
 ## Checking it
 
-`npm run check` runs two, each with planted faults of its own (`--faults`):
+`npm run check` runs three, each with planted faults of its own (`--faults`):
 
 - `tools/motion/verify-moves.mjs` plays every way of moving and every thing carried on the figures of `packages/figure`, and
   reads their skin for what no person's body does: a part through another, a foot that stands in the air, a hand
@@ -227,7 +260,9 @@ The same calls give the same motion: no clock and no random number is read.
   or stoops before the captured one does. It has two of them do all that two do together, and reads as well whether they
   begin, whether their hands are on each other, and whether one is in the other. `--all --table` prints each motion's worst moment;
 - `tools/motion/verify-holds.mjs` has bodies of four kinds carry a general set of things, a nut to a crate, and reads
-  how each is held; and has them take a thing up from wherever they stand about it.
+  how each is held; and has them take a thing up from wherever they stand about it;
+- `tools/motion/verify-parts.mjs` has three bodies walk with something else done over their hips, and reads whether the legs
+  and the arms each do what they would alone; and reads each named shape of a hand from the bones that are drawn.
 
 `motions.html` shows any way of moving on a figure
 ([The motion preview](../../docs/reference/url-options.md#the-motion-preview)).

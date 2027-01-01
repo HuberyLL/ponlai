@@ -8,12 +8,13 @@
 // hands, or on a shoulder, is shown with a box or a log, taken up at the start and put down at the end. Any thing of the
 // general set (things.ts) may be chosen instead: the figure takes it up, does with it what a hand that holds something
 // may do on the spot, and carries it off, each held as its shape and weight say. It is stepped at a fixed step from its
-// start, so the pose at a time is the same whatever showed before it.
+// start, so the pose at a time is the same whatever showed before it. And any way may be done over its hips alone
+// while its legs walk on, from the middle of a step to the middle of another; an act is done again a little after it is over.
 //
 // The preview draws it (MotionPlayer.ts), and tools/motion/verify-moves.mjs reads the same plays for what no
 // person's body does.
 import { usualWalk, type Sex } from '../../packages/figure/data.ts';
-import { holdOf, singly, type MotionChoice, type Load, type Performer, type BodyPlace } from '../../packages/motion/index.ts';
+import { holdOf, singly, type MotionChoice, type Load, type Performer, type BodyPlace, type ShapeName } from '../../packages/motion/index.ts';
 import { THINGS, type ThingName } from './things.ts';
 
 /** the figures step at the display's rate (s) */
@@ -21,6 +22,8 @@ export const STEP = 1 / 60;
 /** seconds standing first, and last; those in which a load is taken up first, and put down last; and those more that one takes to get up
  * from where he fell */
 const LEAD = 1, TAIL = 2, TAKES = 4, LETS = 5, RISES = 5;
+/** seconds it walks before it does something over its hips, after that is over before it does it again, and before it stands when it is last asked to */
+const BEFORE = 1.5, AGAIN = 1, UNTIL = 3;
 /** an ordinary adult's walk (m/s) */
 export const WALK = 1.3;
 
@@ -44,6 +47,10 @@ export interface Showing {
 	/** m/s, of a grown one with its hands empty: a child, an old one and one with a load on it go slower. In
 	 * another way it goes as its captures do */
 	walkSpeed: number;
+	/** whether it walks on as it moves so, over its hips alone (packages/motion Above.ts) */
+	walking: boolean;
+	/** the shapes its left hand and its right have while they are empty (null: the captured one's) */
+	shapes: readonly [ ShapeName | null, ShapeName | null ];
 	/** seconds it moves as asked at the place */
 	stays: number;
 	/** which body it is, from 1: each goes through a way's captures in its own order (Performer.ts `put`) */
@@ -55,7 +62,7 @@ export interface Showing {
 	ground: ( x: number, z: number ) => number;
 }
 
-export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walkSpeed: WALK, stays: 10, body: 1, sex: 'male', years: 30, ground: () => 0 };
+export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walking: false, shapes: [ null, null ], walkSpeed: WALK, stays: 10, body: 1, sex: 'male', years: 30, ground: () => 0 };
 
 /** The ways of moving a library has captures of. */
 export const waysOf = ( { library: { ways, runs } }: MotionChoice ): string[] => ways.filter( ( _, i ) => runs[ i ].length > 0 );
@@ -97,6 +104,10 @@ export class MotionPlay {
 	/** whether it moves so on the spot at all with what it holds, and whether it goes on with it as it walks */
 	private readonly shows: boolean;
 	private readonly travels: boolean;
+	private readonly walks: boolean;
+	/** how many times it has done what it does over its hips, and for how long it has not been at it (s) */
+	private times = 0;
+	private idle = 0;
 	/** when it leaves the place (s): until then it is asked for what is shown */
 	readonly off: number;
 	/** when it sets off, and when what it holds is to be put down (s) */
@@ -115,9 +126,10 @@ export class MotionPlay {
 		this.performer = performer;
 		this.showing = showing;
 		this.load = load;
-		this.shows = ! load || library.keeps[ i ] && singly( holdOf( load, leg ) );
-		this.travels = ! load && library.travels[ i ];
-		this.pace = this.travels && way !== 'free' ? performer.paceOf( way ) : walkSpeed * usualWalk( sex, years, load?.weight ?? 0 );
+		this.walks = showing.walking && ! load && way !== 'free';
+		this.shows = ! this.walks && ( ! load || library.keeps[ i ] && singly( holdOf( load, leg ) ) );
+		this.travels = this.walks || ! load && library.travels[ i ];
+		this.pace = this.travels && ! this.walks && way !== 'free' ? performer.paceOf( way ) : walkSpeed * usualWalk( sex, years, load?.weight ?? 0 );
 		this.wide = this.pace / WALK;
 		this.round = load || this.travels ? AROUND : OFF;
 		this.lead = LEAD + ( load ? TAKES : 0 );
@@ -136,12 +148,20 @@ export class MotionPlay {
 	/** One step on; the first puts it at its start. */
 	step(): void {
 
-		const { performer, load, lead, off, showing: { way, body, ground } } = this;
-		if ( this.steps === 0 ) performer.put( START, 'free', ( 0.35 + ( body - 1 ) * 0.618 ) % 1, null, ground );
-		const s = ++ this.steps * STEP, goes = s >= lead;
+		const { performer, load, lead, off, showing: { way, body, shapes, ground } } = this;
+		if ( this.steps === 0 ) {
+
+			this.times = this.idle = 0;
+			performer.put( START, 'free', ( 0.35 + ( body - 1 ) * 0.618 ) % 1, null, ground );
+
+		}
+		const s = ++ this.steps * STEP, goes = s >= lead, over = this.walks && s >= lead + BEFORE && s < this.lets - TAIL - UNTIL;
+		this.idle = performer.shown.above ? 0 : this.idle + STEP;
+		if ( over && this.idle > AGAIN ) this.times ++, this.idle = 0;
 		performer.step( STEP, {
 			way: this.shows && goes && ( this.travels || s < off ) ? way : 'free', by: 'free',
-			load: s < this.lets ? load : null,
+			load: s < this.lets ? load : null, shapes,
+			upper: over ? { way, nth: this.times } : null,
 			to: goes ? this.at[ s < off ? 0 : 1 ] : START,
 			where: ( ahead, out ) => this.place( s, ahead, out ),
 		}, ground );
