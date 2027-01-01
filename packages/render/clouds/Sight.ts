@@ -14,6 +14,8 @@ const PART = 8, SLICES = 32;
 
 /** The share of the looks' news by which the whole picture goes with them, and of what one way through the air finds, each by a round of looks (fuse.wgsl, veil.wgsl). Rounds are counted up to so many. */
 const NEW = 0.15, ROUNDS = 1024;
+/** How many times in a round each way through the air is gone through: it takes dozens of steps, and the clouds' shade goes slowly. */
+const TURNS = 2;
 /** s: so far ahead of a camera that turns it asks for what will come into sight; and how many looks do that, as a share of the tiles. */
 const AHEAD = 0.75, COMES = 1 / 32;
 
@@ -166,7 +168,7 @@ export class Sight {
 		this.stroke = stroke;
 		const to = this.round + share;
 		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, Math.floor( to ) > Math.floor( this.round ) ];
-		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** share ], 72 );
+		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** Math.max( share, 1 / TURNS ) ], 72 );
 		u[ 75 ] = ( this.agreed ? 1 : 0 ) | ( this.agrees ? 2 : 0 );
 		if ( this.agrees ) this.through ++;
 		this.round = to % ROUNDS;
@@ -189,7 +191,7 @@ export class Sight {
 	veil( pass: ComputePass, around: Bindings, constants: Record<string, number> ): void {
 
 		const { kit, E, turn, here: { veils, columns }, from } = this;
-		kit.compute( 'clouds, veil', shader( 'veil.wgsl' ), 'veil', constants ).run( pass, { ...around, E, veil0: from.veils[ turn ^ 1 ], veil_out: veils[ turn ], gleam_out: this.now.gleam }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
+		kit.compute( 'clouds, veil', shader( 'veil.wgsl' ), 'veil', { ...constants, TURNS } ).run( pass, { ...around, E, veil0: from.veils[ turn ^ 1 ], veil_out: veils[ turn ], gleam_out: this.now.gleam }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
 
 	}
 

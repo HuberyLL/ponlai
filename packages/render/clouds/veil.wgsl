@@ -1,7 +1,7 @@
 // veil.wgsl: the clouds' shade in the clear air, for every way of a picture and up to every distance: there the air has less light of its own, and a
 // little of the grey light under the clouds. Near a low sun the air before a dark cloud is far brighter than the cloud: a look that asked for the
 // shade itself, at a few places of its way, would find something else each time. So one way for every few texels is gone through in many steps,
-// and what the frames before found counts with it.
+// and what the frames before found counts with it. Each way has its turn some times in a round; in between it only takes along what was found.
 //!use before.wgsl
 //!use wants.wgsl
 //!use sight.wgsl
@@ -12,6 +12,7 @@
 @group( 0 ) @binding( 72 ) var gleam_out: texture_storage_3d<rgba16float, write>;	// the light of a stroke of lightning in that air
 
 override STRUCK: bool = false;	// whether there is one
+override TURNS: f32 = 1.0;		// how many times in a round of looks a way is gone through ( Sight.ts )
 const EACH = 2u;				// places in a slice, and where no frame before knew of it
 const FIRST = 8u;
 const ASKS = 0.1;				// so many places want the light near the ground under a closed sky: many of them the same
@@ -32,7 +33,23 @@ fn veil( @builtin( global_invocation_id ) g: vec3u ) {
 	state = hash3( vec3u( g.xy, E.frame ) ).x;
 	let round_ = E.ahead.w > 0.0;
 	let along = way_at( ( vec2f( g.xy ) + 0.5 ) * f32( PART ) );
-	let each = select( FIRST, EACH, E.lasts > 0.0 && inside( was_at( E.eye.xyz + along * REACH, 0u ) ) );
+	let known = E.lasts > 0.0 && inside( was_at( E.eye.xyz + along * REACH, 0u ) );
+	let each = select( FIRST, EACH, known );
+	let moment = f32( hash3( vec3u( g.xy, 7u ) ).x >> 8u ) / 16777216.0;
+	if ( known && ! STRUCK && u32( E.now * TURNS + moment ) == u32( E.then * TURNS + moment ) ) {
+
+		let size = vec2f( textureDimensions( veil0 ).xy );
+		for ( var k = 0u; k < SLICES; k ++ ) {
+
+			let u = column( clamp( was_at( E.eye.xyz + along * ends_at( k ), 0u ), vec2f( 0.0 ), vec2f( 1.0 ) ) * vec2f( E.size0 ), size, round_ );
+			let z = ( f32( k ) + 0.5 ) / f32( 2u * SLICES );
+			textureStore( veil_out, vec3u( g.xy, k ), vec4f( textureSampleLevel( veil0, smooth_, vec3f( u, z ), 0.0 ).xyz, 0.0 ) );
+			textureStore( veil_out, vec3u( g.xy, k + SLICES ), vec4f( E.gain * textureSampleLevel( veil0, smooth_, vec3f( u, z + 0.5 ), 0.0 ).xyz, 0.0 ) );
+
+		}
+		return;
+
+	}
 	let o = V.eye.xyz;
 	var d = way_at( ( vec2f( g.xy ) + vec2f( rnd(), rnd() ) ) * f32( PART ) );
 	let wet = meets_sea( o, d );
