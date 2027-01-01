@@ -25,7 +25,7 @@ function begin( { told, file, long, finest }: Begin ): ( ask: Ask ) => Slice {
 	};
 	return ( { k, eye, seen } ) => {
 
-		const [ a, b ] = [ end( k ), end( k + 1 ) ], mid = ( a.t + b.t ) / 2, slice = sliceOf( a, b, { written: ( key ) => index.written( key ), share: ( keys ) => index.share( keys ), before, eye, nets: along.next( eye, [ told.wind[ 0 ] * mid, told.wind[ 1 ] * mid ] ) }, seen );
+		const [ a, b ] = [ end( k ), end( k + 1 ) ], mid = ( a.t + b.t ) / 2, slice = sliceOf( a, b, { book: index, before, eye, nets: along.next( eye, [ told.wind[ 0 ] * mid, told.wind[ 1 ] * mid ] ) }, seen );
 		before = slice.pages;
 		for ( const n of ends.keys() ) if ( n <= k ) ends.delete( n );
 		return slice;
