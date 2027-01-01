@@ -51,6 +51,8 @@ export interface Combed { width: number; height: number; colours: GpuTexture; fa
 /** A rod with round ends, or a ball, when both of them are one place: metres, in the world. */
 export interface Rod { a: Vec; b: Vec; thick: number }
 
+/** how many maps of them the sun has ( Casts.ts ) */
+export const MAPS = 4;
 export interface CastMap { toClip: GpuBuffer; matrix: Float32Array<ArrayBuffer>; rows: GpuBuffer; flat: number; k: number }
 
 export interface Guest {
@@ -61,7 +63,7 @@ export interface Guest {
 	readonly ready?: boolean;
 	/** Before each map that it is cast into, and before the eye's picture, then without a map: what of it is drawn there. `holds`: which of the balls of `round` the map needs. */
 	pick?( map?: CastMap, holds?: readonly boolean[] ): void;
-	/** `toClip`: from the world into the map, a uniform of one matrix, and `matrix` the same numbers; `rows`: the same as render/effects/castmap.wgsl `Cast` has it; `flat`: how wide one of its texels is, metres; `k`: which of the three maps it is. The pass has a depth of CAST_DEPTH and nothing else. */
+	/** `toClip`: from the world into the map, a uniform of one matrix, and `matrix` the same numbers; `rows`: the same as render/effects/castmap.wgsl `Cast` has it; `flat`: how wide one of its texels is, metres; `k`: which of the `MAPS` it is. The pass has a depth of CAST_DEPTH and nothing else. */
 	cast?( pass: RenderPass, map: CastMap, holds: readonly boolean[] ): void;
 	/** Before `cast`, for what is to be worked out for all of the maps that are drawn. */
 	sift?( encoder: Encoder, maps: readonly CastMap[], toward: Readonly<Vec> ): void;

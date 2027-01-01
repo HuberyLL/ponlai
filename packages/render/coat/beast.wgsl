@@ -5,7 +5,7 @@ struct Sees {
 	toClip: mat4x4f,       // of a place counted from the eye
 	eye: vec4f,            // where that is; how large a pixel is a metre before it
 	toward: vec4f,         // the way to the sun or the great moon; which picture this is
-	flats: vec4f,          // how wide a texel of each of the light's two maps is, metres
+	flats: vec4f,          // how wide a texel of each of the light's maps is, metres
 	wind: vec4f,           // the wind there, metres a second
 }
 struct Beast {
@@ -21,7 +21,7 @@ struct Beast {
 @group( 0 ) @binding( 2 ) var<storage, read> beastBones: array<vec4f>;       // of each bone `ROWS` rows: the three from where a point stands at rest to where it is, and four of what stirs on it ( Carried.ts `ROWS` ); all of now, then all of the last picture; then two rows a bone of what grows along it ( Carried.ts `Flesh` )
 @group( 0 ) @binding( 3 ) var<uniform> mapClip: mat4x4f;                     // from the world into a map of the light
 
-/** Which picture is drawn: 0 what the eye sees, 1 and 2 the light's maps. */
+/** Which picture is drawn: 0 what the eye sees, 1 to 4 the light's maps. */
 override MAP: u32 = 0;
 
 /** A place counted from the eye, in the picture. */
@@ -32,7 +32,7 @@ fn clipOf( at: vec3f ) -> vec4f {
 
 }
 /** how large a pixel is on what lies there, metres */
-fn pixelAt( at: vec3f ) -> f32 { return select( select( sees.flats.x, sees.flats.y, MAP == 2 ), max( length( at ), 0.05 ) * sees.eye.w, MAP == 0 ); }
+fn pixelAt( at: vec3f ) -> f32 { return select( sees.flats[ max( MAP, 1 ) - 1 ], max( length( at ), 0.05 ) * sees.eye.w, MAP == 0 ); }
 /** the way from there to who sees it */
 fn seenFrom( at: vec3f ) -> vec3f { return select( sees.toward.xyz, normalize( - at ), MAP == 0 ); }
 

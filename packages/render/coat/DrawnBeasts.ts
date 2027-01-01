@@ -41,7 +41,7 @@ export interface BeastHost {
 
 /** As the eye sees in one picture; `wind`: how the air goes over the ground there, metres a second. */
 export interface Seeing extends Sees { wind?: Readonly<Triple> }
-/** A map of the light that they are drawn into: `toClip`, the world into it; `flat`, how wide its texels are, metres; `k`, the first or the second of two; `holds`, whether it needs each of them, in the order of `there`. */
+/** A map of the light that they are drawn into: `toClip`, the world into it; `flat`, how wide its texels are, metres; `k`, the how manieth of at most four; `holds`, whether it needs each of them, in the order of `there`. */
 export interface CastMap { toClip: GpuBuffer; flat: number; k: number; holds: readonly boolean[] }
 
 /** A body: where the joints of its bones are at rest, and its skin; `kind`: what each point is of ( 0 hide, 1 horn, 2 eye, 3 tongue, 4 feather, 5 a fin ); `levels`: where in `index` and then in `thinner`
@@ -79,7 +79,7 @@ export class OneBeast {
 	pixel = 0;
 	seen = true;
 	/** as how large a pixel, and a texel of each of the light's maps, it is taken for which of the thinner meshes shows it */
-	private readonly held = [ 0, 0, 0 ];
+	private readonly held = [ 0, 0, 0, 0, 0 ];
 	/** the first of its lists, and how many of its pieces the next draw asks for */
 	readonly lists: number;
 	pieces = 0;
@@ -89,7 +89,7 @@ export class OneBeast {
 	readonly bones: Float32Array;
 	readonly buffers: Record<'numbers' | 'bones' | 'lists', GpuBuffer>;
 	limbs: readonly Limb[];
-	private large = 1;
+	large = 1;
 	private skinReach: number;
 	private past: Float64Array | null = null;
 	/** the picture that comes now, and the last that it told the card how it stands for */
@@ -354,6 +354,8 @@ export class DrawnBeasts {
 
 			const { coat, grown } = one.breed;
 			if ( ! coat || ! grown ) return [];
+			// ( hair no longer than two texels of a map throws no shade of its own there ( fursift.wgsl ): where the longest is none, nobody is asked )
+			if ( map && coat.long * one.large * Math.max( 1, one.numbers[ COAT ] ) < 2 * map.flat ) return [];
 			// ( as many as are drawn where it is nearest, of those that are there )
 			const { share, copies } = one.kept( one.pixelOf( map ), map ? BREADTH_CAST : BREADTH );
 			one.pieces = Math.min( coat.first + Math.ceil( ( coat.pieces - coat.first ) * share ), grown.has );

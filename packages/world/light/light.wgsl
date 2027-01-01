@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system ), casts.wgsl
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -113,7 +113,7 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	let past_land = sunByLand( p, n, turn );
 	let shade = past_land * clouds;
 	let lamp_ = sunlight( p.y - frame.lens.w );
-	var sunny = lamp_ * shade;
+	var sunny = lamp_ * shade * leftByGuests( p );
 	// under water the light has come through some of it, and its waves have gathered it into lines
 	var left = vec3f( 1 );
 	if ( sunk ) {

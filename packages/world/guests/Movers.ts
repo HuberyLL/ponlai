@@ -6,7 +6,7 @@ import { BUFFER, Picks, PLACE, type Crowd, type Encoder, type GpuBuffer, type Ki
 import type { Vec } from '../maths.ts';
 import type { Rider } from '../things/Things.ts';
 import type { OpenWorld } from '../World.ts';
-import { CAST_DEPTH, type CastMap, type Guest, type Moment, type Rod } from './Guest.ts';
+import { CAST_DEPTH, MAPS, type CastMap, type Guest, type Moment, type Rod } from './Guest.ts';
 
 /** how many blocks of theirs one map of their shade may ask for, and how far from the finest those may lie, texels */
 const ROOM = { queue: 2e5, picks: 6e5, places: 64 }, LIMIT = 1.5;
@@ -40,7 +40,7 @@ export class Movers implements Guest {
 	constructor( private readonly kit: Kit, private readonly world: OpenWorld ) {
 
 		this.picks = new Picks( kit, 'what moves, as the sun sees it', ROOM );
-		this.looks = [ 0, 1, 2 ].map( ( k ) => kit.buffer( `what moves, look ${ k }`, 96, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
+		this.looks = Array.from( { length: MAPS }, ( _, k ) => kit.buffer( `what moves, look ${ k }`, 96, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
 
 	}
 
