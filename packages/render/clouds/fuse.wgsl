@@ -32,6 +32,7 @@ const WIDE = 0.1;				// and that of its little say, where nothing better is know
 const LITTLE = 0.002;
 const GUESSED = 0.03;			// the say of one whose light was only guessed. One that did not know a part of its way has none, where there is any other: the sun would shine through the gap
 const SOFT_TILL = 0.8;		// what less than so much is known of is softer than it will be
+const SURE = 0.5;				// looks near by that have so much say together tell whether a place is in mist now, whatever was there
 const SOLID = 0.25;			// what hides so much counts as a cloud that hides what is behind it
 const NEARER = 0.8;			// and one that is at so much of another's distance as nearer than that
 
@@ -211,6 +212,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	var spares = 0.0;
 	var there = vec3f( 0.0 );		// how much they hide, times how far that is, times 1, times which air it rides on
 	var seen = vec4f( 0.0 );		// the same of all of the new looks near by, and how many they are
+	var squares = 0.0;				// and of the squares of how far they are
 	var near = vec2f( 1e9, 0.0 );	// how far the nearest cloud about here is, km, and which air it rides on
 
 	for ( var i = 0; i < 4; i ++ ) {
@@ -247,6 +249,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 			broad += wide * s.light;
 			broad_kept += wide * clear;
 			seen += wide * vec4f( hides, 1.0 );
+			squares += wide * hides.x * s.far;
 			if ( s.hides > SOLID && s.far < near.x ) { near = vec2f( s.far, f32( s.kind ) ); }
 
 		}
@@ -296,9 +299,12 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 	}
 	let drifts = drifts_by( d );
-	let within = drifts > 1.0 && wrapped( seen.xyz );
-	if ( within ) { let was = same_way( d ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } }
+	let mist = wrapped( seen.xyz );
+	let within = drifts > 1.0 && ( mist.x || ( mist.y && squares * seen.y > ( 1.0 + FACELESS ) * all_near * seen.x * seen.x ) );
+	// ( into it, and out of it: all that lies round a place goes over together, or those places that no look fell on would stay behind, a chequer of sky and mist )
+	if ( within ) { let was = same_way( d ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= select( 0.3, 0.0, all_near > SURE ); } }
 	else if ( drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
+	if ( drifts > 1.0 && ! within && all_near > SURE && wrapped( old_far.xyw ).x ) { known = 0.0; }
 	if ( drifts > 1.0 && ! within && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
 	known *= E.lasts;
 	// ( a place of which nothing is known yet begins soft and gets clear by and by: at once as fine as it can be, each texel would tell of the one look nearest to it, and a sky that a mountain gives free would be sand )
@@ -312,7 +318,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 		old = max( keen( light0, uv ), vec4f( 0.0 ) ) * vec4f( vec3f( E.gain ), 1.0 );
 		old_kept = max( keen( kept0, uv ).xyz, vec3f( 0.0 ) );
-		if ( AGREES && E.news >= 2u && ! wet( d ) ) {
+		// ( mist looks the same over the sea's edge and under it, and is so new always that it needs no such step )
+		if ( AGREES && E.news >= 2u && ! wet( d ) && ! within ) {
 
 			var tile = p / f32( SIDE ) / vec2f( E.tiles );
 			if ( ! round_ ) { tile = clamp( tile, 0.5 / vec2f( E.tiles ), 1.0 - 0.5 / vec2f( E.tiles ) ); }
@@ -398,21 +405,23 @@ fn sought( d: vec3f, drifts: f32 ) -> Was {
 
 }
 // Who flies in the thick of a cloud has left behind by the next picture all that he sees of it in this one: nothing would ever be known, and a few looks
-// alone would tell of each place, another thing every time. But there it is the same mist on all sides. So what was seen that way goes on. That holds for
-// all that is passed within SOON: a mist has no face, and taken to where its middle distance says it would be drawn out into rays.
-const THICK = 0.97;
-const SOON = 0.8;				// s,
-const LASTS = 0.4;				// and as many in which what was known counts for a third ( Sight.ts ): that tells how long the last picture stood
-fn wrapped( clouds: vec3f ) -> bool {
+// alone would tell of each place, another thing every time. But there it is the same mist on all sides. So what was seen that way goes on. And so it does
+// farther off in rain and haze, that have no face: one look ends here and the next there, and taken to where its own distance says each would be drawn
+// out into a ray.
+const THICK = vec2f( 0.97, 0.9 );	// what hides so much is mist, if it is passed
+const SOON = vec2f( 0.8, 2.5 );		// within so many seconds: the first whatever it looks like, the second if it has no face,
+const FACELESS = 0.06;				// for how far off it is differs from look to look by so much, as the square of a share
+const LASTS = 0.4;					// s, in which what was known comes to count for a third ( Sight.ts ): that tells how long the last picture stood
+fn wrapped( clouds: vec3f ) -> vec2<bool> {
 
 	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( - LASTS * log( clamp( E.lasts, 1e-6, 0.9999 ) ), 1e-3 );
-	return clouds.y > THICK && clouds.x < 0.001 * SOON * fast * clouds.y;
+	return ( vec2f( clouds.y ) > THICK ) & ( vec2f( clouds.x ) < 0.001 * SOON * fast * clouds.y );
 
 }
 fn same_way( d: vec3f ) -> Was {
 
 	let uv = was_at( E.eye.xyz + d * SKY, 0u );
-	if ( inside( uv ) ) { let f = even( far0, uv ); if ( f.z > 0.0 && wrapped( f.xyw ) ) { return Was( uv, f.z, f ); } }
+	if ( inside( uv ) ) { let f = even( far0, uv ); if ( f.z > 0.0 && wrapped( f.xyw ).y ) { return Was( uv, f.z, f ); } }
 	return Was( vec2f( - 1.0 ), 0.0, vec4f( 0.0 ) );
 
 }
