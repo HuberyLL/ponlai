@@ -14,10 +14,6 @@
 
 /** so far behind a cloud's face two thirds of what stands there are lost in it, m */
 const DEEP_IN = 400.0;
-/** who stands under smoke looks through it at whatever lies over him farther than this, metres */
-const UNDER_SMOKE = 5000.0;
-/** over how many metres of height burning ground lights the clouds a third as much */
-const HIGH_GLOW = 6000.0;
 /** how bright a sun is shown at most whose face is wide, beside its light on what faces it: brighter, all of it would be white */
 const GREAT = 9.0;
 
@@ -72,26 +68,8 @@ fn face( off: f32 ) -> vec3f {
 	let wet = textureLoad( depths, at.xy, 0 ) < depth;
 	var clouds = cloudsAt( d, q, wet && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
 	if ( depth > 0.0 && ! wet ) { clouds = cloudsBefore( q ); }
-	// ( a cloud over burning land is full of its smoke, and lit from below by its glow )
-	var dims = vec3f( 1 );
-	if ( clouds.left < 1.0 && placed_air.size.y > 0.0 ) {
-
-		let there = frame.eye.xz + way.xz * clouds.far;
-		let a = airAt( there );
-		// ( where the smoke over them is thin they are as any other: a single dark one against a bright sky looks cut out )
-		// ( in a storm its own clouds hang so low that they hide the smoke, and are black as they are: no colour is laid on them )
-		// ( and who stands under the smoke sees all clouds over him from there, those too that lie beyond it: else a near one is cut out of those behind. Only low over the horizon there is a way out )
-		let here = frame.eye.xz + way.xz * min( clouds.far, UNDER_SMOKE );
-		let near = airAt( here );
-		let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, near.pall.w * near.pall.y * smoothstep( 0.12, 0.35, way.y ) ) ) * smoothstep( 1.4, 1.0, placed_air.size.w );
-		dims = pastAirBy( a, a.lies.x ).round * mix( 1.0, sqrt( min( daySent( there ), daySent( here ) ) ), under );
-		// ( and what of them the sky leaves dark looks down on the burning ground: the lower the more )
-		let sky = skyLight( vec3f( 0.0, 1.0, 0.0 ) ).y / PI * ( 1.0 - clouds.left );
-		let below = 1.0 - clouds.light.y / max( clouds.light.y + 0.25 * sky, 1e-9 );
-		let over = max( frame.eye.y + way.y * clouds.far - a.lies.x, 0.0 );
-		clouds.light = clouds.light * dims + ( 1.0 - clouds.left ) * 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, near.glow.rgb );
-
-	}
+	let dims = cloudsDim( clouds, way );
+	clouds.light = clouds.light * dims.keeps + dims.adds;
 	var stop = 1e9;
 	// what of the place's air lies before all that is laid together here
 	var dusty = vec4f( 0, 0, 0, 1 );
@@ -102,20 +80,25 @@ fn face( off: f32 ) -> vec3f {
 		dusty = airsBefore( uv, stop );
 		if ( clouds.left < 0.97 && clouds.far < stop ) {
 
-			// ( a part of it stands behind the cloud and hides the land alone )
+			// ( far off the water has laid the clouds before itself )
+			let own = select( 1.0, smoothstep( 2.0 * NEAR_SEA, NEAR_SEA, stop ), wet );
+			// ( a part of it stands behind the cloud and hides the land alone; where the cloud is laid already no more of it is seen than that leaves. All of it before the cloud, the sea shone through a storm and the mountains were cut out of it, black )
 			let first = airsBefore( uv, clouds.far );
-			l = airLaid( l, vec4f( dusty.rgb - first.rgb, dusty.a ) / max( first.a, 1e-3 ) );
+			let shown = mix( clouds.left, 1.0, own );
+			let behind = vec4f( dusty.rgb - first.rgb, dusty.a ) / max( first.a, 1e-3 );
+			l = airLaid( l, vec4f( behind.rgb * shown, mix( 1.0, behind.a, shown ) ) );
 			dusty = first;
 
 			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
 			let within = 1 - exp( - ( stop - clouds.far ) / DEEP_IN );
-			let own = select( 1.0, smoothstep( 2.0 * NEAR_SEA, NEAR_SEA, stop ), wet );
 			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides. And the grey light under a closed
 			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )
 			let air = airTo( d, stop );
 			let grey = greyUnder( clouds, 1.0 - air.left, 1.0 );
-			let over = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + clouds.left * l + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims;
-			l = mix( l, over, within * own * smoothstep( 0.97, 0.5, clouds.left ) );
+			let cloud = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims.keeps;
+			// ( where the water has laid it over a share of itself the rest is found first, and only that gets it: half of it from each side would let a quarter of a river shine through )
+			let past = ( l - ( 1.0 - own ) * cloud ) * clouds.left / max( own + ( 1.0 - own ) * clouds.left, 1e-3 );
+			l = mix( l, max( cloud + past, vec3f( 0.0 ) ), within * smoothstep( 0.0, 0.1, own ) * smoothstep( 0.97, 0.5, clouds.left ) );
 
 		}
 
@@ -126,12 +109,15 @@ fn face( off: f32 ) -> vec3f {
 		let level = vec3f( d.xy, max( d.z, 0.0005 ) );
 		l = held( d ) * ( clouds.light + clouds.kept * textureSampleLevel( world, smooth_, round_at( level ), 0.0 ).xyz ) + clouds.left * textureLoad( heaven, at.xy, 0 ).xyz + rings( d, clouds.far, 1.0 - clouds.left, q );
 		if ( heavens.ring.w > 0.0 ) { l += heavens.ring.w * ( textureSampleLevel( flash, smooth_, q, 0.0 ).xyz + textureLoad( bolt, at.xy, 0 ).xyz ); }
-		// ( the rain or snow round the eye stands before the sky as before the land; the clear air's own light the sky has already )
+		// ( the rain or snow round the eye stands before the sky as before the land, and before a cloud no more of it than there is up to that; the clear air's own light the sky has already )
 		if ( frame.was.w > 0.0 ) {
 
 			let n = vec2f( textureDimensions( fog ).xy );
-			let air = textureSampleLevel( fog, smooth_, vec3f( clamp( uv, 0.5 / n, 1.0 - 0.5 / n ), slice( min( 0.95 * FOG_FAR, rainsFrom( &frame ) / max( way.y, 1e-3 ) ) ) ), 0.0 );
-			l = l * air.a + air.xyz * ( 1.0 - air.a );
+			let q = clamp( uv, 0.5 / n, 1.0 - 0.5 / n );
+			let ends = min( 0.95 * FOG_FAR, rainsFrom( &frame ) / max( way.y, 1e-3 ) );
+			let all_ = textureSampleLevel( fog, smooth_, vec3f( q, slice( ends ) ), 0.0 );
+			let near = textureSampleLevel( fog, smooth_, vec3f( q, slice( min( ends, clouds.far ) ) ), 0.0 );
+			l = l * mix( near.a, all_.a, clouds.left ) + mix( near.rgb * ( 1.0 - near.a ), all_.rgb * ( 1.0 - all_.a ), clouds.left );
 
 		}
 		if ( heavens.ring.z > 0.0 ) { l += clouds.left * heavens.ring.z * face( apart( d, V.sun.xyz ) ); }

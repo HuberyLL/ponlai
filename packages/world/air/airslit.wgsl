@@ -20,3 +20,31 @@ fn airAcross( p: vec3f, way: vec3f, light: vec3f, clouds: f32 ) -> vec3f {
 	return light * left + ( 1.0 - left ) * airSends( a, past, sunlight( p.y - frame.lens.w ) * clouds, skyLight( vec3f( 0, 1, 0 ) ) * past.round + past.glow, dot( way, frame.sun.xyz ) );
 
 }
+
+/** who stands under smoke looks through it at whatever lies over him farther than this, metres */
+const UNDER_SMOKE = 5000.0;
+/** over how many metres of height burning ground lights the clouds a third as much */
+const HIGH_GLOW = 6000.0;
+/** What the air of the places makes of a cloud's light, and what the glow of their ground adds to it: the same whatever the cloud stands before, sky, land or sea. ( Where one of them was left out
+ * it shone through a storm, and the mountains before it were black. ) */
+struct CloudDims { keeps: vec3f, adds: vec3f };
+fn cloudsDim( clouds: Clouds, way: vec3f ) -> CloudDims {
+
+	if ( clouds.left >= 1.0 || placed_air.size.y <= 0.0 ) { return CloudDims( vec3f( 1.0 ), vec3f( 0.0 ) ); }
+	let there = frame.eye.xz + way.xz * clouds.far;
+	let a = airAt( there );
+	// ( where the smoke over them is thin they are as any other: a single dark one against a bright sky looks cut out )
+	// ( in a storm its own clouds hang so low that they hide the smoke, and are black as they are: no colour is laid on them )
+	// ( and who stands under the smoke sees all clouds over him from there, those too that lie beyond it: else a near one is cut out of those behind. Only low over the horizon there is a way out )
+	let here = frame.eye.xz + way.xz * min( clouds.far, UNDER_SMOKE );
+	let near = airAt( here );
+	let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, near.pall.w * near.pall.y * smoothstep( 0.12, 0.35, way.y ) ) ) * smoothstep( 1.4, 1.0, placed_air.size.w );
+	let keeps = pastAirBy( a, a.lies.x ).round * mix( 1.0, sqrt( min( daySent( there ), daySent( here ) ) ), under );
+	// ( and what of them the sky leaves dark looks down on the burning ground: the lower the more )
+	let sky = skyLight( vec3f( 0.0, 1.0, 0.0 ) ).y / PI * ( 1.0 - clouds.left );
+	let below = 1.0 - clouds.light.y / max( clouds.light.y + 0.25 * sky, 1e-9 );
+	let over = max( frame.eye.y + way.y * clouds.far - a.lies.x, 0.0 );
+	// ( what little comes through the thickest of them lights the land under it: so a storm is no blacker than that, least of all for who is in it )
+	return CloudDims( keeps, ( 1.0 - clouds.left ) * ( through( way.y ) / PI + 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, near.glow.rgb ) ) );
+
+}

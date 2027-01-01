@@ -170,7 +170,8 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_a
 	if ( far > NEAR_SEA ) {
 
 		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
-		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light );
+		let dims = cloudsDim( clouds, way );
+		var afar = held( d_ ) * ( clouds.light * dims.keeps + dims.adds + clouds.kept * clear.light );
 		let behind = clouds.left * clear.left * c;
 		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl. Whoever is up in the clouds has them before the rain )
 		if ( frame.was.w > 0 ) {
