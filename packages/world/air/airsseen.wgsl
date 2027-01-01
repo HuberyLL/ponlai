@@ -24,6 +24,23 @@ const DRIVEN = vec2f( 4.0, 6.5 );
 const HEAPS = vec3f( 5600.0, 5600.0, 4200.0 );
 const HEAPS_GO = 14.0;
 
+// The steps of a way go with the eye: what is finer in the smoke than they are long would be met by chance, and by another chance in the next picture, so that its
+// heaps would change all the while for an eye that flies. So a step is parted where there is much in it, for a pall into more parts than for dust, each told of all that
+// the smoke is there; and the noise is asked for hardly finer than a part is long ( poolsgrain.wgsl ).
+const PARTED = 200.0;
+const PARTS = vec2f( 4.0, 8.0 );
+const MUCH = 0.02;
+/** which smaller copy of a block of the noise has little finer than so many metres, where the block is `wide` metres */
+fn evenedTo( long: f32, wide: f32 ) -> f32 { return log2( max( 0.5 * long * f32( textureDimensions( grains ).x ) / wide, 1.0 ) ); }
+struct Billow { lumps: vec2f, fine: f32, much: f32 };
+fn billowAt( rolls: vec3f, long: f32 ) -> Billow {
+
+	let n = textureSampleLevel( grains, rolling_, rolls.xzy / vec3f( 9300.0, 9300.0, 6100.0 ), evenedTo( long, 9300.0 ) ).xy;
+	let fine = textureSampleLevel( grains, rolling_, rolls.xzy / vec3f( 2700.0, 2700.0, 1900.0 ) + 0.37, evenedTo( long, 2700.0 ) ).y;
+	return Billow( n, fine, clamp( 0.5 + 2.4 * ( n.y - 0.5 ) + 1.5 * ( n.x - 0.5 ) + 0.9 * ( fine - 0.5 ), 0.0, 1.4 ) );
+
+}
+
 fn airFar( w: f32 ) -> f32 { return AIRS_FINE * ( exp2( w * log2( 1.0 + AIRS_FAR / AIRS_FINE ) ) - 1.0 ); }
 /** the sum up to a height of what thins out from the ground on, and is one all the way down in it */
 fn lowUpTo( y: f32, thins: f32 ) -> f32 { return select( y - thins, - thins * exp( - y / thins ), y > 0.0 ); }
@@ -79,20 +96,47 @@ fn landAt( at: vec2f ) -> f32 {
 		if ( left > 0.004 && a.dust.w + a.pall.w > 1e-8 ) {
 
 			// ( it goes with the wind in billows, the lower the slower, so they lean and roll )
-			let rolls = p - wind * ( 6.0 + 0.012 * clamp( p.y - a.lies.x, 0.0, 900.0 ) );
-			let n = textureSampleLevel( grains, rolling_, rolls.xzy / vec3f( 9300.0, 9300.0, 6100.0 ), 0.0 );
-			let fine = textureSampleLevel( grains, rolling_, rolls.xzy / vec3f( 2700.0, 2700.0, 1900.0 ) + 0.37, 0.0 ).y;
-			let billow = clamp( 0.5 + 2.4 * ( n.y - 0.5 ) + 1.5 * ( n.x - 0.5 ) + 0.9 * ( fine - 0.5 ), 0.0, 1.4 );
-			let uneven = mix( 1.0, billow * 1.6, a.lies.w );
+			let goes = wind * ( 6.0 + 0.012 * clamp( p.y - a.lies.x, 0.0, 900.0 ) );
 			let y0 = frame.eye.y + way.y * before - a.lies.x;
 			let y1 = frame.eye.y + way.y * far - a.lies.x;
+			let hanging = a.pall.w > 1e-8 && max( y0, y1 ) > a.pall.x - a.lies.x - 2.0 * a.pall.y && min( y0, y1 ) < a.pall.x - a.lies.x + 2.0 * a.pall.y;
+			let dusty = raisedOf( a ) * a.dust.w * exp( - max( min( y0, y1 ), 0.0 ) / ( 1.8 * a.lies.y ) ) * long > MUCH;
+			let parts = clamp( ceil( long / PARTED ), 1.0, select( select( 1.0, PARTS.x, dusty ), PARTS.y, hanging ) );
+			let each = long / parts;
+			let sends = daySent( p.xz );
+			var billow = 0.0;
+			var hung = 0.0;
+			// what the day does in the smoke that hangs, and what the glow under it does, each by how much of that part is seen
+			var day = 0.0;
+			var night = 0.0;
+			var shows = 0.0;
+			for ( var j = 0.0; j < parts; j += 1.0 ) {
+
+				let q = frame.eye.xyz + way * ( before + ( j + 0.5 ) * each );
+				let one = billowAt( q - goes, each );
+				billow += one.much / parts;
+				if ( ! hanging ) { continue; }
+				let b0 = mix( y0, y1, j / parts );
+				let b1 = mix( y0, y1, ( j + 1.0 ) / parts );
+				// ( its lower face hangs down in some places and is drawn up in others )
+				let foot = a.pall.x - a.pall.y - a.lies.x + a.pall.y * a.lies.w * clamp( 3.0 * ( one.lumps.y - 0.5 ) + 1.5 * ( one.fine - 0.5 ), - 0.9, 0.6 );
+				let hangs = select( smoothstep( a.pall.y, 0.55 * a.pall.y, abs( 0.5 * ( b0 + b1 ) - foot - a.pall.y ) ), 0.8 * max( min( max( b0, b1 ), foot + 2.0 * a.pall.y ) - max( min( b0, b1 ), foot ), 0.0 ) / max( abs( b1 - b0 ), 1.0 ), abs( b1 - b0 ) > 0.5 * a.pall.y );
+				let more = a.pall.w * hangs * mix( 1.0, one.much * 1.6, a.lies.w ) * each;
+				if ( more <= 0.0 ) { continue; }
+				// ( smoke hangs in heaps: the lower one of them bulges the less of the day comes through it, and the more it has of the glow under it )
+				let heaps = q - wind * HEAPS_GO;
+				let bulges = smoothstep( 0.3, 0.72, textureSampleLevel( grains, rolling_, heaps.xzy / HEAPS + 0.19, evenedTo( each, HEAPS.x ) ).y );
+				let share = exp( - hung ) * ( 1.0 - exp( - more ) );
+				day += share * pow( sends, 0.5 + 1.5 * bulges );
+				night += share * mix( 0.45, 1.55, bulges );
+				shows += share;
+				hung += more;
+
+			}
+			let uneven = mix( 1.0, billow * 1.6, a.lies.w );
 			// ( how thick it is on the whole step: where that goes steeply down a look at its middle would miss most of it )
 			let thins = a.lies.y * mix( 1.0, 0.45 + billow, a.lies.w );
 			let low = select( exp( - max( 0.5 * ( y0 + y1 ), 0.0 ) / thins ), ( lowUpTo( y1, thins ) - lowUpTo( y0, thins ) ) / ( y1 - y0 ), abs( y1 - y0 ) > 0.05 * thins );
-			// ( its lower face hangs down in some places and is drawn up in others )
-			let foot = a.pall.x - a.pall.y - a.lies.x + a.pall.y * a.lies.w * clamp( 3.0 * ( n.y - 0.5 ) + 1.5 * ( fine - 0.5 ), - 0.9, 0.6 );
-			let hangs = select( smoothstep( a.pall.y, 0.55 * a.pall.y, abs( 0.5 * ( y0 + y1 ) - foot - a.pall.y ) ), 0.8 * max( min( max( y0, y1 ), foot + 2.0 * a.pall.y ) - max( min( y0, y1 ), foot ), 0.0 ) / max( abs( y1 - y0 ), 1.0 ), abs( y1 - y0 ) > 0.5 * a.pall.y );
-			let hung = a.pall.w * hangs * uneven * long;
 			var thick = raisedOf( a ) * a.dust.w * low * uneven * long + hung;
 			let driven = smoothstep( DRIVEN.x, DRIVEN.y, raisedOf( a ) );
 			if ( driven > 0.0 ) {
@@ -116,18 +160,8 @@ fn landAt( at: vec2f ) -> f32 {
 				if ( mid < 0.9 * FOG_FAR ) { falls = textureSampleLevel( fog, smoothly, vec3f( uv, slice( mid ) ), 0.0 ); }
 				else { falls = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * past.round + past.glow, underSky( p ) ); }
 				let lamp_ = sunlight( p.y - frame.lens.w ) * falls.a;
-				// ( smoke hangs in heaps: the lower one of them bulges the less of the day comes through it, and the more it has of the glow under it )
-				var day = 1.0;
-				var night = 1.0;
-				if ( hung > 0.0 ) {
-
-					let sends = daySent( p.xz );
-					let heaps = p - wind * HEAPS_GO;
-					let bulges = smoothstep( 0.3, 0.72, textureSampleLevel( grains, rolling_, heaps.xzy / HEAPS + 0.19, 0.0 ).y );
-					day = mix( 1.0, pow( sends, 0.5 + 1.5 * bulges ), hung / thick );
-					night = mix( 1.0, mix( 0.45, 1.55, bulges ), ( 1.0 - sends ) * hung / thick );
-
-				}
+				day = mix( 1.0, day / max( shows, 1e-6 ), hung / thick );
+				night = mix( 1.0, mix( 1.0, night / max( shows, 1e-6 ), 1.0 - sends ), hung / thick );
 				let glows = min( falls.rgb, past.glow );
 				let adds = airSends( a, past, lamp_ * day, ( falls.rgb - glows ) * day + glows * night, c );
 				let part = exp( - thick );

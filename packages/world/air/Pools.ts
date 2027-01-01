@@ -12,6 +12,7 @@ import { MAP } from '../land/format.ts';
 import { AIR_OF } from './Airs.ts';
 import frame from '../picture/frame.wgsl?raw';
 import grain from './poolsgrain.wgsl?raw';
+import evened from './poolsgrainevened.wgsl?raw';
 import lie from './poolslie.wgsl?raw';
 import seen from './poolsseen.wgsl?raw';
 import code from './pools.wgsl?raw';
@@ -20,7 +21,7 @@ import code from './pools.wgsl?raw';
 export const POOLS = code;
 
 /** the texels along the map of where it gathers, and along the one of how high it stands; along the block of noise */
-const LIES = 512, STANDS = 1024, GRAINS = 128;
+const LIES = 512, STANDS = 1024, GRAINS = 128, GRAIN_LEVELS = 8;
 /** the map of how high it stands is worked out anew in so many pictures, a strip in each: it drifts a few metres in a second, over texels many times as wide */
 const STRIPS = 4;
 /** s: where so many have gone by at once it is another sky, and all of the map is due */
@@ -64,7 +65,7 @@ export class Pools {
 		this.stands = kit.texture( 'pools, how high', 'rgba16float', [ STANDS, STANDS ] );
 		this.smooth = kit.sampler( 'pools, smooth', true );
 		this.rolling = kit.sampler( 'pools, rolling', true, 'repeat', 'repeat' );
-		this.grains = kit.texture( 'pools, grain', 'rgba8unorm', [ GRAINS, GRAINS, GRAINS ], undefined, '3d' );
+		this.grains = kit.texture( 'pools, grain', 'rgba8unorm', [ GRAINS, GRAINS, GRAINS ], undefined, '3d', GRAIN_LEVELS );
 		this.none = kit.texture( 'pools, none', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		kit.device.queue.writeTexture( { texture: this.none }, Uint16Array.of( 0, 0, 0, 0x3c00 ), { bytesPerRow: 8 }, [ 1, 1 ] );
 		// ( the highest hollow there is: nothing of it lies higher than so far over that )
@@ -85,9 +86,10 @@ export class Pools {
 	/** Where it gathers. */
 	private grow(): GpuTexture {
 
-		const { kit, heights, grains } = this, places = [ 0, 1 ].map( ( k ) => kit.texture( `pools, where ${ k }`, 'rgba16float', [ LIES, LIES ] ) ), B = kit.uniform( 'pools, grain', Uint32Array.of( GRAINS, 11, 0, 0 ) );
+		const { kit, heights, grains } = this, places = [ 0, 1 ].map( ( k ) => kit.texture( `pools, where ${ k }`, 'rgba16float', [ LIES, LIES ] ) ), B = kit.uniform( 'pools, grain', Uint32Array.of( GRAINS, 11, 0, 0 ) ), level = ( k: number ) => ( { texture: grains, view: grains.createView( { baseMipLevel: k, mipLevelCount: 1 } ) } );
 		this.tell( 0, { much: 0, bands: 0, thick: 1 } );
-		kit.computing( 'pools, grain', ( pass ) => kit.compute( 'pools, grain', [ shadersOf( SHADERS )( 'noise.wgsl' ), grain ], 'grain' ).run( pass, { B, grain_out: grains }, GRAINS / 4, GRAINS / 4, GRAINS / 4 ) );
+		kit.computing( 'pools, grain', ( pass ) => kit.compute( 'pools, grain', [ shadersOf( SHADERS )( 'noise.wgsl' ), grain ], 'grain' ).run( pass, { B, grain_out: level( 0 ) }, GRAINS / 4, GRAINS / 4, GRAINS / 4 ) );
+		for ( let k = 1; k < GRAIN_LEVELS; k ++ ) kit.computing( 'pools, grain evened', ( pass ) => kit.compute( 'pools, grain evened', evened, 'even' ).run( pass, { larger: level( k - 1 ), smaller: level( k ) }, ...[ 0, 1, 2 ].map( () => Math.ceil( ( GRAINS >> k ) / 4 ) ) as [ number, number, number ] ) );
 		for ( const [ k, entry ] of [ 'begin', 'gather_x', 'gather_y', 'smooth_x', 'smooth_y' ].entries() ) kit.computing( `pools, ${ entry }`, ( pass ) => kit.compute( `pools, ${ entry }`, [ frame, code, AIR_OF, lie ], entry ).run( pass, { pools: this.numbers, land: heights, from_: places[ ( k + 1 ) % 2 ], into: places[ k % 2 ] }, LIES / 8, LIES / 8 ) );
 		B.destroy();
 		places[ 1 ].destroy();
