@@ -114,9 +114,13 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	let under_all = underAll( p );
 	let clouds = under_all.x;
 	strays = sunlight( p.y - frame.lens.w ) * ( above.astray * clouds + above.round * under_all.y );
-	// ( where the clouds let nothing down the land takes nothing more )
+	let leaf = throughOf( more.w );
+	let agree = agreeOf( more.w );
+	// ( a stand-in for many leaves faces many ways )
+	let nl = select( max( dot( n, sun ), 0.0 ), litSolid( n, agree, v, sun ), agree < 1 );
+	// ( where the clouds let nothing down the land takes nothing more; and a face turned away from the sun gets none of it, lit or not: what shades it is asked with one look, for the ground beside it )
 	var past_land = 1.0;
-	if ( clouds > 0.002 ) { past_land = sunByLand( p, n, turn ); }
+	if ( clouds > 0.002 ) { if ( nl > 0.0 || leaf > 0.0 ) { past_land = sunByLand( p, n, turn ); } else { past_land = sunPast( p, 0 ); } }
 	let shade = past_land * clouds;
 	let lamp_ = sunlight( p.y - frame.lens.w ) * above.lamp;
 	var sunny = lamp_ * shade;
@@ -130,10 +134,6 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 		if ( under.a < 0 && textureLoad( moves, at, 0 ).w > 2.5 ) { colour = dampOf( colour, PORES_ROCK ); }
 
 	}
-	let leaf = throughOf( more.w );
-	let agree = agreeOf( more.w );
-	// ( a stand-in for many leaves faces many ways )
-	let nl = select( max( dot( n, sun ), 0.0 ), litSolid( n, agree, v, sun ), agree < 1 );
 	let nb = select( max( -dot( n, sun ), 0.0 ), litSolid( -n, agree, v, sun ), agree < 1 );
 
 	// what little of it is open: hollows of the surface, what stands near, what the land hides; light goes on between bright walls ( Jimenez 2016 )
