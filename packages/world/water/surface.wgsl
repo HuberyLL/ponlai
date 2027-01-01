@@ -21,6 +21,8 @@ struct Out {
 	@location( 5 ) @interpolate( flat ) inner: vec3f,        // the square that the next finer ring fills: its middle, half its side
 }
 
+/** m: where the net's points lie as far apart as the longest waves are long ( Swell.ts ), none of them takes a point anywhere, and none is asked for */
+const LONGEST = 60.0;
 /** how much of the swell at the coast is shown so far from the eye */
 fn surfs( at: vec3f ) -> f32 { return 1 - smoothstep( 5000.0, 7000.0, distance( at, frame.eye.xyz ) ); }
 /** where a point of the still sea is at a second */
@@ -148,10 +150,12 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 	let ground = softly( rest, groundUnder( rest ) );
 	let w = shallowAt( rest );
 	o.deep = level - ground;
-	if ( which > -1.5 && w.part < 1 ) {
+	let rises = 1 - smoothstep( 0.8 * LONGEST, LONGEST, wide );
+	if ( which > -1.5 && w.part < 1 && rises > 0 ) {
 
-		o.at = lifted( waves, rest, wide, ground, frame.eye.w );
-		o.moved = o.at - lifted( waves_before, rest, wide, ground, frame.was.x );
+		let now = lifted( waves, rest, wide, ground, frame.eye.w );
+		o.moved = ( now - lifted( waves_before, rest, wide, ground, frame.was.x ) ) * rises;
+		o.at = mix( o.at, now, rises );
 
 	}
 	if ( w.part > 0 ) {
@@ -202,11 +206,31 @@ override ROWS: u32 = 8;
 
 }
 
+/** the last of the smaller copies of a tile, which is its mean ( Swell.ts `LEVELS` ); how long a pixel's stretch is at the most against the width that it is read with ( the sampler's own ); and from what share of a tile on a pixel sees hardly more than the mean */
+const MEAN = 9.0;
+const STRETCH = 8.0;
+const WHOLE = 0.5;
+/** whether a pixel that is so drawn out covers so much of a tile so wide that it is told by the mean: one look, where many would bring the same */
+fn blurs( wide: f32, dx: vec2f, dy: vec2f ) -> bool {
+
+	let long = max( length( dx ), length( dy ) );
+	return max( abs( dx.x * dy.y - dx.y * dy.x ) / max( long, 1e-6 ), long / STRETCH ) > WHOLE * wide;
+
+}
 fn slopeOf( k: i32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec4f {
 
+	if ( blurs( tides.tiles[ k ].x, dx, dy ) ) { return textureSampleLevel( slopes, again, vec2f( 0 ), k, MEAN ); }
 	let a = -tides.tiles[ k ].y;
 	let one = 1 / tides.tiles[ k ].x;
 	return textureSampleGrad( slopes, again, turnedBy( at, a ) * one, k, turnedBy( dx, a ) * one, turnedBy( dy, a ) * one );
+
+}
+/** how much foam the breaking crests of a tile's waves leave there */
+fn foldOf( k: i32, at: vec2f, dx: vec2f, dy: vec2f ) -> f32 {
+
+	let t = tides.tiles[ k ];
+	if ( blurs( t.x, dx, dy ) ) { return textureSampleLevel( waves, again, vec2f( 0 ), k, MEAN ).w; }
+	return textureSampleGrad( waves, again, turnedBy( at, -t.y ) / t.x, k, turnedBy( dx, -t.y ) / t.x, turnedBy( dy, -t.y ) / t.x ).w;
 
 }
 /** the ages at which foam is kept ( Lace.ts ), seconds, and the side of its square, metres */
@@ -521,7 +545,7 @@ struct Told {
 			rough += max( 0.0, t.z - dot( t.xy, t.xy ) ) * w * w;
 
 		}
-		for ( var k = 0; k < 4; k ++ ) { let t = tides.tiles[ k ]; foam += textureSampleGrad( waves, again, turnedBy( i.rest, -t.y ) / t.x, k, turnedBy( dx, -t.y ) / t.x, turnedBy( dy, -t.y ) / t.x ).w * leftOf( k, i.deep ) * leftOf( 0, i.deep ); }
+		for ( var k = 0; k < 4; k ++ ) { foam += foldOf( k, i.rest, dx, dy ) * leftOf( k, i.deep ) * leftOf( 0, i.deep ); }
 		// ( the open sea's white heads: torn near by, and from far off as much as their mean )
 		foam = laced( i.rest, vec2f( 0, 1 ), 2.0, min( foam, 1.0 ) * 0.5, 1.6, 3, dx, dy );
 		let shows = surfs( i.at );

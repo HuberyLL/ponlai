@@ -4,8 +4,8 @@ import { Kernels, TILE_SIZES, TILE_TURNS, Waves, WEATHERS, type SeaWeather } fro
 import swell from './swell.wgsl?raw';
 
 const N = 512, LEVELS = 10, TILES = TILE_SIZES.length, NORTH = Math.PI / 2;
-/** m/s, as fast as the longest waves run; and the share of a pixel that they may have gone on before they have to be drawn anew */
-const RUNS = 25, UNSEEN = 0.5;
+/** m/s, as fast as the longest waves run that there are any of: the swell's, of some six seconds, and a little longer ones; and the share of a pixel that they may have gone on before they have to be drawn anew */
+const RUNS = 12, UNSEEN = 0.5;
 /** A trade wind's sea, turned so that wind and swell come in from the south, as the tides of a cooked world do ( tools/world/tides.mjs ). */
 const WEATHER: SeaWeather = { ...WEATHERS.trade, way: NORTH - 0.35, swell: [ 1.1, 6.2, NORTH, 14 ] };
 
