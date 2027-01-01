@@ -1,8 +1,8 @@
 // grade.wgsl: develops a picture of the sky's light as a camera would, and to the chosen look (Tone.ts tells what the numbers mean).
 //
-// `expose` holds the glare back and sets the exposure and the colours, in the light itself. `shrink` and `spread` make what the lens
-// scatters: three wide glows. `finish` adds them, bends the light to what a screen can show and has the last word on contrast and white;
-// `show` does the same for a screen of eight bits.
+// `shrink_light`, `shrink` and `spread` make what the lens scatters: three wide glows. `finish` holds the glare back and sets the exposure and the
+// colours, in the light itself ( `exposed` ), adds the glows, bends the light to what a screen can show and has the last word on contrast and white;
+// `show` does the same for a screen of eight bits. All of a pixel is done in one go: a picture as large as a screen is dear to write down and read again.
 
 struct Numbers {
 	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; right.w: how soft its darks are, 0 to 1; ahead.w: which grain, 0 to 63
@@ -50,12 +50,10 @@ fn kept( g: vec2u ) -> f32 {
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn expose( @builtin( global_invocation_id ) g: vec3u ) {
+// The light of a place in the picture as the film gets it.
+fn exposed( light: vec3f, g: vec2u ) -> vec3f {
 
-	if ( any( g.xy >= D.size ) ) { return; }
-
-	var a = max( textureLoad( picture, g.xy, 0 ).xyz, vec3f( 0.0 ) ) * kept( g.xy ) * D.gain.xyz;
+	var a = max( light, vec3f( 0.0 ) ) * kept( g ) * D.gain.xyz;
 
 	// at night
 	let mean = max( ( a.x + a.y + a.z ) / 3.0, 1e-7 );
@@ -71,8 +69,7 @@ fn expose( @builtin( global_invocation_id ) g: vec3u ) {
 	// colours run into each other, so the brighter one is, the paler
 	let y = dot( a, LIGHT );
 	a += D.blues.z * y / ( y + 1.0 ) * ( y - a );
-	a = vec3f( max( a.x - D.blues.y * max( a.z - a.x, 0.0 ), a.x * 0.15 ), a.y + D.blues.x * max( a.z - a.y, 0.0 ), a.z );
-	textureStore( out, g.xy, vec4f( a, 1.0 ) );
+	return vec3f( max( a.x - D.blues.y * max( a.z - a.x, 0.0 ), a.x * 0.15 ), a.y + D.blues.x * max( a.z - a.y, 0.0 ), a.z );
 
 }
 
@@ -92,6 +89,25 @@ fn measure( @builtin( global_invocation_id ) g: vec3u ) {
 
 	} }
 	parts[ g.y * across + g.x ] = sum;
+
+}
+
+// The first glow's, straight from the light.
+@compute @workgroup_size( 8, 8 )
+fn shrink_light( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= textureDimensions( out ) ) ) { return; }
+
+	let most = 60.0 / max( D.gain.xyz, vec3f( 1e-9 ) );
+	var sum = vec3f( 0.0 );
+	// ( a look at the corner that four pixels share tells the mean of them )
+	for ( var j = 0u; j < B.block; j += 2u ) { for ( var i = 0u; i < B.block; i += 2u ) {
+
+		let many = vec2f( min( vec2u( 2u ), B.block - vec2u( i, j ) ) );
+		sum += many.x * many.y * min( textureSampleLevel( picture, edge, ( vec2f( g.xy * B.block + vec2u( i, j ) ) + 0.5 * many ) / vec2f( D.size ), 0.0 ).xyz, most );
+
+	} }
+	textureStore( out, g.xy, vec4f( min( exposed( sum / f32( B.block * B.block ), g.xy * B.block + B.block / 2u ), vec3f( 60.0 ) ), 1.0 ) );
 
 }
 
@@ -153,11 +169,12 @@ fn printed( a: vec3f ) -> vec3f {
 
 fn finished( g: vec2u ) -> vec3f {
 
-	// a lens is a little soft
-	var a = vec3f( 0.0 );
-	let n = vec2i( D.size ) - 1;
-	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) { a += textureLoad( picture, clamp( vec2i( g ) + vec2i( i, j ), vec2i( 0 ), n ), 0 ).xyz * select( 0.7217, 0.13915, i != 0 ) * select( 0.7217, 0.13915, j != 0 ); } }
+	// a lens is a little soft: a pixel has 0.72 of its own light and 0.14 of that of each side, across and down ( four looks between the pixels tell it )
 	let q = ( vec2f( g ) + 0.5 ) / vec2f( D.size );
+	let off = 0.2783 / vec2f( D.size );
+	var a = vec3f( 0.0 );
+	for ( var k = 0u; k < 4u; k ++ ) { a += 0.25 * textureSampleLevel( picture, edge, q + off * ( 2.0 * vec2f( f32( k & 1u ), f32( k >> 1u ) ) - 1.0 ), 0.0 ).xyz; }
+	a = exposed( a, g );
 	a = mix( a, 0.5 * textureSampleLevel( glow0, edge, q, 0.0 ).xyz + 0.3 * textureSampleLevel( glow1, edge, q, 0.0 ).xyz + 0.2 * textureSampleLevel( glow2, edge, q, 0.0 ).xyz, D.gain.w ) * 0.6;
 
 	// Narkowicz's fit of the ACES curve, colour by colour: a deep blue stays deep

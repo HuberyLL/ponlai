@@ -97,10 +97,9 @@ export class Grading {
 		const { kit, edge } = this, [ wide, high ] = shot.view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, picture = ( label: string, size: readonly [ number, number ] ) => kit.passing( label, 'rgba16float', size, usage );
 		this.spent.splice( 0 ).forEach( ( one ) => one.destroy() );
 		const D = this.numbers( shot, this.gradeOf( shot, open, bright ), screen?.turn ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
-		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) );
-		step( 'expose', { D, picture: shot.light, keeps: this.glare.keeps, edge, out: light }, wide, high );
+		const from_light = { D, picture: shot.light, keeps: this.glare.keeps, edge };
 		// ( each is made of the one before it, which is small already: none of them reads the whole picture again )
-		let whole = 1, from = light;
+		let whole = 1, from = shot.light;
 		const glows = GLOWS.map( ( share, n ) => {
 
 			const far = share * high, block = Math.max( Math.floor( far / 3 / whole ), 1 ), size = [ Math.floor( from.width / block ), Math.floor( from.height / block ) ] as const, [ a, b ] = [ 0, 1 ].map( ( k ) => this.kept( picture( `grade, glow ${ n } ${ k }`, size ) ) );
@@ -114,7 +113,7 @@ export class Grading {
 				return this.kept( kit.uniform( 'grade, blur', new Uint8Array( q ) ) );
 
 			}, right = blur( 1, 0 );
-			step( 'shrink', { B: right, picture: from, out: a }, ...size );
+			if ( n === 0 ) step( 'shrink_light', { ...from_light, B: right, out: a }, ...size ); else step( 'shrink', { B: right, picture: from, out: a }, ...size );
 			from = a;
 			return { a, spread: () => {
 
@@ -125,7 +124,7 @@ export class Grading {
 
 		} ), [ glow0, glow1, glow2 ] = glows.map( ( g ) => g.a );
 		for ( const { spread } of glows ) spread();
-		const all = { D, picture: light, edge, glow0, glow1, glow2 };
+		const all = { ...from_light, glow0, glow1, glow2 };
 		if ( ! screen ) {
 
 			const done = picture( 'grade, finished', [ wide, high ] );
