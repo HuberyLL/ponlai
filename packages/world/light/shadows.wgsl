@@ -63,6 +63,8 @@ fn spiral( k: f32, n: f32, turn: f32 ) -> vec2f {
 	return sqrt( ( k + 0.5 ) / n ) * vec2f( cos( a ), sin( a ) );
 
 }
+/** how each of its looks turns on from the one before it: who goes through them all needs one sine, not one for each */
+const TURNS_ON = mat2x2f( -0.73736888, 0.67549029, -0.67549029, -0.73736888 );
 
 /** With an edge as soft as the sun is wide: first how far off what shades it is, then how much of it is in the way ( Fernando 2005 ). */
 fn sunAt( at: vec3f, n: vec3f, turn: f32 ) -> f32 { return sunByLand( at, n, turn ) * underClouds( at ); }
@@ -86,19 +88,30 @@ fn sunIn( at: vec3f, n: vec3f, turn: f32, layer: u32 ) -> f32 {
 	let deep = p.z + 0.0004 * texel / reach.y;
 	// ( what is wide enough to matter: the sun's width at 40 m, but no less than two texels )
 	let search = clamp( frame.sun.w * 40 / reach.x, 2 * reach.z, 0.03 );
+	let begins = vec2f( cos( turn * 6.2831853 ), sin( turn * 6.2831853 ) );
 	var sum = 0.0;
 	var count = 0.0;
+	var way = begins;
 	for ( var i = 0.0; i < FINDS; i += 1 ) {
 
-		let d = textureLoad( sunMaps, vec2i( clamp( uv + spiral( i, FINDS, turn ) * search, vec2f( 0 ), vec2f( 0.9999 ) ) * texels ), layer, 0 );
+		let d = textureLoad( sunMaps, vec2i( clamp( uv + way * ( sqrt( ( i + 0.5 ) / FINDS ) * search ), vec2f( 0 ), vec2f( 0.9999 ) ) * texels ), layer, 0 );
 		if ( d > deep ) { sum += d; count += 1; }
+		way = TURNS_ON * way;
 
 	}
 	if ( count == 0 ) { return 1; }
 	let off = ( sum / count - deep ) * reach.y;
 	let wide = clamp( frame.sun.w * off / reach.x, 0.9 * reach.z, 0.03 );
+	// ( all round stands before it, farther out than the looks go: most of what lies in the shade )
+	if ( count == FINDS && wide <= search ) { return 0; }
 	var lit = 0.0;
-	for ( var i = 0.0; i < LOOKS_PAST; i += 1 ) { lit += textureSampleCompareLevel( sunMaps, against, uv + spiral( i, LOOKS_PAST, turn ) * wide, layer, deep ); }
+	way = begins;
+	for ( var i = 0.0; i < LOOKS_PAST; i += 1 ) {
+
+		lit += textureSampleCompareLevel( sunMaps, against, uv + way * ( sqrt( ( i + 0.5 ) / LOOKS_PAST ) * wide ), layer, deep );
+		way = TURNS_ON * way;
+
+	}
 	return lit / LOOKS_PAST;
 
 }

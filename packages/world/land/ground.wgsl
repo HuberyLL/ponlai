@@ -165,14 +165,15 @@ fn cracksAt( at: vec3f, along: vec2f, wide: f32 ) -> vec3f {
 		let seen = 1 - smoothstep( 0.14, 0.42, wide / long );
 		if ( seen <= 0 ) { break; }
 		let own = f32( k ) * 7.31;
+		// ( none runs on for ever: each is deep in one place and gone in the next, and so no line can be followed over the wall )
+		let round = at.xz + 2.6 * long * vec2f( mess( vec2f( at.y / ( 2.3 * long ), own + 11.9 ) ), mess( vec2f( at.y / ( 1.9 * long ), own + 23.3 ) ) );
+		let holds = smoothstep( vec2f( 0.3, 0.52 ), vec2f( 0.72, 0.85 ), vec2f( mess( round / ( 1.9 * long ) + own + 5.7 ), mess( round.yx / ( 1.3 * long ) + own + 31.1 ) ) );
+		if ( all( holds <= vec2f( 0 ) ) ) { long /= 2.7; continue; }
 		// ( they lean and wander a little as they go down, and the beds of the rock dip )
 		let about = at.xz / ( 3.1 * long );
 		let lean = vec2f( mess( about + own ), mess( about.yx + own + 19.7 ) );
 		let p = at.xz / long + 0.9 * vec2f( mess( vec2f( at.y / ( 5.3 * long ) + 2 * lean.x, own ) ), mess( vec2f( at.y / ( 5.3 * long ) + 2 * lean.y, own + 3.5 ) ) );
 		let q = vec2f( at.y / ( 1.7 * long ) + 0.9 * lean.x, own + 2.5 + 0.8 * lean.y );
-		// ( none runs on for ever: each is deep in one place and gone in the next, and so no line can be followed over the wall )
-		let round = at.xz + 2.6 * long * vec2f( mess( vec2f( at.y / ( 2.3 * long ), own + 11.9 ) ), mess( vec2f( at.y / ( 1.9 * long ), own + 23.3 ) ) );
-		let holds = smoothstep( vec2f( 0.3, 0.52 ), vec2f( 0.72, 0.85 ), vec2f( mess( round / ( 1.9 * long ) + own + 5.7 ), mess( round.yx / ( 1.3 * long ) + own + 31.1 ) ) );
 		let here = abs( vec2f( mess( p ), mess( q ) ) * 2 - 1 );
 		let there = abs( vec2f( mess( p + E * along ), mess( q + vec2f( E, 0 ) ) ) * 2 - 1 );
 		// ( faces that lean together in a crease, more than lines on a flat wall )

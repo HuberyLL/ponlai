@@ -33,7 +33,10 @@ fn bow( o: vec3f, d: vec3f, far: f32 ) -> vec3f {
 
 			let t = first + long * ( f32( n ) + rnd() ) / 3.0;
 			let w = risen( o + d * t );
-			r += long / 3.0 * falls( s, w ) * through_clouds( w, 0.0 ) * textureSampleLevel( air_left, smooth_, air_at( d, t ), 0.0 ).xyz * sunlight( w.z );
+			// ( most of it falls in the shade of its own cloud, and that is soon told )
+			let sunny = through_clouds( w, 0.0 );
+			if ( sunny < 0.002 ) { continue; }
+			r += long / 3.0 * falls( s, w ) * sunny * textureSampleLevel( air_left, smooth_, air_at( d, t ), 0.0 ).xyz * sunlight( w.z );
 
 		}
 

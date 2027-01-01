@@ -124,11 +124,15 @@ fn face( off: f32 ) -> vec3f {
 
 	}
 	// ( from high up one sees it through the clouds, and those hide it )
-	let pool = poolsBefore( q, stop );
 	l = airLaid( l, dusty );
-	let shows = mix( 1.0, clouds.left, smoothstep( 1.0, 1.3, pool.far / max( clouds.far, 1.0 ) ) );
-	let dusty_pool = airsBefore( uv, pool.far );
-	l = l * mix( 1.0, pool.seen.a, shows ) + airLaid( pool.seen.rgb, vec4f( dusty_pool.rgb * ( 1.0 - pool.seen.a ), dusty_pool.a ) ) * shows;
+	let pool = poolsBefore( q, stop );
+	if ( pool.seen.a < 0.9995 ) {
+
+		let shows = mix( 1.0, clouds.left, smoothstep( 1.0, 1.3, pool.far / max( clouds.far, 1.0 ) ) );
+		let dusty_pool = airsBefore( uv, pool.far );
+		l = l * mix( 1.0, pool.seen.a, shows ) + airLaid( pool.seen.rgb, vec4f( dusty_pool.rgb * ( 1.0 - pool.seen.a ), dusty_pool.a ) ) * shows;
+
+	}
 	if ( free[ 1 ] > 0.0 ) { l += heavens.ring.z * placed_air.eye.w * sunlight( V.eye.z ) * free[ 1 ] * astray( apart( d, normalize( vec3f( free[ 2 ], free[ 3 ], free[ 4 ] ) ) ) ); }
 	l += bow( V.eye.xyz, d, min( stop, select( 140000.0, clouds.far, rnd() > clouds.left ) ) );
 	textureStore( after, at.xy, vec4f( min( l, vec3f( 60000.0 ) ), 1.0 ) );
