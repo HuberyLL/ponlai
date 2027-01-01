@@ -61,8 +61,9 @@ const SETTLES = 0.154;
 		if ( q.w > 0 && all( old.xy > vec2f( 0 ) ) && all( old.xy < vec2f( 1 ) ) ) { had = textureSampleLevel( last, smoothly, old, 0 ); }
 
 	}
-	// ( of the cells that the last picture tells of every other one is asked anew, each in its turn )
-	if ( had.a >= 0 && ( ( at.x + at.y + at.z + u32( frame.lens.z ) ) & 1u ) == 1u ) { textureStore( cells, at, had ); return; }
+	// ( of the cells that the last picture tells of every other one is asked anew, each in its turn, and of those alone the beams near by are told: light/beams.wgsl )
+	let asked = ( ( at.x + at.y + at.z + u32( frame.lens.z ) ) & 1u ) == 0u;
+	if ( had.a >= 0 && ! asked ) { textureStore( cells, at, had ); return; }
 	let turn = fract( hash1( at.xy + at.z * 57u ) + frame.lens.z * 0.618034 );
 	let uvw = ( vec3f( at ) + vec3f( 0.5, 0.5, turn ) ) / size;
 	let p = frame.eye.xyz + wayOf( &frame, uvw.xy ) * farOf( uvw.z );
@@ -70,7 +71,7 @@ const SETTLES = 0.154;
 	let uv = p.xz / ( 2 * frame.world.x ) + 0.5;
 	let crowns = CROWNS * textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
 	var beams = vec4f( 0 );
-	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
+	if ( asked && at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
 	var now = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * ( 1 - 0.75 * crowns ), beams.x );
 	if ( placed_air.size.y > 0 ) { let past = pastAir( p ); now = vec4f( now.rgb * past.round + past.glow, now.a ); }
