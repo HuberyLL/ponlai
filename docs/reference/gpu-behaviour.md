@@ -93,7 +93,9 @@ submit, read-back and `destroy` behind it waits in its place (`packages/render/d
 - encode through `kit.submit`, `kit.computing` or `kit.encoded`; a step given an encoder of the device's
   own builds its pipeline at once, and all others stand still meanwhile;
 - draw on the canvas with `kit.show`, and only while `kit.waits` is false: the canvas's texture is gone
-  with the task, so that submit cannot wait.
+  with the task, so that submit cannot wait;
+- what only a moment needs, as lightning does, has its steps made ahead by `kit.foresees`, which also tells when they
+  are there: a driver may take a minute for a large one, and the picture stands still for as long.
 
 Check: `tools/render/verify-order.mjs`.
 

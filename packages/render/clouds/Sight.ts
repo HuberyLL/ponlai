@@ -243,6 +243,18 @@ export class Sight {
 
 	}
 
+	/** Has the steps made that a stroke of lightning needs, in a pass that nobody sends. */
+	foresees( pass: ComputePass, around: Bindings, constants: Record<string, number>, smooth_: Bindings[ string ], before?: Before ): void {
+
+		const { stroke } = this, struck = { ...constants, STRUCK: 1 };
+		this.stroke = 1;
+		this.veil( pass, around, struck );
+		this.look( pass, around, struck, before );
+		this.fuse( pass, smooth_ );
+		this.stroke = stroke;
+
+	}
+
 	/** The clouds' light and what is left of what stands beyond the air; how far they are, km, how much they hide, how much is known; and what is left of the clear air's own light, by colour. */
 	get seen(): Sighted {
 

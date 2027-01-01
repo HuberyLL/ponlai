@@ -129,6 +129,8 @@ export class LiveClouds {
 	private piece = 0;
 	/** whether the light of a stroke is to be wiped before the next one is told */
 	private begins = false;
+	/** whether the steps are there that a stroke needs in the camera's picture, once they are begun */
+	private foreseen: ( () => boolean ) | null = null;
 	/** what is still to be done of this frame */
 	private waits: ( ( before?: Before ) => void ) | null = null;
 	/** whether every block was looked at once: before that a brick of the stock would be worked out without the clouds that are not known yet */
@@ -229,11 +231,13 @@ export class LiveClouds {
 		this.looks();
 		const { kit, book, clear, slice, buffers: b, numbers: n, smooth, around, stock, done } = this, falls = this.rota.next( now.share ), n_ = this.rota.count, due = { cells: falls( PLACES.cells ), light: falls( PLACES.light ), bricks: pace.bricks * PLACES.bricks.filter( falls ).length / PLACES.bricks.length };
 		if ( ! slice ) throw new Error( 'clouds: no slice of time yet' );
+		// ( until they are, clouds stay dark in one: the picture would stand still for them )
+		const flash = this.foreseen?.() === false ? undefined : now.flash;
 		const { lit, winds } = now, own = ( ( n_ * 0x9e3779b1 ) >>> 8 ), showers = now.showers.slice( 0, MANY_SHOWERS );
 		this.lit = lit;
 		const { lamp, todo } = this.set( now, slice.of, showers, n_, own, pace, due.cells, due.bricks );
 		if ( ! this.whole && this.rounds.waiting === 0 ) [ this.whole, this.since ] = [ true, n_ ];
-		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash && { id: now.flash.id, at: middle( now.flash ), round: LIT } }, struck = now.flash ? this.strikes( now.flash, ++ this.pictures, now.seconds, pace ) : ( this.pictures ++, null ), burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
+		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: flash && { id: flash.id, at: middle( flash ), round: LIT } }, struck = flash ? this.strikes( flash, ++ this.pictures, now.seconds, pace ) : ( this.pictures ++, null ), burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
 		const sights = this.whole || pace.blind ? views.filter( ( { sight, view } ) => sight.set( view, between, slice.of.top, now.share ) ) : [];
 		const deeper = [ b.deeper0, b.deeper1 ], [ asks, answers ] = [ deeper[ n_ & 1 ], deeper[ n_ & 1 ^ 1 ] ], rain = { F: n.F, rain: this.rain };
 		const step = ( file: string, entry: string, constants: Record<string, number> = {} ) => kit.compute( `clouds, ${ entry }`, shader( file ), entry, constants );
@@ -297,6 +301,8 @@ export class LiveClouds {
 
 			const part = parts( encoder );
 			sights.forEach( ( one, k ) => { if ( late( one ) ) look( part, one, k, before ); } );
+			// ( where a stroke can come, the steps that it needs behind land are begun as soon as all others are there: a driver takes up to a minute for one of them )
+			if ( before && this.struck && sights.length > 0 && ! kit.waits ) this.foreseen ??= kit.foresees( ( never ) => parts( never )( 'foreseen', ( pass ) => sights[ 0 ].sight.foresees( pass, seen, RIMS, smooth, before ) ) );
 			// the light inside the clouds: who gets a path, where that begins, how it goes on, and what those find that end
 			const follow = ( name: string, turns: readonly { R: GpuBuffer; grains: GpuBuffer; ALL: number }[], known: Bindings, ways: number, constants: Record<string, number>, first?: ( pass: ComputePass ) => void, which: readonly string[] = WHOLE ) => {
 

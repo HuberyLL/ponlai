@@ -456,6 +456,15 @@ export class Kit {
 
 	}
 
+	/** Has the steps made that `encode` asks for, and does nothing of it. Hands back what tells whether they are there. */
+	foresees( encode: ( encoder: Encoder ) => void ): () => boolean {
+
+		const taken = new Taken(), { needs } = taken;
+		encode( taken as unknown as Encoder );
+		return () => needs.every( ( one ) => one.built );
+
+	}
+
 	/** The same for what is drawn on the canvas: it waits for nothing. */
 	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.ahead( () => { this.sent( label, this.watch, encode ); this.order.send(); } ); }
 
