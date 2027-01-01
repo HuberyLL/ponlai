@@ -168,12 +168,10 @@ export class Sight {
 		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );
 		this.stroke = stroke;
 		const to = this.round + share;
-		// ( an eye that flies sees more of what is new in one picture than else in a round: with a step in each there is none to be seen )
-		const ends = Math.floor( to ) > Math.floor( this.round );
-		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, flies || ends ];
+		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, Math.floor( to ) > Math.floor( this.round ) ];
 		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** Math.max( share, 1 / TURNS ) ], 72 );
 		u[ 75 ] = ( this.agreed ? 1 : 0 ) | ( this.agrees ? 2 : 0 );
-		if ( ends ) this.through ++;
+		if ( this.agrees ) this.through ++;
 		this.round = to % ROUNDS;
 		if ( stroke > 0 ) this.here.flashes ??= this.flashing( size, tiles[ 0 ] * tiles[ 1 ] * FEW, [ ...columns, SLICES ] );
 		this.kit.device.queue.writeBuffer( this.E, 0, numbers );
