@@ -1,7 +1,7 @@
 // needs: aloft.wgsl, frame.wgsl, shadows.wgsl, pools.wgsl, airs.wgsl
 // The sea of clouds as the eye sees it, in a picture of its own with half as many lines. `look` goes along each way through what the map
-// tells, in long steps where there is none, and adds up what the lamp and the sky make of it: with each picture along every other way, as
-// the squares of a chessboard. `settle` fills in those between and lays all of it over what the last pictures found there. It stands without the picture's own shift, as the picture of the clouds does.
+// tells, in long steps where there is none, and adds up what the lamp and the sky make of it: with each picture along one way of four, each
+// of them in its turn. `settle` fills in those between and lays all of it over what the last pictures found there. It stands without the picture's own shift, as the picture of the clouds does.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;
@@ -80,8 +80,8 @@ fn lampAt( p: vec3f ) -> Lamplight {
 
 }
 
-/** whether `look` goes along this way with this picture, or `settle` fills it in: 0 or 1 */
-fn turnOf( at: vec2u ) -> u32 { return ( at.x + at.y + u32( frame.lens.z ) ) & 1u; }
+/** which way of each two by two `look` goes along with this picture: one, then the one across from it, then the two others */
+fn inTurn() -> vec2u { return array( vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 1, 0 ), vec2u( 0, 1 ) )[ u32( frame.lens.z ) & 3u ]; }
 
 /** where a way of this picture lies in the one that is drawn, which is shifted by a part of a pixel; and what stands there, metres off */
 fn shiftedAt( uv: vec2f ) -> vec2f { return uv + uv - straightAt( &frame, wayOf( &frame, uv ) ); }
@@ -96,7 +96,7 @@ fn endsAt( shifted: vec2f ) -> f32 {
 @compute @workgroup_size( 8, 8 ) fn look( @builtin( global_invocation_id ) g: vec3u ) {
 
 	let size = vec2f( textureDimensions( into ) );
-	let at = vec2u( 2u * g.x + turnOf( vec2u( 0u, g.y ) ), g.y );
+	let at = 2u * g.xy + inTurn();
 	if ( any( vec2f( at ) >= size ) ) { return; }
 	let shifted = shiftedAt( ( vec2f( at ) + 0.5 ) / size );
 	let way = wayOf( &frame, shifted );
@@ -111,7 +111,7 @@ fn endsAt( shifted: vec2f ) -> f32 {
 	var left = 1.0;
 	var off = 0.0;
 	var all_ = 0.0;
-	let turn = woven( vec2f( at ), frame.lens.z );
+	let turn = woven( vec2f( g.xy ), frame.lens.z );
 	let c = dot( way, frame.sun.xyz );
 	var lamp_ = Lamplight( vec3f( 0 ), vec3f( 0 ) );
 	var asked = -1.0;
@@ -222,7 +222,8 @@ fn endsAt( shifted: vec2f ) -> f32 {
 	if ( any( vec2i( at.xy ) >= n ) ) { return; }
 	let uv = ( vec2f( at.xy ) + 0.5 ) / vec2f( n );
 	// ( what lies between is what those round it have that end as far off as it does )
-	let own = turnOf( at.xy ) == 0u;
+	let apart_ = vec2i( ( at.xy + inTurn() ) & vec2u( 1u ) );
+	let own = all( apart_ == vec2i( 0 ) );
 	var now = textureLoad( fresh, at.xy, 0 );
 	var now_far = textureLoad( fresh_far, at.xy, 0 );
 	if ( ! own ) { now_far.y = endsAt( shiftedAt( uv ) ) / 1000.0; }
@@ -233,10 +234,11 @@ fn endsAt( shifted: vec2f ) -> f32 {
 	var between = vec4f( 0 );
 	var far = 0.0;
 	var all_ = 0.0;
-	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) {
+	// ( those that were looked along nearest to it, to each side: itself and the next two, or one and one )
+	for ( var j = apart_.y - 2; j < 3; j += 2 ) { for ( var i = apart_.x - 2; i < 3; i += 2 ) {
 
 		let k = vec2i( at.xy ) + vec2i( i, j );
-		if ( any( k < vec2i( 0 ) ) || any( k >= n ) || turnOf( vec2u( k ) ) != 0u ) { continue; }
+		if ( any( k < vec2i( 0 ) ) || any( k >= n ) ) { continue; }
 		let c = textureLoad( fresh, k, 0 );
 		let c_far = textureLoad( fresh_far, k, 0 );
 		low = min( low, c );
@@ -244,7 +246,7 @@ fn endsAt( shifted: vec2f ) -> f32 {
 		mean += c;
 		many += 1.0;
 		let off = ( c_far.y - now_far.y ) / max( min( c_far.y, now_far.y ), 0.02 );
-		let like = 1.0 / ( 0.0004 + off * off );
+		let like = 1.0 / ( ( 0.0004 + off * off ) * f32( i * i + j * j + 1 ) );
 		between += c * like;
 		far += c_far.x * like;
 		all_ += like;
@@ -264,7 +266,7 @@ fn endsAt( shifted: vec2f ) -> f32 {
 			// ( where something else stood in the way before, or stood no more, the old picture is worth nothing )
 			let same = smoothstep( 0.35, 0.15, abs( had_far.y - now_far.y ) / max( min( had_far.y, now_far.y ), 0.02 ) );
 			let wide = 0.35 * ( high - low ) + 0.02 * mean;
-			let share = mix( 1.0, select( 0.03, 0.11, own ), same );
+			let share = mix( 1.0, select( 0.03, 0.19, own ), same );
 			now = mix( clamp( had, low - wide, high + wide ), now, share );
 			now_far.x = mix( had_far.x, now_far.x, share );
 
