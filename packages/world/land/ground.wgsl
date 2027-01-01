@@ -19,14 +19,18 @@ const ASH = vec3f( 0.62, 0.58, 0.58 );
 
 struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32 }     // the last: how deep rain stands there, metres
 struct Taken { colour: vec3f, high: f32, slope: vec2f, rough: f32, open: f32 }
-/** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place. */
-struct Laid { at: array<vec3f, 3>, w: vec3f, whole: f32 }
+/** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place; and how wide that look is, in doublings of the square. */
+struct Laid { at: array<vec3f, 3>, w: vec3f, whole: f32, wide: f32 }
 
 fn laidAt( layer: u32, uv: vec2f, du: vec2f, dv: vec2f ) -> Laid {
 
 	var out: Laid;
 	// ( where a pixel is as wide as a quarter of the square, one look at it is all of it; it goes over into that little by little )
-	out.whole = smoothstep( 0.03, 0.0625, max( dot( du, du ), dot( dv, dv ) ) );
+	let long = max( dot( du, du ), dot( dv, dv ) );
+	out.whole = smoothstep( 0.03, 0.0625, long );
+	let over = du.x * dv.y - du.y * dv.x;
+	// ( as the sampler takes it: no more than eight times as long as it is broad )
+	out.wide = log2( widely( layer ) * sqrt( max( long / 64, over * over / max( long, 1e-12 ) ) ) + 1e-9 );
 	if ( out.whole >= 1 ) { return out; }
 	let k = uv * 1.6;
 	let skew = vec2f( k.x - k.y * 0.57735027, k.y * 1.15470054 );
@@ -51,6 +55,8 @@ fn turning( turn: f32 ) -> mat2x2f {
 	return mat2x2f( c, s, -s, c );
 
 }
+/** From so wide a look on the smallest two copies of the square tell it all, and it need not be drawn out: that took up to eight looks at the same few dots. */
+const ALL_OF_IT = -1.0;
 /** So little of a piece is not looked at. */
 const HARDLY = 0.02;
 /** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off, and dunes lie bare for as far: what is left of their lights and darks there would come again in rows and columns. */
@@ -70,7 +76,8 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 	var all = vec4f( 0 );
 	if ( ( *l ).whole > 0 ) {
 
-		let c = textureSampleGrad( layerColours, repeating, uv, layer, widely( layer ) * du, widely( layer ) * dv );
+		var c: vec4f;
+		if ( ( *l ).wide > ALL_OF_IT ) { c = textureSampleLevel( layerColours, repeating, uv, layer, f32( textureNumLevels( layerColours ) ) - 1 + ( *l ).wide ); } else { c = textureSampleGrad( layerColours, repeating, uv, layer, widely( layer ) * du, widely( layer ) * dv ); }
 		all = vec4f( c.rgb * c.rgb, c.a );
 		if ( ( *l ).whole >= 1 ) { return all; }
 
@@ -95,7 +102,12 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
 
 	var all = vec4f( 0 );
-	if ( l.whole > 0 ) { all = reliefOne( layer, uv, widely( layer ) * du, widely( layer ) * dv, 0 ); if ( l.whole >= 1 ) { return all; } }
+	if ( l.whole > 0 ) {
+
+		if ( l.wide > ALL_OF_IT ) { all = slopeIn( textureSampleLevel( layerShapes, repeating, uv, layer, f32( textureNumLevels( layerShapes ) ) - 1 + l.wide ) ); } else { all = reliefOne( layer, uv, widely( layer ) * du, widely( layer ) * dv, 0 ); }
+		if ( l.whole >= 1 ) { return all; }
+
+	}
 	var sum = vec4f( 0 );
 	var much = 0.0;
 	for ( var k = 0; k < 3; k ++ ) {
@@ -111,9 +123,14 @@ fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
 fn reliefOne( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, turn: f32 ) -> vec4f {
 
 	let m = turning( turn );
-	let shape = textureSampleGrad( layerShapes, repeating, m * uv, layer, m * du, m * dv );
+	let shape = slopeIn( textureSampleGrad( layerShapes, repeating, m * uv, layer, m * du, m * dv ) );
+	return vec4f( shape.xy * m, shape.zw );
+
+}
+fn slopeIn( shape: vec4f ) -> vec4f {
+
 	let n = shape.xy * 2 - 1;
-	return vec4f( ( -n / sqrt( max( 0.04, 1 - dot( n, n ) ) ) ) * m, shape.zw );
+	return vec4f( -n / sqrt( max( 0.04, 1 - dot( n, n ) ) ), shape.zw );
 
 }
 /** One surface where it is laid at `at`, metres. */
