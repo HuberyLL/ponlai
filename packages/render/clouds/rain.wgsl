@@ -7,9 +7,10 @@ struct Falls {
 	lean: vec2f,		// m sideways for each m that it falls
 	base: f32,			// m, where it leaves its cloud
 	many: u32,			// showers; none, and it is dry
-	sheet: u32,			// the one to do, and the first row of its texels
+	sheet: u32,			// the one to do, and from which row and column of its texels on
 	row: u32,
-	pad: vec2u,
+	column: u32,
+	pad: u32,
 };
 @group( 0 ) @binding( 44 ) var<uniform> F: Falls;
 @group( 0 ) @binding( 45 ) var rain: texture_2d_array<f32>;

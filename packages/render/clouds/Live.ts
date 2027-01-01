@@ -2,8 +2,8 @@
 //
 // A round sets every cloud where it stands now (ride.wgsl), looks after some of the nets' blocks (cells.wgsl, roam.wgsl, shade.wgsl), takes
 // a few looks for each picture (Sight.ts) and works out what those looks missed: bricks of the shapes at hand (Stock.ts), and the light of
-// the grains they came through (trail.wgsl). A frame does as much of a round as the time it stands for asks (Rota.ts): the cells in one, the
-// light in another; the camera's own picture gets its share of the looks in every frame, and that of the sky all round in some. What the shaders count is rounds, but in the pictures.
+// the grains they came through (trail.wgsl). A frame does as much of a round as the time it stands for asks (Rota.ts): the light in some;
+// the blocks and the camera's own picture get their share in every frame, and the picture of the sky all round in some. What the shaders count is rounds, but in the pictures.
 // All light is in the units that the clear sky was given; what is kept of the light in the clouds is told by the lamp's own, so it goes with the hour.
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import { Rota } from '../detail/Rota.ts';
@@ -62,7 +62,7 @@ export interface Now {
 }
 /** How much of each thing a round does. */
 export interface Pace {
-	/** blocks that come in, at most; and the share of a usual round of the others */
+	/** blocks that come in, at most: an eye that flies a kilometre and a half in a second brings some thousands in that time, and whoever asks one that had no turn yet is told of another place; and the share of a usual round of the others */
 	young: number;
 	rounds: number;
 	/** nets of which it is told anew how far from cloud every place is */
@@ -86,7 +86,7 @@ export interface Pace {
 	/** looks before every block was looked at once: only to try whether all runs */
 	blind?: boolean;
 }
-export const PACE: Pace = { young: 192, rounds: 0.5, nets: 1, grains: 32768, ways: WAYS / 2, steps: 96, turns: 192, known: 64, more: 5, fades: 0.6, ahead: 1, bricks: 512, halfway: 0.6 };
+export const PACE: Pace = { young: 1536, rounds: 1, nets: 1, grains: 32768, ways: WAYS / 2, steps: 96, turns: 192, known: 64, more: 5, fades: 0.6, ahead: 1, bricks: 512, halfway: 0.6 };
 /** For the frames before a sky is shown for the first time. */
 export const HASTE: Pace = { ...PACE, young: 8192, rounds: 6, nets: NETS, grains: 65536, steps: 192, bricks: 8192 };
 
@@ -130,6 +130,9 @@ export class LiveClouds {
 	private since = 0;
 	/** rounds since it last rained: the map is wiped before it may tell of the next rain */
 	private dry = 0;
+	/** what of the rain's map came into a net with this slice, and is drawn before anybody asks for it: there lies the rain of its other side, kilometres away */
+	private comes: { sheet: number; column: number; row: number; wide: number; high: number }[] = [];
+	private readonly strips: GpuBuffer[] = [];
 	private lit: CloudLight | null = null;
 	/** what is known of the light of a stroke of lightning, and since which picture that one is told */
 	private struck: { id: number; since: number; glow: GpuTexture; known: Record<'lore' | 'tries' | 'next' | 'ways' | 'V' | 'H', GpuBuffer>; trails: readonly GpuBuffer[] } | null = null;
@@ -195,6 +198,20 @@ export class LiveClouds {
 		staged.delete( slice );
 		for ( const one of [ before?.begins, before?.ends, before?.lists ] ) one?.destroy();
 		this.rounds.take( slice );
+		slice.nets.forEach( ( { i, j }, sheet ) => {
+
+			// ( nobody asks the finest one's: rain.wgsl )
+			const old = before?.of.nets[ sheet ], [ x, y ] = [ i - ( old?.i ?? Infinity ), j - ( old?.j ?? Infinity ) ], a = RAIN / ACROSS * BLOCK, first = ( now: number, on: number ): number => ( ( on > 0 ? now - on + ACROSS / BLOCK / 2 : now - ACROSS / BLOCK / 2 ) * a ) & ( RAIN - 1 );
+			if ( sheet === 0 ) return;
+			if ( Math.max( Math.abs( x ), Math.abs( y ) ) >= ACROSS / BLOCK ) this.comes.push( { sheet, column: 0, row: 0, wide: RAIN, high: RAIN } );
+			else {
+
+				if ( x !== 0 ) this.comes.push( { sheet, column: first( i, x ), row: 0, wide: Math.abs( x ) * a, high: RAIN } );
+				if ( y !== 0 ) this.comes.push( { sheet, column: 0, row: first( j, y ), wide: RAIN, high: Math.abs( y ) * a } );
+
+			}
+
+		} );
 
 	}
 
@@ -207,7 +224,7 @@ export class LiveClouds {
 		if ( ! slice ) throw new Error( 'clouds: no slice of time yet' );
 		const { lit, winds } = now, own = ( ( n_ * 0x9e3779b1 ) >>> 8 ), showers = now.showers.slice( 0, MANY_SHOWERS );
 		this.lit = lit;
-		const { lamp, todo } = this.set( now, slice.of, showers, n_, own, pace, due );
+		const { lamp, todo } = this.set( now, slice.of, showers, n_, own, pace, due.cells, due.bricks );
 		if ( ! this.whole && this.rounds.waiting === 0 ) [ this.whole, this.since ] = [ true, n_ ];
 		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash?.id }, struck = now.flash ? this.strikes( now.flash, ++ this.pictures, now.seconds, pace ) : ( this.pictures ++, null ), burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
 		const sights = this.whole || pace.blind ? views.filter( ( { sight, view } ) => sight.set( view, between, slice.of.top, now.share ) ) : [];
@@ -242,13 +259,20 @@ export class LiveClouds {
 			done.light = done.bricks = false;
 			for ( const { sight } of sights ) encoder.clearBuffer( sight.wiped, 0, 8 );
 			const part = parts( encoder );
-			if ( due.cells ) part( 'cells', ( pass ) => {
+			if ( todo.all > 0 ) part( 'cells', ( pass ) => {
 
 				ride( pass );
-				if ( this.dry < 2 * NETS * RAIN / ROWS ) step( 'pour.wgsl', 'pour' ).run( pass, { N: n.N, F: n.F, showers: b.showers, rain_out: this.rain }, RAIN / 8, ROWS / 8 );
+				if ( this.dry < 2 * NETS * RAIN / ROWS ) {
+
+					const pour = ( F: GpuBuffer, wide: number, high: number ) => step( 'pour.wgsl', 'pour' ).run( pass, { N: n.N, F, showers: b.showers, rain_out: this.rain }, wide / 8, high / 8 );
+					this.comes.forEach( ( { wide, high }, k ) => pour( this.strips[ k ], wide, high ) );
+					if ( due.cells ) pour( n.F, RAIN, ROWS );
+
+				}
+				this.comes = [];
 				step( 'cells.wgsl', 'visit', { ...RIMS, BARE_TOO: 0 } ).run( pass, { ...shapes, clouds: b.clouds1, sheets: b.sheets1, ...rain, N: n.N, todo: b.todo, frame: n.C, cells: b.cells, about_out: b.about, grams_out: this.grams, glow_out: this.glow }, todo.cells );
 				step( 'crest.wgsl', 'crest' ).run( pass, { N: n.N, todo: b.todo, frame: n.C, grams: this.grams, peak_out: b.peak, crests_out: b.crests }, todo.cells );
-				for ( let k = 0; k < NETS; k ++ ) if ( ( k + n_ ) % NETS < pace.nets ) {
+				if ( due.cells ) for ( let k = 0; k < NETS; k ++ ) if ( ( k + n_ ) % NETS < pace.nets ) {
 
 					const W = this.each[ k ], both = [ b.spread0, b.spread1 ], groups = BLOCKS / 64;
 					step( 'roam.wgsl', 'start' ).run( pass, { N: n.N, W, about: b.about, spread_out: both[ 0 ], apart_out: b.roams }, groups );
@@ -257,7 +281,7 @@ export class LiveClouds {
 				}
 
 			} );
-			if ( due.cells ) part( 'shade', ( pass ) => step( 'shade.wgsl', 'hide', RIMS ).run( pass, { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, shade_out: this.shade }, todo.all - todo.shade ) );
+			if ( todo.all > todo.shade ) part( 'shade', ( pass ) => step( 'shade.wgsl', 'hide', RIMS ).run( pass, { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, shade_out: this.shade }, todo.all - todo.shade ) );
 			sights.forEach( ( { sight }, k ) => part( `air ${ k }`, ( pass ) => sight.veil( pass, seen, { ...RIMS, ...burning } ) ) );
 			sights.forEach( ( one, k ) => { if ( ! late( one ) ) look( part, one, k ); } );
 
@@ -307,7 +331,7 @@ export class LiveClouds {
 				encoder.clearBuffer( stock.free, 0, 8 );
 				part( 'bricks', ( pass ) => {
 
-					if ( ! due.cells ) ride( pass );
+					if ( todo.all === 0 ) ride( pass );
 					stock.fill( pass, step( 'bake.wgsl', 'bake', RIMS ), step( 'keep.wgsl', 'sweep' ), step( 'keep.wgsl', 'pace' ), { ...shapes, N: n.N, grams: this.grams, B: n.B }, b.asked, due.bricks );
 
 				} );
@@ -331,9 +355,9 @@ export class LiveClouds {
 	}
 
 	/** Writes down the numbers of a frame. */
-	private set( { t, lit, winds, seconds, share: part, own: went, sheets, soon }: Now, slice: Slice, showers: readonly Shower[], round: number, own: number, pace: Pace, { cells, bricks }: { cells: boolean; bricks: number } ): { lamp: Bindings; todo: Todo } {
+	private set( { t, lit, winds, seconds, share: part, own: went, sheets, soon }: Now, slice: Slice, showers: readonly Shower[], round: number, own: number, pace: Pace, cells: boolean, bricks: number ): { lamp: Bindings; todo: Todo } {
 
-		const { kit: { device: { queue } }, buffers: b, numbers: n, clear } = this, put = ( to: GpuBuffer, data: ArrayBufferView ) => queue.writeBuffer( to, 0, data ), /** the clouds' own seconds from round to round */ goes = went / part, gone = winds.map( ( [ x, y ] ) => [ x * t, y * t ] as const );
+		const { kit, kit: { device: { queue } }, buffers: b, numbers: n, clear } = this, put = ( to: GpuBuffer, data: ArrayBufferView ) => queue.writeBuffer( to, 0, data ), /** the clouds' own seconds from round to round */ goes = went / part, gone = winds.map( ( [ x, y ] ) => [ x * t, y * t ] as const );
 		const share = Math.min( Math.max( ( t - slice.from ) / ( slice.to - slice.from ), 0 ), 1 );
 		// the nets, on their air
 		put( n.N, Float32Array.from( netsRound( 0, 0, this.finest ).flatMap( ( { cell, tall }, k ) => {
@@ -342,7 +366,7 @@ export class LiveClouds {
 			return [ i * block + gone[ 0 ][ 0 ] - half, j * block + gone[ 0 ][ 1 ] - half, 0, cell, tall, ( told ? 1.5 : - 1.5 ) * ROUND[ k ], first( i ), first( j ), next, from + ( to - from ) * share, 0, 0 ];
 
 		} ) ) );
-		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = cells ? this.rounds.next( pace.young, later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds ) : NOTHING_TO_DO;
+		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = this.rounds.next( Math.ceil( pace.young * part ), later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds * part );
 		if ( todo.all > 0 ) queue.writeBuffer( b.todo, 0, todo.list, 0, todo.all * 4 );
 		put( n.C, new Uint8Array( words( [], [ round, todo.cells, todo.all, todo.shade ], [ winds[ 0 ][ 0 ] * soon.after, winds[ 0 ][ 1 ] * soon.after, 0, 0 ] ) ) );
 		// ( a brick is shown as it is till its time is over: so it is made as it ought to be half way )
@@ -354,7 +378,9 @@ export class LiveClouds {
 		// ( one without rain ends the list: whoever reads all of it need go no further )
 		if ( this.dry < 2 ) put( b.showers, Float32Array.from( [ ...showers.flatMap( ( q ) => [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, q.stays ? 1 : 0 ] ), ...showers.length < MANY_SHOWERS ? Array<number>( SHOWER ).fill( 0 ) : [] ] ) );
 		const base = showers.length > 0 ? Math.max( ...showers.map( ( q ) => q.base ) ) : 0, turn = round % ( ( NETS - 1 ) * RAIN / ROWS );
-		put( n.F, new Uint8Array( words( [ ...showers[ 0 ]?.lean ?? [ 0, 0 ], base ], [ showers.length, 1 + Math.floor( turn / ( RAIN / ROWS ) ), turn % ( RAIN / ROWS ) * ROWS, 0, 0 ] ) ) );
+		const falls = ( sheet: number, row: number, column: number ): Uint8Array => new Uint8Array( words( [ ...showers[ 0 ]?.lean ?? [ 0, 0 ], base ], [ showers.length, sheet, row, column, 0 ] ) );
+		put( n.F, falls( 1 + Math.floor( turn / ( RAIN / ROWS ) ), turn % ( RAIN / ROWS ) * ROWS, 0 ) );
+		this.comes.forEach( ( { sheet, row, column }, k ) => put( this.strips[ k ] ??= kit.buffer( 'clouds, rain that comes in', 32, BUFFER.UNIFORM | BUFFER.COPY_DST ), falls( sheet, row, column ) ) );
 
 		// the light
 		const bend = this.turns[ lit.half ? 1 : 0 ] ??= turnsOf( this.kit, lit.half ?? 0 );
@@ -461,14 +487,12 @@ export class LiveClouds {
 	destroy(): void {
 
 		this.stock.destroy();
-		for ( const one of [ this.nothing, this.struck?.glow, ...Object.values( this.struck?.known ?? {} ), ...this.struck?.trails ?? [], ...this.trails, this.grams, this.shade, this.glow, this.rain, this.dark, this.eddies, ...this.turns.map( ( t ) => t?.texture ), ...Object.values( this.buffers ), ...Object.values( this.numbers ), ...this.each, ...[ this.slice, ...this.staged.values() ].flatMap( ( s ) => [ s?.begins, s?.ends, s?.lists ] ) ] ) one?.destroy();
+		for ( const one of [ this.nothing, this.struck?.glow, ...Object.values( this.struck?.known ?? {} ), ...this.struck?.trails ?? [], ...this.trails, ...this.strips, this.grams, this.shade, this.glow, this.rain, this.dark, this.eddies, ...this.turns.map( ( t ) => t?.texture ), ...Object.values( this.buffers ), ...Object.values( this.numbers ), ...this.each, ...[ this.slice, ...this.staged.values() ].flatMap( ( s ) => [ s?.begins, s?.ends, s?.lists ] ) ] ) one?.destroy();
 
 	}
 
 }
 
-/** For a frame that looks after none of the blocks. */
-const NOTHING_TO_DO: Todo = { list: new Uint32Array( 0 ), cells: 0, shade: 0, all: 0 };
 /** m that folds rise in a cloud in one of its own seconds, as far as they seem to: its outline does not go with them. */
 const LIFTS = 0.5;
 

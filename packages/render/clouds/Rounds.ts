@@ -1,17 +1,19 @@
-// Which blocks of the nets a frame looks after: some of them each time, so that in a round of frames all have their turn.
+// Which blocks of the nets a frame looks after: some of them each time, so that after a while all have had their turn.
 //
-// A block that has just come into its net comes first, and so does one that the clouds have left, for it has to be emptied. Those with
-// clouds in them come round the more often the finer their cells are, for a cloud goes through a small cell sooner. The clear ones only
-// need to know now and then whether a cloud shades them. What a finer net tells of is left out in the wider ones, once it is emptied.
+// A block that has just come into its net comes first, and so does one that the clouds have left, for it has to be emptied: until then it
+// tells of the place that lay there before, kilometres away. Those with clouds in them come round the more often the finer their cells
+// are, for a cloud goes through a small cell sooner, and so do the clear ones, which only need to know what shades them: a shadow goes
+// over a small cell sooner, too. What a finer net tells of is left out in the wider ones, once it is emptied.
 import { ACROSS, BLOCK, HIGH, NETS } from './Lists.ts';
+import { ROUNDS } from '../detail/Rota.ts';
 import type { Laid, Slice } from './Slices.ts';
 
 const SIDE = ACROSS / BLOCK, FLOORS = HIGH / BLOCK, PLACES = SIDE * SIDE * FLOORS;
-/** Frames in which the blocks with clouds come round, for each net; and the clear ones of all. */
-export const ROUND = [ 10, 14, 20, 28, 40, 56, 80 ];
-const CLEAR = 120;
-/** What hides the lamp from a block is worked out anew only at every so many of its turns, by net, once it had the first few: lamp and clouds go slowly against a cell. But all of them get it within some forty frames where they can: a sky that closes would keep the light it had. */
-const SHADED = [ 3, 3, 2, 1, 1, 1, 1 ], NEW = 3;
+/** Rounds in which the blocks with clouds have all had their turn, for each net; and the clear ones: in so long a cloud's shadow has gone on by a cell or two. Told in seconds, for that is what the eye and the wind go by. */
+export const ROUND = [ 1, 1.3, 2, 3, 4.7, 6.7, 10 ].map( ( seconds ) => seconds * ROUNDS );
+const CLEAR = [ 1.5, 2.5, 4.5, 8.3, 15, 27, 40 ].map( ( seconds ) => seconds * ROUNDS );
+/** What hides the lamp from a block with clouds is worked out anew only at every so many of its turns, by net, once it had the first few: lamp and clouds go slowly against a cell. */
+const SHADED = [ 2, 2, 1, 1, 1, 1, 1 ], NEW = 3;
 /** cells along its sides that a net does not tell of (nets.wgsl). */
 export const RIM = 9;
 /** Beside those so many in which a net and the next wider one tell of a place together; and how deep the wider one is looked after under it: a block that has just come in there is gone through before it is asked. */
@@ -77,7 +79,8 @@ export class Rounds {
 	/** at first all blocks come twice: what hides the lamp from a block lies in others that were not known the first time */
 	private twice = false;
 	private readonly at = new Float64Array( NETS );
-	private clear = 0;
+	/** the same for the clear ones, from the net's first place on */
+	private readonly clear = new Float64Array( NETS );
 	private slice: Slice | null = null;
 	private windows: readonly { i: number; j: number }[] = [];
 	private list = new Uint32Array( 4096 * 4 );
@@ -117,18 +120,23 @@ export class Rounds {
 
 	}
 
-	/** The blocks of the next frame. `most`: how many new ones at once; `sheets`: how many sheets there are; `share`: how much of a usual frame's work. */
+	/** The blocks of the next frame. `most`: how many new ones at once; `sheets`: how many sheets there are; `share`: how much of a round of the others. */
 	next( most: number, sheets: number, share = 1 ): Todo {
 
 		const { slice, visits, held, how } = this, all: number[] = [], shaded: number[] = [];
 		if ( ! slice ) return { list: this.list, cells: 0, shade: 0, all: 0 };
-		const young = this.young.splice( 0, most ), there = new Set( young );
-		for ( const p of young ) {
+		const there = new Set<number>();
+		let taken = 0;
+		for ( ; taken < this.young.length && there.size < most; taken ++ ) {
 
+			// ( one that nobody looks after any more has its turn when somebody does again )
+			const p = this.young[ taken ];
 			this.waits[ p ] = 0;
-			shaded.push( p );
+			if ( how[ p ] !== 2 ) there.add( p );
 
 		}
+		this.young.splice( 0, taken );
+		shaded.push( ...there );
 		if ( ! this.twice && this.young.length === 0 ) {
 
 			this.twice = true;
@@ -141,7 +149,7 @@ export class Rounds {
 			const many = first[ k + 1 ] - first[ k ];
 			if ( many === 0 ) continue;
 			// on from where the last frame stopped, whatever places there are now
-			const from = Math.max( this.at[ k ], k * PLACES ), more = many / ROUND[ k ] * share, whole = Math.floor( from % 1 + more );
+			const from = Math.max( this.at[ k ], k * PLACES ), more = Math.min( many / ROUND[ k ] * share, many ), whole = Math.floor( from % 1 + more );
 			let n = after( busy, Math.floor( from ) ) - first[ k ];
 			for ( let q = 0; q < whole; q ++, n ++ ) {
 
@@ -155,10 +163,16 @@ export class Rounds {
 		const shade = all.length;
 		all.push( ...shaded );
 		const cells = all.length;
-		for ( let q = Math.ceil( how.length / CLEAR * share ); q > 0; q -- ) {
+		for ( let k = 0; k < NETS; k ++ ) {
 
-			const p = this.clear = ( this.clear + 1 ) % how.length;
-			if ( how[ p ] === 0 && visits[ p ] > 0 ) all.push( p );
+			const from = this.clear[ k ], to = from + Math.min( PLACES / CLEAR[ k ] * share, PLACES );
+			for ( let q = Math.floor( from ); q < Math.floor( to ); q ++ ) {
+
+				const p = k * PLACES + q % PLACES;
+				if ( how[ p ] === 0 && visits[ p ] > 0 ) all.push( p );
+
+			}
+			this.clear[ k ] = to % PLACES;
 
 		}
 

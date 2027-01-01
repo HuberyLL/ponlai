@@ -2,8 +2,8 @@
 // by how long after the last one it comes, so that a picture has the less to do the faster they follow one another, and what is seen
 // is as new as ever. A picture that comes as late as a round takes, or later, does all of it.
 
-/** Rounds in a second of the scene. */
-const ROUNDS = 6;
+/** Rounds in a second of the scene. What takes many of them is told in seconds, times this. */
+export const ROUNDS = 6;
 
 /** How much of a round goes by in so many seconds; all of one where time stands still, for then a picture is only made better. */
 export const roundsIn = ( seconds: number ): number => seconds > 0 ? Math.min( seconds * ROUNDS, 1 ) : 1;

@@ -1,4 +1,4 @@
-// pour.wgsl: draws the map of the rain ( rain.wgsl ), some rows of one of its sheets at a time.
+// pour.wgsl: draws the map of the rain ( rain.wgsl ), a part of one of its sheets at a time. The sheets go round as the nets do.
 //!use rain.wgsl
 
 @group( 0 ) @binding( 9 ) var<storage, read> showers: array<Shower>;
@@ -9,8 +9,7 @@ const TEXELS = 512u;
 @compute @workgroup_size( 8, 8 )
 fn pour( @builtin( global_invocation_id ) g: vec3u ) {
 
-	let at = vec2u( g.x, g.y + F.row );
-	if ( any( at >= vec2u( TEXELS ) ) ) { return; }
+	let at = ( g.xy + vec2u( F.column, F.row ) ) & vec2u( TEXELS - 1u );
 	let fine = N[ F.sheet ].cell * f32( ACROSS ) / f32( TEXELS );
 	let first = vec2u( N[ F.sheet ].first ) * TEXELS / ACROSS;
 	let p = N[ F.sheet ].lo.xy + ( vec2f( ( at - first ) & vec2u( TEXELS - 1u ) ) + 0.5 ) * fine;
