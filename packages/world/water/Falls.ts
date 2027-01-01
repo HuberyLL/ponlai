@@ -44,8 +44,8 @@ export class Falls {
 	private many = 0;
 	private near: Cloud[] = [];
 
-	/** `told`: the rivers' pieces, `after`: which comes after each, or - 1. */
-	constructor( kit: Kit, told: Float32Array, after: ArrayLike<number> ) {
+	/** `told`: the rivers' pieces, `after`: which comes after each, or - 1; `stiffAt`: how sluggish the liquid at a place is, for what is so stirs up no mist. */
+	constructor( kit: Kit, told: Float32Array, after: ArrayLike<number>, private readonly stiffAt: ( x: number, z: number ) => number ) {
 
 		this.kit = kit;
 		const rows: number[] = [], balls: number[] = [], holds: number[] = [], dropped = new Set<number>(), count = told.length / NUMBERS, steep = ( k: number ): boolean => told[ k * NUMBERS + 16 ] > STEEP, led = new Uint8Array( count );
@@ -124,7 +124,11 @@ export class Falls {
 		}
 		y = Math.max( y, Math.min( foot, lastY ) );
 		lay();
-		const to = rows.length / ROW;
+		const to = rows.length / ROW, faces = [ 0, 0 ];
+		// ( all of it faces one way, where most of it falls: were each row to face as the river runs there, it would be a cloth with folds )
+		for ( let k = from; k + 1 < to; k ++ ) for ( const e of [ 0, 1 ] ) faces[ e ] += rows[ k * ROW + 4 + e ] * ( rows[ k * ROW + 1 ] - rows[ ( k + 1 ) * ROW + 1 ] );
+		const turns = Math.hypot( faces[ 0 ], faces[ 1 ] );
+		if ( turns > 0 ) for ( let k = from; k < to; k ++ ) { rows[ k * ROW + 4 ] = faces[ 0 ] / turns; rows[ k * ROW + 5 ] = faces[ 1 ] / turns; }
 		for ( let k = from; k + 1 < to; k ++ ) {
 
 			const a = k * ROW, b = a + ROW;
@@ -133,11 +137,11 @@ export class Falls {
 			holds.push( k );
 
 		}
-		// ( what little water stirs up blows away unseen )
+		// ( what a thread of water stirs up blows away unseen )
 		const water = half * Math.sqrt( high );
-		if ( water < 25 ) return;
+		if ( water < 4 || this.stiffAt( line[ 0 ][ 1 ], line[ 0 ][ 3 ] ) > 0.3 ) return;
 		const wide = 1.5 * half + 0.16 * high, o = ( to - 1 ) * ROW, leap: Vec = [ rows[ o + 4 ], 0, rows[ o + 5 ] ];
-		this.clouds.push( { at: [ rows[ o ] + leap[ 0 ] * 0.5 * wide, y + 0.35 * wide, rows[ o + 2 ] + leap[ 2 ] * 0.5 * wide ], wide, thick: Math.min( 1.1, 0.15 + water / 600 ) / wide } );
+		this.clouds.push( { at: [ rows[ o ] + leap[ 0 ] * 0.5 * wide, y + 0.35 * wide, rows[ o + 2 ] + leap[ 2 ] * 0.5 * wide ], wide, thick: Math.min( 1.1, 0.15 + water / 600 + 0.35 * Math.min( 1, 12 / water ) ) / wide } );
 
 	}
 

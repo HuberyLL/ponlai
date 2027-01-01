@@ -89,7 +89,9 @@ Pages to try:
 | <http://127.0.0.1:5190/world.html?world=plain> | The open world's frame on a small land made as the page opens, without a cooked file |
 | <http://127.0.0.1:5190/cameras.html> | The camera system: every view and move, in a yard with two people |
 | <http://127.0.0.1:5190/create.html> | Making a person: face, body, skin, hair and clothes, once their files are made |
+| <http://127.0.0.1:5190/adept.html> | An adept to steer: flight, a sword to ride, spells, and another who fights back |
 | <http://127.0.0.1:5190/motions.html> | People moving in every way of the motion library |
+| <http://127.0.0.1:5190/beasts.html> | Beasts of legend walking, running and flying by themselves, once their bodies are made |
 | <http://127.0.0.1:5190/world.html> | The open world, to walk through, once its land is made |
 
 See [URL options](docs/reference/url-options.md) for every option.
@@ -128,7 +130,7 @@ as this repository's.
 ## Structure
 
 The code is organised in four layers, from the bottom up: the render pipeline (`packages/render/`)
-and the systems beside it (motion, cameras, interface, terrain, the state of a world), the open world
+and the systems beside it (motion, adepts, cameras, sound, interface, terrain, the state of a world), the open world
 (`packages/world/`, with `packages/figure/`), the game's content and its NPCs' minds (`game/`), and the
 pages (`demos/`). Each layer
 imports only from the layers below it. [Architecture](ARCHITECTURE.md) describes the layers, how data flows
@@ -146,7 +148,7 @@ under the MIT License; [Joining in](.github/CONTRIBUTING.md) is one short page.
 Ponlai is in two parts, each with a licence of its own ([LICENSE](LICENSE)):
 
 - **The technology is open source, under the MIT License**: the render pipeline, the open world's
-  engine and terrain, the motion, camera, interface and world-state systems, the pages, the tools, the skills and
+  engine and terrain, the motion, camera, sound, interface and world-state systems, the pages, the tools, the skills and
   the documentation. Use it in anything, commercial work included.
 - **The game's content is source-available, under the
   [PolyForm Noncommercial License 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)**: everything

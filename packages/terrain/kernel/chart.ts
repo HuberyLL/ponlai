@@ -1,4 +1,5 @@
 // Charts: making them, and reading a coarse one between its cells.
+import type { Box } from './sketch.ts';
 import type { Chart } from './types.ts';
 
 /** The eight neighbours of a cell, the four across the sides first. */
@@ -9,15 +10,24 @@ export const DIAGONAL = 1.4142135623730951;
 /** what `part` is where a cell is not only outside but so far off that nothing is asked of it */
 export const FAR = - 2;
 
-export function newChart( cell: number, i0: number, j0: number, w: number, h: number ): Chart {
+/** Memory that a chart's arrays lie in: ArrayBuffer, or SharedArrayBuffer for one that others help with */
+export type Memory = new ( bytes: number ) => ArrayBufferLike;
 
-	const n = w * h;
+export function newChart( cell: number, i0: number, j0: number, w: number, h: number, memory: Memory = ArrayBuffer ): Chart {
+
+	const n = w * h, doubles = (): Float64Array => new Float64Array( new memory( 8 * n ) ), whole = (): Int32Array => new Int32Array( new memory( 4 * n ) ), bytes = (): Uint8Array => new Uint8Array( new memory( n ) );
 	return {
 		cell, i0, j0, w, h,
-		rock: new Float64Array( n ), low: new Float64Array( n ),
-		fixed: new Uint8Array( n ), part: new Int32Array( n ), to: new Int32Array( n ),
-		flow: new Float64Array( n ), order: new Int32Array( n ), tired: new Float32Array( n ), blocks: null, hollows: [], bowls: [], sinks: new Uint8Array( n ), pool: new Float64Array( n ).fill( - Infinity ), loose: new Float64Array( n ), laid: [],
+		rock: doubles(), low: doubles(), fixed: bytes(), part: whole(), to: whole(), flow: doubles(), order: whole(), tired: new Float32Array( new memory( 4 * n ) ),
+		blocks: null, hollows: [], bowls: [], sinks: bytes(), pool: doubles().fill( - Infinity ), loose: doubles(), laid: [],
 	};
+
+}
+
+/** An array for each cell of a chart, or so many others, in memory of the same kind as the chart's own. */
+export function beside<A>( { rock }: Chart, of: { new ( memory: ArrayBufferLike ): A; BYTES_PER_ELEMENT: number }, length = rock.length ): A {
+
+	return new of( new ( rock.buffer.constructor as Memory )( length * of.BYTES_PER_ELEMENT ) );
 
 }
 
@@ -30,6 +40,17 @@ export function cellAt( c: Chart, x: number, z: number ): number {
 	const i = Math.min( c.w - 1, Math.max( 0, Math.floor( x / c.cell ) - c.i0 ) );
 	const j = Math.min( c.h - 1, Math.max( 0, Math.floor( z / c.cell ) - c.j0 ) );
 	return j * c.w + i;
+
+}
+
+/** Some of a chart's cells: from the column i0 and the row j0 up to i1 and j1, those left out. */
+export interface Cells { i0: number; j0: number; i1: number; j1: number }
+
+/** the cells of a chart whose middles may lie in a box, metres */
+export function cellsIn( c: Chart, [ x0, z0, x1, z1 ]: Box ): Cells {
+
+	const held = ( v: number, most: number ): number => Math.min( most, Math.max( 0, v ) ), i0 = held( Math.floor( x0 / c.cell ) - c.i0, c.w ), j0 = held( Math.floor( z0 / c.cell ) - c.j0, c.h );
+	return { i0, j0, i1: Math.max( i0, held( Math.ceil( x1 / c.cell ) - c.i0, c.w ) ), j1: Math.max( j0, held( Math.ceil( z1 / c.cell ) - c.j0, c.h ) ) };
 
 }
 

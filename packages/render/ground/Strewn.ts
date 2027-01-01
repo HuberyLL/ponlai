@@ -112,7 +112,7 @@ export class Strewn {
 		this.seed = seed;
 		this.s = chance( seed, 5 ) * 100;
 		this.under = under;
-		this.on = sets.map( ( s ) => s.on ? s.on.map( ( name ) => under.names.indexOf( name ) ) : null );
+		this.on = sets.map( ( s ) => s.on ? s.on.map( ( name ) => under.names.indexOf( name ) ).filter( ( k ) => k >= 0 ) : null );
 		this.shares = new Float64Array( under.names.length );
 
 	}

@@ -9,7 +9,7 @@ struct Out { @builtin( position ) @invariant clip: vec4f, @location( 0 ) @interp
 	let at = picks[ id / MOST_TRIANGLES ];
 	let b = blocks[ at.block ];
 	let tri = triangles[ b.triangle + id % MOST_TRIANGLES ];
-	return Out( look.toClip * vec4f( cornerAt( places[ at.place ], b, ( tri >> ( 8 * ( vertex % 3 ) ) ) & 255 ), 1 ), id );
+	return Out( look.toClip * vec4f( cornerAt( places[ at.place ], b, cornerIn( b, id % MOST_TRIANGLES, tri, vertex % 3 ) ), 1 ), id );
 
 }
 @fragment fn fs( i: Out ) -> @location( 0 ) u32 { return i.id; }

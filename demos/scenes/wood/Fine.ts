@@ -7,7 +7,7 @@ import { Detail, Picks, type GpuBuffer, type Kit, type Standing } from '../../..
 import type { Packed } from '../../../packages/render/detail/data.ts';
 import { ByDetail, type Which } from '../../../packages/render/light/index.ts';
 
-interface FineFile { roots: ( Packed[ 'roots' ][ number ] & { kind: Which[ number ] } )[]; materials: ( Packed[ 'materials' ][ number ] & { of: number } )[] }
+interface FineFile { form: number; roots: ( Packed[ 'roots' ][ number ] & { kind: Which[ number ] } )[]; materials: ( Packed[ 'materials' ][ number ] & { of: number } )[] }
 
 /** How much room there is for what an eye sees. */
 const EYES = { queue: 2 ** 21, picks: 2 ** 20, places: 2 ** 20, late: 2 ** 20 };

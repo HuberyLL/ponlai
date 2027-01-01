@@ -7,7 +7,7 @@ import type { Blocks, Chart, Cracks, Ground, Heap, Piece, Process, Setting, Spot
 import type { Part } from './evaluate.ts';
 import { cellAt, cellX, cellZ, linearAt, newChart, smoothAt } from './chart.ts';
 import { bowlsIn } from './bowls.ts';
-import { airAt, hollowsIn, POINT, wall } from './hollow.ts';
+import { airAt, hollowsBy, hollowsIn, lowestBy, lowestOf, wall } from './hollow.ts';
 import { filled } from './laid.ts';
 import { cracked, FREE, owner } from './refine.ts';
 import { clamp, layered, ramp, roundMax } from './maths.ts';
@@ -305,8 +305,9 @@ const BLADE = 6;
 /** the distance to rock, once the hollows are taken out of it */
 function hollowed( g: Ground, d: number, x: number, y: number, z: number, width: number ): number {
 
-	if ( ! g.hollows.length ) return d;
-	let air = airAt( g.hollows, x, y, z ), { under } = wall;
+	const hollows = g.hollowsBy?.( x, y, z ) ?? g.hollows;
+	if ( ! hollows.length ) return d;
+	let air = airAt( hollows, x, y, z ), { under } = wall;
 	// where two hollows meet, the blade of rock between them is worn round, and nothing drops off its edge or its tip would hang
 	const blade = Math.max( 0, BLADE - wall.next );
 	air -= blade * blade / ( 4 * BLADE );
@@ -401,7 +402,9 @@ export function nearby( g: Ground, x0: number, z0: number, x1: number, z1: numbe
 	// a piece brings along what was hollow in it, from where it was
 	const from = pieces.map( ( { centre: [ x, , z ], reach: r } ) => [ x - r, z - r, x + r, z + r ] ), all = [ [ x0, z0, x1, z1 ], ...from ];
 	const box = all.reduce( ( a, b ) => [ Math.min( a[ 0 ], b[ 0 ] ), Math.min( a[ 1 ], b[ 1 ] ), Math.max( a[ 2 ], b[ 2 ] ), Math.max( a[ 3 ], b[ 3 ] ) ] );
-	return { ...g, pieces, hollows: hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] ), bowls: bowlsIn( g.bowls, x0, z0, x1, z1 ) };
+	const hollows = hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] );
+	// ( no place is told to be deeper in the rock than `DEEP` )
+	return { ...g, pieces, hollows, hollowsBy: hollowsBy( hollows, DEEP + 2 * BLADE ), lowestBy: lowestBy( hollows ), bowls: bowlsIn( g.bowls, x0, z0, x1, z1 ) };
 
 }
 
@@ -563,12 +566,7 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 		}
 
 	}
-	for ( const { line } of g.hollows ) for ( let p = 0; p < line.length - POINT; p += POINT ) {
-
-		const o = p + POINT, wide = Math.max( line[ p + 3 ], line[ o + 3 ] ) + reach + 6;
-		if ( Math.max( line[ p ], line[ o ] ) + wide > x && Math.min( line[ p ], line[ o ] ) - wide < x && Math.max( line[ p + 2 ], line[ o + 2 ] ) + wide > z && Math.min( line[ p + 2 ], line[ o + 2 ] ) - wide < z ) lo = Math.min( lo, line[ p + 1 ], line[ o + 1 ] );
-
-	}
+	lo = Math.min( lo, g.lowestBy ? g.lowestBy( x, z, reach + 6 ) : lowestOf( g.hollows, x, z, reach + 6 ) );
 	for ( const s of g.pieces ) {
 
 		const dx = x - s.at[ 0 ], dz = z - s.at[ 2 ], r = s.reach + reach;

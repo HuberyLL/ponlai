@@ -8,6 +8,7 @@
 // where the body passes from the one end of the stride to how it came to the other. A step goes on as its
 // mirror image only for one who goes straight: one of a bend would have him run to and fro.
 import { COUNT, MIRROR, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
+import { SHAPE } from '../../packages/motion/Fingers.ts';
 import { normalize } from '../../packages/motion/quat.ts';
 import { FPS } from './signal.mjs';
 
@@ -130,8 +131,8 @@ export function carriedOn( take, from, to, seconds, name ) {
 	const stride = closing( take, from, to );
 	if ( ! stride || stride.off > CLOSES ) throw Object.assign( new Error( `${ name }: no stride of its last ${ NEAR } s ends as it began${ stride ? ` (the nearest by ${ ( stride.off * 100 ).toFixed( 0 ) } % of a leg)` : '' }` ), { exit: 1 } );
 	const { end, long, mirrored, passes, turned } = stride, { root, contact } = take, seen = fromRoot( take ), had = take.count, first = Math.ceil( end - passes ), count = end + Math.round( seconds * FPS );
-	const out = { ...take, count, good: new Uint8Array( count ).fill( 1 ), local: new Float64Array( count * COUNT * 4 ), hips: new Float64Array( count * 3 ), places: new Float64Array( count * COUNT * 3 ), root: new Float64Array( count * 3 ), floor: new Float64Array( count * 3 ), contact: Array.from( contact ).slice( 0, first ) };
-	for ( const [ name, width ] of [ [ 'local', COUNT * 4 ], [ 'hips', 3 ], [ 'places', COUNT * 3 ], [ 'root', 3 ], [ 'good', 1 ] ] ) out[ name ].set( take[ name ].subarray( 0, first * width ) );
+	const out = { ...take, count, good: new Uint8Array( count ).fill( 1 ), local: new Float64Array( count * COUNT * 4 ), fingers: new Float64Array( count * SHAPE * 2 ), hips: new Float64Array( count * 3 ), places: new Float64Array( count * COUNT * 3 ), root: new Float64Array( count * 3 ), floor: new Float64Array( count * 3 ), contact: Array.from( contact ).slice( 0, first ) };
+	for ( const [ name, width ] of [ [ 'local', COUNT * 4 ], [ 'fingers', SHAPE * 2 ], [ 'hips', 3 ], [ 'places', COUNT * 3 ], [ 'root', 3 ], [ 'good', 1 ] ] ) out[ name ].set( take[ name ].subarray( 0, first * width ) );
 	// what is shown at a moment: a time of the take, how many times that has been mirrored, and the share of the time one stride before it
 	const shown = ( at ) => {
 
@@ -180,6 +181,7 @@ export function carriedOn( take, from, to, seconds, name ) {
 			normalize( out.local, q + j * 4 );
 
 		}
+		if ( take.fingered ) out.fingers.set( both( now, ( t, flip ) => Array.from( { length: SHAPE * 2 }, ( _, k ) => between( take.fingers, SHAPE * 2, flip ? ( k + SHAPE ) % ( SHAPE * 2 ) : k, had, t ) ) ), f * SHAPE * 2 );
 		const [ qx, qy, qz, qw ] = out.local.subarray( q, q + 4 ), h = Math.cos( a / 2 ), v = Math.sin( a / 2 );
 		out.local.set( [ h * qx + v * qz, h * qy + v * qw, h * qz - v * qx, h * qw - v * qy ], q );
 		const own = out.places.subarray( f * COUNT * 3, ( f + 1 ) * COUNT * 3 );

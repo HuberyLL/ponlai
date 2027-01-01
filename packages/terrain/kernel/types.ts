@@ -185,8 +185,14 @@ export interface Spot {
 	v: number;
 }
 
-/** `lays` holds each kind of rock that processes lay, as it is wherever it comes to lie */
-export interface Setting { seed: number; rock: Rock; lays: Record<string, Rock>; laws: Laws; size: number }
+/** Others that do a share of the work in which each cell is worked out by itself ( crew.ts ): it is done when `share` returns. */
+export interface Crew { share( name: string, chart: Chart, set: Setting, given: unknown, from: number, to: number ): void }
+
+/** Keeps what took long to work out: `again` gives what came of `work` the last time that all it hangs on, `from`, was the same. */
+export interface Keeper { again( from: unknown[], work: () => Float64Array[] ): Float64Array[] }
+
+/** `lays` holds each kind of rock that processes lay, as it is wherever it comes to lie, `crew` who helps and `keeper` who remembers, if anybody does */
+export interface Setting { seed: number; rock: Rock; lays: Record<string, Rock>; laws: Laws; size: number; crew?: Crew; keeper?: Keeper }
 
 /** The ground of an area after a level's work, put together from its parts. */
 export interface Ground {
@@ -195,6 +201,9 @@ export interface Ground {
 	heaps: Heap[];
 	pieces: Piece[];
 	hollows: Hollow[];
+	/** of those the ones that matter at a place, and the lowest floor within some reach of one, where somebody has sorted them */
+	hollowsBy?: ( x: number, y: number, z: number ) => Hollow[];
+	lowestBy?: ( x: number, z: number, reach: number ) => number;
 	bowls: Bowl[];
 	/** the processes of the last level, asked place by place */
 	close: Process[];
@@ -277,6 +286,8 @@ export interface Recipe {
 	laws: Laws;
 	/** where the air is another than elsewhere, by the names that the open world has for them ( packages/world/air/Airs.ts ). The ground does not ask. */
 	airs?: Record<string, Sketch>;
+	/** where its seas, and what stands and runs on its land, are another liquid than water: by the names of packages/world/water/Liquids.ts */
+	waters?: { sea?: Record<string, Sketch>; land?: Record<string, Sketch> };
 	/** from the large and slow to the small and quick */
 	levels: Level[];
 }

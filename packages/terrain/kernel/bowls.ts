@@ -30,7 +30,7 @@ const nets = new WeakMap<Bowl[], Map<number, Bowl[]>>(), NONE: Bowl[] = [];
 const keyOf = ( i: number, j: number ): number => ( i + 32768 ) * 65536 + j + 32768;
 
 /** Those that may shape the ground at a place. */
-export function bowlsNear( all: Bowl[], x: number, z: number ): Bowl[] {
+function bowlsNear( all: Bowl[], x: number, z: number ): Bowl[] {
 
 	if ( ! all.length ) return NONE;
 	let net = nets.get( all );

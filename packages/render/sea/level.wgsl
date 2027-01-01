@@ -6,11 +6,14 @@
 // Where water falls (brinks.wgsl), what runs thin down steep ground is told apart: it is no part of the pool beside it, whose level runs on under it as under dry ground,
 // but a film on the ground, however that lies. Its cells hold -2 less its depth.
 //!use brinks.wgsl
+//!use tiles.wgsl
 
 struct Level {
 	cells: vec2u,
 	dry: f32,			// a film thinner than this is only wet ground
 	films: f32,			// water thinner than this on steep ground is told as a film; 0: none is
+	far: i32,			// `run_on`: how far off the cells lie that one asks
+	slack: vec3i,
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Level;
@@ -51,8 +54,9 @@ fn falling( q: vec2i ) -> bool {
 }
 
 @compute @workgroup_size( 8, 8 )
-fn start( @builtin( global_invocation_id ) id: vec3u ) {
+fn start( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
+	let id = cell_in( tile, own );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -82,8 +86,9 @@ fn start( @builtin( global_invocation_id ) id: vec3u ) {
 }
 
 @compute @workgroup_size( 8, 8 )
-fn run_on( @builtin( global_invocation_id ) id: vec3u ) {
+fn run_on( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
+	let id = cell_in( tile, own );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -100,7 +105,7 @@ fn run_on( @builtin( global_invocation_id ) id: vec3u ) {
 
 			for ( var u = - 1; u < 2; u ++ ) {
 
-				let k = last[ index( q + vec2i( u, v ) ) ];
+				let k = last[ index( q + P.far * vec2i( u, v ) ) ];
 				if ( k.y >= 0.0 ) { sum += k.x; flow += k.zw; n += 1.0; }
 
 			}

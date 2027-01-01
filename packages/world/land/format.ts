@@ -85,6 +85,8 @@ export function climateOf( dry: number, cold: number, burnt: number ): number {
 export const MAP = 2048;
 /** and of the map of whose air lies where */
 export const AIRED = 256;
+/** and of the map of which liquid lies where */
+export const POURED = 256;
 
 /** What is told of a whole world. */
 export interface Cooked {
@@ -99,6 +101,8 @@ export interface Cooked {
 	crowned?: boolean;
 	/** whose air lies where ( tools/world/airs.mjs ): the names, in the order in which airs.bin tells how much of each a place has, AIRED by AIRED bytes for each */
 	airs?: string[];
+	/** which liquids lie where but the plain ones ( tools/world/waters.mjs ): the names, first of the seas' and then of the land's, in the order in which waters.bin tells how much of each a place has, POURED by POURED bytes for each */
+	waters?: { sea: string[]; land: string[] };
 	/** whether the colours of its ground from above lie there ( tools/world/soil.mjs ) */
 	soil?: boolean;
 	/** whether all of it lies there small as well ( tools/world/squeeze.mjs ): its tiles, each packed by itself ( squeezed.ts ), in tiles.small, where and how long each is there, in the list's order, in places.list, and what is read whole ( sent.ts ) */

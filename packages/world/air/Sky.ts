@@ -41,8 +41,18 @@ const HASTY = 50;
 const STRUCK = 60;
 /** and for how many more one that thunders only later, back at its first second */
 const CALMS = 40;
-/** by how many stops the lens opens further under a closed sky, and how much more for a wood under one */
-const DARKER = 0.3, DEEPER = 0.6;
+/** by how many stops the lens opens further under a closed sky */
+const DARKER = 0.3;
+/** where things keep light off, the lens makes up for this share of the stops that are lost: as it does under a darker sky ( Tone.ts `follow` ), so a wood stays darker than open land. And darker than this share of the light outside nothing is reckoned */
+const FOLLOW = 0.75, DARKEST = 1 / 256;
+/** and where the sky is hidden too, for this share of the stops by which the land outside lies darker on the picture than in full sun: outside a low sun, a closed sky or the moon leaves it dark below a sky that sets the lens, in a wood there is nothing but it to be seen */
+const UNSEEN = 0.7;
+/** what throws back less than this share of the light that falls on it is dark land, as a wood is from above: under an open sky the lens opens there for such a share of the stops that it lies under that, and for no more than so many of them */
+const DARK = 0.05, OPENS = 0.35, MOST = 2.5;
+/** how fast it goes along with the light round the eye, a second: whoever runs into a wood is not to run on in the dark */
+const ENTERS = 3.5;
+/** for so many pictures after the eye has leapt the light round it still comes in, and the lens goes along with it at once */
+const COMING = 40;
 /** for each stop of the light that the mist over the eye keeps, how much the lens opens */
 const UNDER = 0.7;
 /** and for each that the air of the place keeps ( Airs.ts ) */
@@ -99,9 +109,10 @@ export class Sky {
 	private view: SkyView | null = null;
 	private climes: readonly Clime[] | undefined;
 	/** how open the sky is, and in stops how bright it is, how brightly ground lies in this light and how much of that the mist over the eye keeps, as the last answers from the card told; null: nothing is known yet */
-	private heard: { open: number; bright: number; ground: number; under: number } | null = null;
-	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
-	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), wider: new Follows( 0.8 ), dusty: new Follows( 1.2 ), squint: new Follows( 1.2 ) };
+	private heard: { open: number; bright: number; ground: number; under: number; /** what the lamp and what the sky send on level ground in the open */ falls: readonly [ number, number ] } | null = null;
+	/** The same as the eye has got used to it, by how many stops it opens further where little of the light comes down to it, how far the sky is hidden there, 0 to 1, and by how many stops it opens because the land throws little back; how many stops the air of the place
+	 * keeps, and by how many it closes for a bright side of the sky */
+	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), dusty: new Follows( 1.2 ), squint: new Follows( 1.2 ), wider: new Follows( ENTERS ), hidden: new Follows( ENTERS ), dark: new Follows( ENTERS ) };
 	/** what the land under the eye has of its own in the sky */
 	private own: OwnSky | undefined;
 	/** how a picture leans at the place where the eye is */
@@ -114,6 +125,7 @@ export class Sky {
 	private levelled = false;
 	private pauses = 0;
 	private anew = true;
+	private coming = COMING;
 	/** what was made for one picture, and goes with the next */
 	private lent: GpuTexture[] = [];
 
@@ -223,6 +235,7 @@ export class Sky {
 		this.hasty = HASTY;
 		this.live?.air.anew();
 		this.anew = true;
+		this.coming = COMING;
 		this.brights.length = 0;
 		this.side = 0;
 		for ( const one of Object.values( this.used ) ) one.jump();
@@ -302,6 +315,14 @@ export class Sky {
 	/** The weather that it is over the eye, or is on its way to. */
 	get weather(): SkyName { return nameAt( this.told!, this.s, this.view!.eye ); }
 
+	/** The stroke of lightning that burns, for what is heard of it: which of all it is, and places along it, metres over the sea; null: none does. */
+	get lightning(): { id: number; along: readonly Vec[] } | null {
+
+		const stroke = this.live!.now.stroke?.of;
+		return stroke ? { id: stroke.id, along: stroke.bolt.map( down ) } : null;
+
+	}
+
 	/** The hour it is. */
 	get hour(): number {
 
@@ -360,8 +381,8 @@ export class Sky {
 			// ( an answer from before the eye leapt may have come first: only what is known counts )
 			const known = this.brights.filter( ( v ) => v >= 0 ), round_ = known.reduce( ( a, b ) => a + b, 0 ) / LEVEL.sides;
 			if ( known.length < LEVEL.sides ) return;
-			const [ lamp, round ] = new Float32Array( level ), past = new Float32Array( free )[ 5 ];
-			this.heard = { open: Math.max( open, 0 ), bright: Math.log2( Math.max( round_, 1e-9 ) ), ground: Math.log2( Math.max( PALE / Math.PI * ( lamp * sunnyAt( open ) + round ) * unit, 1e-9 ) ), under: past > 0 ? - Math.log2( past ) * sunnyAt( open ) : 0 };
+			const [ lamp, round ] = new Float32Array( level ), falls = [ lamp * sunnyAt( open ), round ] as const, past = new Float32Array( free )[ 5 ];
+			this.heard = { open: Math.max( open, 0 ), bright: Math.log2( Math.max( round_, 1e-9 ) ), ground: Math.log2( Math.max( PALE / Math.PI * ( falls[ 0 ] + falls[ 1 ] ) * unit, 1e-9 ) ), under: past > 0 ? - Math.log2( past ) * sunnyAt( open ) : 0, falls };
 			// ( what was heard before the eye leapt is no light that it was used to )
 			if ( this.anew ) for ( const one of [ this.used.open, this.used.bright, this.used.ground, this.used.under, this.used.squint ] ) one.jump();
 			this.anew = false;
@@ -386,9 +407,11 @@ export class Sky {
 
 	}
 
-	/** The eye gets used to the light, `seconds` after the last picture, where the crowns keep back such a share of it, the air of the place so many stops, and pictures lean so. `squints`: for each stop that the
-	 * side it looks to is brighter than all round, by how much the lens closes. */
-	adapt( share: number, dusty: number, lean: Lean, squints: number, seconds: number ): void {
+	/**
+	 * The eye gets used to the light, `seconds` after the last picture, where the air of the place keeps so many stops of it, and pictures lean so. `squints`: for each stop that the side it looks to
+	 * is brighter than all round, by how much the lens closes. `met`: what of the light comes to places round the eye ( light/meter.wgsl ); null: that is not known yet.
+	 */
+	adapt( met: Float32Array | null, { dusty, lean, squints }: { dusty: number; lean: Lean; squints: number }, seconds: number ): void {
 
 		const { heard, used } = this;
 		this.lean = lean;
@@ -399,10 +422,35 @@ export class Sky {
 		used.bright.after( heard.bright, on );
 		used.ground.after( heard.ground, on );
 		used.under.after( heard.under, on );
-		used.wider.after( - 0.75 * Math.log2( 1 - 0.88 * share ), on );
 		used.dusty.after( dusty, on );
 		const { up: high } = this.live!.now.day.sun, within = ( v: number ): number => Math.min( Math.max( v, 0 ), 1 );
 		used.squint.after( squints && squints * this.dazzles * ( within( ( high - SQUINTS[ 0 ] ) / ( SQUINTS[ 1 ] - SQUINTS[ 0 ] ) ) + MOONLIT * within( ( NIGHT - high ) / 6 ) ), on );
+		if ( ! met ) return;
+		const [ lamp, round ] = heard.falls;
+		let lost = 0, sky = 0, back = 0, known = 0;
+		for ( let k = 0; k < met.length; k += 4 ) if ( met[ k + 2 ] >= 0 ) {
+
+			// ( a mean of stops: a few spots of sun do not make a wood bright. And they have edges: what is lit by a tenth of the lamp is a tenth in the sun and the rest in the shade )
+			const all = Math.max( lamp + round, 1e-9 ), stops = ( of: number ): number => - Math.log2( Math.min( 1, Math.max( DARKEST, of / all ) ) ), [ seen, other ] = [ met[ k ], met[ k + 1 ] ], lit = other + met[ k + 2 ];
+			// ( a spring that shines in a cleft lights it as the sky would: the lens does not open as for the dark )
+			lost += seen * stops( lamp + lit ) + ( 1 - seen ) * stops( lit );
+			sky += Math.min( 1, lit / Math.max( round, 1e-9 ) );
+			back += Math.log2( Math.max( met[ k + 3 ], 1e-9 ) / Math.max( lamp * seen + other, 1e-9 ) );
+			known ++;
+
+		}
+		if ( known === 0 ) return;
+		if ( this.coming > 0 ) {
+
+			this.coming --;
+			for ( const one of [ used.wider, used.hidden, used.dark ] ) one.jump();
+
+		}
+		// ( a slope or a few trees hide some of the sky from most places: that is still open land, and their shade is no reason to open the lens )
+		const hidden = Math.min( 1, Math.max( 0, 1.5 - 2 * sky / known ) );
+		used.wider.after( hidden * FOLLOW * lost / known, on );
+		used.hidden.after( hidden, on );
+		used.dark.after( ( 1 - hidden ) * OPENS * Math.min( MOST, Math.max( 0, Math.log2( DARK ) - back / known ) ), on );
 
 	}
 
@@ -421,25 +469,34 @@ export class Sky {
 	 */
 	private get stops(): number {
 
-		// ( under a closed sky all of the ground is darker than what lights it, and in a wood no sun comes through: the lens opens for them )
-		// ( and in the mist: the sky that the lens goes by is the one over it )
-		const wider = this.used.wider.value ?? 0, sunny = Math.min( this.ground / this.bright, this.climes?.length ? SUNNIEST : Infinity );
-		return wider - ( this.used.squint.value ?? 0 ) + DUSTY * ( this.used.dusty.value ?? 0 ) + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + sunny ** 2 );
+		// ( under a closed sky all of the ground is darker than what lights it, and in a wood little comes through: the lens opens for them )
+		const { wider, hidden, dark } = this.used, { overt } = this;
+		return overt + ( dark.value ?? 0 ) + ( wider.value ?? 0 ) + ( hidden.value ?? 0 ) * UNSEEN * Math.max( 0, - Math.log2( this.ground ) - this.grade.ev - overt );
 
 	}
+
+	/** As many of them as there are on open land, whatever stands round the eye. */
+	private get overt(): number {
+
+		// ( in the mist it opens too: the sky that the lens goes by is the one over it )
+		const { squint, dusty, under } = this.used, sunny = Math.min( this.ground / this.bright, this.climes?.length ? SUNNIEST : Infinity );
+		return this.closed * DARKER - ( squint.value ?? 0 ) + DUSTY * ( dusty.value ?? 0 ) + UNDER * ( under.value ?? 0 ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + sunny ** 2 );
+
+	}
+
+	/** What suits the sky alone. */
+	private get grade(): ReturnType<Grading[ 'gradeOf' ]> { return this.grading.gradeOf( { high: this.live!.now.day.sun.up, eased: this.closed, lean: this.lean }, this.open, this.bright ); }
 
 	/** What a picture is multiplied by, about: for whoever weighs light against light before it is developed. */
-	get gain(): number {
+	get gain(): number { return this.live!.now.day.unit * 2 ** ( this.grade.ev + this.stops ); }
 
-		const { day: { sun, unit } } = this.live!.now;
-		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up, eased: this.closed, lean: this.lean }, this.open, this.bright ).ev + this.stops );
+	/** The same on open land: for what shines and is itself part of the light that the lens goes by. */
+	get outside(): number { return this.live!.now.day.unit * 2 ** ( this.grade.ev + this.overt ); }
 
-	}
-
-	/** Stops, how bright the sky is, how open, how bright the ground beside it, and by how much the wood opens the eye: for whoever asks. */
+	/** Stops, how bright the sky is, how open, how bright the ground beside it, by how much what stands round the eye opens the lens, how far it hides the sky, and by how much dark land opens it: for whoever asks. */
 	get exposed(): number[] {
 
-		return [ Math.log2( this.gain ), this.bright, this.open, this.ground / this.bright, this.used.wider.value ?? 0 ].map( ( v ) => + v.toFixed( 3 ) );
+		return [ Math.log2( this.gain ), this.bright, this.open, this.ground / this.bright, this.used.wider.value ?? 0, this.used.hidden.value ?? 0, this.used.dark.value ?? 0 ].map( ( v ) => + v.toFixed( 3 ) );
 
 	}
 

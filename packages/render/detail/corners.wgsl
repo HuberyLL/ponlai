@@ -1,4 +1,4 @@
-// needs: format.wgsl, and how corners move (still.wgsl)
+// needs: format.wgsl, packed.wgsl, and how corners move (still.wgsl)
 // The picked blocks as both ways of drawing them read them: the card's own (draw.wgsl) and ours (raster.wgsl). They must put
 // every corner at the same place, to the last bit.
 
@@ -11,21 +11,15 @@ struct Look { toClip: mat4x4f, eye: vec4f, begins: vec4u }      // eye.w: 1 seen
 @group( 0 ) @binding( 5 ) var<storage, read> triangles: array<u32>;
 @group( 0 ) @binding( 6 ) var<storage, read> sheets: array<u32>;      // for each material whether both its sides are seen
 
+/** Where a loose triangle's corner is while that is moved by `shift`. */
+fn looseAt( p: Place, b: Block, corner: u32, shift: vec3f ) -> vec3f { return stands( p, unpackedAt( b, placeWords( b, corner ) ) ) + shift; }
+
 /** A corner where it is now, in the world. */
 fn cornerAt( p: Place, b: Block, corner: u32 ) -> vec3f {
 
-	let w = ( b.corner + corner ) * CORNER_WORDS;
-	let v = corners[ w ];
-	let zs = corners[ w + 1 ];
-	return moved( stands( p, b.origin + b.step * vec3f( f32( v & 0xffff ), f32( v >> 16 ), f32( zs & 0xffff ) ) ), swayOf( p, zs, corners[ w + 5 ] ) );
-
-}
-
-/** The way the surface faces at a corner, in its thing's own room. */
-fn normalAt( b: Block, corner: u32 ) -> vec3f {
-
-	let n = corners[ ( b.corner + corner ) * CORNER_WORDS + 2 ];
-	return vec3f( vec3i( vec3u( n << 22, n << 12, n << 2 ) ) >> vec3u( 22 ) ) / 511;
+	if ( isLoose( b ) ) { return looseAt( p, b, corner, shiftOf( p, b, corner / 3 ) ); }
+	let words = placeWords( b, corner );
+	return moved( stands( p, unpackedAt( b, words ) ), swayWords( p, b, corner, words ) );
 
 }
 

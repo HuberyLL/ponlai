@@ -27,9 +27,11 @@
 //    where a blade of rock is pierced there is a way through it and a roof over that.
 // 11. A land of a wide world ( packages/terrain/kernel/lands.ts ) comes out the same, to the last bit, of so much of the recipe
 //    as is said to have to do with it as out of all of it, what is changed in one leaves what the others are grown from as it
-//    was, and a border that runs over dry ground is refused.
+//    was, and a border that runs over dry ground is refused. With a crew that helps ( tools/terrain/crew.mjs ) it is the same.
 // 12. There is room to live: a mountain gets a level shelf in its side and no ground but there is touched, and a river makes a floor
 //    beside it, leaves its own bed as it was and what stands high beside it too.
+// 13. Where a mountain is full of halls, those that are near by are told from the others so that no place comes to lie deeper in the
+//    rock or nearer to a wall, and a splinter left between them in the air is told from the ground and from what goes on past the square.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
 //
 // Output: a line per check, then the digest of each recipe: the first level and six parts. Two
@@ -48,11 +50,15 @@ import { growGround, growLand, growPart, growWorld, partsFor, settingOf } from '
 import { bowlAt, shapedAt } from '../../packages/terrain/kernel/bowls.ts';
 import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
 import { cellAt, cellX, cellZ, newChart, smoothAt } from '../../packages/terrain/kernel/chart.ts';
+import { airAt, hollowsBy, POINT, wall } from '../../packages/terrain/kernel/hollow.ts';
 import { newQueue } from '../../packages/terrain/kernel/queue.ts';
 import { recipeOf } from '../../packages/terrain/kernel/lands.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as all from '../../packages/terrain/recipes/index.ts';
+import { hash } from '../../packages/terrain/kernel/maths.ts';
+import { newCrew } from './crew.mjs';
 import { growArea, growFirst } from './grow.mjs';
+import { bodiesOf, meshTile } from './mesh.mjs';
 
 const KERNEL = new URL( '../../packages/terrain/kernel/', import.meta.url ), [ option, asked ] = process.argv.slice( 2 ), prove = option === '--prove';
 /** Every recipe; of one as wide as a country the middle, without its lands, for all that is checked here is the same in any part of it. */
@@ -413,6 +419,14 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 
 	}
 	expect( off, `realm: ${ names.join( ', ' ) } come out of their own part of the recipe as out of all of it` );
+	// ( one that is wide enough in these cells for work to be handed out, and has sand in it. The fault: the crew has another seed in mind )
+	const k = realm.lands.findIndex( ( l ) => l.name === 'inner south' ), near = recipeOf( coarse, makers, k ), crew = newCrew( 2 );
+	let handed = 0;
+	crew.knows( prove ? { ...near, seed: near.seed + 1 } : near );
+	const alone = growLand( coarse, near, makers, k ), helped = growLand( coarse, near, makers, k, { share( ...work ) { handed ++; crew.share( ...work ); } } );
+	await crew.end();
+	const other = [ 'rock', 'flow', 'pool', 'loose', 'to' ].filter( ( v ) => alone.chart[ v ].some( ( y, q ) => y !== helped.chart[ v ][ q ] ) );
+	expect( handed ? other : [ 'nothing was handed out' ], `realm: inner south is the same with two who help, ${ handed } times` );
 	// ( the crown of the mountain: the fault is that it stands on the border )
 	const { bodies } = realm.rock, crown = bodies.reduce( ( m, b, k ) => b.at && b.tall[ 1 ] > ( bodies[ m ]?.tall[ 1 ] ?? 0 ) ? k : m, - 1 ), higher = { ...realm, rock: { ...realm.rock, bodies: bodies.map( ( b, k ) => k === crown ? { ...b, tall: [ b.tall[ 0 ], b.tall[ 1 ] + 100 ] } : b ) } };
 	if ( prove ) higher.rock = { ...higher.rock, regions: [] };
@@ -446,6 +460,35 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 	beside = level( valley, ( k ) => ! bed( k ) ) / 4.096;
 	if ( beside < 0.3 ) off.push( `a floor only ${ ( beside * 1000 ).toFixed( 0 ) } m wide` );
 	expect( off, `a river has made itself a floor ${ ( beside * 1000 ).toFixed( 0 ) } m wide, and its bed and the wall beside it are as they were` );
+
+}
+
+// 13. halls beside halls
+{
+
+	const FAR = 52, lot = ( k, a, b ) => a + ( b - a ) * hash( k, 0, 13, 7 ), other = [], all = Array.from( { length: 400 }, ( _, id ) => {
+
+		const at = [ 0, 1, 2 ].map( ( d ) => lot( 8 * id + d, d === 1 ? 0 : - 700, 700 ) ), half = lot( 8 * id + 3, 20, 300 ), tall = lot( 8 * id + 4, 40, 300 ), way = lot( 8 * id + 5, 0, 6.3 );
+		return { id, line: Float64Array.from( [ 0, 150, 300 ].flatMap( ( u ) => [ at[ 0 ] + u * Math.cos( way ), at[ 1 ] + 0.1 * u, at[ 2 ] + u * Math.sin( way ), half, tall, - 1 ] ) ) };
+
+	} );
+	// the fault: too few are taken for near
+	const near = hollowsBy( all, prove ? 1 : FAR ); let few = 0, asked = 0;
+	for ( let k = 0; k < 4000; k ++ ) {
+
+		const [ x, y, z ] = [ - 900, - 100, - 900 ].map( ( low, d ) => lot( 9000 + 3 * k + d, low, 900 ) ), some = near( x, y, z ), a = airAt( all, x, y, z ), told = JSON.stringify( [ a, Math.min( 6, wall.next ), wall.under ] );
+		if ( Math.max( a, wall.under ) > FAR ) continue;
+		asked ++; few += some.reduce( ( n, { line } ) => n + line.length / POINT - 1, 0 );
+		const b = airAt( some, x, y, z );
+		if ( JSON.stringify( [ b, Math.min( 6, wall.next ), wall.under ] ) !== told ) other.push( `${ a } m from a wall and not ${ b } at ${ x.toFixed( 0 ) }, ${ y.toFixed( 0 ) }, ${ z.toFixed( 0 ) }` );
+
+	}
+	expect( other, `of 800 stretches of halls the ${ ( few / asked ).toFixed( 0 ) } near a place say the same of it as all, asked at ${ asked }` );
+	// ( level ground, one ball in the air over it and another through which the square's edge goes )
+	const ball = ( x, y, z, at, from ) => Math.hypot( x - at, y - from, z - 100 ) - 30, air = prove ? 20 : 200, { bodies } = bodiesOf( meshTile( ( x, y, z ) => Math.min( y, ball( x, y, z, 100, air ), ball( x, y, z, 250, 200 ) ), ( x, z, reach, out ) => { out[ 0 ] = - 10; out[ 1 ] = 260; }, 0, 0, 32, 8 ) );
+	// the fault: the first lies on the ground
+	const whole = [ ...bodies.values() ].filter( ( b ) => b.whole ), full = 4 / 3 * Math.PI * 30 ** 3, good = whole.length === 1 && Math.abs( whole[ 0 ].volume / full - 1 ) < 0.1 && bodies.size === 3;
+	expect( good ? [] : [ `${ whole.length } of ${ bodies.size } bodies are told to hang on nothing` ], 'of a ball in the air it is told that it hangs on nothing and how large it is, of the ground and of one over the edge of the square not' );
 
 }
 

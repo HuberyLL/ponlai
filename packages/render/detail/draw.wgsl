@@ -15,27 +15,29 @@ fn placed( vertex: u32, instance: u32 ) -> Placed {
 	let t = vertex / 3;
 	var o: Placed;
 	o.clip = vec4f( 2, 2, 2, 1 );
-	if ( t >= ( b.count & 0xffff ) ) { return o; }
+	if ( t >= trianglesIn( b ) ) { return o; }
 	let tri = triangles[ b.triangle + t ];
 	let p = places[ at.place ];
-	if ( gone( p, b, at.block, t, tri >> 24 ) ) { return o; }
+	let material = materialOf( b, tri );
+	if ( gone( p, b, at.block, t, material ) ) { return o; }
 	let k = vertex % 3;
 	var here: vec3f;
-	if ( sheets[ tri >> 24 ] == 0 ) {
+	let corner = cornerIn( b, t, tri, k );
+	if ( sheets[ material ] == 0 ) {
 
 		// (only the side it faces. All three corners ask it in the same words: of a triangle seen along its edge each would round
 		// its own answer, and one that stays away alone would draw it out across the picture)
-		let all = array( cornerAt( p, b, tri & 255 ), cornerAt( p, b, ( tri >> 8 ) & 255 ), cornerAt( p, b, ( tri >> 16 ) & 255 ) );
+		let all = array( cornerAt( p, b, cornerIn( b, t, tri, 0 ) ), cornerAt( p, b, cornerIn( b, t, tri, 1 ) ), cornerAt( p, b, cornerIn( b, t, tri, 2 ) ) );
 		let faces = cross( all[ 1 ] - all[ 0 ], all[ 2 ] - all[ 0 ] );
 		// (what turns away from the straight line and from above turns away from all between them)
 		if ( dot( faces, look.eye.xyz - all[ 0 ] * min( look.eye.w, 1 ) ) <= 0 && ( look.eye.w <= 1 || faces.y <= 0 ) ) { return o; }
 		here = all[ k ];
 
-	} else { here = cornerAt( p, b, ( tri >> ( 8 * k ) ) & 255 ); }
-	o.clip = drawn( look.toClip * vec4f( here, 1 ), here, turned( p, normalAt( b, ( tri >> ( 8 * k ) ) & 255 ) ), tri >> 24 );
+	} else { here = cornerAt( p, b, corner ); }
+	o.clip = drawn( look.toClip * vec4f( here, 1 ), here, turned( p, normalAt( b, corner ) ), material );
 	o.id = pick * MOST_TRIANGLES + t;
-	o.uv = unpack2x16float( corners[ ( b.corner + ( ( tri >> ( 8 * k ) ) & 255 ) ) * CORNER_WORDS + 3 ] );
-	o.material = tri >> 24;
+	o.uv = uvAt( b, corner );
+	o.material = material;
 	o.place = here;
 	return o;
 

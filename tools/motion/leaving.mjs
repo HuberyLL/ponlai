@@ -39,8 +39,11 @@ export function leavings( library ) {
 				query.set( [ 0, face ], FROM.facing + i * 2 );
 
 			}
-			choice.look( Math.hypot( x, z ), false, 0 );
-			return choice.along( query, way[ f ], [ false, true ], most + off, f, false )?.cost ?? most + off;
+			choice.look( Math.hypot( x, z ), false, false, 0 );
+			const cost = choice.along( query, way[ f ], [ false, true ], most + off, f, false )?.cost ?? most + off;
+			// (a byte takes what is no number for 0: every moment would be written down as one that is left for nothing)
+			if ( ! Number.isFinite( cost ) ) throw new Error( `what it costs to leave frame ${ f } is no number` );
+			return cost;
 
 		} );
 		off = costs.toSorted( ( a, b ) => a - b )[ Math.floor( costs.length * CHEAP ) ] ?? 0;

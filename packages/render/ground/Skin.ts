@@ -116,16 +116,16 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 	const s = chance( seed, 131 ) * 100, count = n.beds.length, edged = n.moss !== undefined || n.coats.some( ( c ) => ( c.sharp ?? 1 ) > 1 );
 	return ( p, out ) => {
 
-		const { x, y, z, ny, cell } = p, [ h1, h2, h3 ] = p.hollow, over = y - water;
+		const { x, y, z, ny, cell } = p, [ h1, h2, h3 ] = p.hollow, u = p.own ? p.own[ 0 ] : x, v = p.own ? p.own[ 1 ] : z, over = y - water;
 		// the rock's own colour: its bed's, passing into the next one's, and its block's lightness
-		const t = p.across / n.band + 0.5 * noise3( x / 0.9 + s, y / 0.9, z / 0.9 ), i = Math.floor( t ), f = smoothstep( 0.35, 0.65, t - i );
+		const t = p.across / n.band + 0.5 * noise3( u / 0.9 + s, y / 0.9, v / 0.9 ), i = Math.floor( t ), f = smoothstep( 0.35, 0.65, t - i );
 		const a = n.beds[ Math.floor( chance( seed, 300 + i ) * count ) ], b = n.beds[ Math.floor( chance( seed, 301 + i ) * count ) ];
-		const drift = fbm( x / n.drift[ 0 ] - s, y / n.drift[ 0 ] + s, z / n.drift[ 0 ], cell / n.drift[ 0 ] );
+		const drift = fbm( u / n.drift[ 0 ] - s, y / n.drift[ 0 ] + s, v / n.drift[ 0 ], cell / n.drift[ 0 ] );
 		let light = 1 + n.differ * ( 0.7 * ( chance( p.block, 7 ) * 2 - 1 ) + 0.5 * ( chance( p.piece, 8 ) * 2 - 1 ) ) + n.drift[ 1 ] * drift;
 		for ( const [ length, amount ] of n.mottle ) {
 
 			const here = shows( length, cell );
-			if ( here > 0 ) light += amount * here * 1.7 * noise3( x / length + s, y / length - s, z / length );
+			if ( here > 0 ) light += amount * here * 1.7 * noise3( u / length + s, y / length - s, v / length );
 
 		}
 		light *= 1 + n.edge * Math.max( 0, - h1 ) * 1.6 + n.top * Math.max( 0, ny ) * ( 1 - Math.max( 0, h2 ) );

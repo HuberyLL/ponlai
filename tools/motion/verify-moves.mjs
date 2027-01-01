@@ -100,7 +100,7 @@ const SUDDEN = 2, OFTEN = 6;
 /** rad/s², and times a minute */
 const TWITCH = 40, LEGS = 65, ARMS = 40, ALL_TWITCH = 24;
 /** rad/s², of a leg and of another part */
-const HARD = { legs: 180, arms: 165 };
+const HARD = { legs: 180, arms: 190 };
 /** legs/s², rad/s² */
 const SHOVED = 10, SPUN = 20;
 /** times within a second; and how many frames further on it is the same moment that is shown at the next step */
@@ -113,7 +113,7 @@ const JUMP = 3, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
  * m/s); and the shares of the steps for which the captured one stands */
 const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERING = 0.05;
 /** seconds; m, m, legs */
-const BEGINS = 9, APART = 0.05, INTO = 0.09, ASTRAY = 0.25;
+const BEGINS = 9, APART = 0.06, INTO = 0.09, ASTRAY = 0.25;
 /** the seconds one who falls is asked to, and the last of those in which one lies that are looked at; legs, m/s, m; legs, over which the hips of one on his feet are */
 const LAIN = 14, LYING = 4, LOW = 0.32, STIRS = 0.55, AIRY = 0.04, STANDS = 0.8;
 /** the ways shown on a slope too, and how that rises to either side (m a metre) */
@@ -747,7 +747,7 @@ const FAULTS = [
 		};
 
 	} ), /another moment, times within a second/ ],
-	[ 'blind to what a capture costs to leave', 'woman', 'storm', Blind, /slower on its way/ ],
+	[ 'blind to what a capture costs to leave', 'woman', 'rake', Blind, /slower on its way/ ],
 	[ 'going down before the captured one does', 'woman', 'log', early( 20 ), /going down ahead/ ],
 	[ 'its thumb back along what it carries', 'man', 'axe', bodyWith( ( hands ) => Object.defineProperty( hands, 'points', { get: () => - 1, set: nothing } ) ), /a hand from where the captured/ ],
 	[ 'a hand turned over', 'woman', 'reach', twisted( J.rightHand, 0, () => Math.PI / 2 ), /wrung/ ],

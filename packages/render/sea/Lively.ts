@@ -11,7 +11,7 @@ const LISTED = 512;
 
 const across = ( cells: readonly [ number, number ] ): [ number, number ] => [ Math.ceil( cells[ 0 ] / 8 ), Math.ceil( cells[ 1 ] / 8 ) ];
 
-function room( { kit }: Kernels, cells: readonly [ number, number ], label: string ): Tiles {
+export function room( { kit }: Kernels, cells: readonly [ number, number ], label: string ): Tiles {
 
 	const [ w, h ] = across( cells );
 	if ( Math.max( w, h ) > 1024 ) throw new Error( `sea: ${ cells } cells are more tiles than a list can name` );

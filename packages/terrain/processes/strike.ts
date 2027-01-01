@@ -3,7 +3,7 @@
 // The ground is thrown out over the rim and lies the thinner the further off, the floor is level, and in the middle of a
 // large one it has sprung back up to a hill.
 import type { Process } from '../kernel/types.ts';
-import { cellAt, cellX, cellZ } from '../kernel/chart.ts';
+import { cellAt, cellsIn, cellX, cellZ } from '../kernel/chart.ts';
 import { layered, mix, ramp } from '../kernel/maths.ts';
 
 export interface StrikeNumbers {
@@ -32,7 +32,8 @@ export function strike( p: StrikeNumbers ): Process {
 			const { rock } = chart, half = 0.5 * wide;
 			let level = 0;
 			for ( let d = 0; d < 8; d ++ ) level += rock[ cellAt( chart, at[ 0 ] + ( d % 4 < 2 ? 1 : - 1 ) * ( d < 4 ? 0.92 : 0.38 ) * half, at[ 1 ] + ( d % 2 ? 1 : - 1 ) * ( d < 4 ? 0.38 : 0.92 ) * half ) ] / 8;
-			for ( let k = 0; k < rock.length; k ++ ) {
+			const far = Math.sqrt( FAR ) * wide, { i0, j0, i1, j1 } = cellsIn( chart, [ at[ 0 ] - far, at[ 1 ] - far, at[ 0 ] + far, at[ 1 ] + far ] );
+			for ( let j = j0; j < j1; j ++ ) for ( let k = j * chart.w + i0; k < j * chart.w + i1; k ++ ) {
 
 				const x = cellX( chart, k ), z = cellZ( chart, k ), dx = x - at[ 0 ], dz = z - at[ 1 ], d2 = dx * dx + dz * dz;
 				if ( d2 > FAR * wide * wide ) continue;

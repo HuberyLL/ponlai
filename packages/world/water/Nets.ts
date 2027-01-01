@@ -1,9 +1,9 @@
 // Which pieces of the water's nets a picture needs ( surface.wgsl ): each ring round the eye is laid in SIDE x SIDE patches, and one goes to the
 // graphics card only where something of it may be seen. What is left out would have been thrown away there, corner by corner and pixel by pixel:
-// what lies out of sight, what the next finer ring fills, and what the land lies high over. So the picture is the same. The rivers' are found for
+// what lies out of sight, what the next finer ring fills, and what the land lies high over and fills. So the picture is the same. The rivers' are found for
 // several pictures at once ( Balls.ts ).
 import type { GpuBuffer, Kit } from '../../render/detail/index.ts';
-import { MAP } from '../land/format.ts';
+import { MAP, sideOf, type Tile } from '../land/format.ts';
 import { planesOf, shows, type Matrix, type Vec } from '../maths.ts';
 import { Balls, Roomy } from './Balls.ts';
 import { NUMBERS, type Rivers } from './Rivers.ts';
@@ -37,9 +37,11 @@ export class Nets {
 
 	/** what surface.wgsl reads: of a net the ring times 256 and the patch, of the rivers the first piece times RUN and how many follow it */
 	readonly patches: GpuBuffer;
+	/** whether any of the land hangs over the sea */
+	readonly hangs: boolean;
 	private readonly list: Uint32Array<ArrayBuffer>;
 	private readonly kit: Kit;
-	/** the lowest of the land in every square of the world's map, of 2 x 2 of them, and so on */
+	/** the lowest of the land, under what hangs over it as well, in every square of the world's map, of 2 x 2 of them, and so on */
 	private readonly lows: Float32Array[] = [];
 	private readonly size: number;
 	private readonly level: number;
@@ -55,15 +57,34 @@ export class Nets {
 	private readonly room = new Roomy();
 	private found: Record<'river' | 'brook', Drawn> = { river: { first: SQUARES, count: 0 }, brook: { first: SQUARES, count: 0 } };
 
-	/** `height`: how high the world lies, `size`: how wide it is, `level`: its sea's; `dropped`: the pieces that are falls ( Falls.ts ). */
-	constructor( kit: Kit, height: Float32Array, size: number, level: number, rivers: Rivers, dropped: ReadonlySet<number> ) {
+	/** `height`: how high the world lies, `tiles`: the pieces of its ground, `size`: how wide it is, `level`: its sea's; `dropped`: the pieces that are falls ( Falls.ts ). */
+	constructor( kit: Kit, height: Float32Array, tiles: readonly Tile[], size: number, level: number, rivers: Rivers, dropped: ReadonlySet<number> ) {
 
 		this.kit = kit;
 		this.size = size;
 		this.level = level;
 		this.list = new Uint32Array( SQUARES + rivers.count );
 		this.patches = kit.buffer( 'water patches', this.list.byteLength );
-		let last = height;
+		// ( seen from above a rock that hangs over the sea is land like any other: but where a piece of the ground reaches down into the sea, there may be sea under all of it. The finest piece tells it of the least )
+		const finest = tiles.reduce( ( a, t ) => Math.min( a, t.level ), Infinity );
+		let hangs = false;
+		const reach = height.slice(), on = ( v: number ): number => Math.min( Math.max( Math.floor( v / size * MAP ), 0 ), MAP - 1 );
+		for ( const t of [ ...tiles ].sort( ( a, b ) => b.level - a.level ) ) {
+
+			const side = sideOf( t.level ), from = on( t.i * side ), to = on( ( t.i + 1 ) * side - 0.01 );
+			let open = false;
+			for ( let j = on( t.j * side ); j <= on( ( t.j + 1 ) * side - 0.01 ); j ++ ) for ( let i = from; i <= to; i ++ ) {
+
+				reach[ j * MAP + i ] = t.low < level ? Math.min( height[ j * MAP + i ], t.low ) : height[ j * MAP + i ];
+				open ||= height[ j * MAP + i ] < level + DRY;
+
+			}
+			// ( the coarser pieces reach down a little under what they stand for: the finest tell )
+			hangs ||= t.level === finest && t.low < level - DRY && ! open;
+
+		}
+		this.hangs = hangs;
+		let last = reach;
 		for ( let side = MAP / 2; side >= 1; side /= 2 ) {
 
 			const low = new Float32Array( side * side ), n = side * 2;

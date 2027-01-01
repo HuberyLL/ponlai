@@ -22,7 +22,9 @@ fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
 	let p = eye.at.xyz + ray * ( eye.at.w / front );
 	let v = - normalize( ray );
 	let face = textureLoad( skin, at.xy, 0 );
-	let foam = clamp( face.w - select( 0.0, 2.0, face.w >= 1.5 ), 0, 1 );
+	let falls = face.w >= 4.5;
+	let foam = select( clamp( face.w - select( 0.0, 2.0, face.w >= 1.5 ), 0, 1 ), face.z, falls );
+	let rough = select( max( face.z, 2e-5 ), 0.3, falls );
 	let n = unfolded( face.xy ).xzy;
 	let nv = max( dot( n, v ), 1e-3 );
 	let begins = chances( vec3u( at.xy, 71 ), u32( eye.jitter.x * 65536 + 65536 ) );
@@ -38,7 +40,7 @@ fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
 		let o = max( dot( v, h ), 0.05 );
 		// ( twice the variance of the slopes that a pixel does not show, and the lamp's own width counts as roughness )
 		let wide = lampWide( i ) / shed.far;
-		let r = max( face.z, 2e-5 ) + wide * wide / ( 2 * o );
+		let r = rough + wide * wide / ( 2 * o );
 		// ( as the sun does: water/water.wgsl. A lamp's light is counted by what a white face sends of it, hence the pi )
 		let mirrored = PI * fresnel( o, WATER ) * facets( dot( n, h ), r ) / ( 4 * nv * ( 1 + hidden( nv, r ) + hidden( ns, r ) ) );
 		let sent = shed.light * leftAfter( shed.far ) * ( mirrored * ( 1 - foam ) + foam * FOAM_WHITE * ns );

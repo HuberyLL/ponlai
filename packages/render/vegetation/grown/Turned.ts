@@ -86,6 +86,10 @@ export interface Turned {
 	sides: number;
 	bend?: Bend;
 	furrows?: Furrows[];
+	/** it is thin and lies flat, as a leaf that grows round its stalk: furrows and lumps bend it as a whole, along its line, and it is as thick as ever */
+	flat?: boolean;
+	/** it grows to one side of its line, toward its face, as a bracket does from its stem: every ring of its growth is a kidney, cut in by `notch` where the line stands (0 a round, 0.5 the deepest), and comes as near to the line there as `hold` says, 0 to 1 */
+	aside?: { notch: number; hold: number };
 	/** its outline seen from the end, toward the rim: how many lobes, and how deep the cuts between them go, as a share of the radius */
 	lobes?: { count: number; depth: number };
 	/** the rim's rise and fall: how many round it, and their height as a share of the radius */
@@ -143,13 +147,17 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 			if ( lobes ) r *= 1 - lobes.depth * wide * wide * ( 0.5 - 0.5 * Math.cos( lobes.count * a + phase[ 0 ] ) );
 			if ( wave ) h += wave.height * radius * wide * wide * ( Math.sin( wave.count * a + phase[ 1 ] ) + 0.5 * Math.sin( ( wave.count * 2 + 1 ) * a + phase[ 2 ] ) );
 			// (the inner side of a wall goes the way its outer side does: the wall bends, and is as thick as ever)
-			if ( lumps ) over += ( off < 0 ? Math.max( - 1, 1 + 4 * off ) : 1 ) * lumps.height * radius * noise3( ( wide * ca + own ) * lumps.across, on * length / radius * lumps.across, ( wide * sa ) * lumps.across );
+			let pleat = 0;
+			if ( lumps && body.flat ) pleat += lumps.height * radius * noise3( ( wide * ca + own ) * lumps.across, 0, ( wide * sa ) * lumps.across );
+			else if ( lumps ) over += ( off < 0 ? Math.max( - 1, 1 + 4 * off ) : 1 ) * lumps.height * radius * noise3( ( wide * ca + own ) * lumps.across, on * length / radius * lumps.across, ( wide * sa ) * lumps.across );
 			for ( const f of body.furrows ?? [] ) {
 
 				if ( s < f.from || s > f.to ) continue;
 				// (a furrow opens and closes at its ends)
 				const e = Math.min( 1, ( s - f.from ) * 4, ( f.to - s ) * 4 ), q = Math.abs( Math.cos( f.count * a / 2 ) ), thin = f.thin ?? 0;
-				over -= f.depth * radius * e * mix( q ** 4, 1 - Math.max( 0, 1 - ( 1 - q ) * ( 2 + 6 * thin ) ), thin );
+				const deep = f.depth * radius * e * mix( q ** 4, 1 - Math.max( 0, 1 - ( 1 - q ) * ( 2 + 6 * thin ) ), thin );
+				if ( body.flat ) pleat -= deep;
+				else over -= deep;
 
 			}
 			low = 0;
@@ -162,6 +170,14 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 
 			}
 			r = Math.max( 0, r + over * off );
+			h += pleat;
+			if ( body.aside ) {
+
+				// (z + k z² of a circle is a kidney; each is moved until its notch lies at the line)
+				const { notch, hold } = body.aside, k = notch * r * r / radius;
+				return along( along( along( at.p, at.n, r * ca + k * Math.cos( 2 * a ) + hold * ( r - k ) ), side, r * sa + k * Math.sin( 2 * a ) ), at.t, h + over * up );
+
+			}
 			return along( along( along( at.p, at.n, r * ca ), side, r * sa ), at.t, h + over * up );
 
 		} };

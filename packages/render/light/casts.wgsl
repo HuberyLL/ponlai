@@ -16,7 +16,7 @@ const BODY_OWN = 0.1;
 	let own = surface( t.rest.faces, t.kind );
 	var lit: Lit;
 	var shaded = false;
-	for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
+	for ( var i = inTurn( id.xy, BEAM_TURNS ); i < beamParts(); i += BEAM_TURNS ) {
 
 		let toward = beamToward( i );
 		let body = ( t.kind & BODY ) > 0;

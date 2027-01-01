@@ -6,7 +6,7 @@
 // moulded foot.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Corner, type FramePlan, type Rail, type Skeleton, type Wall, bones, frameOf, inBays, rectangle, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { greatHall, smallHouse, stepped } from './Frames.ts';
+import { type Swept, QING, greatHall, smallHouse, stepped, sweptBy } from './Frames.ts';
 import { all } from './Houses.ts';
 
 const level = ( long: number, high: number ): Wall[ 'head' ] => [ [ 0, high ], [ long, high ] ];
@@ -59,13 +59,16 @@ export function hangingGate( bay: number, { deep = 2.2, out = 0.9, high = 0.95 }
 
 }
 
+/** How a crest is drawn: how steep its roof is, and how its corners sweep. */
+export interface Crest extends Swept { steep: number }
+const PLAIN: Crest = { steep: 0.6, ...QING };
 /** A roof on a line, with the brackets that carry it: what stands over a bay of a memorial arch. */
-function crest( wide: number, x: number, y: number, mouth: number, tiers: 3 | 5 | 7, sets: number ): Skeleton {
+function crest( wide: number, x: number, y: number, mouth: number, tiers: 3 | 5 | 7, sets: number, { steep, ...swept }: Crest ): Skeleton {
 
 	const h = greatHall( mouth, tiers ), first = h.brackets!.reach, THIN = 0.04;
 	const plan: FramePlan = {
 		...h, corners: rectangle( wide, THIN ).map( ( [ a, b ] ): Corner => [ a + x, b ] ), bays: [ [ wide ], [ THIN ], [ wide ], [ THIN ] ], posts: { high: 0, radius: h.posts.radius }, brackets: { ...h.brackets!, between: [ [ sets ], [ 0 ], [ sets ], [ 0 ] ] },
-		steps: [ [ first, 0.6 * first ], [ THIN / 2, 0.02 ] ], eave: { out: first + 11 * mouth, flatter: { share: 1 / 3, slope: 0.4 } }, closing: { as: 'hips' }, sweep: { out: 3 * h.rafter, up: 4 * h.rafter, reach: THIN / 2 }, floor: { high: 0, out: 0 }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ], wall: { thick: 0.1, out: 0.05 },
+		steps: [ [ first, steep * first ], [ THIN / 2, 0.02 ] ], eave: { out: first + 11 * mouth, flatter: { share: 1 / 3, slope: 0.4 } }, closing: { as: 'hips' }, sweep: sweptBy( h, THIN / 2, swept ), floor: { high: 0, out: 0 }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ], wall: { thick: 0.1, out: 0.05 },
 	}, s = frameOf( plan, y ), flat = ( v: Vec ): Vec => [ v[ 0 ], v[ 1 ], 0 ];
 	return bones( {
 		roofs: s.roofs, bars: s.bars.filter( ( { as } ) => as === 'purlin' || as === 'hip' ),
@@ -75,7 +78,7 @@ function crest( wide: number, x: number, y: number, mouth: number, tiers: 3 | 5 
 
 }
 /** A memorial arch: a line of posts held in stone at their feet, over each bay two ties with a board between them and a roof; the bays fall away to either side of the middle one. `through`: the posts go on past the ties and there is no roof. */
-export function memorial( bays: readonly number[], { high = 5.6, falls = 1.15, mouth = 0.05, tiers = 5, through = false }: { high?: number; falls?: number; mouth?: number; tiers?: 3 | 5 | 7; through?: boolean } = {} ): Skeleton {
+export function memorial( bays: readonly number[], { high = 5.6, falls = 1.15, mouth = 0.05, tiers = 5, through = false, roof = PLAIN }: { high?: number; falls?: number; mouth?: number; tiers?: 3 | 5 | 7; through?: boolean; roof?: Crest } = {} ): Skeleton {
 
 	const n = bays.length, wide = bays.reduce( ( a, b ) => a + b, 0 ), radius = high / 24, tops = bays.map( ( _, i ) => high - falls * Math.abs( i - ( n - 1 ) / 2 ) ), out = bones(), parts: Skeleton[] = [];
 	let x = - wide / 2;
@@ -90,7 +93,7 @@ export function memorial( bays: readonly number[], { high = 5.6, falls = 1.15, m
 		out.bars.push( { as: 'tie', ...ends( top - tie / 2 ), high: tie, wide: 1.4 * radius }, { as: 'tie', ...ends( top - 1.5 * tie - board ), high: tie, wide: 1.3 * radius } );
 		out.walls.push( { as: 'frieze', of: 'board', ...ends( top - tie - board ), thick: 0.06, out: [ 0, 0, 1 ], head: level( w, board ) } );
 		out.bays.push( { fill: 'open', of: 'way', from: [ x, 0, 0 ], to: [ x + w, 0, 0 ], high: top - 2 * tie - board, out: [ 0, 0, 1 ], post: radius, sill: 0 } );
-		if ( ! through ) parts.push( crest( w + ( n > 1 ? 0 : 0.3 ), x + w / 2, top, mouth, tiers, Math.max( 2, Math.round( w / ( 11 * mouth ) ) - 1 ) ) );
+		if ( ! through ) parts.push( crest( w + ( n > 1 ? 0 : 0.3 ), x + w / 2, top, mouth, tiers, Math.max( 2, Math.round( w / ( 11 * mouth ) ) - 1 ), roof ) );
 		x += w;
 
 	}

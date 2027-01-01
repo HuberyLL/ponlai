@@ -25,6 +25,8 @@ struct Form {
 	draws: u32,
 	begins: f32,      // the second the event begins
 	comes: f32,       // how much comes on the whole
+	lives: bool,      // its moments are the last there were, and which of those it keeps is the oldest (Live.ts)
+	first: u32,
 }
 const FORM = 6u;
 /** So many parts a course is reckoned in (Course.ts `PARTS`). */
@@ -40,7 +42,7 @@ fn formOf( n: u32 ) -> Form {
 	let d = forms[ n * FORM + 3 ];
 	let e = bitcast<vec4f>( forms[ n * FORM + 4 ] );
 	let g = forms[ n * FORM + 5 ];
-	return Form( a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w, bitcast<vec3f>( d.xyz ), d.w, e.x, e.y, e.z, e.w, g.x, g.y, bitcast<f32>( g.z ), bitcast<f32>( g.w ) );
+	return Form( a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w & 1, c.x, c.y, c.z, c.w, bitcast<vec3f>( d.xyz ), d.w, e.x, e.y, e.z, e.w, g.x, g.y, bitcast<f32>( g.z ), bitcast<f32>( g.w ), ( b.w & 2 ) > 0, b.w >> 2 );
 
 }
 
@@ -49,6 +51,9 @@ struct Spot { at: vec3f, off: vec3f, along: vec3f, own: vec3f }
 
 struct Bead { at: vec3f, off: vec3f }
 fn beadOf( n: u32 ) -> Bead { let q = forms[ n ]; return Bead( bitcast<vec3f>( q.xyz ), unfolded( unpack2x16snorm( q.w ) ) ); }
+
+/** Where the points begin that a line has at a moment, by how many moments lie before that. */
+fn lineOf( f: Form, line_: u32, m: u32 ) -> u32 { return f.points + ( ( f.first + m ) % f.moments * f.lines + line_ ) * f.long; }
 
 /** How a copy of it stands at a second: three rows, a place in its own room to one in the world. */
 fn standing( f: Form, copy: u32, second: f32 ) -> mat3x4f {
@@ -66,8 +71,7 @@ fn standing( f: Form, copy: u32, second: f32 ) -> mat3x4f {
 fn longOf( f: Form, line_: u32, copy: u32, second: f32 ) -> f32 {
 
 	let now = standing( f, copy, second );
-	var base = f.points + line_ * f.long;
-	if ( f.moments > 1 ) { base += u32( clamp( ( second - f.from_ ) / max( f.moment, 1e-6 ), 0, f32( f.moments - 1 ) ) ) * f.lines * f.long; }
+	let base = lineOf( f, line_, u32( clamp( ( second - f.from_ ) / max( f.moment, 1e-6 ), 0, f32( f.moments - 1 ) ) ) );
 	return distance( beadOf( base ).at, beadOf( base + 1 ).at ) * f32( f.long - 1 ) * length( vec3f( now[ 0 ].x, now[ 1 ].x, now[ 2 ].x ) );
 
 }
@@ -83,9 +87,9 @@ fn spotOf( f: Form, line_: u32, begins: f32, run: f32, copy: u32, second: f32 ) 
 	if ( f.moments > 1 ) {
 
 		let m = clamp( ( second - f.from_ ) / max( f.moment, 1e-6 ), 0, f32( f.moments - 1 ) );
-		base += u32( m ) * f.lines * f.long;
+		base = lineOf( f, line_, u32( m ) );
 		blend = fract( m );
-		next = select( 0, f.lines * f.long, u32( m ) + 1 < f.moments );
+		next = lineOf( f, line_, min( u32( m ) + 1, f.moments - 1 ) );
 
 	}
 	let last = f32( f.long - 1 );
@@ -104,8 +108,8 @@ fn spotOf( f: Form, line_: u32, begins: f32, run: f32, copy: u32, second: f32 ) 
 	var b = beadOf( base + i + 1 );
 	if ( blend > 0 ) {
 
-		let c = beadOf( base + i + next );
-		let d = beadOf( base + i + 1 + next );
+		let c = beadOf( next + i );
+		let d = beadOf( next + i + 1 );
 		a = Bead( mix( a.at, c.at, blend ), mix( a.off, c.off, blend ) );
 		b = Bead( mix( b.at, d.at, blend ), mix( b.off, d.off, blend ) );
 
@@ -118,7 +122,8 @@ fn spotOf( f: Form, line_: u32, begins: f32, run: f32, copy: u32, second: f32 ) 
 	var s = Spot( at * now, normalize( vec4f( off, 0 ) * now ), normalize( vec4f( along, 0 ) * now ), own );
 	if ( over != 0 ) {
 
-		s.along = normalize( mix( s.along, normalize( vec4f( f.flow, 0 ) * now ), smoothstep( 0.0, 0.3 * f.size, abs( over ) * long ) ) );
+		// (off something that lives it goes on as it left it)
+		if ( ! f.lives ) { s.along = normalize( mix( s.along, normalize( vec4f( f.flow, 0 ) * now ), smoothstep( 0.0, 0.3 * f.size, abs( over ) * long ) ) ); }
 		s.at += s.along * ( over * long );
 
 	}

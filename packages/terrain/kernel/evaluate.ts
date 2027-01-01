@@ -6,8 +6,9 @@
 // came loose is moved, and the last level is only asked place by place.
 //
 // Which processes and which kinds of rock there are is told from outside; nothing here knows any of them.
-import type { Act, Area, Chart, Ground, Heap, Kind, Level, Makers, Process, Recipe, Rock, Setting } from './types.ts';
-import { cellX, cellZ, newChart, smoothAt } from './chart.ts';
+import type { Act, Area, Chart, Crew, Ground, Heap, Keeper, Kind, Level, Makers, Process, Recipe, Rock, Setting } from './types.ts';
+import { newChart, smoothAt, type Memory } from './chart.ts';
+import { eachCell, shared } from './crew.ts';
 import { join, layHeap, seam, spread } from './ground.ts';
 import { joinLands } from './joined.ts';
 import { chartOfLand, checkBorder, own, recipeOf, type Grown } from './lands.ts';
@@ -20,7 +21,7 @@ export interface World { recipe: Recipe; makers: Makers; set: Setting; chart: Ch
 export interface Part { id: number; chart: Chart; heaps: Heap[] }
 
 /** What holds in a world: its laws, and its rock with all that lies on its first chart. A finer chart of it knows more closely where that lies loose. */
-export function settingOf( r: Recipe, makers: Makers, first: Chart, finer: Chart | null = null ): Setting {
+export function settingOf( r: Recipe, makers: Makers, first: Chart, finer: Chart | null = null, crew?: Crew, keeper?: Keeper ): Setting {
 
 	const make = ( kind: Kind ): Rock => {
 
@@ -30,7 +31,7 @@ export function settingOf( r: Recipe, makers: Makers, first: Chart, finer: Chart
 
 	};
 	const base = make( r.rock ), lays = Object.fromEntries( Object.entries( r.lays ?? {} ).map( ( [ name, kind ] ) => [ name, make( kind ) ] ) );
-	return { seed: r.seed, rock: r.lays ? withLaid( first, base, lays, finer ) : base, lays, laws: r.laws, size: r.size };
+	return { seed: r.seed, rock: r.lays ? withLaid( first, base, lays, finer ) : base, lays, laws: r.laws, size: r.size, crew, keeper };
 
 }
 
@@ -63,12 +64,17 @@ function run( level: Level, chart: Chart, set: Setting, above: Chart | null, mak
 
 }
 
+/** ground is never quite level, and water finds its way by the little there is: how much one in cells so wide is off it, metres */
+const uneven = ( cell: number, x: number, z: number, seed: number ): number => 0.3 * cell * layered( x, z, 9 * cell, 3, seed + 90 );
+const begins = shared<{ start: number; seed: number }>( 'ground as it begins', ( chart, _, { start, seed }, from, to ) => eachCell( chart, from, to, ( k, x, z ) => { chart.rock[ k ] = start + uneven( chart.cell, x, z, seed ); } ) );
+const readsOn = shared<{ above: Chart; seed: number }>( 'ground from wider cells', ( chart, _, { above, seed }, from, to ) => eachCell( chart, from, to, ( k, x, z ) => { chart.rock[ k ] = smoothAt( above, above.rock, x, z ) + uneven( chart.cell, x, z, seed ); } ) );
+
 /** The ground of the first level's early eras in cells of another width, with the unevenness that goes with those. */
-function handOn( above: Chart, cell: number, seed: number ): Chart {
+function handOn( above: Chart, cell: number, seed: number, crew?: Crew ): Chart {
 
 	if ( above.laid.length || above.hollows.length || above.bowls.length ) throw new Error( 'an era in wider cells may lay nothing and hollow nothing out: a finer chart would not know of it' );
-	const chart = newChart( cell, above.i0 * above.cell / cell, above.j0 * above.cell / cell, above.w * above.cell / cell, above.h * above.cell / cell );
-	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = smoothAt( above, above.rock, cellX( chart, k ), cellZ( chart, k ) ) + 0.3 * cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * cell, 3, seed + 90 );
+	const chart = newChart( cell, above.i0 * above.cell / cell, above.j0 * above.cell / cell, above.w * above.cell / cell, above.h * above.cell / cell, above.rock.buffer.constructor as Memory );
+	readsOn( chart, { crew } as Setting, { above, seed } );
 	return chart;
 
 }
@@ -82,31 +88,30 @@ export function growWorld( recipe: Recipe, makers: Makers ): World {
 
 }
 
-/** The first level of one land, from what of the recipe has to do with it. Nothing of the lands round it is asked for. */
-export function growLand( recipe: Recipe, near: Recipe, makers: Makers, k: number ): Grown {
+/** The first level of one land, from what of the recipe has to do with it. Nothing of the lands round it is asked for. A `crew` has to know the same recipe `near`, and be of those that share their memory; a `keeper` may have some of the work from the last time. */
+export function growLand( recipe: Recipe, near: Recipe, makers: Makers, k: number, crew?: Crew, keeper?: Keeper ): Grown {
 
-	const { chart, parts } = growFrom( near, makers, ( cell ) => chartOfLand( recipe, k, cell ), ( finer ) => own( finer, recipe, k ) );
+	const { chart, parts } = growFrom( near, makers, ( cell ) => chartOfLand( recipe, k, cell, crew && SharedArrayBuffer, crew ), ( finer ) => own( finer, recipe, k, crew ), crew, keeper );
 	checkBorder( chart, recipe, k );
 	return { chart, parts, owns: Uint8Array.from( chart.part, ( p ) => p < 0 ? 0 : 1 ) };
 
 }
 
 /** Grows the first level on a chart that is given in the first era's cells; `mark` tells a finer one what of it is outside. */
-function growFrom( recipe: Recipe, makers: Makers, empty: ( cell: number ) => Chart, mark?: ( finer: Chart ) => void ): World {
+function growFrom( recipe: Recipe, makers: Makers, empty: ( cell: number ) => Chart, mark?: ( finer: Chart ) => void, crew?: Crew, keeper?: Keeper ): World {
 
 	const level = recipe.levels[ 0 ], widths = [ ...level.eras.map( ( e ) => e.cell ?? level.cell ), level.cell ];
-	let chart = empty( widths[ 0 ] ), set = settingOf( recipe, makers, chart );
-	// ground is never quite level, and water finds its way by the little there is
-	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * chart.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * chart.cell, 3, recipe.seed + 90 );
+	let chart = empty( widths[ 0 ] ), set = settingOf( recipe, makers, chart, null, crew, keeper );
+	begins( chart, set, recipe );
 	// what came last knows what still passes over it, and it alone is kept: what the others have noted down is as large as the chart
 	let divider: Process | undefined;
 	level.eras.forEach( ( era, q ) => {
 
 		divider = run( { cell: widths[ q ], eras: [ era ] }, chart, set, null, makers ).filter( ( p ) => p.divide ).at( - 1 ) ?? divider;
 		if ( widths[ q + 1 ] === widths[ q ] ) return;
-		chart = handOn( chart, widths[ q + 1 ], recipe.seed );
+		chart = handOn( chart, widths[ q + 1 ], recipe.seed, crew );
 		mark?.( chart );
-		set = settingOf( recipe, makers, chart );
+		set = settingOf( recipe, makers, chart, null, crew, keeper );
 
 	} );
 	// (and others may have cut into what lies loose since it was laid there)

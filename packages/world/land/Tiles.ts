@@ -88,6 +88,8 @@ function partsOf( data: Uint32Array, faces: Uint16Array | Uint32Array, part: ( v
 }
 
 export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; under: Ground[] }
+/** How far a tile's quads may reach over its square, metres: the first row begins in the cell before it, and where the ground is steep a corner lies further off, two cells and a little at the most. */
+const over = ( g: Ground ): number => 3 * cellOf( g.tile.level );
 /** A tile that is drawn, and which of its quarters, one bit each: the others are drawn finer. */
 export interface Shown { ground: Ground; quarters: number }
 
@@ -169,10 +171,10 @@ export class Tiles {
 
 	}
 
-	/** how far it is from the eye to the nearest of a tile ( its first row lies in the cell before its corner ) */
+	/** how far it is from the eye to the nearest of a tile */
 	private static far( g: Ground, eye: Readonly<Vec> ): number {
 
-		const more = 2 * cellOf( g.tile.level ), dx = Math.max( g.x - more - eye[ 0 ], 0, eye[ 0 ] - g.x - g.side - more ), dz = Math.max( g.z - more - eye[ 2 ], 0, eye[ 2 ] - g.z - g.side - more ), dy = Math.max( g.tile.low - eye[ 1 ], 0, eye[ 1 ] - g.tile.high );
+		const more = over( g ), dx = Math.max( g.x - more - eye[ 0 ], 0, eye[ 0 ] - g.x - g.side - more ), dz = Math.max( g.z - more - eye[ 2 ], 0, eye[ 2 ] - g.z - g.side - more ), dy = Math.max( g.tile.low - eye[ 1 ], 0, eye[ 1 ] - g.tile.high );
 		return Math.sqrt( dx * dx + dy * dy + dz * dz );
 
 	}
@@ -373,11 +375,23 @@ export class Tiles {
 	/** How high the ground lies at a place, as finely as it is there; the highest of it that is not over `under`. Null where none is there yet. */
 	highAt( x: number, z: number, under = Infinity ): number | null {
 
-		const inside = ( g: Ground ): boolean => x >= g.x && x < g.x + g.side && z >= g.z && z < g.z + g.side;
-		const down: Ground[] = [];
-		for ( let at = this.top.find( inside ); at; at = at.under.find( inside ) ) if ( at.held ) down.push( at );
-		// ( the finest knows; a coarser one is asked only where that has none )
-		for ( let k = down.length - 1; k >= 0; k -- ) { const y = Tiles.under( down[ k ], x, z, under ); if ( y !== null ) return y; }
+		// ( beside a seam the ground may be a quad of the next tile, for they do not end where its square does: so all are asked that reach there )
+		const reaches = ( g: Ground ): boolean => { const more = over( g ); return x >= g.x - more && x < g.x + g.side + more && z >= g.z - more && z < g.z + g.side + more; };
+		const down: Ground[][] = [];
+		for ( let at = this.top.filter( reaches ); at.length; at = at.flatMap( ( g ) => g.under.filter( reaches ) ) ) down.push( at );
+		// ( the finest know; a coarser one is asked only where those have none )
+		for ( let k = down.length - 1; k >= 0; k -- ) {
+
+			let most: number | null = null;
+			for ( const g of down[ k ] ) if ( g.held ) {
+
+				const y = Tiles.under( g, x, z, under );
+				if ( y !== null && ( most === null || y > most ) ) most = y;
+
+			}
+			if ( most !== null ) return most;
+
+		}
 		return null;
 
 	}
@@ -412,7 +426,7 @@ export class Tiles {
 	/** Draws the tiles that lie on the inner side of all planes, the nearest first, without those all of which lies under `floor`. The step is set before. */
 	draw( pass: RenderPass, planes: ArrayLike<number>, floor = - Infinity, from?: Readonly<Vec> ): number {
 
-		const list = this.shown.filter( ( { ground: g } ) => g.tile.high > floor && shows( planes, g.x - 2 * cellOf( g.tile.level ), g.tile.low, g.z - 2 * cellOf( g.tile.level ), g.x + g.side + 2, g.tile.high, g.z + g.side + 2 ) );
+		const list = this.shown.filter( ( { ground: g } ) => g.tile.high > floor && shows( planes, g.x - over( g ), g.tile.low, g.z - over( g ), g.x + g.side + over( g ), g.tile.high, g.z + g.side + over( g ) ) );
 		if ( from ) {
 
 			const far = new Map( list.map( ( s ) => [ s, Tiles.far( s.ground, from ) ] ) );

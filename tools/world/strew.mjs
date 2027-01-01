@@ -14,6 +14,7 @@ import '../kit/qos.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
+import { carriedAt, unpacked } from '../../packages/render/detail/Unpack.ts';
 import { skinOf } from '../../packages/render/detail/Skins.ts';
 import { glossShare } from '../../packages/render/light/Gloss.ts';
 
@@ -24,6 +25,8 @@ const given = Object.fromEntries( process.argv.slice( 2 ).map( ( a ) => a.replac
 const HIGH_ONES = /^(canopy-tree|laurel-tree|umbrella-tree|giant-tree|tiered-pine|beach-palm|little-fig)$/;
 /** The finest cells the points of a thing serve, metres: a crown has a hundred times the surface of a fern and stands farther from the eye. */
 const FINEST = { high: 0.2, low: 0.1, firm: 0.1 }, OWN = { 'giant-tree': 0.4, 'little-fig': 0.1, 'beach-palm': 0.1 };
+/** What people have made counts as a building from this reach on, metres, whatever it is called: a house, a ship. */
+const LARGE = 3;
 /** How much surface a point stands for, over the square of those cells: a crown's leaves lie so thickly that fewer tell as much. */
 const EACH = { high: 0.17, low: 0.06, firm: 0.06 };
 /** The most points of a set, and the fewest ( packages/render/light/Volume.ts `LEAST` ). */
@@ -31,7 +34,7 @@ const CLUMP = 24576, LEAST = 8;
 /** On so many places of a thing's surface a material's colour is asked. */
 const ASKED = 40000;
 // ( common.wgsl's kinds )
-const LEAF = 1, HIGH = 2, THICK = 8, SMALL = 32, FIRM = 64;
+const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, SMALL = 32, FIRM = 64;
 
 const told = JSON.parse( readFileSync( path.join( FROM, 'things.json' ), 'utf8' ) );
 const read = ( name ) => { const b = readFileSync( path.join( FROM, `${ name }.bin` ) ); return new Uint32Array( b.buffer, b.byteOffset, b.length / 4 ); };
@@ -46,10 +49,6 @@ function lots( seed ) {
 
 }
 
-/** A number from a half float's bits. */
-const fromHalf = ( h ) => { const e = h >> 10 & 31, m = h & 1023; return ( h & 0x8000 ? - 1 : 1 ) * ( e === 0 ? m * 2 ** - 24 : ( 1 + m / 1024 ) * 2 ** ( e - 15 ) ); };
-/** A corner's place in its thing's own space ( packages/render/detail/format.wgsl ). */
-const placeOf = ( block, corner ) => { const o = block * 16, w = ( blocks[ o + 9 ] + corner ) * 6, step = blockF[ o + 15 ]; return [ blockF[ o + 12 ] + ( corners[ w ] & 0xffff ) * step, blockF[ o + 13 ] + ( corners[ w ] >>> 16 ) * step, blockF[ o + 14 ] + ( corners[ w + 1 ] & 0xffff ) * step ]; };
 const areaOf = ( [ a, b, c ], [ d, e, f ], [ g, h, i ] ) => Math.hypot( ( e - b ) * ( i - c ) - ( f - c ) * ( h - b ), ( f - c ) * ( g - a ) - ( d - a ) * ( i - c ), ( d - a ) * ( h - b ) - ( e - b ) * ( g - a ) ) / 2;
 
 /** What stands under a root in the finest form that is kept: for each material its triangles and what area lies before the end of each; its
@@ -75,20 +74,20 @@ function shapeOf( node ) {
 	const piece = ( pieces, area, much ) => { const k = Math.round( Math.log2( area ) * 8 ); pieces.set( k, ( pieces.get( k ) ?? 0 ) + much ); };
 	for ( const b of own ) {
 
-		const o = b * 16, many = blocks[ o + 11 ] & 0xffff, places = Array.from( { length: blocks[ o + 11 ] >>> 16 }, ( _, k ) => placeOf( b, k ) ), joined = places.map( ( _, k ) => k ), areas = new Map();
+		const { places: flat, index, material } = unpacked( blocks, corners, triangles, b ), many = material.length, places = Array.from( { length: flat.length / 3 }, ( _, k ) => flat.subarray( k * 3, k * 3 + 3 ) ), joined = places.map( ( _, k ) => k ), areas = new Map();
 		const find = ( k ) => { while ( joined[ k ] !== k ) k = joined[ k ] = joined[ joined[ k ] ]; return k; };
-		for ( let t = 0; t < many; t ++ ) { const w = triangles[ blocks[ o + 10 ] + t ]; joined[ find( w & 255 ) ] = find( w >>> 8 & 255 ); joined[ find( w >>> 8 & 255 ) ] = find( w >>> 16 & 255 ); }
+		for ( let t = 0; t < many; t ++ ) { joined[ find( index[ t * 3 ] ) ] = find( index[ t * 3 + 1 ] ); joined[ find( index[ t * 3 + 1 ] ) ] = find( index[ t * 3 + 2 ] ); }
 		for ( let t = 0; t < many; t ++ ) {
 
-			const w = triangles[ blocks[ o + 10 ] + t ], area = areaOf( places[ w & 255 ], places[ w >>> 8 & 255 ], places[ w >>> 16 & 255 ] ), m = of( w >>> 24 ), key = find( w & 255 ) * 256 + ( w >>> 24 );
+			const [ k0, k1, k2 ] = index.subarray( t * 3, t * 3 + 3 ), area = areaOf( places[ k0 ], places[ k1 ], places[ k2 ] ), m = of( material[ t ] ), key = `${ find( k0 ) } ${ material[ t ] }`;
 			if ( area === 0 ) continue;
 			m.block.push( b );
-			m.triangle.push( w & 0xffffff );
+			m.triangle.push( [ k0, k1, k2 ] );
 			m.ends.push( m.own += area );
 			areas.set( key, ( areas.get( key ) ?? 0 ) + area );
 
 		}
-		for ( const [ key, area ] of areas ) piece( of( key & 255 ).pieces, area, area );
+		for ( const [ key, area ] of areas ) piece( of( Number( key.split( ' ' )[ 1 ] ) ).pieces, area, area );
 
 	}
 	for ( const m of by.values() ) m.area = m.own;
@@ -119,7 +118,7 @@ function past( ends, v ) {
 
 }
 
-const tenBits = ( v, at ) => ( v << 22 - at >> 22 ) / 511;
+const opened = new Map(), blockOf = ( b ) => { if ( ! opened.has( b ) ) opened.set( b, unpacked( blocks, corners, triangles, b ) ); return opened.get( b ); };
 /** The place on a material's surface with so much of it before: where it is, which way it faces, and what its corners carry there. */
 function placeAt( shape, material, v, lot ) {
 
@@ -130,16 +129,16 @@ function placeAt( shape, material, v, lot ) {
 		return { ...q, at: [ 0, 4, 8 ].map( ( r ) => row( r, q.at ) + partF[ p + r + 3 ] ), faces: [ 0, 4, 8 ].map( ( r ) => row( r, q.faces ) / Math.sqrt( size ) ), light: q.light * partF[ p + 14 ] };
 
 	}
-	const k = past( m.ends, v ), b = m.block[ k ], each = [ 0, 8, 16 ].map( ( s ) => m.triangle[ k ] >>> s & 255 );
+	const k = past( m.ends, v ), b = m.block[ k ], each = m.triangle[ k ], own = blockOf( b );
 	let f = lot(), g = lot();
 	if ( f + g > 1 ) { f = 1 - f; g = 1 - g; }
 	const at = [ 0, 0, 0 ], faces = [ 0, 0, 0 ], uv = [ 0, 0 ], tone = [ 0, 0, 0, 0 ];
 	each.forEach( ( c, i ) => {
 
-		const share = [ 1 - f - g, f, g ][ i ], w = ( blocks[ b * 16 + 9 ] + c ) * 6, n = corners[ w + 2 ];
-		placeOf( b, c ).forEach( ( q, a ) => { at[ a ] += share * q; faces[ a ] += share * tenBits( n, a * 10 ); } );
-		for ( let a = 0; a < 2; a ++ ) uv[ a ] += share * fromHalf( corners[ w + 3 ] >>> a * 16 & 0xffff );
-		for ( let a = 0; a < 4; a ++ ) tone[ a ] += share * ( corners[ w + 4 ] >>> a * 8 & 255 ) / 255;
+		const share = [ 1 - f - g, f, g ][ i ], of = carriedAt( own, corners, triangles, blocks[ b * 16 + 10 ], c );
+		for ( let a = 0; a < 3; a ++ ) { at[ a ] += share * own.places[ c * 3 + a ]; faces[ a ] += share * of.normal[ a ]; }
+		for ( let a = 0; a < 2; a ++ ) uv[ a ] += share * of.uv[ a ];
+		for ( let a = 0; a < 4; a ++ ) tone[ a ] += share * of.tone[ a ];
 
 	} );
 	return { at, faces, uv, tone, light: 1 };
@@ -160,6 +159,14 @@ function painted( material, { uv, tone, light } ) {
 		if ( ! grains.has( layer ) ) { let sum = 0; for ( let i = 0; i < side * side; i ++ ) sum += sheets[ layer + i * 4 + 1 ]; grains.set( layer, sum / side / side / 255 ); }
 		const front = [ 0, 1, 2 ].map( ( c ) => tone[ c ] ** 2 * grains.get( layer ) * 2 ), rough = Math.min( 1, Math.max( 0.45, tone[ 3 ] ) );
 		return { front, back: front, through: [ 0, 0, 0 ], rough, matt: rough, mirrors: 0.04, share: 0 };
+
+	}
+	if ( what === 4 || what === 5 ) {
+
+		// ( half worn and half dirty: the light asks for the mean of all of it )
+		const rough = Math.min( 1, Math.max( 0.2, what === 4 ? tone[ 3 ] + 0.1 : s[ 32 ] + 0.08 ) ), bright = Math.min( 1, tone[ 1 ] * light ) ** 2;
+		const front = what === 4 ? [ tone[ 0 ], Math.max( 0, 1 - tone[ 0 ] - tone[ 2 ] ), tone[ 2 ] ].map( ( v, c ) => mix( v * 3 * bright, s[ c ], 0.3 * s[ 4 ] ) ) : [ 0, 1, 2 ].map( ( c ) => mix( mix( mix( s[ 20 + c ], s[ 24 + c ], 0.3 ), s[ 28 + c ], 0.25 ), s[ 12 + c ], tone[ 3 ] ) * bright * 4 * 0.85 );
+		return { front, back: front, through: [ 0, 0, 0 ], rough, matt: rough, mirrors: 0.08 * s[ 34 ], share: 0 };
 
 	}
 	const on = ( v ) => Math.min( side - 1, Math.floor( ( v - Math.floor( v ) ) * side ) ), own = layer + ( on( uv[ 1 ] ) * side + on( uv[ 0 ] ) ) * 4, veins = sheets[ own + 1 ] / 255;
@@ -210,9 +217,9 @@ function along( points, k, [ lo, size ] ) {
 
 const sets = [], laid = [], means = told.materials.map( () => ( { area: 0, front: [ 0, 0, 0 ], through: [ 0, 0, 0 ], rough: 0, matt: 0, mirrors: 0, share: 0, pieces: new Map(), high: false } ) ), kinds = [];
 let total = 0;
-told.things.forEach( ( { name, kind, node, tops }, thing ) => {
+told.things.forEach( ( { name, kind, node, tops, made, ball: [ , , , reach ] }, thing ) => {
 
-	const shape = shapeOf( node ), which = tops ? 'firm' : HIGH_ONES.test( kind ) ? 'high' : 'low', finest = OWN[ kind ] ?? FINEST[ which ], per = EACH[ which ] * finest ** 2, said = [], first = total;
+	const shape = shapeOf( node ), large = made && reach > LARGE, which = large ? 'high' : tops || made ? 'firm' : HIGH_ONES.test( kind ) ? 'high' : 'low', finest = large ? 0.4 : OWN[ kind ] ?? FINEST[ which ], per = EACH[ which ] * finest ** 2, said = [], first = total;
 	kinds.push( which );
 	for ( const [ material, { area, pieces } ] of [ ...shape ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) {
 
@@ -257,14 +264,14 @@ told.things.forEach( ( { name, kind, node, tops }, thing ) => {
 const materials = means.map( ( m, i ) => {
 
 	// ( some that a plant could have none of its own does have: nothing is strewn over them, and they turn back nothing )
-	const { name, sheet, thing, surface } = told.materials[ i ], of = ( v ) => m.area ? v / m.area : 0, stone = surface.kind === 'stone', small = m.high && ( sheet || /twig|stem/.test( name ) );
+	const { name, sheet, thing, surface } = told.materials[ i ], of = ( v ) => m.area ? v / m.area : 0, stone = /^(stone|mineral|wood)$/.test( surface.kind ), small = m.high && ( sheet || /twig|stem/.test( name ) );
 	// ( how far one of its pieces goes on: half of all its surface lies on larger ones )
 	let half = 0, wide = 0;
 	for ( const [ k, v ] of [ ...m.pieces ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) if ( ( half += v ) >= m.area / 2 ) { wide = Math.sqrt( 2 ** ( k / 8 ) ); break; }
 	const gloss = of( m.rough ), matt = of( m.matt ), shine = of( m.mirrors ) / 0.08;
 	return {
 		name: `${ thing }/${ name }`, front: m.front.map( of ), gloss, through: m.through.map( of ), matt, shine,
-		kind: ( sheet ? LEAF : 0 ) | ( m.high ? HIGH : 0 ) | ( stone ? THICK | FIRM : small ? SMALL : 0 ) | ( stone || small ? 0 : Math.max( 1, Math.min( 255, Math.round( wide * 2000 ) ) ) << 8 ),
+		kind: ( sheet ? LEAF : 0 ) | ( m.high ? HIGH : 0 ) | ( surface.metal ? METAL : 0 ) | ( stone ? THICK | FIRM : small ? SMALL : 0 ) | ( stone || small ? 0 : Math.max( 1, Math.min( 255, Math.round( wide * 2000 ) ) ) << 8 ),
 		waxy: 1 - of( m.share ), sheen: ( glossShare( gloss, shine ) + glossShare( matt, shine ) ) / 2,
 	};
 

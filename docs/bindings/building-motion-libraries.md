@@ -39,7 +39,7 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
   off its place costs in `Choice.ts`, the features' weights in `Library.ts`, how quickly one capture passes
   into another in `Inertia.ts`, how easily each joint gives way and how far it goes in `Fit.ts`, what counts as
   touching in `Touch.ts`, the feet's in `Feet.ts`, the hands' and the load's in `Hands.ts`, how a thing is held in
-  `Load.ts`, how far a finger goes in `Fingers.ts`, over how long the fit's changes are averaged in `Shown.ts`.
+  `Load.ts`, how far a finger goes in `Fingers.ts`, how far the chest and the head may be turned for what is done over the hips in `Above.ts`, over how long the fit's changes are averaged in `Shown.ts`.
 - The figures: `packages/figure/` (`Motions.ts`: which files; `Body.ts`: which bone of the people of
   `packages/render/people/` is which joint, and their skin; `Figure.ts`: those that are drawn).
 
@@ -51,6 +51,8 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 - `node tools/motion/verify-holds.mjs` has bodies of four kinds carry each thing of `demos/motions/things.ts`;
   `--table` prints what it reads of each, `--trace` a play, `--faults` its planted faults. `npm run check` runs
   it too.
+- `node tools/motion/verify-parts.mjs` has bodies walk with something else done over their hips, and gives their hands each
+  named shape; `--table` and `--faults` as above. `npm run check` runs it too.
 
 ## Preview
 

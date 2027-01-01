@@ -3,8 +3,9 @@
 // Their borders run through deep water. Nothing wears the ground down there and nothing slides, so what one land comes to
 // is the same whatever is done to the next: the first level of a world can be grown a land at a time, side by side, and
 // after a change to one of them that one alone. For that each is grown from only so much of the recipe as has to do with it.
-import type { Act, Chart, Makers, Near, Recipe } from './types.ts';
-import { cellX, cellZ, FAR, newChart } from './chart.ts';
+import type { Act, Chart, Crew, Makers, Near, Recipe, Setting } from './types.ts';
+import { cellX, cellZ, FAR, newChart, type Memory } from './chart.ts';
+import { eachCell, shared } from './crew.ts';
 import { layered } from './maths.ts';
 import { inside, toLines, type Sketch } from './sketch.ts';
 
@@ -75,22 +76,23 @@ export function recipeOf( recipe: Recipe, makers: Makers, k: number ): Recipe {
 }
 
 /** An empty chart of a land in cells so wide: the cells that are not its own are outside. */
-export function chartOfLand( recipe: Recipe, k: number, cell: number ): Chart {
+export function chartOfLand( recipe: Recipe, k: number, cell: number, memory?: Memory, crew?: Crew ): Chart {
 
 	const half = recipe.size / 2, [ x0, z0, x1, z1 ] = liesOf( recipe )[ k ].box.map( ( v, q ) => Math.min( half, Math.max( - half, ( q < 2 ? Math.floor( ( v - APART + half ) / EVEN ) : Math.ceil( ( v + APART + half ) / EVEN ) ) * EVEN - half ) ) );
-	const chart = newChart( cell, Math.round( x0 / cell ), Math.round( z0 / cell ), Math.round( ( x1 - x0 ) / cell ), Math.round( ( z1 - z0 ) / cell ) );
-	own( chart, recipe, k );
+	const chart = newChart( cell, Math.round( x0 / cell ), Math.round( z0 / cell ), Math.round( ( x1 - x0 ) / cell ), Math.round( ( z1 - z0 ) / cell ), memory );
+	own( chart, recipe, k, crew );
 	return chart;
 
 }
 
 /** so many cells round a land's own something is known of the ground: a finer chart is read from between them */
 const ROUND = 4;
+const takes = shared<{ recipe: Recipe; land: number }>( 'which cells are a land\'s own', ( chart, _, { recipe, land }, from, to ) => eachCell( chart, from, to, ( q, x, z ) => { chart.part[ q ] = landAt( recipe, x, z ) === land ? 0 : FAR; } ) );
 /** Marks which cells of a chart are a land's own. Those round it are outside, and what lies further off is no concern of anybody ( FAR ). */
-export function own( chart: Chart, recipe: Recipe, k: number ): void {
+export function own( chart: Chart, recipe: Recipe, k: number, crew?: Crew ): void {
 
 	const { part, w, h } = chart;
-	for ( let q = 0; q < part.length; q ++ ) part[ q ] = landAt( recipe, cellX( chart, q ), cellZ( chart, q ) ) === k ? 0 : FAR;
+	takes( chart, { crew } as Setting, { recipe: { lands: recipe.lands, seed: recipe.seed } as Recipe, land: k } );
 	for ( let q = 0; q < part.length; q ++ ) if ( part[ q ] === 0 ) {
 
 		const i = q % w, j = ( q - i ) / w;

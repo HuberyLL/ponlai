@@ -3,7 +3,8 @@ import { BUFFER, TEXTURE, type ComputePass, type GpuBuffer, type GpuSampler, typ
 import { Kernels, TILE_SIZES, TILE_TURNS, Waves, WEATHERS, type SeaWeather } from '../../render/sea/index.ts';
 import swell from './swell.wgsl?raw';
 
-const N = 512, LEVELS = 10, TILES = TILE_SIZES.length, NORTH = Math.PI / 2;
+/** cells on a tile's side: half of what the pages of the sea have, for a quarter of the work. A tile's shortest wave has five of them still */
+const N = 256, LEVELS = Math.log2( N ) + 1, TILES = TILE_SIZES.length, NORTH = Math.PI / 2;
 /** m/s, as fast as the longest waves run that there are any of: the swell's, of some six seconds, and a little longer ones; and how many pixels of the finished picture they may have gone on before they have to be worked out anew: about one of those that are drawn */
 const RUNS = 12, UNSEEN = 1.5;
 /** A trade wind's sea, turned so that wind and swell come in from the south, as the tides of a cooked world do ( tools/world/tides.mjs ). */
@@ -30,7 +31,8 @@ export class Swell {
 		const map = ( name: string ): GpuTexture => kit.texture( name, 'rgba16float', [ N, N, TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '2d', LEVELS );
 		this.shapes = [ map( 'waves' ), map( 'waves before' ) ];
 		this.slopes = map( 'slopes' );
-		this.again = kit.sampler( 'again', true, 'repeat', 'repeat', 8 );
+		// ( of the sea's face most goes into these looks; with twice as many along a flat look its ripples are no finer )
+		this.again = kit.sampler( 'again', true, 'repeat', 'repeat', 4 );
 		this.foams = kit.buffer( 'waves foam', N * N * TILES * 4 );
 		this.moment = kit.buffer( 'moment', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 
@@ -39,7 +41,7 @@ export class Swell {
 	static async draw( kit: Kit, seed = 11 ): Promise<Swell> {
 
 		const kernels = new Kernels( kit );
-		return new Swell( kit, kernels, await Waves.draw( kernels, { weather: WEATHER, seed, depth: 60 } ) );
+		return new Swell( kit, kernels, await Waves.draw( kernels, { weather: WEATHER, seed, depth: 60, side: N } ) );
 
 	}
 
@@ -63,7 +65,8 @@ export class Swell {
 		const tiles = this.drawn < 2 ? TILES : Math.max( shown, 1 );
 		this.drawn ++;
 		const work = kernels.work( 'move the waves' );
-		waves.move( work, time, { copies: false, carried, tiles } );
+		// ( the smaller copies are made of what is laid out here )
+		waves.move( work, time, { smaller: false, carried, tiles } );
 		work.go();
 		kit.device.queue.writeBuffer( this.moment, 0, Float32Array.of( since, N, 0, 0 ) );
 		kit.computing( 'waves', ( pass ) => this.gather( pass, tiles ) );

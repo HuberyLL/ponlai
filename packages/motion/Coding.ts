@@ -8,13 +8,17 @@
 //
 // Quantities and their steps: a turn's x, y, z (its w is taken positive) in 1/16384, some 0.007
 // degrees; a place in 1/8192 of a leg, about a tenth of a millimetre; the way the root faces in
-// 1/8192 rad.
+// 1/8192 rad; how far a finger leans or is bent in 1/1024 rad, 0.06 degrees. Fingers were captured in some takes alone: only the
+// stretches of those have columns of them.
+import { SHAPE } from './Fingers.ts';
 import { COUNT } from './Skeleton.ts';
 
-export const TURN = 16384, PLACE = 8192, LEAVING = 64;
+export const TURN = 16384, PLACE = 8192, LEAVING = 64, FINGER = 1024;
 /** each joint's turn, the hips' place from the root and the ground under it, the root's place and way,
  * the height of the ground there, and of the ground under each foot from that */
 export const COLUMNS = COUNT * 3 + 3 + 3 + 3;
+/** and those of a stretch with fingers: the shape of the left hand and of the right (Fingers.ts `Shape`) */
+export const FINGERS = SHAPE * 2;
 
 /** One stretch of a take, played through without a break. */
 export interface Stretch {
@@ -25,6 +29,8 @@ export interface Stretch {
 	leg: number;
 	/** the take it was cut from */
 	take: string;
+	/** the hands whose fingers were captured: 1 the left, 2 the right, 3 both (none: neither) */
+	fingers?: number;
 }
 
 /** What two do together, as two people were captured at it at once (Together.ts). Its moments are counted from its beginning, in
@@ -77,25 +83,34 @@ export interface Header {
 /** `columns`: whole numbers, frame by frame, COLUMNS to a frame. `ways`, `contacts`, `leaving`: a byte a frame:
  * the way of moving, what the body has hold of (1 the left foot planted, 2 the right one, 4 a load in
  * the left hand, 8 one in the right), and what it costs to leave the capture there (Choice.ts `later`, in 1/64:
- * 255 is that and more). */
-export interface Raw { header: Header; columns: Int32Array; ways: Uint8Array; contacts: Uint8Array; leaving: Uint8Array }
+ * 255 is that and more). `fingers`: FINGERS to a frame, of the frames of the stretches that have them, one after another. */
+export interface Raw { header: Header; columns: Int32Array; fingers: Int32Array; ways: Uint8Array; contacts: Uint8Array; leaving: Uint8Array }
 
 const zigzag = ( v: number ) => v < 0 ? - 2 * v - 1 : 2 * v;
 const zagzig = ( v: number ) => v & 1 ? - ( v + 1 ) / 2 : v / 2;
 
+/** The columns of a file, `width` to a frame, each with where in them the frames of each stretch that has them are. */
+function* columnsOf( { stretches }: Header ): Generator<[ 'columns' | 'fingers', number, readonly Pick<Stretch, 'start' | 'count'>[] ]> {
+
+	let start = 0;
+	yield [ 'columns', COLUMNS, stretches ];
+	yield [ 'fingers', FINGERS, stretches.filter( ( { fingers } ) => fingers ).map( ( { count } ) => ( { count, start: ( start += count ) - count } ) ) ];
+
+}
+
 /** The file's bytes, before they are deflated. */
-export function encode( { header, columns, ways, contacts, leaving }: Raw ): Uint8Array {
+export function encode( { header, ways, contacts, leaving, ...raw }: Raw ): Uint8Array {
 
 	const out: number[][] = [];
-	for ( let c = 0; c < COLUMNS; c ++ ) {
+	for ( const [ of, width, stretches ] of columnsOf( header ) ) for ( let c = 0; c < width; c ++ ) {
 
-		const bytes: number[] = [];
-		for ( const s of header.stretches ) {
+		const bytes: number[] = [], columns = raw[ of ];
+		for ( const s of stretches ) {
 
 			let last = 0, step = 0;
 			for ( let f = s.start; f < s.start + s.count; f ++ ) {
 
-				const v = columns[ f * COLUMNS + c ];
+				const v = columns[ f * width + c ];
 				let z = zigzag( v - last - step );
 				step = f === s.start ? 0 : v - last;
 				last = v;
@@ -156,11 +171,11 @@ export async function decode( file: Uint8Array ): Promise<Raw> {
 
 	const size = new DataView( file.buffer, file.byteOffset ).getUint32( 0, true );
 	const header = JSON.parse( new TextDecoder().decode( file.subarray( 4, 4 + size ) ) ) as Header;
-	const n = header.frames, columns = new Int32Array( n * COLUMNS );
+	const n = header.frames, raw = { columns: new Int32Array( n * COLUMNS ), fingers: new Int32Array( header.stretches.reduce( ( sum, s ) => sum + ( s.fingers ? s.count : 0 ), 0 ) * FINGERS ) };
 	let at = 4 + size;
 	const ways = file.slice( at, at += n ), contacts = file.slice( at, at += n ), leaving = file.slice( at, at += n );
 	let done = 0;
-	for ( let c = 0; c < COLUMNS; c ++ ) for ( const s of header.stretches ) {
+	for ( const [ of, width, stretches ] of columnsOf( header ) ) for ( let c = 0; c < width; c ++ ) for ( const s of stretches ) {
 
 		if ( ( done += s.count ) > PIECE ) {
 
@@ -183,12 +198,12 @@ export async function decode( file: Uint8Array ): Promise<Raw> {
 			const v = last + step + zagzig( z );
 			step = f === s.start ? 0 : v - last;
 			last = v;
-			columns[ f * COLUMNS + c ] = v;
+			raw[ of ][ f * width + c ] = v;
 
 		}
 
 	}
 	if ( at !== file.length ) throw new Error( `a motion library ends ${ file.length - at } bytes from where its columns do` );
-	return { header, columns, ways, contacts, leaving };
+	return { header, ...raw, ways, contacts, leaving };
 
 }

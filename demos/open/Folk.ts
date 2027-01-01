@@ -6,15 +6,19 @@ import { loadMotions, rigOf } from '../../packages/figure/index.ts';
 import { Performer, type Intent, type MotionChoice, type Rig } from '../../packages/motion/index.ts';
 import type { Kit } from '../../packages/render/detail/index.ts';
 import { pose, posed, readPerson, readShared, type PersonFile, type Pose, type SharedFile } from '../../packages/render/index.ts';
+import type { Treads } from './Heard.ts';
 import { People, type Guest, type Moment, type OpenWorld } from '../../packages/world/index.ts';
 
 /** how far before the eye they stand, how far apart, and how wide the ring is that they go, metres */
 const BEFORE = 4.7, APART = 1.15, RING = 1.6;
 
 interface Asked { at: number[] | null; face: number | null; moves: string | null }
-interface Mover { rig: Rig; performer: Performer; gone: number; pace: number }
+interface Mover { rig: Rig; performer: Performer; gone: number; pace: number; planted: boolean[] }
 
-class Folk extends People {
+class Folk extends People implements Treads {
+
+	/** where feet came down in this picture, for what is heard of them */
+	treads: [ number, number, number ][] = [];
 
 	private readonly groups: THREE.Group[];
 	private readonly movers: Mover[];
@@ -35,7 +39,7 @@ class Folk extends People {
 		this.movers = motions.map( ( motion, k ) => {
 
 			const rig = rigOf( bodies[ k ], shared, files[ k ] ), performer = new Performer( motion, rig.body ), way = asked.moves;
-			return { rig, performer, gone: 0, pace: way ? performer.paceOf( way ) : 0 };
+			return { rig, performer, gone: 0, pace: way ? performer.paceOf( way ) : 0, planted: [ true, true ] };
 
 		} );
 		this.groups = bodies.map( ( body ) => {
@@ -52,6 +56,7 @@ class Folk extends People {
 	/** They stay where the eye first saw them. */
 	override find( moment: Moment ): void {
 
+		this.treads = [];
 		if ( this.from.length === 0 ) this.place( moment );
 		// ( near the eye the ground comes more finely than from afar: who stands goes with it )
 		this.from.forEach( ( { x, z }, k ) => {
@@ -81,6 +86,7 @@ class Folk extends People {
 		rig.pose( shown );
 		group.position.set( shown.place.x, shown.height, shown.place.z );
 		group.rotation.y = shown.place.turn;
+		performer.feet.planted.forEach( ( on, f ) => { if ( on && ! mover.planted[ f ] ) this.treads.push( [ shown.place.x, shown.height, shown.place.z ] ); mover.planted[ f ] = on; } );
 
 	}
 

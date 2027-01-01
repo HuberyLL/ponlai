@@ -37,10 +37,10 @@ const LEAVES: Sheet = {
 	paint: { veins: 'pinnate', outline: OUTLINE, aspect: 3.0, pairs: 9, climb: 0.75, swing: 1, net: 30, midrib: 0.05, quilt: 0.7, spots: 2, tiles: 4, size: 256 }, relief: 0.0006, mottle: 0.16, vein: [ 1.3, 1.2, 1.15 ],
 };
 const TWIG: Rind = {
-	kind: 'rind', ages: [ [ 0.033, 0.036, 0.014 ], [ 0.03, 0.03, 0.014 ], [ 0.028, 0.024, 0.014 ], [ 0.025, 0.019, 0.013 ], [ 0.021, 0.016, 0.011 ], [ 0.017, 0.013, 0.009 ] ], gloss: 0.8, shine: 0.05, paint: { fibres: 18, long: 6, rough: 0.5, size: 256 }, relief: 0.0005, mottle: 0.2,
+	kind: 'rind', ages: [ [ 0.099, 0.108, 0.042 ], [ 0.09, 0.09, 0.042 ], [ 0.084, 0.072, 0.042 ], [ 0.075, 0.057, 0.039 ], [ 0.063, 0.048, 0.033 ], [ 0.051, 0.039, 0.027 ] ], gloss: 0.8, shine: 0.05, paint: { fibres: 18, long: 6, rough: 0.5, size: 256 }, relief: 0.0005, mottle: 0.2,
 };
 const BARK: Rind = {
-	kind: 'rind', ages: [ [ 0.036, 0.036, 0.02 ], [ 0.039, 0.034, 0.022 ], [ 0.042, 0.034, 0.023 ], [ 0.042, 0.032, 0.022 ], [ 0.027, 0.021, 0.015 ], [ 0.015, 0.012, 0.009 ] ], gloss: 0.9, shine: 0.05,
+	kind: 'rind', ages: [ [ 0.108, 0.108, 0.06 ], [ 0.117, 0.102, 0.066 ], [ 0.126, 0.102, 0.069 ], [ 0.126, 0.096, 0.066 ], [ 0.081, 0.063, 0.045 ], [ 0.045, 0.036, 0.027 ] ], gloss: 0.9, shine: 0.05,
 	paint: { fibres: 26, long: 3, rough: 0.5, cracks: 0.8, fissures: 12, pits: 0.7, plates: { across: 5, peel: 0.35 }, size: 1024 }, relief: 0.008, mottle: 0.5, weather: { damp: 0.7, algae: 0.75, lichen: 0.28 },
 };
 const WOOD = { twig: TWIG, bark: BARK, moss: CUSHION_MOSS.surfaces.moss, 'moss-stem': CUSHION_MOSS.surfaces[ 'moss-stem' ] };

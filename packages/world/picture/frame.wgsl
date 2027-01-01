@@ -71,10 +71,14 @@ fn hash1( p: vec2u ) -> f32 {
 /** evenly spread noise over the picture, another one each time ( Jimenez 2014 ) */
 fn woven( pixel: vec2f, turn: f32 ) -> f32 { return fract( 52.9829189 * fract( dot( pixel + 5.588238 * ( turn % 64 ), vec2f( 0.06711056, 0.00583715 ) ) ) ); }
 
-/** How much light comes through a surface and how far the ways that are gathered in it agree, in one number, and back. */
-fn toldOf( through: f32, agree: f32 ) -> f32 { return 2 * round( clamp( agree, 0, 1 ) * 15 ) + 0.98 * clamp( through, 0, 1 ); }
+/** what a far plant is called in the fourth number of `moves`, and so much more the more strongly it shines, 0 to 1 */
+const FAR_PLANT = 2.0;
+const FAR_SHINES = 0.45;
+
+/** How much light comes through a surface and how far the ways that are gathered in it agree, in one number, and back: the finer the nearer that is to all of them, for a mirror that is a hair less than whole is already a much blunter one. */
+fn toldOf( through: f32, agree: f32 ) -> f32 { return 2 * round( sqrt( 1 - clamp( agree, 0, 1 ) ) * 15 ) + 0.98 * clamp( through, 0, 1 ); }
 fn throughOf( told: f32 ) -> f32 { return ( told - 2 * floor( told / 2 ) ) / 0.98; }
-fn agreeOf( told: f32 ) -> f32 { return floor( told / 2 ) / 15; }
+fn agreeOf( told: f32 ) -> f32 { let apart = floor( told / 2 ) / 15; return 1 - apart * apart; }
 
 /** from how high over the sea the rain falls, metres: from the low clouds, which hang higher over high land */
 fn rainsFrom( f: ptr<uniform, Frame> ) -> f32 { return 900.0 + ( *f ).was.z; }

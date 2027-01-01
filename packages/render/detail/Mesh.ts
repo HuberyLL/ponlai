@@ -41,3 +41,16 @@ export interface Parts<T> {
 	/** PART numbers each */
 	at: Float32Array;
 }
+
+/** Whether the corners of each triangle have all but their places and where they lie on their picture in common. */
+export function apart( v: Float32Array, index: Uint32Array ): boolean {
+
+	for ( let i = 0; i < index.length; i += 3 ) for ( let k = 3; k < CORNER.size; k ++ ) if ( k !== CORNER.uv && k !== CORNER.uv + 1 ) {
+
+		const a = v[ index[ i ] * CORNER.size + k ];
+		if ( v[ index[ i + 1 ] * CORNER.size + k ] !== a || v[ index[ i + 2 ] * CORNER.size + k ] !== a ) return false;
+
+	}
+	return true;
+
+}

@@ -5,16 +5,18 @@
 // moved since the last picture; water.wgsl lights them from that once everything else has its light.
 import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderPass, type RenderStep } from '../../render/detail/index.ts';
 import hides from '../air/hides.wgsl?raw';
-import { MAP } from '../land/format.ts';
+import { MAP, type Tile } from '../land/format.ts';
 import unseen from '../land/unseen.wgsl?raw';
 import frame from '../picture/frame.wgsl?raw';
 import { planesOf, type Matrix, type Vec } from '../maths.ts';
 import type { Things } from '../things/Things.ts';
 import { Falls } from './Falls.ts';
 import falling from './falls.wgsl?raw';
+import { Glare } from './Glare.ts';
 import { Foams } from './Foams.ts';
 import foam from './foams.wgsl?raw';
 import { lacework } from './Lace.ts';
+import { LIQUID, Liquids, type Waters } from './Liquids.ts';
 import { Nets, PATCHES } from './Nets.ts';
 import { Rivers } from './Rivers.ts';
 import rivering from './rivers.wgsl?raw';
@@ -22,6 +24,7 @@ import sea from './sea.wgsl?raw';
 import { Shallows } from './Shallows.ts';
 import shallow from './shallows.wgsl?raw';
 import rings from '../rain/rings.wgsl?raw';
+import skins from './skins.wgsl?raw';
 import surface from './surface.wgsl?raw';
 import { Swell } from './Swell.ts';
 
@@ -47,12 +50,15 @@ export class Water {
 	/** the rivers for any place ( rivers.wgsl ) */
 	readonly rivers: Rivers;
 	readonly falls: Falls;
+	readonly liquids: Liquids;
+	/** what of them shines, for whoever is lit by it ( glared.wgsl ) */
+	readonly glare: Glare;
 	private readonly sea: boolean;
 	/** the water that really moves, near the eye */
 	readonly shallows: Shallows;
 
-	/** `heights`: how high the world lies, as a picture and as numbers; `highs`: the same near the eye; `side`: how wide the world is. */
-	constructor( kit: Kit, swell: Swell, things: Things, { tides, heights, height, highs, rivers, level, side }: { tides: Tides | null; heights: GpuTexture; height: Float32Array; highs: GpuTexture; rivers: Float32Array; level: number; side: number } ) {
+	/** `heights`: how high the world lies, as a picture and as numbers; `tiles`: the pieces of its ground; `highs`: how high it lies near the eye; `side`: how wide the world is. */
+	constructor( kit: Kit, swell: Swell, things: Things, { tides, heights, height, tiles, highs, rivers, level, side, liquids }: { tides: Tides | null; heights: GpuTexture; height: Float32Array; tiles: readonly Tile[]; highs: GpuTexture; rivers: Float32Array; level: number; side: number; /** which liquids it has but the plain ones */ liquids?: Waters } ) {
 
 		this.kit = kit;
 		this.swell = swell;
@@ -60,20 +66,31 @@ export class Water {
 		this.nears = kit.buffer( 'nears', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.quads = new Map( [ NET, ASKING ].map( ( net ) => [ net, net / PATCHES ] ).map( ( [ net, n ] ) => [ net, kit.filled( `net ${ net }`, Uint32Array.from( { length: n * n * 6 }, ( _, k ) => { const quad = Math.floor( k / 6 ), [ x, y ] = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 0 ], [ 1, 1 ], [ 0, 1 ] ][ k % 6 ]; return ( Math.floor( quad / n ) + y ) * ( n + 1 ) + quad % n + x; } ), BUFFER.INDEX ) ] ) );
 		this.lace = lacework( kit );
+		this.liquids = new Liquids( kit, side, liquids );
 		const coast = kit.texture( 'coast', 'rg32float', [ MAP, MAP ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
-		if ( tides ) kit.device.queue.writeTexture( { texture: coast }, tides, { bytesPerRow: MAP * 8 }, [ MAP, MAP, 1 ] );
+		if ( tides ) kit.device.queue.writeTexture( { texture: coast }, this.calmed( tides, side ), { bytesPerRow: MAP * 8 }, [ MAP, MAP, 1 ] );
 		this.lies = {
 			tides: kit.uniform( 'tides', Float32Array.of( ...Swell.tiles, PERIOD, HIGH, 0, 0 ) ), slopes: swell.slopes, coast, grounds: heights, highs, nears: this.nears,
-			again: swell.again, evenly: kit.sampler( 'smooth', true ),
+			again: swell.again, evenly: kit.sampler( 'smooth', true ), ...this.liquids.lies,
 		};
 		this.rivers = new Rivers( kit, rivers, side / 2, level );
-		this.falls = new Falls( kit, this.rivers.told, this.rivers.after );
-		this.nets = new Nets( kit, height, side, level, this.rivers, this.falls.dropped );
+		this.glare = new Glare( kit, this.liquids, { ...this.lies, ...this.rivers.lies } );
+		Object.assign( this.lies, this.glare.lies );
+		this.falls = new Falls( kit, this.rivers.told, this.rivers.after, ( x, z ) => this.liquids.stiffAt( x, z ) );
+		this.nets = new Nets( kit, height, tiles, side, level, this.rivers, this.falls.dropped );
 		// ( made now: a step made on the way stands in the way )
 		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'flow', 'river', 'brook' ] ) this.faces( vertex, net );
-		this.shallows = new Shallows( kit, swell, things, { lies: this.lies, heights: height, size: side, level, rivers: this.rivers } );
+		this.shallows = new Shallows( kit, swell, things, { lies: this.lies, heights: height, size: side, level, rivers: this.rivers, liquids: this.liquids } );
 		const foams = this.shallows.rider = new Foams( kit, this.shallows.kernels, things, this.shallows.coast, level, Shallows.side );
 		Object.assign( this.lies, this.shallows.given, foams.given );
+
+	}
+
+	/** The swell as it comes in over what the seas are made of. */
+	private calmed( tides: Tides, side: number ): Tides {
+
+		const at = ( k: number ): number => ( ( k + 0.5 ) / MAP - 0.5 ) * side;
+		return this.liquids.some ? tides.map( ( v, k ) => k % 2 ? v * this.liquids.wavesAt( at( ( k >> 1 ) % MAP ), at( Math.floor( ( k >> 1 ) / MAP ) ) ) : v ) : tides;
 
 	}
 
@@ -88,13 +105,13 @@ export class Water {
 
 	private faces( vertex: string, MESH: number ): RenderStep {
 
-		return this.kit.render( vertex, [ frame, sea, rivering, shallow, foam, rings, hides, unseen, surface ], { vertex: vertex === 'brook' ? 'river' : vertex, constants: vertex === 'river' ? {} : vertex === 'brook' ? { ROWS: 1 } : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		return this.kit.render( vertex, [ frame, LIQUID, sea, rivering, shallow, foam, rings, skins, hides, unseen, surface ], { vertex: vertex === 'brook' ? 'river' : vertex, constants: { HANGS: this.nets.hangs ? 1 : 0, ...( vertex === 'river' ? {} : vertex === 'brook' ? { ROWS: 1 } : { MESH } ) }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 
 	}
 
 	private drops(): RenderStep {
 
-		return this.kit.render( 'falls', [ frame, sea, falling ], { vertex: 'fall', fragment: 'falling', targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		return this.kit.render( 'falls', [ frame, LIQUID, sea, falling ], { vertex: 'fall', fragment: 'falling', targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 
 	}
 

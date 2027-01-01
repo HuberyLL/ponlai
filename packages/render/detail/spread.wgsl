@@ -45,6 +45,14 @@ fn faceSeen( n: vec3f, agree: f32, v: vec3f ) -> f32 {
 
 }
 
+/** What part of what the eye sees of it faces that one way, and not all ways alike. */
+fn sameSeen( n: vec3f, agree: f32, v: vec3f, sheet: bool ) -> f32 {
+
+	let one = agree * max( select( dot( n, v ), abs( dot( n, v ) ), sheet ), 1e-3 );
+	return one / ( one + ( 1 - agree ) * select( 0.25, 0.5, sheet ) );
+
+}
+
 /** Its gloss: a rough mirror's, blunter the less the faces agree, and at last one that mirrors all ways alike. */
 fn gloss( n0: vec3f, agree: f32, v: vec3f, l: vec3f, rough: f32, strength: f32, sheet: bool ) -> f32 {
 
@@ -54,13 +62,14 @@ fn gloss( n0: vec3f, agree: f32, v: vec3f, l: vec3f, rough: f32, strength: f32, 
 	let a0 = rough * rough;
 	// (Toksvig, Mipmapping Normal Maps, 2004)
 	let power = 2 / ( a0 * a0 ) - 2;
-	let blunt = agree / ( agree + power * ( 1 - agree ) );
+	// ( both nothing where the ways do not agree at all and the surface is as rough as can be )
+	let blunt = agree / max( agree + power * ( 1 - agree ), 1e-6 );
 	let a2 = 2 / ( blunt * power + 2 );
 	let nl = max( dot( n, l ), 0 );
 	let nv = max( dot( n, v ), 0.08 );
 	let nh = max( dot( n, h ), 0 );
 	let d = a2 / ( TURN * pow( nh * nh * ( a2 - 1 ) + 1, 2 ) );
 	let hides = 0.5 / ( nl * sqrt( nv * nv * ( 1 - a2 ) + a2 ) + nv * sqrt( nl * nl * ( 1 - a2 ) + a2 ) + 1e-5 );
-	return bounced * mix( 1 / ( 4 * TURN ), d * hides * nl, smoothstep( 0.0, 0.7, agree ) );
+	return bounced * mix( 1 / ( 4 * TURN ), d * hides * nl, sameSeen( n, agree, v, sheet ) );
 
 }

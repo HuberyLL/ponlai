@@ -63,5 +63,7 @@ Facts to look up.
 - [GPU behaviour](reference/gpu-behaviour.md): what WebGPU, WGSL and three.js do that the code is
   written around, and how to upgrade three.js; read it before writing a shader or a pass.
 - [Glossary](reference/glossary.md): the project's own terms.
+- [The sound system](../packages/sound/README.md): how a game says what sounds, and what is made of it on
+  the way to the ear.
 - [The state of a world](../packages/state/README.md): how a game keeps what is so in its world,
   changes its rules under old saves and sends people to another world.

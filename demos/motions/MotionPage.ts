@@ -9,6 +9,7 @@
 // `window.__THREE_GAME_DIAGNOSTICS__`.
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { HAND_SHAPES, type ShapeName } from '../../packages/motion/index.ts';
 import { plainWorld, Ruled } from '../../packages/world/index.ts';
 import { settings } from '../AppSettings.ts';
 import { Folk, MAN } from '../stage/Folk.ts';
@@ -37,6 +38,13 @@ const SIDES: Record<MotionView, THREE.Vector3> = {
 
 const viewOf = ( name: string | null ): MotionView => ( VIEWS as readonly string[] ).includes( name ?? '' ) ? name as MotionView : 'three-quarter';
 
+/** what the settings say of the hands: one shape for both, or the left one's and the right one's */
+const shapesOf = ( names: string | null | undefined ): MotionPlayer[ 'shapes' ] => {
+
+	const [ left = null, right = left ] = ( names || '' ).split( ',' ).map( ( name ) => name in HAND_SHAPES ? name as ShapeName : null );
+	return [ left, right ];
+
+};
 const thingOf = ( name: string | null | undefined ): MotionPlayer[ 'holds' ] => isThing( name ) ? name : null;
 
 export async function startMotionPage(): Promise<void> {
@@ -114,6 +122,8 @@ export async function startMotionPage(): Promise<void> {
 
 	if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
 	player.holds = thingOf( settings.get( 'motionThing' ) );
+	player.walking = settings.has( 'motionWalking' );
+	player.shapes = shapesOf( settings.get( 'motionHands' ) );
 	player.set( state.motion );
 	state.time = player.wrap( run.time );
 	const panel = new MotionPanel( state, {

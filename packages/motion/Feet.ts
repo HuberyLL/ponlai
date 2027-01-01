@@ -36,6 +36,8 @@ import { turn } from './quat.ts';
 const SLIP = 0.15, THERE = 0.015;
 /** by how much (legs) it is to be another height in one step for it to go there of its own */
 const LEAPS = 0.03;
+/** as slowly as a body goes that hardly goes anywhere (legs a second) */
+const HARDLY = 0.2;
 /** how high one goes for what it has to go once the capture's is down: for each leg of that, and at most (legs); and over
  * how much of that height it passes from the capture's to its own */
 const HIGH = 0.45, MOST = 0.09, BLENDS = 0.3;
@@ -202,7 +204,9 @@ export class Feet {
 		// (how far the body is on its feet: down on the ground it takes no steps, and has nowhere lower to go)
 		const up = smooth( ( hips[ 1 ] - DOWN ) / DOWN );
 		this.lean( dt, body, place, ground, 1 - up );
-		const { tilt } = this, pace = Math.hypot( going[ 0 ], going[ 1 ] ), ux = going[ 0 ] / ( pace || 1 ), uz = going[ 1 ] / ( pace || 1 );
+		// (the way its steps are longer along; one that hardly goes has none, and may turn right round in a step: so the slower it goes, the less
+		// of what is along that counts, to nothing where it stands)
+		const { tilt } = this, pace = Math.hypot( going[ 0 ], going[ 1 ], HARDLY ), ux = going[ 0 ] / pace, uz = going[ 1 ] / pace;
 		let low = 0;
 		for ( let i = 0; i < 2; i ++ ) {
 

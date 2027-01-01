@@ -177,9 +177,9 @@ export class Blaze implements Drawer {
 
 	}
 
-	find( { time, drift, light }: Moment ): void {
+	find( { time, drift, eye, light }: Moment ): void {
 
-		this.silk.find( time, drift );
+		this.silk.find( time, drift, eye );
 		const { lent: { kit, told }, now } = this, { queue } = kit.device, flames = tonguesAt( this.all, time, MOST - SMOKES, this.lent.ground, ( { skeins = 200 } ) => skeins ), flecks = tonguesAt( this.all, time, FLECKS, this.lent.ground, ( { flecks } ) => flecks ), smoke = tonguesAt( this.all, time, SMOKES, this.lent.ground, ( { smokes } ) => smokes, true );
 		this.smoking = smoke.length / TONGUE;
 		this.count = flames.length / TONGUE + this.smoking;

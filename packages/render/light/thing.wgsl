@@ -11,6 +11,13 @@ struct Choice {
 
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<uniform> choice: Choice;
+
+/**
+ * Which one of so many a pixel asks: another than its neighbours, and another in the next picture. After four pictures they change places:
+ * every other picture lies half a pixel to the side, and were it always the same ones that ask then, what is gathered of them all would
+ * show the two halves apart, as stripes.
+ */
+fn inTurn( pixel: vec2u, all: u32 ) -> u32 { return ( pixel.x + pixel.y * 2 + choice.turn + choice.turn / 4 ) % all; }
 @group( 0 ) @binding( 2 ) var depth: texture_depth_2d;
 
 struct Thing {

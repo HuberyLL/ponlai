@@ -3,7 +3,7 @@
 //
 // A job is demos/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
-// answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
+// answered is printed. { "name": "trees", "peek": "far trees, colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
 // With "keep": n it is a film: the eye goes on to the job's "to", past the views of "via" if there are any, in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
 // s<k>.png once more after standing there, but for "stands": false; "quick": n lets n seconds of the world go by from one picture to the next, for a day in a few minutes. The sky goes on by half a second at most. "js" is run in the page before a job, to turn a part off.
 // With "stops": n it is measured how steady the picture is on that way ( demos/open/Ruler.ts ): the share, in hundredths, that leaps by more
@@ -12,6 +12,7 @@
 // "keep"-th kept as <name>/<way>/<number>.png; the truth is the plain mean of "means" pictures that stand still, and none before "from" is kept.
 // With "halves": true the way to "to" is gone in steps of 1/30 s with a picture made in between ( packages/world/picture/Between.ts ) and once more in steps of 1/60 s, where that one is
 // drawn: how far it is off ( the mean, one pixel in a hundred, one in a thousand, of 255 ), beside a plain blend and the older picture again. Every "keep"-th is kept, "off" four times as strong.
+// With "beside": { "beast": "phoenix", "off": [ 3, 1, 2 ] } the eye goes along with a beast ( --with=beasts ), so far to its left, over it and ahead of it.
 // "clock": true tells how long the graphics card takes for each pass, by its own clock. Where every job is one, the card is taken alone.
 // With "without": [ "shade: ", "march: |light: fog" ] what each of these adds to a picture too: the passes whose labels begin so are left out of every other picture.
 // "flows": true tells how long a picture takes while one follows on another, as on the page, and with "without" what each part costs there: that is what
@@ -22,35 +23,52 @@
 // "paces": true runs the page's own loop for "seconds" ( demos/stage/Loop.ts ), with "between": true too, and tells how evenly the pictures come on the screen and how long after they were asked for.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
+// --headed opens a window on the real screen, for "paces" alone: a browser without one has a beat of its own ( docs/reference/gpu-lock.md, Headed runs ).
 // It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '../kit/gentle-pages.mjs';
 import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
+import { announceHeadedRun, requireDisplayAllowed } from '../kit/display-gate.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => { const [ name, value = true ] = a.slice( 2 ).split( /=(.*)/s ); return [ name, value ]; } ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 25 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 26 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
 const jobs = args.filter( ( a ) => ! a.startsWith( '--' ) ).flatMap( ( a ) => a[ 0 ] === '@' ? JSON.parse( readFileSync( a.slice( 1 ), 'utf8' ) ) : [ JSON.parse( a ) ] ), out = path.resolve( root, given.out ?? 'artifacts/world/out' );
+// ( without a place the page would wait for ever for the ground that it stands on )
+const lost = jobs.filter( ( j ) => ! j.peek && ! ( Number.isFinite( j.x ) && Number.isFinite( j.z ) ) );
+if ( lost.length ) {
+
+	console.error( `look: say "x" and "z" of ${ lost.map( ( j ) => j.name ).join( ', ' ) }` );
+	process.exit( 2 );
+
+}
 // ( nothing is watched: `watch: null` would leave what the project's own settings say, and a long run then fills its memory with what lies in artifacts/ )
 const server = await createServer( { root, logLevel: 'error', server: { port: Number( given.port ?? 6460 ), hmr: false, watch: { ignored: [ '**' ] } } } );
 let code = 0, browser = null;
 try {
 
 	await server.listen();
-	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ given.far === undefined ? '' : '&far' }${ given.with ? `&${ given.with }` : '' }`;
+	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ 'far' in given ? '&far' : '' }${ given.with ? `&${ given.with }` : '' }`;
+	if ( 'headed' in given ) requireDisplayAllowed( 'look.mjs --headed' );
 	await reservePage( { url } );
 	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows || j.paces ), timeout: 7200 } );
+	if ( 'headed' in given ) {
+
+		requireDisplayAllowed( 'look.mjs --headed' );
+		await announceHeadedRun( { label: 'open world', scenes: new Set( jobs.map( ( { x, z } ) => `${ x } ${ z }` ) ).size, minutes: Math.ceil( 1 + jobs.length * 0.15 ) } );
+
+	}
 	// ( where it is told how evenly pictures come, they come by the screen's own beat )
 	const switches = jobs.some( ( j ) => j.paces ) ? LAUNCH_ARGS.filter( ( a ) => ! /vsync|frame-rate/.test( a ) ) : LAUNCH_ARGS;
 	// ( the place among the open pages is held all the same )
-	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: switches, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url, args: switches } );
+	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: switches, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url, args: switches, headless: ! ( 'headed' in given ) } );
 	const page = browser.page ?? browser.pages()[ 0 ];
 	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'info' && m.text() !== 'steady' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 6000 ) ); } );

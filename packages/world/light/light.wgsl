@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, hides.wgsl, poolsupon.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, hides.wgsl, poolsupon.wgsl, sea.wgsl, `UNDER` ( water/Liquids.ts ), glared.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system ), casts.wgsl
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -15,6 +15,7 @@
 @group( 0 ) @binding( 49 ) var moves: texture_2d<f32>;                 // the fourth: what it is ( faces.wgsl )
 @group( 0 ) @binding( 46 ) var<storage, read> near: array<vec4f>;      // what near things send to the eye, as the light round it has worked it out ( Around.ts ); the fourth: 0 where it has not
 @group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown; from where on, metres, it gives way to what this file tells, and to where
+@group( 0 ) @binding( 51 ) var<storage, read> skins: array<f32>;           // of each stuff the things are made of what paint.wgsl `Skin` says
 @group( 0 ) @binding( 50 ) var<storage, read> calm: vec4f;                // the sky's light on all faces together, the first of `fallen`, as it was when no lightning burned
 
 /** how much of the sky the crowns of the map's woods keep: all they can; 0 in a world whose woods stand on the map alone ( World.ts ) */
@@ -40,6 +41,20 @@ var<private> above: PastAir = NO_AIR;
 var<private> strays: vec3f = vec3f( 0 );
 /** the sky's light on a face, through that */
 fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays + above.glow ) * ( 0.6 + 0.4 * n.y ); }
+/**
+ * How rough a surface looks beside which others face other ways: it mirrors the sun as all the leaves and ripples there do, for one of them alone would
+ * now and then flash ( Tokuyoshi and Kaplanyan, Improved Geometric Specular Antialiasing, 2019 ). From afar a leaf is drawn some pixels wide in place of
+ * the many round it, so those that are asked lie beyond it.
+ */
+fn roughAmong( at: vec2u, n: vec3f, rough: f32 ) -> f32 {
+
+	const BESIDE = array<vec2i, 4>( vec2i( 3, 1 ), vec2i( -1, 3 ), vec2i( -3, -1 ), vec2i( 1, -3 ) );
+	let last = vec2i( frame.size.xy ) - 1;
+	var apart = 0.0;
+	for ( var k = 0; k < 4; k ++ ) { let d = round8( textureLoad( facing, clamp( vec2i( at ) + BESIDE[ k ], vec2i( 0 ), last ), 0 ).xy ) - n; apart += dot( d, d ) / 2; }
+	return pow( min( pow( rough, 4.0 ) + min( apart / PI, 0.18 ), 1.0 ), 0.25 );
+
+}
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -65,7 +80,7 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays 
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
 	c = mix( c, by_near.rgb + flash( at.xy, uv, p, sunk ), close );
-	if ( ! sunk ) { c += fromPools( at.xy, uv, p ); }
+	if ( ! sunk ) { c += fromPools( at.xy, uv, p ) + fromLiquids( at.xy, uv, p ); }
 	// ( under water, what the air takes and adds is added at the water's face )
 	if ( ! sunk ) {
 
@@ -89,6 +104,16 @@ fn fromPools( at: vec2u, uv: vec2f, p: vec3f ) -> vec3f {
 	return kept * kept * falls * ( WHITE_POOLS * under * min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) / PI );
 
 }
+/** What the liquids round it throw on it that shine. */
+fn fromLiquids( at: vec2u, uv: vec2f, p: vec3f ) -> vec3f {
+
+	if ( glare.gain <= 0 ) { return vec3f( 0 ); }
+	let more = textureLoad( facing, at, 0 );
+	let kept = textureLoad( colours, at, 0 ).rgb;
+	let n = round8( more.xy );
+	return kept * kept * ( glareOn( p, n ) + 0.6 * throughOf( more.w ) * glareOn( p, -n ) ) * ( min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) / PI );
+
+}
 /** What a stroke of lightning adds to what lies near by, whose light comes from a sky that is asked a few times a second only ( Around.ts ). */
 fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
 
@@ -100,6 +125,17 @@ fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
 	let open = min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * CROWNS * map.g );
 	let share = max( vec3f( 0 ), 1 - calm.xyz / max( fallen[ 0 ].xyz, vec3f( 1e-9 ) ) );
 	return kept * kept * ( fromSky( n ) + throughOf( more.w ) * fromSky( -n ) ) * share * open / PI;
+
+}
+/** how many numbers a skin has, and which of them says how strongly it shines */
+const SKIN_LONG = 36u;
+const HOW_STRONGLY = 34u;
+/** How much of the light that falls straight on a surface mirrors, by what it is ( faces.wgsl ), as the light round the eye has it ( render/light/gloss.wgsl ). */
+fn mirrorsOf( what: f32 ) -> f32 {
+
+	if ( what > 1.5 && what < 2.5 ) { return 0.0674 * ( what - FAR_PLANT ) / FAR_SHINES; }
+	if ( what > 2.5 && what < 258.5 ) { return 0.0674 * skins[ u32( what - 2.5 ) * SKIN_LONG + HOW_STRONGLY ]; }
+	return 0.04;
 
 }
 /** The light of what lies far off, from what is known of the whole world: the sun's by its squares, the sky's by the way a face looks and how open the land lies. */
@@ -126,17 +162,19 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	let shade = past_land * clouds;
 	let lamp_ = sunlight( p.y - frame.lens.w ) * above.lamp;
 	var sunny = lamp_ * shade;
+	if ( shade > 0 ) { sunny *= leftByGuests( p ); }
 	// under water the light has come through some of it, and its waves have gathered it into lines
 	var left = vec3f( 1 );
 	if ( sunk ) {
 
 		let under = textureLoad( sunken, at, 0 );
-		left = exp( -takesAt( under.a ) * abs( under.a ) * 1.15 );
+		left = exp( -takesUnder( under.a ) * abs( under.a ) * 1.15 );
 		sunny *= under.rgb;
 		if ( under.a < 0 && textureLoad( moves, at, 0 ).w > 2.5 ) { colour = dampOf( colour, PORES_ROCK ); }
 
 	}
-	let nb = select( max( -dot( n, sun ), 0.0 ), litSolid( -n, agree, v, sun ), agree < 1 );
+	// ( through a leaf comes what falls on the side that is not seen )
+	let nb = select( max( -dot( n, sun ), 0.0 ), litSolid( n, agree, v, -sun ), agree < 1 );
 
 	// what little of it is open: hollows of the surface, what stands near, what the land hides; light goes on between bright walls ( Jimenez 2016 )
 	// ( under the trees the crowns keep most of the sky )
@@ -159,14 +197,24 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 		c += past * ( sunny * nb + ( fromSky( -n ) * much + below * ( 0.5 + 0.5 * n.y ) ) * 0.8 ) / PI;
 
 	}
-	let f0 = 0.04;
+	let f0 = mirrorsOf( textureLoad( moves, at, 0 ).w );
 	if ( sunk ) { return c; }
-	// ( a pixel of a far cliff holds metres of rock that look all ways: the film of water on it mirrors the sun in all of them together, not in one flash )
-	c += sunny * shine( n, v, sun, max( kept.a, 0.5 * smoothstep( 0.1, 2.0, distance( p, frame.eye.xyz ) / frame.lens.y ) ), f0 );
-	let back = reflect( way, n );
 	let rough = kept.a;
-	let mirrors = normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) );
-	c += airAcross( p, mirrors, bright( mirrors ), clouds ) * fresnel( max( dot( n, v ), 0.0 ), f0 ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
+	if ( any( sunny > vec3f( 0 ) ) ) {
+
+		let among = roughAmong( at, n, rough );
+		// ( a pixel of a far cliff holds metres of rock that look all ways: the film of water on it mirrors the sun in all of them together, not in one flash )
+		let film = max( among, 0.5 * smoothstep( 0.1, 2.0, distance( p, frame.eye.xyz ) / frame.lens.y ) );
+		c += sunny * select( shine( n, v, sun, film, f0 ), gloss( n, agree, v, sun, among, f0, false ), agree < 1 );
+
+	}
+	let back = reflect( way, n );
+	let to = normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) );
+	// ( only what is smooth mirrors one place of the sky: to a leaf the glare round the sun is a part of a wide piece of it, and would else now and then be all )
+	let mirrored = airAcross( p, to, mix( bright( to ), skyLight( to ) / PI, smoothstep( 0.1, 0.4, rough ) ), clouds ) * fresnel( max( dot( n, v ), 0.0 ), f0 );
+	// ( leaves that face all ways alike mirror all of the sky: of those that are seen the mean of `fresnel` is f0 and 1/21 of the rest )
+	let anyhow = around_ / PI * ( f0 + ( 1 - f0 ) / 21 );
+	c += mix( anyhow, mirrored, sameSeen( n, agree, v, false ) ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
 	return c;
 
 }

@@ -21,6 +21,8 @@ export interface Land {
 	walked?: Share;
 	wood?: Share;
 	washed?: Share;
+	/** the way that whatever is laid there follows: how far along it a place is, and how far aside of its middle, metres, written to `out` */
+	way?: ( x: number, z: number, out: Float64Array ) => void;
 	/** the kind of rock under it, which comes out where it is too steep for loose ground */
 	rock?: string;
 	/** what the scene wants there itself, by the name of a surface or of a kind of stone: it comes before the rules */

@@ -6,6 +6,16 @@
 
 export type Rng = () => number;
 
+/** A number from a name. */
+export function seedOf( name: string ): number {
+
+	let h = 0x811C9DC5;
+	for ( let i = 0; i < name.length; i ++ ) h = Math.imul( h ^ name.charCodeAt( i ), 0x01000193 );
+	h = Math.imul( h ^ ( h >>> 15 ), 0x85EBCA6B );
+	return ( h ^ ( h >>> 13 ) ) >>> 0;
+
+}
+
 export function mulberry32( seed: number ): Rng {
 
 	let a = seed >>> 0;

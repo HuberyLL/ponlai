@@ -62,6 +62,8 @@ export interface Lain {
 	seam: ( k: number ) => { at: Vec[]; out: Vec[]; faces: Vec[] };
 	/** how large a piece is, across and up, metres */
 	size: ( piece: string ) => readonly [ number, number ];
+	/** the two shares of a piece at which a place of its cut lies, as it was drawn flat, metres */
+	shares: ( piece: string, x: number, y: number ) => readonly [ number, number ];
 	/** what it holds, cubic metres */
 	holds: number;
 }
@@ -188,7 +190,35 @@ export function fillSewn( n: Sewn, seed: number, on?: Solid ): Lain {
 		holds += ( cut.turned ? - 1 : 1 ) * ( dot( q[ 0 ], cross( q[ 1 ], q[ 2 ] ) ) + dot( q[ 0 ], cross( q[ 2 ], q[ 3 ] ) ) ) / 6;
 
 	}
-	return { at, size: sizeOf, holds, seam: ( k ) => {
+	const shares = ( name: string, x: number, y: number ): readonly [ number, number ] => {
+
+		// (the cut told the other way round: a few steps of Newton's from its middle, and where a pointed cut leads those astray from the nearest of a few places)
+		let s = 0.5, t = 0.5;
+		const astray = () => { const [ a, b ] = flatAt( name, s, t ); return Math.hypot( x - a, y - b ); }, steps = () => {
+
+			for ( let k = 0; k < 8; k ++ ) {
+
+				const e = 1e-4, [ a, b ] = flatAt( name, s, t ), [ c, d ] = flatAt( name, s + e, t ), [ f, g ] = flatAt( name, s, t + e ), xs = ( c - a ) / e, ys = ( d - b ) / e, xt = ( f - a ) / e, yt = ( g - b ) / e, D = xs * yt - xt * ys || 1e-12;
+				s = Math.max( 0, Math.min( 1, s + ( ( x - a ) * yt - ( y - b ) * xt ) / D ) );
+				t = Math.max( 0, Math.min( 1, t + ( ( y - b ) * xs - ( x - a ) * ys ) / D ) );
+
+			}
+
+		};
+		steps();
+		const off = astray();
+		if ( off > 1e-5 ) {
+
+			const was = [ s, t ], near = [ 0.02, 0.2, 0.4, 0.6, 0.8, 0.98 ].flatMap( ( p ) => [ 0.02, 0.2, 0.4, 0.6, 0.8, 0.98 ].map( ( q ) => { [ s, t ] = [ p, q ]; return [ astray(), p, q ]; } ) ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] )[ 0 ];
+			[ s, t ] = [ near[ 1 ], near[ 2 ] ];
+			steps();
+			if ( astray() >= off ) [ s, t ] = was;
+
+		}
+		return [ s, t ];
+
+	};
+	return { at, shares, size: sizeOf, holds, seam: ( k ) => {
 
 		const [ a, b ] = n.seams[ k ], long = lines[ a[ 0 ] ][ a[ 1 ] ].long * Math.abs( a[ 3 ] - a[ 2 ] ), count = Math.max( 8, Math.round( long / 0.003 ) ), pairs = Array.from( { length: count + 1 }, ( _, i ) => [ onEdge( a, i / count ), onEdge( b, i / count ) ] as const ), points = pairs.map( ( [ p, q ] ) => [ 0, 1, 2 ].map( ( c ) => ( p.p[ c ] + q.p[ c ] ) / 2 ) as Vec );
 		// (where one of the two is folded over the edge both look the same way: what is told of the others there holds for them too)

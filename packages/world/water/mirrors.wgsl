@@ -8,8 +8,11 @@
 @group( 0 ) @binding( 27 ) var skin: texture_2d<f32>;                     // the water's face ( surface.wgsl )
 @group( 0 ) @binding( 28 ) var met: texture_storage_2d<rgba16float, write>;       // the light that comes from there, and how much of the sky is seen past it; or, the fourth below 0, which pixel shows it
 
+/** water less rough than that is still: in it what stands on the other shore is looked for too, up to so far, metres. ( In waves that is a few specks that come and go. ) */
+const STILL = 3e-5;
+const FARTHEST = 5000.0;
 /** Which pixel shows what stands there along a way from the water, as far as one does; z: how sure that is. */
-fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
+fn standing( p: vec3f, way: vec3f, turn: f32, still: bool ) -> vec3f {
 
 	let far = distance( p, frame.eye.xyz );
 	// ( steps grow with the way: what is mirrored near is small )
@@ -18,10 +21,13 @@ fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
 	let from_ = frame.toClip * vec4f( p, 1 );
 	let on = frame.toClip * vec4f( way, 0 );
 	var last = 0.0;
-	for ( var k = 0; k < 22; k ++ ) {
+	// ( and past that in wider and wider ones as long as the way is in the picture: over a broad lake what stands on its other shore is a kilometre off )
+	let steps = select( 22, 34, still );
+	for ( var k = 0; k < steps; k ++ ) {
 
 		let e = ( f32( k ) + turn ) / 22.0;
-		let s = e * e * reach + 0.05 * far / 10;
+		let s = select( last * 1.25, e * e * reach + 0.05 * far / 10, k < 22 );
+		if ( s > FARTHEST ) { break; }
 		let q = from_ + on * s;
 		if ( q.w <= 0 ) { break; }
 		let o = q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5;
@@ -72,10 +78,12 @@ fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
 	let uv = ( vec2f( at.xy ) + 0.5 ) * frame.size.zw;
 	let p = placeOf( &frame, uv, front );
 	let face = textureLoad( skin, at.xy, 0 );
+	// ( what falls mirrors nothing )
+	if ( face.w >= 4.5 ) { textureStore( met, four.xy, vec4f( 0, 0, 0, 1 ) ); return; }
 	let r = max( face.z, 2e-5 );
 	let u = drawn( at.xy, frame.lens.z );
 	let facet = facetOf( round8( face.xy ), -wayOf( &frame, uv ), r, u );
-	let shown = standing( p + vec3f( 0, 0.02, 0 ), facet.back, woven( vec2f( at.xy ), frame.lens.z ) );
+	let shown = standing( p + vec3f( 0, 0.02, 0 ), facet.back, woven( vec2f( at.xy ), frame.lens.z ), r < STILL );
 	// ( towards the picture's edge fewer and fewer faces take what it shows )
 	if ( shown.z > fract( u.x + u.y * 7.3 ) ) { textureStore( met, four.xy, vec4f( shown.xy, 0, -1 ) ); return; }
 	textureStore( met, four.xy, past( p, facet.back, sqrt( r ), distance( p, frame.eye.xyz ) ) );
