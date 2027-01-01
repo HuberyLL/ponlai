@@ -2,11 +2,11 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "pillow"]
 # ///
-"""Measures and arranges captures: differences, crops, sheets, thumbnails, means, statistics, flicker.
+"""Measures and arranges captures: differences, crops, sheets, thumbnails, means, statistics, flicker, leaps.
 
 It does the image work around pictures (tools/world/look.mjs and the pages' own tools): how two
 pictures or sets differ, a region's colour and light, a crop or a labelled sheet for the eye, a
-clip's flicker. Use it instead of a Pillow or NumPy script of one's own. How to check a visual change with it:
+clip's flicker, what leaps in a flight. Use it instead of a Pillow or NumPy script of one's own. How to check a visual change with it:
 skills/verifying-rendering-changes/SKILL.md.
 
 Usage:
@@ -17,6 +17,7 @@ Usage:
   uv run tools/kit/img.py mean  IMG|DIR...     [--codes] --out FILE
   uv run tools/kit/img.py stats IMG|DIR...     [region] [--pct 1,5,50,95,99] [--oklab] [--linear] [--split] [--cover] [--mask M [--against B]] [--json]
   uv run tools/kit/img.py flicker CLIP|DIR...  [region] [--frames a-b] [--spike 20,40] [--odd 2.5] [--drop-odd] [--map P] [--json] [--save]
+  uv run tools/kit/img.py leaps CLIP|DIR...    [--frames a-b] [--over 6] [--out SHEET] [--json]
 
 Options:
   region        --box [name=]x,y,w,h (repeatable) and/or --anchor name[,name]|all [--anchors FILE.json]
@@ -32,6 +33,7 @@ Options:
   mean          --codes averages the code values as stored; --out the file (required)
   stats         --pct percentiles (1,5,50,95,99); --oklab; --linear; --split; --cover; --mask; --against
   flicker       --frames a-b; --spike levels (20,40); --odd factor (2.5, 0 none); --drop-odd; --map; --save
+  leaps         --frames a-b; --over levels (6); --out a sheet of the worst moments
 
 `uv run` reads the dependencies from the script's own block (PEP 723), so no system Pillow or
 NumPy is needed. A directory stands for its PNGs; `diff` and `sheet` pair directories by file name.
@@ -85,10 +87,17 @@ one-frame flashes over the --spike levels, the per-pixel std and the mean, and l
 control region. Only the regions are kept in memory,
 so give regions rather than the whole frame for long 4K runs.
 
+leaps: what changes at once in a flight, on the way from far to near: each small square of a frame is
+looked for in the next, so that what only moves is set aside, and what is then left over is compared with the
+frames round it (leaps_clip). It gives the share of squares that leap (per mille), the number of moments in
+which more than 1 % of the picture does, and the worst ones; --out draws those. An edge that goes by
+close to the eye uncovers what was not there, and is a finding too: look at the sheet.
+
 Output: tables on stdout (JSON with --json); notes on stderr. Files: diff --heat and flicker --map
 write a .png for one pair, clip or region, else a directory of <name>[.<region>].diff.png or
 <clip>[.<region>].flash.png; crop writes <out>/<name>.<region>.png; sheet writes --out; thumb writes
-<out>/<name>.jpg; mean writes --out; flicker --save writes <clip>/flicker.json.
+<out>/<name>.jpg; mean writes --out; flicker --save writes <clip>/flicker.json; leaps writes --out, one
+for each clip.
 
 GPU lock and browser: neither; it reads image files. Cost: under a second to seconds per image; a
 long 4K clip takes longer. It runs with the application policy on macOS (tools/kit/qos.mjs).
@@ -576,14 +585,15 @@ def clip_frames(d, span):
     """[(frame, path)] in frame order, within span (a, b) when given"""
     d = Path(d)
     src = d / "full" if (d / "full").is_dir() else d
-    files = sorted((int(p.stem), p) for p in src.glob("*.png") if p.stem.isdigit())
+    # (tools/world/look.mjs writes m0.png, m1.png)
+    files = sorted((int(p.stem.removeprefix("m")), p) for p in src.glob("*.png") if p.stem.removeprefix("m").isdigit())
     if span:
         files = [(i, p) for i, p in files if span[0] <= i <= span[1]]
     gaps = [files[k][0] for k in range(1, len(files)) if files[k][0] != files[k - 1][0] + 1]
     if gaps:
-        sys.exit(f"flicker: {src}: frames not consecutive (a gap before frame {gaps[0]}); pick a run with --frames")
+        sys.exit(f"clip {src}: frames not consecutive (a gap before frame {gaps[0]}); pick a run with --frames")
     if len(files) < 5:
-        sys.exit(f"flicker: {src}: {len(files)} frames, the measures need at least 5")
+        sys.exit(f"clip {src}: {len(files)} frames, the measures need at least 5")
     return files
 
 
@@ -656,6 +666,73 @@ def flicker_clip(d, a):
     if a.save:
         (Path(d) / "flicker.json").write_text(json.dumps(out, indent=1))
     return out
+
+
+LEAP_SIZE = (320, 180)
+LEAP_SQUARE, LEAP_REACH, LEAP_ROUND = 10, 7, 4
+
+
+def leaps_clip(d, a):
+    """What changes at once while the camera moves. Each square of a frame (32 by 18 of them) is looked
+    for in the next frame, up to LEAP_REACH of 320 pixels to each side; what is left over after that, the mean
+    luma difference in levels, is set against its median over the frames round it. So what only moves is no
+    finding, nor what changes evenly as water does; what an edge that goes by uncovers is one. A frame is told
+    by its number, the later of the two."""
+    files = clip_frames(d, tuple(ints(a.frames.replace("-", ","))) if a.frames else None)
+    W, H = LEAP_SIZE
+    B, R = LEAP_SQUARE, LEAP_REACH
+
+    def small(p):
+        return np.asarray(Image.open(p).convert("L").resize((W, H), Image.BOX)).astype(np.float32)
+
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs), initializer=raise_thread) as pool:
+        A = list(pool.map(small, [p for _, p in files]))
+
+        def rest(i):
+            best = np.full((H // B, W // B), np.inf, np.float32)
+            P = np.pad(A[i + 1], R, mode="edge")
+            for y in range(2 * R + 1):
+                for x in range(2 * R + 1):
+                    e = np.abs(A[i] - P[y:y + H, x:x + W]).reshape(H // B, B, W // B, B).mean((1, 3))
+                    np.minimum(best, e, out=best)
+            return best
+
+        S = np.stack(list(pool.map(rest, range(len(A) - 1))))
+    X = np.stack([S[i] - np.median(S[max(0, i - LEAP_ROUND):i + LEAP_ROUND + 1], axis=0) for i in range(len(S))])
+    # (the picture's own edge brings what was not there)
+    X[:, :, [0, -1]] = X[:, [0, -1]] = 0
+    hit = X > a.over
+    share = hit.mean((1, 2))
+    worst = [int(i) for i in np.argsort(-share, kind="stable")[:10] if share[i] > 0]
+    out = {"clip": str(d), "frames": [files[0][0], files[-1][0]], "leaps": round(float(hit.mean()) * 1e3, 3),
+           "moments": int((share > 0.01).sum()),
+           "worst": [{"frame": files[i + 1][0], "share": round(float(share[i]) * 100, 1), "levels": round(float(X[i].max()), 1)} for i in worst]}
+    if a.out and worst:
+        w, h = 640, 360
+        sheet = Image.new("RGB", (2 * w + 4, min(len(worst), 6) * (h + 4)))
+        for k, i in enumerate(worst[:6]):
+            for c in (0, 1):
+                im = Image.open(files[i + c][1]).convert("RGB").resize((w, h))
+                g = ImageDraw.Draw(im)
+                for y, x in zip(*np.nonzero(hit[i])):
+                    g.rectangle((x * w // (W // B), y * h // (H // B), (x + 1) * w // (W // B), (y + 1) * h // (H // B)), outline=(255, 60, 0))
+                g.text((4, 3), str(files[i + c][0]), fill=(255, 255, 0))
+                sheet.paste(im, ((w + 4) * c, (h + 4) * k))
+        out["sheet"] = str(a.out if len(a.clips) == 1 else Path(a.out).with_stem(f"{Path(a.out).stem}-{Path(d).name}"))
+        Path(out["sheet"]).parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(out["sheet"])
+    return out
+
+
+def cmd_leaps(a):
+    res = [leaps_clip(d, a) for d in a.clips]
+    if a.json:
+        print(json.dumps(res, indent=2))
+        return
+    w = max([len(Path(c["clip"]).name) for c in res] + [4])
+    print(f"{'clip':{w}} {'leaps‰':>7} {'moments':>7}  worst: frame share% levels")
+    for c in res:
+        print(f"{Path(c['clip']).name:{w}} {c['leaps']:7.3f} {c['moments']:7d}  " + "; ".join(f"{m['frame']} {m['share']:g} {m['levels']:g}" for m in c["worst"]) + (f"  {c['sheet']}" if c.get("sheet") else ""))
 
 
 def cmd_flicker(a):
@@ -765,6 +842,15 @@ def main():
     p.add_argument("--drop-odd", action="store_true", help="leave out the terms that read an odd frame")
     p.add_argument("--jobs", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)))
     p.set_defaults(fn=cmd_flicker)
+
+    p = sub.add_parser("leaps", help="what changes at once in a flight, moving things set aside")
+    p.add_argument("clips", nargs="+")
+    p.add_argument("--frames", help="a-b, by number")
+    p.add_argument("--over", type=float, default=6, help="levels that a square changes by beyond its neighbours in time")
+    p.add_argument("--out", help="a sheet of the worst moments, before and after, the squares marked")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--jobs", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)))
+    p.set_defaults(fn=cmd_leaps)
 
     a = ap.parse_args()
     a.fn(a)

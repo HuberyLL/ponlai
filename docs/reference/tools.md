@@ -51,7 +51,7 @@ Contents:
 | --- | --- |
 | Serve this worktree's app, or another commit's, without a port clash | `tools/kit/serve.mjs` |
 | Prove a finished branch against `main`: the checks, the views, the frame's time, on one sheet and one page | `tools/kit/finish.mjs` |
-| Diff, crop, lay out, average or measure pictures, or measure the flicker of a film's frames | `tools/kit/img.py` |
+| Diff, crop, lay out, average or measure pictures, or measure the flicker of a film's frames, or find what changes at once in a flight | `tools/kit/img.py` |
 | Run a command under the GPU lock; who holds the lock, the queue, a start estimate, the scheduling table, the lock's log | `tools/kit/gpu-lock.mjs` |
 | Run this copy of the lock directly (testing a change to the lock) | `tools/kit/gpu-lock-impl.mjs` |
 | Run a long command as a job; wait on jobs or a condition; stop jobs | `tools/kit/job.mjs` |
