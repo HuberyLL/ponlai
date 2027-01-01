@@ -8,7 +8,7 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with motion, beasts, camera, ui, terrain and state beside it; figure and world beside
+// The layers, lowest first: render with motion, beasts, camera, sound, ui, terrain and state beside it; figure and world beside
 // each other; the game's content and npc; and app, the pages. A file's folder is its place
 // (`packages/<name>/`, `game/<name>/`, `demos/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
@@ -89,7 +89,7 @@ const SRC = ROOT;
 const CODE_ROOTS = [ 'packages', 'game/content', 'game/npc', 'game/interface', 'demos' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, motion: 0, beasts: 0, camera: 0, ui: 0, terrain: 0, state: 0, figure: 1, world: 1, content: 2, npc: 2, interface: 2, app: 3 };
+const RANK = { render: 0, motion: 0, beasts: 0, camera: 0, sound: 0, ui: 0, terrain: 0, state: 0, figure: 1, world: 1, content: 2, npc: 2, interface: 2, app: 3 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 
