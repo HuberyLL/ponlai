@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, poolsupon.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, hides.wgsl, poolsupon.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;

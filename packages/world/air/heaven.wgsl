@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, airs.wgsl, poolsupon.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, airs.wgsl, hides.wgsl, poolsupon.wgsl
 // Puts the sky behind the picture: the clear air, the clouds, what stands beyond them, rings and the sun's own face where nothing else
 // is seen; and before all of it what lies nearer: a cloud, the air of places, the sea of clouds, a rainbow, the glow that a strong light makes in the lens.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;

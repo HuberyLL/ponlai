@@ -250,6 +250,13 @@ export class Sight {
 
 	}
 
+	/** The same of the frame before, whatever size that had. */
+	get had(): Sighted {
+
+		return this.from.pictures[ this.turn ^ 1 ];
+
+	}
+
 	/** The clouds' shade in the air before them (before.wgsl). */
 	get shade(): GpuTexture {
 

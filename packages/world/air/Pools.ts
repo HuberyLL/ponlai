@@ -106,6 +106,9 @@ export class Pools {
 	/** What makes it uneven, for whoever else makes clouds of anything. */
 	get grain(): Bindings { return { grains: this.grains, rolling_: this.rolling }; }
 
+	/** What the eye saw of it in the last picture ( land/unseen.wgsl ). */
+	get had(): Bindings { return { had_pools: this.last?.light ?? this.none, had_pools_far: this.last?.far ?? this.none }; }
+
 	/** What a shader that asks for its shade is given. */
 	get lies(): Bindings { return { pools: this.numbers, pooled: this.stands, pools_by: this.smooth }; }
 

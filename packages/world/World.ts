@@ -23,6 +23,7 @@ import { BUFFER, Sizes, TEXTURE, WGSL, type Bindings, type ComputePass, type Enc
 import fog from './air/fog.wgsl?raw';
 import heaven from './air/heaven.wgsl?raw';
 import { Pools, POOLS } from './air/Pools.ts';
+import hides from './air/hides.wgsl?raw';
 import upon from './air/poolsupon.wgsl?raw';
 import { AIR_LIT, Airs } from './air/Airs.ts';
 import { Drift } from './air/Drift.ts';
@@ -32,6 +33,7 @@ import { Hides } from './guests/Hides.ts';
 import type { Guest, Lit, Moment } from './guests/Guest.ts';
 import held from './guests/held.wgsl?raw';
 import coat from './land/coat.wgsl?raw';
+import unseen from './land/unseen.wgsl?raw';
 import corner from './land/corner.wgsl?raw';
 import ground from './land/ground.wgsl?raw';
 import land from './land/land.wgsl?raw';
@@ -364,7 +366,7 @@ export class OpenWorld {
 			far.draw( over, 'eye', uniform, smoothly );
 			over.end();
 			const coating = encoder.beginComputePass( { label: 'ground, coat' } );
-			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0 } ).run( coating, { ...lies, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, hides, unseen, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0 } ).run( coating, { ...lies, ...sky.had, ...this.pools.had, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 			coating.end();
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, { ...water.lies, roofs: lies.roofs } );
 			// ( the things and the ground have told of every pixel by now: a guest that stands before them tells of its own )
@@ -429,10 +431,10 @@ export class OpenWorld {
 			const pools = this.pools.look( ( name, code, bindings, x, y, z, entry ) => run( name, code, bindings, x, y, z, entry, RIMS ), aloft, t.front, this.fog[ 2 ], n );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows, near: t.near, nearer: this.nearer }, ...half );
 			this.hollowed = hollows;
-			run( 'light', [ ...aloft, upon, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, ...pools, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', { ...RIMS, ...this.shaded } );
-			run( 'water', [ ...aloft, upon, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, ...pools, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: this.around?.beamed ? t.watered : this.bareLaid, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
-			run( 'free', [ ...aloft, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
-			run( 'heaven', [ ...aloft, upon, heaven ], { fronts: t.front, depths: t.depth, before: t.wetted, after: t.lit, fog: this.fog[ 2 ], ...pools, ...beyond }, ...whole, 1, 'main', RIMS );
+			run( 'light', [ ...aloft, hides, upon, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, ...pools, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', { ...RIMS, ...this.shaded } );
+			run( 'water', [ ...aloft, hides, upon, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, ...pools, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: this.around?.beamed ? t.watered : this.bareLaid, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
+			run( 'free', [ ...aloft, hides, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
+			run( 'heaven', [ ...aloft, hides, upon, heaven ], { fronts: t.front, depths: t.depth, before: t.wetted, after: t.lit, fog: this.fog[ 2 ], ...pools, ...beyond }, ...whole, 1, 'main', RIMS );
 			within( 'level', ( pass ) => sky.level( pass ) );
 
 		} ) );

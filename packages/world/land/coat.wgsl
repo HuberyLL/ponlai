@@ -1,4 +1,4 @@
-// needs: frame.wgsl, ground.wgsl
+// needs: frame.wgsl, ground.wgsl, unseen.wgsl
 // What the ground looks like in each pixel where nothing stands before it, from what land.wgsl has left there: its colour and roughness, and the way it faces.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 15 ) var ids: texture_2d<u32>;                    // which thing's triangle is seen
@@ -13,6 +13,8 @@
 const NOTHING = 0xffffffffu;
 /** what the ground under a puddle is called in the fourth number of `moves` ( light/faces.wgsl ) */
 const PUDDLED = 163.0;
+/** and of what colour it is where clouds hide it altogether: about the mean of all */
+const HIDDEN = vec3f( 0.3, 0.31, 0.25 );
 
 /** How far apart on the triangle what this pixel sees is from what the one beside it does, whose way is `beside`. */
 fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
@@ -33,6 +35,14 @@ fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
 	let far = distance( p, frame.eye.xyz );
 	let way = wayOf( &frame, uv );
 	let faces = textureLoad( lying, at.xy, 0 );
+	if ( unseen( p, far ) ) {
+
+		textureStore( colours, at.xy, vec4f( HIDDEN, 1 ) );
+		textureStore( facing, at.xy, vec4f( faces.xy, 1, toldOf( 0, 1 ) ) );
+		textureStore( moves, at.xy, vec4f( 0 ) );
+		return;
+
+	}
 	let own = round8( faces.zw );
 	// ( as fine as the finished picture shows it )
 	let dx = stepTo( wayOf( &frame, uv + vec2f( frame.shown.z, 0 ) ), way, far, own );

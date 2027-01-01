@@ -317,6 +317,9 @@ export class Sky {
 
 	}
 
+	/** The clouds as the eye saw them in the last picture ( land/unseen.wgsl ). */
+	get had(): Bindings { const { light, far } = this.live!.picture.had; return { had_front: light, had_far: far }; }
+
 	/** What stands beyond the clouds, and what the rest of the picture of the sky needs. `seen`: as the picture looks, with its shift, and as large as it is drawn; `fronts`: how deep what stands before it lies there. */
 	beyondIt( { toward, right, up: over, wide, half }: View, [ jx, jy ]: readonly [ number, number ], size: readonly [ number, number ], fronts?: GpuTexture ): Bindings {
 
