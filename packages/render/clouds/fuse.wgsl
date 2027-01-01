@@ -31,6 +31,7 @@ override NEAR: f32 = 1.6;		// how fast a look's say falls with the square of how
 const WIDE = 0.1;				// and that of its little say, where nothing better is known
 const LITTLE = 0.002;
 const GUESSED = 0.03;			// the say of one whose light was only guessed. One that did not know a part of its way has none, where there is any other: the sun would shine through the gap
+const SOFT_TILL = 0.8;		// what less than so much is known of is softer than it will be
 const SOLID = 0.25;			// what hides so much counts as a cloud that hides what is behind it
 const NEARER = 0.8;			// and one that is at so much of another's distance as nearer than that
 
@@ -203,6 +204,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	var kept = vec3f( 0.0 );
 	var flash = vec4f( 0.0 );		// w: how much is known of it
 	var many = 0.0;
+	var broad = vec4f( 0.0 );		// the same of all looks near by, hardly fewer where they are a little farther off
+	var broad_kept = vec3f( 0.0 );
 	var spare = vec4f( 0.0 );
 	var spare_kept = vec3f( 0.0 );
 	var spares = 0.0;
@@ -241,6 +244,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 			if ( STRUCK ) { let one = vec4f( unpack2x16float( flashes[ shot ].x ), unpack2x16float( flashes[ shot ].y ) ); flash += exp( - far * WIDE ) * one.w * vec4f( one.xyz, 1.0 ); }
 			many += w;
 			there += w * hides;
+			broad += wide * s.light;
+			broad_kept += wide * clear;
 			seen += wide * vec4f( hides, 1.0 );
 			if ( s.hides > SOLID && s.far < near.x ) { near = vec2f( s.far, f32( s.kind ) ); }
 
@@ -250,7 +255,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 	// Where what is here now was in the frame before. Most of it goes with the clouds that are seen here now and were seen there
 	let d = way_at( p );
-	seen /= max( seen.w, 1e-9 );
+	let all_near = seen.w;
+	seen /= max( all_near, 1e-9 );
 	var at = stood( d, seen.xyz );
 	var known = 0.0;
 	var old_far = vec4f( 0.0 );
@@ -295,6 +301,11 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	else if ( drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
 	if ( drifts > 1.0 && ! within && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
 	known *= E.lasts;
+	// ( a place of which nothing is known yet begins soft and gets clear by and by: at once as fine as it can be, each texel would tell of the one look nearest to it, and a sky that a mountain gives free would be sand )
+	let soft = select( 0.0, smoothstep( SOFT_TILL, 0.2, known ), all_near > 1e-4 );
+	light = mix( light, broad / max( all_near, 1e-9 ) * many, soft );
+	kept = mix( kept, broad_kept / max( all_near, 1e-9 ) * many, soft );
+	there = mix( there, seen.xyz * many, soft );
 	var old = vec4f( 0.0 );
 	var old_kept = vec3f( 0.0 );
 	if ( known > 0.0 ) {
@@ -387,9 +398,17 @@ fn sought( d: vec3f, drifts: f32 ) -> Was {
 
 }
 // Who flies in the thick of a cloud has left behind by the next picture all that he sees of it in this one: nothing would ever be known, and a few looks
-// alone would tell of each place, another thing every time. But there it is the same mist on all sides. So what was seen that way goes on.
+// alone would tell of each place, another thing every time. But there it is the same mist on all sides. So what was seen that way goes on. That holds for
+// all that is passed within SOON: a mist has no face, and taken to where its middle distance says it would be drawn out into rays.
 const THICK = 0.97;
-fn wrapped( clouds: vec3f ) -> bool { return clouds.y > THICK && clouds.x < NEAREST * clouds.y; }
+const SOON = 0.8;				// s,
+const LASTS = 0.4;				// and as many in which what was known counts for a third ( Sight.ts ): that tells how long the last picture stood
+fn wrapped( clouds: vec3f ) -> bool {
+
+	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( - LASTS * log( clamp( E.lasts, 1e-6, 0.9999 ) ), 1e-3 );
+	return clouds.y > THICK && clouds.x < 0.001 * SOON * fast * clouds.y;
+
+}
 fn same_way( d: vec3f ) -> Was {
 
 	let uv = was_at( E.eye.xyz + d * SKY, 0u );
