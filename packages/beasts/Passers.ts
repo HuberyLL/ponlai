@@ -19,6 +19,8 @@ interface Placed { x: number; z: number; heading: number; speed: number }
 
 /** the times at which it is looked at whether they touch ( s ), and how far off one passes another ( m ) */
 const WHEN = [ 0.25, 0.6, 1, 1.5, 2.1, 2.8, 3.6 ], SOON = 4, GAP = 0.5;
+/** how far from the middle of a round of one's body its flesh is struck, of the round: a round is as broad as what stands out of it; and how much farther off a part of it counts for each metre that it is from its middle */
+const INTO = 0.8, TRUNK = 0.6;
 /** the most rounds that a body is told by */
 const MOST = 5;
 const G = 9.81;
@@ -51,6 +53,23 @@ export function nearest( others: readonly Passer[], [ x, y, z ]: Readonly<Vec>, 
 	let who: Passer | null = null, least = far * far;
 	for ( const o of others ) { const d = ( o.x - x ) ** 2 + ( o.y - y ) ** 2 + ( o.z - z ) ** 2; if ( d < least ) { least = d; who = o; } }
 	return who;
+
+}
+/** Where a blow from a place finds one: not in the middle of a long body but on the side of it that is turned there, as high as its middle; and on its trunk rather than its tail, however long that is. One in the air is told by its middle: about that there is but wing. */
+export function struckAt( { x, y, z, lies, heading }: Passer, from: Readonly<Vec>, aloft: boolean ): Vec {
+
+	if ( aloft ) return [ x, y, z ];
+	const s = Math.sin( heading ), c = Math.cos( heading ), at: Vec = [ 0, y, 0 ];
+	const parts = lies.map( ( { ahead, aside, r } ) => {
+
+		const px = x + ahead * s + aside * c, pz = z + ahead * c - aside * s, dx = from[ 0 ] - px, dz = from[ 2 ] - pz, far = Math.hypot( dx, dz ), to = Math.min( INTO * r / Math.max( far, 1e-3 ), 1 );
+		return { r, costs: far - r + TRUNK * Math.abs( ahead ), x: px + dx * to, z: pz + dz * to };
+
+	} ), least = Math.min( ...parts.map( ( { costs } ) => costs ) );
+	// ( where two parts of it are as near it is between them, so that it never leaps from one to the other )
+	let all = 0;
+	for ( const p of parts ) { const w = Math.exp( - 3 * ( p.costs - least ) / p.r ); all += w; at[ 0 ] += w * p.x; at[ 2 ] += w * p.z; }
+	return [ at[ 0 ] / all, y, at[ 2 ] / all ];
 
 }
 /** Whom one keeps its eyes on: the nearest to it, and then that one for as long as it is in sight. */

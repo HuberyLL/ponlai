@@ -4,7 +4,9 @@
 // on the ground its leg is a spring, and all that steers it is where the foot comes down: half of the way ahead that it
 // will go over it, and further ahead to slow down, further behind to hasten. So it leans, starts and stops as something
 // that has to balance, and no hop is like another. What hangs on it — chest, neck, head and tail — comes after, late.
+import { bearingOf } from './Bearing.ts';
 import { Bones, type BodyHead } from './Body.ts';
+import { Fight } from './Fight.ts';
 import type { GroundAt } from './FourLegs.ts';
 import type { Wish } from './Goer.ts';
 import { Tail } from './Tail.ts';
@@ -26,11 +28,18 @@ export interface OneLegged extends BodyHead {
 }
 
 const LEFT: Vec = [ 1, 0, 0 ], AHEAD: Vec = [ 0, 0, 1 ], G = 9.81;
+/** how far off facing whom it is at it stands and lets that be ( rad ) */
+const TURNS = 0.12;
+/** how far its leg folds at most ( of how it is bent at rest ) */
+const BENDS = 1.75;
 const flat = ( v: Vec ) => Math.hypot( v[ 0 ], v[ 2 ] );
 
 export class OneLeg {
 
 	readonly bones: Bones;
+	/** what it does when it fights; while that leads it, where it takes off from and by how much it was beside its way as it began */
+	readonly fight: Fight;
+	private leaps: { from: Vec; off: Vec; down: boolean } | null = null;
 	/** where its hip is, how fast that goes, and the way it faces */
 	readonly at: Vec;
 	readonly way: Vec = [ 0, 0, 0 ];
@@ -86,6 +95,7 @@ export class OneLeg {
 		this.over0 = sub( rest[ leg[ 3 ] ], rest[ body.tip ] );
 		this.nose0 = Math.atan2( nose[ 0 ], nose[ 2 ] );
 		this.yaw = new Spring( start.heading );
+		this.fight = new Fight( { high: body.high, front: rest[ body.nose ][ 2 ] - rest[ leg[ 0 ] ][ 2 ], slow: Math.max( 0.5, Math.sqrt( body.high / 1.1 ) ), runs: 1.2 * Math.sqrt( G * body.high ), bears: bearingOf( body ) } );
 		this.planted = start.heading;
 		this.stand = new Spring( body.high );
 		this.at = [ start.x, ground( start.x, start.z ) + body.high, start.z ];
@@ -121,7 +131,12 @@ export class OneLeg {
 	}
 	step( dt: number, wish: Wish ): void {
 
-		const { at, way, slow, body } = this, want = this.wanted( wish ), hop = this.hop( Math.max( flat( want ), this.speed ) ), going = wish.speed > 0.05;
+		const { at, way, slow, body, fight } = this, asks = fight.step( dt, { x: at[ 0 ], z: at[ 2 ], heading: this.yaw.value, speed: this.speed } );
+		if ( asks ) wish = asks; else if ( fight.leads ) wish = { heading: this.yaw.value, speed: 0, look: fight.eyes };
+		if ( fight.leads && ( this.leaps || this.does === 'stands' ) ) { this.led( dt, wish ); return; }
+		this.leaps = null;
+		// (it turns to whom it is at by hopping where it is)
+		const want = this.wanted( wish ), hop = this.hop( Math.max( flat( want ), this.speed ) ), going = wish.speed > 0.05 || asks !== null && Math.abs( angle( wish.heading - this.yaw.value ) ) > TURNS;
 		this.time += dt;
 		this.been += dt;
 		if ( this.does === 'stands' ) {
@@ -167,11 +182,53 @@ export class OneLeg {
 		this.yaw.step( this.yaw.value + turn, ( this.does === 'flies' ? 1.15 : 0.55 ) / slow, dt );
 
 		if ( this.does === 'flies' ) this.fly( dt, want, going );
+		this.ends( dt, wish );
+
+	}
+	/** All of it but where its hip and its hoof are. */
+	private ends( dt: number, wish: Wish ): void {
+
+		const { body } = this;
 		this.nod( dt, wish );
 		this.lay( dt );
 		this.tail.step( dt, this.bones.at[ body.tail[ 0 ] ], ( i ) => this.carried( i ), this.ground );
 		this.tail.turns( this.bones.turn[ body.spine[ 0 ] ] ).forEach( ( q, i ) => this.bones.point( body.tail[ i ], q ) );
 		this.bones.lay( this.bones.at[ 0 ] );
+
+	}
+	/** As a move has it: it stands on its hoof, or it is thrown from there to where that comes down. */
+	private led( dt: number, wish: Wish ): void {
+
+		const { at, way, slow, body, fight, stand } = this, place = fight.after(), air = fight.air, was: Vec = [ ...at ];
+		this.leaps ??= { from: this.toe, off: [ at[ 0 ] - place.x, 0, at[ 2 ] - place.z ], down: false };
+		const { leaps } = this, { off } = leaps, flies = air !== null && air.from <= 0 && air.to > 0, part = air ? clamp( - air.from / ( air.to - air.from ), 0, 1 ) : 0;
+		leaps.off = times( off, Math.exp( - 5 * dt ) );
+		// (it comes down on its whole weight, and gives way under it)
+		if ( air && air.to <= 0 && ! leaps.down ) { leaps.down = true; stand.speed = - 0.42 * G * ( air.to - air.from ) / 2; }
+		// (no lower than its leg folds)
+		const folded = this.bent( BENDS ), least = this.over0[ 1 ] + Math.hypot( folded.y, folded.z );
+		stand.step( Math.max( body.high * ( 0.985 + fight.of( 'hips' ) ), least ), ( flies ? 3 : 1.7 ) / slow, dt, 0.62 );
+		if ( stand.value < least ) { stand.value = least; stand.speed = Math.max( stand.speed, 0 ); }
+		const x = place.x + leaps.off[ 0 ], z = place.z + leaps.off[ 2 ];
+		if ( air ) {
+
+			const down = fight.after( Math.max( air.to, 0 ) ), to = this.under( [ down.x + leaps.off[ 0 ], 0, down.z + leaps.off[ 2 ] ], down.heading ), k = ease( 0, 1, part ), tuck = Math.sin( Math.PI * part );
+			this.toe = [ mix( leaps.from[ 0 ], to[ 0 ], k ), mix( leaps.from[ 1 ], to[ 1 ], k ) + 0.9 * place.up + 0.16 * body.high * tuck ** 1.5, mix( leaps.from[ 2 ], to[ 2 ], k ) ];
+			this.hoof = mix( this.hoof, flies ? 0.7 * tuck : 0, Math.min( 1, 14 * dt ) );
+			at[ 1 ] = mix( leaps.from[ 1 ], to[ 1 ], k ) + stand.value + place.up;
+
+		} else at[ 1 ] = this.toe[ 1 ] + stand.value;
+		at[ 0 ] = x;
+		at[ 2 ] = z;
+		const fell = way[ 1 ];
+		for ( const k of [ 0, 1, 2 ] ) way[ k ] = dt ? ( at[ k ] - was[ k ] ) / dt : 0;
+		this.load = flies ? 0 : clamp( mix( this.load, 1 + ( way[ 1 ] - fell ) / Math.max( dt, 1e-3 ) / G, 0.4 ), 0, 5 );
+		this.does = flies ? 'flies' : 'stands';
+		this.been = 0;
+		this.yaw.value = place.heading;
+		this.yaw.speed = 0;
+		this.ends( dt, wish );
+		if ( ! flies ) { way[ 0 ] = way[ 2 ] = 0; way[ 1 ] = stand.speed; }
 
 	}
 	private press( lasts: number, high: number, speed: number ): void {
@@ -215,6 +272,13 @@ export class OneLeg {
 		else this.press( hop.press, at[ 1 ] - foot[ 1 ], way[ 1 ] );
 
 	}
+	/** Its leg with knee and hock bent by so much of their bend at rest: how each link leans, and where its lower end is from the hip. */
+	private bent( k: number ): { as: number[]; y: number; z: number } {
+
+		const { links, points: [ a, b, c ] } = this, as = [ a, a + k * ( b - a ), a + k * ( c - a ) ];
+		return { as, z: as.reduce( ( s, x, i ) => s + links[ i ] * Math.sin( x ), 0 ), y: - as.reduce( ( s, x, i ) => s + links[ i ] * Math.cos( x ), 0 ) };
+
+	}
 	/** All that is not the leg: it leans, and nods a moment after what the ground does to it. */
 	private nod( dt: number, wish: Wish ): void {
 
@@ -234,13 +298,13 @@ export class OneLeg {
 	/** Where every bone is. */
 	private lay( dt: number ): void {
 
-		const { bones, body, at, yaw: { value: yaw } } = this, trunk = facing( yaw, this.nods.value, this.leans.value ), [ hip, knee, hock, over ] = body.leg;
+		const { bones, body, at, yaw: { value: yaw } } = this, { fight } = this, turns = fight.of( 'yaw' ), shakes = 0.02 * fight.of( 'shakes' ) * Math.sin( 55 * this.time / this.slow ), trunk = facing( yaw + turns, this.nods.value + 0.8 * fight.of( 'rears' ), this.leans.value + fight.of( 'roll' ) ), [ hip, knee, hock, over ] = body.leg;
 		bones.clear();
 		bones.point( body.spine[ 0 ], trunk );
-		body.spine.slice( 1 ).forEach( ( b ) => bones.point( b, after( trunk, about( LEFT, - this.chest.value ) ) ) );
+		body.spine.slice( 1 ).forEach( ( b ) => bones.point( b, after( trunk, about( LEFT, - this.chest.value - 0.5 * fight.of( 'arch' ) ) ) ) );
 		// ---- neck and head
 		const n = body.neck.length + 1, look = this.gaze[ 0 ].value - this.nose0;
-		[ ...body.neck, body.head ].forEach( ( b, i ) => { const k = ( i + 1 ) / n; bones.point( b, facing( yaw + k * look, mix( this.nods.value, 0.25 * this.nods.value + this.gaze[ 1 ].value, k ) + this.chest.value + k * this.bows.value, mix( this.leans.value, 0.3 * this.leans.value, k ) ) ); } );
+		[ ...body.neck, body.head ].forEach( ( b, i ) => { const k = ( i + 1 ) / n; const top = i === n - 1 ? 1 : 0; bones.point( b, facing( yaw + turns + k * look + k * fight.of( 'neckYaw' ) + top * fight.of( 'headYaw' ), mix( this.nods.value, 0.25 * this.nods.value + this.gaze[ 1 ].value, k ) + this.chest.value + k * this.bows.value + 0.5 * fight.of( 'rears' ) + ( 0.4 + 0.6 * k ) * fight.of( 'neck' ) + top * fight.of( 'head' ) + shakes * k, mix( this.leans.value, 0.3 * this.leans.value, k ) + top * fight.of( 'headRoll' ) ) ); } );
 		// (on the ground its foot stays turned as it came down)
 		this.planted = yaw + clamp( angle( this.planted - yaw ), - 0.7, 0.7 ) * ( this.does === 'flies' ? Math.exp( - 16 * dt ) : 1 );
 		// ---- the leg: in the last part of a press the heel comes up, and the hoof turns over its tip
@@ -251,10 +315,10 @@ export class OneLeg {
 		// (a leg stretched out takes its foot along)
 		if ( far > 0.94 * most ) { const soft = most - 0.06 * most * Math.exp( - ( far - 0.94 * most ) / ( 0.06 * most ) ); to = to.map( ( x ) => x * soft / far ) as Vec; far = soft; }
 		// (knee and hock bend alike: by as much of their bend at rest as brings the ends so near)
-		const { links, points } = this, chain = ( k: number ) => { const a = points[ 0 ], b = a + k * ( points[ 1 ] - points[ 0 ] ), c = b + k * ( points[ 2 ] - points[ 1 ] ), as = [ a, b, c ]; return { as, z: as.reduce( ( s, x, i ) => s + links[ i ] * Math.sin( x ), 0 ), y: - as.reduce( ( s, x, i ) => s + links[ i ] * Math.cos( x ), 0 ) }; };
-		let low = 0.05, high = 1.75;
-		for ( let i = 0; i < 24; i ++ ) { const k = ( low + high ) / 2, { y, z } = chain( k ); if ( Math.hypot( y, z ) > far ) low = k; else high = k; }
-		const { as, y, z } = chain( low ), swing = between( unit( turned( facing( yaw ), [ 0, y, z ] ) ), unit( to ) ), twist = angle( this.planted - yaw );
+		const { points } = this;
+		let low = 0.05, high = BENDS;
+		for ( let i = 0; i < 24; i ++ ) { const k = ( low + high ) / 2, { y, z } = this.bent( k ); if ( Math.hypot( y, z ) > far ) low = k; else high = k; }
+		const { as, y, z } = this.bent( low ), swing = between( unit( turned( facing( yaw ), [ 0, y, z ] ) ), unit( to ) ), twist = angle( this.planted - yaw );
 		[ hip, knee, hock ].forEach( ( b, i ) => bones.point( b, after( swing, after( facing( yaw + twist * i / 3 ), about( LEFT, points[ i ] - as[ i ] ) ) ) ) );
 		bones.point( over, foot );
 		bones.lay( [ 0, 0, 0 ] );
@@ -266,7 +330,7 @@ export class OneLeg {
 	private carried( i: number ): Vec {
 
 		const { time, seed, body } = this, trunk: Turn = this.bones.turn[ body.spine[ 0 ] ], f = i / Math.max( body.tail.length - 1, 1 ), stir = 0.5 + 0.5 * wander( 0.3 * time, seed + 21 );
-		return turned( trunk, turned( about( AHEAD, ( 0.12 + 0.5 * stir ) * f * Math.sin( 3.1 * time / this.slow - 2.4 * f ) ), this.tail.resting( i ) ) );
+		return turned( trunk, turned( facing( - ( 0.5 + 0.5 * f ) * this.fight.of( 'tailSide' ), - ( 0.5 + 0.5 * f ) * this.fight.of( 'tail' ) ), turned( about( AHEAD, ( 0.12 + 0.5 * stir ) * f * Math.sin( 3.1 * time / this.slow - 2.4 * f ) ), this.tail.resting( i ) ) ) );
 
 	}
 

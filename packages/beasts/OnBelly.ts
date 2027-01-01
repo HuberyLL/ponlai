@@ -4,13 +4,16 @@
 // one before as its bone is long, and pushes itself off in the bends. So a snake that stands lies as it came, and one that turns goes round
 // through the same bend from its neck to its tail. Its weight lies on the ground: it follows that, bridges what is hollow, and where its
 // way crosses its own body it goes over that. When it stands it lifts its head to look about, and its tongue tells it what is there.
+import { bearingOf } from './Bearing.ts';
+import { Bent } from './Bent.ts';
 import { Bones } from './Body.ts';
+import { Fight } from './Fight.ts';
 import type { GroundAt } from './FourLegs.ts';
 import { Goer, type Means, type Wish } from './Goer.ts';
 import { borne, Heads, necksOf } from './Heads.ts';
 import type { LongHead } from './LongBody.ts';
 import { Beating, Wings, type Beat, type Flies } from './Wings.ts';
-import { about, add, after, angle, blend, clamp, cross, ease, facing, laid, mix, size, Spring, sub, unit, wander, type Turn, type Vec } from './turns.ts';
+import { about, add, after, angle, blend, clamp, cross, dot, ease, facing, laid, mix, size, Spring, sub, turned, unit, wander, type Turn, type Vec } from './turns.ts';
 
 /** Lengths are parts of its own. */
 export interface Creeps {
@@ -47,9 +50,17 @@ export class OnBelly {
 	readonly body: LongHead;
 	readonly bones: Bones;
 	readonly goer: Goer;
+	/** how far forward a move has shot it ( of its height ) */
+	private shot = 0;
+	/** what it does when it fights, and how it bends by it */
+	readonly fight: Fight;
+	private readonly bent: Bent;
+	/** where its head is, once that is laid over how it lies */
+	private root: Vec = [ 0, 0, 0 ];
 	time = 0;
 
 	private readonly means: Means;
+	private readonly usual: Means;
 	private readonly ground: GroundAt;
 	private readonly seed: number;
 	private readonly creeps: Creeps;
@@ -84,16 +95,20 @@ export class OnBelly {
 		this.bones = new Bones( body );
 		const L = body.long, { spine } = body, all = meansOf( L );
 		this.means = { ...all };
+		this.usual = all;
 		const necks = necksOf( body );
 		this.creeps = necks.length ? MANY_HEADED : body.wings.length ? WITH_WINGS : PYTHON;
 		const easy = creepsBy( L );
 		this.wings = beat && body.wings.length ? { all: new Wings( body, { ...FLIES, beat, ease: easy }, easy, seed ), beating: new Beating( FLIES, Math.sqrt( body.wings[ 0 ].long ), seed ), shut: new Spring( 1 ), on: spine.indexOf( body.up[ body.wings[ 0 ].bones[ 0 ] ] ) } : null;
-		this.heads = new Heads( necks, seed, L / 3 );
+		this.heads = new Heads( necks, body.at, seed, L / 3 );
 		this.chest = necks.length ? spine.indexOf( body.up[ necks[ 0 ][ 0 ] ] ) : 0;
 		this.goer = new Goer( this.means, at.x, at.z, at.heading );
 		this.links = spine.map( ( b, i ) => i + 1 < spine.length ? size( sub( body.at[ spine[ i + 1 ] ], body.at[ b ] ) ) : L / spine.length );
 		this.thick = [ ...body.girth ?? spine.map( () => 0.025 * L ), 0 ];
 		this.over = this.links.map( () => 0 );
+		const high = 0.2 * L, slow = clamp( Math.sqrt( high / 1.1 ), 0.5, 3 );
+		this.fight = new Fight( { high, front: 0, slow, runs: 0.62 * easy, creeps: true, bears: bearingOf( body ) } );
+		this.bent = new Bent( this.fight, this.links.reduce( ( all, l ) => [ ...all, all[ all.length - 1 ] + l ], [ 0 ] ), 0.44, [ 1, 1 ] );
 		this.over.push( 0 );
 		this.tongue = body.hangs.find( ( { kind } ) => kind === 'tongue' )?.bones ?? [];
 		this.wound = seed * 2.4;
@@ -155,11 +170,22 @@ export class OnBelly {
 
 		const { goer, body: { long: L }, creeps: { bends, tight } } = this;
 		this.time += dt;
+		const { fight } = this, asks = fight.step( dt, goer ), eyes = fight.eyes;
+		if ( asks ) wish = asks; else if ( fight.leads ) wish = { heading: goer.heading, speed: 0, look: eyes };
 		// (it cannot turn where it lies: the slower it goes the slower it comes round)
 		this.means.turns = 0.004 + goer.speed / ( tight * L );
+		// (who fights does all of it as hard as it can)
+		const { usual, means } = this, hard = fight.does ? 6 : 1;
+		means.starts = usual.starts * hard;
+		means.brakes = usual.brakes * hard;
+		means.bends = usual.bends * hard;
 		// (one that is to turn has to go for it)
 		const off = Math.abs( angle( wish.heading - goer.heading ) );
 		goer.step( dt, off > 0.6 && wish.speed > 0 ? { ...wish, speed: wish.speed * 1.6 } : wish );
+		// (as it strikes all of it shoots forward; it does not draw that back again)
+		const on = fight.of( 'ahead' ), shoots = Math.max( 0, on - this.shot ) * fight.body.high;
+		this.shot = on;
+		if ( shoots ) { goer.x += Math.sin( goer.heading ) * shoots; goer.z += Math.cos( goer.heading ) * shoots; }
 		this.wound += goer.speed * dt / ( bends.long * L ) * 2 * Math.PI;
 		const side = this.aside( this.wound ), s = Math.sin( goer.heading ), c = Math.cos( goer.heading ), x = goer.x + c * side, z = goer.z - s * side, { track } = this, last = track[ track.length - 1 ], far = Math.hypot( x - last.x, z - last.z );
 		const now = { s: last.s + far, x, z };
@@ -171,7 +197,10 @@ export class OnBelly {
 		const head = this.joints[ 0 ], neck = this.joints[ 2 ], way = unit( [ head[ 0 ] - neck[ 0 ], 0, head[ 2 ] - neck[ 2 ] ] ), left = cross( UP, way ), to = wish.look ? unit( sub( wish.look, head ) ) : unit( add( add( way, left, ( 0.1 + 0.9 * this.lifted.value ) * wander( 0.23 * this.time, this.seed ) ), UP, - 0.06 + 0.1 * wander( 0.31 * this.time, this.seed + 2 ) ) );
 		// (no further round than its neck lets it)
 		const aim = unit( blend( way, to, ease( - 0.7, 0.5, to[ 0 ] * way[ 0 ] + to[ 2 ] * way[ 2 ] ) * 0.9 ) );
-		this.gaze = unit( blend( this.gaze, aim, 1 - Math.exp( - dt * 2.6 / Math.sqrt( L / 10 ) ) ) );
+		this.bent.step( dt, head, way, eyes );
+		// (nor does it look round to whom it has behind it: its head would turn over)
+		const at = eyes && unit( sub( eyes, this.root ) );
+		this.gaze = unit( blend( this.gaze, at ? unit( blend( way, at, 0.95 * ease( - 0.9, - 0.1, dot( at, way ) ) ) ) : aim, 1 - Math.exp( - dt * ( eyes ? 7 : 2.6 ) / Math.sqrt( L / 10 ) ) ) );
 		if ( this.chest ) { const on = Math.atan2( way[ 0 ], way[ 2 ] ), { gaze } = this; this.heads.step( dt, this.time, angle( Math.atan2( gaze[ 0 ], gaze[ 2 ] ) - on ), Math.asin( clamp( gaze[ 1 ], - 1, 1 ) ), stands ); }
 		if ( this.wings ) this.flaps( dt, goer.speed / creepsBy( L ), stands * looks );
 		this.lay( dt );
@@ -183,8 +212,10 @@ export class OnBelly {
 	private flaps( dt: number, quick: number, rears: number ): void {
 
 		const { shut, beating } = this.wings!, hastens = ease( 0.36, 0.56, quick ), opens = Math.max( hastens, 0.85 * ease( 0.6, 1, rears ), 0.14 * ease( 0.75, 0.95, wander( 0.21 * this.time, this.seed + 61 ) ) );
-		shut.step( 1 - opens, 0.8, dt );
-		if ( opens > 0.3 ) beating.step( dt, 0.2 + 0.5 * hastens, 0 );
+		const told = this.fight.of( 'wings' ), beats = this.fight.of( 'beats' );
+		shut.step( 1 - Math.max( opens, clamp( told, 0, 1 ) ), told ? 2.2 : 0.8, dt );
+		if ( beats < - 0.4 ) beating.raises( dt, 1 );
+		else if ( Math.max( opens, told ) > 0.3 ) beating.step( dt, 0.2 + 0.5 * hastens + 1.5 * beats, 0 );
 		else beating.rests( dt );
 
 	}
@@ -245,6 +276,10 @@ export class OnBelly {
 		const flat = joints.map( ( p, k ) => k > 1 && k < n - 1 ? Math.max( p[ 1 ], ( joints[ k - 1 ][ 1 ] + joints[ k + 1 ][ 1 ] ) / 2 ) : p[ 1 ] );
 		joints.forEach( ( p, k ) => { p[ 1 ] = flat[ k ]; } );
 		this.joints = joints;
+		const { fight } = this, { joints: laid_, ups } = this.bent.lay( joints, joints.map( () => UP ) );
+		// (what of it lies on the ground, stays there wherever it is thrown)
+		if ( fight.does || laid_[ n - 1 ] !== joints[ n - 1 ] ) laid_.forEach( ( p, k ) => { if ( p !== joints[ k ] ) p[ 1 ] = along * k / n > 0.44 * L ? high( k )( p[ 0 ], p[ 2 ] ) : Math.max( p[ 1 ], ground( p[ 0 ], p[ 2 ] ) + 0.94 * thick[ k ] ); } );
+		this.root = laid_[ 0 ];
 		// ---- what of it lies on what: that which came later on that which was there; told to the next step
 		const lies = joints.map( ( p, k ) => {
 
@@ -269,19 +304,21 @@ export class OnBelly {
 		bones.clear();
 		spine.forEach( ( b, k ) => {
 
-			const way = unit( sub( joints[ k ], joints[ k + 1 ] ) );
-			bones.point( b, this.lying( way ) );
+			const way = unit( sub( laid_[ k ], laid_[ k + 1 ] ) );
+			bones.point( b, this.lying( way, ups[ k ] ) );
 
 		} );
-		bones.point( head, this.lying( this.gaze ) );
-		if ( this.chest ) { const from = bones.pointed( spine[ this.chest ] )!, on = sub( joints[ this.chest ], joints[ this.chest + 3 ] ); this.heads.lay( bones, borne( from, facing( Math.atan2( on[ 0 ], on[ 2 ] ) ) ) ); }
+		bones.point( head, after( this.lying( this.gaze ), this.bent.head ) );
+		if ( this.chest ) this.heads.tells( { neck: fight.of( 'neck' ), head: fight.of( 'head' ), yaw: fight.of( 'neckYaw' ), wags: fight.of( 'headYaw' ), coils: Math.abs( fight.of( 'coils' ) ) }, true );
+		// (where it rears until its chest stands on end, ahead is where its belly is)
+		if ( this.chest ) { const from = bones.pointed( spine[ this.chest ] )!, on = unit( sub( laid_[ this.chest ], laid_[ this.chest + 3 ] ) ), ahead = add( on, turned( from, [ 0, 1, 0 ] ), - Math.max( 0, on[ 1 ] ) ); this.heads.lay( bones, borne( from, facing( Math.atan2( ahead[ 0 ], ahead[ 2 ] ) ) ) ); }
 		if ( this.wings ) { const { all, beating, shut, on } = this.wings, p = joints[ on ]; all.spread( bones, bones.pointed( spine[ on ] )!, beating, 0, this.time, dt || 1 / 60, clamp( shut.value, 0, 1 ), p[ 1 ] - ground( p[ 0 ], p[ 2 ] ) ); }
-		bones.lay( joints[ 0 ] );
+		bones.lay( this.root );
 		this.wings?.all.came( bones, dt ? null : [ 0, 0, 0 ] );
 
 	}
 	/** The turn of what lies along a way with its back up. */
-	private lying( way: Vec ): Turn { return laid( AHEAD, LEFT, way, unit( cross( UP, way ) ) ); }
+	private lying( way: Vec, up: Vec = UP ): Turn { return laid( AHEAD, LEFT, way, unit( cross( up, way ) ) ); }
 
 	/** Its tongue comes out, goes up and down twice and is in again. */
 	private tastes( dt: number ): void {
@@ -294,7 +331,7 @@ export class OnBelly {
 		const t = clamp( this.since / LASTS, 0, 1 ), out = ease( 0, 0.2, t ) * ease( 1, 0.75, t ), carried = bones.pointed( head )!, far = size( sub( at[ tongue[ n - 1 ] ], at[ tongue[ 0 ] ] ) ) * 1.5;
 		bones.slide( tongue[ 0 ], [ 0, 0, far * out ] );
 		tongue.forEach( ( b, k ) => bones.point( b, after( carried, about( LEFT, out * ( 0.12 + 0.42 * Math.sin( 2 * Math.PI * ( 2.6 * t - 0.12 * k ) ) ) * ( k + 1 ) / n ) ) ) );
-		bones.lay( this.joints[ 0 ] );
+		bones.lay( this.root );
 
 	}
 

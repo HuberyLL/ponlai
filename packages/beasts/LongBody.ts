@@ -6,12 +6,14 @@
 // next along; and its roll, which the head begins and the rest takes over as it comes there. Its legs are carried
 // along late, its whiskers later still. One with wings beats them when it climbs or hastens, and is borne up by that.
 import { bearingOf } from './Bearing.ts';
+import { Bent, lifted } from './Bent.ts';
 import { Bones, type BodyHead } from './Body.ts';
+import { Fight } from './Fight.ts';
 import { Flyer, type FlyWish } from './Flyer.ts';
 import { Tail } from './Tail.ts';
 import type { GroundAt } from './FourLegs.ts';
 import { Beating, BORNE, Wings, type Flies, type WingBones } from './Wings.ts';
-import { about, add, after, between, blend, clamp, cross, dot, ease, laid, mix, RAD, size, slerp, Spring, sub, times, turned, unit, wander, type Turn, type Vec } from './turns.ts';
+import { about, add, after, between, blend, clamp, cross, dot, ease, laid, mix, RAD, size, slerp, soft, Spring, sub, times, turned, unit, wander, type Turn, type Vec } from './turns.ts';
 
 export interface LongHead extends BodyHead {
 	plan: 'long';
@@ -62,14 +64,16 @@ export interface Swims {
 	nimble: number;
 	/** the steepest it climbs and dives ( rad ) */
 	steep: number;
+	/** how far its front bends and its end is thrown when it fights: 1 as a dragon's */
+	supple: [ number, number ];
 }
 
 /** Winds in every bend of its way. */
-const DRAGON: Swims = { winds: { side: 0.72, up: 0.5, long: 0.52 }, wave: { side: 0.03, up: 0.027, long: 0.62, slip: 0.76 }, grows: 1.1, idle: 0.2, looks: 1, firm: [ 2.6, 1.15, 0.62 ], damp: 0.42, draws: 0.55, banks: 0.5, tight: 0.115, load: 1.7, nimble: 1.6, steep: 1, flies: { rate: 2.45, beats: [ 3, 7 ], glides: [ 0.9, 2.2 ], bends: 0.5 } };
+const DRAGON: Swims = { winds: { side: 0.72, up: 0.5, long: 0.52 }, wave: { side: 0.03, up: 0.027, long: 0.62, slip: 0.76 }, grows: 1.1, idle: 0.2, looks: 1, firm: [ 2.6, 1.15, 0.62 ], damp: 0.42, draws: 0.55, banks: 0.5, tight: 0.115, load: 1.7, nimble: 1.6, steep: 1, supple: [ 1, 1 ], flies: { rate: 2.45, beats: [ 3, 7 ], glides: [ 0.9, 2.2 ], bends: 0.5 } };
 /** Swims with its tail from side to side, a few strokes and a glide, and turns on the spot. */
-const CARP: Swims = { winds: { side: 0.2, up: 0.2, long: 1.7 }, wave: { side: 0.1, up: 0, long: 0.95, slip: 0.72 }, grows: 1.9, idle: 0.35, looks: 0.35, firm: [ 3, 1.9, 1.3 ], damp: 0.5, draws: 1.2, banks: 0.7, tight: 0.42, load: 1.6, nimble: 2.4, steep: 1.1, coasts: { rate: 2.2, beats: [ 3, 6 ], glides: [ 0.6, 1.5 ] } };
+const CARP: Swims = { winds: { side: 0.2, up: 0.2, long: 1.7 }, wave: { side: 0.1, up: 0, long: 0.95, slip: 0.72 }, grows: 1.9, idle: 0.35, looks: 0.35, firm: [ 3, 1.9, 1.3 ], damp: 0.5, draws: 1.2, banks: 0.7, tight: 0.42, load: 1.6, nimble: 2.4, steep: 1.1, supple: [ 0.34, 0.8 ], coasts: { rate: 2.2, beats: [ 3, 6 ], glides: [ 0.6, 1.5 ] } };
 /** Swims with its tail up and down, slowly. */
-const WHALE: Swims = { winds: { side: 0.1, up: 0.14, long: 2.4 }, wave: { side: 0, up: 0.05, long: 1.25, slip: 0.8 }, grows: 2, idle: 0.1, looks: 0.12, firm: [ 1.3, 0.8, 0.55 ], damp: 0.7, draws: 1.5, banks: 0.6, tight: 0.7, load: 0.7, nimble: 0.55, steep: 0.7, flies: { rate: 1.7, beats: [ 2, 4 ], glides: [ 0.8, 1.8 ], bends: 0.5 } };
+const WHALE: Swims = { winds: { side: 0.1, up: 0.14, long: 2.4 }, wave: { side: 0, up: 0.05, long: 1.25, slip: 0.8 }, grows: 2, idle: 0.1, looks: 0.12, firm: [ 1.3, 0.8, 0.55 ], damp: 0.7, draws: 1.5, banks: 0.6, tight: 0.7, load: 0.7, nimble: 0.55, steep: 0.7, supple: [ 0.2, 0.6 ], flies: { rate: 1.7, beats: [ 2, 4 ], glides: [ 0.8, 1.8 ], bends: 0.5 } };
 /** A fish that has a bird's wings: it goes by both. */
 const WINGED: Swims = { ...CARP, wave: { side: 0.07, up: 0.012, long: 0.95, slip: 0.72 }, flies: { rate: 2.45, beats: [ 3, 6 ], glides: [ 0.8, 2 ], bends: 0.5 } };
 const SWIMS = { dragon: DRAGON, carp: CARP, winged: WINGED, whale: WHALE };
@@ -80,6 +84,10 @@ interface Been { s: number; at: Vec; way: Vec; up: Vec; bend: Vec }
 const AHEAD: Vec = [ 0, 0, 1 ], LEFT: Vec = [ 1, 0, 0 ], UP: Vec = [ 0, 1, 0 ], G = 9.81;
 /** how often its weight is worked out in a step */
 const FINE = 4;
+/** how high over the ground its middle and its jaw stay at least when it fights ( of how high it is to a move ), and how far its legs are laid back for want of room under it ( rad ) */
+const LIES = 0.1, NOSE = 0.03, FOLDS = 1.35;
+/** how high one with wings stays, of how long they are */
+const UNDER = 0.55;
 
 /** The length that the speeds of one so long are told by: a small one goes faster for its length than a large one, by the root of that, as all that swims ( m ). */
 export const briskOf = ( long: number ): number => Math.max( long, Math.sqrt( 10 * long ) );
@@ -92,6 +100,11 @@ export class LongBody {
 	readonly body: LongHead;
 	readonly bones: Bones;
 	readonly goer: Flyer;
+	/** what it does when it fights, how far that has all of it, and how it bends by it */
+	readonly fight: Fight;
+	private readonly fights = new Spring();
+	private readonly bent: Bent;
+	private at0: Vec | null = null;
 	time = 0;
 
 	private readonly swims: Swims;
@@ -108,6 +121,8 @@ export class LongBody {
 	private readonly flung: Vec[];
 	private readonly flying: Vec[];
 	private readonly lateLegs: Turn[];
+	/** how far each leg reaches ( m ) */
+	private readonly reaches: readonly number[];
 	private readonly hangs: Tail[];
 	private readonly tuck = new Spring( 0.6 );
 	/** where its head points, in the world */
@@ -139,6 +154,9 @@ export class LongBody {
 		this.goer = new Flyer( { starts: 0.12 * brisk, brakes: 0.09 * brisk, tight: swims.tight * L, load: swims.load, nimble: swims.nimble, steep: swims.steep }, start, way, 0.2 * brisk );
 		this.along = [ 0 ];
 		for ( const [ i, b ] of body.spine.entries() ) this.along.push( i + 1 < body.spine.length ? size( sub( body.at[ body.spine[ i + 1 ] ], body.at[ body.spine[ 0 ] ] ) ) : Math.max( L, this.along[ i ] + 1e-3 * b ) );
+		const high = 0.2 * L, slow = clamp( Math.sqrt( high / 1.1 ), 0.5, 3 );
+		this.fight = new Fight( { high, front: size( sub( body.nose, body.at[ body.head ] ) ), slow, runs: 0.6 * brisk * weighed( L, 25 ), brakes: 0.12 * brisk, hangs: 0.14, supple: swims.supple[ 0 ], bears: bearingOf( body ) } );
+		this.bent = new Bent( this.fight, this.along, 0.42, swims.supple );
 		// (it comes from behind, on the level, so that its body lies on a way that it has gone)
 		this.been.push( { s: 0, at: start, way, up: UP, bend: [ 0, 0, 0 ] } );
 		while ( this.been[ this.been.length - 1 ].s < 1.2 * L ) this.goes( 1 / 60, { way, speed: 0.2 * L * weighed( L, 25 ) } );
@@ -149,6 +167,7 @@ export class LongBody {
 		this.flung = this.along.map( () => [ 0, 0, 0 ] );
 		this.flying = this.along.map( () => [ 0, 0, 0 ] );
 		this.lateLegs = body.legs.map( () => laid( AHEAD, LEFT, way, cross( UP, way ) ) );
+		this.reaches = body.legs.map( ( { bones: ids, tip } ) => size( sub( tip, body.at[ ids[ 0 ] ] ) ) );
 		this.hangs = body.hangs.map( ( h ) => new Tail( h.bones, body.at, { root: 1.5, tip: 0.5, damp: 0.6, air: 0.03 }, Math.max( 1, L / 25 ) ) );
 		this.lay( 1 / 60 );
 		this.hangs.forEach( ( h ) => h.put( this.bones.at[ h.bones[ 0 ] ], ( i ) => this.hung( h, i ) ) );
@@ -159,17 +178,19 @@ export class LongBody {
 	get at(): Vec { return this.goer.at; }
 
 	/** Its head's way, and what is kept of it. */
-	private goes( dt: number, wish: FlyWish ): void {
+	private goes( dt: number, wish: FlyWish, thrown = 0 ): void {
 
 		const { goer, been, swims: { winds, banks }, body: { long: L } } = this;
 		// (the faster, the straighter it stretches out)
-		const fast = goer.speed / L, wide = clamp( 1.12 - 0.6 * fast, 0.6, 1.05 );
+		const fast = goer.speed / L, wide = clamp( 1.12 - 0.6 * fast, 0.6, 1.05 ) * ( 1 - 0.8 * this.fights.value );
 		this.wound += goer.speed * dt / ( winds.long * L * ( 0.72 + fast ) ) * 2 * Math.PI;
 		const swing = wide * winds.side * ( Math.sin( this.wound ) + 0.3 * Math.sin( 0.43 * this.wound + this.seed ) ), lift = wide * winds.up * ( Math.sin( 0.87 * this.wound + 1.4 ) + 0.25 * Math.sin( 0.37 * this.wound ) );
 		// (it gets on a little faster with every stroke)
 		goer.step( dt, { ...wish, speed: wish.speed * ( 1 + ( this.strokes ? 0.3 * ( this.strokes.strength.value - 0.6 ) : 0.08 * Math.sin( 2 * this.run ) ) ) }, swing, lift );
+		// (what it throws itself ahead by is a part of its way: the rest of it comes along there)
+		if ( thrown ) goer.at = add( goer.at, goer.way, thrown );
 
-		const last = been[ been.length - 1 ], moved = goer.speed * dt, s = last.s + moved, across = times( cross( goer.turning, goer.way ), goer.speed );
+		const last = been[ been.length - 1 ], moved = goer.speed * dt + thrown, s = last.s + moved, across = times( cross( goer.turning, goer.way ), goer.speed );
 		let up = turned( between( last.way, goer.way ), last.up );
 		const lean = add( [ 0, G, 0 ], across, banks ), to = add( lean, goer.way, - dot( lean, goer.way ) ), level = size( to ) / size( lean );
 		if ( level > 0.05 ) {
@@ -191,11 +212,18 @@ export class LongBody {
 
 		const { goer, swims: { wave, idle }, body: { long: L }, brisk, strokes, beating } = this;
 		this.time += dt;
-		this.goes( dt, wish );
+		// (it comes round no closer than its body bends)
+		const { fight } = this, round = ( 1.7 - 1.05 * this.swims.supple[ 0 ] ) * this.swims.tight * L, asks = fight.flies( dt, { at: goer.at, way: goer.course, speed: goer.speed, stands: false, room: goer.at[ 1 ] - this.ground( goer.at[ 0 ], goer.at[ 2 ] ) - Math.max( 0.35 * fight.body.high, UNDER * ( this.body.wings[ 0 ]?.long ?? 0 ) ), beats: 0.4 * ( this.body.wings[ 0 ]?.long ?? 0 ), round } );
+		if ( asks ) { asks.turns = Math.min( asks.turns ?? 0, goer.speed / round ); wish = asks; }
+		this.fights.step( fight.does ? 1 : 0, 1.2 / fight.body.slow, dt );
+		// (its eyes leave him as slowly as they came to him)
+		if ( asks?.look ) this.at0 = asks.look; else if ( this.fights.value < 0.01 ) this.at0 = null;
+		this.goes( dt, wish, asks ? Math.max( 0, dot( asks.thrown, goer.course ) ) : 0 );
+		this.bent.step( dt, goer.at, goer.way, asks?.look ?? null );
 		// ---- how hard it swims, and beats its wings: to climb and to hasten
 		const hastens = goer.gain / ( 0.1 * brisk ), fast = goer.speed / brisk, climb = goer.course[ 1 ];
-		strokes?.step( dt, 0.5 + 0.9 * hastens + 0.6 * climb + 0.25 * size( goer.bending ), climb );
-		beating?.step( dt, 0.5 + 1.6 * climb + 0.7 * hastens, climb );
+		strokes?.step( dt, 0.5 + fight.of( 'beats' ) + 0.9 * hastens + 0.6 * climb + 0.25 * size( goer.bending ), climb );
+		if ( fight.of( 'beats' ) < - 0.4 ) beating?.raises( dt, 1 ); else beating?.step( dt, 0.5 + 1.5 * fight.of( 'beats' ) + 1.6 * climb + 0.7 * hastens, climb );
 		this.swept.step( ease( 0.34, 0.6, fast ) + ease( - 0.35, - 0.8, climb ), 0.4 / Math.sqrt( L / 10 ), dt );
 		// ---- the wave
 		const pulls = strokes ? 0.3 + 0.8 * strokes.strength.value : 1;
@@ -213,7 +241,7 @@ export class LongBody {
 		const { goer, time, seed, swims: { looks } } = this, left = unit( cross( UP, goer.course ) ), to = wish.look ? unit( sub( wish.look, goer.at ) ) : add( add( goer.course, left, 0.16 * wander( time * 0.35, seed ) ), UP, 0.1 * wander( time * 0.42, seed + 3 ) );
 		// (no further round than its neck lets it)
 		const far = dot( unit( to ), goer.way ), way = unit( blend( goer.way, to, wish.look ? ease( - 0.6, 0.6, far ) * 0.85 * looks : 0.65 * looks ) );
-		this.gaze = unit( blend( this.gaze, way, 1 - Math.exp( - 7 * dt ) ) );
+		this.gaze = unit( blend( this.gaze, this.at0 ? unit( blend( way, unit( sub( this.at0, this.bones.at[ this.body.head ] ) ), 0.9 * this.fights.value * Math.sqrt( looks ) * ease( - 0.5, 0.3, dot( unit( sub( this.at0, this.bones.at[ this.body.head ] ) ), goer.way ) ) ) ) : way, 1 - Math.exp( - 7 * dt ) ) );
 
 	}
 
@@ -264,29 +292,39 @@ export class LongBody {
 			}
 
 		}
-		const joints = line.map( ( p, i ) => add( p, flung[ i ] ) );
+		const { fight, bent } = this, { joints, ups: over } = bent.lay( line.map( ( p, i ) => add( p, flung[ i ] ) ), ups );
+		// (whatever way it winds, it lies on the ground at most and not in it, nor does its nose go into it)
+		const fights = this.fights.value, { high, front } = fight.body, over_ = ( [ x, y, z ]: Vec ): number => y - this.ground( x, z );
+		let { gaze } = this;
+		if ( fights > 1e-3 ) {
+
+			for ( const p of joints ) p[ 1 ] += fights * soft( LIES * high - over_( p ), 0.3 * LIES * high );
+			const down = - ( over_( joints[ 0 ] ) - NOSE * high ) / front;
+			if ( gaze[ 1 ] < down ) gaze = unit( [ gaze[ 0 ], mix( gaze[ 1 ], Math.min( down, 0.3 ), fights ), gaze[ 2 ] ] );
+
+		}
 
 		// ---- the bones along it
 		bones.clear();
-		body.spine.forEach( ( b, i ) => bones.point( b, this.lying( unit( sub( joints[ i ], joints[ i + 1 ] ) ), ups[ i ] ) ) );
-		const head = after( this.lying( this.gaze, ups[ 0 ] ), about( LEFT, 0.05 * looks * Math.sin( this.run + 0.6 ) ) );
+		body.spine.forEach( ( b, i ) => bones.point( b, this.lying( unit( sub( joints[ i ], joints[ i + 1 ] ) ), over[ i ] ) ) );
+		const head = after( after( this.lying( gaze, this.at0 ? lifted( over[ 0 ], unit( sub( joints[ 0 ], joints[ 1 ] ) ), gaze ) : over[ 0 ] ), bent.head ), about( LEFT, 0.05 * looks * Math.sin( this.run + 0.6 ) ) );
 		bones.point( body.head, head );
-		if ( body.jaw >= 0 ) bones.point( body.jaw, after( head, about( LEFT, ( 5 + 4 * Math.sin( time * 1.3 + seed ) ) * RAD ) ) );
+		if ( body.jaw >= 0 ) bones.point( body.jaw, after( head, about( LEFT, ( 5 + 4 * Math.sin( time * 1.3 + seed ) ) * RAD + Math.max( 0, fight.of( 'jaw' ) ) ) ) );
 		// ---- its legs: laid back as it speeds along, let down as it slows, and left behind when the body turns
-		const slow = 0.9 / Math.sqrt( L / 6 ), { value: tuck } = this.tuck, k = 1 - Math.exp( - dt / 0.2 );
+		const slow = 0.9 / Math.sqrt( L / 6 ), { value: tuck } = this.tuck, k = 1 - Math.exp( - dt * ( 5 + 3 * Math.abs( this.bent.rolls ) ) );
 		body.legs.forEach( ( { bones: ids, side }, l ) => {
 
-			const carried = bones.pointed( body.up[ ids[ 0 ] ] )!;
+			const carried = bones.pointed( body.up[ ids[ 0 ] ] )!, lies = fights > 1e-3 ? fights * ease( 1.15, 0.35, over_( bones.at[ ids[ 0 ] ] ) / this.reaches[ l ] ) : 0, claws = l < 2 ? fight.of( 'legs' ) + ( side === fight.side ? Math.abs( fight.of( 'kicks' ) ) : 0 ) : 0.4 * fight.of( 'legs' );
 			this.lateLegs[ l ] = slerp( this.lateLegs[ l ], carried, k );
 			ids.forEach( ( b, j ) => {
 
-				const beat = ( 9 + 4 * j ) * ( 0.45 + 0.55 * tuck ) * RAD * Math.sin( 2 * Math.PI * ( slow * time - 0.1 * j ) + ( side > 0 ? Math.PI : 0 ) + 1.7 * ( l >> 1 ) ), down = ( 1 - tuck ) * ( [ - 34, - 6, 22 ][ j ] ?? 0 ) * RAD;
-				bones.point( b, after( slerp( carried, this.lateLegs[ l ], Math.min( 1, 0.45 + 0.3 * j ) ), about( LEFT, beat + down ) ) );
+				const beat = ( 9 + 4 * j ) * ( 0.45 + 0.55 * tuck ) * RAD * Math.sin( 2 * Math.PI * ( slow * time - 0.1 * j ) + ( side > 0 ? Math.PI : 0 ) + 1.7 * ( l >> 1 ) ), down = ( 1 - tuck ) * ( [ - 34, - 6, 22 ][ j ] ?? 0 ) * RAD - claws * ( [ 1.35, 0.35, - 0.7 ][ j ] ?? 0 );
+				bones.point( b, after( slerp( carried, this.lateLegs[ l ], Math.min( 1, 0.45 + 0.3 * j ) ), about( LEFT, beat * ( 1 - lies ) + mix( down, j ? 0 : FOLDS, lies ) ) ) );
 
 			} );
 
 		} );
-		if ( beating ) wings?.spread( bones, bones.pointed( body.up[ body.wings[ 0 ].bones[ 0 ] ] )!, beating, this.swept.value, time, dt );
+		if ( beating ) wings?.spread( bones, bones.pointed( body.up[ body.wings[ 0 ].bones[ 0 ] ] )!, beating, this.swept.value, time, dt, clamp( - fight.of( 'wings' ), 0, 0.9 ), fights > 1e-3 ? over_( bones.at[ body.wings[ 0 ].bones[ 0 ] ] ) / fights : Infinity );
 		this.hangs.forEach( ( h ) => h.turns( head ).forEach( ( q, i ) => bones.point( h.bones[ i ], q ) ) );
 		bones.lay( joints[ 0 ] );
 		wings?.came( bones, this.time ? null : times( goer.way, goer.speed * dt ) );

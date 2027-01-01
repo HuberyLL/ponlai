@@ -171,13 +171,15 @@ export class Wings {
 		const { slow, seed, easy } = this, { side, bones: ids } = wing, calm = 1 - Math.min( strength, 1 ), held = ( what: keyof Beat, phase: number ) => this.held( what, phase, strength, swept );
 		// (near the ground it does not beat down so far)
 		const least = 0.2 - 0.75 * high / wing.long, shy = ( v: Vec ): Vec => v[ 1 ] < least ? [ v[ 0 ], least - 0.2 + 0.2 * Math.exp( ( v[ 1 ] - least ) / 0.2 ), v[ 2 ] ] : v;
+		// (nor, where it lies over to a side, on that side)
+		const deep = Math.min( least - 0.2, - 0.12 ), clears = ( v: Vec ): Vec => { if ( v[ 1 ] >= deep ) return v; const k = Math.sqrt( ( 1 - deep * deep ) / Math.max( 1 - v[ 1 ] * v[ 1 ], 1e-3 ) ); return [ v[ 0 ] * k, deep, v[ 2 ] * k ]; };
 		// (in a glide it keeps its balance by small movements)
 		const trims = calm * ( 1 - shut ) * ( 0.05 * wander( time * 0.9 / slow, seed + 7 * side ) + 0.035 * wander( time * 0.37 / slow, seed + 5 ) );
 		const world = ( v: Vec, up = 0 ) => turned( trunk, [ v[ 0 ] * side, v[ 1 ] + up, v[ 2 ] ] );
 		// (a second pair of wings goes a little after the first)
 		const phase = at - 0.17 * ( this.wings.indexOf( wing ) >> 1 ), wrist = shy( held( 'wrist', phase ) );
 		// (it shuts from the arm outward)
-		const arms = ease( 0, 0.85, shut ), hands = ease( 0.1, 1, shut ), as = ( what: keyof Beat, v: Vec, up: number, k: number ) => { const on = unit( world( v, up ) ); return k ? unit( blend( on, unit( world( ( this.flies.shut ?? SHUT )[ what ] ) ), k ) ) : on; };
+		const arms = ease( 0, 0.85, shut ), hands = ease( 0.1, 1, shut ), as = ( what: keyof Beat, v: Vec, up: number, k: number ) => { const on = clears( unit( world( v, up ) ) ); return k ? unit( blend( on, unit( world( ( this.flies.shut ?? SHUT )[ what ] ) ), k ) ) : on; };
 		const out = as( 'wrist', wrist, trims, arms ), hand = as( 'hand', shy( held( 'hand', phase ) ), 1.6 * trims, hands ), inner = as( 'inner', held( 'inner', phase ), 0, arms ), outer = as( 'outer', held( 'outer', phase ), 0, hands );
 		// ---- the arm, its elbow behind
 		const { long1: a, long2: b } = wing, d = Math.max( ( a + b ) * mix( mix( 0.9, 0.985, clamp( ( size( wrist ) - 0.8 ) / 0.2, 0, 1 ) ), 0.2, arms ), 1.04 * Math.abs( a - b ) ), x = ( a * a - b * b + d * d ) / ( 2 * d ), h = Math.sqrt( Math.max( a * a - x * x, 0 ) ), behind = unit( times( cross( inner, out ), side ) );
