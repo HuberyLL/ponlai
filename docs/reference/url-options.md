@@ -51,7 +51,7 @@ An option a page does not know, or a value outside its range, is reported on the
 
 ## The pages on the small land
 
-`motions.html`, `cameras.html` and `create.html` stand in the open world's own frame (`packages/world/`) on a small land made
+`motions.html`, `cameras.html`, `adept.html`, `create.html` and `beasts.html` stand in the open world's own frame (`packages/world/`) on a small land made
 as the page opens (`packages/world/plain/`), without a file of the cooked world; `world.html?world=plain` is that land
 by itself. They share their start (`demos/stage/`) and take `hour`, `weather`, `dpr`, `t` and `paused`. The sky has its
 grown clouds where these were cooked (`artifacts/world/sky/`), and is clear in every weather where not.
@@ -66,16 +66,37 @@ they come up.
 a list, it may also say where, when, how large and more (`packages/world/guests/Happens.ts` `Wanted`):
 `world.html?happens={"kind":"campfire","at":[-63,556]}`. The key F lets the next of a short list happen before one who walks.
 
+`world.html?flies=flyingShip-1,0,1500,40,80,2` lets a ship go round a place: which thing it is, the place's x and z, how high
+above 0 it flies and how wide its ring is, metres, and how many times as large as it was made it is (`packages/world/guests/Movers.ts`).
+
 ## A world that is being shaped
 
 `world.html?world=<name>&watch` begins again, where the eye is, each time `tools/world/shape.mjs` has cooked a change into that
 world.
+
+## What is heard in the open world
+
+`world.html` sounds after the first key or click, for a browser lets no page sound before. `world.html?sound` shows what is heard
+over the picture (`demos/open/Meter.ts`): who sounds, from where and how loudly, what the ear is used to, and the volumes;
+`world.html?sound=off` leaves all of it out. The keys: G begins a fight to listen to and ends it, V lets somebody call out from
+behind, N shows the panel, M silences everything. With `ui` the volumes are those of the game's settings, and the keys are the game's.
+
+The recordings are `public/sounds/<name>-<number>.wav`, the names and how many of each in `game/content/sounds/sounds.ts`. They
+are not in the repository; what has none is silent, and the panel names it.
 
 ## Twice as many pictures
 
 `world.html?between` shows one more picture between every two that are drawn (`packages/world/picture/Between.ts`): what moves
 goes twice as smoothly, and is seen half a picture later. `tools/world/look.mjs` tells how good these pictures are
 (`halves`) and how evenly they come on the screen (`paces`).
+
+## Beasts in the open world
+
+`world.html?beasts` lets all the beasts live round the place where the eye first stands, `world.html?beasts=phoenix,baihu` some
+(`demos/open/Wild.ts`); `x` and `z` say where that is. Each goes about by itself, round trees, stones and water, and those that
+fly over the crowns. `world.html?beasts=animals` has the animals of the Shan Hai Jing instead, in their herds, flocks and shoals, each
+kind where such land lies as it is at home in (`game/content/beasts/Creatures.ts`): in a wood, on grass, on a slope, at the shore, over the sea
+or in it.
 
 ## The motion preview
 
@@ -95,6 +116,11 @@ ways, for looking at it up close (`demos/motions/`).
   figure to take up, carry and put down, held as its shape, size and weight say. Of the ways made on
   the spot it shows those that one hand may keep something in (`keeps` in the library's list), as
   `motion=mouth&motionThing=cup`. A way that holds something is shown with a box or a log without it.
+- `motionWalking` has the figure walk on as it moves so, over its hips alone:
+  `motion=spell&motionWalking`. An act is done again a little after it is over.
+- `motionHands` gives its empty hands a shape of `packages/motion/Shapes.ts` whatever its arms do: one
+  for both, or the left one's and the right one's, as `motionHands=flat,sword`. Without it they are as
+  the captured ones are where fingers were captured, and else at rest.
 - `motionWho` names who moves, by their file (`public/people/`): each sex has a library of its own,
   and a child or an old body moves by it in its own measures. `motionWith` names who does with them
   what two do together. The files are in no release yet: whoever has none sees plain grey bodies that move the
@@ -115,6 +141,30 @@ right arrows step a frame. While the page is paused, the motion stays at its tim
 `__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
 `tools/motion/motion-sheet.mjs` lays a stretch of it out frame by frame as one contact sheet.
 
+## The beasts' page
+
+`beasts.html` shows the beasts of legend as they live, in a field that is level in the middle and hilly round
+it (`demos/beasts/`, `packages/beasts/`), first bare and then with what grows on them (`packages/render/coat/`). Each goes about by itself; the camera
+follows one, which can be steered: the keys are written on the page. The birds land now and then, stand and
+rise again, and one that is steered lands where the ground is clicked. Nothing is played back, so `t` is
+no place in a recording: it is how long they have lived when the page opens, and with `paused` the same
+address shows the same moment. It stands on the small land, takes what the pages there take, and its own:
+
+- `beast` names the one the camera follows (`BEASTS` in `demos/beasts/Herd.ts`; the default is `baihu`; `qilin-jade` is the qilin in another colour), or an animal of
+  `game/content/beasts/Creatures.ts`, which is there without the others. Several names with commas between them put those there and
+  nobody else, one of each; the camera follows the first.
+- `beastMany` says how many of that animal are there; as many as go together, if it is not given.
+- `beastGoes` sends that one straight on, seen from its side, for looking at a gait: `walk`, `trot` or
+  `run`; for one that flies, slowly, at its ease or fast. The others are not there then.
+- `beastFights` has the first two of several named by `beast` stand off from each other and fight by
+  themselves with their spells (`demos/beasts/Bout.ts`); the camera looks between them.
+- `beastBeside` puts a person beside it, for nothing else in the field tells how large it is.
+
+Their files (`public/beasts/<name>`: `.beast` the body, `.coat` its fur, `.laid` its scales, `.plume` its feathers) are
+not in the assets release yet. One of another colour has its own `.coat` and `.laid`, `<name>-<colour>`, on the same body. A body, its scales and its feathers hold thinner meshes of themselves for afar, each with how far it strays
+from the whole one (`packages/render/detail/Levels.ts`); of the fur only as much is loaded as the picture draws (`packages/render/coat/Grown.ts`). Without the bodies the page stops with a message that says so; what else is missing is
+left out.
+
 ## The camera page
 
 `cameras.html` is the camera page: two people in a yard with everything a camera has trouble with (a
@@ -131,6 +181,23 @@ worked, and the panel's sliders set the numbers of its shot. What is not sharp t
 
 `__PONLAI__.cameraPage` holds the `camera`, the `hand`, the page's `shots`, `choose( name )` and
 `still( name, [ x, z, degrees ], seconds )`.
+
+## The adepts' page
+
+`adept.html` is where the adepts' motion (`packages/adept/`) is tried by hand (`demos/adept/`): one adept
+is steered, another fights back in the air or with a sword on the ground, or walks about and greets once he is told not to fight, over an arena of
+hills and stone pillars. The keys are written on the page: Shift is a way out, and a run for as long as it is held; only Space
+takes off. The one he fights is kept in the picture, and Tab lets go of them. The panel says whether one is the man or the woman, whether the other one fights, fences or stands about,
+whether the two are seen from before, how the hands rest, how fast the mouse turns the view and how slowly time goes. What flies is drawn as plain shapes: the page is about the bodies. Its own options:
+
+- `who` names the man, and after a comma the woman, by their files in `public/people/`: `p10,p03`.
+- `adeptPlays` says who moves the nearer one: `hand`, the keys, or `duel`, a mind as the other one's.
+  Nothing is played back, so `t` is how long they have been at it when the page opens, and with `paused`
+  the same address shows the same moment.
+
+`__PONLAI__.adeptPage` holds the `duel`, the `camera`, the `hand`, the panel's `state`, `press( code )` and
+`release( code )` for the keys (a button's code is `Mouse0` or `Mouse2`) and `begin()`.
+`tools/camera/film.mjs --handle adeptPage` films it.
 
 ## The page where a person is made
 
@@ -174,15 +241,23 @@ the two equal).
 | `place` | text | none | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `motion` | text | free | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
 | `motionThing` | text |  | the thing the figure holds on `motions.html`, one of `demos/motions/things.ts` (none: what the way of moving is shown with) |
+| `motionWalking` | named (its value unread) | off | the figure on `motions.html` walks on as it moves as asked, over its hips alone |
+| `motionHands` | a comma list | as captured | the shape of its hands while they are empty, or the left one's and the right one's, of `packages/motion/Shapes.ts` |
 | `motionWho` | text | p10 | who moves on `motions.html`, by the name of their file |
 | `motionWith` | text | p03, or p10 beside a woman | who does with them there what two do together |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | the side `motions.html` looks at the figure from |
 | `joints` | named (its value unread) | off | shows the figure's joints on `motions.html` |
+| `beast` | text | baihu | the beast `beasts.html` follows, or those that are there alone, with commas |
+| `beastGoes` | `walk`, `trot`, `run` | none | how the followed beast goes straight on, instead of going about by itself |
+| `beastMany` | a number | as many as go together | how many there are of an animal that goes in herds |
+| `beastFights` | named (its value unread) | off | has the first two of those that `beast` names fight each other by themselves |
+| `beastBeside` | text | none | who stands beside the followed beast, to see how large it is: a person by the name of their file |
 | `shot` | text | none | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
 | `shotAt` | text | 0,2,0 | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
 | `person` | text | the last one made | the person `create.html` begins with, by the code it hands on |
 | `making` | `face`, `features`, `body`, `skin`, `hair`, `clothes` | face | the page of `create.html` that lies open |
 | `round` | a number, -180 to 180 | the page's own | from where `create.html` looks at the person, round from straight ahead toward their left (degrees) |
 | `afar` | a number, 0 to 1 | the page's own | how much of the person `create.html` shows: 0 their face, 1 all of them |
+| `adeptPlays` | `hand`, `duel` | hand | who moves the nearer adept on `adept.html`: the hand at the keys, or a mind as the other one's |
 
 <!-- every-option:end -->

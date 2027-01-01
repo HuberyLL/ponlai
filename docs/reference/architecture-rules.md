@@ -123,11 +123,14 @@ character perceived, the rules of its bag and the interface.
 
 The code has four layers. The lowest holds the render pipeline
 ([packages/render/](../../packages/render/)), the motion library
-([packages/motion/](../../packages/motion/)), the camera system
-([packages/camera/](../../packages/camera/)), the interface system
+([packages/motion/](../../packages/motion/)), how beasts move
+([packages/beasts/](../../packages/beasts/)), the camera system
+([packages/camera/](../../packages/camera/)), the sound system
+([packages/sound/](../../packages/sound/)), the interface system
 ([packages/ui/](../../packages/ui/)), the terrain generator
 ([packages/terrain/](../../packages/terrain/)) and the state of a world
-([packages/state/](../../packages/state/)). Above it stand the figures
+([packages/state/](../../packages/state/)). Above it stand how adepts
+move ([packages/adept/](../../packages/adept/)), the figures
 ([packages/figure/](../../packages/figure/)) and the open world
 ([packages/world/](../../packages/world/)); above those the game's content
 ([game/content/](../../game/content/)), its NPCs' minds ([game/npc/](../../game/npc/)) and its

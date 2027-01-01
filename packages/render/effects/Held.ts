@@ -97,8 +97,10 @@ export const standsAt = ( { of, shape: { ways } }: Holding, copy: number, since:
 
 const flows = new WeakMap<Float32Array, Vec>();
 /** The way a shape's lines go on the whole. */
-function flowOf( { at, long, moments = 1 }: Shape ): Vec {
+function flowOf( { at, long, moments = 1, live }: Shape ): Vec {
 
+	// (of one that turns as it likes what has come off it would jump with every turn: its air goes up, as over all that burns)
+	if ( live ) return [ 0, 1, 0 ];
 	const known = flows.get( at );
 	if ( known ) return known;
 	const lines = at.length / 3 / long / moments, sum = [ 0, 0, 0 ];
@@ -121,10 +123,11 @@ export function partsOf( one: Holding ): Part[] {
 
 }
 
-function pointsOf( { at, off }: Shape ): Float32Array {
+/** Its points as shape.wgsl `beadOf` reads them, or some of them: numbers of `at`. */
+export function pointsOf( { at, off }: Shape, from = 0, to = at.length ): Float32Array {
 
-	const rows = new Float32Array( at.length / 3 * 4 ), bits = new Uint32Array( rows.buffer );
-	for ( let p = 0, o = 0; p < at.length; p += 3, o += 4 ) {
+	const rows = new Float32Array( ( to - from ) / 3 * 4 ), bits = new Uint32Array( rows.buffer );
+	for ( let p = from, o = 0; p < to; p += 3, o += 4 ) {
 
 		rows[ o ] = at[ p ];
 		rows[ o + 1 ] = at[ p + 1 ];
@@ -160,15 +163,18 @@ function curveOf( { comes, goes, much, come }: Followed ): Float32Array {
 
 }
 
+/** Of a shape that lives: the second of the oldest moment that it still knows, and which one that is of those it keeps. */
+const oldest = ( { moments = 1, each = 0 }: Shape, { told, latest }: { told: number; latest: number } ) => ( { from: latest - ( moments - 1 ) * each, first: told % moments } );
+
 /** The few numbers of each energy's shape and course (shape.wgsl `Form`). `begins`: in which row a part of it begins, by what that is made of. */
 export function formsOf( all: readonly Holding[], begins: ( of: object ) => number ): Float32Array {
 
 	const numbers = new Float32Array( Math.max( all.length, 1 ) * FORM * 4 ), whole = new Uint32Array( numbers.buffer );
 	all.forEach( ( one, i ) => {
 
-		const { shape, shape: { at, long, moments = 1, each = 0, ways, drawn, round }, course, begins: from, size } = one, o = i * FORM * 4;
-		whole.set( [ begins( at ), at.length / 3 / long / moments, long, moments, begins( one ), ways?.length ?? 1, framesFor( one ), round ? 1 : 0 ], o );
-		numbers.set( [ ways ? from - BEFORE : from, 1 / OFTEN, each, shape.size * size, ...flowOf( shape ) ], o + 8 );
+		const { shape, shape: { at, long, moments = 1, each = 0, ways, drawn, round, live }, course, begins: from, size } = one, o = i * FORM * 4, past = live && oldest( shape, live );
+		whole.set( [ begins( at ), at.length / 3 / long / moments, long, moments, begins( one ), ways?.length ?? 1, framesFor( one ), ( round ? 1 : 0 ) | ( past ? 2 | past.first << 2 : 0 ) ], o );
+		numbers.set( [ past?.from ?? ( ways ? from - BEFORE : from ), 1 / OFTEN, each, shape.size * size, ...flowOf( shape ) ], o + 8 );
 		whole[ o + 15 ] = begins( course );
 		numbers.set( [ course.long, course.holds, course.until, course.goes.whole ], o + 16 );
 		whole.set( [ drawn ? begins( drawn ) : 0, drawn ? drawn.length / 3 / DRAWN : 0 ], o + 20 );
@@ -185,9 +191,9 @@ export function powersOf( all: readonly Holding[], forms?: readonly number[] ): 
 	const powers = new Float32Array( Math.max( all.length, 1 ) * POWER ), whole = new Uint32Array( powers.buffer );
 	all.forEach( ( { of, held: { what }, shape, size, much }, i ) => {
 
-		const root = Math.sqrt( size ), { hot, cool, curls, torn = 0, long, lives, cools, clings = 1e6, runs, lifts = 0, rises = 0, arrives = 0.6, broad, fine, reach = 2.4, whirls = 0, throws = 4, fling = 0, forks = 1, frays = 0.4 } = what;
+		const root = Math.sqrt( size ), { hot, cool, curls, torn = 0, long, lives, cools, clings = 1e6, runs, lifts = 0, rises = 0, arrives = 0.6, broad, fine, reach = 2.4, whirls = 0, throws = 4, fling = 0, forks = 1, frays = 0.4, hides = 0, gives } = what;
 		powers.set( [
-			...hot, curls, ...cool, torn, 0, 0, 0, 0, ...unit( of.toward ?? [ 0, 1, 0 ] ), 0,
+			...hot, curls, ...cool, torn, hides > 0 ? hides / gives : 0, 0, 0, 0, ...unit( of.toward ?? [ 0, 1, 0 ] ), 0,
 			long * root, lives * root, cools * root, clings * root, runs * Math.sqrt( shape.size ) * root, lifts * root, rises, arrives * root,
 			Math.min( broad, 0.2 * shape.size ) * size, fine * root, reach * Math.sqrt( shape.size ) * size, whirls / root, throws * root * much ** 0.25, fling, forks, frays,
 		], i * POWER );
@@ -199,8 +205,18 @@ export function powersOf( all: readonly Holding[], forms?: readonly number[] ): 
 
 }
 
-/** The skeins that may be seen at a second (power.wgsl `Skein`), of all that is threads of light. Where there is no room for so many, every flow has fewer of them, each so much the brighter, and none goes without. */
-export function skeinsAt( all: readonly Holding[], time: number, room: number ): Float32Array {
+/** as near as this a fire on a living body has all of its threads, metres; and how soon it has fewer farther off, where they lie closer than one can tell apart */
+const WHOLE = 4, FEWER = 1.3;
+function finely( { live, at, moments = 1 }: Holding[ 'shape' ], eye: Vec ): number {
+
+	if ( ! live ) return 1;
+	const o = Math.max( live.told - 1, 0 ) % moments * at.length / moments;
+	return Math.min( 1, ( WHOLE / Math.max( Math.hypot( at[ o ] - eye[ 0 ], at[ o + 1 ] - eye[ 1 ], at[ o + 2 ] - eye[ 2 ] ), 1e-3 ) ) ** FEWER );
+
+}
+
+/** The skeins that may be seen at a second (power.wgsl `Skein`), of all that is threads of light. Where there is no room for so many, every flow has fewer of them, each so much the brighter, and none goes without; and so it is with those of a shape that lives, the farther it is from `eye`. */
+export function skeinsAt( all: readonly Holding[], time: number, room: number, eye: Vec ): Float32Array {
 
 	// (`light`: what a flow sends out in all; `by`: so many of its skeins only make sense together)
 	const flows: { form: number; flow: number; many: number; light: number; veils: number; eddy: number; by: number }[] = [], list: number[] = [];
@@ -220,7 +236,7 @@ export function skeinsAt( all: readonly Holding[], time: number, room: number ):
 
 			const seen = cools * ( 1 - Math.exp( - lives / cools ) ) / ( lives + long );
 			if ( late > 0 ) add( FLOWS.comes, Math.max( 8, Math.round( 0.9 * many * comes.whole ) ), light * comes.whole * late, Math.min( 0.6 * reach * Math.sqrt( shape.size ) * size, 2.5 ) );
-			if ( since > 0 && since < course.long + course.until - course.holds + lives * root * 1.5 ) add( FLOWS.stays, Math.max( 8, Math.round( 0.5 * many ) ), light / seen, Math.min( wide, 2.5 ) );
+			if ( since > 0 && since < course.long + course.until - course.holds + lives * root * 1.5 ) add( FLOWS.stays, Math.max( 8, Math.round( 0.5 * many * finely( shape, eye ) ) ), light / seen, Math.min( wide, 2.5 ) );
 			if ( goes.whole > 0.02 && since > first( goes.due ) - 0.1 && since < last( goes.due ) + 2.6 * lives * root ) add( FLOWS.goes, Math.max( 8, Math.round( 0.9 * many * goes.whole ) ), light * goes.whole / ( cools * root ), Math.min( Math.max( wide, 0.14 * throws * root * Math.max( ...[ 64, 256, 448 ].map( ( k ) => goes.rate[ k ] ) ) ** 0.72 ), 2.5 ) );
 
 		}
@@ -248,7 +264,8 @@ export function skeinsAt( all: readonly Holding[], time: number, room: number ):
 /** Places on a shape at a second, evenly strewn over it and always the same ones; a little off it, so that a body does not hide them. */
 export function placesOn( one: Holding, time: number, count: number ): Vec[] {
 
-	const { shape: { at, off, long, moments = 1, each = 1, ways }, begins, size } = one, lines = at.length / 3 / long / moments, since = time - begins, moment = Math.min( Math.max( Math.round( since / each ), 0 ), moments - 1 ) * lines * long, copies = ways?.length ?? 1;
+	const { shape, shape: { at, off, long, moments = 1, each = 1, ways, live }, begins, size } = one, lines = at.length / 3 / long / moments, since = time - begins, past = live && oldest( shape, live );
+	const nth = Math.min( Math.max( Math.round( ( past ? time - past.from : since ) / each ), 0 ), moments - 1 ), moment = ( nth + ( past?.first ?? 0 ) ) % moments * lines * long, copies = ways?.length ?? 1;
 	const stands = Array.from( { length: Math.min( copies, count ) }, ( _, c ) => standsAt( one, Math.floor( c * copies / Math.min( copies, count ) ), since ) );
 	return Array.from( { length: count }, ( _, i ) => {
 
@@ -287,6 +304,6 @@ export function lampFor( one: Holding, time: number, ground?: ( x: number, z: nu
 	if ( shines <= 1e-4 || gives <= 0 ) return null;
 	// (one that is torn is hot all over, and white)
 	const light = hot.map( ( h, c ) => ( cool[ c ] + ( h - cool[ c ] ) * ( torn === undefined ? 0.5 : 0.8 ) ) * Math.PI * gives * much * size * size * shines ) as unknown as Vec;
-	return { places: placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground ? ground( x, z ) + 0.06 : y ), z ], share: 1 / SPOTS } ) ), light, top: 1, eyes: 3, size: 512, follows: true };
+	return { places: placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground ? ground( x, z ) + 0.06 : y ), z ], share: 1 / SPOTS } ) ), light, top: 1, ...( one.shape.live ? { eyes: 1, size: 256, goes: true } : { eyes: 3, size: 512 } ), follows: true };
 
 }

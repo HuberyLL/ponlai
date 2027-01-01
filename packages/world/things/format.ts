@@ -14,3 +14,5 @@ export const LEAST = 0.4, MOST = 1.8;
 export const TOPS = 24;
 /** One cell of a crowd in the list: i, j, the crowd, where it begins and how many there are. */
 export const ENTRY = 5;
+/** how many places each way are told of how the small ones look from afar ( tools/world/cover.mjs ) */
+export const COVER = 1024;

@@ -63,7 +63,7 @@ const OFF = 0.14, TURNED = 0.3;
 const READY = 12, IMPATIENT = 18, NEAR = 12, FAR = 30, ARE_THERE = 1, SETTLED = 2.5;
 /** and the share of all that where nothing goes from hand to hand and no hand touches the other: nothing there makes up for arms that set out from elsewhere */
 const APART = 0.7;
-/** how far off (m) the other is no longer in the way of an arm; and the hands of one who is at nothing with him */
+/** how far off (m) the other is no longer in the way of a limb; and the hands of one who is at nothing with him */
 const CLOSE = 1.6, NOWHERE = [ - 1, - 1 ] as const;
 /** how much more it counts where one is who stays; and who has not gone faster than that (m/s) for so many seconds stays */
 const STAYS = 50, SLOW = 0.15, LINGERS = 1.6;

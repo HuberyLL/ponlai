@@ -7,6 +7,7 @@
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
+import probes from '../../render/light/probes.wgsl?raw';
 import fresnel from '../../render/sea/fresnel.wgsl?raw';
 import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
@@ -26,6 +27,7 @@ import glows from './glows.wgsl?raw';
 import lampwater from './lampwater.wgsl?raw';
 import landlamp from './landlamp.wgsl?raw';
 import landmap from './landmap.wgsl?raw';
+import meter from './meter.wgsl?raw';
 import past from './past.wgsl?raw';
 import shown from './shown.wgsl?raw';
 import veil from './veil.wgsl?raw';
@@ -50,6 +52,8 @@ const TALL = 45;
 const LAMPLIT = 30;
 /** the picture of the sky that is read back, texels, and after how many seconds it is asked anew */
 const WIDE = 256, HIGH = 128, EVERY = 0.6;
+/** how far round the eye the light is asked that the lens goes by, metres, and at how many places ( meter.wgsl ) */
+const METERED = 16, PLACES = 64;
 /** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
 const VEIL = 1024, VEILS = 128;
 /** how many pieces of a light that starts anew are worked out in one picture, and in how many pictures it then comes in */
@@ -57,7 +61,7 @@ const PIECES = 12, COMES = 12;
 /** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
 const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
 /** so many materials the things may have ( settle.wgsl ), and so many more the guests */
-const MATERIALS = 128, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
+const MATERIALS = 256, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
 /** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
 const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** so much must a mist scatter, a metre, that the light of a fire in it is seen: clear air does a tenth of that */
@@ -117,6 +121,11 @@ export class Around implements Stuff, Stands {
 	private heard: { sky: Panorama; lamp: Vec } | null = null;
 	private asking = false;
 	private since = 0;
+	/** what light there is round the eye, as the card told it last, four numbers a place ( meter.wgsl ); null: nothing yet since the eye leapt */
+	measured: Float32Array | null = null;
+	private meeting = false;
+	private readonly meters: GpuBuffer;
+	private readonly metered: GpuBuffer;
 	/** which leap this is: what was asked before it is not worth hearing */
 	private leaps = 0;
 	/** what is still to be done of a light that has just started */
@@ -175,6 +184,8 @@ export class Around implements Stuff, Stands {
 		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
 		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
 		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
+		this.meters = kit.uniform( 'light, meters', new Float32Array( 4 ) );
+		this.metered = kit.buffer( 'light, metered', PLACES * 16 );
 		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, breadth: kit.uniform( 'light, breadth', Float32Array.of( half, told.kinds.some( ( kind ) => kind !== 'firm' ) ? 1 : 0, 0, 0 ) ), terrain: land } };
 		this.veil = { code: veil, bindings: { veiling: this.veiling, veils: this.veils, softly_: kit.sampler( 'veils', true ) } };
 		this.fine = new ByDetail( kit, this );
@@ -189,6 +200,7 @@ export class Around implements Stuff, Stands {
 
 		this.starts = true;
 		this.heard = null;
+		this.measured = null;
 		this.since = 0;
 		this.leaps ++;
 		this.left = [];
@@ -321,6 +333,24 @@ export class Around implements Stuff, Stands {
 
 		}
 		for ( const piece of this.left.splice( 0, PIECES ) ) piece.run();
+		this.meet( view.eye );
+
+	}
+
+	/** Asks what light there is round the eye; it is told a few pictures later. ( What it hears before all of the light is there counts for nothing, but then its shader is made while the world loads. ) */
+	private meet( eye: Vec ): void {
+
+		if ( this.meeting ) return;
+		const { kit, leaps, ready } = this;
+		this.meeting = true;
+		kit.device.queue.writeBuffer( this.meters, 0, Float32Array.of( ...eye, METERED ) );
+		this.light.asking( 'light, metered', probes + meter, 'main', { eye: this.meters, met: this.metered }, 1, 1 );
+		void kit.read( this.metered ).then( ( bytes ) => {
+
+			this.meeting = false;
+			if ( ready && leaps === this.leaps ) this.measured = new Float32Array( bytes );
+
+		}, () => { this.meeting = false; } );
 
 	}
 

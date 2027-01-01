@@ -39,7 +39,8 @@ function meshOf( grown: GrownMesh, materials: readonly Material[] ): Mesh {
 
 }
 
-export function plantThing( name: string, { mesh, surfaces }: Plant, seed = 1 ): Thing {
+/** `least`: what is finer than this will not be kept, metres. */
+export function plantThing( name: string, { mesh, surfaces }: Plant, seed = 1, least = 0 ): Thing {
 
 	const materials = Object.entries( surfaces ).map( ( [ name, s ] ): Material => ( { name, sheet: s.kind === 'sheet' } ) );
 	const { kinds, placed } = mesh.repeats, count = placed.length / PLACED;
@@ -59,10 +60,10 @@ export function plantThing( name: string, { mesh, surfaces }: Plant, seed = 1 ):
 		}
 		// (only the kinds that stand somewhere)
 		const used = [ ...new Set( kind ) ].sort( ( a, b ) => a - b );
-		parts = { kinds: used.map( ( k, i ) => build( `${ name }/${ i }`, meshOf( kinds[ k ], materials ), materials, undefined, seed + k + 1 ) ), kind: kind.map( ( k ) => used.indexOf( k ) ), at };
+		parts = { kinds: used.map( ( k, i ) => build( `${ name }/${ i }`, meshOf( kinds[ k ], materials ), materials, undefined, seed + k + 1, least ) ), kind: kind.map( ( k ) => used.indexOf( k ) ), at };
 
 	}
-	return build( name, meshOf( mesh, materials ), materials, parts, seed );
+	return build( name, meshOf( mesh, materials ), materials, parts, seed, least );
 
 }
 

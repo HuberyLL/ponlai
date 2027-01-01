@@ -14,7 +14,7 @@
 // folder <set>-<length>-<which>/, their grains as <set>/, and floor.json with the place of every stone. --least leaves out the
 // stones shorter than that, metres, which nobody sees from far off.
 //
-// A loose stone is grown once and kept in <out>/.stones, by its numbers and the code that grew it.
+// A loose stone and a grain are grown once and kept in <out>/.stones, by their numbers and the code that grew them.
 //
 // --set tries other numbers without touching the file: rock.wear.worn=0.01;skin.edge=0.2; for a kind of stone on a floor,
 // its name first: stream-pebble:body.round=0.5; an entry of a list by its number, name or kind: surfaces.dry-sand.thick=0.1.
@@ -46,12 +46,12 @@ function changed( numbers, name, changes, asked ) {
 /** What is asked for, the same in every thread: its numbers, and the shape it lies on. */
 async function wanted( { kind, seed, on, water, least, changes } ) {
 
-	const { GROUND, LOOSE_GROUND } = await load( '../game/content/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites } = await load( 'render/ground/Land.ts' ), { landOf } = await import( './lands.mjs' );
+	const { GROUND, LOOSE_GROUND, groundOf } = await load( '../game/content/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites } = await load( 'render/ground/Land.ts' ), { landOf } = await import( './lands.mjs' );
 	const own = ( k ) => { if ( ! GROUND[ k ] ) throw new Error( `no ground '${ k }' (${ [ 'floor', ...Object.keys( GROUND ) ].join( ', ' ) })` ); return changed( GROUND[ k ], k, changes, k === kind ); };
 	const [ place, which ] = on?.split( '/' ) ?? [], land = on && landOf( place );
 	if ( kind === 'floor' ) {
 
-		const { Floor } = await load( 'render/ground/Floor.ts' ), n = changed( LOOSE_GROUND, kind, changes, true ), kinds = n.stones.map( ( s ) => own( s.kind ) );
+		const { Floor } = await load( 'render/ground/Floor.ts' ), n = changed( land.ground ? groundOf( land.ground ) : LOOSE_GROUND, kind, changes, true ), kinds = n.stones.map( ( s ) => own( s.kind ) );
 		for ( const s of n.stones ) s.size[ 1 ] = Math.max( s.size[ 1 ], least );
 		return { n, kinds, box: land.box, floor: new Floor( n, { ...land.land, rock: land.bed }, seed, kinds.map( ( k ) => k.body ), land.rocks ) };
 
@@ -136,7 +136,16 @@ if ( ! isMainThread ) {
 	} );
 	const write = ( to, m ) => { mkdirSync( to, { recursive: true } ); for ( const k in m ) writeFileSync( join( to, `${ k }.bin` ), m[ k ] ); };
 	const { growGrain } = await load( 'render/ground/Grain.ts' ), { joined, unloosed } = await load( 'render/ground/Whole.ts' );
-	const grained = ( to, numbers ) => { const g = growGrain( numbers, seed ); mkdirSync( to, { recursive: true } ); for ( const k of [ 'height', 'tone' ] ) writeFileSync( join( to, `grain-${ k }.bin` ), g[ k ] ); return { side: g.side, texels: g.texels }; };
+	// (a grain too is grown once and kept)
+	const grainCode = readFileSync( join( root, 'render/ground/Grain.ts' ), 'utf8' );
+	const grained = ( to, numbers ) => {
+
+		const kept = join( out, '.stones', `grain-${ createHash( 'sha1' ).update( JSON.stringify( [ grainCode, numbers, seed ] ) ).digest( 'hex' ).slice( 0, 20 ) }` );
+		if ( ! existsSync( kept ) ) { const g = growGrain( numbers, seed ), part = `${ kept }.${ process.pid }`; write( part, { 'grain-height': g.height, 'grain-tone': g.tone } ); if ( existsSync( kept ) ) rmSync( part, { recursive: true } ); else renameSync( part, kept ); }
+		cpSync( kept, to, { recursive: true } );
+		return { side: numbers.side, texels: numbers.texels };
+
+	};
 	const M = ( m, k, per ) => ( m[ k ].length / per / 1e6 ).toFixed( 2 ), took = () => `${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s`;
 
 	if ( w.floor ) {
@@ -155,7 +164,7 @@ if ( ! isMainThread ) {
 		write( dir, ground );
 		fresh.forEach( ( s, i ) => { const to = store( s ), part = `${ to }.${ process.pid }`; write( part, got[ tiles.length + i ] ); if ( existsSync( to ) ) rmSync( part, { recursive: true } ); else renameSync( part, to ); } );
 		for ( const s of used ) cpSync( store( s ), join( dir, s ), { recursive: true } );
-		const surfaces = n.surfaces.map( ( s, k ) => ( { name: s.name, ...grained( join( dir, `surface-${ k }` ), s.grain ) } ) ), grains = n.stones.map( ( s, i ) => grained( join( dir, `${ i }` ), w.kinds[ i ].grain ) );
+		const surfaces = n.surfaces.map( ( s, k ) => ( { name: s.name, glows: s.glows ?? 0, ...grained( join( dir, `surface-${ k }` ), s.grain ) } ) ), grains = n.stones.map( ( s, i ) => grained( join( dir, `${ i }` ), w.kinds[ i ].grain ) );
 		writeFileSync( join( dir, 'floor.json' ), JSON.stringify( { used, surfaces, grains, stones: laid.map( ( s ) => [ used.indexOf( `${ s.set }-${ s.length }-${ s.which }` ), s.x, s.y, s.z, s.turn, ...s.lean, s.scale, s.wet, s.line ] ) } ) );
 		finished();
 		const part = n.surfaces.map( ( s, k ) => { let t = 0; for ( let i = k; i < ground.shares.length; i += n.surfaces.length ) t += ground.shares[ i ]; return `${ s.name } ${ ( 100 * t * n.surfaces.length / ground.shares.length ).toFixed( 0 ) }%`; } );

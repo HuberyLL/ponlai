@@ -22,6 +22,8 @@ export interface Stroke {
 	straight?: boolean;
 	/** its line closed and what lies within it filled: a petal, a disc */
 	filled?: boolean;
+	/** what is left open in a filled shape, each a closed line: the eye of a letter */
+	holes?: readonly ( readonly Point[] )[];
 	/** half its width: one for all of it, or one at each of its points. A filled shape is so much larger than its line */
 	wide?: number | readonly number[];
 	/** how far its middle stands out, or with `cut` how deep it goes in */
@@ -52,14 +54,15 @@ export interface Drawn {
 	high: Float32Array;
 	/** how far it lies outside all that is drawn, metres, below 0 within, and no further than FAR */
 	outside: Float32Array;
-	/** four numbers a place: its colour, and how much of it is gold */
+	/** four numbers a place: its colour, and how much of it is gold; and, where the ground was left as it is, how much of the place is painted: its colour is then as much darker */
 	paint?: Float32Array;
+	covers?: Float32Array;
 }
 
 const FAR = 0.05;
 
 /** The curve through a stroke's points as short straight pieces, with its half width at each: `[ x, y, half width ]`. */
-function lineOf( { line, straight, filled, wide = 0 }: Stroke, step: number ): Array<[ number, number, number ]> {
+export function lineOf( { line, straight, filled, wide = 0 }: Stroke, step: number ): Array<[ number, number, number ]> {
 
 	const w = ( i: number ) => typeof wide === 'number' ? wide : wide[ Math.min( wide.length - 1, i ) ], out: Array<[ number, number, number ]> = [], n = line.length;
 	const same = ( a: Point, b: Point ) => a[ 0 ] === b[ 0 ] && a[ 1 ] === b[ 1 ];
@@ -105,16 +108,16 @@ function swollen( swell: Swell, t: number ): number {
 
 export function draw( strokes: readonly Stroke[], low: Point, high: Point, step: number, paints: readonly Paint[] = [], ground?: number ): Drawn {
 
-	const nx = Math.ceil( ( high[ 0 ] - low[ 0 ] ) / step ) + 1, ny = Math.ceil( ( high[ 1 ] - low[ 1 ] ) / step ) + 1, all = nx * ny, up = new Float32Array( all ), outside = new Float32Array( all ).fill( FAR ), paint = paints.length ? new Float32Array( all * 4 ) : undefined;
+	const nx = Math.ceil( ( high[ 0 ] - low[ 0 ] ) / step ) + 1, ny = Math.ceil( ( high[ 1 ] - low[ 1 ] ) / step ) + 1, all = nx * ny, up = new Float32Array( all ), outside = new Float32Array( all ).fill( FAR ), paint = paints.length ? new Float32Array( all * 4 ) : undefined, covers = paint && ground === undefined ? new Float32Array( all ) : undefined;
 	if ( paint && ground !== undefined ) for ( let p = 0; p < all; p ++ ) paint.set( [ ...paints[ ground ].colour, paints[ ground ].gold ? 1 : 0 ], 4 * p );
 	// (how far each place lies outside the stroke in hand, the half width of its line there, and which stroke that was)
 	const off = new Float32Array( all ), half = new Float32Array( all ), seen = new Int32Array( all ).fill( - 1 );
 	strokes.forEach( ( stroke, s ) => {
 
-		const line = lineOf( stroke, step ), { filled, swell = 'round', cut, lift = 0, on, round, paint: bands } = stroke, broad = line.reduce( ( w, q ) => Math.max( w, q[ 2 ] ), 0 ), deep = filled ? Math.max( stroke.over ?? 0, bands ? bands.slice( 0, - 1 ).reduce( ( w, b ) => w + b[ 1 ], 0 ) : 0, 2 * step - Math.min( 0, typeof stroke.wide === 'number' ? stroke.wide : 0 ) ) : 0, margin = Math.max( round?.wide ?? 0, 2 * step );
+		const { filled, swell = 'round', cut, lift = 0, on, round, paint: bands } = stroke, lines = [ stroke.line, ...filled ? stroke.holes ?? [] : [] ].map( ( line ) => lineOf( { ...stroke, line }, step ) ), broad = lines[ 0 ].reduce( ( w, q ) => Math.max( w, q[ 2 ] ), 0 ), deep = filled ? Math.max( stroke.over ?? 0, bands ? bands.slice( 0, - 1 ).reduce( ( w, b ) => w + b[ 1 ], 0 ) : 0, 2 * step - Math.min( 0, typeof stroke.wide === 'number' ? stroke.wide : 0 ) ) : 0, margin = Math.max( round?.wide ?? 0, 2 * step );
 		let x0 = nx, x1 = - 1, y0 = ny, y1 = - 1;
 		const reach = ( filled ? deep : broad ) + margin;
-		for ( let i = 0; i + 1 < line.length; i ++ ) {
+		for ( const line of lines ) for ( let i = 0; i + 1 < line.length; i ++ ) {
 
 			const [ ax, ay, aw ] = line[ i ], [ bx, by, bw ] = line[ i + 1 ], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-12;
 			const i0 = Math.max( 0, Math.floor( ( Math.min( ax, bx ) - reach - low[ 0 ] ) / step ) ), i1 = Math.min( nx - 1, Math.ceil( ( Math.max( ax, bx ) + reach - low[ 0 ] ) / step ) ), j0 = Math.max( 0, Math.floor( ( Math.min( ay, by ) - reach - low[ 1 ] ) / step ) ), j1 = Math.min( ny - 1, Math.ceil( ( Math.max( ay, by ) + reach - low[ 1 ] ) / step ) );
@@ -142,7 +145,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 			for ( let j = Math.max( 0, y0 ); j <= y1; j ++ ) {
 
 				const y = low[ 1 ] + j * step, at: number[] = [];
-				for ( let i = 0; i + 1 < line.length; i ++ ) {
+				for ( const line of lines ) for ( let i = 0; i + 1 < line.length; i ++ ) {
 
 					const [ ax, ay ] = line[ i ], [ bx, by ] = line[ i + 1 ];
 					if ( ay > y !== by > y ) at.push( ax + ( y - ay ) / ( by - ay ) * ( bx - ax ) );
@@ -179,6 +182,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 						const c = first ? cover : Math.max( 0, Math.min( 1, 0.5 + ( within - from ) / step ) ), { colour: rgb, gold } = paints[ colour ];
 						for ( let e = 0; e < 3; e ++ ) paint[ 4 * p + e ] += ( rgb[ e ] - paint[ 4 * p + e ] ) * c;
 						paint[ 4 * p + 3 ] += ( ( gold ? 1 : 0 ) - paint[ 4 * p + 3 ] ) * c;
+						if ( covers ) covers[ p ] += ( 1 - covers[ p ] ) * c;
 						from += wide;
 						first = false;
 
@@ -191,7 +195,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 		}
 
 	} );
-	return { low, step, nx, ny, high: up, outside, paint };
+	return { low, step, nx, ny, high: up, outside, paint, covers };
 
 }
 
@@ -216,8 +220,9 @@ export function outlineOf( line: readonly Point[], step: number, straight = fals
 export function laid( strokes: readonly Stroke[], { at = [ 0, 0 ], turn = 0, size = 1, flip = false }: { at?: Point; turn?: number; size?: number; flip?: boolean } ): Stroke[] {
 
 	const c = Math.cos( turn ) * size, s = Math.sin( turn ) * size;
+	const to = ( [ x, y ]: Point ): Point => { const X = flip ? - x : x; return [ at[ 0 ] + X * c - y * s, at[ 1 ] + X * s + y * c ]; };
 	return strokes.map( ( k ) => ( {
-		...k, line: k.line.map( ( [ x, y ] ): Point => { const X = flip ? - x : x; return [ at[ 0 ] + X * c - y * s, at[ 1 ] + X * s + y * c ]; } ),
+		...k, line: k.line.map( to ), ...k.holes && { holes: k.holes.map( ( h ) => h.map( to ) ) },
 		...k.wide !== undefined && { wide: typeof k.wide === 'number' ? k.wide * size : k.wide.map( ( w ) => w * size ) }, high: k.high * size,
 		...k.over !== undefined && { over: k.over * size }, ...k.round && { round: { deep: k.round.deep * size, wide: k.round.wide * size } }, ...k.paint && { paint: k.paint.map( ( [ colour, wide ] ) => [ colour, wide * size ] as const ) },
 	} ) );
@@ -229,3 +234,17 @@ export const doubled = ( strokes: readonly Stroke[] ): Stroke[] => [ ...strokes,
 
 /** Strokes `count` times round the middle. */
 export const ringed = ( strokes: readonly Stroke[], count: number, start = 0 ): Stroke[] => Array.from( { length: count }, ( _, k ) => laid( strokes, { turn: start + k / count * 2 * Math.PI } ) ).flat();
+
+/** A drawing made along x bent round a middle at ( 0, 0 ): its own middle comes to lie so far up from there. What is straight and long is parted, so that it bends too. */
+export const bentRound = ( strokes: readonly Stroke[], radius: number ): Stroke[] => strokes.map( ( s ) => {
+
+	const to = ( [ x, y ]: Point ): Point => { const q = radius + y, a = x / radius; return [ q * Math.sin( a ), q * Math.cos( a ) ]; }, line: Point[] = [], wide: number[] = [], w = ( i: number ) => typeof s.wide === 'number' || ! s.wide ? 0 : s.wide[ Math.min( i, s.wide.length - 1 ) ];
+	s.line.forEach( ( p, i ) => {
+
+		const q = s.line[ i - 1 ], parts = s.straight && q ? Math.max( 1, Math.ceil( Math.abs( p[ 0 ] - q[ 0 ] ) / radius / 0.05 ) ) : 1;
+		for ( let k = 1; k <= parts; k ++ ) { const t = k / parts; line.push( to( q ? [ q[ 0 ] + ( p[ 0 ] - q[ 0 ] ) * t, q[ 1 ] + ( p[ 1 ] - q[ 1 ] ) * t ] : p ) ); wide.push( q ? w( i - 1 ) + ( w( i ) - w( i - 1 ) ) * t : w( i ) ); }
+
+	} );
+	return { ...s, line, ...typeof s.wide === 'object' && { wide } };
+
+} );

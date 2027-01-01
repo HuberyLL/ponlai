@@ -93,9 +93,10 @@ const PAST = 2;
 const STALLS = 4;
 
 /** the parts of a body two moments are compared by: where each is among the features, how it goes, and where its elbow, or what is before the eyes, is; and those
- * of one that carries something in both hands: its arms are held as that is carried, whatever the captured ones do */
+ * of one that carries something in both hands: its arms are held as that is carried, whatever the captured ones do; and those of one
+ * whose legs alone go by the moment looked for (Above.ts) */
 const PARTS: readonly ( readonly [ number, number, number ] )[] = [ [ FROM.feet, FROM.feetSpeed, - 1 ], [ FROM.feet + 3, FROM.feetSpeed + 3, - 1 ], [ FROM.head, FROM.hipsSpeed, FROM.gaze ], [ FROM.hands, FROM.handsSpeed, FROM.elbows ], [ FROM.hands + 3, FROM.handsSpeed + 3, FROM.elbows + 3 ] ];
-const LADEN = PARTS.slice( 0, 3 );
+const LADEN = PARTS.slice( 0, 3 ), PARTED = PARTS.slice( 0, 2 );
 /** What being off by the root of `d` costs: next to nothing while it is not seen, and from there on about as much as it is; and for
  * where a body goes and which way it faces less and less the further off it is */
 const off = ( d: number ) => {
@@ -198,14 +199,15 @@ export class MotionChoice {
 
 	/** The way ahead is another (`road`). `pace`: how fast the body goes (legs a second): the faster than a walk, the more what its
 	 * parts are off by is lost in how they move. `laden`: whether it carries something in both hands. (It may go by any capture
-	 * then; one that does not, only by those whose hands are empty.) `stalled`: the seconds in which it has hardly stirred though it is
+	 * then; one that does not, only by those whose hands are empty.) `parted`: whether only its legs are to go on by it.
+	 * `stalled`: the seconds in which it has hardly stirred though it is
 	 * to go. */
-	look( pace: number, laden: boolean, stalled: number ): void {
+	look( pace: number, laden: boolean, parted: boolean, stalled: number ): void {
 
 		const { road, roadEased } = this, swift = Math.max( pace / WALKS, 1 );
 		this.laden = laden;
 		this.stalled = stalled * STALLS;
-		this.parts = laden ? LADEN : PARTS;
+		this.parts = parted ? PARTED : laden ? LADEN : PARTS;
 		this.still = 1 / swift;
 		this.moving = 1 / swift ** 2;
 		for ( let i = 0, o = 0; i < ROAD; i ++, o += 3 ) {

@@ -39,8 +39,11 @@ const PAGES = {
 	land: `world.html?tool&world=plain${ SOME }${ all( 'metal@blade', 'wood@ring', 'earth@wave', 'wind@stream', 'thunder@ball', 'poison@ring', 'blaze@ball', 'fire@phoenix', 'stoneFalls', 'swords', 'aura', 'gate', 'wyrm', 'phoenix' ) }`,
 	...( has( 'artifacts/world/coast/world.json' ) ? { coast: `world.html?tool&world=coast${ SOME }${ all( 'campfire', 'water@stream', 'ice@wave' ) }` } : {} ),
 	cameras: 'cameras.html',
+	adept: 'adept.html',
 	motions: 'motions.html',
 	...( has( 'public/people/create/shared.bin' ) ? { create: 'create.html' } : {} ),
+	// ( straight on, only the one that is followed is there: hair, then scales and fins, then feathers and what burns on them )
+	...( has( 'public/beasts/baihu.coat' ) ? { beasts: 'beasts.html?beastGoes=walk', scales: 'beasts.html?beast=loong&beastGoes=walk', feathers: 'beasts.html?beast=phoenix&beastGoes=walk' } : {} ),
 };
 /** the sun casts no shade in rain, and the moon only at night: each is a frame of its own */
 const SKIES = [ [ 10, 'fair' ], [ 10, 'rain' ], [ 22, 'fair' ] ];

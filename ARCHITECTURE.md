@@ -21,7 +21,9 @@ or a check of its own. `/` is a plain list of the pages:
 - `world.html`: the open world;
 - `cameras.html`: the camera system, in a yard with two people;
 - `create.html`: a person made to one's own choice, from the face to the clothes;
+- `adept.html`: an adept to steer, against another who fights back;
 - `motions.html`: the motion library, on a figure;
+- `beasts.html`: the beasts of legend, live, in a field;
 - `scenes.html`: the render pipeline's parts by themselves (`?scene=<name>`): the detail system, a wood,
   a shore, a glade, the sky, and the game's interface.
 
@@ -32,8 +34,8 @@ under `packages/`; the third is the game, in `game/`; the fourth, the app layer,
 folder is its layer. A layer imports only from itself
 and the layers below it (rule 10), and imports a package only through that package's entry points
 (rule 11). The packages of one layer do not import each other: the lowest holds the render pipeline,
-the motion library, the camera system, the interface system, the terrain generator and the state of a
-world; above them stand the figures and the open world; above those the game's content and its NPCs' minds. The
+the motion library, the camera system, the sound system, the interface system, the terrain generator and
+the state of a world; above them stand the figures and the open world; above those the game's content and its NPCs' minds. The
 packages are under the MIT licence and the game is not ([LICENSE](LICENSE)), so no package imports
 from `game/`.
 
@@ -42,7 +44,7 @@ from `game/`.
   them in order: the detail system (`detail/`), which picks how fine each thing is drawn and holds the
   few WebGPU helpers everything is built with (`detail/Gpu.ts`); the light (`light/`); the clouds and the rest of
   the sky (`clouds/`, `heavens/`); the water (`sea/`); what happens and is soon over (`effects/`,
-  `fire/`); the people (`people/`); and the upscaler (`upscale/`), the one part that runs on three.js. Beside them are the
+  `fire/`); the people (`people/`); what grows on beasts (`coat/`); and the upscaler (`upscale/`), the one part that runs on three.js. Beside them are the
   makers, which grow things from numbers and draw nothing: plants, grounds, sea floors, buildings,
   creatures, and what things are made of. It also owns how a page's options are read, the quality tiers
   and what a player may choose of the picture.
@@ -55,6 +57,12 @@ from `game/`.
   heights alone. For all else the system asks the world one thing, how far the nearest solid is. It
   is plain TypeScript without three.js, and it and the render pipeline do not import each other. Its
   page is `cameras.html`.
+- **The sound system** (`packages/sound/`) works out what an ear hears of all that sounds, in real
+  decibels: what the air leaves of it on its way, what the ear is used to, who makes way for whom, and
+  which of all are played ([README.md](packages/sound/README.md)). It knows no sound: the game gives
+  the list (`game/content/sounds/`), and the open world tells what its land does by itself
+  (`packages/world/heard/`). It is plain TypeScript; a page hands it the browser's Web Audio. One hears
+  it in `world.html`.
 - **The terrain generator** (`packages/terrain/`) works out the land that a recipe leaves in an
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
   how high the sea stands, where it is dry and where it freezes) and what happened there, from the
@@ -75,7 +83,8 @@ from `game/`.
   and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
   it. It puts the render pipeline's parts together into a frame
   (`World.ts`): the land's light, its haze, the clouds' shade and the exposure all come from the sky
-  (`air/Sky.ts`). Whatever it draws hands over the same of each pixel: its colour, which way it
+  (`air/Sky.ts`); the exposure also goes by how much light there is all round the eye
+  (`light/meter.wgsl`), as in a wood. Whatever it draws hands over the same of each pixel: its colour, which way it
   faces, how far off it is and how far it has moved. The light is laid on that: within some three
   hundred metres the light system's (`packages/render/light/`), which follows the eye over the land
   (`light/Around.ts`), beyond that a simpler one with the sun's shadows from two maps, in a wide world three
@@ -94,8 +103,29 @@ from `game/`.
   (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
   them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
   WebGPU over a finished picture, and imports neither the render pipeline nor the camera system.
+- **How adepts move** (`packages/adept/`): someone who walks, takes to the air, rides a sword, sits in
+  meditation, lets spells go and is struck, steered by a player's keys or by an NPC's mind through the
+  same few wishes ([README.md](packages/adept/README.md)). On the ground it stands, walks and runs as a person was
+  captured doing it, borne as an adept is; all else is a few poses and the laws of a body's weight. It is plain TypeScript without three.js; its page is `adept.html`.
 - **The motion library** (`packages/motion/`) moves a figure of a person by captured motion
   ([README.md](packages/motion/README.md)). It is plain TypeScript without three.js.
+- **How beasts move** (`packages/beasts/`): four-legged ones on any ground (`FourLegs.ts`), long ones
+  that wind through the air or swim (`LongBody.ts`) or creep on their bellies (`OnBelly.ts`), and birds, which land, stand and rise again (`Bird.ts`). No clip is played: a body is told
+  where it is wished to go and works out every step from how such animals carry themselves, which was
+  read off photographs and recordings of living ones (`gaits/`). A body is a file of its own that says what each
+  of its bones is to it (`Body.ts`), so a new beast needs no code. How large it is, is told apart from that, and its build follows
+  from its size: thicker legs, a broader chest, a smaller head, shorter hair (`Build.ts`), laid on its bones as it is
+  read in, so its skin and all that grows on it go along. A build also names a bearing (`Bearing.ts`): that of a god, of one
+  that hunts, of one that bodes ill, of a hill that walks; by it a beast carries its head, sets its feet, rests and looks at
+  others. Left to itself each goes about as its kind does
+  (`Life.ts`), round what stands in its way on the land that it is told of (`Haunt.ts`) and round the others
+  that are about, by whether their ways would meet (`Passers.ts`); in the open world the land is
+  `packages/world/land/Footing.ts`. How it fights is told as
+  rows of numbers too, once for every kind of body (by spells from afar, `Casts.ts`; by its body, `Moves.ts`),
+  and laid over whatever it is doing (`Fight.ts`); which spells a beast has, and of what, is
+  `game/content/beasts/Fights.ts`. It is plain TypeScript without three.js; its page is `beasts.html`
+  (`demos/beasts/`), and
+  `world.html?beasts` lets them live in the open world.
 - **The NPCs' minds** (`game/npc/`) let language models decide for a game's characters: who is asked
   what and when (`mind/`), which model answers (`brain/`), what an NPC reads (`page/`) and in which
   words (`words/`). They know no world. A world gives them an object of the shape in `World.ts`, tells
@@ -119,8 +149,8 @@ from `game/`.
   motion and camera pages move them, and where a person's file is missing a plain body made in code (`StandIn.ts`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage and installs the settings. The open world's page
-  (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`) and the page where a person is
-  made (`demos/create/`) draw with the open world's frame and share their start (`demos/stage/`); the pages of the render pipeline's parts (`demos/scenes/`) each put together
+  (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`), the adepts' page (`demos/adept/`), the beasts' page (`demos/beasts/`)
+  and the page where a person is made (`demos/create/`) draw with the open world's frame and share their start (`demos/stage/`); the pages of the render pipeline's parts (`demos/scenes/`) each put together
   what their part needs.
 
 ### Why the layers are split this way
@@ -164,6 +194,8 @@ The folders, with what each holds. For the files in a folder, run
 | `demos/scenes/` | The pages of the render pipeline's parts, `scenes.html`. |
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
+| `packages/adept/` | How an adept moves: its steps and its flight, its stances, what it does on its feet, how it casts, what it does as it is struck ([README.md](packages/adept/README.md)). |
+| `demos/adept/` | The adepts' page, `adept.html`: an arena, what flies in a duel, and the simple mind of the one across. |
 | `demos/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
 | `demos/create/` | The page where a person is made, `create.html`: the person before the camera, and the interface's pages beside them. |
 | `demos/ui/` | The game's interface on a page: the stand-in it asks, the devices in the player's hands, and `scenes.html?scene=ui`, a page for each of its parts, played by hand or by a script. |
@@ -174,6 +206,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, sewn and woven work, what holds pieces together, what use and weather leave; and a thing one holds, put together of those, with its weight, its grips and its moves (`Item.ts`). |
 | `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building and an animal are made from numbers. |
 | `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, the bones that move it, and their skin, eyes, hair and what they wear, each person a file of numbers; and one who is being made to somebody's choices, added up from what each choice changes (`Shaping.ts`, `Maker.ts`). |
+| `packages/render/coat/` | What grows on a beast: fur strand by strand, scales, fins and feathers, each of them drawn, carried by the bones that `packages/beasts/` moves; and where its feathers burn, the lines that a fire runs along. From afar a thinner mesh and less of the fur, by how large a pixel is on it. |
 | `packages/render/clouds/` | The clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. Their page is `demos/scenes/sky/`. |
 | `packages/render/heavens/` | The rest of the sky: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
 | `packages/render/light/` | The light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. Its page is `demos/scenes/wood/`. |
@@ -185,6 +218,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/util/` | Deterministic noise, work split into small steps, and what the upscaler takes of three.js beyond its public interface (rule 23). |
 | `packages/terrain/` | The terrain generator's processes, rocks and recipes, and the list of them by name. |
 | `packages/terrain/kernel/` | What works out a recipe in an area. It names no landform, no process and no rock. |
+| `packages/sound/` | The sound system: what is heard of all that sounds, and how it is played ([README.md](packages/sound/README.md)). |
 | `packages/state/` | The state of a world: the table of facts, its changes, its saves and log, the conversions of old saves, and the way from one world to another ([README.md](packages/state/README.md)). |
 | `packages/state/sample/` | Two small worlds of different rules, for the check and as examples. |
 | `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
@@ -193,15 +227,20 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |
 | `packages/world/rain/` | The rain: what it meets, how wet it leaves what is seen, puddles and rings, and the drops that fall and splash. |
+| `packages/world/heard/` | What sounds in the land by itself: the wind, leaves, rain, rivers, the surf, thunder, what one treads on, and the birds and crickets that live there. |
 | `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |
-| `packages/world/guests/` | What a page adds to the world's frame: how it casts shade, is drawn, is lit and keeps the sky from what is near it; and people as such a guest (`People.ts`). |
+| `packages/world/guests/` | What a page adds to the world's frame: how it casts shade, is drawn, is lit and keeps the sky from what is near it; and as such guests people (`People.ts`), beasts (`Beasts.ts`) and ships that fly (`Movers.ts`). |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
 | `game/content/buildings/` | How houses of any age are put together: walls, roofs, openings, floors, and the builders that lay a whole skeleton by a list of materials (`Carried.ts`, `Coated.ts`, `Massed.ts`, `Storeyed.ts`). |
 | `game/content/buildings/<age>/` | The parts, lists, plans and houses of one age. |
 | `game/content/items/` | The things people hold and use: each its pieces, how they are joined, where it is held and what use has left on it. |
+| `game/content/beasts/` | How large each beast of legend is, what is its own in how it stands and how it bears itself (`Builds.ts`); the animals of the Shan Hai Jing: how large, where at home, and how many keep together (`Creatures.ts`). |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
+| `game/content/sounds/` | What the game sounds like: the list of its sounds, how they make way for one another, who sings where and when, and when there is music. |
 | `game/content/people/` | The people: a card each, the library of faces they are mixed from, and what a player's own person can be made of (`create.json`, `Create.ts`). |
+| `packages/beasts/` | How beasts move, live: on legs, on wings and as long bodies; what each does left to itself; the bodies they are told of. |
+| `packages/beasts/gaits/` | How living animals carry themselves, as rows of numbers over a stride or a beat. |
 | `packages/figure/` | The people as bodies that move by the motion library. |
 | `game/interface/` | The game's interface: what it says, when and where, its keys, its settings, its words, and what it asks of a game (`Play.ts`). |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
@@ -211,7 +250,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, pictures, the making of worlds and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, the browser, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `tools/creatures/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
+| `tools/render/`, `tools/camera/`, `tools/sound/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `tools/creatures/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
 | `tools/people/` | How people are made: from a card and a face to the file the render pipeline draws. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |

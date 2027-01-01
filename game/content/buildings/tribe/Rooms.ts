@@ -4,7 +4,8 @@
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Floor, type Panel, type Post, type Roof, type Side, type Skeleton, type Vault, type Wall, bones, moved, roundRun, skeletonsTogether as together, walledAs } from '../../../../packages/render/building.ts';
 import { bankAt } from './Bank.ts';
-import { DEG, type Hand, door, lying, put, setAlong, upright, wallOf } from './Planning.ts';
+import { put } from '../Put.ts';
+import { DEG, type Hand, door, lying, setAlong, upright, wallOf } from './Planning.ts';
 
 export interface Wedge { /** its front, how far it runs back to a point, how high its front is */ wide: number; long: number; high: number; /** how far the front leans out for each metre up */ leans: number; /** the roof goes on so far before the front */ hood?: number; foot?: number; /** how much its slopes hang through, a share of its height */ sag?: number; /** plaited stuff so high at the foot of the front, what is painted over it: names from below, and how high each is, shares of the rest */ skirt?: number; bands?: ReadonlyArray<readonly [ of: string, share: number ]>; door?: { at: number; wide: number; high: number }; post?: number }
 /** A hall like half a hull set on its stern: two slopes that begin as a point on the ground and end in a front that leans out over whoever stands before it. */

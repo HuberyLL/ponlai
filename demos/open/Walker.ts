@@ -20,7 +20,7 @@ export class Walker {
 	readonly eye: Vec;
 	private turn: number;
 	private lift: number;
-	private way: Way;
+	way: Way;
 	private hour: number;
 	private readonly hours: number;
 	private weather: SkyName;
@@ -170,7 +170,7 @@ export class Walker {
 	says( look: Sight, missing: number, happens = '' ): string {
 
 		const { hour } = this.world.sky;
-		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   F something happens   wheel distance\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ look.weather }${ happens && `   ${ happens }` }${ missing ? `   loading ${ missing }` : '' }`;
+		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   F something happens   wheel distance\nsound:   G a fight   V somebody calls out   N what is heard   M on and off\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ look.weather }${ happens && `   ${ happens }` }${ missing ? `   loading ${ missing }` : '' }`;
 
 	}
 

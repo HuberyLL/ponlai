@@ -97,6 +97,23 @@ submit, read-back and `destroy` behind it waits in its place (`packages/render/d
 
 Check: `tools/render/verify-order.mjs`.
 
+### Submits go to the card together, but what is timed goes alone
+
+Each `queue.submit` becomes one Metal command buffer, however many command buffers it is given, and a
+queue has room for 64 that are not done. Two pictures of seventy submits each are more: the browser's GPU
+process then stands still until the card is through with some. So `Order.ts` packs the submits and sends them together,
+sixteen at a time and what is left with the end of the script's task. A write goes ahead of what is
+packed unless that asks for the buffer or texture; a write to something that was used already in the
+same picture sends it all, so give what is written more than once in a picture a buffer for each time.
+
+A pass with `timestampWrites`, a `resolveQuerySet` of times, and a submit that did not come through the
+`Kit` go by themselves. With them in the pack the card stood still at the first picture, and only a restart of
+the machine brought it back. The likely cause, not proven since each try may cost a restart: Apple's driver has a known fault where a
+compute pass that is timed at its end alone, as a picture's last pass is, comes behind passes that are not timed in the same
+command buffer (crbug.com/448394568).
+
+Check: `tools/render/verify-order.mjs`; `look.mjs` with `"flows": true` tells how often a picture goes to the card.
+
 ### Formats a shader may write to
 
 Without the device feature `texture-formats-tier1` a shader cannot write to `r8unorm`, `rg8unorm`,

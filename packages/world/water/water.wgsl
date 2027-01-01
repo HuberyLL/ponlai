@@ -123,14 +123,16 @@ const OWN_FACES = 4;
 		let front_there = textureLoad( fronts, q, 0 );
 		if ( front_there <= textureLoad( depths, q, 0 ) || abs( front_there - front ) > 0.05 * front ) { continue; }
 		let off = vec2f( q ) - vec2f( at.xy );
-		let counts = exp( -narrow * dot( off, off ) );
 		var one = textureLoad( met, four, 0 );
 		if ( one.w < 0 ) { one = vec4f( textureLoad( lit, vec2u( one.xy ), 0 ).rgb, 0 ); }
+		// ( one alone that met the sun in a piece of gold would be a white block for one picture: what is brighter than white walls in this light counts
+		// for less beside the others, and where all are as bright, before a lamp, for as much as ever )
+		let counts = exp( -narrow * dot( off, off ) ) / ( 1 + max( one.x, max( one.y, one.z ) ) / max( 2 * max( light.x, max( light.y, light.z ) ), 1e-6 ) );
 		stands += counts * one;
 		told += counts;
 
 	}
-	stands = select( vec4f( 0, 0, 0, 1 ), stands / max( told, 1e-9 ), told > 1e-9 );
+	stands = select( vec4f( 0, 0, 0, 1 ), stands / max( told, 1e-20 ), told > 1e-20 );
 	let seen = stands.rgb * sent + sky * stands.w;
 	// ( the sun is too small to be met so: how many of them send it to the eye is worked out; its own width counts as roughness )
 	let h = normalize( v + sun );

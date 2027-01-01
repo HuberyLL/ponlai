@@ -37,6 +37,10 @@ export interface Mineral {
 	finish?: { shine: number; grain: number; metal?: boolean };
 	/** so thin that light comes through it, paper, shell, horn: what colour that gets on its way, and how much of the light goes through */
 	through?: { colour: Rgb; share: number };
+	/** light goes into it and comes out again beside where it went in, as in jade, wax or white marble: what colour it gets there, how far it goes, metres, and how much of the light does so */
+	into?: { colour: Rgb; far: number; share: number };
+	/** one sees into it, as into a crystal: how much of the light goes through its faces, how strongly it bends there, and how much of its inside is veiled by what grew in with it, in clouds so long, metres */
+	clear?: { share: number; bends: number; veil: number; long: number };
 	/** it shines by itself, in the colour that stands in its mesh: how many times as bright as that colour would be under white light of strength one. Whoever draws it puts lamps where it lights what is round it */
 	glows?: number;
 	weathering: {

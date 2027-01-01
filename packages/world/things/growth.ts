@@ -26,6 +26,29 @@ const edge = ( p: Place ): number => ramp( p.wood, 0.12, 0.4 ) * ramp( p.wood, 0
 const open = ( p: Place ): number => ramp( p.wood, 0.4, 0.15 );
 const high = ( p: Place ): number => ramp( p.over, 90, 210 );
 
+/**
+ * What people have built, and what stands by it. Each square of a grid `apart` metres wide has one building at the most, where of `tries` places drawn
+ * for it the land under it falls the least, and none where that is more than `falls`, metres; it looks down the slope.
+ * `beside`: `at`: how far from its middle to its right and before it, as shares of how far it reaches there and metres on top; `turn`: against the building's.
+ */
+export interface Built { kind: string; beside: readonly { kind: string; share: readonly [ number, number ]; metres: readonly [ number, number ]; turn?: number }[] }
+export const HOUSES: { apart: number; tries: number; falls: number; /** how far plants keep from its walls, metres: a low one, and one with a crown */ clear: readonly [ number, number ]; /** and trees and bushes from the court before it, which is so many times as deep as it reaches to a side */ court: number; kinds: readonly Built[] } = {
+	apart: 640, tries: 90, falls: 2.2, clear: [ 0.6, 7 ], court: 1.1, kinds: [
+		{ kind: 'cultgate', beside: [
+			{ kind: 'ironGuard', share: [ 0, 1 ], metres: [ - 4.2, 2.2 ] }, { kind: 'ironGuard', share: [ 0, 1 ], metres: [ 4.2, 2.2 ] },
+			{ kind: 'carriage', share: [ 0, 1 ], metres: [ 9, 6 ], turn: 0.6 },
+		] },
+		{ kind: 'cultcourts', beside: [
+			{ kind: 'flyingShip', share: [ 0, 1 ], metres: [ - 12, 9 ], turn: 0.2 },
+			{ kind: 'warDrum', share: [ 0, 1 ], metres: [ 7, 3 ] }, { kind: 'furnace', share: [ 0, 1 ], metres: [ 4.6, 3 ] }, { kind: 'jadeBox', share: [ 0, 1 ], metres: [ 5.02, 2.95 ], turn: 0.3 }, { kind: 'lampOfClouds', share: [ 0, 1 ], metres: [ 5.4, 3.05 ] },
+		] },
+		{ kind: 'southhouse', beside: [
+			{ kind: 'lute', share: [ 0, 1 ], metres: [ 2.6, 2 ], turn: 0.2 },
+			{ kind: 'carriage', share: [ 0, 1 ], metres: [ - 6, 5 ], turn: - 0.9 },
+		] },
+	],
+};
+
 export const SORTS: readonly Sort[] = [
 	{ apart: 760, crowd: 0, kinds: [ { kind: 'giant-tree', much: ( p ) => rooted( p ) * deep( p ) * ramp( p.over, 160, 90 ) * ramp( p.up, 0.86, 0.93 ), size: [ 0.8, 1.05 ], sunk: 0.5, foot: 2.2 } ] },
 	{

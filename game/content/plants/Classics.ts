@@ -4,6 +4,7 @@
 //
 // They keep the book's names. Its words stand over each.
 import type { Blade, Cluster, Dress, PlantNumbers, Rind, Ring, Roots, Sheet, Shoot, Turned } from '../../../packages/render/plants.ts';
+import { POLLEN, petal, stamens } from './Blossom.ts';
 import { TIERED_PINE } from './Cliff.ts';
 import { DARK_BLADES } from './Foliage.ts';
 import { SCALE_TREE, UMBRELLA_TREE } from './GreatTrees.ts';
@@ -22,16 +23,7 @@ const MOSSES = { moss: CUSHION_MOSS.surfaces.moss, 'moss-stem': CUSHION_MOSS.sur
 /** the side twig of a spray, and its leaf */
 const SIDE = LAUREL.spray.shoot.member as Shoot, LEAF = SIDE.member as Blade;
 
-/** a soft petal: colours by age, and what its outline is */
-const petal = ( ages: Sheet[ 'ages' ], through: Sheet[ 'through' ], outline: Blade[ 'outline' ], aspect: number, own: Partial<Sheet> = {} ): Sheet => ( {
-	kind: 'sheet', ages, through, share: 0.46, gloss: 0.5, shine: 0.3, matt: 0.62, pale: 1.08, paint: { veins: 'fan', outline, aspect, pairs: 9, spots: 1, size: 256 }, relief: 0.0002, mottle: 0.12, vein: [ 0.72, 0.6, 0.6 ], ...own,
-} );
-const POLLEN: Rind = { kind: 'rind', ages: [ [ 0.6, 0.42, 0.06 ], [ 0.56, 0.36, 0.045 ], [ 0.48, 0.28, 0.035 ], [ 0.34, 0.18, 0.03 ], [ 0.2, 0.1, 0.03 ], [ 0.09, 0.05, 0.025 ] ], gloss: 0.8, shine: 0.15, paint: { fibres: 8, long: 2, rough: 0.4, pits: 0.8, size: 128 }, relief: 0.0002, mottle: 0.1 };
-const ANTHER: Turned = { kind: 'turned', surface: 'pollen', length: 0.0042, radius: 0.0011, section: [ [ 0, 0.5 ], [ 0.2, 1 ], [ 0.8, 0.95 ], [ 1, 0 ] ], rows: 1, sides: 5, vary: 0.3 };
-/** stamens round a middle: so many, so long, leaning so far */
-const stamens = ( count: Ring[ 'count' ], length: number, rise: Ring[ 'rise' ], surface: string ): Ring => ( { kind: 'ring', count, member: stalk( { length, radius: [ 0.0005, 0.00035 ], surface, sides: 3, steps: 6, bend: { arc: 0.4, wander: 0.14 }, terminal: ANTHER, vary: 0.2 } ), rise, radius: [ 0.0006, 0.0026 ], size: [ 1.05, 0.85 ], age: [ 0.1, 0.4 ], vary: 0.2 } );
-
-// ---- fusang: "over the hot valley stands the fusang, where the ten suns bathe". The tree on stilts, twice as high, its feet in the sea, red all over with the flowers that bear its name (Hibiscus rosa-sinensis)
+// ---- fusang: "over the hot valley stands the fusang, where the ten suns bathe". The tree on stilts, ten times as high, a landmark from over the horizon, its feet in the sea, red all over with the flowers that bear its name (Hibiscus rosa-sinensis)
 const HIBISCUS_OUTLINE = { widest: 0.68, base: 0.95, tip: 0.34, foot: 0.16 };
 const HIBISCUS_PETAL: Blade = {
 	kind: 'blade', surface: 'hibiscus', length: 0.118, width: 0.104, outline: HIBISCUS_OUTLINE, rows: 26, columns: 18, bend: { arc: 0.8, limp: 0.5, wander: 0.07, twist: 0.32 }, fold: 0.06, cup: - 0.2, wave: { count: 3.2, height: 0.12 }, pucker: { count: 9, height: 0.045, climb: 2.6 }, crumple: { height: 0.045, size: 0.42, from: 0.3 }, ages: { foot: 0.75, edge: - 0.1 }, vary: 0.1,
@@ -46,19 +38,28 @@ const HIBISCUS: Cluster = { kind: 'cluster', rings: [
 	{ kind: 'ring', count: [ 5, 5 ], even: true, member: { ...LEAF, length: 0.036, width: 0.014, stalk: undefined, bend: { arc: 0.5 } }, rise: [ 0.7, 0.7 ], radius: [ 0.007, 0.007 ], size: [ 1, 1 ], age: [ 0.1, 0.3 ], vary: 0.12 },
 ] };
 const HIBISCUS_STALK: Shoot = stalk( { length: 0.075, radius: [ 0.0028, 0.0034 ], surface: 'twig', sides: 5, steps: 5, bend: { arc: 0.4, wander: 0.2 }, terminal: HIBISCUS, vary: 0.3 } );
+/** a bough's end: leaves and flowers twice as large as the tree on stilts has them, or their red would not carry as far as the tree is seen */
+const FUSANG_SIDE: Shoot = { ...SIDE, length: 0.62, radius: [ 0.011, 0.0055 ], member: { ...LEAF, length: 0.34, width: 0.125, stalk: { length: 0.04, radius: 0.002, surface: 'twig' } }, terminal: { kind: 'ring', count: [ 1, 3 ], member: HIBISCUS_STALK, rise: [ 1.4, 0.6 ], radius: [ 0, 0.008 ], size: [ 2, 2.6 ], age: [ 0.1, 0.4 ], vary: 0.2 } };
+const FUSANG_BOUGH: Shoot = {
+	...STILTED.spray.shoot, length: 1.35, radius: [ 0.034, 0.014 ], sides: 6, steps: 10, count: 7, member: FUSANG_SIDE, terminal: FUSANG_SIDE,
+};
+const FUSANG_AIR = STILTED.dress![ 0 ], AIR = FUSANG_AIR.member as Shoot;
 export const FUSANG: PlantNumbers = {
-	...STILTED, name: 'fusang', height: 27, fork: 9.5, stems: 3, apart: 0.36,
-	limbs: { ...STILTED.limbs!, bare: 3.6, every: [ 3.4, 2 ], turn: 0.38 }, crown: { radius: 17, depth: 14, lobes: 84, lobe: [ 0.11, 0.18 ], flat: 0.58, uneven: 2.6 }, step: 0.3, twig: 0.021, flare: { by: 0.3, over: 1, roots: 6 }, relief: { ...STILTED.relief!, fine: 0.034 },
-	roots: STILTED.roots!.map( ( q, k ): Roots => ( { ...q, from: k ? [ 1, 6.5 ] : [ 1.6, 9.5 ], out: k ? [ 2, 9.5 ] : [ 3.4, 13.5 ], run: [ 1.4, 6 ], radius: k ? [ 0.095, 0.03 ] : [ 0.2, 0.062 ], over: 2.8, fine: 14, tile: 0.7 } ) ),
-	spray: { ...STILTED.spray, shoot: { ...STILTED.spray.shoot, terminal: { kind: 'ring', count: [ 1, 3 ], member: HIBISCUS_STALK, rise: [ 1.4, 0.6 ], radius: [ 0, 0.004 ], size: [ 0.85, 1.12 ], age: [ 0.1, 0.4 ], vary: 0.2 } }, variants: 12, per: 3, below: 0.08, size: [ 0.8, 1.35 ] },
+	...STILTED, name: 'fusang', height: 112, fork: 38, stems: 3, apart: 0.36,
+	limbs: { ...STILTED.limbs!, bare: 14, every: [ 13, 8 ], turn: 0.38, rise: 0.01 }, crown: { radius: 68, depth: 56, lobes: 84, lobe: [ 0.11, 0.18 ], flat: 0.58, uneven: 10 }, light: 620, step: 0.95, twig: 0.062, tile: 3.4, swells: 9, flare: { by: 0.3, over: 4, roots: 6 }, relief: { ...STILTED.relief!, across: 1.1, depth: 0.2, run: 7, fine: 0.19 },
+	roots: STILTED.roots!.map( ( q, k ): Roots => ( { ...q, from: k ? [ 4, 26 ] : [ 6.5, 38 ], out: k ? [ 8, 38 ] : [ 13, 54 ], run: [ 5, 22 ], radius: k ? [ 0.36, 0.12 ] : [ 0.8, 0.25 ], over: 11, swing: 0.8, sway: 22, runs: 9, sides: k ? 22 : 34, fine: 4.5, tile: 3, cords: { count: 5, depth: 0.14, run: 9, broken: 0.5 }, dress: undefined } ) ),
+	dress: [ { ...FUSANG_AIR, member: { ...AIR, length: 13, radius: [ 0.045, 0.014 ], member: { ...AIR.member as Shoot, length: 3.4, radius: [ 0.018, 0.005 ] } }, per: 0.42, girth: 0.5, stands: { over: 6, share: 0.6 } } ],
+	spray: { ...STILTED.spray, shoot: FUSANG_BOUGH, variants: 12, per: 2, below: 0.21, size: [ 0.8, 1.35 ] }, shade: 14,
 	surfaces: {
 		...STILTED.surfaces, pollen: POLLEN,
+		// (wet by every tide, and as old as the sun: not the pale young wood of the tree it comes from)
+		stilt: { ...STILTED.surfaces.stilt as Rind, ages: [ [ 0.27, 0.215, 0.15 ], [ 0.245, 0.19, 0.13 ], [ 0.205, 0.155, 0.105 ], [ 0.15, 0.11, 0.075 ], [ 0.088, 0.064, 0.045 ], [ 0.04, 0.03, 0.023 ] ], relief: 0.012, mottle: 0.7, weather: { damp: 0.6, algae: 0.3, lichen: 0.4 } },
 		hibiscus: petal( [ [ 0.5, 0.014, 0.012 ], [ 0.44, 0.0095, 0.0105 ], [ 0.36, 0.007, 0.011 ], [ 0.2, 0.0055, 0.012 ], [ 0.085, 0.006, 0.012 ], [ 0.05, 0.01, 0.012 ] ], [ 1.25, 0.8, 0.8 ], HIBISCUS_OUTLINE, 1.13, { relief: 0.0006, vein: [ 0.52, 0.4, 0.55 ], mottle: 0.16 } ),
 		column: { ...POLLEN, ages: [ [ 0.55, 0.05, 0.035 ], [ 0.5, 0.035, 0.03 ], [ 0.42, 0.028, 0.025 ], [ 0.3, 0.02, 0.02 ], [ 0.15, 0.02, 0.018 ], [ 0.06, 0.018, 0.015 ] ], gloss: 0.5, shine: 0.3 },
 	},
 };
 
-// ---- jianmu: "green leaves, a purple stem, black flowers and yellow fruit; a hundred fathoms without a branch, above it nine crooks, below it nine tangles". The scaled stem, purple and thirty metres high, nine crooked limbs at its head, nine great roots about its foot
+// ---- jianmu: "green leaves, a purple stem, black flowers and yellow fruit; a hundred fathoms without a branch, above it nine crooks, below it nine tangles". The scaled stem, purple and a hundred and sixty metres high, which is the hundred fathoms, nine crooked limbs at its head, nine great roots about its foot
 const DUSK_OUTLINE = { widest: 0.55, base: 0.7, tip: 0.45, foot: 0.24 };
 const DUSK_FLOWER: Cluster = { kind: 'cluster', rings: [
 	{ kind: 'ring', count: [ 6, 7 ], even: true, member: { kind: 'blade', surface: 'dusk', length: 0.078, width: 0.05, outline: DUSK_OUTLINE, rows: 7, columns: 4, bend: { arc: 0.5, limp: 0.3, wander: 0.06, twist: 0.25 }, fold: 0.1, cup: 0.3, wave: { count: 1.6, height: 0.06 }, vary: 0.12 }, rise: [ 0.95, 0.6 ], radius: [ 0.004, 0.005 ], size: [ 1, 1 ], age: [ 0.1, 0.4 ], vary: 0.14 },
@@ -75,16 +76,17 @@ const CROOK_END: Cluster = { kind: 'cluster', rings: [
 	{ kind: 'ring', count: [ 0, 1 ], member: stalk( { length: 0.05, radius: [ 0.0024, 0.0028 ], surface: 'twig', sides: 5, steps: 4, bend: { arc: 0.3 }, terminal: DUSK_FLOWER, vary: 0.3 } ), rise: [ 1.4, 1.2 ], radius: [ 0, 0 ], size: [ 1, 1 ], age: [ 0.1, 0.4 ], vary: 0.2 },
 	{ kind: 'ring', count: [ 0, 3 ], member: fruit( 'gold', 0.052, 0.024, 0.075, 10 ), rise: [ 0.9, - 0.4 ], radius: [ 0.002, 0.004 ], size: [ 1.1, 0.75 ], age: [ 0.24, 0.6 ], vary: 0.26 },
 ] };
-const CROOK_SPRAY: Shoot = {
-	...SIDE, length: 0.6, radius: [ 0.0078, 0.0036 ], sides: 5, steps: 8, count: 6, aged: - 0.05, terminal: CROOK_END,
-	member: { ...SIDE, length: 0.29, radius: [ 0.0046, 0.0026 ], sides: 4, steps: 5, count: 7, member: { ...LEAF, length: 0.2, width: 0.072, rows: 7, columns: 4 }, terminal: CROOK_END },
-};
+const CROOK_SIDE: Shoot = { ...SIDE, length: 0.56, radius: [ 0.0095, 0.005 ], sides: 4, steps: 5, count: 7, member: { ...LEAF, length: 0.42, width: 0.155, rows: 5, columns: 2, stalk: { length: 0.05, radius: 0.0024, surface: 'twig' } }, terminal: true };
+
+const CROOK_SPRAY: Shoot = { ...SIDE, length: 1.3, radius: [ 0.018, 0.0085 ], sides: 5, steps: 8, count: 6, aged: - 0.05, member: CROOK_SIDE, terminal: { ...CROOK_END, rings: CROOK_END.rings.map( ( q ) => ( { ...q, size: [ q.size[ 0 ] * 2.4, q.size[ 1 ] * 2.4 ] } ) ) } };
+/** a limb as long as a tall tree is high; its boughs are trees themselves, and what they bear is a few different branches */
 const CROOK: Shoot = {
-	kind: 'shoot', length: 15, radius: [ 0.4, 0.05 ], surface: 'limb', tile: 0.6, sides: 72, steps: 170, grown: { scaly: [ 0.4, 2.6 ], fine: 45, near: 0.7 }, bend: { arc: - 0.95, limp: 0.1, wander: 0.85, waves: 2.6, twist: 1 }, bare: 0.32, rank: 'spiral', count: 34, crowd: 1.15, light: 0.6,
+	kind: 'shoot', length: 80, radius: [ 2.15, 0.26 ], surface: 'limb', tile: 1.6, sides: 110, steps: 300, grown: { scaly: [ 1.8, 12 ], fine: 11, near: 0.7 }, bend: { arc: - 0.62, limp: 0.1, wander: 0.85, waves: 2.6, twist: 1 }, bare: 0.3, rank: 'spiral', count: 54, crowd: 1.15, light: 0.6,
 	outline: { widest: 0.4, base: 0.35, tip: 0.5, foot: 0.72, end: 0.66 }, angle: [ 1.2, 0.6 ], vary: 0.16, aged: 0, terminal: true,
 	member: {
-		kind: 'shoot', length: 3.8, radius: [ 0.05, 0.0085 ], surface: 'limb', tile: 0.2, sides: 8, steps: 30, bend: { arc: - 0.4, weight: 0.3, wander: 0.6, waves: 2.4 }, bare: 0.2, rank: 'spiral', count: 14, crowd: 1.15, light: 0.7,
-		outline: { widest: 0.45, base: 0.4, tip: 0.5, foot: 0.7, end: 0.7 }, angle: [ 1.15, 0.6 ], member: CROOK_SPRAY, few: { count: 10, age: [ 0.28, 0.6 ] }, terminal: true, vary: 0.24, aged: 0,
+		kind: 'shoot', length: 17, radius: [ 0.24, 0.036 ], surface: 'limb', tile: 0.8, sides: 12, steps: 44, bend: { arc: - 0.4, weight: 0.3, wander: 0.6, waves: 2.4 }, bare: 0.2, rank: 'spiral', count: 13, crowd: 1.15, light: 0.7,
+		outline: { widest: 0.45, base: 0.4, tip: 0.5, foot: 0.7, end: 0.7 }, angle: [ 1.15, 0.6 ], terminal: true, vary: 0.24, aged: 0, few: { count: 6, age: [ 0.28, 0.6 ] },
+		member: { kind: 'shoot', length: 5.2, radius: [ 0.06, 0.018 ], surface: 'limb', tile: 0.5, sides: 7, steps: 16, bend: { arc: - 0.3, weight: 0.2, wander: 0.5, waves: 2 }, bare: 0.16, rank: 'spiral', count: 10, crowd: 1.1, light: 0.7, outline: { widest: 0.45, base: 0.45, tip: 0.5, foot: 0.75, end: 0.75 }, angle: [ 1.15, 0.6 ], member: CROOK_SPRAY, terminal: true, vary: 0.24, aged: 0 },
 	},
 };
 const STEM = SCALE_TREE as Extract<PlantNumbers, { habit: 'trunk' }>, SCALES = STEM.surfaces.scales as Rind;
@@ -95,11 +97,10 @@ const PURPLE: Pick<Rind, 'ages' | 'gloss' | 'shine' | 'weather'> = {
 };
 const TANGLE = ( GREAT_ROOTS as Extract<PlantNumbers, { habit: 'roots' }> ).roots[ 0 ];
 export const JIANMU: PlantNumbers = {
-	...STEM, name: 'jianmu', height: [ 27, 31 ], radius: [ 0.92, 0.6 ], sides: 640, fine: 100, flare: { by: 0.6, over: 1.3 }, swell: { by: 0.24, over: 1 }, lean: 0.03, hollow: 1,
-	roots: [ { ...TANGLE, count: [ 9, 9 ], from: [ 2, 4.6 ], hug: 0.85, out: [ 1.8, 3.8 ], run: [ 6, 11 ], radius: [ 0.46, 0.05 ], swing: 2.6, over: 2.6, forks: 1, part: 0.8, sides: 180, fine: 34, tile: 0.7, runs: 3.4, cords: { count: 9, depth: 0.2, run: 2.4, broken: 0.5 }, grown: { rise: 1.6, scaly: [ 1.4, 5.2 ], fine: 100, far: [ 1.2, 0.5 ] } } ],
-	rings: [ { kind: 'ring', count: [ 9, 9 ], even: true, member: CROOK, rise: [ 0.72, - 0.06 ], radius: [ 0.16, 0.46 ], drop: [ 0, 2.6 ], size: [ 0.8, 1.1 ], age: [ 0.3, 0.55 ], vary: 0.14 } ],
+	...STEM, name: 'jianmu', height: [ 152, 166 ], radius: [ 5, 3.1 ], sides: 420, fine: 13, tile: 0.8, cobbles: { small: 0.2, large: 0.78, share: 0.85, depth: 0.3 }, lumps: { height: 0.05, over: 2.6 }, flare: { by: 0.6, over: 7 }, swell: { by: 0.24, over: 5 }, lean: 0.03, hollow: 1, dress: undefined,
+	roots: [ { ...TANGLE, count: [ 9, 9 ], from: [ 11, 25 ], hug: 0.85, out: [ 10, 21 ], run: [ 33, 60 ], radius: [ 2.5, 0.27 ], swing: 2.6, sway: 16, over: 14, forks: 1, part: 0.8, sides: 120, fine: 5, tile: 1.5, runs: 18, cords: { count: 9, depth: 0.2, run: 13, broken: 0.5 }, grown: { rise: 8.7, scaly: [ 7.6, 28 ], fine: 12, far: [ 1.2, 0.5 ] }, dress: undefined } ],
+	rings: [ { kind: 'ring', count: [ 9, 9 ], even: true, member: CROOK, rise: [ 0.72, - 0.02 ], radius: [ 0.85, 2.4 ], drop: [ 0, 11 ], size: [ 0.88, 1.06 ], age: [ 0.3, 0.55 ], vary: 0.14 } ],
 	surfaces: {
-		moss: STEM.surfaces.moss, 'moss-stem': STEM.surfaces[ 'moss-stem' ], thorn: STEM.surfaces.thorn,
 		scales: { ...SCALES, ...PURPLE },
 		limb: { ...BARK, ages: [ [ 0.14, 0.055, 0.15 ], [ 0.115, 0.042, 0.122 ], [ 0.086, 0.032, 0.09 ], [ 0.056, 0.023, 0.056 ], [ 0.03, 0.015, 0.028 ], [ 0.013, 0.008, 0.012 ] ], gloss: 0.74, shine: 0.18, relief: 0.004 },
 		root: { ...GREAT_ROOTS.surfaces.root as Rind, ...PURPLE, mottle: 0.45 },

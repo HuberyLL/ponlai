@@ -11,6 +11,8 @@ export interface Energy {
 	cool: Vec;
 	/** how brightly all of it lights what is round it when it is full: how bright a white card is that faces it a metre off */
 	gives: number;
+	/** how much of what is behind it hides, by how bright it is and over `gives`: soot, which is what shines in a flame, lets as much less through as it sends out (Kirchhoff, 1860), and before a bright sky a flame is seen by that alone; without: it is light and nothing else */
+	hides?: number;
 	/** how far eddies draw it aside, over what they do to smoke; or how far it is torn to and fro, as lightning is, over how long an arc of it is */
 	curls: number;
 	/** how much the small ones tear at it, over what they do to smoke: little, and it folds like silk */

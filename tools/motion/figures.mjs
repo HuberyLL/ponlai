@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { BENDS } from '../../packages/motion/Fingers.ts';
 import { gapTo } from '../../packages/motion/Load.ts';
 import { COUNT, J, chain } from '../../packages/motion/Skeleton.ts';
 import { seenFrom } from '../../packages/motion/quat.ts';
@@ -145,7 +146,7 @@ class Figured {
 			for ( const [ arm, way ] of [ [ J.leftUpperArm, - 1 ], [ J.rightUpperArm, 1 ] ] ) still[ arm * 4 + 2 ] = way * Math.sin( down / 2 ), still[ arm * 4 + 3 ] = Math.cos( down / 2 );
 			places[ 1 ] = 1;
 			chain( still, body.offsets, turns, places );
-			rig.pose( { turns, places: places.map( ( x ) => x * body.leg ), bends: new Float64Array( 30 ) } );
+			rig.pose( { turns, places: places.map( ( x ) => x * body.leg ), bends: new Float64Array( BENDS ) } );
 			this.#moved();
 
 		};
@@ -325,6 +326,14 @@ class Figured {
 
 		} );
 		return [ most, which < 0 ? '' : `${ NAMES[ which ] } in the ground` ];
+
+	}
+
+	/** How far its lowest point is from its place, the way `up` goes. */
+	lowest( part, up ) {
+
+		const { position: o } = this.group;
+		return this.points[ partOf( part ) ].reduce( ( least, { at: [ x, y, z ] } ) => Math.min( least, ( x - o.x ) * up[ 0 ] + ( y - o.y ) * up[ 1 ] + ( z - o.z ) * up[ 2 ] ), Infinity );
 
 	}
 

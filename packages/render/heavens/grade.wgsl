@@ -143,7 +143,9 @@ fn finished( g: vec2u ) -> vec3f {
 	// Narkowicz's fit of the ACES curve, colour by colour: a deep blue stays deep
 	a = clamp( a * ( 2.51 * a + 0.03 ) / ( a * ( 2.43 * a + 0.59 ) + 0.14 ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	a = select( 1.055 * pow( max( a, vec3f( 1e-9 ) ), vec3f( 1.0 / 2.4 ) ) - 0.055, 12.92 * a, a <= vec3f( 0.0031308 ) );
-	a = clamp( 0.42 + ( a - 0.42 ) * D.white.w, vec3f( 0.0 ), vec3f( 1.0 ) );
+	// ( harder or softer about the middle. Under it a harder print goes down to black along a curve that is as steep there: a straight line would make all black that lies four stops under it )
+	let line = 0.42 + ( a - 0.42 ) * D.white.w;
+	a = clamp( select( line, max( line, 0.42 * pow( max( a, vec3f( 1e-9 ) ) / 0.42, vec3f( D.white.w ) ) ), a < vec3f( 0.42 ) ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	return clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) * D.white.xyz;
 
 }

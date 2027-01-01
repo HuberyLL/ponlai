@@ -1,6 +1,7 @@
 // The game's interface over the open world: `world.html?ui`. The stand-in is asked as on the interface's own page, but one
 // walks a real land: the horizon turns with the view, a goal stands where it is, and a tree one stands before can be cut.
 import type { PictureProfile } from '../../packages/render/setup.ts';
+import type { Group } from '../../packages/sound/index.ts';
 import type { InterfaceDevice } from '../../packages/ui/index.ts';
 import type { OpenWorld, Sight } from '../../packages/world/index.ts';
 import type { Action } from '../../game/interface/data.ts';
@@ -16,7 +17,7 @@ const REACH = 2.4;
 export interface Under { canvas: HTMLCanvasElement; device: object; format: string; world: OpenWorld; name: string; look: Sight; held: Set<string> }
 
 /** What draws the interface over the world's finished picture, called once a frame with where to and how many seconds went by; and what the player has set of the picture itself. */
-export async function overWorld( { canvas, device, format, world, name, look, held }: Under ): Promise<{ over( to: object, dt: number, shown: OpenWorld[ 'shown' ] ): void; picture(): PictureProfile }> {
+export async function overWorld( { canvas, device, format, world, name, look, held }: Under ): Promise<{ over( to: object, dt: number, shown: OpenWorld[ 'shown' ] ): void; picture(): PictureProfile; /** the volumes that the player has set, and whether a page lies over the game */ volumes(): Partial<Record<Group | 'all', number>>; paged(): boolean }> {
 
 	const land = await groundOf( name ), pose = (): Pose => [ ...look.eye, look.turn, look.lift, look.angle ], wide = () => 900 * canvas.width / canvas.height;
 	const high = ( x: number, z: number ) => Math.max( world.cooked.sea ?? - 1e4, world.tiles.highAt( x, z ) ?? 0 );
@@ -27,7 +28,8 @@ export async function overWorld( { canvas, device, format, world, name, look, he
 	}, land ), { play } = overlay;
 	await overlay.ready();
 	overlay.listen( true );
-	return { picture: () => overlay.picture, over: ( to, dt, shown ) => {
+	const { settings, game } = overlay;
+	return { picture: () => overlay.picture, volumes: () => ( { all: settings.number( 'volume' ), music: settings.number( 'music' ), ambience: settings.number( 'ambience' ), sounds: settings.number( 'sounds' ), voices: settings.number( 'voices' ), interface: settings.number( 'sounds' ) } ), paged: () => game.pointing, over: ( to, dt, shown ) => {
 
 		const [ x, , z ] = look.eye;
 		let tree: readonly number[] | null = null, near = REACH;

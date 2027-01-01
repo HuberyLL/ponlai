@@ -9,7 +9,7 @@
 // thickness, rounded) and a number, and is grown the first time somebody asks for it, so a roof of
 // hundreds of tufts holds a few dozen different ones. A part grows along x, its upper side toward y,
 // in metres.
-import { mulberry32, type Rng } from '../util/noise.ts';
+import { mulberry32, seedOf, type Rng } from '../util/noise.ts';
 import { type Vec, squareTo, unit } from '../vegetation/grown/Axis.ts';
 import { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 
@@ -80,16 +80,6 @@ export class Stock {
 		return text;
 
 	}
-
-}
-
-/** A number from a name. */
-export function seedOf( name: string ): number {
-
-	let h = 0x811C9DC5;
-	for ( let i = 0; i < name.length; i ++ ) h = Math.imul( h ^ name.charCodeAt( i ), 0x01000193 );
-	h = Math.imul( h ^ ( h >>> 15 ), 0x85EBCA6B );
-	return ( h ^ ( h >>> 13 ) ) >>> 0;
 
 }
 

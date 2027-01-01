@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, straight.wgsl or one like it, wind.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, wood.wgsl, format.wgsl, finely.wgsl
+// needs: common.wgsl, volume.wgsl, straight.wgsl or one like it, wind.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, wood.wgsl, format.wgsl, packed.wgsl, finely.wgsl
 // What the detail system has drawn says of each pixel which triangle of which block it shows. Here the pixel asks that
 // triangle for all that wood.wgsl's corners hand over, and is painted by the same rules.
 
@@ -14,8 +14,6 @@
 const NOTHING = 0xffffffffu;
 /** A number of its own for what stands for many copies: the middle of what theirs would do (wood.wgsl `painted`). */
 const MANY = 0.4788;
-
-fn tenBits( v: u32, at: u32 ) -> f32 { return f32( bitcast<i32>( v << ( 22 - at ) ) >> 22 ) / 511; }
 
 /** How far along from `a` by `e` and by `f` a line of sight meets their plane. */
 fn meets( line: Line, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
@@ -37,7 +35,8 @@ fn meets( line: Line, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
 	let b = blocks[ pick.block ];
 	let p = places[ pick.place ];
 	let t = triangles[ b.triangle + id % MOST_TRIANGLES ];
-	let material = own[ ( t >> 24 ) / 4 ][ ( t >> 24 ) % 4 ];
+	let which = materialOf( b, t );
+	let material = own[ which / 4 ][ which % 4 ];
 	let kind = materials[ material ].kind;
 	var rest: array<vec3f, 3>;
 	var at: array<vec3f, 3>;
@@ -46,16 +45,16 @@ fn meets( line: Line, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
 	var tone: array<vec4f, 3>;
 	for ( var k = 0u; k < 3; k ++ ) {
 
-		let w = ( b.corner + ( ( t >> ( 8 * k ) ) & 255 ) ) * CORNER_WORDS;
-		let xy = corners[ w ];
-		let zs = corners[ w + 1 ];
-		rest[ k ] = stands( p, b.origin + b.step * vec3f( f32( xy & 0xffff ), f32( xy >> 16 ), f32( zs & 0xffff ) ) );
-		let v = corners[ w + 2 ];
-		let now = swayAt( rest[ k ], turned( p, vec3f( tenBits( v, 0 ), tenBits( v, 10 ), tenBits( v, 20 ) ) ), kindBy( swayOf( p, zs, corners[ w + 5 ] ) ) );
-		at[ k ] = rest[ k ] + now.by;
-		n[ k ] = turned( p, vec3f( tenBits( v, 0 ), tenBits( v, 10 ), tenBits( v, 20 ) ) ) - now.turn;
-		uv[ k ] = unpack2x16float( corners[ w + 3 ] );
-		tone[ k ] = unpack4x8unorm( corners[ w + 4 ] );
+		let corner = cornerIn( b, id % MOST_TRIANGLES, t, k );
+		let words = placeWords( b, corner );
+		rest[ k ] = stands( p, unpackedAt( b, words ) );
+		let faces = turned( p, normalAt( b, corner ) );
+		let now = swayAt( rest[ k ], faces, kindBy( swayWords( p, b, corner, words ) ) );
+		// ( a loose triangle goes all of it as its first corner does )
+		at[ k ] = rest[ k ] + select( now.by, at[ 0 ] - rest[ 0 ], k > 0 && isLoose( b ) );
+		n[ k ] = faces - now.turn;
+		uv[ k ] = uvAt( b, corner );
+		tone[ k ] = toneAt( b, corner );
 
 	}
 	let e = at[ 1 ] - at[ 0 ];

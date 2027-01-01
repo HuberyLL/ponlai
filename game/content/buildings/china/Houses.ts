@@ -1,17 +1,17 @@
 // Houses as skeletons: what a few numbers of each kind come to by the carpenters' rules ( Frames.ts ).
 import { type Fill, type FramePlan, type Skeleton, bones, coffered, frameOf, heightOf, inBays, moved as movedBy, onSide, ringOf, riseOf, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
-import { type Hall as Sizes, LAID, bent, greatHall, oldHall, smallHouse, stepped, sweptQing } from './Frames.ts';
+import { type Swept, type Hall as Sizes, LAID, bent, greatHall, oldHall, smallHouse, stepped, sweptBy } from './Frames.ts';
 
 export const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );
 const none = ( n: number ) => Array.from( { length: n }, () => 0 );
 
 /** A pavilion over a ring of `n` posts, its roof going up to a point: a seat with a rail on every side but the front. */
-export function pavilion( n: number, side: number, { high = 0.8, slopes = [ 0.5, 0.75 ] }: { high?: number; slopes?: readonly number[] } = {} ): FramePlan {
+export function pavilion( n: number, side: number, { high = 0.8, slopes = [ 0.5, 0.75 ], swept }: { high?: number; slopes?: readonly number[]; swept?: Swept } = {} ): FramePlan {
 
 	const h = smallHouse( n === 4 ? side : 1.35 * side, high ), deep = side / 2 / Math.tan( Math.PI / n ), step = deep / slopes.length;
 	return {
 		...h, corners: ringOf( n, side ), bays: Array.from( { length: n }, () => [ side ] ), steps: stepped( step, slopes ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } },
-		closing: { as: 'hips' }, sweep: sweptQing( h, step ), floor: { high: 2 * h.post, out: h.apron, steps: { count: 3, tread: 0.3, bays: [ 0 ] } },
+		closing: { as: 'hips' }, sweep: sweptBy( h, step, swept ), floor: { high: 2 * h.post, out: h.apron, steps: { count: 3, tread: 0.3, bays: [ 0 ] } },
 		fills: Array.from( { length: n }, ( _, i ): Fill[] => [ i ? 'seat' : 'open' ] ), wall: { thick: 0.3, out: 0.1 },
 	};
 
@@ -47,8 +47,13 @@ export const NANCHAN: FramePlan = {
 };
 
 /** What a hall's sizes hang on. In the Qing: the width of a bracket's `mouth`, and how many `tiers` of them there are. Before that: a `part` of a bracket's arm, and how many `steps` they go out. */
-export interface Hall { mouth?: number; tiers?: 3 | 5 | 7; part?: number; steps?: 1 | 2 | 3 | 4; /** how high the roof is, a share of how deep it is from eave to eave: a fifth in the Tang, a quarter to a third in the Song; without it the slopes of the Qing, or a quarter */ rise?: number }
-export const sizesOf = ( { mouth = 0.08, tiers = 5, part, steps = 2 }: Hall ): Sizes => part ? oldHall( part, steps ) : greatHall( mouth, tiers );
+export interface Hall { mouth?: number; tiers?: 3 | 5 | 7; part?: number; steps?: 1 | 2 | 3 | 4; /** how high the roof is, a share of how deep it is from eave to eave: a fifth in the Tang, a quarter to a third in the Song; without it the slopes of the Qing, or a quarter */ rise?: number; /** how its corners sweep, if not by the rule of its age */ swept?: Swept }
+export function sizesOf( { mouth = 0.08, tiers = 5, part, steps = 2, swept }: Hall ): Sizes {
+
+	const h = part ? oldHall( part, steps ) : greatHall( mouth, tiers );
+	return swept ? { ...h, swept: sweptBy( h, 0, swept ) } : h;
+
+}
 /** How many sets stand between the posts of each line, its bays so many sets wide. */
 export const setsIn = ( { most }: Sizes, lines: ReadonlyArray<readonly number[]> ): number[][] => lines.map( ( line ) => line.map( ( k ) => Math.min( most, Math.max( 0, Math.round( k ) - 1 ) ) ) );
 /** A palace's hall: five bays under a roof of four slopes, or whatever `closing` says. The bays are so many sets of brackets wide. */

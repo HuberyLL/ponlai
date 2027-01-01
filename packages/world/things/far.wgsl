@@ -1,34 +1,40 @@
-// needs: frame.wgsl, ways.wgsl
-// A tree far away, from the pictures that were taken of it. Each pixel looks into the four taken from nearest to where the eye is,
-// finds in each what its own look would have met, and has of each the more the nearer it is: so they are one that turns with the eye.
-// On the way in from afar it gives its place to the tree itself, speck by speck. Nothing here is left to a lot that is drawn anew in
-// each picture: who stands still sees no pixel change.
+// needs: frame.wgsl, ways.wgsl, own.wgsl, stand.wgsl, rained.wgsl
+// A plant far away, from the pictures that were taken of it. Each pixel looks into one of the four taken from nearest to where the
+// eye is, the more often the nearer it is, and finds in it what its own look would have met: so they are one that turns with the eye.
+//
+// What a picture's texel tells is a mean over many leaves: how much of it they fill, how far they stand out, how far the ways they
+// face agree. A pixel shows one of them, as it does of the plant itself: something is there as often as the mean says, it stands
+// out more or less than the mean, and it faces a way out of those that have this mean. So whatever light does with a leaf comes out
+// the same on average: a mean leaf would have no gloss, and behind the foremost it would always lie in their shade. Which one it is
+// hangs on the place on the plant, in specks finer than a pixel, and the upscaler makes one of what the pictures between them have
+// seen; on the way in from afar it gives its place to the plant itself in the same way.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
-@group( 0 ) @binding( 1 ) var<storage, read> trees: array<vec4f>;
-@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 32>;
+@group( 0 ) @binding( 1 ) var<storage, read> stands: array<Stand>;
+@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 128>;
 @group( 0 ) @binding( 3 ) var<storage, read> seen: array<u32>;
-@group( 0 ) @binding( 4 ) var colours: texture_2d_array<f32>;
+@group( 0 ) @binding( 4 ) var colours: texture_2d_array<f32>;       // portray.wgsl; the colours as light
 @group( 0 ) @binding( 5 ) var faces: texture_2d_array<f32>;
 @group( 0 ) @binding( 6 ) var smoothly: sampler;
+@group( 0 ) @binding( 7 ) var looks: texture_2d_array<f32>;
 override SQUARE = -1;       // which of the sun's squares it is drawn for; -1: for the eye
-override ALL = false;       // no tree is drawn whole there
-override PICTURED = 104.0;  // Things.ts: how far a tree is drawn whole, and from which part of that on it has its picture as well
-override NEAREST = 34.0;
-override FARTHEST = 300.0;
+override ALL = false;       // none is drawn whole there
+override NEAREST = 34.0;    // Things.ts: how far one is drawn whole at the least, and from which part of that on it has its picture as well
 override BEGINS = 0.78;
-override SIDE = 112.0;      // a picture's side, pixels, and how many times it has been halved
+override SIDE = 80.0;       // a picture's side, pixels, and how many times it has been halved
 override LEVELS = 5.0;
+/** how wide a speck is, of a pixel that is shown */
+const SPECK = 0.35;
 
-struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) @interpolate( flat, either ) middle: vec4f, @location( 2 ) @interpolate( flat, either ) turn: vec2f, @location( 3 ) @interpolate( flat, either ) sheet: u32,
-	@location( 4 ) @interpolate( flat, either ) own: vec2f, @location( 5 ) on: vec2f }        // middle.w: how far it reaches; own: a lot, and how much of it is there; on: where on its picture, -1 to 1
+struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) @interpolate( flat, either ) middle: vec4f, @location( 2 ) @interpolate( flat, either ) id: vec2u,
+	@location( 3 ) @interpolate( flat, either ) there: f32, @location( 4 ) on: vec2f }        // middle.w: how far it reaches; id: which it is, and its sheet; there: how much of it; on: where on its picture, -1 to 1
 @vertex fn vs( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) instance: u32 ) -> Out {
 
 	let id = seen[ instance ];
-	let t = trees[ id * 2 ];
-	let more = trees[ id * 2 + 1 ];
-	let ball = balls[ u32( more.x ) ];
-	let r = ball.y * t.w;
-	let middle = t.xyz + vec3f( 0, ball.x * t.w, 0 );
+	let t = stands[ id ];
+	let sheet = t.sheet;
+	let ball = vec4f( balls[ sheet ].xy, abs( balls[ sheet ].zw ) );
+	let r = ball.y * t.size;
+	let middle = t.at + upOf( t ) * ball.x * t.size;
 	let away = distance( frame.eye.xyz, middle );
 	let to = select( frame.sun.xyz, ( frame.eye.xyz - middle ) / away, SQUARE < 0 );
 	let across = normalize( select( vec3f( to.z, 0, -to.x ), vec3f( 1, 0, 0 ), abs( to.y ) > 0.999 ) );
@@ -42,22 +48,17 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	o.at = place;
 	o.on = e;
 	o.middle = vec4f( middle, r );
-	o.turn = vec2f( cos( more.y ), sin( more.y ) );
-	o.sheet = u32( more.x );
-	let reach = clamp( more.z * frame.lens.y / PICTURED, NEAREST, FARTHEST );
-	o.own = vec2f( more.w, select( clamp( ( distance( t.xyz, frame.eye.xyz ) / reach - BEGINS ) / ( 1 - BEGINS ), 0.0, 1.0 ), 1.0, ALL ) );
+	o.id = vec2u( id, sheet );
+	let reach = clamp( t.wide * frame.lens.y / ball.z, NEAREST, ball.w );
+	o.there = select( clamp( ( distance( t.at, frame.eye.xyz ) / reach - BEGINS ) / ( 1 - BEGINS ), 0.0, 1.0 ), 1.0, ALL );
 	return o;
 
 }
 
-/** into the tree's own turn, and back */
-fn into( v: vec3f, cs: vec2f ) -> vec3f { return vec3f( v.x * cs.x + v.z * cs.y, v.y, -v.x * cs.y + v.z * cs.x ); }
-fn back( v: vec3f, cs: vec2f ) -> vec3f { return vec3f( v.x * cs.x - v.z * cs.y, v.y, v.x * cs.y + v.z * cs.x ); }
-
-struct Met { colour: vec4f, faces: vec4f, deep: f32 }
-/** What a look from `from_` along `d` meets in one of the pictures, and in `at` where. */
-struct Look { colour: vec4f, faces: vec4f, at: vec3f }
-fn into_one( cell: vec2f, from_: vec3f, d: vec3f, r: f32, sheet: u32, level: f32 ) -> Look {
+/** What a look meets in one of the pictures, all of it counted by how much is there; and where. */
+struct Met { colour: vec3f, there: f32, faces: vec3f, through: f32, rough: f32, shine: f32, at: vec3f }
+/** From `from_` along `d`; `stray`: which one of the leaves there, by how many of their mean strayings it stands out more than they do on average. */
+fn into_one( cell: vec2f, from_: vec3f, d: vec3f, r: f32, sheet: u32, level: f32, stray: f32 ) -> Met {
 
 	let w = wayFrom( cell );
 	let across = acrossOf( w );
@@ -71,67 +72,84 @@ fn into_one( cell: vec2f, from_: vec3f, d: vec3f, r: f32, sheet: u32, level: f32
 
 		p = from_ + d * ( ( out * r - dot( from_, w ) ) / fall );
 		let e = vec2f( dot( p, across ), -dot( p, up ) ) / r;
-		if ( k == 2 && any( abs( e ) > vec2f( 0.985 ) ) ) { return Look( vec4f( 0 ), vec4f( 0 ), p ); }
+		if ( k == 2 && any( abs( e ) > vec2f( 0.985 ) ) ) { return Met( vec3f( 0 ), 0, vec3f( 0 ), 0, 0, 0, p ); }
 		uv = ( cell + clamp( e, vec2f( -0.985 ), vec2f( 0.985 ) ) * 0.5 + 0.5 ) / WAYS;
 		if ( k < 2 ) { out = textureSampleLevel( faces, smoothly, uv, sheet, level ).w * 2 - 1; }
 
 	}
-	return Look( textureSampleLevel( colours, smoothly, uv, sheet, level ), textureSampleLevel( faces, smoothly, uv, sheet, level ), p );
+	let c = textureSampleLevel( colours, smoothly, uv, sheet, level );
+	let l = textureSampleLevel( looks, smoothly, uv, sheet, max( level - 1, 0 ) );
+	// ( what the card writes of nothing is a hair beside the middle )
+	return Met( c.rgb, c.a, ( textureSampleLevel( faces, smoothly, uv, sheet, level ).xyz * 255 - 127.5 ) / 127.5, l.x, l.y, l.w, p + d * ( stray * l.z * r / fall ) );
 
 }
-/** What a look from the eye, or along the sun, meets of the tree; its colour's fourth number is 0 where that is nothing. */
-fn met( i: Out ) -> Met {
+/** The look of a pixel, from the eye or along the sun: where from and where to, as the plant stands; and between which four pictures it lies, and how far. */
+struct Looking { from_: vec3f, d: vec3f, cell: vec2f, part: vec2f }
+fn looking( i: Out ) -> Looking {
 
-	var o = Met( vec4f( 0 ), vec4f( 0 ), 0 );
-	// ( each speck of it comes at its own time )
-	if ( i.own.y < 1 && hash1( vec2u( ( i.on + 1 ) * SIDE / 2 ) + u32( i.own.x * 65535 ) * vec2u( 7919, 104729 ) ) >= i.own.y ) { return o; }
-	let r = i.middle.w;
-	let way = select( -frame.sun.xyz, normalize( i.at - frame.eye.xyz ), SQUARE < 0 );
-	let from_ = into( select( i.at, frame.eye.xyz, SQUARE < 0 ) - i.middle.xyz, i.turn );
-	let d = into( way, i.turn );
+	let t = stands[ i.id.x ];
+	let from_ = into( select( i.at, frame.eye.xyz, SQUARE < 0 ) - i.middle.xyz, t );
+	let d = into( select( -frame.sun.xyz, normalize( i.at - frame.eye.xyz ), SQUARE < 0 ), t );
 	let to = select( -d, normalize( from_ ), SQUARE < 0 );
 	// ( never from below, of which there are no pictures )
 	let g = clamp( squareOf( normalize( vec3f( to.x, max( to.y, 0.02 ), to.z ) ) ) * WAYS - 0.5, vec2f( 0 ), vec2f( WAYS - 1 ) );
-	let part = smoothstep( vec2f( 0.2 ), vec2f( 0.8 ), fract( g ) );
-	let pixel = select( frame.reach[ max( SQUARE, 0 ) ].x * frame.reach[ max( SQUARE, 0 ) ].z, distance( i.at, frame.eye.xyz ) / frame.lens.y * frame.size.x * frame.shown.z, SQUARE < 0 );
-	let level = clamp( log2( pixel * SIDE / ( 2 * r ) ), 0.0, LEVELS - 1 );
-	var p = vec3f( 0 );
-	for ( var k = 0; k < 4; k ++ ) {
+	return Looking( from_, d, floor( g ), smoothstep( vec2f( 0.2 ), vec2f( 0.8 ), fract( g ) ) );
 
-		let c = vec2f( f32( k & 1 ), f32( k >> 1 ) );
-		let much = mix( 1 - part.x, part.x, c.x ) * mix( 1 - part.y, part.y, c.y );
-		if ( much < 0.004 ) { continue; }
-		let l = into_one( min( floor( g ) + c, vec2f( WAYS - 1 ) ), from_, d, r, i.sheet, level );
-		let a = much * l.colour.a;
-		o.colour += vec4f( l.colour.rgb * a, a );
-		o.faces += l.faces * a;
-		p += l.at * a;
+}
+fn deepAt( clip: mat4x4f, at: vec3f, i: Out ) -> f32 { let c = clip * vec4f( i.middle.xyz + back( at, stands[ i.id.x ] ), 1 ); return c.z / c.w; }
+fn levelOf( i: Out, pixel: f32 ) -> f32 { return clamp( log2( pixel * SIDE / ( 2 * i.middle.w ) ), 0.0, LEVELS - 1 ); }
 
-	}
-	if ( o.colour.a < 0.01 ) { o.colour.a = 0; return o; }
-	o.colour = vec4f( o.colour.rgb / o.colour.a, o.colour.a );
-	o.faces /= o.colour.a;
-	let at = vec4f( i.middle.xyz + back( p / o.colour.a, i.turn ), 1 );
-	if ( SQUARE >= 0 ) { o.deep = ( frame.squares[ max( SQUARE, 0 ) ] * at ).z - 1e-4; } else { let c = frame.toClip * at; o.deep = c.z / c.w; }
-	return o;
+/** One of the ways that a look along `v` sees leaves face whose mean is `m`: some of them face one way and the others all ways alike, of which it sees the more the squarer they face it. */
+fn oneOf( m: vec3f, v: vec3f, lots: vec3f ) -> vec3f {
+
+	// how many those others are: | m - b 2/3 v | = 1 - b
+	let long = min( length( m ), 0.999 );
+	let half = 1 - 2.0 / 3 * dot( m, v );
+	let b = ( 1 - long * long ) / ( half + sqrt( max( half * half + 5.0 / 9 * ( long * long - 1 ) + 1e-6, 0.0 ) ) );
+	if ( lots.x >= b ) { return normalize( m - b * 2.0 / 3 * v ); }
+	let side = normalize( select( vec3f( v.z, 0, -v.x ), vec3f( 1, 0, 0 ), abs( v.y ) > 0.99 ) );
+	let a = 6.2831853 * lots.y;
+	return normalize( sqrt( lots.z ) * ( cos( a ) * side + sin( a ) * cross( v, side ) ) + sqrt( 1 - lots.z ) * v );
 
 }
 struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @location( 2 ) what: vec4f, @location( 3 ) id: u32, @builtin( frag_depth ) deep: f32 }      // id: no thing's triangle is seen there any more ( Things.ts )
 @fragment fn fs( i: Out ) -> Kept {
 
-	let m = met( i );
-	if ( m.colour.a < 0.38 ) { discard; }
-	let f = m.faces;
-	let n = round8( f.xy * 2 - 1 );
-	let own = 0.82 + 0.36 * i.own.x;
-	// ( what lies deep in the crown sees little of the sky )
-	return Kept( vec4f( m.colour.rgb * sqrt( own * ( 1 - 0.12 * soakOf( frame.rain.y ) ) ), mix( 0.7, 0.5, filmOf( frame.rain.y ) ) ), vec4f( flat8( back( n, i.turn ) ), mix( 0.35, 1.0, smoothstep( 0.35, 0.8, f.w ) ), toldOf( f.z, 0.6 ) ), vec4f( 0, 0, 0, 2 ), 0xfffffffe, m.deep );
+	let pixel = distance( i.at, frame.eye.xyz ) / frame.lens.y * frame.size.x * frame.shown.z;
+	// ( the specks are halved in width from time to time as one comes nearer: none of them is ever as wide as a pixel )
+	let speck = vec2u( ( i.on * 0.5 + 0.5 ) * exp2( ceil( log2( 2 * i.middle.w / ( pixel * SPECK ) ) ) ) );
+	let lots = lotsOf( vec3u( speck, i.id.x ) );
+	let more = lotsOf( vec3u( speck, i.id.x ^ 0x5bd1e995u ) );
+	let which = lotsOf( vec3u( speck, i.id.x ^ 0x2c1b3c6du ) );
+	let l = looking( i );
+	let m = into_one( min( l.cell + select( vec2f( 0 ), vec2f( 1 ), which.xy < l.part ), vec2f( WAYS - 1 ) ), l.from_, l.d, i.middle.w, i.id.y, levelOf( i, pixel ), ( 2 * which.z - 1 ) * sqrt( 3.0 ) );
+	if ( lots.x >= m.there * i.there || m.there < 0.004 ) { discard; }
+	let t = stands[ i.id.x ];
+	let own = select( ownOf( t.at.xz ), vec3f( 1 ), balls[ i.id.y ].z < 0 );
+	let v = into( normalize( frame.eye.xyz - i.at ), t );
+	let n = back( oneOf( m.faces / m.there, v, more ), t );
+	let rough = m.rough / m.there;
+	let rains = frame.rain.y;
+	return Kept( vec4f( sqrt( m.colour / m.there * own * ( 1 - 0.12 * soakOf( rains ) ) ), mix( rough, min( rough, 0.5 ), filmOf( rains ) ) ),
+		vec4f( flat8( n ), 1, toldOf( m.through / m.there, 1 ) ), vec4f( 0, 0, 0, FAR_PLANT + FAR_SHINES * m.shine / m.there ), 0xfffffffe, deepAt( frame.toClip, m.at, i ) );
 
 }
 @fragment fn shade( i: Out ) -> @builtin( frag_depth ) f32 {
 
-	let m = met( i );
-	if ( m.colour.a < 0.35 ) { discard; }
-	return m.deep;
+	let k = max( SQUARE, 0 );
+	let level = levelOf( i, frame.reach[ k ].x * frame.reach[ k ].z );
+	let l = looking( i );
+	var at = vec4f( 0 );
+	for ( var j = 0; j < 4; j ++ ) {
+
+		let c = vec2f( f32( j & 1 ), f32( j >> 1 ) );
+		let much = mix( 1 - l.part.x, l.part.x, c.x ) * mix( 1 - l.part.y, l.part.y, c.y );
+		if ( much < 0.004 ) { continue; }
+		let m = into_one( min( l.cell + c, vec2f( WAYS - 1 ) ), l.from_, l.d, i.middle.w, i.id.y, level, 0 );
+		at += vec4f( m.at, 1 ) * much * m.there;
+
+	}
+	if ( at.w < 0.35 ) { discard; }
+	return deepAt( frame.squares[ k ], at.xyz / at.w, i ) - 1e-4;
 
 }

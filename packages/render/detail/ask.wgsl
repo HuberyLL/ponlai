@@ -1,4 +1,4 @@
-// needs: format.wgsl, how corners move (still.wgsl), and the buffers `blocks`, `places`, `picks`, `corners` and `triangles`
+// needs: format.wgsl, packed.wgsl, how corners move (still.wgsl), and the buffers `blocks`, `places`, `picks`, `corners` and `triangles`
 // What a pixel sees of a picked triangle, asked of the triangle itself: the place, the way it faces, and all its corners carry.
 
 struct Asked {
@@ -16,8 +16,6 @@ struct Asked {
 	du: vec2f,
 	dv: vec2f,
 }
-
-fn tenBits( v: u32, at: u32 ) -> f32 { return f32( bitcast<i32>( v << ( 22 - at ) ) >> 22 ) / 511; }
 
 /** How far along from `a` to `b` and to `c` a line of sight meets their plane. */
 fn meets( eye: vec3f, way: vec3f, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
@@ -56,18 +54,17 @@ fn ask( id: u32, eye: vec3f, way: vec3f, right: vec3f, up: vec3f ) -> Asked {
 	let size = sizeOf( p );
 	for ( var k = 0u; k < 3; k ++ ) {
 
-		let w = ( b.corner + ( ( t >> ( 8 * k ) ) & 255 ) ) * CORNER_WORDS;
-		let xy = corners[ w ];
-		let zs = corners[ w + 1 ];
-		rest[ k ] = stands( p, b.origin + b.step * vec3f( f32( xy & 0xffff ), f32( xy >> 16 ), f32( zs & 0xffff ) ) );
-		let v = corners[ w + 2 ];
-		n[ k ] = turned( p, vec3f( tenBits( v, 0 ), tenBits( v, 10 ), tenBits( v, 20 ) ) ) / size;
-		uv[ k ] = unpack2x16float( corners[ w + 3 ] );
-		tone[ k ] = unpack4x8unorm( corners[ w + 4 ] );
-		sway[ k ] = swayOf( p, zs, corners[ w + 5 ] );
-		at[ k ] = moved( rest[ k ], sway[ k ] );
+		let corner = cornerIn( b, id % MOST_TRIANGLES, t, k );
+		let words = placeWords( b, corner );
+		rest[ k ] = stands( p, unpackedAt( b, words ) );
+		n[ k ] = turned( p, normalAt( b, corner ) ) / size;
+		uv[ k ] = uvAt( b, corner );
+		tone[ k ] = toneAt( b, corner );
+		sway[ k ] = swayWords( p, b, corner, words );
+		if ( ! isLoose( b ) ) { at[ k ] = moved( rest[ k ], sway[ k ] ); }
 
 	}
+	if ( isLoose( b ) ) { let shift = shiftOf( p, b, id % MOST_TRIANGLES ); for ( var k = 0u; k < 3; k ++ ) { at[ k ] = rest[ k ] + shift; } }
 	let e = at[ 1 ] - at[ 0 ];
 	let f = at[ 2 ] - at[ 0 ];
 	var o: Asked;
@@ -91,8 +88,8 @@ fn ask( id: u32, eye: vec3f, way: vec3f, right: vec3f, up: vec3f ) -> Asked {
 	o.tone = tone[ 0 ] + u * ( tone[ 1 ] - tone[ 0 ] ) + v * ( tone[ 2 ] - tone[ 0 ] );
 	o.tone.y = min( o.tone.y * p.light, 1 );
 	o.sway = sway[ 0 ] + u * ( sway[ 1 ] - sway[ 0 ] ) + v * ( sway[ 2 ] - sway[ 0 ] );
-	o.material = t >> 24;
-	o.thing = p.thing & 0xffffffu;
+	o.material = materialOf( b, t );
+	o.thing = p.thing & 0xfffffu;
 	return o;
 
 }

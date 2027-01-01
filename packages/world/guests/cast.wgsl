@@ -1,12 +1,12 @@
 // needs: common.wgsl ( of the light )
-// What of the sun's or the moon's light the guests of the world leave a place: from two maps of them along its way, a fine one round the nearest and a wide one ( Casts.ts ).
+// What of the sun's or the moon's light the guests of the world leave a place: from maps of them along its way, a fine one round the nearest and a wide one; and from two more of the far ones and the large, ships, wherever they fly ( Casts.ts ).
 struct Cast {
 	u: vec4f,         // a place's coordinates in the map: across and up, -1 to 1; and its depth, 0 nearest the sun
 	v: vec4f,
 	d: vec4f,
 	is: vec4f,        // whether there is anything in it; how wide a texel is, metres; how deep the map goes, metres; half the lamp's width, as a slope
 }
-@group( 0 ) @binding( 27 ) var<uniform> casts_: array<Cast, 2>;
+@group( 0 ) @binding( 27 ) var<uniform> casts_: array<Cast, 4>;
 @group( 0 ) @binding( 28 ) var castMaps: texture_depth_2d_array;
 
 const CAST_SEEKS = 10u;
@@ -28,9 +28,11 @@ fn castSpot( i: u32, n: u32, turn: f32 ) -> vec2f {
 
 }
 
-fn leftBy( p: vec3f, toward: vec3f ) -> f32 {
+fn leftBy( p: vec3f, toward: vec3f ) -> f32 { return min( leftIn( 0, 2, p, toward ), leftIn( 2, 4, p, toward ) ); }
+/** by the first of some maps that holds the place */
+fn leftIn( first: u32, end: u32, p: vec3f, toward: vec3f ) -> f32 {
 
-	for ( var k = 0u; k < 2; k ++ ) {
+	for ( var k = first; k < end; k ++ ) {
 
 		let c = casts_[ k ];
 		if ( c.is.x == 0 ) { continue; }

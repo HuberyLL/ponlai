@@ -2,11 +2,13 @@
 //
 // Nothing is remembered from one frame to the next: the same things and the same view give the same picture.
 import type { Packed } from './Pack.ts';
-import { BLOCK, NODE, PLACE, WORDS } from './Pack.ts';
+import { BLOCK, FORM, LOOSE_WORDS, NODE, PLACE, WORDS } from './Pack.ts';
+import { countsOf } from './Unpack.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
 import asked from './asked.wgsl?raw';
 import strayed from './strayed.wgsl?raw';
-import corners from './corners.wgsl?raw';
+import cornersCode from './corners.wgsl?raw';
+import reading from './packed.wgsl?raw';
 import deeps from './deepest.wgsl?raw';
 import draw from './draw.wgsl?raw';
 import farthest from './farthest.wgsl?raw';
@@ -19,6 +21,8 @@ import rounds from './rounds.wgsl?raw';
 import shown from './shown.wgsl?raw';
 import still from './still.wgsl?raw';
 import walk from './walk.wgsl?raw';
+
+const corners = reading + cornersCode;
 
 /** walk.wgsl: how many views are walked at once at most, the numbers of one, and those before them */
 const VIEWS = 16, VIEW = 60, WALK = 8;
@@ -248,9 +252,10 @@ function swaysOf( kit: Kit, { nodes, blocks, parts, corners }: Packed ): { nodeS
 
 		// (halves stand in the order of their bits)
 		let least = 0x7fff, most = - 0x7fff;
-		for ( let w = b[ k / 2 * BLOCK + 9 ] * WORDS + 5, end = w + ( b[ k / 2 * BLOCK + 11 ] >>> 16 ) * WORDS; w < end; w += WORDS ) {
+		const { triangles, corners: many, loose } = countsOf( b[ k / 2 * BLOCK + 11 ] ), first = b[ k / 2 * BLOCK + 9 ];
+		for ( let c = 0; c < ( loose ? triangles : many ); c ++ ) {
 
-			const own = corners[ w ] & 0xffff, half = own & 0x8000 ? 0x8000 - own : own;
+			const own = loose ? corners[ first + c * LOOSE_WORDS + 3 ] >>> 16 : corners[ first + c * WORDS + 5 ] & 0xffff, half = own & 0x8000 ? 0x8000 - own : own;
 			if ( half < least ) least = half;
 			if ( half > most ) most = half;
 
@@ -301,6 +306,7 @@ export class Detail {
 
 	constructor( kit: Kit, packed: Packed, motion = STILL ) {
 
+		if ( packed.form !== FORM ) throw new RangeError( `detail: written in form ${ packed.form ?? 1 }, and form ${ FORM } is read here: build it anew ( for the open world: node tools/world/things.mjs )` );
 		this.kit = kit;
 		this.motion = motion;
 		this.roots = packed.roots;
@@ -369,7 +375,7 @@ export class Detail {
 		if ( go < 2 ) {
 
 			const { count, places } = 'places' in things ? things : this.placed( things ), words = new Uint32Array( places.buffer, places.byteOffset ), items = new Uint32Array( count * views.length * 2 );
-			if ( count > room.places || items.length / 2 > room.queue ) throw new RangeError( `detail: ${ count } things in ${ views.length } views, more than there is room for` );
+			if ( count > room.places || count > 2 ** 20 || items.length / 2 > room.queue ) throw new RangeError( `detail: ${ count } things in ${ views.length } views, more than there is room for` );
 			for ( let v = 0, o = 0; v < views.length; v ++ ) for ( let i = 0; i < count; i ++ ) {
 
 				items[ o ++ ] = i;

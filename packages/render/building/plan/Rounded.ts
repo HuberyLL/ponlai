@@ -11,6 +11,7 @@ import type { Vec } from '../../vegetation/grown/Axis.ts';
 import type { Rgb } from '../../ground/Skin.ts';
 import type { Point } from '../../making/Drawing.ts';
 import type { Placed } from '../../making/Form.ts';
+import { asLarge, otherHand } from '../../making/Lofted.ts';
 
 type Joint = readonly [ x: number, y: number, z: number ];
 type Way = readonly ( readonly [ x: number, y: number, z: number, radius: number ] )[];
@@ -93,6 +94,7 @@ export const mirrored = ( of: readonly Placed[] ): Placed[] => of.map( ( p ): Pl
 		case 'limb': return { ...p, at, turn, form: { ...form, line: form.line.map( ( [ x, y, z, r ] ) => [ - x, y, z, r ] as const ) } };
 		case 'sawn': return { ...p, at, turn, form: { ...form, line: form.line.map( ( [ x, y ] ): Point => [ - x, y ] ).reverse() } };
 		case 'joined': return { ...p, at, turn, form: { ...form, of: mirrored( form.of ) } };
+		case 'lofted': case 'hanging': return { ...p, at, turn, form: otherHand( form ) };
 		// ( turned about its length: upright it is its own mirror image once it is turned the other way round )
 		case 'turned': return p.turn && Math.abs( Math.abs( p.turn[ 2 ] ) - Math.PI / 2 ) < 1e-6 ? { ...p, at } : { ...p, at, turn };
 		default: return { ...p, at, turn };
@@ -114,6 +116,7 @@ export const sized = ( of: readonly Placed[], size: number, [ x, y, z ]: Vec = [
 			case 'run': return { ...p, at, soft, form: { ...form, long: form.long * k, line: pts( form.line ) } };
 			case 'turned': return { ...p, at, soft, form: { ...form, line: pts( form.line ), ...form.ribs && { ribs: { ...form.ribs, deep: form.ribs.deep * k } } } };
 			case 'joined': return { ...p, at, soft, form: { ...form, soft: form.soft && form.soft * k, of: sized( form.of, k ) } };
+			case 'lofted': case 'hanging': return { ...p, at, soft, form: asLarge( form, k ) };
 			default: return p;
 
 		}

@@ -7,7 +7,7 @@
 // leaves out is an error with that name in it, where WebGPU would report a layout that does not match.
 // A file may hold several entry points: each asks only for what it reaches.
 // A pipeline is built when a submit first asks for it, together with all others in that submit, which waits for them ( Order.ts ).
-import { Order, Taken, type Coming } from './Order.ts';
+import { Order, Taken, timed, type Coming } from './Order.ts';
 
 export interface GpuBuffer { readonly size: number; readonly usage: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
@@ -21,7 +21,7 @@ export interface RenderPass {
 	setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void;
 	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void; setScissorRect( x: number, y: number, width: number, height: number ): void;
 	setVertexBuffer( slot: number, buffer: GpuBuffer, offset?: number, size?: number ): void; setIndexBuffer( buffer: GpuBuffer, format: string, offset?: number, size?: number ): void;
-	draw( vertices: number, instances?: number, first?: number, firstInstance?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
+	draw( vertices: number, instances?: number, first?: number, firstInstance?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexedIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
 	beginOcclusionQuery( k: number ): void; endOcclusionQuery(): void; end(): void;
 }
 export interface Encoder {
@@ -436,18 +436,23 @@ export class Kit {
 	encoded( label: string ): { encoder: Encoder; send: () => void } {
 
 		const taken = new Taken(), { watch } = this;
-		return { encoder: taken as unknown as Encoder, send: () => this.order.put( () => this.sent( label, watch, ( encoder ) => taken.ask( encoder ) ), taken.needs, label ) };
+		return { encoder: taken as unknown as Encoder, send: () => this.order.put( () => this.sent( label, watch, ( encoder ) => taken.ask( encoder ), taken.told ), taken.needs, label ) };
 
 	}
 
 	/** The same for what is drawn on the canvas: it waits for nothing. */
-	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.ahead( () => this.sent( label, this.watch, encode ) ); }
+	show( label: string, encode: ( encoder: Encoder ) => void ): void { this.ahead( () => { this.sent( label, this.watch, encode ); this.order.send(); } ); }
 
-	private sent( label: string, watch: Kit[ 'watch' ], encode: ( encoder: Encoder ) => void ): void {
+	/** How often something was submitted to the card itself, which gets several submits together. */
+	get sends(): number { return this.order.sends; }
+
+	/** `told`: what is asked for is among it. */
+	private sent( label: string, watch: Kit[ 'watch' ], encode: ( encoder: Encoder ) => void, told: ReadonlySet<unknown> | null = null ): void {
 
 		const encoder = this.device.createCommandEncoder( { label } );
 		encode( watch?.( encoder, label ) ?? encoder );
-		this.device.queue.submit( [ encoder.finish() ] );
+		// ( who watches times all passes )
+		this.order.knows( told, !! watch || ! told || timed( told ), () => this.device.queue.submit( [ encoder.finish() ] ) );
 
 	}
 
@@ -456,7 +461,7 @@ export class Kit {
 
 		const { device, watch } = this, own = Object.getOwnPropertyDescriptor( device, 'createCommandEncoder' ), make = device.createCommandEncoder;
 		this.order.named = label;
-		if ( ! watch ) try { return run(); } finally { this.order.named = 'other'; }
+		if ( ! watch ) try { return this.order.knows( null, false, run ); } finally { this.order.named = 'other'; }
 		device.createCommandEncoder = ( ...how ) => {
 
 			const encoder = watch( make.apply( device, how ), label ), begins = encoder.beginComputePass;

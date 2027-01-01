@@ -85,7 +85,12 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   right, and fitted to one skeleton.
 - *Motion Capture footage by Haley Tuffles*, [haleytuffles.com](https://haleytuffles.com/motioncapture), free to use,
   personally or commercially: `public/characters/motions/blows.motion`, whose takes `tools/motion/library.json` names;
-  changed: cut, low-passed, the feet and the floor put right, fitted to one skeleton.
+  changed: cut, low-passed, the feet and the floor put right, fitted to one skeleton. And some of what an adept does with his whole
+  body, `packages/adept/moves.data.ts` and `drives.data.ts`, whose takes `tools/adept/moves.json` names; changed: cut, low-passed, turned,
+  the trunk's bearing replaced.
+- Two sets of captured fighting by *CuteDmd-MocapLab*, the performance-capture lab of the China University of Technology, Taiwan,
+  [sketchfab.com/CuteDmd-MocapLab](https://sketchfab.com/CuteDmd-MocapLab), [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/): part of `packages/adept/moves.data.ts`, whose takes `tools/adept/moves.json` names (`course/`);
+  changed: joints found from the rig, cut, low-passed, turned, the trunk's bearing replaced.
 - *Mixamo*, Adobe, [mixamo.com](https://www.mixamo.com), under Adobe's terms, which let its animations be used in a game but not be handed on
   as files of their own, nor be used to train a model: `public/characters/motions/weapons.motion`, whose takes `tools/motion/library.json` names;
   changed: parts of one movement joined, cut, low-passed, fitted to one skeleton. The file keeps these terms rather than Ponlai's.
@@ -113,6 +118,9 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217.
   The rest of `public/characters/motions/work.motion` and of `feats.motion` is built from its takes,
   which `tools/motion/library.json` names, and keeps these terms rather than Ponlai's.
+- How adepts stand, walk and run, `packages/adept/strides.data.ts`, is made from six takes of the *Microsoft Rocketbox Avatar Library*,
+  which `tools/adept/make-strides.mjs` names; changed: low-passed, both sides made alike, borne as an adept bears himself, with the pace and the
+  steps of one, and told as stances.
 - [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit), © 2020 USC Institute for Creative
   Technologies, MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)): the head of the mesh all people share
   and the ways faces differ, in `public/people/`.
@@ -125,6 +133,11 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
+- *Animal Locomotion*, Eadweard Muybridge, 1887, public domain: the gaits in `packages/beasts/gaits/cat.ts` and
+  `horse.ts` were read off its plates, as numbers.
+- [morphing_birds](https://github.com/LydiaFrance/morphing_birds), © 2023 Lydia France, MIT
+  ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)): the wing beat in `packages/beasts/gaits/pigeon.ts` is the mean of
+  some of its recorded ones.
 - The bodies of the qilin, the dragon and the jingwei (`game/content/creatures/`) are changed from
   *Goat Model*, *Cat Model* and *Raven Model*, Lova Dahn, Sketchfab,
   [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Neither these models nor the bodies are

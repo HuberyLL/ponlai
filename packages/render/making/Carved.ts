@@ -12,6 +12,8 @@ import { type Flakes, scarred, struck } from './Flaked.ts';
 import { type Carving, type Form, type Lying, lieOf } from './Form.ts';
 import { type Body, netOf, trusted } from './Net.ts';
 import { type Face, growSolid } from './Solid.ts';
+import { touched } from './Touch.ts';
+import { type Weathered, coursed, shutIn } from './Weathered.ts';
 
 export interface Carved extends Face {
 	form: Form;
@@ -30,6 +32,8 @@ export interface Carved extends Face {
 	wears: number;
 	/** how much sooner than elsewhere its coats go at its foot: so much at the very end where x is least, fading out over so many metres */
 	foot?: { more: number; high: number };
+	/** what a carving as large as a house has besides ( Weathered.ts ) */
+	weathered?: Weathered;
 }
 
 /** What a form has answered already: one drawing serves every part cut from it. */
@@ -136,15 +140,17 @@ export function growCarved( mesh: GrownMesh, n: Carved, seed: number ): void {
 		q[ 2 ] += h * noise3( a, b + 17.9, c + 43.1 );
 
 	};
+	const { weathered } = n, courses = weathered?.courses ? coursed( weathered.courses, own ) : null, near = trusted( n.fine ) + ( weathered?.courses?.deep ?? 0 );
 	const body: Body = ( x, y, z ) => {
 
 		unwarped( x, y, z );
 		let d = lies.far( q[ 0 ], q[ 1 ], q[ 2 ] );
+		if ( courses && Math.abs( d ) < near ) d += courses.cut( q[ 0 ], q[ 1 ], q[ 2 ], lies.far );
 		if ( struckOff ) d = Math.max( d, scars( q[ 0 ], q[ 1 ], q[ 2 ] ) );
 		return chipped ? Math.max( d, chipped( q[ 0 ], q[ 1 ], q[ 2 ] ) ) : d;
 
 	};
-	const room = 0.003 + 1.2 * ( warped?.high ?? 0 ), foot = lies.low[ 0 ], { round, paint } = lies;
+	const room = 0.003 + 1.2 * ( warped?.high ?? 0 ), foot = lies.low[ 0 ], { round, paint } = lies, first = weathered ? mesh.surface( n.surface ).count : 0;
 	growSolid( mesh, n, {
 		round, half: lies.high.map( ( h, a ) => ( h - lies.low[ a ] ) / 2 ) as Vec, net: netOf( body, lies.low.map( ( v ) => v - room ) as Vec, lies.high.map( ( v ) => v + room ) as Vec, n.fine ),
 		at: ( x, y, z, look, to ) => {
@@ -165,5 +171,13 @@ export function growCarved( mesh: GrownMesh, n: Carved, seed: number ): void {
 		} ),
 		bare: n.foot && ( ( x ) => n.foot!.more * smoothstep( n.foot!.high, 0, x - foot ) ),
 	}, seed );
+	if ( weathered ) touched( mesh, n.surface, ( p ) => {
+
+		const { settled } = weathered, light = courses ? courses.tone( p.x, p.y, p.z ) * ( 1 - 0.55 * Math.min( 1, courses.cut( p.x, p.y, p.z, lies.far ) / weathered.courses!.deep ) ) : 1, dirt = settled ? settled.most * smoothstep( 0.12, 0.75, shutIn( body, settled.reach, p.x, p.y, p.z, p.nx, p.ny, p.nz ) ) : 0;
+		p.r = mix( p.r * light, settled?.colour[ 0 ] ?? 0, dirt );
+		p.g = mix( p.g * light, settled?.colour[ 1 ] ?? 0, dirt );
+		p.b = mix( p.b * light, settled?.colour[ 2 ] ?? 0, dirt );
+
+	}, first );
 
 }

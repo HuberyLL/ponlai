@@ -228,6 +228,7 @@ export class Effects {
 
 		const { kit, around, blocks, fine } = this, { queue } = kit.device, time = from + long / 2, there = this.happenings.filter( ( h ) => time >= h.when && time < overAt( h ) );
 		this.tell( time );
+		this.threads.goOn();
 		this.moment = time;
 		this.long = long;
 		this.beside = beside;
@@ -254,7 +255,7 @@ export class Effects {
 
 		} ) ];
 		this.gather( shown, whose.cloud.length, asks, told );
-		this.threads.find( time, this.drift );
+		this.threads.find( time, this.drift, ahead( 0 ) );
 		// (the nearest that it may look at anything: `ahead` of nothing is the eye itself)
 		const moment = { time, long, drift: this.drift, sees: eye, eye: ahead( 0 ), light };
 		for ( const drawer of this.drawers.values() ) drawer.find( moment );

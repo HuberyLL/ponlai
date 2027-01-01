@@ -3,6 +3,7 @@
 // The panel is hidden in the test mode, so a capture holds the figure, the readout and the timeline. It
 // is a developer's tool: its words are English and not the player's interface.
 import GUI from 'lil-gui';
+import { HAND_SHAPES, type ShapeName } from '../../packages/motion/index.ts';
 import { FRAME_RATE, frameOf, type MotionPlayer } from './MotionPlayer.ts';
 import { THINGS } from './things.ts';
 
@@ -28,7 +29,7 @@ export interface MotionPanelHooks {
 	setView( view: MotionView ): void;
 	setJoints( on: boolean ): void;
 	/** starts the motion over with the player's settings changed */
-	setPlayer( to: Partial<Pick<MotionPlayer, 'walkSpeed' | 'stays' | 'body' | 'holds'>> ): void;
+	setPlayer( to: Partial<Pick<MotionPlayer, 'walkSpeed' | 'stays' | 'body' | 'holds' | 'walking' | 'shapes'>> ): void;
 	/** false in the test mode */
 	gui: boolean;
 }
@@ -80,6 +81,8 @@ export class MotionPanel {
 		gui.add( state, 'motion', [ ...hooks.motions ] ).name( 'motion' ).listen().onChange( ( m: string ) => hooks.setMotion( m ) );
 		// (lil-gui keys its choices by name: null is the way's own)
 		gui.add( { holds: this.player.holds }, 'holds', { 'as the motion has it': null, ...Object.fromEntries( Object.keys( THINGS ).map( ( name ) => [ name, name ] ) ) } ).name( 'holds' ).onChange( ( holds: MotionPlayer[ 'holds' ] ) => hooks.setPlayer( { holds } ) );
+		gui.add( { walking: this.player.walking }, 'walking' ).name( 'as it walks on' ).onChange( ( walking: boolean ) => hooks.setPlayer( { walking } ) );
+		for ( const [ i, side ] of [ 'left', 'right' ].entries() ) gui.add( { shape: this.player.shapes[ i ] }, 'shape', { 'as captured': null, ...Object.fromEntries( Object.keys( HAND_SHAPES ).map( ( name ) => [ name, name ] ) ) } ).name( `${ side } hand` ).onChange( ( shape: ShapeName | null ) => hooks.setPlayer( { shapes: i ? [ this.player.shapes[ 0 ], shape ] : [ shape, this.player.shapes[ 1 ] ] } ) );
 		gui.add( state, 'playing' ).name( 'play (space)' ).listen();
 		gui.add( { back: () => this.stepFrames( - 1 ) }, 'back' ).name( 'frame back (left)' );
 		gui.add( { forward: () => this.stepFrames( 1 ) }, 'forward' ).name( 'frame forward (right)' );

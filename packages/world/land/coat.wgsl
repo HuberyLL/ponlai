@@ -8,11 +8,15 @@
 @group( 0 ) @binding( 19 ) var colours: texture_storage_2d<rgba8unorm, write>;
 @group( 0 ) @binding( 20 ) var facing: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 21 ) var moves: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 22 ) var covers: texture_2d<f32>;                 // what the small plants look like from afar: their colour, and what share of the ground they hide ( tools/world/cover.mjs )
+/** Things.ts: how far the small plants are drawn, metres, and from which part of that on they shrink into the ground */
+override FETCHED = 130.0;
+override BEGINS = 0.78;
 
 /** `ids` where nothing has been drawn over the ground ( Things.ts ) */
 const NOTHING = 0xffffffffu;
 /** what the ground under a puddle is called in the fourth number of `moves` ( light/faces.wgsl ) */
-const PUDDLED = 163.0;
+const PUDDLED = 291.0;
 
 /** How far apart on the triangle what this pixel sees is from what the one beside it does, whose way is `beside`. */
 fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
@@ -37,7 +41,13 @@ fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
 	// ( as fine as the finished picture shows it )
 	let dx = stepTo( wayOf( &frame, uv + vec2f( frame.shown.z, 0 ) ), way, far, own );
 	let dy = stepTo( wayOf( &frame, uv + vec2f( 0, frame.shown.w ) ), way, far, own );
-	let s = groundAt( p, round8( faces.xy ), textureLoad( whats, at.xy, 0 ), dx, dy, far, vec2f( at.xy ) + 0.5 );
+	var s = groundAt( p, round8( faces.xy ), textureLoad( whats, at.xy, 0 ), dx, dy, far, vec2f( at.xy ) + 0.5 );
+	// ( as much of them as is no longer drawn: they lose width and height alike )
+	let left = 1 - clamp( ( far / FETCHED - BEGINS ) / ( 1 - BEGINS ), 0.0, 1.0 );
+	let cover = textureSampleLevel( covers, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
+	let hides = cover.a * ( 1 - left * left );
+	s.colour = mix( s.colour, cover.rgb, hides );
+	s.through = mix( s.through, 0.5, hides );
 	// ( under water it has no gloss of its own: no roughness at all says that a puddle stands there, rain/puddles.wgsl )
 	let under = s.pool > 0;
 	textureStore( colours, at.xy, vec4f( sqrt( s.colour ), select( max( s.rough, 0.01 ), 0.0, under ) ) );
