@@ -16,3 +16,5 @@ fn leftPast( far: f32, left: f32, pool_far: f32, pool_left: f32, stop: f32, dry:
 }
 /** Of what less than this is left nobody sees anything: how it looks is not worked out. */
 const UNSEEN = 0.002;
+/** And so much water over a place leaves nothing of it, by what a metre takes on the way down and back ( water/kinds.wgsl ), m. Land all of which lies so deep is not even drawn ( World.ts ). */
+const DARK_UNDER = 80.0;

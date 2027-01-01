@@ -52,6 +52,8 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays 
 	let p = placeOf( &frame, uv, depth );
 	let far = distance( p, frame.eye.xyz );
 	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
+	// ( nothing that deep water lies over shows through it )
+	if ( sunk && abs( textureLoad( sunken, at.xy, 0 ).a ) > DARK_UNDER ) { textureStore( lit, at.xy, vec4f( 0, 0, 0, 1 ) ); return; }
 	let sight = straightAt( &frame, way );
 	let clouds = cloudsBefore( sight );
 	let pool = poolsBefore( sight, far );

@@ -84,6 +84,8 @@ const gale = ( hard: number ): number => 1 + 0.2 * hard + 1.1 * hard ** 3;
 const LEANS = 0.24;
 /** from how far under the height where snow stays all the year on it snows, and from where on it no longer rains, metres; how bright an ember is shown, 1 as white */
 const SNOWS = [ 900, 350 ] as const, EMBERS = 5;
+/** so much water over the sea's floor leaves nothing of it to be seen from over it, metres ( air/hides.wgsl ) */
+const DARK_UNDER = 80;
 /** how many pictures without any water it takes until its waves stand still */
 const DRY = 30;
 /** the lamps of a world without guests: always the same list, for another one is looked through ( render/light/Lamps.ts ) */
@@ -293,7 +295,7 @@ export class OpenWorld {
 	/** One picture of this size, drawn at `scale` of it and gathered to the whole from one to the next. It is left in what `shown` gives. */
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
-		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( look.leaps ?? 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
+		const { kit, sky, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, undefined, undefined, look.lean ), last = this.last, gone = last ? Math.min( look.leaps ?? 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0, floor = ( this.cooked.sea ?? - Infinity ) - DARK_UNDER;
 		const gathers = this.plain ? this.mean : this.upscaled, shift = gathers.begin( { width, height }, { width: wide, height: high }, { angle: look.angle, near: still.near }, gone ), view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift, undefined, look.lean );
 		this.told.begin();
 		sky.go( look.still ? 0 : gone, still, sea, this.airs.some ? this.airs.wets : undefined, this.airs.skyAt( look.eye ) );
@@ -330,7 +332,7 @@ export class OpenWorld {
 				far.find( encoder, name( k ), matrix, still, true, things.bare );
 				const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
 				kit.render( 'ground, sun', [ frame, corner, shadow ], { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
-				this.tiles.draw( pass, planes );
+				this.tiles.draw( pass, planes, floor );
 				far.draw( pass, name( k ), uniform, smoothly, k, true );
 				pass.end();
 
@@ -351,7 +353,7 @@ export class OpenWorld {
 			// ( the ground first tells only where it lies and what it is: how that looks is worked out last, where nothing stands before it. Two pictures that the water fills later hold it so long )
 			const deep = { view: t.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' }, inside = planesOf( still.clip ), under = encoder.beginRenderPass( { label: 'ground', colorAttachments: [ t.watered, t.wetted ].map( ( c ) => ( { view: c.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ) ), depthStencilAttachment: deep } );
 			kit.render( 'ground', [ frame, corner, land ], { targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], primitive: { cullMode: 'back', frontFace: 'ccw' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( under, lies );
-			quads = this.tiles.draw( under, inside, look.eye );
+			quads = this.tiles.draw( under, inside, look.eye[ 1 ] > sea + 10 ? floor : - Infinity, look.eye );
 			under.end();
 			things.draw( encoder, view, t.depth, this.fine );
 			// ( grass and far trees come after the things: of most of them nothing is seen behind those, and what is hidden is not even asked where its corners are )

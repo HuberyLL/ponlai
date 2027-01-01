@@ -409,10 +409,10 @@ export class Tiles {
 
 	}
 
-	/** Draws the tiles that lie on the inner side of all planes, the nearest first. The step is set before. */
-	draw( pass: RenderPass, planes: ArrayLike<number>, from?: Readonly<Vec> ): number {
+	/** Draws the tiles that lie on the inner side of all planes, the nearest first, without those all of which lies under `floor`. The step is set before. */
+	draw( pass: RenderPass, planes: ArrayLike<number>, floor = - Infinity, from?: Readonly<Vec> ): number {
 
-		const list = this.shown.filter( ( { ground: g } ) => shows( planes, g.x - 2 * cellOf( g.tile.level ), g.tile.low, g.z - 2 * cellOf( g.tile.level ), g.x + g.side + 2, g.tile.high, g.z + g.side + 2 ) );
+		const list = this.shown.filter( ( { ground: g } ) => g.tile.high > floor && shows( planes, g.x - 2 * cellOf( g.tile.level ), g.tile.low, g.z - 2 * cellOf( g.tile.level ), g.x + g.side + 2, g.tile.high, g.z + g.side + 2 ) );
 		if ( from ) {
 
 			const far = new Map( list.map( ( s ) => [ s, Tiles.far( s.ground, from ) ] ) );

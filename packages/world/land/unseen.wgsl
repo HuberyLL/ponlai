@@ -1,5 +1,5 @@
 // needs: frame.wgsl, shares.wgsl, hides.wgsl
-// Whether the last picture's clouds hid a place altogether: then nobody will see in this one how it looks. The clouds of this one are not known
+// Whether deep water or the last picture's clouds hide a place altogether: then nobody will see in this one how it looks. The clouds of this one are not known
 // yet when that is worked out. They and the eye go on by little in a picture, so what counts is what was hidden all round the place as well.
 @group( 0 ) @binding( 60 ) var had_front: texture_2d<f32>;              // the clouds as the eye saw them: what they left ( the fourth ), and how far off they were ( render/clouds/Sight.ts )
 @group( 0 ) @binding( 61 ) var had_far: texture_2d<f32>;
@@ -14,6 +14,8 @@ fn most4( v: vec4f ) -> f32 { return max( max( v.x, v.y ), max( v.z, v.w ) ); }
 fn least4( v: vec4f ) -> f32 { return min( min( v.x, v.y ), min( v.z, v.w ) ); }
 fn unseen( p: vec3f, far: f32 ) -> bool {
 
+	// ( who is out of the water sees nothing of the sea's floor where it is deep )
+	if ( p.y < frame.lens.w - DARK_UNDER && frame.eye.y > frame.lens.w + 10 ) { return true; }
 	if ( frame.world.w <= 0 ) { return false; }
 	let q = frame.before * vec4f( p, 1 );
 	if ( q.w <= 0 ) { return false; }
