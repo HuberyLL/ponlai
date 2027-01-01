@@ -57,7 +57,8 @@ export class People implements Guest, Drawing {
 
 	comb( pass: ComputePass, { width, height, moves, rests, colours, facing, bodies }: Combed ): void { this.drawn.comb( pass, comb, { moves, rests, colours, facing, bodies }, width, height ); }
 
-	cast( pass: RenderPass, map: { toClip: GpuBuffer; flat: number; k: number } ): void { this.drawn.cast( pass, map ); }
+	// ( they keep numbers for two maps, a fine one and a wide one; each map is sent off before the next is told of, so the far ones may take the same )
+	cast( pass: RenderPass, map: { toClip: GpuBuffer; flat: number; k: number } ): void { this.drawn.cast( pass, { ...map, k: map.k % 2 } ); }
 
 	bulk(): readonly { rods: readonly Rod[]; of: readonly number[] }[] {
 
