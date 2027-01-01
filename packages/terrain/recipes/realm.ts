@@ -23,6 +23,9 @@ const ring = ( at: Place, far: number, uneven: number, near: number, edge: numbe
 /** points by the way they lie from the middle of the world ( degrees, from east round by south ) and how far ( kilometres ) */
 const about = ( ...points: [ number, number ][] ): Place[] => points.map( ( [ way, far ] ) => [ 1000 * far * Math.cos( way * Math.PI / 180 ), 1000 * far * Math.sin( way * Math.PI / 180 ) ] );
 
+/** all of a country and, over so many metres, what goes over into it */
+const fading = ( area: Place[], edge: number ): Sketch => ( { area, edge, rough: 900 } );
+
 // The lie of the land is that of the Classic of Mountains and Seas: a country within the four seas, and beyond these, round about,
 // the outer lands and the great wilds, to where the sun comes up and goes down. Each has its quarter there: the mountain of the
 // gods in the north-west of the inner land, with deep water round its foot and rivers from its corners; the broken mountain that
@@ -118,6 +121,7 @@ const WALL: Place[] = [ ...HIGH, HIGH[ 0 ] ];
 const HERBS: Place = [ - 30500, - 4300 ];
 /** the running sands, with one green valley open to the sea in them, where what fell from the sky has left a bowl, and the tables left standing in the northern part of them */
 const SANDS: Place[] = about( [ 112, 34 ], [ 122, 28.5 ], [ 136, 27 ], [ 150, 28.5 ], [ 161, 33 ], [ 164, 40 ], [ 162, 50 ], [ 147, 49 ], [ 137, 51 ], [ 134, 50 ], [ 133.4, 36.4 ], [ 122.6, 36.4 ], [ 122, 49 ], [ 113, 49 ] );
+const CRATER: Place = about( [ 128, 40 ] )[ 0 ];
 const TABLES: Place[] = about( [ 141, 33 ], [ 150, 32.5 ], [ 159, 36 ], [ 160, 44 ], [ 150, 45 ], [ 142, 44 ] );
 
 /** a forest of peaks in the far south, and where it walks out into the sea towards the inner land */
@@ -756,6 +760,24 @@ export const realm: Recipe = {
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
+	waters: {
+		// the ring round the great mountain holds nothing up, not even a feather; the river from each of its corners has a colour of its own; where the flood was dammed three times stands what ran out of the one with nine heads
+		sea: {
+			weak: { line: [ ...MOAT, MOAT[ 0 ] ], width: 1900, rough: 200 }, red: { line: REDWATER, width: 1300, rough: 200 }, silt: { line: EASTERN, width: 1300, rough: 200 }, green: { line: GREENWATER, width: 1200, rough: 200 },
+			ink: { any: [ { line: BLACKWATER, width: 1100, rough: 200 }, fading( round( DARKEST, 14500, 0.12 ), 5000 ), { area: round( LAKE, 3200 ), edge: 300 } ] }, thunder: { area: round( THUNDER, 3400 ), edge: 300 }, blood: { area: round( DAMMED, 1500 ), edge: 300 },
+			cold: fading( FROZEN, 4000 ), pearl: fading( round( ISLAND, 14500, 0.1 ), 6500 ), stars: fading( round( HOLE, 9500 ), 4500 ), dawn: fading( round( about( [ 2, 41 ] )[ 0 ], 13000, 0.1 ), 5500 ),
+		},
+		// the brooks round that place he has made bitter; the sweet springs are on the mountain, and in the lake of the queen; the bowls that hot water has built hold the milk of the stone; out of the mountain of fire runs what it is made of
+		land: {
+			lava: { area: round( FIRE, 6500 ), edge: 200 }, venom: { area: round( DAMMED, 2800 ), edge: 200 },
+			// ( its nine wells are springs with power in them, each as wide as one of the map's places at least; the brooks round them are blue )
+			well: { any: TERRACES.map( ( at ) => ( { area: round( at, 700 ), edge: 100 } ) ) },
+			spirit: { any: WELLS.map( ( at ) => ( { area: round( at, 420 ), edge: 60 } ) ) }, azure: { area: round( MOUNTAIN, 8000 ), edge: 200 }, jade: { area: round( POOL, 2300 ), edge: 200 },
+			milk: { area: round( WARM, 4600 ), edge: 200 },
+			thunder: { area: round( THUNDER, 4000 ), edge: 200 }, ink: { any: [ { area: round( LAKE, 5200 ), edge: 200 }, { area: round( DARKEST, 12000 ), edge: 200 } ] }, cold: { any: [ { area: FROZEN, edge: 200 }, { area: round( BROKEN, 9000 ), edge: 200 } ] },
+			gold: { area: round( CRATER, 5000 ), edge: 200 },
+		},
+	},
 	levels: [
 		{ cell: 16, eras: [
 			{ years: 3e6, steps: 44, cell: 64, acts: [
@@ -859,7 +881,7 @@ export const realm: Recipe = {
 				{ do: 'cleave', from: [ - 52500, 0 ], to: [ - 28500, 0 ], wide: 1250, floor: [ - 60, - 60 ] },
 				// ( the burst side of the mountain of fire, down to the floor of its mouth )
 				{ do: 'cleave', from: outOf( FIRE, BURST, - 760 ), to: outOf( FIRE, BURST, 3100 ), wide: 1500, floor: [ 1990, 330 ] },
-				{ do: 'strike', at: about( [ 128, 40 ] )[ 0 ], wide: 6400, deep: 18, rim: 230, hill: 300 },
+				{ do: 'strike', at: CRATER, wide: 6400, deep: 18, rim: 230, hill: 300 },
 				{ do: 'water', cut: 3e-6 },
 				{ do: 'collapse' },
 			] },

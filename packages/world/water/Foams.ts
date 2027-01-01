@@ -63,6 +63,7 @@ export class Foams {
 	private readonly nothing: GpuBuffer;
 	private readonly numbers = new Float32Array( 16 );
 	private steps = 0;
+	private boiled = false;
 	/** whether any has moved since the last picture */
 	private moved = false;
 
@@ -112,7 +113,8 @@ export class Foams {
 			const { kind, foam } = f, dt = kind.every / 30, along = windows.find( ( w ) => Math.abs( w.shore.cell * this.side - kind.cell * SIDE ) < 1e-3 );
 			if ( over > kind.above || along && ! along.live ) { f.live = false; continue; }
 			if ( f.live && step % kind.every !== kind.turn ) continue;
-			if ( ! boils ) this.boils.move( work, time );
+			// ( they turn over so slowly that every other step sees them as they were )
+			if ( ! boils && ( ! this.boiled || step % 2 === 0 ) ) { this.boils.move( work, time ); this.boiled = true; }
 			boils = this.moved = true;
 			const came = this.follow( work, f, x, y, along?.shore ?? null, settled );
 			this.gather( work, f, windows );

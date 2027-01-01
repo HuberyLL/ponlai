@@ -2,9 +2,8 @@
 // transform needs no reshuffling; a workgroup holds one line.
 //!use common.wgsl
 
-const N: u32 = 512u;
-const HALF: u32 = 256u;
-const STAGES: u32 = 9u;
+override N: u32 = 512u;
+override STAGES: u32 = 9u;			// how often that can be halved
 
 struct Lines {
 	apart: u32,			// from one number of a line to the next: 1 along rows, N along columns
@@ -23,7 +22,9 @@ var<workgroup> b: array<vec2f, N>;
 fn main( @builtin( workgroup_id ) g: vec3u, @builtin( local_invocation_index ) li: u32 ) {
 
 	// Tiles are squares of N by N one after another; a line's start is found from its number.
+	let HALF = N / 2u;
 	let line = g.x + g.y * 1024u;
+	if ( line >= L.lines ) { return; }
 	let start = ( line / N ) * N * N + ( line % N ) * L.down;
 
 	for ( var i = li; i < N; i += 64u ) { a[ i ] = sums[ start + i * L.apart ]; }

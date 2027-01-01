@@ -2,8 +2,9 @@
 //
 // A tool asks `window.__WORLD__` for pictures.
 import { BUFFER, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
-import { bytesOf, type Cooked, ENTRY, MAP, ONE, readTiles, type Tile, type Whole } from '../../packages/world/data.ts';
-import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
+import { POURED, bytesOf, type Cooked, ENTRY, MAP, ONE, readTiles, type Tile, type Whole } from '../../packages/world/data.ts';
+import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, PLAIN_SIZE, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
+import { pools } from './Pools.ts';
 import { Clock } from '../scenes/Clock.ts';
 import { Loop } from '../stage/Loop.ts';
 import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
@@ -28,6 +29,16 @@ interface Measured { shares: number[][]; where: string; worst: string[]; at: num
 
 const says = document.getElementById( 'says' )!, canvas = document.getElementById( 'view' ) as HTMLCanvasElement, query = new URLSearchParams( location.search );
 
+/** `sea=milk`, `land=lava`: all water of the one kind is that liquid ( packages/world/water/Liquids.ts ), whatever the world has; for trying one out. */
+function poured( cooked: Cooked ): ArrayBuffer | null {
+
+	const [ sea, land ] = [ 'sea', 'land' ].map( ( kind ) => query.get( kind )?.split( ',' ) ?? [] );
+	if ( sea.length + land.length === 0 ) return null;
+	cooked.waters = { sea, land };
+	return new Uint8Array( ( sea.length + land.length ) * POURED * POURED ).fill( 255 ).buffer;
+
+}
+
 /** A cooked world, from what lies on the disk. */
 async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: ReturnType<Stage[ 'sky' ]> ): Promise<OpenWorld> {
 
@@ -48,9 +59,9 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	const cooked = told<Cooked>( await file( `${ place }world.json` ) ), hands = cooked.squeezed ? new Unsqueezer() : null;
 	/** one of the files that are read whole, as it is or from what is kept small of it */
 	const whole = async ( name: Whole, plain: () => Promise<ArrayBuffer> ): Promise<ArrayBuffer> => hands ? hands.open( name, await file( `${ place }${ name }.small` ) ) : plain();
-	const [ list, heights, above, crowd, rivers, tides, lie ] = await Promise.all( [
+	const [ list, heights, above, crowd, rivers, tides, lie, waters ] = await Promise.all( [
 		whole( 'tiles.list', () => file( `${ place }tiles.list` ) ), whole( 'maps', () => some( 'maps.bin', 0, MAP * MAP * 4 ) ), whole( 'above', () => file( `${ place }above.bin` ) ), file( `${ place }things.list` ), whole( 'rivers', () => file( `${ place }rivers.bin` ) ),
-		cooked.sea === null ? null : whole( 'tides', () => file( `artifacts/world/tides/${ cooked.name }.bin` ) ), hands && whole( 'places.list', () => file( `${ place }places.list` ) ),
+		cooked.sea === null ? null : whole( 'tides', () => file( `artifacts/world/tides/${ cooked.name }.bin` ) ), hands && whole( 'places.list', () => file( `${ place }places.list` ) ), poured( cooked ) ?? ( cooked.waters && file( `${ place }waters.bin` ) ),
 	] );
 	/** what colour the ground is from above. Where nobody has worked that out for this world it is grass all over: another world's would be wrong at every place */
 	const soilOf = async (): Promise<Surfaced[ 'soil' ]> => {
@@ -74,15 +85,15 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	// ( a world whose small plants nobody has looked at from afar yet has none there )
 	const cover = new Uint8Array( await file( `${ place }cover.bin` ).catch( () => new ArrayBuffer( 4 ) ) );
 	const read = async ( tile: Tile ): Promise<ArrayBuffer> => { if ( ! places || ! hands ) return some( 'tiles.bin', tile.at, bytesOf( tile ) ); const k = of.get( tile )!; return hands.open( tile, await some( 'tiles.small', places[ k * 2 ], places[ k * 2 + 1 ] ) ); };
-	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ), cover }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
+	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ), cover, waters: waters && new Uint8Array( waters ) }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
 
 }
 
 async function start(): Promise<void> {
 
 	const name = query.get( 'world' ) ?? 'coast', stage = await Stage.open( canvas, { keeps: query.has( 'tool' ) } ), { kit, device, errors, made, format } = stage;
-	// ( `plain`: the small land made up without a file, which any page may stand on )
-	const plain = name === 'plain', sky = stage.sky( { clouds: ! plain } ), world = plain ? await plainWorld( kit, { level: 2 }, await sky, await stage.upscaler ) : await cookedWorld( stage, name, sky ), { cooked } = world;
+	// ( `plain`: the small land made up without a file, which any page may stand on; `pools`: that with a row of pools )
+	const plain = name === 'plain' || name === 'pools', sky = stage.sky( { clouds: ! plain } ), world = plain ? await plainWorld( kit, name === 'pools' ? pools( query.get( 'land' ), PLAIN_SIZE ) : { level: 2 }, await sky, await stage.upscaler ) : await cookedWorld( stage, name, sky ), { cooked } = world;
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
 
 	if ( query.has( 'people' ) ) world.guests.push( await ( await import( './Folk.ts' ) ).folk( kit, world, query ) );

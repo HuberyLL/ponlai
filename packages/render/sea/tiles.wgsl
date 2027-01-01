@@ -14,3 +14,12 @@ fn cell_of( group: vec3u, own: vec3u ) -> vec3u {
 	return vec3u( vec2u( t & 1023u, ( t >> 10u ) & 1023u ) * 8u + own.xy, t >> 20u );
 
 }
+
+/** 0: a kernel that is run over a whole field all the same, a group to a tile */
+override CHOSEN = 1u;
+fn cell_in( group: vec3u, own: vec3u ) -> vec3u {
+
+	if ( CHOSEN == 0u ) { return vec3u( group.xy * 8u + own.xy, 1u ); }
+	return cell_of( group, own );
+
+}

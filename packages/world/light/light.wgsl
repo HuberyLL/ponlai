@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system ), casts.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, `UNDER` ( water/Liquids.ts ), glared.wgsl, damp.wgsl, spread.wgsl ( of the detail system ), casts.wgsl
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -63,6 +63,7 @@ fn roughAmong( at: vec2u, n: vec3f, rough: f32 ) -> f32 {
 	var c = vec3f( 0 );
 	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
 	c = mix( c, by_near.rgb + flash( at.xy, uv, p, sunk ), close );
+	if ( ! sunk ) { c += fromLiquids( at.xy, uv, p ); }
 	// ( under water, what the air takes and adds is added at the water's face )
 	if ( ! sunk ) {
 
@@ -74,6 +75,16 @@ fn roughAmong( at: vec2u, n: vec3f, rough: f32 ) -> f32 {
 
 }
 
+/** What the liquids round it throw on it that shine. */
+fn fromLiquids( at: vec2u, uv: vec2f, p: vec3f ) -> vec3f {
+
+	if ( glare.gain <= 0 ) { return vec3f( 0 ); }
+	let more = textureLoad( facing, at, 0 );
+	let kept = textureLoad( colours, at, 0 ).rgb;
+	let n = round8( more.xy );
+	return kept * kept * ( glareOn( p, n ) + 0.6 * throughOf( more.w ) * glareOn( p, -n ) ) * ( min( more.z, textureSampleLevel( hollows, smoothly, uv, 0 ).r ) / PI );
+
+}
 /** What a stroke of lightning adds to what lies near by, whose light comes from a sky that is asked a few times a second only ( Around.ts ). */
 fn flash( at: vec2u, uv: vec2f, p: vec3f, sunk: bool ) -> vec3f {
 
@@ -119,7 +130,7 @@ fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool )
 	if ( sunk ) {
 
 		let under = textureLoad( sunken, at, 0 );
-		left = exp( -takesAt( under.a ) * abs( under.a ) * 1.15 );
+		left = exp( -takesUnder( under.a ) * abs( under.a ) * 1.15 );
 		sunny *= under.rgb;
 		if ( under.a < 0 && textureLoad( moves, at, 0 ).w > 2.5 ) { colour = dampOf( colour, PORES_ROCK ); }
 

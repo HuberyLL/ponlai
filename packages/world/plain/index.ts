@@ -5,6 +5,7 @@ import type { Sky } from '../air/Sky.ts';
 import { surfacesOf } from '../land/Surfaces.ts';
 import type { MakesUpscaler } from '../picture/Gathers.ts';
 import { Things } from '../things/Things.ts';
+import type { Waters } from '../water/Liquids.ts';
 import { Swell } from '../water/Swell.ts';
 import { OpenWorld } from '../World.ts';
 import { type High, mapsOf, SIZE, tilesOf } from './Land.ts';
@@ -12,12 +13,13 @@ import { GREEN, soilOf, soils } from './Soils.ts';
 import { type PlainSolid, solidsOf } from './Solids.ts';
 
 export type { High } from './Land.ts';
+export { SIZE as PLAIN_SIZE } from './Land.ts';
 export { Ruled } from './Ruled.ts';
 export { Shapes, type PlainPart, type Shown } from './Shapes.ts';
 export type { Shape, PlainSolid } from './Solids.ts';
 
 /** `level`: how high its ground lies in the middle, a whole number of eighths of a metre, for the coarsest tiles tell heights by those. It is all sand up to a man's height over that, and turf above. `reach`: how far from the middle `high` counts, metres; it is to have come back to `level` there. */
-export interface Plain { level: number; reach?: number; high?: High; solids?: readonly PlainSolid[] }
+export interface Plain { level: number; reach?: number; high?: High; solids?: readonly PlainSolid[]; /** its rivers ( land/rivers.ts `PIECE` ), and which liquids they are */ rivers?: Float32Array; waters?: Waters }
 
 /** so far under its level lies the height that the sand goes by ( land/shares.wgsl ); there is no sea at it */
 const UNDER = 1.2;
@@ -42,10 +44,10 @@ function landOf( { level, reach = 0, high }: Plain ): High {
 /** Opens one. `sky`: over it ( `Sky.over` ); it may be one without grown clouds. */
 export async function plainWorld( kit: Kit, plain: Plain, sky: Sky, upscaler: MakesUpscaler ): Promise<OpenWorld> {
 
-	const high = landOf( plain ), { level, reach = 0, solids = [] } = plain, sea = level - UNDER, { list, read } = tilesOf( high ), maps = mapsOf( high, reach ), { baked, read: soil } = soils();
+	const high = landOf( plain ), { level, reach = 0, solids = [], rivers = new Float32Array( 0 ), waters } = plain, sea = level - UNDER, { list, read } = tilesOf( high ), maps = mapsOf( high, reach ), { baked, read: soil } = soils();
 	const [ surfaces, { built, packed, list: stand, read: fetch, told }, swell ] = await Promise.all( [ surfacesOf( kit, baked, soil ), solidsOf( solids ), Swell.draw( kit ) ] );
-	const cooked = { name: 'plain', size: SIZE, sea, low: level, high: level + 2 * HILLS, tiles: list.length };
+	const cooked = { name: 'plain', size: SIZE, sea, low: level, high: level + 2 * HILLS, tiles: list.length, waters: waters && { sea: [ ...waters.sea ], land: [ ...waters.land ] } };
 	const things = new Things( kit, SIZE, built, packed, new ArrayBuffer( 0 ), stand, [ new ArrayBuffer( 0 ), new ArrayBuffer( 0 ) ], fetch );
-	return new OpenWorld( kit, cooked, list, read, { ...maps, tides: null, rivers: new Float32Array( 0 ) }, surfaces, things, GREEN, sky, swell, upscaler, { ...told, soil: soilOf( high, sea, SIZE ) } );
+	return new OpenWorld( kit, cooked, list, read, { ...maps, tides: null, rivers, waters: waters?.lie }, surfaces, things, GREEN, sky, swell, upscaler, { ...told, soil: soilOf( high, sea, SIZE ) } );
 
 }
