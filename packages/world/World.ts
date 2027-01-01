@@ -339,7 +339,7 @@ export class OpenWorld {
 		// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
 		if ( ! last || this.told.dry < DRY || ! water.shallows.ready ) {
 
-			water.move( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.told.nearest * height / high / view.focal );
+			water.move( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.told.nearest * height / high / view.focal, this.told.inland < DRY );
 			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing, this.told.nearest );
 
 		} else water.rest();
@@ -386,7 +386,7 @@ export class OpenWorld {
 			}
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
-			water.draw( encoder, view.clip, look.eye, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY, ( pass ) => this.rain.stands( pass, uniform, t.depth, t.colours ) );
+			water.draw( encoder, view.clip, look.eye, uniform, t.faces, t.moves, t.front, this.told.water, { all: this.told.dry >= DRY, sea: this.told.inland >= DRY }, ( pass ) => this.rain.stands( pass, uniform, t.depth, t.colours ) );
 
 		} );
 		sky.looks( t.front, view.near );

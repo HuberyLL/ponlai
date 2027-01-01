@@ -50,17 +50,17 @@ export class Swell {
 	/** They stand as they were. */
 	rest(): void { this.moved = false; }
 
-	/** The waves of a second, `step` after the last picture's. `finest`: metres, a pixel of the picture on the nearest water in sight: waves shorter than two of them stay as they were, for nobody sees them move; `carried`: whether a shore asks for the water that they carry along. */
-	move( time: number, step: number, finest = 0, carried = true ): void {
+	/** The waves of a second, `step` after the last picture's. `finest`: metres, a pixel of the picture on the nearest water in sight: waves shorter than two of them stay as they were, for nobody sees them move; `carried`: whether a shore asks for the water that they carry along; `open`: whether the sea is in sight. */
+	move( time: number, step: number, finest = 0, carried = true, open = true ): void {
 
-		const { kit, waves, kernels } = this, since = this.owed + step;
-		// ( from so far off that none of them goes a pixel's half they wait )
-		if ( this.drawn >= 2 && ! carried && since * RUNS < UNSEEN * finest ) { this.owed = since; return this.rest(); }
+		const { kit, waves, kernels } = this, since = this.owed + step, shown = waves.cuts.slice( 0, TILES ).filter( ( longest ) => longest > 2 * finest ).length;
+		// ( from so far off that none of them goes a pixel's half they wait; and rivers have only the shortest of them, so where no sea is in sight and those are too short to be seen nothing moves )
+		if ( this.drawn >= 2 && ! carried && ( since * RUNS < UNSEEN * finest || ! open && shown < TILES ) ) { this.owed = since; return this.rest(); }
 		this.owed = 0;
 		this.turn = 1 - this.turn;
 		this.moved = true;
 		// ( both of the pictures' maps have to hold them once )
-		const tiles = this.drawn < 2 ? TILES : Math.max( waves.cuts.slice( 0, TILES ).filter( ( longest ) => longest > 2 * finest ).length, 1 );
+		const tiles = this.drawn < 2 ? TILES : Math.max( shown, 1 );
 		this.drawn ++;
 		const work = kernels.work( 'move the waves' );
 		waves.move( work, time, { copies: false, carried, tiles } );

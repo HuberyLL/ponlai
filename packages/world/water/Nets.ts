@@ -162,11 +162,11 @@ export class Nets {
 
 	}
 
-	/** Finds what one picture may show, seen through `clip`. `flows`: how high the river stands that really moves; null: there is none. `high`: the picture's height, pixels. */
-	find( clip: Matrix, eye: Vec, mesh: number, sea: boolean, flows: number | null, high: number ): Record<'sea' | 'flow' | 'river' | 'brook', Drawn> {
+	/** Finds what one picture may show, seen through `clip`. `meshes`: quads along a ring's side, of the sea and of the river that really moves; `flows`: how high that stands; null: there is none. `high`: the picture's height, pixels. */
+	find( clip: Matrix, eye: Vec, meshes: Readonly<Record<'sea' | 'flow', number>>, sea: boolean, flows: number | null, high: number ): Record<'sea' | 'flow' | 'river' | 'brook', Drawn> {
 
 		const { queue } = this.kit.device, { list, room } = this, planes = planesOf( clip ), none = { first: 0, count: 0 }, fine = high / 2 * Math.hypot( clip[ 1 ], clip[ 5 ], clip[ 9 ] );
-		const open = sea ? this.net( planes, eye, mesh, this.level, false, 0 ) : none, flow = flows === null ? none : this.net( planes, eye, mesh, flows, true, open.count ), squares = open.count + flow.count;
+		const open = sea ? this.net( planes, eye, meshes.sea, this.level, false, 0 ) : none, flow = flows === null ? none : this.net( planes, eye, meshes.flow, flows, true, open.count ), squares = open.count + flow.count;
 		if ( squares ) queue.writeBuffer( this.patches, 0, list, 0, squares );
 		if ( ! room.holds( planes, eye, fine ) ) {
 

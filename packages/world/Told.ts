@@ -2,8 +2,8 @@
 // water was seen. It is heard some pictures later, and nothing ever waits for it.
 import { BUFFER, COUNTS, type Encoder, type GpuBuffer, type Kit, type Picks, type QuerySet } from '../render/detail/index.ts';
 
-/** where in `said` the times lie, the count of what was seen of the water, how near that and the nearest thing lay, and what the lists tell, bytes (what queries answer begins at a multiple of 256) */
-const WATER = 256, NEARS = 264, LISTS = 512, LIST = 32;
+/** where in `said` the times lie, the counts of what was seen of the sea and of other water, how near that and the nearest thing lay, and what the lists tell, bytes (what queries answer begins at a multiple of 256) */
+const WATER = 256, NEARS = 272, LISTS = 512, LIST = 32;
 /** water that was near is so for so many pictures more: it may be hidden for a moment */
 const STAYS = 30;
 /** how many answers may be on their way; a picture over that is not asked of */
@@ -16,8 +16,9 @@ export class Told {
 	time = 0;
 	/** how full the fullest list was, as a share of its room; more than 1: something was left out of the picture */
 	full = 0;
-	/** how many pictures ago water was seen */
+	/** how many pictures ago water was seen, and how many ago the sea */
 	dry = 0;
+	inland = 0;
 	/** how near water was seen in the last pictures, metres over the ground */
 	nearest = 0;
 	/** how near anything was seen in the last picture that is told of, metres */
@@ -27,6 +28,7 @@ export class Told {
 	readonly nears: GpuBuffer;
 	/** is called for each picture that is told of */
 	heard: ( ( told: Told ) => void ) | null = null;
+	/** the sea, and other water */
 	readonly water: QuerySet;
 	private readonly times: QuerySet | null;
 	private readonly kit: Kit;
@@ -40,7 +42,7 @@ export class Told {
 
 		this.kit = kit;
 		this.lists = lists;
-		this.water = kit.device.createQuerySet( { label: 'water seen', type: 'occlusion', count: 1 } );
+		this.water = kit.device.createQuerySet( { label: 'water seen', type: 'occlusion', count: 2 } );
 		this.times = kit.device.features.has( 'timestamp-query' ) ? kit.device.createQuerySet( { label: 'times', type: 'timestamp', count: 2 } ) : null;
 		this.nears = kit.buffer( 'what is nearest', 8, BUFFER.STORAGE | BUFFER.COPY_SRC | BUFFER.COPY_DST );
 		this.said = kit.buffer( 'said', LISTS, BUFFER.RESOLVE | BUFFER.COPY_SRC );
@@ -71,7 +73,7 @@ export class Told {
 		this.sent = this.spare.pop() ?? ( this.made < AT_ONCE ? kit.buffer( `told ${ this.made ++ }`, LISTS + LIST * lists.length, BUFFER.MAP_READ | BUFFER.COPY_DST ) : null );
 		if ( ! this.sent ) return;
 		if ( this.times ) encoder.resolveQuerySet( this.times, 0, 2, said, 0 );
-		encoder.resolveQuerySet( this.water, 0, 1, said, WATER );
+		encoder.resolveQuerySet( this.water, 0, 2, said, WATER );
 		encoder.copyBufferToBuffer( said, 0, this.sent, 0, LISTS );
 		encoder.copyBufferToBuffer( this.nears, 0, this.sent, NEARS, 8 );
 		encoder.clearBuffer( this.nears );
@@ -86,9 +88,10 @@ export class Told {
 		this.sent = null;
 		void sent.mapAsync( 1 ).then( () => {
 
-			const data = sent.getMappedRange(), [ from, to ] = new BigUint64Array( data, 0, 2 ), [ seen ] = new BigUint64Array( data, WATER, 1 ), n = new Uint32Array( data, LISTS );
+			const data = sent.getMappedRange(), [ from, to ] = new BigUint64Array( data, 0, 2 ), [ sea, other ] = new BigUint64Array( data, WATER, 2 ), n = new Uint32Array( data, LISTS );
 			this.time = this.times && to > from ? Number( to - from ) / 1e6 : 0;
-			this.dry = seen > 0n ? 0 : this.dry + 1;
+			this.inland = sea > 0n ? 0 : this.inland + 1;
+			this.dry = sea + other > 0n ? 0 : this.dry + 1;
 			const [ near, any ] = [ ...new Uint32Array( data, NEARS, 2 ) ].map( ( v ) => 1e6 / v );
 			this.near = any;
 			if ( near <= this.nearest || ++ this.farther > STAYS ) { this.nearest = near; this.farther = 0; }
