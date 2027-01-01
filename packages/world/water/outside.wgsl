@@ -3,6 +3,7 @@
 // brought back to its level little by little.
 //!use read.wgsl
 //!use coast.wgsl
+//!use liquids.wgsl
 
 struct Outside {
 	cells: vec2u,
@@ -53,7 +54,7 @@ fn long_at( x: vec2f, tile: u32 ) -> vec3f {
 fn sea_at( x: vec2f, deep: f32 ) -> vec3f {
 
 	let at = vec2f( x.x, - x.y );
-	let far = long_at( x, 0u ) * leftOf( 0, deep ) + long_at( x, 1u ) * leftOf( 1, deep );
+	let far = wavesAt( at ) * ( long_at( x, 0u ) * leftOf( 0, deep ) + long_at( x, 1u ) * leftOf( 1, deep ) );
 	let surf = surfAt( at, deep, P.time );
 	return vec3f( far.x + surf.high, far.yz / max( deep, 0.2 ) + vec2f( surf.runs.x, - surf.runs.y ) );
 

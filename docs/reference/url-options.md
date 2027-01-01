@@ -69,6 +69,13 @@ a list, it may also say where, when, how large and more (`packages/world/guests/
 `world.html?flies=flyingShip-1,0,1500,40,80,2` lets a ship go round a place: which thing it is, the place's x and z, how high
 above 0 it flies and how wide its ring is, metres, and how many times as large as it was made it is (`packages/world/guests/Movers.ts`).
 
+## The liquids of the open world
+
+What a world's waters are is told by its recipe (`waters`), and what each liquid is like by `packages/world/water/Liquids.ts`.
+`world.html?world=pools&land=lava,milk` is a small land with a row of pools, each of one of the named liquids, up to five of
+them: standing, running and falling (`demos/open/Pools.ts`). `world.html?world=<name>&sea=stars&land=lava` makes all the seas
+of a cooked world the first, and all that stands and runs on its land the second.
+
 ## A world that is being shaped
 
 `world.html?world=<name>&watch` begins again, where the eye is, each time `tools/world/shape.mjs` has cooked a change into that

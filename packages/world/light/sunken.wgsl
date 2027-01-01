@@ -1,4 +1,4 @@
-// needs: frame.wgsl, kinds.wgsl, sea.wgsl, shallows.wgsl
+// needs: frame.wgsl, `UNDER` ( water/Liquids.ts ), liquids.wgsl, sea.wgsl, shallows.wgsl
 // What of the lamp's light comes down through the water to each pixel that shows what lies under it, and how deep that is: the same for
 // the light round the eye and for that of what lies far off.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -23,12 +23,13 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let d = min( deep, 9.0 ) * 0.25;
 	let e = 0.05 + 0.03 * deep;
 	var j = vec4f( 0 );
+	let whole = wavesAt( at );
 	for ( var k = 2; k < 5; k ++ ) {
 
 		let own = 1 / tides.tiles[ k ].x;
 		let lod = log2( max( 1.0, ( e + 0.012 * deep * deep ) * own * 512 ) );
 		let a = -tides.tiles[ k ].y;
-		let w = leftOf( k, deep );
+		let w = whole * leftOf( k, deep );
 		j += w * vec4f( textureSampleLevel( slopes, again, turnedBy( at + vec2f( e, 0 ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( e, 0 ), a ) * own, k, lod ).xy,
 			textureSampleLevel( slopes, again, turnedBy( at + vec2f( 0, e ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( 0, e ), a ) * own, k, lod ).xy ) / ( 2 * e );
 
@@ -67,7 +68,12 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let sun = frame.sun.xyz;
 	let c = sqrt( 1 - ( 1 - sun.y * sun.y ) / 1.796 );
 	let past = 0.02 + 0.98 * pow( 1 - max( sun.y, 0.0 ), 5.0 );
-	let told = deepTold( deep, textureLoad( faces, at.xy, 0 ).w >= 1.5 );
-	textureStore( sunken, at.xy, vec4f( exp( -takesAt( told ) * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), told ) );
+	let face = textureLoad( faces, at.xy, 0 );
+	// ( behind what falls it is wet, and no deeper )
+	if ( face.w >= 4.5 ) { textureStore( sunken, at.xy, vec4f( 1, 1, 1, deepTold( 0, true ) ) ); return; }
+	let land = face.w >= 1.5;
+	let takes = liquidRow( p.xz, land, 0 ).rgb;
+	let told = deepTold( deep * dot( takes, vec3f( 1 ) ) / dot( takesUnder( select( 1.0, -1.0, land ) ), vec3f( 1 ) ), land );
+	textureStore( sunken, at.xy, vec4f( exp( -takes * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), told ) );
 
 }

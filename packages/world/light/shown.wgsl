@@ -1,4 +1,4 @@
-// needs: common.wgsl ( of the light ), faces.wgsl, breeze.wgsl, kinds.wgsl, damp.wgsl
+// needs: common.wgsl ( of the light ), faces.wgsl, breeze.wgsl, `UNDER` ( water/Liquids.ts ), damp.wgsl
 // The rest of what a pixel of the world shows: the stand-in for render/light/shown.wgsl.
 @group( 0 ) @binding( 25 ) var fronts: texture_depth_2d;                 // how deep the picture is with the water before it
 @group( 0 ) @binding( 26 ) var sunken: texture_2d<f32>;                  // what of the lamp's light comes down through that, and how deep it is ( sunken.wgsl )
@@ -40,7 +40,7 @@ fn shownAt( pixel: vec2u ) -> Shown {
 		s.beam = under.rgb;
 		// ( the ground is wet by itself, and what lies in the sea too: ground.wgsl, settle.wgsl )
 		if ( under.a < 0 && standsAlone( textureLoad( moves, pixel, 0 ).w ) ) { s.front = vec4f( dampOf( colour, PORES_ROCK ), kept.a ); }
-		s.round *= exp( - takesAt( under.a ) * abs( under.a ) * 1.15 );
+		s.round *= exp( - takesUnder( under.a ) * abs( under.a ) * 1.15 );
 		s.through.w = 0;
 
 	}

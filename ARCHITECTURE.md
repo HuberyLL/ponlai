@@ -94,7 +94,11 @@ from `game/`.
   waves of the render pipeline's water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
   that breaks at the coast, are its own. How hard it rains and how wet that has left the land follows
   from the sky's weather and its second alone, and each surface takes it for itself
-  (`rain/Rainfall.ts`). What a page adds to the frame, such as a fire, stands in it as a
+  (`rain/Rainfall.ts`). A place's waters may be another liquid than water, lava, spirit milk or a sea with stars in it
+  (`water/Liquids.ts`): each is a row of numbers for one way of drawing, a world's recipe says which lies where, and what
+  shines lights the land and the mist round it (`water/Glare.ts`). Water stays water whatever its colour: what makes a spring
+  one of another world is in the air over it, steam (`water/steam.wgsl`) and lights that float in it (`water/Motes.ts`).
+  What a page adds to the frame, such as a fire, stands in it as a
   guest (`guests/Guest.ts`): it casts shade, tells of its pixels as everything else does, and is lit with it. It draws nothing further than a pixel from the finest,
   however long a picture takes: only where a list of what is drawn would run over is it coarser
   (`Told.ts` hears how full they were). A cooked world is never in git: `tools/world/` makes it into

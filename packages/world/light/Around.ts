@@ -16,7 +16,8 @@ import { CELL } from '../things/format.ts';
 import type { Things } from '../things/Things.ts';
 import { shows, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
-import waters from '../water/kinds.wgsl?raw';
+import { GLARED, type Glare } from '../water/Glare.ts';
+import { UNDER } from '../water/Liquids.ts';
 import { MIRRORS } from '../water/mirrors.ts';
 import { SOAKED } from '../water/damp.ts';
 import above from './above.wgsl?raw';
@@ -72,7 +73,7 @@ export const GIVES = [ 280, 390 ] as const;
 /** the level of the ground's colours that is kept for who asks for one; and what is under plants */
 const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
 
-const READER: Reader = { faces, shown: waters + SOAKED + shown };
+const READER: Reader = { faces, shown: UNDER + SOAKED + shown };
 
 export class Around implements Stuff, Stands {
 
@@ -139,7 +140,7 @@ export class Around implements Stuff, Stands {
 	private numbers = new Float32Array( ROWS * 4096 );
 	private readonly here: { places: Float32Array; at: number; size: number }[][];
 
-	constructor( private readonly kit: Kit, private readonly things: Things, private readonly tiles: Tiles, private readonly uniform: GpuBuffer, told: Told, private readonly heights: Float32Array, land: GpuTexture, private readonly size: number ) {
+	constructor( private readonly kit: Kit, private readonly things: Things, private readonly tiles: Tiles, private readonly uniform: GpuBuffer, told: Told, private readonly heights: Float32Array, land: GpuTexture, private readonly size: number, private readonly glare: Glare ) {
 
 		const half = size / 2, low = heights.reduce( ( a, b ) => Math.min( a, b ) ), high = heights.reduce( ( a, b ) => Math.max( a, b ) );
 		this.detail = things.detail;
@@ -344,7 +345,7 @@ export class Around implements Stuff, Stands {
 		const { kit, leaps, ready } = this;
 		this.meeting = true;
 		kit.device.queue.writeBuffer( this.meters, 0, Float32Array.of( ...eye, METERED ) );
-		this.light.asking( 'light, metered', probes + meter, 'main', { eye: this.meters, met: this.metered }, 1, 1 );
+		this.light.asking( 'light, metered', probes + GLARED + meter, 'main', { ...this.glare.lies, eye: this.meters, met: this.metered }, 1, 1 );
 		void kit.read( this.metered ).then( ( bytes ) => {
 
 			this.meeting = false;

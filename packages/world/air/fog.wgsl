@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, glared.wgsl, steam.wgsl
 // The light in the air before the eye, in cells that grow with their distance ( Wronski 2014 ). What the clear air takes and adds is the
 // sky's own, so far land goes over into it without a seam; found here is how much of the lamp's light gets to each place in the air, past
 // hills, trees and clouds, so a shadow stands in the air as it lies on the ground, and what the mist that lies low adds. `fill` finds that
@@ -58,6 +58,7 @@ const ROUND = 0.6 / PI;
 	if ( at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
 	var now = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * ( 1 - 0.75 * crowns ), beams.x );
+	now += vec4f( glareOn( p, vec3f( 0 ) ), 0 );
 	if ( frame.world.w > 0 ) {
 
 		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );
@@ -86,6 +87,7 @@ const ROUND = 0.6 / PI;
 	var many = 0u;
 	for ( var j = 0u; j < u32( mists.count.x ); j ++ ) { let m = metAt( way, j ); if ( m.x > 0.004 ) { met[ many ] = m; many ++; } }
 	var within = 0.0;
+	var steamed = 0.0;
 	for ( var k = 0u; k < size.z; k ++ ) {
 
 		let far = farOf( ( f32( k ) + 0.5 ) / f32( size.z ) );
@@ -105,13 +107,16 @@ const ROUND = 0.6 / PI;
 			within = cloud;
 
 		}
+		let steam = steamOn( frame.eye.xyz + way * before, frame.eye.xyz + way * far, far, frame.eye.w );
+		thick += steam;
+		steamed += steam;
 		let part = exp( -thick );
 		var fires = vec3f( 0 );
 		if ( all( vec3u( at.xy, k ) < textureDimensions( glows ) ) ) { fires = textureLoad( glows, vec3u( at.xy, k ), 0 ).rgb; }
 		sum += much * gone * ( adds + air.left * ( sunlight( p.y - frame.lens.w ) * s.a * sends + mix( s.rgb, whiter( s.rgb ), fell / max( thick, 1e-6 ) ) * ROUND + fires ) * ( 1 - part ) );
 		gone *= part;
 		// ( the fourth: what the mist alone leaves; the clean air's share is told by its colours elsewhere )
-		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) - within ) ) );
+		textureStore( cells, vec3u( at.xy, k ), vec4f( sum, exp( -mistOver( way, far ) - within - steamed ) ) );
 		before = far;
 		had = air;
 

@@ -353,12 +353,13 @@ export class Sky {
 		if ( ! met ) return;
 		const [ lamp, round ] = heard.falls;
 		let lost = 0, sky = 0, back = 0, known = 0;
-		for ( let k = 0; k < met.length; k += 4 ) if ( met[ k + 2 ] > 0 ) {
+		for ( let k = 0; k < met.length; k += 4 ) if ( met[ k + 2 ] >= 0 ) {
 
 			// ( a mean of stops: a few spots of sun do not make a wood bright. And they have edges: what is lit by a tenth of the lamp is a tenth in the sun and the rest in the shade )
-			const all = Math.max( lamp + round, 1e-9 ), stops = ( of: number ): number => - Math.log2( Math.min( 1, Math.max( DARKEST, of / all ) ) ), [ seen, other ] = [ met[ k ], met[ k + 1 ] ];
-			lost += seen * stops( lamp + other ) + ( 1 - seen ) * stops( other );
-			sky += Math.min( 1, other / Math.max( round, 1e-9 ) );
+			const all = Math.max( lamp + round, 1e-9 ), stops = ( of: number ): number => - Math.log2( Math.min( 1, Math.max( DARKEST, of / all ) ) ), [ seen, other ] = [ met[ k ], met[ k + 1 ] ], lit = other + met[ k + 2 ];
+			// ( a spring that shines in a cleft lights it as the sky would: the lens does not open as for the dark )
+			lost += seen * stops( lamp + lit ) + ( 1 - seen ) * stops( lit );
+			sky += Math.min( 1, lit / Math.max( round, 1e-9 ) );
 			back += Math.log2( Math.max( met[ k + 3 ], 1e-9 ) / Math.max( lamp * seen + other, 1e-9 ) );
 			known ++;
 
@@ -394,16 +395,22 @@ export class Sky {
 	private get stops(): number {
 
 		// ( under a closed sky all of the ground is darker than what lights it, and in a wood little comes through: the lens opens for them )
-		const { wider, hidden, dark } = this.used, open = this.closed * DARKER - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
-		return open + ( dark.value ?? 0 ) + ( wider.value ?? 0 ) + ( hidden.value ?? 0 ) * UNSEEN * Math.max( 0, - Math.log2( this.ground ) - this.grade.ev - open );
+		const { wider, hidden, dark } = this.used, { overt } = this;
+		return overt + ( dark.value ?? 0 ) + ( wider.value ?? 0 ) + ( hidden.value ?? 0 ) * UNSEEN * Math.max( 0, - Math.log2( this.ground ) - this.grade.ev - overt );
 
 	}
+
+	/** As many of them as there are on open land, whatever stands round the eye. */
+	private get overt(): number { return this.closed * DARKER - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 ); }
 
 	/** What suits the sky alone. */
 	private get grade(): ReturnType<Grading[ 'gradeOf' ]> { return this.grading.gradeOf( { high: this.live!.now.day.sun.up, eased: this.closed }, this.open, this.bright ); }
 
 	/** What a picture is multiplied by, about: for whoever weighs light against light before it is developed. */
 	get gain(): number { return this.live!.now.day.unit * 2 ** ( this.grade.ev + this.stops ); }
+
+	/** The same on open land: for what shines and is itself part of the light that the lens goes by. */
+	get outside(): number { return this.live!.now.day.unit * 2 ** ( this.grade.ev + this.overt ); }
 
 	/** Stops, how bright the sky is, how open, how bright the ground beside it, by how much what stands round the eye opens the lens, how far it hides the sky, and by how much dark land opens it: for whoever asks. */
 	get exposed(): number[] {

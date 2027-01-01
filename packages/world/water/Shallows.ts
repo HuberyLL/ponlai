@@ -16,6 +16,7 @@ import type { Under } from './Foams.ts';
 import outside from './outside.wgsl?raw';
 import { type Rivers, NUMBERS } from './Rivers.ts';
 import rivering from './rivers.wgsl?raw';
+import { LIQUID, type Liquids } from './Liquids.ts';
 import sea from './sea.wgsl?raw';
 import shown from './shown.wgsl?raw';
 import stirs from './stirs.wgsl?raw';
@@ -49,11 +50,14 @@ interface WindowKind {
 	/** what it does otherwise where there is a river and no sea */
 	river: Partial<ShoreKind>;
 }
-/** The finest first. ( `meets`: a river deepens behind every stone in it, and where it runs slowly that is no jump of its water. ) */
+/**
+ * The finest first. ( `meets`: a river deepens behind every stone in it, and where it runs slowly that is no jump of its water. `sweeps`: each goes on from the last step's pressure, so few are
+ * enough; and a river runs by its weight alone, as the brook of the glade does: demos/scenes/glade/waters.ts. )
+ */
 const WINDOWS: readonly WindowKind[] = [
-	{ cell: 0.08, beats: 1, steps: 3, hold: 3, rim: 2.5, open: [ 0, 0 ], deepest: 2.5, stony: 0.8, stones: 1, on: 8, above: 40, over: 'river', kind: { keeps: 1, shallow: 0.05, soak: 0.0002, squeezed: 1, steepest: 1.5, calms: 0.004, meets: 0.5, sweeps: 3 }, river: {} },
-	{ cell: 0.25, beats: 1, steps: 1, hold: 2, rim: 9, open: [ 3.2, 4.8 ], deepest: 5, stony: 0.75, stones: 0.5, on: 8, above: 130, over: 'both', kind: { keeps: 1, shallow: 0.1, soak: 0.001 }, river: { sweeps: 4, squeezed: 1, steepest: 1.5, meets: 0.5 } },
-	{ cell: 1, beats: 2, steps: 1, hold: 1, rim: 36, open: [ 7, 12 ], deepest: 14, stony: 1, stones: 0, on: 3, above: 500, over: 'sea', kind: { keeps: 1, shallow: 0.15, soak: 0.001 }, river: {} },
+	{ cell: 0.08, beats: 1, steps: 3, hold: 3, rim: 2.5, open: [ 0, 0 ], deepest: 2.5, stony: 0.8, stones: 1, on: 8, above: 40, over: 'river', kind: { keeps: 1, shallow: 0.05, soak: 0.0002, squeezed: 1, steepest: 1.5, calms: 0.004, meets: 0.5, sweeps: 2 }, river: { shallow: 1e9, sweeps: 0 } },
+	{ cell: 0.25, beats: 1, steps: 1, hold: 2, rim: 9, open: [ 3.2, 4.8 ], deepest: 5, stony: 0.75, stones: 0.5, on: 8, above: 130, over: 'both', kind: { keeps: 1, sweeps: 4, shallow: 0.1, soak: 0.001 }, river: { shallow: 1e9, sweeps: 0, squeezed: 1, steepest: 1.5, meets: 0.5 } },
+	{ cell: 1, beats: 2, steps: 1, hold: 1, rim: 36, open: [ 7, 12 ], deepest: 14, stony: 1, stones: 0, on: 3, above: 500, over: 'sea', kind: { keeps: 1, sweeps: 4, shallow: 0.15, soak: 0.001 }, river: {} },
 ];
 /** Manning's n of a coast's sand; how many seconds a river takes to come back to its level. */
 const ROUGH = 0.022, SINKS = 3;
@@ -72,6 +76,9 @@ const FOAMS = 9, FOAM_BEATS = 2;
 /** The world in squares of so many metres: whether there is sea in one, and which rivers. */
 const SQUARE = 32;
 
+/** What is more sluggish than this does not run as water does ( Liquids.ts ). */
+const THICK = 0.3;
+
 /** What of a picture's frame sea.wgsl reads. */
 const FRAME = 'struct Frame { eye: vec4f, lens: vec4f, world: vec4f };\n@group( 0 ) @binding( 39 ) var<uniform> frame: Frame;\n';
 /** All windows' turns begin at an even beat. */
@@ -82,7 +89,7 @@ const bare = ( code: string ): string => code.replace( /\/\*[\s\S]*?\*\//g, '' )
 interface Window { kind: WindowKind; shore: Shore; stirs: [ GpuBuffer, GpuBuffer ] | null; white: GpuBuffer | null; front: GpuBuffer; lies: GpuTexture; layer: number; beds: Beds; live: boolean; stands: boolean; stood: boolean; part: number; laid: number; from: readonly [ number, number ] | null }
 /** Whether there is sea near a place; and how high the nearest river stands there, null where none is. */
 interface Near { sea: boolean; river: number | null }
-export interface Grounds { /** what sea.wgsl reads ( Water.ts ) */ lies: Readonly<Record<string, GpuBuffer | GpuTexture | GpuSampler>>; heights: Float32Array; size: number; level: number; rivers: Rivers }
+export interface Grounds { /** what sea.wgsl reads ( Water.ts ) */ lies: Readonly<Record<string, GpuBuffer | GpuTexture | GpuSampler>>; heights: Float32Array; size: number; level: number; rivers: Rivers; liquids: Liquids }
 
 /** What goes along on this water ( Foams.ts ): it moves on after every few beats, and is shown with each picture. */
 export interface Rider {
@@ -116,7 +123,7 @@ export class Shallows {
 
 	constructor( private readonly kit: Kit, private readonly swell: Swell, things: Things, private readonly grounds: Grounds ) {
 
-		this.kernels = new Kernels( kit, { 'coast.wgsl': FRAME + bare( sea ), 'rivers.wgsl': bare( rivering ), 'outside.wgsl': bare( outside ), 'bed.wgsl': bare( bed ), 'shown.wgsl': bare( shown ), 'foaming.wgsl': bare( foaming ), 'stirs.wgsl': bare( stirs ) } );
+		this.kernels = new Kernels( kit, { 'coast.wgsl': FRAME + bare( sea ), 'liquids.wgsl': bare( LIQUID ), 'rivers.wgsl': bare( rivering ), 'outside.wgsl': bare( outside ), 'bed.wgsl': bare( bed ), 'shown.wgsl': bare( shown ), 'foaming.wgsl': bare( foaming ), 'stirs.wgsl': bare( stirs ) } );
 		const layers = WINDOWS.length, map = ( label: string, format: string, usage: number, size: readonly number[] = [ SIDE, SIDE ] ): GpuTexture => kit.texture( label, format, size, usage );
 		const tops = topsOf( kit, things );
 		this.calm = kit.buffer( 'no stirs', 16 );
@@ -130,7 +137,7 @@ export class Shallows {
 
 			const lies = map( `still water ${ layer }`, 'rgba32float', TEXTURE.SAMPLED | TEXTURE.TARGET ), wider = WINDOWS[ layer + 1 ] ? layer + 1 : null;
 			const shore: Shore = new Shore( this.kernels, swell.waves, {
-				corner: [ 0, 0 ], cells: [ SIDE, SIDE ], cell: kind.cell, bed: null, sides: [ 1, 1, 1, 1 ], rim: kind.rim, open: kind.open, dt: kind.beats * BEAT / kind.steps, hold: kind.hold, ...kind.kind,
+				corner: [ 0, 0 ], cells: [ SIDE, SIDE ], cell: kind.cell, bed: null, sides: [ 1, 1, 1, 1 ], rim: kind.rim, open: kind.open, dt: kind.beats * BEAT / kind.steps, hold: kind.hold, wets: true, ...kind.kind,
 				outside: ( work, outer, first, time ) => this.meet( work, layer, wider, outer, first, time ),
 			} );
 			const stirs: Window[ 'stirs' ] = kind.over === 'sea' ? null : [ kit.buffer( 'stirs', SIDE * SIDE * 4 ), kit.buffer( 'stirs before', SIDE * SIDE * 4 ) ], white = stirs && kit.buffer( 'white water', SIDE * SIDE * 8 );
@@ -141,11 +148,12 @@ export class Shallows {
 
 	}
 
-	private squared( { heights, size, level, rivers }: Grounds ): { side: number; sea: Uint8Array; rivers: ReadonlyMap<number, readonly number[]> } {
+	/** ( What is too thick to run as water does is drawn as it lies: no window is laid over it. ) */
+	private squared( { heights, size, level, rivers, liquids }: Grounds ): { side: number; sea: Uint8Array; rivers: ReadonlyMap<number, readonly number[]> } {
 
 		const side = Math.ceil( size / SQUARE ), sea = new Uint8Array( side * side ), by = new Map<number, number[]>(), on = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + size / 2 ) / SQUARE ), 0 ), side - 1 );
 		for ( let k = 0; k < MAP * MAP; k ++ ) if ( heights[ k ] < level ) sea[ Math.floor( Math.floor( k / MAP ) / MAP * side ) * side + Math.floor( k % MAP / MAP * side ) ] = 1;
-		for ( let o = 0; o < rivers.told.length; o += NUMBERS ) { const key = on( rivers.told[ o + 2 ] ) * side + on( rivers.told[ o ] ); if ( ! by.has( key ) ) by.set( key, [] ); by.get( key )!.push( o ); }
+		for ( let o = 0; o < rivers.told.length; o += NUMBERS ) { if ( liquids.stiffAt( rivers.told[ o ], rivers.told[ o + 2 ] ) > THICK ) continue; const key = on( rivers.told[ o + 2 ] ) * side + on( rivers.told[ o ] ); if ( ! by.has( key ) ) by.set( key, [] ); by.get( key )!.push( o ); }
 		return { side, sea, rivers: by };
 
 	}
@@ -281,6 +289,8 @@ export class Shallows {
 				shore.begin( now * BEAT );
 
 			}
+			// ( by the sea next to nothing of it is dry )
+			shore.dry = ! sea;
 			shore.step( work, kind.steps, sea ? {} : kind.river );
 			w.front = shore.front;
 			if ( w.stirs && w.white && river !== null ) {

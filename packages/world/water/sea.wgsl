@@ -189,7 +189,7 @@ fn seaAt( moved: texture_2d_array<f32>, at: vec2f, wide: f32, deep: f32 ) -> vec
 	for ( var k = 0; k < 4; k ++ ) {
 
 		let t = tides.tiles[ k ];
-		let s = textureSampleLevel( moved, again, turnedBy( at, -t.y ) / t.x, k, log2( max( 1.0, wide * 1.4 / t.x * 512 ) ) );
+		let s = textureSampleLevel( moved, again, turnedBy( at, -t.y ) / t.x, k, log2( max( 1.0, wide * 1.4 / t.x * f32( textureDimensions( moved ).x ) ) ) );
 		o += vec3f( s.x, s.z, s.y ) * leftOf( k, deep );
 
 	}
