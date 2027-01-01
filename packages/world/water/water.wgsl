@@ -36,7 +36,7 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_a
 	let far = distance( p, frame.eye.xyz );
 	let sight = straightAt( &frame, way );
 	let pool = poolsBefore( sight, far );
-	if ( seenPast( cloudsAt( aloft( way ), sight, true ), pool, far, false ) < UNSEEN ) { textureStore( wetted, at.xy, vec4f( pool.seen.rgb, 1 ) ); return; }
+	if ( seenPast( cloudsAt( aloft( way ), sight, true ), pool, far, false ) < UNSEEN ) { textureStore( wetted, at.xy, vec4f( pool.seen.rgb, 0 ) ); return; }
 	let face = textureLoad( faces, at.xy, 0 );
 	let river = face.w >= 1.5;
 	let falls = face.w >= 4.5;

@@ -57,8 +57,8 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays 
 	let sight = straightAt( &frame, way );
 	let clouds = cloudsBefore( sight );
 	let pool = poolsBefore( sight, far );
-	// ( water may mirror the place all the same: to it, it is as white as what hides it )
-	if ( seenPast( clouds, pool, far, ! sunk ) < UNSEEN ) { textureStore( lit, at.xy, vec4f( clouds.light + clouds.left * pool.seen.rgb, 1 ) ); return; }
+	// ( water may mirror the place all the same: to it, it is as white as what hides it. The fourth number says that nothing of the place itself is seen: picture/went.wgsl )
+	if ( seenPast( clouds, pool, far, ! sunk ) < UNSEEN ) { textureStore( lit, at.xy, vec4f( clouds.light + clouds.left * pool.seen.rgb, 0 ) ); return; }
 	above = pastAir( p );
 	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
 	let close = select( 0.0, nearer.x * ( 1 - smoothstep( nearer.y, nearer.z, far ) ), by_near.w > 0 );

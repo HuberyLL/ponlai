@@ -72,7 +72,8 @@ fn face( off: f32 ) -> vec3f {
 	var stop = 1e9;
 	// what of the place's air lies before all that is laid together here
 	var dusty = vec4f( 0, 0, 0, 1 );
-	var l = textureLoad( before, at.xy, 0 ).xyz;
+	let was = textureLoad( before, at.xy, 0 );
+	var l = was.xyz;
 	if ( depth > 0.0 ) {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
@@ -133,7 +134,7 @@ fn face( off: f32 ) -> vec3f {
 	}
 	if ( free[ 1 ] > 0.0 ) { l += heavens.ring.z * placed_air.eye.w * sunlight( V.eye.z ) * free[ 1 ] * astray( apart( d, normalize( vec3f( free[ 2 ], free[ 3 ], free[ 4 ] ) ) ) ); }
 	l += bow( V.eye.xyz, d, min( stop, select( 140000.0, clouds.far, rnd() > clouds.left ) ) );
-	textureStore( after, at.xy, vec4f( min( l, vec3f( 60000.0 ) ), 1.0 ) );
+	textureStore( after, at.xy, vec4f( min( l, vec3f( 60000.0 ) ), was.a ) );
 
 }
 
