@@ -11,13 +11,13 @@
 struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// m, under which there is no cloud; what a depth of 1 stands for, m; so many squares round a tile have to be covered too; and no farther than so many m
 @group( 0 ) @binding( 78 ) var<uniform> C: Covers;
 @group( 0 ) @binding( 79 ) var<storage, read> covers: array<vec2f>;					// covers.wgsl
-@group( 0 ) @binding( 80 ) var before: texture_depth_2d;							// 1 at the nearest, 0 where nothing stands
-override COVERED: bool = false;														// whether anything stands before the sky
+@group( 0 ) @binding( 80 ) var before: texture_depth_2d;							// 1 at the nearest, 0 where nothing stands; a single texel for a sky that is free all over
 override STRUCK: bool = false;														// whether there is a stroke of lightning: then each tile that shows what it lights is looked at in every round, or its light would come to many when it is over
 
 const KNOWN = 1.2;
 const GAPS = 0.25;																	// where less than so much round a tile is open sky it is looked at only in every fourth round
 
+fn covered() -> bool { return textureDimensions( before ).x > 1u; }
 // Whether something stands before the sky all over a tile and round it, and no cloud before that: none hangs so low.
 fn hidden( tile: vec2u ) -> bool {
 
@@ -46,15 +46,11 @@ fn deal( tile: vec2u, place: u32, looks: u32 ) {
 	for ( var k = 0u; k < looks; k ++ ) {
 
 		var ends = 0.0;
-		if ( COVERED ) {
-
-			let q = spot( tile, k, place );
-			let n = textureDimensions( before );
-			let depth = textureLoad( before, min( vec2u( q / vec2f( E.size ) * vec2f( n ) ), n - 1u ), 0 );
-			let u = q / vec2f( E.size ) * 2.0 - 1.0;
-			if ( depth > 0.0 ) { ends = C.near / depth * length( E.ahead.xyz + u.x * E.right.xyz - u.y * E.up.xyz ); }
-
-		}
+		let q = spot( tile, k, place );
+		let n = textureDimensions( before );
+		let depth = textureLoad( before, min( vec2u( q / vec2f( E.size ) * vec2f( n ) ), n - 1u ), 0 );
+		let u = q / vec2f( E.size ) * 2.0 - 1.0;
+		if ( depth > 0.0 ) { ends = C.near / depth * length( E.ahead.xyz + u.x * E.right.xyz - u.y * E.up.xyz ); }
 		shots[ shot_at( tile, k ) ] = a_look( place, ends, E.frame );
 
 	}
@@ -76,7 +72,7 @@ fn turns_of( tile: vec2u ) -> u32 {
 fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 
 	if ( any( g.xy >= E.tiles ) ) { return; }
-	if ( COVERED && hidden( g.xy ) ) {
+	if ( covered() && hidden( g.xy ) ) {
 
 		crowded[ g.y * E.tiles.x + g.x ] = dealt( NO_LOOK, 0u );
 		shots[ shot_at( g.xy, 0u ) ] = no_look( E.frame );
@@ -113,7 +109,8 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 
 	}
 	// ( and one of those needs to know no more than it comes to in that way )
-	let turns = select( 1.0, f32( turns_of( g.xy ) ), COVERED );
+	var turns = 1.0;
+	if ( covered() ) { turns = f32( turns_of( g.xy ) ); }
 	if ( known >= KNOWN / turns ) {
 
 		// ( each tile has its own moment of the round )

@@ -23,7 +23,6 @@
 @group( 0 ) @binding( 65 ) var struck: texture_3d<f32>;								// as `glow`, the light of a stroke of lightning alone at its full strength
 @group( 0 ) @binding( 66 ) var<storage, read_write> flashes: array<vec2u>;			// what the clouds make of that, for each look, and how much of it is known, half floats
 
-override COVERED: bool = false;	// whether anything stands before the sky ( pick.wgsl )
 override SHARE: f32 = 0.5;		// of all that a look can lose: after so much the light is worked out anew
 override LONG: f32 = 8.0;		// cells of the nets: or after so far
 override HOPS: u32 = 3u;		// looks towards the lamp through the shapes
@@ -385,8 +384,8 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 				var n = atomicAdd( &rays[ 0 ], 1u );
 				var tile = tile_of( n, across );
-				// ( past those that nobody sees )
-				while ( COVERED && n < plain && all( tile < E.tiles ) && is_no_look( shots[ shot_at( tile, 0u ) ], E.frame ) ) { n = atomicAdd( &rays[ 0 ], 1u ); tile = tile_of( n, across ); }
+				// ( past those that nobody sees, and those whose turn it is not )
+				while ( n < plain && all( tile < E.tiles ) && is_no_look( shots[ shot_at( tile, 0u ) ], E.frame ) ) { n = atomicAdd( &rays[ 0 ], 1u ); tile = tile_of( n, across ); }
 				if ( n >= plain + more + E.comes ) { break; }
 				early = n >= plain + more;
 				var which = 0u;
@@ -427,7 +426,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				turns = vec2f( phase( c, part ), phase( c, select( 2u, 5u, V.sun.w > 0.0 ) ) );
 				stop = min( meets_sea( o, d ), REACH );
 				// ( what stands there ends it: so the picture tells what clouds are before a mountain, and none behind it )
-				if ( COVERED && ! early ) { let ends = bitcast<f32>( shots[ shot ].y ); if ( ends > 0.0 ) { stop = min( stop, ends ); } }
+				if ( ! early ) { let ends = bitcast<f32>( shots[ shot ].y ); if ( ends > 0.0 ) { stop = min( stop, ends ); } }
 				last = select( GONE, DIM, c < FACE || V.sun.w > 0.0 );
 				alive = true;
 				t = 0.0;

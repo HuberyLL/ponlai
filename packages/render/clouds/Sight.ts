@@ -217,7 +217,7 @@ export class Sight {
 	/** Which texels to look at, and the looks. `around`: all that they need of the clouds; `before`: what stands before the sky, where none is needed. */
 	look( pass: ComputePass, around: Bindings, constants: Record<string, number>, before?: Before ): void {
 
-		const { kit, E, C, here: { rays, crowded, covers, shots, tiles, squares, veils }, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.from.pictures[ this.turn ^ 1 ].far, COVERED = before ? 1 : 0;
+		const { kit, E, C, here: { rays, crowded, covers, shots, tiles, squares, veils }, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.from.pictures[ this.turn ^ 1 ].far;
 		this.front = before?.depth ?? null;
 		if ( before ) {
 
@@ -227,31 +227,19 @@ export class Sight {
 			kit.compute( 'clouds, covers', shader( 'covers.wgsl' ), 'covers' ).run( pass, { E, depths: before.depth, covers_out: covers }, Math.ceil( squares[ 0 ] / 8 ), Math.ceil( squares[ 1 ] / 8 ) );
 
 		}
-		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', { COVERED, ...this.stroke > 0 ? { STRUCK: 1 } : {} } ).run( pass, { E, C, rays, crowded, shots, covers, far0, before: before?.depth ?? this.nothing }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
-		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, COVERED, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: veils[ this.turn ], gleam: this.now.gleam }, groups );
+		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick', this.stroke > 0 ? { STRUCK: 1 } : {} ).run( pass, { E, C, rays, crowded, shots, covers, far0, before: before?.depth ?? this.nothing }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
+		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: veils[ this.turn ], gleam: this.now.gleam }, groups );
 
 	}
 
 	/** Holds them against the picture, and puts them into it. */
 	fuse( pass: ComputePass, smooth_: Bindings[ string ] ): void {
 
-		const { kit, E, C, front, here: { crowded, shots, news, shifts, size, tiles, pictures }, from, turn, options: { joins = {} } } = this, COVERED = front ? 1 : 0, was = from.pictures[ turn ^ 1 ], now = pictures[ turn ], { looks: flashes, pictures: lit } = this.now, { pictures: lit0 } = this.flashesOf( from );
+		const { kit, E, C, front, here: { crowded, shots, news, shifts, size, tiles, pictures }, from, turn, options: { joins = {} } } = this, was = from.pictures[ turn ^ 1 ], now = pictures[ turn ], { looks: flashes, pictures: lit } = this.now, { pictures: lit0 } = this.flashesOf( from );
 		const held = { E, C, before: front ?? this.nothing, crowded, shots, smooth_, light0: was.light, far0: was.far, kept0: was.kept }, [ shift, shift_kept, shift_far ] = shifts, across = [ Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) ] as const;
-		kit.compute( 'clouds, compare', shader( 'fuse.wgsl' ), 'compare', { COVERED } ).run( pass, { ...held, news }, ...across );
+		kit.compute( 'clouds, compare', shader( 'fuse.wgsl' ), 'compare' ).run( pass, { ...held, news }, ...across );
 		if ( this.agrees ) kit.compute( 'clouds, agree', shader( 'fuse.wgsl' ), 'agree' ).run( pass, { E, news, shift_out: shift, shift_kept_out: shift_kept, shift_far_out: shift_far }, ...across );
-		kit.compute( 'clouds, fuse', shader( 'fuse.wgsl' ), 'fuse', { COVERED, ...this.stroke > 0 ? { STRUCK: 1 } : {}, ...joins } ).run( pass, { ...held, flashes, shift, shift_kept, shift_far, flash0: lit0[ turn ^ 1 ], light_out: now.light, far_out: now.far, kept_out: now.kept, flash_out: lit[ turn ] }, Math.ceil( size[ 0 ] / 8 ), Math.ceil( size[ 1 ] / 8 ) );
-
-	}
-
-	/** Has the steps made that a stroke of lightning needs, in a pass that nobody sends. */
-	foresees( pass: ComputePass, around: Bindings, constants: Record<string, number>, smooth_: Bindings[ string ], before?: Before ): void {
-
-		const { stroke } = this, struck = { ...constants, STRUCK: 1 };
-		this.stroke = 1;
-		this.veil( pass, around, struck );
-		this.look( pass, around, struck, before );
-		this.fuse( pass, smooth_ );
-		this.stroke = stroke;
+		kit.compute( 'clouds, fuse', shader( 'fuse.wgsl' ), 'fuse', { ...this.stroke > 0 ? { STRUCK: 1 } : {}, ...joins } ).run( pass, { ...held, flashes, shift, shift_kept, shift_far, flash0: lit0[ turn ^ 1 ], light_out: now.light, far_out: now.far, kept_out: now.kept, flash_out: lit[ turn ] }, Math.ceil( size[ 0 ] / 8 ), Math.ceil( size[ 1 ] / 8 ) );
 
 	}
 

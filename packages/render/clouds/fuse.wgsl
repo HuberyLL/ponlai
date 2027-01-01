@@ -29,7 +29,6 @@ struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// pick.wgsl
 @group( 0 ) @binding( 86 ) var shift_far: texture_2d<f32>;
 
 override STRUCK: bool = false;	// whether there is one
-override COVERED: bool = false;	// whether anything stands before the sky ( pick.wgsl )
 override NEAR: f32 = 1.6;		// how fast a look's say falls with the square of how many texels away it is
 const WIDE = 0.1;				// and that of its little say, where nothing better is known
 const LITTLE = 0.002;
@@ -45,10 +44,9 @@ const APART = vec2f( 0.08, 0.3 );		// two that differ by so much have little to 
 const PAST = 2e-5;						// what was seen there last stays behind any look near by that goes as far, and before one that does not
 fn ends_at( p: vec2f ) -> f32 {
 
-	if ( ! COVERED ) { return 0.0; }
 	let n = textureDimensions( before );
 	let depth = textureLoad( before, min( vec2u( p / vec2f( E.size ) * vec2f( n ) ), n - 1u ), 0 );
-	return depth / ( depth + C.near / MIDDLE );
+	return select( 0.0, depth / ( depth + C.near / MIDDLE ), depth > 0.0 );
 
 }
 // How much what was seen on a way that ends at a counts for one that ends at b. ( All of it where a cloud before both hides what comes after. )
@@ -218,7 +216,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	let p = vec2f( g.xy ) + 0.5;
 	let tile = vec2i( g.xy / SIDE );
 	let ends = ends_at( p );
-	if ( COVERED && how_dealt( crowded[ u32( tile.y ) * E.tiles.x + u32( tile.x ) ] ) == NO_LOOK ) {
+	if ( how_dealt( crowded[ u32( tile.y ) * E.tiles.x + u32( tile.x ) ] ) == NO_LOOK ) {
 
 		// ( nothing is known here any more; its light stays only so that what lies beside it is not mixed with black )
 		let same = min( vec2u( p * vec2f( E.size0 ) / vec2f( E.size ) ), E.size0 - 1u );
