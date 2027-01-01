@@ -437,7 +437,8 @@ export class OpenWorld {
 			this.hollowed = hollows;
 			run( 'light', [ ...aloft, hides, upon, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, ...pools, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', { ...RIMS, ...this.shaded } );
 			run( 'water', [ ...aloft, hides, upon, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, ...pools, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: this.around?.beamed ? t.watered : this.bareLaid, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
-			run( 'free', [ ...aloft, hides, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
+			// ( how free sun and moon stand: every other picture is enough for their halos )
+			if ( ! last || n % 2 === 0 ) run( 'free', [ ...aloft, hides, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			run( 'heaven', [ ...aloft, hides, upon, heaven ], { fronts: t.front, depths: t.depth, before: t.wetted, after: t.lit, fog: this.fog[ 2 ], ...pools, ...beyond }, ...whole, 1, 'main', RIMS );
 			within( 'level', ( pass ) => sky.level( pass ) );
 
