@@ -392,8 +392,8 @@ if ( isMainThread ) {
 
 	}
 	const stay = tiles.length;
-	/** Gives the workers all of a list, each a run of jobs at a time, and what each sends back to `take`. */
-	const work = ( list, take ) => Promise.all( Array.from( { length: Math.min( threads, list.length ) }, () => new Promise( ( done, fail ) => {
+	/** Gives the workers all of a list, each a run of jobs at a time, and what each sends back to `take`. Once the list is empty one that is done takes half of what the one with the most left has before it. */
+	const work = ( list, take, runs = new Set() ) => Promise.all( Array.from( { length: Math.min( threads, list.reduce( ( n, run ) => n + run.length, 0 ) ) }, () => new Promise( ( done, fail ) => {
 
 		const w = new Worker( new URL( import.meta.url ), { workerData: shared } );
 		let own = [];
@@ -401,7 +401,10 @@ if ( isMainThread ) {
 		w.on( 'message', ( got ) => {
 
 			if ( got.tiles ) take( got );
+			runs.delete( own );
 			while ( ! own.length && list.length ) own = list.shift();
+			if ( ! own.length ) { const most = [ ...runs ].reduce( ( a, b ) => b.length > a.length ? b : a, [] ); own = most.splice( most.length >> 1 ); }
+			runs.add( own );
 			if ( own.length ) w.postMessage( own.shift() ); else w.terminate().then( done );
 
 		} );
