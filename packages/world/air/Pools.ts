@@ -21,6 +21,10 @@ export const POOLS = code;
 
 /** the texels along the map of where it gathers, and along the one of how high it stands; along the block of noise */
 const LIES = 512, STANDS = 1024, GRAINS = 128;
+/** the map of how high it stands is worked out anew in so many pictures, a strip in each: it drifts a few metres in a second, over texels many times as wide */
+const STRIPS = 4;
+/** s: where so many have gone by at once it is another sky, and all of the map is due */
+const LONG = 0.5;
 /** m that it reaches over the lowest land of a place at the most ( poolslie.wgsl ) */
 const REACHES = 2100;
 /** the picture of it has so many times the lines of what stands before it, but no more than so many */
@@ -49,11 +53,14 @@ export class Pools {
 	/** the last picture of it, whatever size that had */
 	private last: { light: GpuTexture; far: GpuTexture } | null = null;
 	private much: Pooled = { much: 0, bands: 0, thick: 1 };
+	/** which strip of the map comes next, and the second of the last one; none of it is there yet */
+	private strip = 0;
+	private second = - Infinity;
 
 	/** `heights`: how high the land lies, MAP by MAP ( and `height`, the same as numbers ), `side` metres wide; `sea`: its level. */
 	constructor( private readonly kit: Kit, private readonly heights: GpuTexture, height: Float32Array, private readonly side: number, private readonly sea: number ) {
 
-		this.numbers = kit.buffer( 'pools', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.numbers = kit.buffer( 'pools', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.stands = kit.texture( 'pools, how high', 'rgba16float', [ STANDS, STANDS ] );
 		this.smooth = kit.sampler( 'pools, smooth', true );
 		this.rolling = kit.sampler( 'pools, rolling', true, 'repeat', 'repeat' );
@@ -90,7 +97,7 @@ export class Pools {
 
 	private tell( time: number, { much, bands, thick }: Pooled ): void {
 
-		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.of( much, time, this.highest, CLOSE, this.side, this.sea, bands, thick ) );
+		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.of( much, time, this.highest, CLOSE, this.side, this.sea, bands, thick, this.strip * STANDS / STRIPS, 0, 0, 0 ) );
 
 	}
 
@@ -103,10 +110,13 @@ export class Pools {
 	/** How it lies at a second. `airs`: of whose air there is how much where, for not all places have as much of it ( Airs.ts ). */
 	lay( pass: ComputePass, frames: GpuBuffer, time: number, much: Pooled, airs: Bindings ): void {
 
+		const had = this.some, gone = time - this.second, whole = ! had || gone < 0 || gone > LONG;
 		this.much = this.side > SMALL ? much : { ...much, much: 0, bands: 0 };
+		this.strip = whole ? 0 : ( this.strip + 1 ) % STRIPS;
+		this.second = time;
 		this.tell( time, this.much );
 		if ( ! this.some ) return;
-		this.kit.compute( 'pools, lay', [ frame, code, AIR_OF, lie ], 'lay' ).run( pass, { ...airs, ...this.grain, frame: frames, pools: this.numbers, pools_by: this.smooth, from_: this.gathers, into: this.stands }, STANDS / 8, STANDS / 8 );
+		this.kit.compute( 'pools, lay', [ frame, code, AIR_OF, lie ], 'lay' ).run( pass, { ...airs, ...this.grain, frame: frames, pools: this.numbers, pools_by: this.smooth, from_: this.gathers, into: this.stands }, STANDS / 8, STANDS / 8 / ( whole ? 1 : STRIPS ) );
 
 	}
 

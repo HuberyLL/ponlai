@@ -73,9 +73,10 @@ fn grained( at: vec2f, wide: f32, layer: f32 ) -> f32 { return textureSampleLeve
 /** m/s: how fast the whole of it drifts, and how fast its waves go over it */
 const DRIFTS = 5.0;
 const WAVES = 9.0;
-@compute @workgroup_size( 8, 8 ) fn lay( @builtin( global_invocation_id ) at: vec3u ) {
+@compute @workgroup_size( 8, 8 ) fn lay( @builtin( global_invocation_id ) g: vec3u ) {
 
-	let uv = ( vec2f( at.xy ) + 0.5 ) / vec2f( textureDimensions( into ) );
+	let at = g.xy + vec2u( 0u, u32( pools.strip.x ) );
+	let uv = ( vec2f( at ) + 0.5 ) / vec2f( textureDimensions( into ) );
 	let p = ( uv - 0.5 ) * pools.size.x;
 	let lies = textureSampleLevel( from_, pools_by, uv, 0.0 );
 	let walled = smoothstep( 150.0, 1100.0, lies.y - lies.x );
@@ -96,6 +97,6 @@ const WAVES = 9.0;
 	// the bands: where mountains stand up out of it, some hundred metres over its face
 	let some = smoothstep( 0.5, 0.68, grained( vec2f( q.x * 0.7 + q.y * 0.3, q.y ), 5300.0, 0.29 + 2.0 * turns ) );
 	let hangs = lies.x + 650.0 + 1100.0 * grained( q, 12500.0, 0.47 ) + 160.0 * ( grained( q, 2900.0, 0.71 ) - 0.5 );
-	textureStore( into, at.xy, vec4f( high, hangs, some * peaks * pools.size.z * min( own, 1.0 ), lies.x ) );
+	textureStore( into, at, vec4f( high, hangs, some * peaks * pools.size.z * min( own, 1.0 ), lies.x ) );
 
 }

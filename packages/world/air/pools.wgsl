@@ -5,6 +5,7 @@
 struct Pools {
 	much: vec4f,            // how much of it there is, 0 to 1; the second it is; the highest it reaches anywhere, metres; how much of it is left close to the eye, 0 to 1
 	size: vec4f,            // the world's side, metres; its sea's level; how much of the bands there is, 0 to 1; how thick all of it is, 1 as in POOL
+	strip: vec4f,           // from which row on the map is worked out now ( poolslie.wgsl )
 }
 @group( 0 ) @binding( 130 ) var<uniform> pools: Pools;
 /** how high the mist stands there; the middle of the band over it, and how much there is of that, 0 to 1; the level that the mist lies on: metres */
