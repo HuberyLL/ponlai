@@ -5,6 +5,7 @@
 //     [--least=n] [--fine=x0,z0,x1,z1[,m];...]     tiles no finer than of level n, but in these areas, down to m or 0
 //     [--changed]     cooks only what a change of the recipe has made another than it was, into the world that is there and as
 //                     fine as that is
+//     [--also=x0,z0,x1,z1;...]     with --changed: these areas too, after a change of the code that cuts the ground
 //
 // Writes artifacts/world/<recipe>/: world.json, tiles.bin with tiles.list ( packages/world/land/format.ts ),
 // maps.bin ( what is told of the world from above ) and rivers.bin. Needs no graphics card.
@@ -322,7 +323,7 @@ if ( isMainThread ) {
 	const [ name, ...rest ] = process.argv.slice( 2 ), given = Object.fromEntries( rest.map( ( a ) => { const [ key, value = '' ] = a.replace( /^--/, '' ).split( '=' ); return [ key, value ]; } ) );
 	if ( ! recipes[ name ] || given.help !== undefined ) {
 
-		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder] [--least=n] [--fine=x0,z0,x1,z1[,m];...] [--changed]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
+		console.log( `node tools/world/cook.mjs <recipe> [--seed=n] [--threads=n] [--only=x0,z0,x1,z1] [--into=folder] [--least=n] [--fine=x0,z0,x1,z1[,m];...] [--changed [--also=x0,z0,x1,z1;...]]\nrecipes: ${ Object.keys( recipes ).join( ' ' ) }` );
 		process.exit( name === '--help' ? 0 : 1 );
 
 	}
@@ -340,6 +341,12 @@ if ( isMainThread ) {
 	const from = { keys: world.keys ?? null, laws: recipe.laws, later: recipe.levels.slice( 1 ), least, fine }, sameAs = ( key ) => JSON.stringify( was?.[ key ] ) === JSON.stringify( JSON.parse( JSON.stringify( from[ key ] ?? null ) ) ?? undefined );
 	const changed = was?.keys && world.keys && [ 'later', 'least', 'fine' ].every( sameAs ) ? changedSince( world, was.keys ) : null;
 	if ( given.changed !== undefined && ! changed ) console.log( at(), 'what has changed cannot be told: all of it is cooked' );
+	if ( changed ) for ( const box of given.also?.split( ';' ) ?? [] ) {
+
+		const { cell, w, h } = world.chart, [ a0, b0, a1, b1 ] = box.split( ',' ).map( ( v ) => ( Number( v ) + half ) / cell );
+		for ( let b = Math.max( 0, Math.floor( b0 ) ); b < Math.min( h, b1 ); b ++ ) changed.fill( 1, b * w + Math.max( 0, Math.floor( a0 ) ), b * w + Math.min( w, Math.ceil( a1 ) ) );
+
+	}
 	const touched = ( level, i, j ) => {
 
 		if ( ! changed ) return true;

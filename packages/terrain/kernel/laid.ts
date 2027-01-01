@@ -94,8 +94,10 @@ export function looseOn( chart: Chart ): Float64Array | null {
 /** a layer thinner than this is not there, metres */
 const THIN = 0.1;
 
-/** each layer has so many numbers for its beds, half of them below nought: enough for a thousand kinds of rock side by side */
-const BEDS = 2 ** 22;
+/** how many kinds of rock may lie side by side in one layer, and how many numbers each has for its beds, half of them below nought */
+export const KINDS = 2 ** 14, BEDS_OF_ONE = 2 ** 11;
+/** how many numbers a layer has for its beds, as many below nought as above */
+const BEDS = 2 * KINDS * BEDS_OF_ONE;
 /** which layer a bed is in: 0 for the rock there was from the first */
 export const layerOf = ( bed: number ): number => Math.floor( bed / BEDS + 0.5 );
 

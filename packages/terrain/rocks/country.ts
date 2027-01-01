@@ -5,6 +5,7 @@
 // cuts anything.
 import type { Near as Land, Rock } from '../kernel/types.ts';
 import { clamp, hash, layered, mix, noise, ramp } from '../kernel/maths.ts';
+import { BEDS_OF_ONE, KINDS } from '../kernel/laid.ts';
 import { weigh, type Sketch } from '../kernel/sketch.ts';
 import { bedded, type BeddedNumbers } from './bedded.ts';
 import { strata, type StrataNumbers } from './strata.ts';
@@ -94,6 +95,8 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 
 	const make = ( p: Plain ): Rock => p.of === 'strata' ? strata( p, seed ) : bedded( p, seed );
 	const grounds = [ n.ground, ...n.regions.map( ( r ) => r.rock ) ].map( make ), hard = n.bodies.map( ( b ) => make( b.rock ) ), rocks = [ ...grounds, ...hard ];
+	// ( one more, and its beds would be taken for those of what is laid on them )
+	if ( rocks.length > KINDS ) throw new RangeError( `a country of ${ rocks.length } kinds of rock, of ${ KINDS } at the most` );
 
 	const shape = ( f: Bodies, q: number, i: number, j: number, x: number, z: number, size: number ): Body => {
 
@@ -310,9 +313,9 @@ export function country( n: CountryNumbers, seed: number ): Rock {
 		clears: n.clears,
 		cracks: null,
 		firm( x, z, least, most ) { find( x, z, least, most ); return top; },
-		bed( x, y, z ) { const q = owner( x, y, z ); return clamp( rocks[ q ].bed( x, y, z ), - 1024, 1023 ) + 2048 * q; },
+		bed( x, y, z ) { const q = owner( x, y, z ); return clamp( rocks[ q ].bed( x, y, z ), - BEDS_OF_ONE / 2, BEDS_OF_ONE / 2 - 1 ) + BEDS_OF_ONE * q; },
 		floor: ( x, y, z ) => rocks[ owner( x, y, z ) ].floor( x, y, z ),
-		hardness( bed ) { const q = Math.floor( ( bed + 1024 ) / 2048 ); return rocks[ q ].hardness( bed - 2048 * q ); },
+		hardness( bed ) { const q = Math.floor( bed / BEDS_OF_ONE + 0.5 ); return rocks[ q ].hardness( bed - BEDS_OF_ONE * q ); },
 	};
 
 }
