@@ -274,8 +274,17 @@ export class Skies {
 		const { bare } = this, front = this.front(), kind = this.kind( t + x * front[ 0 ] + y * front[ 1 ], [ x, y ] ), high = this.options.sun( t ), climes = bare ? [] : this.options.climes ?? [];
 		return {
 			kind, under: { high: kind.low.base + 200, share: bare ? 0 : shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
-			sheets: bare ? [] : [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => [ ...this.sheet( name, t, high, still ), ...climes.flatMap( ( one, k ) => this.own( name, one, k, t, high, still ) ) ] ), ...layersAloft( this.aloft, t, still ) ], showers: bare ? [] : [ ...this.showers( t, this.kind( t + x * front[ 0 ] + y * front[ 1 ] ), undefined, 0, [ x, y ] ), ...climes.flatMap( ( one, k ) => this.showers( t, this.held[ one.weather ], one, k + 1, [ x, y ] ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
+			sheets: this.sheets( t, still ), showers: bare ? [] : [ ...this.showers( t, this.kind( t + x * front[ 0 ] + y * front[ 1 ] ), undefined, 0, [ x, y ] ), ...climes.flatMap( ( one, k ) => this.showers( t, this.held[ one.weather ], one, k + 1, [ x, y ] ) ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
 		};
+
+	}
+
+	/** The layers over the whole sky, alone. */
+	sheets( t: number, still = false ): Sheet[] {
+
+		if ( this.bare ) return [];
+		const high = this.options.sun( t ), climes = this.options.climes ?? [];
+		return [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => [ ...this.sheet( name, t, high, still ), ...climes.flatMap( ( one, k ) => this.own( name, one, k, t, high, still ) ) ] ), ...layersAloft( this.aloft, t, still ) ];
 
 	}
 

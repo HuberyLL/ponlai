@@ -103,6 +103,8 @@ const AT_ONCE = 60000;
 const REACH = 512, TURNS = 0.7, BESIDE = 95;
 /** by so much more than that it is fetched, so that it is there when it is needed; and in so many pictures it grows out to its whole reach */
 const AHEAD = 1.15, GROWS = 90;
+/** which tiles may count is found again once the eye has gone so far east, up or south, metres */
+const ROOM = 128;
 
 export class Tiles {
 
@@ -128,6 +130,9 @@ export class Tiles {
 	private full = false;
 	private frame = 0;
 	private readonly all: Ground[];
+	/** those of them that may count for an eye within ROOM of `around`: most of a great land lies far beyond where it is wanted */
+	private close: Ground[] = [];
+	private around: Readonly<Vec> | null = null;
 	/** nothing of what was seen before is looked at any more: what is there may be drawn at once */
 	private jumped = true;
 	/** how far from the eye each level goes now, metres; the widest without end; and how far it will, once it is all there */
@@ -201,7 +206,13 @@ export class Tiles {
 
 		}
 		const { reaches, goals, widest, fills } = this, near: { g: Ground; share: number }[] = [], takes = [ 0, 0, 0 ];
-		for ( const g of this.all ) {
+		if ( ! this.around || this.around.some( ( v, k ) => Math.abs( v - eye[ k ] ) > ROOM ) ) {
+
+			this.around = [ ...eye ];
+			this.close = this.all.filter( ( g ) => g.tile.level === widest || Tiles.far( g, eye ) < AHEAD * REACH * cellOf( g.tile.level ) + 2 * ROOM );
+
+		}
+		for ( const g of this.close ) {
 
 			const { level, vertices, quads } = g.tile, share = level === widest ? 0 : Tiles.far( g, eye ) / ( REACH * cellOf( level ) );
 			if ( share > AHEAD ) continue;

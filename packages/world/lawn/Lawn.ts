@@ -78,7 +78,7 @@ export class Lawn {
 			this.kit.device.queue.writeBuffer( this.lays[ k ], 0, Float32Array.of( ...middle, half, HIGH ) );
 			const view = ( t: GpuTexture ): object => t.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } );
 			const pass = encoder.beginRenderPass( { label: 'lay', colorAttachments: [ { view: view( this.highs ), clearValue: [ - 1e4, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: view( this.lies ), clearValue: [ 0, 0.5, 0.5, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } } );
-			this.kit.render( 'lay', frame + corner + shares + lay, { targets: [ { format: 'r32float' }, { format: 'rgba8unorm' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...ground, ...this.bare, lay: this.lays[ k ] } );
+			this.kit.render( 'lay', [ frame, corner, shares, lay ], { targets: [ { format: 'r32float' }, { format: 'rgba8unorm' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...ground, ...this.bare, lay: this.lays[ k ] } );
 			tiles.draw( pass, Float32Array.of( 1, 0, 0, half - middle[ 0 ], - 1, 0, 0, half + middle[ 0 ], 0, 0, 1, half - middle[ 1 ], 0, 0, - 1, half + middle[ 1 ] ) );
 			pass.end();
 
@@ -106,7 +106,7 @@ export class Lawn {
 			new Int32Array( numbers.buffer )[ 6 ] = k;
 			queue.writeBuffer( ring, 0, numbers );
 			queue.writeBuffer( args, 0, Uint32Array.of( ( r.rows + 1 ) * 2 - 1, 0, 0, 0 ) );
-			kit.compute( 'sow', frame + shares + behind + sow ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare, ...before }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
+			kit.compute( 'sow', [ frame, shares, behind, sow ] ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare, ...before }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
 
 		} );
 		pass.end();
@@ -118,7 +118,7 @@ export class Lawn {
 
 		RINGS.forEach( ( r, k ) => {
 
-			this.kit.render( 'blades', frame + shares + rained + blade, { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
+			this.kit.render( 'blades', [ frame, shares, rained, blade ], { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
 			pass.drawIndirect( this.rings[ k ].args, 0 );
 
 		} );

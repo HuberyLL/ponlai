@@ -53,6 +53,8 @@ function random( state: number ): Random {
 
 }
 const normal = ( next: Random ) => Math.sqrt( - 2 * Math.log( 1 - next() ) ) * Math.cos( 2 * Math.PI * next() );
+/** those that were worked out last: the one that burns, and the one to come, are asked for again with every picture */
+const lately = new Map<string, Stroke>(), LATELY = 8;
 const far = ( a: V3, b: V3 ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] );
 
 /** A line halved again and again, its middles put aside by `bends` of the length of each piece. */
@@ -73,6 +75,8 @@ function struck( seed: number, slot: number, share: number, field?: Field, up = 
 
 	const [ often, when, one ] = hash( slot, seed + 7919 * ( field?.seed ?? 0 ), 9300 ), [ mx, my ] = field?.at ?? [ 0, 0 ];
 	if ( often >= OFTEN * share ) return null;
+	const name = [ seed, slot, up, mx, my, field?.seed, field?.wide, field?.off ].join( ' ' ), known = lately.get( name );
+	if ( known ) return known;
 	const next = random( Math.floor( one * 2 ** 32 ) ), down = next() < DOWN, way = 2 * Math.PI * next(), off = ( down ? 1800 + 4200 * next() : 3200 + 5600 * next() ) * ( field ? field.wide / OUT : 1 ), at = ( along: number, aside: number, high: number ): V3 => [ mx + off * Math.cos( way ) + along * Math.cos( way ) - aside * Math.sin( way ), my + off * Math.sin( way ) + along * Math.sin( way ) + aside * Math.cos( way ), high ];
 	const side = next() < 0.5 ? - 1 : 1, wide = 0.6 + 0.6 * next();
 	const ends = down ? [ at( 100 * ( next() - 0.5 ), 0, up + 900 + 300 * next() ), at( - 100, side * 600 * wide, 0 ) ] : [ at( 0, - side * 650 * wide, up + 420 + 250 * next() ), at( 300 * ( next() - 0.5 ), side * 650 * wide, up + 850 + 450 * next() ) ];
@@ -90,11 +94,13 @@ function struck( seed: number, slot: number, share: number, field?: Field, up = 
 	}
 	const beats: [ number, number ][] = [ [ 0, 0.4 + 0.6 * next() ] ];
 	for ( let k = 1 + Math.floor( 2.4 * next() ); k > 0; k -- ) beats.push( [ beats[ beats.length - 1 ][ 0 ] + 0.09 + 0.17 * next(), 0.45 + 0.65 * next() ] );
-	const from = ( slot + when * LATE / SLOT ) * SLOT;
-	return {
+	const from = ( slot + when * LATE / SLOT ) * SLOT, stroke: Stroke = {
 		id: 1000 * slot + ( field?.seed ?? 0 ) % 1000, from, to: from + beats[ beats.length - 1 ][ 0 ] + 7 * FALLS, bolt, light: [ TINT[ 0 ] * light, TINT[ 1 ] * light, TINT[ 2 ] * light ], long, shows: down ? 0.03 : 0, beats,
 		line: Float32Array.from( lines.flatMap( ( { line, much } ) => line.flatMap( ( p, k ) => [ ...p, k < line.length - 1 ? much : 0 ] ) ) ),
 	};
+	if ( lately.size >= LATELY ) lately.clear();
+	lately.set( name, stroke );
+	return stroke;
 
 }
 
