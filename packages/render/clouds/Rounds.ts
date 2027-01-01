@@ -1,19 +1,19 @@
 // Which blocks of the nets a frame looks after: some of them each time, so that after a while all have had their turn.
 //
 // A block that has just come into its net comes first, and so does one that the clouds have left, for it has to be emptied: until then it
-// tells of the place that lay there before, kilometres away. Those with clouds in them come round the more often the finer their cells
-// are, for a cloud goes through a small cell sooner, and so do the clear ones, which only need to know what shades them: a shadow goes
-// over a small cell sooner, too. What a finer net tells of is left out in the wider ones, once it is emptied.
+// tells of the place that lay there before, kilometres away. All others may take their time: the nets go with the wind, so that what is in
+// a cell changes only as clouds come and go. Those with clouds in them come round the more often the finer their cells are; the clear ones
+// only need to know now and then what shades them. What a finer net tells of is left out in the wider ones, once it is emptied.
 import { ACROSS, BLOCK, HIGH, NETS } from './Lists.ts';
 import { ROUNDS } from '../detail/Rota.ts';
 import type { Laid, Slice } from './Slices.ts';
 
 const SIDE = ACROSS / BLOCK, FLOORS = HIGH / BLOCK, PLACES = SIDE * SIDE * FLOORS;
-/** Rounds in which the blocks with clouds have all had their turn, for each net; and the clear ones: in so long a cloud's shadow has gone on by a cell or two. Told in seconds, for that is what the eye and the wind go by. */
-export const ROUND = [ 1, 1.3, 2, 3, 4.7, 6.7, 10 ].map( ( seconds ) => seconds * ROUNDS );
-const CLEAR = [ 1.5, 2.5, 4.5, 8.3, 15, 27, 40 ].map( ( seconds ) => seconds * ROUNDS );
+/** Rounds in which the blocks with clouds have all had their turn, for each net; and the clear ones. Told in seconds: in rounds they grew tenfold when there were fewer rounds in a second. */
+export const ROUND = [ 1.7, 2.3, 3.3, 4.7, 6.7, 9.3, 13.3 ].map( ( seconds ) => seconds * ROUNDS );
+const CLEAR = [ 10, 12, 15, 20, 25, 32, 40 ].map( ( seconds ) => seconds * ROUNDS );
 /** What hides the lamp from a block with clouds is worked out anew only at every so many of its turns, by net, once it had the first few: lamp and clouds go slowly against a cell. */
-const SHADED = [ 2, 2, 1, 1, 1, 1, 1 ], NEW = 3;
+const SHADED = [ 3, 3, 2, 1, 1, 1, 1 ], NEW = 3;
 /** cells along its sides that a net does not tell of (nets.wgsl). */
 export const RIM = 9;
 /** Beside those so many in which a net and the next wider one tell of a place together; and how deep the wider one is looked after under it: a block that has just come in there is gone through before it is asked. */
@@ -75,7 +75,9 @@ export class Rounds {
 	private readonly held = new Uint8Array( NETS * PLACES );
 	private how = new Uint8Array( NETS * PLACES );
 	private readonly waits = new Uint8Array( NETS * PLACES );
+	/** those that wait for their first look: of nets that are asked now, and of those that will be once all of it was gone through */
 	private young: number[] = [];
+	private later: number[] = [];
 	/** at first all blocks come twice: what hides the lamp from a block lies in others that were not known the first time */
 	private twice = false;
 	private readonly at = new Float64Array( NETS );
@@ -107,7 +109,7 @@ export class Rounds {
 				if ( waits[ p ] === 0 ) {
 
 					waits[ p ] = 1;
-					this.young.push( p );
+					( slice.nets[ k ].told ? this.young : this.later ).push( p );
 
 				}
 
@@ -126,18 +128,22 @@ export class Rounds {
 		const { slice, visits, held, how } = this, all: number[] = [], shaded: number[] = [];
 		if ( ! slice ) return { list: this.list, cells: 0, shade: 0, all: 0 };
 		const there = new Set<number>();
-		let taken = 0;
-		for ( ; taken < this.young.length && there.size < most; taken ++ ) {
+		for ( const line of [ this.young, this.later ] ) {
 
-			// ( one that nobody looks after any more has its turn when somebody does again )
-			const p = this.young[ taken ];
-			this.waits[ p ] = 0;
-			if ( how[ p ] !== 2 ) there.add( p );
+			let taken = 0;
+			for ( ; taken < line.length && there.size < most; taken ++ ) {
+
+				// ( one that nobody looks after any more has its turn when somebody does again )
+				const p = line[ taken ];
+				this.waits[ p ] = 0;
+				if ( how[ p ] !== 2 ) there.add( p );
+
+			}
+			line.splice( 0, taken );
 
 		}
-		this.young.splice( 0, taken );
 		shaded.push( ...there );
-		if ( ! this.twice && this.young.length === 0 ) {
+		if ( ! this.twice && this.waiting === 0 ) {
 
 			this.twice = true;
 			for ( let p = 0; p < how.length; p ++ ) if ( how[ p ] !== 2 ) this.young.push( p );
@@ -194,7 +200,7 @@ export class Rounds {
 	/** How many wait to be looked at for the first time, or at the start for the second. */
 	get waiting(): number {
 
-		return this.young.length;
+		return this.young.length + this.later.length;
 
 	}
 

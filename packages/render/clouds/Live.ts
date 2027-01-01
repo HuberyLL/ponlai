@@ -88,7 +88,7 @@ export interface Pace {
 	/** looks before every block was looked at once: only to try whether all runs */
 	blind?: boolean;
 }
-export const PACE: Pace = { young: 1536, rounds: 1, nets: 1, grains: 32768, ways: WAYS / 2, steps: 96, turns: 192, known: 64, more: 5, fades: 0.6, ahead: 1, bricks: 512, halfway: 0.6 };
+export const PACE: Pace = { young: 768, rounds: 1, nets: 1, grains: 32768, ways: WAYS / 2, steps: 96, turns: 192, known: 64, more: 5, fades: 0.6, ahead: 1, bricks: 512, halfway: 0.6 };
 /** For the frames before a sky is shown for the first time. */
 export const HASTE: Pace = { ...PACE, young: 8192, rounds: 6, nets: NETS, grains: 65536, steps: 192, bricks: 8192 };
 
