@@ -26,6 +26,7 @@ export const PAGE_SETTINGS = {
 	beast: { type: 'text', default: 'baihu', about: 'the beast `beasts.html` follows, or those that are there alone, with commas' },
 	beastGoes: { type: 'choice', default: 'none', values: [ 'walk', 'trot', 'run' ], about: 'how the followed beast goes straight on, instead of going about by itself' },
 	beastMany: { type: 'number', default: 'as many as go together', about: 'how many there are of an animal that goes in herds' },
+	beastFights: { type: 'switch', default: 'off', about: 'has the first two of those that `beast` names fight each other by themselves' },
 	beastBeside: { type: 'text', default: 'none', about: 'who stands beside the followed beast, to see how large it is: a person by the name of their file' },
 	// the camera page (cameras.html)
 	shot: { type: 'text', default: 'none', about: 'the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began' },

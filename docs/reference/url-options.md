@@ -146,6 +146,8 @@ address shows the same moment. It stands on the small land, takes what the pages
 - `beastMany` says how many of that animal are there; as many as go together, if it is not given.
 - `beastGoes` sends that one straight on, seen from its side, for looking at a gait: `walk`, `trot` or
   `run`; for one that flies, slowly, at its ease or fast. The others are not there then.
+- `beastFights` has the first two of several named by `beast` stand off from each other and fight by
+  themselves with their spells (`demos/beasts/Bout.ts`); the camera looks between them.
 - `beastBeside` puts a person beside it, for nothing else in the field tells how large it is.
 
 Their files (`public/beasts/<name>`: `.beast` the body, `.coat` its fur, `.laid` its scales, `.plume` its feathers) are
@@ -219,6 +221,7 @@ the two equal).
 | `beast` | text | baihu | the beast `beasts.html` follows, or those that are there alone, with commas |
 | `beastGoes` | `walk`, `trot`, `run` | none | how the followed beast goes straight on, instead of going about by itself |
 | `beastMany` | a number | as many as go together | how many there are of an animal that goes in herds |
+| `beastFights` | named (its value unread) | off | has the first two of those that `beast` names fight each other by themselves |
 | `beastBeside` | text | none | who stands beside the followed beast, to see how large it is: a person by the name of their file |
 | `shot` | text | none | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
 | `shotAt` | text | 0,2,0 | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
