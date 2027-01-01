@@ -33,8 +33,8 @@ under `packages/`; the third is the game, in `game/`; the fourth, the app layer,
 folder is its layer. A layer imports only from itself
 and the layers below it (rule 10), and imports a package only through that package's entry points
 (rule 11). The packages of one layer do not import each other: the lowest holds the render pipeline,
-the motion library, the camera system, the interface system, the terrain generator and the state of a
-world; above them stand the figures and the open world; above those the game's content and its NPCs' minds. The
+the motion library, the camera system, the sound system, the interface system, the terrain generator and
+the state of a world; above them stand the figures and the open world; above those the game's content and its NPCs' minds. The
 packages are under the MIT licence and the game is not ([LICENSE](LICENSE)), so no package imports
 from `game/`.
 
@@ -56,6 +56,12 @@ from `game/`.
   heights alone. For all else the system asks the world one thing, how far the nearest solid is. It
   is plain TypeScript without three.js, and it and the render pipeline do not import each other. Its
   page is `cameras.html`.
+- **The sound system** (`packages/sound/`) works out what an ear hears of all that sounds, in real
+  decibels: what the air leaves of it on its way, what the ear is used to, who makes way for whom, and
+  which of all are played ([README.md](packages/sound/README.md)). It knows no sound: the game gives
+  the list (`game/content/sounds/`), and the open world tells what its land does by itself
+  (`packages/world/heard/`). It is plain TypeScript; a page hands it the browser's Web Audio. One hears
+  it in `world.html`.
 - **The terrain generator** (`packages/terrain/`) works out the land that a recipe leaves in an
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
   how high the sea stands) and what happened there, from the large and slow to the small and quick.
@@ -197,6 +203,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/util/` | Deterministic noise, work split into small steps, and what the upscaler takes of three.js beyond its public interface (rule 23). |
 | `packages/terrain/` | The terrain generator's processes, rocks and recipes, and the list of them by name. |
 | `packages/terrain/kernel/` | What works out a recipe in an area. It names no landform, no process and no rock. |
+| `packages/sound/` | The sound system: what is heard of all that sounds, and how it is played ([README.md](packages/sound/README.md)). |
 | `packages/state/` | The state of a world: the table of facts, its changes, its saves and log, the conversions of old saves, and the way from one world to another ([README.md](packages/state/README.md)). |
 | `packages/state/sample/` | Two small worlds of different rules, for the check and as examples. |
 | `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
@@ -205,6 +212,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |
 | `packages/world/rain/` | The rain: what it meets, how wet it leaves what is seen, puddles and rings, and the drops that fall and splash. |
+| `packages/world/heard/` | What sounds in the land by itself: the wind, leaves, rain, rivers, the surf, thunder, what one treads on, and the birds and crickets that live there. |
 | `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |
 | `packages/world/guests/` | What a page adds to the world's frame: how it casts shade, is drawn, is lit and keeps the sky from what is near it; and as such guests people (`People.ts`), beasts (`Beasts.ts`) and ships that fly (`Movers.ts`). |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
@@ -214,6 +222,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/items/` | The things people hold and use: each its pieces, how they are joined, where it is held and what use has left on it. |
 | `game/content/beasts/` | How large each beast of legend is, what is its own in how it stands and how it bears itself (`Builds.ts`); the animals of the Shan Hai Jing: how large, where at home, and how many keep together (`Creatures.ts`). |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
+| `game/content/sounds/` | What the game sounds like: the list of its sounds, how they make way for one another, who sings where and when, and when there is music. |
 | `game/content/people/` | The people: a card each, the library of faces they are mixed from, and what a player's own person can be made of (`create.json`, `Create.ts`). |
 | `packages/beasts/` | How beasts move, live: on legs, on wings and as long bodies; what each does left to itself; the bodies they are told of. |
 | `packages/beasts/gaits/` | How living animals carry themselves, as rows of numbers over a stride or a beat. |
@@ -226,7 +235,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, pictures, the making of worlds and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, the browser, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `tools/creatures/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
+| `tools/render/`, `tools/camera/`, `tools/sound/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `tools/creatures/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
 | `tools/people/` | How people are made: from a card and a face to the file the render pipeline draws. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |

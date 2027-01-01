@@ -10,6 +10,7 @@ import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
 import { Ruler } from './Ruler.ts';
 import { Tries, flameFile } from './Tries.ts';
 import { Walker } from './Walker.ts';
+import type { Heard } from './Heard.ts';
 import type { Wild } from './Wild.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
@@ -17,7 +18,7 @@ export interface Job extends Partial<Sight> { /** a beast that the eye goes alon
 
 declare global {
 
-	interface Window { /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; halves( job: Job ): Promise<Record<string, number[]>>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; again( job: Job ): Promise<Record<string, string>>; paces( job: Job ): Promise<Record<string, number | string>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { /** what a tool listens to ( tools/sound/listen.mjs ) */ __HEARD__?: Heard; /** a tool takes a picture of a film as soon as it is there */ __TAKE__?( name: string, png: string ): Promise<void>; __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<object>; beside( job: Job ): Promise<number>; measure( job: Job ): Promise<Measured>; halves( job: Job ): Promise<Record<string, number[]>>; world: OpenWorld; flows( job: Job ): Promise<Record<string, number>>; again( job: Job ): Promise<Record<string, string>>; paces( job: Job ): Promise<Record<string, number | string>>; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -631,13 +632,33 @@ async function start(): Promise<void> {
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
 	const tries = new Tries( kit, world );
 	addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyF' && ! e.repeat ) void tries.on( look.time ); } );
+	// ( the first key or click, with which a page may sound: asked for before the interface is there, which keeps every key to itself )
+	const touched = new Promise<void>( ( done ) => { for ( const kind of [ 'keydown', 'pointerdown' ] ) addEventListener( kind, () => done(), { capture: true, once: true } ); } );
 	// ( the game's interface over it )
 	const over = query.has( 'ui' ) ? await ( await import( '../ui/OverWorld.ts' ) ).overWorld( { canvas, device, format, world, name, look, held: walker.held } ) : null;
+	// ( what is heard; `sound=off`: nothing is, `sound`: with what is heard written over the picture )
+	const sound = query.get( 'sound' ), heard = sound === 'off' ? null : new ( await import( './Heard.ts' ) ).Heard( world, { touched, way: () => walker.way, ...over } ), bout = heard && new ( await import( './Bout.ts' ) ).Bout( kit, world, heard ), meter = heard && new ( await import( './Meter.ts' ) ).Meter( heard, sound !== null );
+	if ( heard ) {
+
+		world.guests.push( heard );
+		window.__HEARD__ = heard;
+		// ( with an interface the keys are its own )
+		if ( ! over ) addEventListener( 'keydown', ( { code, repeat } ) => {
+
+			if ( repeat ) return;
+			if ( code === 'KeyG' ) bout!.turn( look.time, look.eye[ 0 ], look.eye[ 2 ] );
+			if ( code === 'KeyV' ) heard.sounds( 'warns', heard.beside( - 4, 4 ) );
+			if ( code === 'KeyM' ) heard.silence();
+			if ( code === 'KeyN' ) meter!.turn();
+
+		} );
+
+	}
 	// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
 	const number = ( key: string ): number | undefined => query.has( key ) ? Number( query.get( key ) ) : undefined;
 	const loop: Loop = new Loop( stage, world, look, {
 		rate: number( 'fps' ), between: query.has( 'between' ), out: number( 'out' ), drawn: number( 'scale' ), paused: query.has( 'paused' ), ...over,
-		step() { walker.step( loop.time, look ); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, tries.name ); },
+		step() { walker.step( loop.time, look ); bout?.step( loop.time ); meter?.show(); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, bout?.on ? 'a fight' : tries.name ); },
 		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
 	} );
 	loop.start();

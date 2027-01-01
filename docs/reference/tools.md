@@ -33,6 +33,7 @@ Contents:
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
 - [World: the open world's tools (`tools/world/`)](#world-the-open-worlds-tools-toolsworld)
 - [Camera: the camera system's tools (`tools/camera/`)](#camera-the-camera-systems-tools-toolscamera)
+- [Sound: the sound system's tools (`tools/sound/`)](#sound-the-sound-systems-tools-toolssound)
 - [Creatures: the beasts' tools (`tools/creatures/`)](#creatures-the-beasts-tools-toolscreatures)
 - [Content: the game's content's tools (`game/tools/`)](#content-the-games-contents-tools-gametools)
 - [NPC: the minds' check (`game/tools/npc/`)](#npc-the-minds-check-gametoolsnpc)
@@ -104,6 +105,16 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | --- | --- |
 | Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, stays out of walls with its subject in sight, cuts a scene without a jar, and finds its way over any land when it films one | `tools/camera/verify-camera.mjs` |
 | How a view, a change of views or a film's move looks, as a clip and a sheet of the camera page | `tools/camera/film.mjs` |
+
+## Sound: the sound system's tools (`tools/sound/`)
+
+How sounds are described, heard and played: `packages/sound/README.md`.
+
+| Question | Tool |
+| --- | --- |
+| Whether what is heard holds: far off softer and later, from where it is, loud over soft, room for a voice, the seats, music by its bars, what the land sounds like, who sings | `tools/sound/verify-sound.mjs` |
+| Whether a browser plays just that: both ears, loudness, delay, no crack and no seam, no peak too high, layers in step | `tools/sound/verify-playing.mjs` |
+| What is heard at a place of the open world and how loudly, and why something is not | `tools/sound/listen.mjs` |
 
 ## Creatures: the beasts' tools (`tools/creatures/`)
 
