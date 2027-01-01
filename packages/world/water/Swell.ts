@@ -4,8 +4,8 @@ import { Kernels, TILE_SIZES, TILE_TURNS, Waves, WEATHERS, type SeaWeather } fro
 import swell from './swell.wgsl?raw';
 
 const N = 512, LEVELS = 10, TILES = TILE_SIZES.length, NORTH = Math.PI / 2;
-/** m/s, as fast as the longest waves run that there are any of: the swell's, of some six seconds, and a little longer ones; and the share of a pixel that they may have gone on before they have to be drawn anew */
-const RUNS = 12, UNSEEN = 0.5;
+/** m/s, as fast as the longest waves run that there are any of: the swell's, of some six seconds, and a little longer ones; and how many pixels of the finished picture they may have gone on before they have to be worked out anew: about one of those that are drawn */
+const RUNS = 12, UNSEEN = 1.5;
 /** A trade wind's sea, turned so that wind and swell come in from the south, as the tides of a cooked world do ( tools/world/tides.mjs ). */
 const WEATHER: SeaWeather = { ...WEATHERS.trade, way: NORTH - 0.35, swell: [ 1.1, 6.2, NORTH, 14 ] };
 
@@ -54,7 +54,7 @@ export class Swell {
 	move( time: number, step: number, finest = 0, carried = true, open = true ): void {
 
 		const { kit, waves, kernels } = this, since = this.owed + step, shown = waves.cuts.slice( 0, TILES ).filter( ( longest ) => longest > 2 * finest ).length;
-		// ( from so far off that none of them goes a pixel's half they wait; and rivers have only the shortest of them, so where no sea is in sight and those are too short to be seen nothing moves )
+		// ( from so far off that none of them goes about a pixel they wait; and rivers have only the shortest of them, so where no sea is in sight and those are too short to be seen nothing moves )
 		if ( this.drawn >= 2 && ! carried && ( since * RUNS < UNSEEN * finest || ! open && shown < TILES ) ) { this.owed = since; return this.rest(); }
 		this.owed = 0;
 		this.turn = 1 - this.turn;
