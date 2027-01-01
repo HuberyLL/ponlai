@@ -186,6 +186,9 @@ export class Shallows {
 
 	}
 
+	/** Whether a window asks what the sea is like round it for an eye at x, y, z, or soon may. */
+	wades( [ x, y, z ]: readonly number[] ): boolean { return this.leapt || this.owes > 0 || this.windows.some( ( w ) => w.live ) || y - this.grounds.level < 1.2 * Math.max( ...this.windows.map( ( w ) => w.kind.above ) ) && this.near( x, z, SIDE ).sea; }
+
 	/** On to a second, for an eye at x, y, z; `gone`: the seconds since the last picture; `known`: whether all of the ground there has come; `nearest`: no water is in sight that lies nearer, metres over the ground. After the swell has moved. */
 	go( [ x, y, z ]: readonly number[], time: number, gone: number, known: boolean, nearest = 0 ): void {
 

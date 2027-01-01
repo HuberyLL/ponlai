@@ -339,7 +339,7 @@ export class OpenWorld {
 		// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
 		if ( ! last || this.told.dry < DRY || ! water.shallows.ready ) {
 
-			water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 );
+			water.move( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.told.nearest * height / high / view.focal );
 			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing, this.told.nearest );
 
 		} else water.rest();
@@ -386,13 +386,12 @@ export class OpenWorld {
 			}
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
-			water.draw( encoder, view.clip, look.eye, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
-			this.rain.stands( encoder, uniform, { faces: t.faces, front: t.front, depths: t.depth, colours: t.colours } );
+			water.draw( encoder, view.clip, look.eye, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY, ( pass ) => this.rain.stands( pass, uniform, t.depth, t.colours ) );
 
 		} );
 		sky.looks( t.front, view.near );
 		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted, nearest: this.told.nears }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
-		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted, bodies: t.bodies ?? this.nobody, hidden: this.hides.draw( guests, look.eye, uniform, t ) }, wide / width, n, look.mist, this.rain.wets ) ?? 0;
+		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted, bodies: t.bodies ?? this.nobody, hidden: this.hides.draw( guests, look.eye, uniform, t ) }, wide / width, n, look.mist, this.rain.wets, this.told.nearest ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( this.around?.shown ?? 0, ...GIVES, sky.flashes ? 1 : 0 ) );
 		// ( without the light round the eye nothing of theirs can be lit but what stands )
 		const lay = round > 0 && guests.length > 0, lit = ( before: 'solids' | 'water' ): Lit => ( { ...moment, light: around!.by!, seen: around!.pictured( before ), sum: t.near, maps: this.casts.maps } );
@@ -430,7 +429,7 @@ export class OpenWorld {
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows, near: t.near, nearer: this.nearer }, ...half );
 			this.hollowed = hollows;
 			run( 'light', [ ...aloft, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', { ...RIMS, ...this.shaded } );
-			run( 'water', [ ...aloft, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
+			run( 'water', [ ...aloft, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: this.around?.beamed ? t.watered : this.bareLaid, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, upon, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			const pools = this.pools.look( ( name, code, bindings, x, y, z, entry ) => run( name, code, bindings, x, y, z, entry, RIMS ), aloft, t.front, this.fog[ 2 ], n );
 			run( 'heaven', [ ...aloft, upon, heaven ], { fronts: t.front, depths: t.depth, before: t.wetted, after: t.lit, fog: this.fog[ 2 ], ...pools, ...beyond }, ...whole, 1, 'main', RIMS );

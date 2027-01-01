@@ -20,6 +20,8 @@ const BANKS = 1.5;
 const THREAD = 0.5;
 /** pieces that follow each other are looked at so many at a time, a power of two ( surface.wgsl `RUN` ) */
 const RUN = 64, LAKE = 16, HALVES = Math.log2( RUN ) + 1;
+/** A band that looks no wider than so many pixels is drawn in one strip: its corners lie on one line from bank to bank, and only where it is turned or falls within its own length do more strips follow it better. */
+const NARROW = 24;
 /** From far off one band is drawn from where the first of some begins to where the last ends: where none of them strays from it by more pixels than SEEN, nor by more than such a share of half the
  * river's width, for there its water must be found. Up and down it counts more: under its bed nothing would be seen of it. */
 const SEEN = 0.35, STRAYS = 0.25, UP = 4;
@@ -43,6 +45,8 @@ export class Nets {
 	private readonly runs: readonly { first: number; many: number }[];
 	private readonly round: Float32Array;
 	private readonly strays: Float32Array;
+	/** how wide the widest piece of each run is, m */
+	private readonly widest: Float32Array;
 	private readonly seen: Uint32Array<ArrayBuffer>;
 
 	/** `height`: how high the world lies, `size`: how wide it is, `level`: its sea's; `dropped`: the pieces that are falls ( Falls.ts ). */
@@ -70,7 +74,7 @@ export class Nets {
 			if ( last && last.many < ( lake ? LAKE : RUN ) && last.first + last.many === k && lake === still( k - 1 ) && ( lake || after[ k - 1 ] === k ) ) last.many ++; else runs.push( { first: k, many: 1 } );
 
 		}
-		const balls = new Float32Array( runs.length * 5 ), strays = this.strays = new Float32Array( runs.length * HALVES ).fill( Infinity ), round = this.round = new Float32Array( runs.length * 4 );
+		const balls = new Float32Array( runs.length * 5 ), strays = this.strays = new Float32Array( runs.length * HALVES ).fill( Infinity ), round = this.round = new Float32Array( runs.length * 4 ), widest = this.widest = new Float32Array( runs.length );
 		runs.forEach( ( { first, many }, r ) => {
 
 			// ( where its pieces begin and, behind these, where they end: x, y, z and half the width )
@@ -88,6 +92,7 @@ export class Nets {
 			far += 1.5 * wide + 2 * BANKS;
 			balls.set( [ x, y, z, far, 2 * wide ], r * 5 );
 			round.set( [ x, y, z, far ], r * 4 );
+			widest[ r ] = 2 * wide;
 			strays[ r * HALVES ] = 0;
 			for ( let h = 1; h < HALVES && ! lake && 2 ** ( h - 1 ) < many; h ++ ) {
 
@@ -152,22 +157,30 @@ export class Nets {
 	}
 
 	/** Finds what one picture may show, seen through `clip`. `flows`: how high the river stands that really moves; null: there is none. `high`: the picture's height, pixels. */
-	find( clip: Matrix, eye: Vec, mesh: number, sea: boolean, flows: number | null, high: number ): Record<'sea' | 'river' | 'flow', Drawn> {
+	find( clip: Matrix, eye: Vec, mesh: number, sea: boolean, flows: number | null, high: number ): Record<'sea' | 'flow' | 'river' | 'brook', Drawn> {
 
 		const { list, balls } = this, planes = planesOf( clip ), none = { first: 0, count: 0 }, open = sea ? this.net( planes, eye, mesh, this.level, false, 0 ) : none, flow = flows === null ? none : this.net( planes, eye, mesh, flows, true, open.count ), first = open.count + flow.count, fine = high / 2 * Math.hypot( clip[ 1 ], clip[ 5 ], clip[ 9 ] ), many = balls.find( planes, eye, THREAD / fine, this.seen, 0 );
-		let to = first;
-		const { seen, runs, round, strays } = this, least = SEEN / fine;
+		let to = first, back = list.length;
+		const { seen, runs, round, strays, widest } = this, least = SEEN / fine, narrow = NARROW / fine;
 		for ( let n = 0; n < many; n ++ ) {
 
-			const r = seen[ n ], run = runs[ r ], x = round[ r * 4 ] - eye[ 0 ], y = round[ r * 4 + 1 ] - eye[ 1 ], z = round[ r * 4 + 2 ] - eye[ 2 ], may = least * Math.max( Math.sqrt( x * x + y * y + z * z ) - round[ r * 4 + 3 ], 0 );
+			const r = seen[ n ], run = runs[ r ], x = round[ r * 4 ] - eye[ 0 ], y = round[ r * 4 + 1 ] - eye[ 1 ], z = round[ r * 4 + 2 ] - eye[ 2 ], far = Math.max( Math.sqrt( x * x + y * y + z * z ) - round[ r * 4 + 3 ], 0 ), may = least * far, brook = widest[ r ] < narrow * far;
 			let h = 0;
 			while ( h + 1 < HALVES && strays[ r * HALVES + h + 1 ] <= may ) h ++;
 			const each = 1 << h;
-			for ( let from = 0; from < run.many; from += each ) list[ to ++ ] = ( run.first + from ) * RUN + Math.min( each, run.many - from ) - 1;
+			for ( let from = 0; from < run.many; from += each ) {
+
+				const band = ( run.first + from ) * RUN + Math.min( each, run.many - from ) - 1;
+				if ( brook ) list[ -- back ] = band; else list[ to ++ ] = band;
+
+			}
 
 		}
-		if ( to ) this.kit.device.queue.writeBuffer( this.patches, 0, list, 0, to );
-		return { sea: open, flow, river: { first, count: to - first } };
+		// ( what was laid down from the list's end goes behind the others )
+		const all = to + list.length - back;
+		list.copyWithin( to, back );
+		if ( all ) this.kit.device.queue.writeBuffer( this.patches, 0, list, 0, all );
+		return { sea: open, flow, river: { first, count: to - first }, brook: { first: to, count: all - to } };
 
 	}
 

@@ -175,9 +175,10 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 
 }
 
+/** into how many strips a river's band is cut from one bank to the other: 1 for one that is far off ( Nets.ts `NARROW` ) */
+override ROWS: u32 = 8;
 @vertex fn river( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
 
-	const ROWS = 8u;
 	const RUN = 64u;
 	let quad = vertex / 6;
 	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];

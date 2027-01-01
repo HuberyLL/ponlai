@@ -98,6 +98,8 @@ export class Around implements Stuff, Stands {
 	/** and what fires and lamps send toward the eye from each of them ( glows.wgsl ): there once any has burned in a mist that shows it; and whether that is so in this picture */
 	private glows: GpuTexture | null = null;
 	private glow = false;
+	/** whether `watered` has been told of anything: not where the water is too far off for the light round the eye */
+	beamed = false;
 	/** the fires and lamps that burn near by; another list only when another one burns ( render/light/Lamps.ts ) */
 	lamps: readonly Lamp[] = [];
 	/** what smoke, sparks and the like ask what hangs in the air ( render/light/Light.ts `wisps` ); null: they are not asked for. The world has a haze of its own ( air/fog.wgsl ), so this is next to none */
@@ -349,11 +351,11 @@ export class Around implements Stuff, Stands {
 
 	}
 
-	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there. Hands back how much of it is there yet: whoever needs it waits for that. Of the pixels' light so much is `shown`; the rest is as the far light has it. */
-	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, mist: number, wet: boolean ): number {
+	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there; `water`: how far off the nearest water in sight is, metres. Hands back how much of it is there yet: whoever needs it waits for that. Of the pixels' light so much is `shown`; the rest is as the far light has it. */
+	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, mist: number, wet: boolean, water: number ): number {
 
 		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, bodies, hidden, near, watered, faces: skin, met } = seen;
-		this.glow = false;
+		this.glow = this.beamed = false;
 		if ( comes === 0 ) return 0;
 		eyes.set( view.clip, 0 );
 		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, wet ? 1 : 0 ], 16 );
@@ -368,7 +370,8 @@ export class Around implements Stuff, Stands {
 			this.glow = light.lampwise( 'lamps in the air', glows, 'main', { eye, asks: this.asks, glows: this.glows }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
 
 		}
-		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+		this.beamed = water < GIVES[ 1 ];
+		if ( this.beamed ) light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
 		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
 		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, bodies, hidden, fronts: front, depths: depth }, reader: READER };

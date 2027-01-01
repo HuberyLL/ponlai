@@ -19,7 +19,8 @@ fn leansIn( q: vec2f, k: i32 ) -> vec2f {
 /** The sun's light on the ground under waves: gathered where they are lenses, spread where they are not. */
 fn netted( at: vec2f, deep: f32 ) -> f32 {
 
-	if ( deep < 0.02 ) { return 1; }
+	// ( so deep it is even again )
+	if ( deep < 0.02 || deep >= 14 ) { return 1; }
 	let d = min( deep, 9.0 ) * 0.25;
 	let e = 0.05 + 0.03 * deep;
 	var j = vec4f( 0 );

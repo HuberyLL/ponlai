@@ -4,6 +4,8 @@ import { Kernels, TILE_SIZES, TILE_TURNS, Waves, WEATHERS, type SeaWeather } fro
 import swell from './swell.wgsl?raw';
 
 const N = 512, LEVELS = 10, TILES = TILE_SIZES.length, NORTH = Math.PI / 2;
+/** m/s, as fast as the longest waves run; and the share of a pixel that they may have gone on before they have to be drawn anew */
+const RUNS = 25, UNSEEN = 0.5;
 /** A trade wind's sea, turned so that wind and swell come in from the south, as the tides of a cooked world do ( tools/world/tides.mjs ). */
 const WEATHER: SeaWeather = { ...WEATHERS.trade, way: NORTH - 0.35, swell: [ 1.1, 6.2, NORTH, 14 ] };
 
@@ -19,6 +21,9 @@ export class Swell {
 	private readonly moment: GpuBuffer;
 	private turn = 0;
 	private moved = false;
+	private drawn = 0;
+	/** seconds since they moved last */
+	private owed = 0;
 
 	private constructor( private readonly kit: Kit, readonly kernels: Kernels, readonly waves: Waves ) {
 
@@ -45,25 +50,31 @@ export class Swell {
 	/** They stand as they were. */
 	rest(): void { this.moved = false; }
 
-	/** The waves of a second, `step` after the last picture's. */
-	move( time: number, step: number ): void {
+	/** The waves of a second, `step` after the last picture's. `finest`: metres, a pixel of the picture on the nearest water in sight: waves shorter than two of them stay as they were, for nobody sees them move; `carried`: whether a shore asks for the water that they carry along. */
+	move( time: number, step: number, finest = 0, carried = true ): void {
 
-		const { kit, waves, kernels } = this;
+		const { kit, waves, kernels } = this, since = this.owed + step;
+		// ( from so far off that none of them goes a pixel's half they wait )
+		if ( this.drawn >= 2 && ! carried && since * RUNS < UNSEEN * finest ) { this.owed = since; return this.rest(); }
+		this.owed = 0;
 		this.turn = 1 - this.turn;
 		this.moved = true;
+		// ( both of the pictures' maps have to hold them once )
+		const tiles = this.drawn < 2 ? TILES : Math.max( waves.cuts.slice( 0, TILES ).filter( ( longest ) => longest > 2 * finest ).length, 1 );
+		this.drawn ++;
 		const work = kernels.work( 'move the waves' );
-		waves.move( work, time );
+		waves.move( work, time, { copies: false, carried, tiles } );
 		work.go();
-		kit.device.queue.writeBuffer( this.moment, 0, Float32Array.of( step, N, 0, 0 ) );
-		kit.computing( 'waves', ( pass ) => this.gather( pass ) );
+		kit.device.queue.writeBuffer( this.moment, 0, Float32Array.of( since, N, 0, 0 ) );
+		kit.computing( 'waves', ( pass ) => this.gather( pass, tiles ) );
 
 	}
 
-	private gather( pass: ComputePass ): void {
+	private gather( pass: ComputePass, tiles: number ): void {
 
 		const { kit, waves, moment, foams, now, slopes } = this, level = ( texture: GpuTexture, k: number ): { texture: GpuTexture; view: GpuView } => ( { texture, view: texture.createView( { dimension: '2d-array', baseMipLevel: k, mipLevelCount: 1 } ) } );
-		kit.compute( 'waves gather', swell, 'gather' ).run( pass, { moment, shapes: level( waves.shape, 0 ), leans: level( waves.slope, 0 ), foams, shape: level( now, 0 ), slope: level( slopes, 0 ) }, N / 8, N / 8, TILES );
-		for ( let k = 1; k < LEVELS; k ++ ) for ( const t of [ now, slopes ] ) kit.compute( 'waves halve', swell, 'halve' ).run( pass, { large: level( t, k - 1 ), small: level( t, k ) }, Math.ceil( ( N >> k ) / 8 ), Math.ceil( ( N >> k ) / 8 ), TILES );
+		kit.compute( 'waves gather', swell, 'gather' ).run( pass, { moment, shapes: level( waves.shape, 0 ), leans: level( waves.slope, 0 ), foams, shape: level( now, 0 ), slope: level( slopes, 0 ) }, N / 8, N / 8, tiles );
+		for ( let k = 1; k < LEVELS; k ++ ) for ( const t of [ now, slopes ] ) kit.compute( 'waves halve', swell, 'halve' ).run( pass, { large: level( t, k - 1 ), small: level( t, k ) }, Math.ceil( ( N >> k ) / 8 ), Math.ceil( ( N >> k ) / 8 ), tiles );
 
 	}
 
