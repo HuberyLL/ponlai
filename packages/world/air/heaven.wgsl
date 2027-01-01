@@ -12,8 +12,6 @@
 @group( 0 ) @binding( 137 ) var depths: texture_depth_2d;						// how deep the picture is without the water
 @group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;						// the light in the air before the eye ( fog.wgsl )
 
-/** so far behind a cloud's face two thirds of what stands there are lost in it, m */
-const DEEP_IN = 400.0;
 /** how bright a sun is shown at most whose face is wide, beside its light on what faces it: brighter, all of it would be white */
 const GREAT = 9.0;
 
@@ -89,8 +87,7 @@ fn face( off: f32 ) -> vec3f {
 			l = airLaid( l, vec4f( behind.rgb * shown, mix( 1.0, behind.a, shown ) ) );
 			dusty = first;
 
-			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. A texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
-			let within = 1 - exp( - ( stop - clouds.far ) / DEEP_IN );
+			// ( a texel of the clouds' that the land's edge crosses tells of those behind the land: they lie farther than it )
 			// ( the light of the air before the cloud is in the cloud's picture; of what the land's has already as much is taken back as the cloud hides. And the grey light under a closed
 			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )
 			let air = airTo( d, stop );
@@ -98,7 +95,7 @@ fn face( off: f32 ) -> vec3f {
 			let cloud = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims.keeps;
 			// ( where the water has laid it over a share of itself the rest is found first, and only that gets it: half of it from each side would let a quarter of a river shine through )
 			let past = ( l - ( 1.0 - own ) * cloud ) * clouds.left / max( own + ( 1.0 - own ) * clouds.left, 1e-3 );
-			l = mix( l, max( cloud + past, vec3f( 0.0 ) ), within * smoothstep( 0.0, 0.1, own ) * smoothstep( 0.97, 0.5, clouds.left ) );
+			l = mix( l, max( cloud + past, vec3f( 0.0 ) ), lostIn( clouds, stop ) * smoothstep( 0.0, 0.1, own ) );
 
 		}
 
@@ -128,7 +125,7 @@ fn face( off: f32 ) -> vec3f {
 	let pool = poolsBefore( q, stop );
 	if ( pool.seen.a < 0.9995 ) {
 
-		let shows = mix( 1.0, clouds.left, smoothstep( 1.0, 1.3, pool.far / max( clouds.far, 1.0 ) ) );
+		let shows = showsPool( pool, clouds );
 		let dusty_pool = airsBefore( uv, pool.far );
 		l = l * mix( 1.0, pool.seen.a, shows ) + airLaid( pool.seen.rgb, vec4f( dusty_pool.rgb * ( 1.0 - pool.seen.a ), dusty_pool.a ) ) * shows;
 

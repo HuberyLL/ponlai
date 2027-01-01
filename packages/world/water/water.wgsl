@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, poolsupon.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -34,6 +34,9 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_a
 	let v = -way;
 	let p = placeOf( &frame, uv, front );
 	let far = distance( p, frame.eye.xyz );
+	let sight = straightAt( &frame, way );
+	let pool = poolsBefore( sight, far );
+	if ( seenPast( cloudsAt( aloft( way ), sight, true ), pool, far, false ) < UNSEEN ) { textureStore( wetted, at.xy, vec4f( pool.seen.rgb, 1 ) ); return; }
 	let face = textureLoad( faces, at.xy, 0 );
 	let river = face.w >= 1.5;
 	let falls = face.w >= 4.5;
@@ -169,7 +172,7 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_a
 	// ( far off the sky tells itself what stands before the sea: the clouds' shade in the air, and rain )
 	if ( far > NEAR_SEA ) {
 
-		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
+		let clouds = cloudsAt( d_, sight, true );
 		let dims = cloudsDim( clouds, way );
 		var afar = held( d_ ) * ( clouds.light * dims.keeps + dims.adds + clouds.kept * clear.light );
 		let behind = clouds.left * clear.left * c;

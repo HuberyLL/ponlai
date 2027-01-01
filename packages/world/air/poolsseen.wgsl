@@ -18,6 +18,8 @@
 /** m: how far it is followed */
 const POOLS_END = 60000.0;
 const MANY = 96;
+/** when so little is left of what stands behind, a look ends */
+const ENOUGH = 0.01;
 /** how steep its face is at most, for the long steps */
 const STEEP = 0.55;
 /** m: about half as wide as the narrowest bands are */
@@ -119,7 +121,7 @@ fn endsAt( shifted: vec2f ) -> f32 {
 	var deep = 0.0;
 	var known = false;
 	t += turn * longAt( t );
-	for ( var k = 0; k < MANY && t < stop && left > 0.01; k ++ ) {
+	for ( var k = 0; k < MANY && t < stop && left > ENOUGH; k ++ ) {
 
 		let p = eye + way * t;
 		let m = poolAt( p.xz );
@@ -198,6 +200,10 @@ fn endsAt( shifted: vec2f ) -> f32 {
 		t += long;
 
 	}
+	// ( a look ends where a hundredth is left: that goes too, or what stands behind closed clouds would have to be lit for it )
+	let rest = max( left - ENOUGH, 0.0 ) / ( 1.0 - ENOUGH );
+	light *= ( 1.0 - rest ) / max( 1.0 - left, 1e-6 );
+	left = rest;
 	// what the air before it takes and adds
 	let far = select( ends, off / max( all_, 1e-6 ), all_ > 1e-4 );
 	if ( all_ > 1e-4 ) {

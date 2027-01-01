@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, poolsupon.wgsl, sea.wgsl, kinds.wgsl, damp.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -52,6 +52,11 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays 
 	let p = placeOf( &frame, uv, depth );
 	let far = distance( p, frame.eye.xyz );
 	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
+	let sight = straightAt( &frame, way );
+	let clouds = cloudsBefore( sight );
+	let pool = poolsBefore( sight, far );
+	// ( water may mirror the place all the same: to it, it is as white as what hides it )
+	if ( seenPast( clouds, pool, far, ! sunk ) < UNSEEN ) { textureStore( lit, at.xy, vec4f( clouds.light + clouds.left * pool.seen.rgb, 1 ) ); return; }
 	above = pastAir( p );
 	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
 	let close = select( 0.0, nearer.x * ( 1 - smoothstep( nearer.y, nearer.z, far ) ), by_near.w > 0 );
@@ -63,7 +68,7 @@ fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * above.round + ( strays 
 	if ( ! sunk ) {
 
 		let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
-		c = c * airTo( aloft( way ), far ).left * air.a + air.rgb + airBeyond( aloft( way ), far, straightAt( &frame, way ), above.round ) * air.a;
+		c = c * airTo( aloft( way ), far ).left * air.a + air.rgb + airBeyond( aloft( way ), far, sight, above.round ) * air.a;
 
 	}
 	textureStore( lit, at.xy, vec4f( c, 1 ) );
