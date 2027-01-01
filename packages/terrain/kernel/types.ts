@@ -201,6 +201,9 @@ export interface Ground {
 	heaps: Heap[];
 	pieces: Piece[];
 	hollows: Hollow[];
+	/** of those the ones that matter at a place, and the lowest floor within some reach of one, where somebody has sorted them */
+	hollowsBy?: ( x: number, y: number, z: number ) => Hollow[];
+	lowestBy?: ( x: number, z: number, reach: number ) => number;
 	bowls: Bowl[];
 	/** the processes of the last level, asked place by place */
 	close: Process[];
