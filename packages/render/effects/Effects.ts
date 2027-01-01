@@ -390,7 +390,7 @@ export class Effects {
 	}
 
 	/** Lays what is fine and fast, sparks and what is flung, right over a finished picture of any size (light/Specks.ts `late`). */
-	late( light: Light, seen: Seen, onto: GpuTexture ): void { this.specks.late( seen, onto, light.mist ); }
+	late( light: Light, seen: Seen, onto: GpuTexture ): ReturnType<Specks[ 'late' ]> { return this.specks.late( seen, onto, light.mist ); }
 
 	/** Lays over the frame, mist and all, what of the elements is seen through or hangs in the air (Drawer.ts `lay`). */
 	upon( light: Light, seen: Seen, frame: GpuBuffer, turn: number, eye: Vec, sees: GpuBuffer ): void {

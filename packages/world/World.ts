@@ -451,7 +451,14 @@ export class OpenWorld {
 		// ( from here on the picture is as large as it is shown )
 		gathers.run( { frame: uniform, lit: t.lit, depths: t.front, moves: t.moves, laid: thin.length ? t.laid : this.bareLaid }, t.whole.gathered );
 		const late = round > 0 ? [ ...guests, ...( this.rain.falls ? [ this.rain ] : [] ), ...( this.drift.some ? [ this.drift ] : [] ) ].filter( ( guest ) => guest.late ) : [];
-		for ( const guest of late ) guest.late!( lit( 'water' ), t.whole.gathered );
+		const draws = late.flatMap( ( guest ) => guest.late!( lit( 'water' ), t.whole.gathered ) ?? [] );
+		if ( draws.length ) kit.submit( 'late', ( encoder ) => {
+
+			const pass = encoder.beginRenderPass( { label: 'specks', colorAttachments: [ { view: t.whole.gathered.createView(), loadOp: 'load', storeOp: 'store' } ] } );
+			for ( const draw of draws ) draw( pass );
+			pass.end();
+
+		} );
 		sky.measure();
 		const follows = this.halfway > 0 && last?.drawn === t.drawn;
 		// ( where neither the eye nor the clock has gone on there is nothing in between, but this picture itself )

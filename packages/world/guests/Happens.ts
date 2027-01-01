@@ -8,7 +8,7 @@ import type { Lamp, Mist, Vec } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import type { Around } from '../light/Around.ts';
 import faces from '../light/faces.wgsl?raw';
-import { GUESTS, type Guest, type Lit, type Moment } from './Guest.ts';
+import { GUESTS, type Draws, type Guest, type Lit, type Moment } from './Guest.ts';
 import { Pieces } from './Pieces.ts';
 import { linesOfFigure } from './Shapes.ts';
 import among from './among.wgsl?raw';
@@ -268,7 +268,7 @@ export class Happens implements Guest {
 
 	}
 
-	late( { light, seen }: Lit, gathered: GpuTexture ): void { if ( this.shows ) this.effects.late( light, seen, gathered ); }
+	late( { light, seen }: Lit, gathered: GpuTexture ): Draws | null { return this.shows ? this.effects.late( light, seen, gathered ) : null; }
 
 	destroy(): void {
 

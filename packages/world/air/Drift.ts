@@ -5,7 +5,7 @@ import { BUFFER, type GpuBuffer, type GpuTexture, type Kit } from '../../render/
 import { Specks } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import speck from '../../render/light/speck.wgsl?raw';
-import type { Guest, Lit } from '../guests/Guest.ts';
+import type { Draws, Guest, Lit } from '../guests/Guest.ts';
 import type { Vec, View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import code from './drift.wgsl?raw';
@@ -35,13 +35,13 @@ export class Drift implements Guest {
 	/** Whether there is any. */
 	get some(): boolean { return Object.values( this.now ).reduce( ( a, b ) => a + b, 0 ) > LEAST; }
 
-	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): void {
+	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): Draws {
 
 		const { kit, numbers, level, shines, tint, now: { snow, sand, ash, embers, petals, motes, dew } } = this, { eye, toward } = view as View, along = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1, specks = this.specks ??= new Specks( kit, COUNT );
 		kit.device.queue.writeBuffer( numbers, 0, Float32Array.of( time, OPEN, level, BEYOND, eye[ 0 ] + toward[ 0 ] / along * BEFORE, eye[ 1 ], eye[ 2 ] + toward[ 2 ] / along * BEFORE, shines, snow, sand, ash, embers, petals, motes, dew, 0, ...tint, 0 ) );
 		kit.computing( 'drift', ( pass ) => kit.compute( 'drift', [ common, speck, frame, code ], 'drift' ).run( pass, { eye: seen.eye, drifting: numbers, specks: specks.all, frame: uniform }, COUNT / 64 ) );
 		light.air( specks, seen, turn );
-		specks.late( seen, gathered, light.mist );
+		return specks.late( seen, gathered, light.mist );
 
 	}
 

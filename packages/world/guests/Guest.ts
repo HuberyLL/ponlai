@@ -48,6 +48,9 @@ export interface Combed { width: number; height: number; colours: GpuTexture; fa
 /** A rod with round ends, or a ball, when both of them are one place: metres, in the world. */
 export interface Rod { a: Vec; b: Vec; thick: number }
 
+/** What draws into a pass that stands open for more than one guest. */
+export type Draws = ( pass: RenderPass ) => void;
+
 export interface Guest {
 	find?( now: Moment ): void;
 	/** After `find`: nothing of it is there in this picture, and it is asked for nothing but `lamps`. */
@@ -63,8 +66,8 @@ export interface Guest {
 	bulk?(): readonly { rods: readonly Rod[]; of?: readonly number[] }[];
 	shade?( lit: Lit ): void;
 	upon?( lit: Lit ): void;
-	/** `gathered`: the picture as large as it is shown; `lit` as for `upon`, but nothing goes into its `sum` any more. */
-	late?( lit: Lit, gathered: GpuTexture ): void;
+	/** `gathered`: the picture as large as it is shown; `lit` as for `upon`, but nothing goes into its `sum` any more. What it hands back draws into that, in one pass with the others'. */
+	late?( lit: Lit, gathered: GpuTexture ): Draws | null;
 	destroy(): void;
 }
 

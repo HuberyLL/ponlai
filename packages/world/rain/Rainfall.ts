@@ -7,7 +7,7 @@ import { Specks, type Casters, type Vec } from '../../render/light/index.ts';
 import type { Rains } from '../../render/heavens/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import speck from '../../render/light/speck.wgsl?raw';
-import type { Guest, Lit } from '../guests/Guest.ts';
+import type { Draws, Guest, Lit } from '../guests/Guest.ts';
 import type { View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import puddles from './puddles.wgsl?raw';
@@ -71,7 +71,7 @@ export class Rainfall implements Guest {
 	}
 
 	/** Says where every drop is, lights it and lays it over the picture. */
-	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): void {
+	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): Draws {
 
 		const { kit, falling, middle } = this, { eye, toward } = view as View, level = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1;
 		const drops = this.drops ??= new Specks( kit, Object.values( KINDS ).reduce( ( a, b ) => a + b, 0 ) );
@@ -82,7 +82,7 @@ export class Rainfall implements Guest {
 
 		} );
 		light.air( drops, seen, turn );
-		drops.late( seen, gathered, light.mist );
+		return drops.late( seen, gathered, light.mist );
 
 	}
 
