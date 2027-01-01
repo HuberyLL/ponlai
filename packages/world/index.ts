@@ -14,3 +14,5 @@ export { Happens, type Wanted } from './guests/Happens.ts';
 export { Lens } from './guests/Lens.ts';
 export { Movers } from './guests/Movers.ts';
 export { People } from './guests/People.ts';
+export { Surroundings, type Kind as Around } from './heard/Surroundings.ts';
+export { sings, type Singer } from './heard/Singers.ts';

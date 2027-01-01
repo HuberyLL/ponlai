@@ -67,6 +67,23 @@ export function muchAt( { points }: Course, second: number, m = slopes( points )
 
 }
 
+/** How much there is at a second of an event, its waiting counted in; `lasts`: how long it is told to go on, seconds. */
+export function thereAt( course: Course, second: number, lasts = Infinity ): number {
+
+	const { holds } = course, until = holds === undefined ? 0 : Math.max( lasts, holds );
+	return second < 0 ? 0 : muchAt( course, holds === undefined || second <= holds ? second : second < until ? holds : second - until + holds );
+
+}
+
+/** The second of an event at which most of it is let go. */
+export function goneAt( { points, holds }: Course, lasts = Infinity ): number {
+
+	if ( holds !== undefined ) return Math.max( lasts, holds );
+	const most = Math.max( ...points.map( ( [ , much ] ) => much ) );
+	return [ ...points ].reverse().find( ( [ , much ] ) => much === most )![ 0 ];
+
+}
+
 /** Works out what comes and goes, and when. `lasts`: how long the event is told to go on, seconds. */
 export function followed( course: Course, lasts = Infinity ): Followed {
 

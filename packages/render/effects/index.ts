@@ -12,3 +12,4 @@ export { ablaze } from './ablaze.ts';
 export type { View } from './Threads.ts';
 export { KINDS, campfire, spores } from './kinds.ts';
 export { tried } from './trials.ts';
+export { goneAt, thereAt } from './Course.ts';

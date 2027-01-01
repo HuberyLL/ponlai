@@ -118,6 +118,7 @@ const all = [
 	...byFiles( 'render', 'detail', 'order' ),
 	...byFiles( 'world', 'beat' ),
 	...byFiles( 'camera', 'camera' ),
+	...byFiles( 'sound', 'sound' ),
 	...byFiles( 'state', 'state' ),
 	...byFiles( 'game/tools/items', 'items' ),
 	...byFiles( 'game/tools/people', 'create' ),

@@ -260,6 +260,14 @@ export class Sky {
 	/** Whether a stroke of lightning burns. */
 	get flashes(): boolean { return !! this.live!.now.stroke; }
 
+	/** The stroke of lightning that burns, for what is heard of it: which of all it is, and places along it, metres over the sea; null: none does. */
+	get lightning(): { id: number; along: readonly Vec[] } | null {
+
+		const stroke = this.live!.now.stroke?.of;
+		return stroke ? { id: stroke.id, along: stroke.bolt.map( down ) } : null;
+
+	}
+
 	/** How hard it rains, how wet that has left all that lies open, and how much drips from the leaves. */
 	get rains(): Rains { return rainsBy( this.told!, this.s ); }
 
