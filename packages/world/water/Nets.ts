@@ -1,10 +1,11 @@
 // Which pieces of the water's nets a picture needs ( surface.wgsl ): each ring round the eye is laid in SIDE x SIDE patches, and one goes to the
 // graphics card only where something of it may be seen. What is left out would have been thrown away there, corner by corner and pixel by pixel:
-// what lies out of sight, what the next finer ring fills, and what the land lies high over. So the picture is the same.
+// what lies out of sight, what the next finer ring fills, and what the land lies high over. So the picture is the same. The rivers' are found for
+// several pictures at once ( Balls.ts ).
 import type { GpuBuffer, Kit } from '../../render/detail/index.ts';
 import { MAP } from '../land/format.ts';
 import { planesOf, shows, type Matrix, type Vec } from '../maths.ts';
-import { Balls } from './Balls.ts';
+import { Balls, Roomy } from './Balls.ts';
 import { NUMBERS, type Rivers } from './Rivers.ts';
 
 /** patches along a ring's side ( surface.wgsl `PATCHES` ), how far half of the first ring's side is, metres, and how many rings there are ( surface.wgsl `RINGS`: to past where it ends, `endOf` there, under an eye twenty kilometres up ), and over a river that really moves */
@@ -25,6 +26,9 @@ const NARROW = 24;
 /** From far off one band is drawn from where the first of some begins to where the last ends: where none of them strays from it by more pixels than SEEN, nor by more than such a share of half the
  * river's width, for there its water must be found. Up and down it counts more: under its bed nothing would be seen of it. */
 const SEEN = 0.35, STRAYS = 0.25, UP = 4;
+
+/** so many of the list are kept for the rings, those of the rivers lie behind them */
+const SQUARES = ( RINGS + FLOWS ) * PATCHES ** 2;
 
 /** What is drawn of a net: which of the list. */
 export interface Drawn { first: number; count: number }
@@ -48,6 +52,8 @@ export class Nets {
 	/** how wide the widest piece of each run is, m */
 	private readonly widest: Float32Array;
 	private readonly seen: Uint32Array<ArrayBuffer>;
+	private readonly room = new Roomy();
+	private found: Record<'river' | 'brook', Drawn> = { river: { first: SQUARES, count: 0 }, brook: { first: SQUARES, count: 0 } };
 
 	/** `height`: how high the world lies, `size`: how wide it is, `level`: its sea's; `dropped`: the pieces that are falls ( Falls.ts ). */
 	constructor( kit: Kit, height: Float32Array, size: number, level: number, rivers: Rivers, dropped: ReadonlySet<number> ) {
@@ -55,7 +61,7 @@ export class Nets {
 		this.kit = kit;
 		this.size = size;
 		this.level = level;
-		this.list = new Uint32Array( ( RINGS + FLOWS ) * PATCHES ** 2 + rivers.count );
+		this.list = new Uint32Array( SQUARES + rivers.count );
 		this.patches = kit.buffer( 'water patches', this.list.byteLength );
 		let last = height;
 		for ( let side = MAP / 2; side >= 1; side /= 2 ) {
@@ -159,12 +165,27 @@ export class Nets {
 	/** Finds what one picture may show, seen through `clip`. `flows`: how high the river stands that really moves; null: there is none. `high`: the picture's height, pixels. */
 	find( clip: Matrix, eye: Vec, mesh: number, sea: boolean, flows: number | null, high: number ): Record<'sea' | 'flow' | 'river' | 'brook', Drawn> {
 
-		const { list, balls } = this, planes = planesOf( clip ), none = { first: 0, count: 0 }, open = sea ? this.net( planes, eye, mesh, this.level, false, 0 ) : none, flow = flows === null ? none : this.net( planes, eye, mesh, flows, true, open.count ), first = open.count + flow.count, fine = high / 2 * Math.hypot( clip[ 1 ], clip[ 5 ], clip[ 9 ] ), many = balls.find( planes, eye, THREAD / fine, this.seen, 0 );
-		let to = first, back = list.length;
-		const { seen, runs, round, strays, widest } = this, least = SEEN / fine, narrow = NARROW / fine;
+		const { queue } = this.kit.device, { list, room } = this, planes = planesOf( clip ), none = { first: 0, count: 0 }, fine = high / 2 * Math.hypot( clip[ 1 ], clip[ 5 ], clip[ 9 ] );
+		const open = sea ? this.net( planes, eye, mesh, this.level, false, 0 ) : none, flow = flows === null ? none : this.net( planes, eye, mesh, flows, true, open.count ), squares = open.count + flow.count;
+		if ( squares ) queue.writeBuffer( this.patches, 0, list, 0, squares );
+		if ( ! room.holds( planes, eye, fine ) ) {
+
+			const { river, brook } = this.found = this.bands( planes, eye, fine ), count = river.count + brook.count;
+			if ( count ) queue.writeBuffer( this.patches, SQUARES * 4, list, SQUARES, count );
+
+		}
+		return { sea: open, flow, ...this.found };
+
+	}
+
+	/** The bands of the rivers that an eye may see that goes and turns as far as there is room for. */
+	private bands( planes: Float32Array, eye: Vec, fine: number ): Record<'river' | 'brook', Drawn> {
+
+		const { list, balls, room, seen, runs, round, strays, widest } = this, many = balls.find( planes, eye, THREAD / fine, room, seen, 0 ), least = SEEN / fine, narrow = NARROW / fine;
+		let to = SQUARES, back = list.length;
 		for ( let n = 0; n < many; n ++ ) {
 
-			const r = seen[ n ], run = runs[ r ], x = round[ r * 4 ] - eye[ 0 ], y = round[ r * 4 + 1 ] - eye[ 1 ], z = round[ r * 4 + 2 ] - eye[ 2 ], far = Math.max( Math.sqrt( x * x + y * y + z * z ) - round[ r * 4 + 3 ], 0 ), may = least * far, brook = widest[ r ] < narrow * far;
+			const r = seen[ n ], run = runs[ r ], x = round[ r * 4 ] - eye[ 0 ], y = round[ r * 4 + 1 ] - eye[ 1 ], z = round[ r * 4 + 2 ] - eye[ 2 ], far = Math.max( Math.sqrt( x * x + y * y + z * z ) - round[ r * 4 + 3 ] - room.goes, 0 ), may = least * far, brook = widest[ r ] < narrow * far;
 			let h = 0;
 			while ( h + 1 < HALVES && strays[ r * HALVES + h + 1 ] <= may ) h ++;
 			const each = 1 << h;
@@ -177,10 +198,8 @@ export class Nets {
 
 		}
 		// ( what was laid down from the list's end goes behind the others )
-		const all = to + list.length - back;
 		list.copyWithin( to, back );
-		if ( all ) this.kit.device.queue.writeBuffer( this.patches, 0, list, 0, all );
-		return { sea: open, flow, river: { first, count: to - first }, brook: { first: to, count: all - to } };
+		return { river: { first: SQUARES, count: to - SQUARES }, brook: { first: to, count: list.length - back } };
 
 	}
 

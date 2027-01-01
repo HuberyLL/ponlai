@@ -1,6 +1,6 @@
 // Which of very many balls a view may see. They are laid in an order in which those that follow each other lie near each other: a world of a hundred
-// kilometres has a million pieces of river, and most of them are passed over by the thousand with one look at a ball round them all. Which are found
-// is what a look at each would find.
+// kilometres has a million pieces of river, and most of them are passed over by the thousand with one look at a ball round them all. And they are
+// not looked for with every picture: what is found holds for an eye that has gone on and turned a little, too ( `Roomy` ).
 import type { Vec } from '../maths.ts';
 
 /** how many go into one of the next wider balls, and what is told of one: x, y, z, how far it reaches, how wide the widest in it looks */
@@ -12,6 +12,50 @@ const PLACES = 4096;
 
 /** The bits of a place's number with room for another's between them. */
 const spread = ( v: number ): number => { let n = v; n = ( n | n << 8 ) & 0x00ff00ff; n = ( n | n << 4 ) & 0x0f0f0f0f; n = ( n | n << 2 ) & 0x33333333; return ( n | n << 1 ) & 0x55555555; };
+
+/** there is room for so many more pictures of an eye that goes and turns as it does; but never for less nor for more than so much, metres, and as far as a direction moves */
+const PICTURES = 8, GOES = [ 4, 96 ], TURNS = [ 0.01, 0.12 ];
+
+/** How far an eye may go and turn until it has to be looked again: nothing is missing for as long, and a little is there that is out of sight. */
+export class Roomy {
+
+	/** how far it may go, metres, and how far any direction may turn */
+	goes = - 1;
+	turns = 0;
+	private from: Vec = [ 0, 0, 0 ];
+	private last: Vec = [ 0, 0, 0 ];
+	private readonly planes = new Float32Array( 24 );
+	private readonly before = new Float32Array( 24 );
+	private fine = 0;
+
+	/** Whether what was found still holds for this picture. If not, it has to be looked for again, with room for `goes` and `turns`. `fine`: how many pixels a metre is at a metre's distance. */
+	holds( planes: Float32Array, eye: Vec, fine: number ): boolean {
+
+		const went = gone( eye, this.last ), turned = turn( planes, this.before ), as = Math.abs( fine / this.fine - 1 ) < 1e-3;
+		this.last = [ ...eye ];
+		this.before.set( planes );
+		if ( as && gone( eye, this.from ) <= this.goes && turn( planes, this.planes ) <= this.turns ) return true;
+		this.goes = within( PICTURES * went, GOES );
+		this.turns = within( PICTURES * turned, TURNS );
+		this.from = [ ...eye ];
+		this.planes.set( planes );
+		this.fine = fine;
+		return false;
+
+	}
+
+}
+
+const gone = ( a: Vec, b: Vec ): number => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), within = ( v: number, [ least, most ]: number[] ): number => Math.min( Math.max( v, least ), most );
+
+/** How far the way that one of the planes faces has moved at the most. */
+function turn( a: Float32Array, b: Float32Array ): number {
+
+	let most = 0;
+	for ( let p = 0; p < 24; p += 4 ) most = Math.max( most, Math.hypot( a[ p ] - b[ p ], a[ p + 1 ] - b[ p + 1 ], a[ p + 2 ] - b[ p + 2 ] ) );
+	return most;
+
+}
 
 export class Balls {
 
@@ -53,18 +97,23 @@ export class Balls {
 
 	}
 
-	/** Puts the numbers of those that are seen into `list`, from `to` on, and gives where it ends. `planes`: maths.ts `planesOf`; `least`: how wide one looks at the least, for each metre that it is from the eye. */
-	find( planes: Float32Array, eye: Vec, least: number, list: Uint32Array, to: number ): number {
+	/**
+	 * Puts the numbers of those that are seen into `list`, from `to` on, and gives where it ends. `planes`: maths.ts `planesOf`; `least`: how wide one looks at the least, for each metre that it is from the eye;
+	 * `room`: those, too, that are seen once the eye has gone and turned so far.
+	 */
+	find( planes: Float32Array, eye: Vec, least: number, room: Roomy, list: Uint32Array, to: number ): number {
 
-		const { levels, own } = this, [ ex, ey, ez ] = eye, look = ( level: number, from: number, end: number ): void => {
+		const { levels, own } = this, [ ex, ey, ez ] = eye, { goes, turns } = room, look = ( level: number, from: number, end: number ): void => {
 
 			const of = levels[ level ];
 			next: for ( let k = from; k < end; k ++ ) {
 
 				// ( most are too far off: that is asked first )
-				const o = k * TOLD, x = of[ o ], y = of[ o + 1 ], z = of[ o + 2 ], far = of[ o + 3 ], most = of[ o + 4 ] / least + far, dx = x - ex, dy = y - ey, dz = z - ez;
-				if ( most < 0 || dx * dx + dy * dy + dz * dz > most * most ) continue;
-				for ( let p = 0; p < 24; p += 4 ) if ( ! ( planes[ p ] * x + planes[ p + 1 ] * y + planes[ p + 2 ] * z + planes[ p + 3 ] > - far ) ) continue next;
+				const o = k * TOLD, x = of[ o ], y = of[ o + 1 ], z = of[ o + 2 ], far = of[ o + 3 ], reach = far + goes, most = of[ o + 4 ] / least + reach, dx = x - ex, dy = y - ey, dz = z - ez, away = dx * dx + dy * dy + dz * dz;
+				if ( far < 0 || away > most * most ) continue;
+				// ( where a plane turns by so much, what lies twice as far off comes twice as far towards it )
+				const out = - reach - turns * ( Math.sqrt( away ) + far );
+				for ( let p = 0; p < 24; p += 4 ) if ( ! ( planes[ p ] * x + planes[ p + 1 ] * y + planes[ p + 2 ] * z + planes[ p + 3 ] > out ) ) continue next;
 				if ( level ) look( level - 1, k * TOGETHER, Math.min( levels[ level - 1 ].length / TOLD, ( k + 1 ) * TOGETHER ) ); else list[ to ++ ] = own[ k ];
 
 			}
