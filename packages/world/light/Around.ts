@@ -68,6 +68,9 @@ const SHOWS = 5e-4;
 export const GIVES = [ 280, 390 ] as const;
 /** where nothing at all is seen nearer than this, metres, it lights nothing that is seen ( who flies fast comes that much nearer before he is told of ), and goes on with one picture in so many */
 const BEYOND = 600, IDLES = 6;
+/** And so it does for who flies faster than the first, metres a second, until he is slower than the second: he is through all that it reaches in a second,
+ * before it has heard how bright the sky is over there and has handed that on. What is near is lit as what lies farther off is, and looks the same. */
+const HASTY = [ 400, 320 ] as const;
 
 /** the level of the ground's colours that is kept for who asks for one; and what is under plants */
 const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
@@ -130,6 +133,9 @@ export class Around implements Stuff, Stands {
 	/** how much of it is shown, 0 to 1: nothing while it is at rest, for then nobody works out the light of a pixel; and for how many pictures it has been */
 	shown = 0;
 	private rested = 0;
+	/** where the eye was in the last picture, and whether it is too fast for this light */
+	private was: Vec | null = null;
+	private hasty = false;
 	private starts = true;
 	private crowd: Crowd = { count: 0, places: new Float32Array( PLACE * 1024 ) };
 	private words = new Uint32Array( this.crowd.places.buffer );
@@ -200,6 +206,8 @@ export class Around implements Stuff, Stands {
 		this.leaps ++;
 		this.left = [];
 		this.comes = this.shown = this.rested = 0;
+		this.was = null;
+		this.hasty = false;
 
 	}
 
@@ -279,9 +287,13 @@ export class Around implements Stuff, Stands {
 	 * `near`: how near anything is seen that it may light, metres. */
 	go( view: View, sky: Sky, sea: number, seconds: number, past: Past, near: number ): void {
 
-		const rests = this.comes === 1 && near > BEYOND;
+		const eye = [ ...view.eye ] as unknown as Vec, fast = this.was && seconds > 0 ? Math.hypot( ...eye.map( ( v, k ) => v - this.was![ k ] ) ) / seconds : 0;
+		this.was = eye;
+		this.hasty = fast > HASTY[ this.hasty ? 1 : 0 ];
+		// ( what is seen near by loses it little by little: only then it may rest )
+		this.shown = near > BEYOND && this.comes === 1 ? 0 : this.hasty ? Math.max( 0, this.shown - 1 / COMES ) : Math.min( this.comes, this.shown + 1 / COMES );
+		const rests = this.comes === 1 && this.shown === 0;
 		this.rested = rests ? this.rested + 1 : 0;
-		this.shown = rests ? 0 : Math.min( this.comes, this.shown + 1 / COMES );
 		if ( ! this.asking ) this.since -= seconds;
 		if ( this.rested % IDLES ) return;
 		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
