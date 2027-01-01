@@ -25,9 +25,6 @@ fn airAcross( p: vec3f, way: vec3f, light: vec3f, clouds: f32 ) -> vec3f {
 const UNDER_SMOKE = 5000.0;
 /** over how many metres of height burning ground lights the clouds a third as much */
 const HIGH_GLOW = 6000.0;
-/** how many times more of the light that comes through them is seen of clouds right before the eye, and over how many metres that is lost */
-const USED = 6.0;
-const NEAR_EYE = 600.0;
 /** What the air of the places makes of a cloud's light, and what the glow of their ground adds to it: the same whatever the cloud stands before, sky, land or sea. ( Where one of them was left out
  * it shone through a storm, and the mountains before it were black. ) */
 struct CloudDims { keeps: vec3f, adds: vec3f };
@@ -47,8 +44,7 @@ fn cloudsDim( clouds: Clouds, way: vec3f ) -> CloudDims {
 	let sky = skyLight( vec3f( 0.0, 1.0, 0.0 ) ).y / PI * ( 1.0 - clouds.left );
 	let below = 1.0 - clouds.light.y / max( clouds.light.y + 0.25 * sky, 1e-9 );
 	let over = max( frame.eye.y + way.y * clouds.far - a.lies.x, 0.0 );
-	// ( what little comes through the thickest of them lights the land under it: so a storm is no blacker than that. And the eye of who is in one gets used to it: else there is nothing but black )
-	let used = 1.0 + USED * exp( - clouds.far / NEAR_EYE );
-	return CloudDims( keeps, ( 1.0 - clouds.left ) * ( used * through( way.y ) / PI + 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, near.glow.rgb ) ) );
+	// ( what little comes through the thickest of them lights the land under it: so a storm is no blacker than that )
+	return CloudDims( keeps, ( 1.0 - clouds.left ) * ( through( way.y ) / PI + 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, near.glow.rgb ) ) );
 
 }

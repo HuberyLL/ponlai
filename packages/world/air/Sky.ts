@@ -47,6 +47,9 @@ const UNDER = 0.7;
 const DUSTY = 0.35;
 /** between what heights of the sun, degrees, the lens begins to close for a bright side of the sky: against a low sun the land is dark as it is */
 const SQUINTS = [ 6, 16 ] as const;
+/** So many times as bright as the sky over it, at most, is the ground that the lens closes for, where places have a weather of their own. How open the sky is tells of all the land as far as one sees: who flew
+ * into a storm had the lens close by three stops for sunny ground that was nowhere near, and came out of it before a black mountain. In the sun it is half as bright again as the sky. */
+const SUNNIEST = 2;
 /** And how low, so that it does for the moon, and how much more: that is as wide as a hand at arm's length, and so is its light on the sea. */
 const NIGHT = - 6, MOONLIT = 1.7;
 /** half the sun's width, as a slope; and degrees in one */
@@ -408,8 +411,8 @@ export class Sky {
 
 		// ( under a closed sky all of the ground is darker than what lights it, and in a wood no sun comes through: the lens opens for them )
 		// ( and in the mist: the sky that the lens goes by is the one over it )
-		const wider = this.used.wider.value ?? 0;
-		return wider - ( this.used.squint.value ?? 0 ) + DUSTY * ( this.used.dusty.value ?? 0 ) + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
+		const wider = this.used.wider.value ?? 0, sunny = Math.min( this.ground / this.bright, this.climes?.length ? SUNNIEST : Infinity );
+		return wider - ( this.used.squint.value ?? 0 ) + DUSTY * ( this.used.dusty.value ?? 0 ) + UNDER * ( this.used.under.value ?? 0 ) + this.closed * ( DARKER + DEEPER * wider ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + sunny ** 2 );
 
 	}
 
