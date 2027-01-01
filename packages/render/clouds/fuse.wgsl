@@ -290,8 +290,10 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 	}
 	let drifts = drifts_by( d );
-	if ( drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
-	if ( drifts > 1.0 && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
+	let within = drifts > 1.0 && wrapped( seen.xyz );
+	if ( within ) { let was = same_way( d ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } }
+	else if ( drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
+	if ( drifts > 1.0 && ! within && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
 	known *= E.lasts;
 	var old = vec4f( 0.0 );
 	var old_kept = vec3f( 0.0 );
@@ -381,6 +383,17 @@ fn sought( d: vec3f, drifts: f32 ) -> Was {
 		if ( all_the_way && ( g.y <= SOLID || g.x * f.y > f.x * g.y / NEARER ) ) { return Was( uv, 0.3 * g.z, g ); }
 
 	}
+	return Was( vec2f( - 1.0 ), 0.0, vec4f( 0.0 ) );
+
+}
+// Who flies in the thick of a cloud has left behind by the next picture all that he sees of it in this one: nothing would ever be known, and a few looks
+// alone would tell of each place, another thing every time. But there it is the same mist on all sides. So what was seen that way goes on.
+const THICK = 0.97;
+fn wrapped( clouds: vec3f ) -> bool { return clouds.y > THICK && clouds.x < NEAREST * clouds.y; }
+fn same_way( d: vec3f ) -> Was {
+
+	let uv = was_at( E.eye.xyz + d * SKY, 0u );
+	if ( inside( uv ) ) { let f = even( far0, uv ); if ( f.z > 0.0 && wrapped( f.xyw ) ) { return Was( uv, f.z, f ); } }
 	return Was( vec2f( - 1.0 ), 0.0, vec4f( 0.0 ) );
 
 }
