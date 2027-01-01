@@ -50,6 +50,8 @@ const SAME = 2, BLEND = 8;
 const MANY = 2 ** 24;
 /** what there is instead of a tile that has more than its quarters can number: the ground stays as coarse there as over it */
 const TOO_MANY = 'too many';
+/** of so many tiles each thread remembers where rock hangs: those of a whole world are more than it has room for */
+const KEPT = 24;
 /** how far a river's bed shapes the ground beside it, metres */
 const REACH = 30;
 
@@ -175,10 +177,11 @@ if ( ! isMainThread && workerData?.cook ) {
 	const hangingIn = ( level, i, j ) => {
 
 		const key = ( level * 65536 + i ) * 65536 + j;
-		if ( hanging.has( key ) ) return hanging.get( key );
+		const keep = ( cells ) => { hanging.delete( key ); hanging.set( key, cells ); if ( hanging.size > KEPT ) hanging.delete( hanging.keys().next().value ); return cells; };
+		if ( hanging.has( key ) ) return keep( hanging.get( key ) );
 		const side = sideOf( level ), v = cellOf( level ), steps = Math.ceil( ROUND / v ), x0 = i * side - half - steps * v, z0 = j * side - half - steps * v, across = side + 2 * steps * v, cells = new Set();
 		const { own, solid, span } = rockOf( groundOf( level, x0, z0, x0 + across, z0 + across, true ), x0 - 2 * v, z0 - 2 * v, x0 + across + 2 * v, z0 + across + 2 * v );
-		if ( ! own.hollows.length ) { hanging.set( key, cells ); return cells; }
+		if ( ! own.hollows.length ) return keep( cells );
 		const mesh = meshTile( solid, span, x0, z0, STEPS + 2 * steps, v, cellOf( 0 ) ), { root, bodies } = bodiesOf( mesh ), dug = ( k ) => { const [ x, y, z ] = mesh.pos.subarray( k * 3, k * 3 + 3 ), near = own.hollowsBy( x, y, z ); return near.length > 0 && airAt( near, x, y, z ) < 2 * v; };
 		for ( const [ r, { low, high, whole, volume } ] of bodies ) {
 
@@ -188,8 +191,7 @@ if ( ! isMainThread && workerData?.cook ) {
 			if ( corners.some( dug ) ) for ( const k of corners ) for ( let d = 0; d < 27; d ++ ) cells.add( cellKey( mesh.cells[ k * 3 ] - steps + d % 3 - 1, mesh.cells[ k * 3 + 1 ] + Math.floor( d / 3 ) % 3 - 1, mesh.cells[ k * 3 + 2 ] - steps + Math.floor( d / 9 ) - 1 ) );
 
 		}
-		hanging.set( key, cells );
-		return cells;
+		return keep( cells );
 
 	};
 	/** The meshes of the tiles of an area, each cut when it is first asked for, and what is told of their corners. */
