@@ -258,7 +258,9 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	var which: array<u32, 3>;
 	var stands: array<f32, 3>;
 	var many = 0u;
-	if ( bare < 0.995 ) {
+	// ( what closed snow lies over from so far off that its own small rises are finer than a pixel is not asked for: nothing of it is left below )
+	let buried = bare <= 0.005 && wide > 0.6 && snowOn( at, n, seen.w, 1.0, wide ) >= 1;
+	if ( bare < 0.995 && ! buried ) {
 
 		// ( sand passes into the sand of the sea's floor without an edge )
 		let blends = select( 0.022, 0.2, over < 0.3 );
