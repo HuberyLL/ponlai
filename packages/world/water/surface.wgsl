@@ -11,7 +11,9 @@ const PATCHES = 16;
 const NEAREST = 19.2;
 /** higher than this over the sea no swell runs up */
 const HIGHEST = 2.0;
-const RINGS = 13u;
+const RINGS = 15u;
+/** How far off the sea ends, metres, squared. It is laid flat, but the sky and the clouds stand round the earth ( render/clouds/sea.wgsl `BEND` ): it goes no farther than to where that has bent as far down as flat water lies there, and under an eye that is not high at least so far. */
+fn endOf( over: f32 ) -> f32 { return max( 78643.0 * 78643.0, over / ( 4 * 6.7270e-8 ) ); }
 
 struct Out {
 	@builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
@@ -183,7 +185,9 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 	let b = select( ( *p ).along, ( *p ).blong, corner.y == 1 );
 	let e = f32( quad + corner.x ) / f32( ROWS ) * 2 - 1;
 	// ( as wide as it is and some more: the banks cut it off )
-	let xz = a.xz + vec2f( -b.y, b.x ) * e * ( a.w + 1.4 );
+	var xz = a.xz + vec2f( -b.y, b.x ) * e * ( a.w + 1.4 );
+	// ( water that stands lies round its ends too )
+	if ( ( *p ).more.w > 0 ) { xz += b.xy * ( a.w + 1.4 ) * select( -1.0, 1.0, corner.y == 1 ); }
 	var o: Out;
 	o.at = vec3f( xz.x, a.y, xz.y );
 	o.rest = xz;
@@ -215,7 +219,8 @@ fn laceAt( p: vec2f, dx: vec2f, dy: vec2f, age: f32, much: f32 ) -> vec2f {
 	// ( what one sample covers of the ranks: from all of them evenly just as much is white as there is foam )
 	let wide = max( 0.09, 1.732 * sqrt( max( mix( r.y - r.x * r.x, r.w - r.z * r.z, t ), 0.0 ) ) );
 	let m = clamp( much, 0.0, 1.0 ) * ( 1 + 2 * 0.09 ) - 0.09;
-	return vec2f( clamp( ( m - mean ) / ( 2 * wide ) + 0.5, 0.0, 1.0 ), clamp( ( m - mean ) / 0.4 + wide, 0.0, 1.0 ) );
+	// ( where there is none, there is none however far off one looks )
+	return vec2f( clamp( ( m - mean ) / ( 2 * wide ) + 0.5, 0.0, 1.0 ) * smoothstep( 0.0, 0.01, much ), clamp( ( m - mean ) / 0.4 + wide, 0.0, 1.0 ) );
 
 }
 /** The same over the world, with threads along `way`: in the two nearest of four turns, so that nothing shears where the way changes. `size`: how much larger than it is kept. */
@@ -324,10 +329,12 @@ fn riverFace( at: vec2f, r: River, deep: f32, dx: vec2f, dy: vec2f ) -> RiverFac
 	let runs = riverRuns( r, max( deep, 0.05 ) );
 	let speed = length( runs.xy );
 	let wild = runs.z;
-	let right = vec2f( -r.way.y, r.way.x );
-	let p = vec2f( r.along, r.side );
-	let ex = vec2f( dot( dx, r.way ), dot( dx, right ) );
-	let ey = vec2f( dot( dy, r.way ), dot( dy, right ) );
+	// ( water that stands runs no way, and round its ends what lies along its middle would lie in rings: its ripples are told by the place )
+	let way = select( r.way, vec2f( 1, 0 ), r.still > 0 );
+	let right = vec2f( -way.y, way.x );
+	let p = select( vec2f( r.along, r.side ), at, r.still > 0 );
+	let ex = vec2f( dot( dx, way ), dot( dx, right ) );
+	let ey = vec2f( dot( dy, way ), dot( dy, right ) );
 	var o = RiverFace( vec2f( 0 ), 0, 0 );
 	var s = vec2f( 0 );
 	// what the water carries along: twice the same, each taken anew before it is pulled too far
@@ -358,7 +365,7 @@ fn riverFace( at: vec2f, r: River, deep: f32, dx: vec2f, dy: vec2f ) -> RiverFac
 	let stand = slopeOf( 4, p / vec2f( 1.1, 1.7 ) + 0.02 * frame.eye.w, ex / vec2f( 1.1, 1.7 ), ey / vec2f( 1.1, 1.7 ) );
 	s += stand.xy * vec2f( 1.5, 0.7 ) * ( wild + 0.35 * smoothstep( 0.35, 0.1, deep ) * smoothstep( 0.3, 1.0, speed ) );
 	s.x -= r.falls;
-	o.leans = r.way * s.x + right * s.y;
+	o.leans = way * s.x + right * s.y;
 	return o;
 
 }
@@ -467,7 +474,7 @@ fn waved( w: Shallow, rest: vec2f, calm: f32, dx: vec2f, dy: vec2f ) -> Near {
 }
 
 struct Told {
-	@location( 0 ) face: vec4f,          // x, y: the way it faces, laid flat; z: how rough; w: how much of it is foam, and 2 more where it is a river's
+	@location( 0 ) face: vec4f,          // x, y: the way it faces, laid flat; z: how rough; w: how much of it is foam, 2 more where it is a river's, and 5 where it falls ( falls.wgsl )
 	@location( 1 ) moved: vec4f,
 }
 @fragment fn fs( i: Out ) -> Told {
@@ -492,6 +499,8 @@ struct Told {
 	let turned = dx.x * dy.y - dx.y * dy.x;
 	let leans = max( 0.012, length( vec2f( gx * dy.y - gy * dx.y, gy * dx.x - gx * dy.x ) ) / max( abs( turned ), 1e-12 ) );
 	if ( i.flow.w < 0 && ( dry || all( abs( i.rest - i.inner.xy ) < vec2f( i.inner.z ) ) ) ) { discard; }
+	let off = i.rest - frame.eye.xz;
+	if ( dot( off, off ) > endOf( frame.eye.y - frame.lens.w ) ) { discard; }
 	if ( i.flow.w < 0 && ( w.part >= 1 || i.flow.w < -1.5 ) ) {
 
 		// ( what really moves tells all of it )
@@ -531,6 +540,8 @@ struct Told {
 		let r = riverAt( i.rest, frame.world.x );
 		// ( the band is wider than its water, for the bank to cut it off; where there is none, over a cliff, it ends itself )
 		if ( r.past > 0.2 && r.level - ground > 0.7 ) { discard; }
+		// ( where one water stands over the next each has its own place )
+		if ( r.still > 0 && abs( r.level - i.at.y ) > 0.06 ) { discard; }
 		let f = riverFace( i.rest, r, r.level - ground, dx, dy );
 		s = f.leans;
 		rough = f.rough;

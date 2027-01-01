@@ -7,6 +7,9 @@
 //
 // No name of a landform appears in this folder. If one is needed here, the design has failed.
 
+import type { Bowl } from './bowls.ts';
+import type { Sketch } from './sketch.ts';
+
 /** `width` is how closely one looks, in metres: what is smaller may be left out. y is up in the rock's own frame. */
 export type Field = ( x: number, y: number, z: number, width: number ) => number;
 
@@ -30,6 +33,10 @@ export interface Rock {
 	floor( x: number, y: number, z: number ): number;
 	/** 0 for the softest bed, 1 for the hardest */
 	hardness( bed: number ): number;
+	/** how high there is rock at a place that would stand there alone if all the softer round it were gone, metres; - Infinity where there is none. Of what is so wide, half its width at the foot from `least` to `most`. A rock that has none leaves this out */
+	firm?( x: number, z: number, least: number, most: number ): number;
+	/** so much of its numbers as has to do with one land of a world. A rock that is the same everywhere leaves this out */
+	within?( land: Near ): Kind;
 }
 
 /** Two families of upright cracks: the lines k and k + 1 of each family bound a block. */
@@ -57,6 +64,12 @@ export interface Laws {
 	fall: boolean;
 	/** the level of standing water, or null for none */
 	sea: number | null;
+	/** how high snow stays all the year, metres; without it there is none. The ground does not ask: it is for whoever shows it. */
+	snow?: number;
+	/** where it hardly ever rains: there running water cuts next to nothing. And where it is so cold that snow lies down to the sea, and where fire has left the rock black and nothing grows; for these too the ground does not ask */
+	dry?: Sketch;
+	cold?: Sketch;
+	burnt?: Sketch;
 }
 
 /** Ground worked on as heights over a plane: cell centres lie at ( index + 0.5 ) * cell. */
@@ -72,7 +85,7 @@ export interface Chart {
 	low: Float64Array;
 	/** 1 where the height is given from outside: water leaves the chart here */
 	fixed: Uint8Array;
-	/** the part of the ground a cell belongs to; nothing passes from one part to another. - 1 is outside */
+	/** the part of the ground a cell belongs to; nothing passes from one part to another. - 1 is outside, and what is less so far off that nothing is asked of it */
 	part: Int32Array;
 	/** the cell its water runs to */
 	to: Int32Array;
@@ -86,6 +99,8 @@ export interface Chart {
 	blocks: Blocks | null;
 	/** the air in the rock */
 	hollows: Hollow[];
+	/** water that stands in bowls of its own making */
+	bowls: Bowl[];
 	/** 1 where that is open to the sky, and water goes down into it */
 	sinks: Uint8Array;
 	/** the level of the water that stands on a cell, or right below it on its way down, metres; - Infinity where there is none. The cell lies under it where its rock is lower */
@@ -170,8 +185,14 @@ export interface Spot {
 	v: number;
 }
 
-/** `lays` holds each kind of rock that processes lay, as it is wherever it comes to lie */
-export interface Setting { seed: number; rock: Rock; lays: Record<string, Rock>; laws: Laws; size: number }
+/** Others that do a share of the work in which each cell is worked out by itself ( crew.ts ): it is done when `share` returns. */
+export interface Crew { share( name: string, chart: Chart, set: Setting, given: unknown, from: number, to: number ): void }
+
+/** Keeps what took long to work out: `again` gives what came of `work` the last time that all it hangs on, `from`, was the same. */
+export interface Keeper { again( from: unknown[], work: () => Float64Array[] ): Float64Array[] }
+
+/** `lays` holds each kind of rock that processes lay, as it is wherever it comes to lie, `crew` who helps and `keeper` who remembers, if anybody does */
+export interface Setting { seed: number; rock: Rock; lays: Record<string, Rock>; laws: Laws; size: number; crew?: Crew; keeper?: Keeper }
 
 /** The ground of an area after a level's work, put together from its parts. */
 export interface Ground {
@@ -180,12 +201,18 @@ export interface Ground {
 	heaps: Heap[];
 	pieces: Piece[];
 	hollows: Hollow[];
+	/** of those the ones that matter at a place, and the lowest floor within some reach of one, where somebody has sorted them */
+	hollowsBy?: ( x: number, y: number, z: number ) => Hollow[];
+	lowestBy?: ( x: number, z: number, reach: number ) => number;
+	bowls: Bowl[];
 	/** the processes of the last level, asked place by place */
 	close: Process[];
 }
 
 export interface Process {
 	name: string;
+	/** So much of its line of the recipe as has to do with one land of a world, or null where it does nothing there. Without this it is the same for all */
+	within?( land: Near ): object | null;
 	/** called once on a chart before its first span; `above` is the coarser chart, or null on the first level */
 	begin?( chart: Chart, set: Setting, above: Chart | null ): void;
 	/** works on a chart for a span of years, side by side with the other processes of its era */
@@ -208,8 +235,28 @@ export interface Process {
 	 * what is left holds on to the rock behind it.
 	 */
 	at?( set: Setting, spot: Spot, width: number ): number;
+	/**
+	 * How far a wall stands back at a place of it, metres and never more than `most`: there the ground is as high as it is so far
+	 * out from it. So what is gone from a wall goes to its foot and no deeper, however high it is.
+	 */
+	back?: { most: number; at( set: Setting, x: number, y: number, z: number, width: number ): number };
 	/** Signed distance to what it has put into the air of an area, metres, asked place by place in the same way. */
 	fills?( ground: Ground, x: number, y: number, z: number, width: number ): number;
+	/** Makes the lowest and highest that the surface can lie near a place, metres, take in what it has put there. What lies within the ground's own needs none. */
+	spans?( ground: Ground, x: number, z: number, reach: number, out: Float64Array ): void;
+}
+
+/** A piece of a world with its outline, in metres; the last has none and takes what is left. */
+export interface Land { name: string; within?: [ number, number ][] }
+
+/** What has to do with one land of a world. */
+export interface Near {
+	/** what of a sketch has weight in the land, or less than so many metres from it; null if nothing has */
+	trim( s: Sketch, more?: number ): Sketch | null;
+	/** whether a place is in it */
+	holds( at: [ number, number ] ): boolean;
+	/** whether it comes so near to a place, metres */
+	within( at: [ number, number ], far: number ): boolean;
 }
 
 /** One line of a recipe: which process, and its numbers. */
@@ -218,7 +265,8 @@ export interface Act { do: string; [ number: string ]: unknown }
 /** What the ground is made of: which kind of rock, and its numbers. */
 export interface Kind { of: string; [ number: string ]: unknown }
 
-export interface Era { years: number; steps: number; acts: Act[] }
+/** `cell` is for an early era of the first level, whose work is broad: it goes on in wider cells, a whole number of times as wide as the level's own, and what it leaves is handed on to the next. */
+export interface Era { years: number; steps: number; cell?: number; acts: Act[] }
 
 /** `cell` 0 is the last level: its processes answer at single places and are worked out only when asked. */
 export interface Level { cell: number; eras: Era[] }
@@ -230,6 +278,8 @@ export interface Recipe {
 	size: number;
 	/** the height of the ground before anything happened, metres */
 	start: number;
+	/** a wide world in pieces that deep water parts, each grown by itself ( lands.ts ): a place is in the first of them whose outline it lies in */
+	lands?: Land[];
 	rock: Kind;
 	/** the kinds of rock that its processes lay on that, each by a name of its own */
 	lays?: Record<string, Kind>;

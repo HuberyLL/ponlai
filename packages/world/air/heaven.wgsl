@@ -11,6 +11,9 @@
 @group( 0 ) @binding( 8 ) var<storage, read_write> free_out: array<f32, 8>;
 @group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;						// the light in the air before the eye ( fog.wgsl )
 
+/** so far behind a cloud's face two thirds of what stands there are lost in it, m */
+const DEEP_IN = 400.0;
+
 // The mean light turned once in the clouds within a degree of a place in their picture ( rings.wgsl ).
 fn thin_about( uv: vec2f ) -> f32 {
 
@@ -48,14 +51,21 @@ fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 	let d = aloft( way );
 	// ( the clouds' picture stands without this one's shift )
 	let q = straightAt( &frame, way );
-	let clouds = cloudsAt( d, q, false );
+	// ( land under the horizon has the clouds before it that are seen there, not those of the sky's lowest line )
+	let clouds = cloudsAt( d, q, depth > 0.0 && d.z < - 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) );
 	var stop = 1e9;
 	var l = textureLoad( before, at.xy, 0 ).xyz;
 	if ( depth > 0.0 ) {
 
 		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
 		// ( what hides little is rain, which stands all along the way: most of it is behind what is near. Far water has its clouds already )
-		if ( clouds.far < stop && clouds.left < 0.3 && stop < NEAR_SEA ) { l = clouds.light + clouds.left * l; }
+		if ( clouds.left < 0.45 && stop < NEAR_SEA ) {
+
+			// ( a mountain that stands in a cloud is lost in it little by little, the further behind the cloud's face it lies. And of land far off the clouds' picture tells too little )
+			let within = ( 1 - exp( - max( stop - clouds.far, 0.0 ) / DEEP_IN ) ) * smoothstep( NEAR_SEA, 0.75 * NEAR_SEA, stop );
+			l = mix( l, clouds.light + clouds.left * l, within * smoothstep( 0.45, 0.15, clouds.left ) );
+
+		}
 
 	} else {
 

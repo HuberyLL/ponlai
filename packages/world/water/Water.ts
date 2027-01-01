@@ -6,8 +6,10 @@
 import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderStep } from '../../render/detail/index.ts';
 import { MAP } from '../land/format.ts';
 import frame from '../picture/frame.wgsl?raw';
-import type { Matrix, Vec } from '../maths.ts';
+import { planesOf, type Matrix, type Vec } from '../maths.ts';
 import type { Things } from '../things/Things.ts';
+import { Falls } from './Falls.ts';
+import falling from './falls.wgsl?raw';
 import { Foams } from './Foams.ts';
 import foam from './foams.wgsl?raw';
 import { lacework } from './Lace.ts';
@@ -42,6 +44,7 @@ export class Water {
 	private readonly lace: GpuTexture;
 	/** the rivers for any place ( rivers.wgsl ) */
 	readonly rivers: Rivers;
+	readonly falls: Falls;
 	private readonly sea: boolean;
 	/** the water that really moves, near the eye */
 	readonly shallows: Shallows;
@@ -62,7 +65,8 @@ export class Water {
 			again: swell.again, evenly: kit.sampler( 'smooth', true ),
 		};
 		this.rivers = new Rivers( kit, rivers, side / 2, level );
-		this.nets = new Nets( kit, height, side, level, this.rivers );
+		this.falls = new Falls( kit, this.rivers.told, this.rivers.after );
+		this.nets = new Nets( kit, height, side, level, this.rivers, this.falls.dropped );
 		// ( made now: a step made on the way stands in the way )
 		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'river', 'flow' ] ) this.faces( vertex, net );
 		this.shallows = new Shallows( kit, swell, things, { lies: this.lies, heights: height, size: side, level, rivers: this.rivers } );
@@ -86,6 +90,12 @@ export class Water {
 
 	}
 
+	private drops(): RenderStep {
+
+		return this.kit.render( 'falls', [ frame, sea, falling ], { vertex: 'fall', fragment: 'falling', targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+
+	}
+
 	/** Draws what is seen of it through `clip`; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is; `dry`: there has been none for a while. */
 	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: boolean ): void {
 
@@ -101,6 +111,13 @@ export class Water {
 				pass.drawIndexed( ( net / PATCHES ) ** 2 * 6, count, 0, 0, first );
 
 			} else pass.draw( 8 * 6, count, 0, first );
+
+		}
+		const count = this.falls.find( planesOf( clip ), eye, faces.height );
+		if ( count ) {
+
+			this.drops().set( pass, { ...this.lies, frame: uniform, rows: this.falls.rows, stretches: this.falls.stretches } );
+			pass.draw( 8 * 6, count );
 
 		}
 		pass.endOcclusionQuery();

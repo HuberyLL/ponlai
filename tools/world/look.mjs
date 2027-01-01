@@ -33,8 +33,8 @@ import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.
 import { announceHeadedRun, requireDisplayAllowed } from '../kit/display-gate.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
-const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( /=(.*)/s ) ) );
-if ( 'help' in given || ! args.length ) {
+const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => { const [ name, value = true ] = a.slice( 2 ).split( /=(.*)/s ); return [ name, value ]; } ) );
+if ( given.help !== undefined || ! args.length ) {
 
 	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 26 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );

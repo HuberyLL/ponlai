@@ -63,7 +63,7 @@ function tileOf( level: number, i: number, j: number, high: High ): { tile: Tile
 		quarters.push( ( to - from ) / 4 );
 
 	}
-	return { tile: { level, i, j, at: 0, vertices, quads, base, low: low - HEM * cell, high: most, error: 0, quarters }, bytes };
+	return { tile: { level, i, j, at: 0, vertices, quads, base, low: low - HEM * cell, high: most, error: 0, quarters, firsts: [ 0, 0, 0, 0 ] }, bytes };
 
 }
 
@@ -78,7 +78,7 @@ export function tilesOf( high: High ): { list: Tile[]; read: Read } {
 
 	}
 	// ( where a tile lies is here its number )
-	return { list, read: ( at ) => Promise.resolve( bytes[ at ] ) };
+	return { list, read: ( { at } ) => Promise.resolve( bytes[ at ] ) };
 
 }
 

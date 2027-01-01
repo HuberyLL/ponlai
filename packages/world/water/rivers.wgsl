@@ -1,6 +1,6 @@
 // The rivers as a function of place: how high the water of the nearest one stands, which way it runs and how fast, and how wild it is.
 // Their middles are straight pieces ( Rivers.ts ); a net over the world says which come near each of its squares.
-struct Piece { a: vec4f, along: vec4f, b: vec4f, blong: vec4f, more: vec4f }      // its ends: where, half as wide; which way it runs there, how fast, how far along; how steeply it falls, and how sharply it bends at each end, 1/m, above 0 to the right
+struct Piece { a: vec4f, along: vec4f, b: vec4f, blong: vec4f, more: vec4f }      // its ends: where, half as wide; which way it runs there, how fast, how far along; how steeply it falls, and how sharply it bends at each end, 1/m, above 0 to the right; 1 where its water stands
 @group( 0 ) @binding( 40 ) var<storage, read> pieces: array<Piece>;
 @group( 0 ) @binding( 41 ) var<storage, read> squares_of: array<u32>;     // for each square of the net where its list begins; it ends where the next begins
 @group( 0 ) @binding( 42 ) var<storage, read> lists: array<u32>;
@@ -12,10 +12,11 @@ struct River {
 	way: vec2f,
 	side: f32,              // metres from its middle, to the right of the way it runs
 	along: f32, fast: f32, falls: f32, bends: f32,
+	still: f32,             // 1: it stands
 }
 fn riverAt( at: vec2f, half_world: f32 ) -> River {
 
-	var o = River( 1e9, 0, 1, vec2f( 1, 0 ), 0, 0, 0, 0, 0 );
+	var o = River( 1e9, 0, 1, vec2f( 1, 0 ), 0, 0, 0, 0, 0, 0 );
 	let n = i32( 2 * half_world / RIVER_NET );
 	let c = vec2i( floor( ( at + half_world ) / RIVER_NET ) );
 	if ( any( c < vec2i( 0 ) ) || any( c >= vec2i( n ) ) ) { return o; }
@@ -35,7 +36,7 @@ fn riverAt( at: vec2f, half_world: f32 ) -> River {
 		// ( it turns evenly from one end to the other: no two pieces meet at an edge )
 		let e = mix( ( *p ).along, ( *p ).blong, t );
 		let way = normalize( e.xy );
-		o = River( past, mix( a.y, b.y, t ), half, way, length( off ) * select( -1.0, 1.0, dot( off, vec2f( -way.y, way.x ) ) >= 0 ), e.w, e.z, ( *p ).more.x, mix( ( *p ).more.y, ( *p ).more.z, t ) );
+		o = River( past, mix( a.y, b.y, t ), half, way, length( off ) * select( -1.0, 1.0, dot( off, vec2f( -way.y, way.x ) ) >= 0 ), e.w, e.z, ( *p ).more.x, mix( ( *p ).more.y, ( *p ).more.z, t ), ( *p ).more.w );
 
 	}
 	return o;

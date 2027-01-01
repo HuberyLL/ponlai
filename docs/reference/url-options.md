@@ -69,6 +69,11 @@ a list, it may also say where, when, how large and more (`packages/world/guests/
 `world.html?flies=flyingShip-1,0,1500,40,80,2` lets a ship go round a place: which thing it is, the place's x and z, how high
 above 0 it flies and how wide its ring is, metres, and how many times as large as it was made it is (`packages/world/guests/Movers.ts`).
 
+## A world that is being shaped
+
+`world.html?world=<name>&watch` begins again, where the eye is, each time `tools/world/shape.mjs` has cooked a change into that
+world.
+
 ## What is heard in the open world
 
 `world.html` sounds after the first key or click, for a browser lets no page sound before. `world.html?sound` shows what is heard

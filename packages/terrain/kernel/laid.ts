@@ -4,25 +4,27 @@
 // that surface did. What is found at a place is the last layer whose floor is under it: where the
 // ground was cut between two of them, the later one lies lower there.
 import type { Chart, Field, Rock } from './types.ts';
-import { cellAt, DI, DJ, linearAt } from './chart.ts';
+import { beside, cellAt, DI, DJ, linearAt, type Cells } from './chart.ts';
 import { POINT } from './hollow.ts';
 
 /** From now on what a process adds to the first level's chart is this kind of rock, one that the recipe names. */
 export function lay( chart: Chart, kind: string, loose = false ): void {
 
-	chart.laid.push( { kind, floor: Float32Array.from( chart.rock ), loose } );
+	const floor = beside( chart, Float32Array );
+	floor.set( chart.rock );
+	chart.laid.push( { kind, floor, loose } );
 	// a hollow that is open to the sky is from now on ground like any other, or what comes to lie in it would be cut out again
 	for ( const { line } of chart.hollows ) for ( let o = 0; o < line.length; o += POINT ) if ( line[ o + 5 ] >= 0 ) line[ o + 3 ] = 0;
 	chart.sinks.fill( 0 );
 
 }
 
-/** Raises the ground of the first level's chart, or lowers it, with all that lies in it: `by` gives the metres for a cell. */
-export function move( chart: Chart, by: ( k: number ) => number ): void {
+/** Raises the ground of the first level's chart, or lowers it, with all that lies in it: `by` gives the metres for a cell, and `where` has all those that it is not nothing for. */
+export function move( chart: Chart, { i0, j0, i1, j1 }: Cells, by: ( k: number ) => number ): void {
 
-	const { rock, hollows, laid } = chart;
+	const { rock, hollows, laid, w } = chart;
 	for ( const { line } of hollows ) for ( let o = 0; o < line.length; o += POINT ) line[ o + 1 ] += by( cellAt( chart, line[ o ], line[ o + 2 ] ) );
-	for ( let k = 0; k < rock.length; k ++ ) {
+	for ( let j = j0; j < j1; j ++ ) for ( let k = j * w + i0; k < j * w + i1; k ++ ) {
 
 		const m = by( k );
 		if ( ! m ) continue;
@@ -92,8 +94,12 @@ export function looseOn( chart: Chart ): Float64Array | null {
 /** a layer thinner than this is not there, metres */
 const THIN = 0.1;
 
-/** each layer has so many numbers for its beds */
-const BEDS = 65536;
+/** how many kinds of rock may lie side by side in one layer, and how many numbers each has for its beds, half of them below nought */
+export const KINDS = 2 ** 14, BEDS_OF_ONE = 2 ** 11;
+/** how many numbers a layer has for its beds, as many below nought as above */
+const BEDS = 2 * KINDS * BEDS_OF_ONE;
+/** which layer a bed is in: 0 for the rock there was from the first */
+export const layerOf = ( bed: number ): number => Math.floor( bed / BEDS + 0.5 );
 
 /** The rock of a world: what has been laid on its first chart so far, and under that the rock there was from the first. `finer` is the chart that asks, if it is another one. */
 export function withLaid( first: Chart, base: Rock, kinds: Record<string, Rock>, finer: Chart | null ): Rock {
@@ -135,6 +141,7 @@ export function withLaid( first: Chart, base: Rock, kinds: Record<string, Rock>,
 		wear: asked( 'wear' ), stands: asked( 'stands' ), rests: asked( 'rests' ),
 		clears: base.clears,
 		cracks: base.cracks,
+		firm: base.firm,
 		bed( x, y, z ) {
 
 			find( x, y, z );
@@ -149,7 +156,7 @@ export function withLaid( first: Chart, base: Rock, kinds: Record<string, Rock>,
 		},
 		hardness( bed ) {
 
-			const l = Math.floor( bed / BEDS + 0.5 );
+			const l = layerOf( bed );
 			return ( l ? kinds[ laid[ l - 1 ].kind ] : base ).hardness( bed - l * BEDS );
 
 		},

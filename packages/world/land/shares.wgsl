@@ -3,7 +3,7 @@
 // near the sea. The ground is painted by it and the grass is sown by it, so that they agree.
 const LAYERS = 11u;
 const SAND = 0u; const WET = 1u; const PEBBLES = 2u; const GRAVEL = 3u; const SOIL = 4u; const WOOD = 5u; const TURF = 6u; const SCREE = 7u; const CLIFF = 8u; const LIME = 9u; const SEABED = 10u;
-@group( 0 ) @binding( 9 ) var maps: texture_2d<f32>;            // open to the sky, wood, wet, level
+@group( 0 ) @binding( 9 ) var maps: texture_2d<f32>;            // open to the sky, wood, wet, and how dry, cold or burnt ( format.ts `climateOf` )
 @group( 0 ) @binding( 11 ) var smoothly: sampler;
 @group( 0 ) @binding( 13 ) var lottery: texture_2d<f32>;         // a square of lots, over and over
 @group( 0 ) @binding( 14 ) var rolling: sampler;
@@ -48,7 +48,10 @@ fn greenOf( broad: f32, close: f32, wet: f32 ) -> vec3f {
 
 }
 
-struct Shares { share: array<f32, LAYERS>, bare: f32, soaked: f32, broad: f32, close: f32, small: f32, seen: vec4f }
+struct Shares { share: array<f32, LAYERS>, dry: f32, burnt: f32, snows: f32, bare: f32, soaked: f32, broad: f32, close: f32, small: f32, seen: vec4f }
+/** How high snow stays all the year: where it is always cold, `climate` 0, from under the sea's height up. */
+fn snowsFrom( climate: f32 ) -> f32 { return mix( frame.world.y, -900.0, smoothstep( 0.44, 0.06, climate ) ); }
+
 /** `what`: how hard the rock is there, a lot of its bed's own, how loose the ground is, how wet; `wide`: how much of the ground a pixel sees, metres. */
 fn sharesAt( at: vec3f, n: vec3f, what: vec4f, wide: f32 ) -> Shares {
 
@@ -80,6 +83,31 @@ fn sharesAt( at: vec3f, n: vec3f, what: vec4f, wide: f32 ) -> Shares {
 	o.share[ SAND ] = shore * ( 1 - soaked );
 	o.share[ WET ] = shore * soaked * ( 1 - sunk );
 	o.share[ SEABED ] = sunk;
+	// ( where it hardly rains nothing grows: sand lies there where the wind has brought it, and between that the stones it has left )
+	let dry = smoothstep( 0.56, 0.68, seen.w + 0.054 * broad + 0.03 * ruffled );
+	// ( and what fire has burnt is as bare, but the loose ground there is broken rock and ash )
+	let burnt = smoothstep( 0.86, 0.95, seen.w + 0.03 * broad + 0.02 * ruffled );
+	if ( dry > 0 ) {
+
+		let blown = smoothstep( 0.3, 0.7, what.z + 0.15 * ruffled ) * ( 1 - bed );
+		for ( var i = 0u; i < LAYERS; i ++ ) { if ( i != SEABED && i != WET ) { o.share[ i ] *= 1 - dry; } }
+		o.share[ SAND ] += dry * ( 1 - sunk ) * ( 1 - soaked ) * mix( 0.45 + 0.3 * close, 1.0, blown ) * ( 1 - 0.8 * burnt );
+		o.share[ GRAVEL ] += dry * ( 1 - sunk ) * ( 1 - blown ) * ( 0.6 - 0.3 * close );
+		o.share[ SCREE ] += burnt * ( 1 - sunk ) * ( 1 - soaked ) * ( 0.65 + 0.4 * broad );
+
+	}
+	// ( and under the snow and between its last patches there are only stones )
+	let snows = smoothstep( -260, 160, at.y - snowsFrom( seen.w ) + 160 * broad );
+	if ( snows > 0 ) {
+
+		for ( var i = 0u; i < LAYERS; i ++ ) { if ( i != SEABED && i != WET ) { o.share[ i ] *= 1 - snows; } }
+		o.share[ SCREE ] += snows * ( 1 - sunk ) * ( 1 - soaked ) * 0.8;
+		o.share[ GRAVEL ] += snows * ( 1 - sunk ) * ( 1 - soaked ) * ( 0.5 + 0.4 * close );
+
+	}
+	o.dry = dry;
+	o.burnt = burnt;
+	o.snows = snows;
 	o.bare = bare;
 	o.soaked = soaked;
 	o.broad = broad;

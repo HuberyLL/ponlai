@@ -1,5 +1,5 @@
 // What every shader of a picture knows: where it is seen from, where the light comes from, and how the sun's shadows lie.
-const SQUARES = 2u;
+const SQUARES = 3u;
 struct Frame {
 	toClip: mat4x4f,        // with the picture's shift
 	fromClip: mat4x4f,
@@ -11,13 +11,13 @@ struct Frame {
 	size: vec4f,            // the picture's width and height, and one over them
 	shift: vec4f,           // of this picture and of the last, in parts of the picture
 	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
-	world: vec4f,           // half the world's side; the fourth: whether the last picture is worth anything
+	world: vec4f,           // half the world's side; how high snow stays; how many of the squares there are; the fourth: whether the last picture is worth anything
 	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
-	squares: array<mat4x4f, SQUARES>,           // from the world into each of the sun's squares
+	squares: array<mat4x4f, SQUARES>,           // from the world into each of the sun's squares ( light/Squares.ts ), as many as `world` says
 	reach: array<vec4f, SQUARES>,               // how wide a square is, metres, how deep, and one over its texels
 	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl )
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
-	grounds: array<vec4f, 2>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
+	grounds: array<vec4f, 3>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
 	rain: vec4f,            // how hard it rains, 1 a downpour; how wet that has left what lies open: up to 0.6 water soaks in, then it stands on things as a film; how much drips from the crowns; and whether `roofs` ( rain/rained.wgsl ) tells of what stands here
 	falls: vec4f,           // how far the rain is blown aside for each metre that it falls; and the corner of the square that `roofs` tells of
 }

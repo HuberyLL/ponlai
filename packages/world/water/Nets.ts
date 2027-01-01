@@ -6,9 +6,9 @@ import { MAP } from '../land/format.ts';
 import { planesOf, shows, type Matrix, type Vec } from '../maths.ts';
 import { NUMBERS, type Rivers } from './Rivers.ts';
 
-/** patches along a ring's side ( surface.wgsl `PATCHES` ), how far half of the first ring's side is, metres, and how many rings there are, and over a river that really moves */
+/** patches along a ring's side ( surface.wgsl `PATCHES` ), how far half of the first ring's side is, metres, and how many rings there are ( surface.wgsl `RINGS`: to past where it ends, `endOf` there, under an eye twenty kilometres up ), and over a river that really moves */
 export const PATCHES = 16;
-const NEAREST = 19.2, RINGS = 13, FLOWS = 3;
+const NEAREST = 19.2, RINGS = 15, FLOWS = 3;
 /** waves take no corner farther than this from where it rests, metres; and over a river that really moves, which falls, none higher or lower */
 const MOVED = 12, FALLS = 80;
 /** where the land lies so high over the sea everywhere no water of it is seen: surface.wgsl's HIGHEST, and as much as the ground near by may lie lower than the world's map of it has it, metres */
@@ -32,8 +32,8 @@ export class Nets {
 	/** the balls that the rivers' pieces lie in */
 	private readonly balls: Float32Array;
 
-	/** `height`: how high the world lies, `size`: how wide it is, `level`: its sea's. */
-	constructor( kit: Kit, height: Float32Array, size: number, level: number, rivers: Rivers ) {
+	/** `height`: how high the world lies, `size`: how wide it is, `level`: its sea's; `dropped`: the pieces that are falls ( Falls.ts ). */
+	constructor( kit: Kit, height: Float32Array, size: number, level: number, rivers: Rivers, dropped: ReadonlySet<number> ) {
 
 		this.kit = kit;
 		this.size = size;
@@ -52,7 +52,7 @@ export class Nets {
 		for ( let k = 0; k < rivers.count; k ++ ) {
 
 			const [ ax, ay, az, ah ] = rivers.told.slice( k * NUMBERS, k * NUMBERS + 4 ), [ bx, by, bz, bh ] = rivers.told.slice( k * NUMBERS + 8, k * NUMBERS + 12 );
-			this.balls.set( [ ( ax + bx ) / 2, ( ay + by ) / 2, ( az + bz ) / 2, Math.hypot( bx - ax, by - ay, bz - az ) / 2 + Math.max( ah, bh ) + BANKS ], k * 4 );
+			this.balls.set( [ ( ax + bx ) / 2, ( ay + by ) / 2, ( az + bz ) / 2, dropped.has( k ) ? - 1e9 : Math.hypot( bx - ax, by - ay, bz - az ) / 2 + 1.5 * Math.max( ah, bh ) + 2 * BANKS ], k * 4 );
 
 		}
 

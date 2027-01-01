@@ -6,10 +6,11 @@
 import type { Blocks, Chart, Cracks, Ground, Heap, Piece, Process, Setting, Spot } from './types.ts';
 import type { Part } from './evaluate.ts';
 import { cellAt, cellX, cellZ, linearAt, newChart, smoothAt } from './chart.ts';
-import { airAt, hollowsIn, POINT, wall } from './hollow.ts';
+import { bowlsIn } from './bowls.ts';
+import { airAt, hollowsBy, hollowsIn, lowestBy, lowestOf, wall } from './hollow.ts';
 import { filled } from './laid.ts';
 import { cracked, FREE, owner } from './refine.ts';
-import { clamp, layered, roundMax } from './maths.ts';
+import { clamp, layered, ramp, roundMax } from './maths.ts';
 
 /** what the last level adds is seen by whoever looks closer than this, metres */
 const CLOSE = 5;
@@ -47,7 +48,7 @@ export function join( set: Setting, above: Chart, cell: number, parts: Part[], x
 	}
 	for ( let k = 0; k < chart.rock.length; k ++ ) if ( chart.part[ k ] < 0 ) chart.rock[ k ] = chart.low[ k ] = smoothAt( above, above.rock, cellX( chart, k ), cellZ( chart, k ) );
 	if ( cracked( set.rock, cell ) ) chart.blocks = joinBlocks( parts, set, chart );
-	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], hollows: hollowsIn( above.hollows, x0, z0, x1, z1, DEEP ), close };
+	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], hollows: hollowsIn( above.hollows, x0, z0, x1, z1, DEEP ), bowls: bowlsIn( above.bowls, x0, z0, x1, z1 ), close };
 	settle( g );
 	return g;
 
@@ -304,8 +305,9 @@ const BLADE = 6;
 /** the distance to rock, once the hollows are taken out of it */
 function hollowed( g: Ground, d: number, x: number, y: number, z: number, width: number ): number {
 
-	if ( ! g.hollows.length ) return d;
-	let air = airAt( g.hollows, x, y, z ), { under } = wall;
+	const hollows = g.hollowsBy?.( x, y, z ) ?? g.hollows;
+	if ( ! hollows.length ) return d;
+	let air = airAt( hollows, x, y, z ), { under } = wall;
 	// where two hollows meet, the blade of rock between them is worn round, and nothing drops off its edge or its tip would hang
 	const blade = Math.max( 0, BLADE - wall.next );
 	air -= blade * blade / ( 4 * BLADE );
@@ -337,6 +339,22 @@ const uneven = ( set: Setting, x: number, y: number, z: number, width: number ):
 /** as far as all that a closer look adds to the ground takes it up or down, metres */
 const ROUGH = 2;
 
+/** slopes under the first have no wall that could stand back, and over the second are all wall, rise over run */
+const WALLS = [ 0.9, 2.2 ];
+
+/** Signed distance to ground of which parts stand back ( `back` in types.ts ), where without that it is `s` high and rises by `sx` and `sz`: at its face as somebody can tell who looks this closely, and never more than it is anywhere near. */
+function standsBack( g: Ground, back: NonNullable<Process[ 'back' ]>, x: number, y: number, z: number, width: number, s: number, sx: number, sz: number, slope: number, far: number ): number {
+
+	const { chart } = g, ox = - sx / slope, oz = - sz / slope, highAt = ( out: number ): number => linearAt( chart, chart.low, x + ox * out, z + oz * out );
+	// ( only what has as much rock behind it can: a blade or the tip of a peak would be cut down to a needle )
+	const full = back.most * ramp( WALLS[ 0 ], WALLS[ 1 ], slope ), most = full * ramp( 0, 0.8 * slope * full + 1, highAt( - full ) - y );
+	const least = Math.min( s, highAt( 0.5 * most ), highAt( most ) );
+	if ( y <= least ) return ( y - least ) / far;
+	const out = back.at( g.set, x, y, z, width ) * most / back.most;
+	return clamp( ( y - Math.min( s, highAt( out ) ) ) / far, - 3 * width, 3 * width );
+
+}
+
 /** Signed distance to the ground of an area, without the pieces that have come away. */
 function groundAt( g: Ground, x: number, y: number, z: number, width: number ): number {
 
@@ -346,6 +364,7 @@ function groundAt( g: Ground, x: number, y: number, z: number, width: number ): 
 	const over = y - s - ( loose > 0 && chart.blocks ? filled( bump, ROUGH, loose ) : bump ), steep = sx * sx + sz * sz, far = Math.sqrt( 1 + Math.min( 9, steep ) ), d = over / far;
 	if ( ! chart.blocks ) {
 
+		if ( d < 0 && steep > WALLS[ 0 ] * WALLS[ 0 ] ) for ( const { back } of g.close ) if ( back ) return standsBack( g, back, x, y, z, width, s, sx, sz, Math.sqrt( steep ), far );
 		if ( width >= CLOSE || Math.abs( d ) >= 6 ) return d;
 		// straight out of the slope, and under what lies loose there
 		const t = over / ( 1 + steep );
@@ -383,7 +402,9 @@ export function nearby( g: Ground, x0: number, z0: number, x1: number, z1: numbe
 	// a piece brings along what was hollow in it, from where it was
 	const from = pieces.map( ( { centre: [ x, , z ], reach: r } ) => [ x - r, z - r, x + r, z + r ] ), all = [ [ x0, z0, x1, z1 ], ...from ];
 	const box = all.reduce( ( a, b ) => [ Math.min( a[ 0 ], b[ 0 ] ), Math.min( a[ 1 ], b[ 1 ] ), Math.max( a[ 2 ], b[ 2 ] ), Math.max( a[ 3 ], b[ 3 ] ) ] );
-	return { ...g, pieces, hollows: hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] ) };
+	const hollows = hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] );
+	// ( no place is told to be deeper in the rock than `DEEP` )
+	return { ...g, pieces, hollows, hollowsBy: hollowsBy( hollows, DEEP + 2 * BLADE ), lowestBy: lowestBy( hollows ), bowls: bowlsIn( g.bowls, x0, z0, x1, z1 ) };
 
 }
 
@@ -519,6 +540,8 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 
 	const { chart } = g, { low } = chart, b = chart.blocks;
 	let lo = Infinity, hi = - Infinity;
+	// ( where a wall stands back the ground is as high as it is so far out from there )
+	for ( const { back } of g.close ) if ( back ) reach += back.most;
 	const p = cellAt( chart, x - reach, z - reach ), q = cellAt( chart, x + reach, z + reach );
 	for ( let j = Math.floor( p / chart.w ); j <= Math.floor( q / chart.w ); j ++ ) for ( let i = p % chart.w; i <= q % chart.w; i ++ ) {
 
@@ -543,12 +566,7 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 		}
 
 	}
-	for ( const { line } of g.hollows ) for ( let p = 0; p < line.length - POINT; p += POINT ) {
-
-		const o = p + POINT, wide = Math.max( line[ p + 3 ], line[ o + 3 ] ) + reach + 6;
-		if ( Math.max( line[ p ], line[ o ] ) + wide > x && Math.min( line[ p ], line[ o ] ) - wide < x && Math.max( line[ p + 2 ], line[ o + 2 ] ) + wide > z && Math.min( line[ p + 2 ], line[ o + 2 ] ) - wide < z ) lo = Math.min( lo, line[ p + 1 ], line[ o + 1 ] );
-
-	}
+	lo = Math.min( lo, g.lowestBy ? g.lowestBy( x, z, reach + 6 ) : lowestOf( g.hollows, x, z, reach + 6 ) );
 	for ( const s of g.pieces ) {
 
 		const dx = x - s.at[ 0 ], dz = z - s.at[ 2 ], r = s.reach + reach;
@@ -557,5 +575,6 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 	}
 	out[ 0 ] = lo - 5;
 	out[ 1 ] = hi + 5;
+	for ( const p of g.close ) p.spans?.( g, x, z, reach, out );
 
 }

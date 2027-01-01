@@ -32,7 +32,8 @@ const OWN_FACES = 4;
 	let far = distance( p, frame.eye.xyz );
 	let face = textureLoad( faces, at.xy, 0 );
 	let river = face.w >= 1.5;
-	let foam = face.w - select( 0.0, 2.0, river );
+	let falls = face.w >= 4.5;
+	let foam = select( face.w - select( 0.0, 2.0, river ), 1.0, falls );
 	let n = round8( face.xy );
 	let turn = woven( vec2f( at.xy ), frame.lens.z );
 	let sun = frame.sun.xyz;
@@ -153,8 +154,10 @@ const OWN_FACES = 4;
 		c = mix( c, colour * given + froth.w * ( seen + glint_ ), foam );
 
 	}
+	// ( what falls is drops and air: light goes round in it, so that it is white on all sides )
+	if ( falls ) { c = RIVER_THICK * ( sunny * max( 0.42 + 0.58 * dot( n, sun ), 0.12 ) + mix( above, skyLight( n ), 0.6 ) ) / PI; }
 	// ( no hard edge where the water ends )
-	if ( ground > 0 ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.03, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) ) ); }
+	if ( ground > 0 && ! falls ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.03, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) ) ); }
 
 	let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
 	let d_ = aloft( way );

@@ -94,9 +94,11 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Whether every shader and pipeline of the frame can be made, on the pages themselves and without drawing (no turn on the card) | `tools/world/verify-compiles.mjs` |
 | Whether the pages on the small land (`cameras.html`, `motions.html`, `adept.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
 | Cook a world: grow all of a recipe's ground and cut it into tiles of every fineness | `tools/world/cook.mjs` |
+| Shape a world while looking at it: each saved change of its recipe is cooked into it, that alone | `tools/world/shape.mjs` |
 | Work out of a cooked world where what grows, where buildings stand and what water does | `tools/world/plant.mjs` |
 | What a world's small plants look like from where they are no longer drawn | `tools/world/cover.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
+| Make a cooked world small enough for a page to fetch it over a network as one goes; whether it is still the same (`--check`) | `tools/world/squeeze.mjs` |
 | Bake the surfaces of the ground | `tools/world/surfaces.mjs` |
 | Build what stands in the world, plants, stones, buildings and items, for the detail system | `tools/world/things.mjs` |
 | The ground's colour by place (renders), and points over what stands on it, for the light between things | `tools/world/soil.mjs`, `tools/world/strew.mjs` |
@@ -185,6 +187,7 @@ The generator, which the open world's ground comes from: `packages/terrain/kerne
 | Question | Tool |
 | --- | --- |
 | What a recipe of the generator grows, as a grey model seen from given cameras (`--law`: the same recipe where another law holds) | `tools/terrain/grey.mjs` |
+| How a whole world of a recipe is laid out and how large it reads: a map, and views of tens of kilometres | `tools/terrain/far.mjs` |
 | Whether the generator keeps its promises: no landform named in its kernel, no seam between two areas, nothing left hanging, nothing lost of what is laid or blown about, standing water held in, no pit under ice without a bottom, the same ground in any order and on any machine | `tools/terrain/verify-terrain.mjs` |
 
 ## State: the check of a world's state (`tools/state/`)

@@ -99,6 +99,80 @@ export function airAt( all: Hollow[], x: number, y: number, z: number ): number 
 
 }
 
+/** The lowest floor of some hollows within `reach` metres of a place, or Infinity where there is none. */
+export function lowestOf( all: Hollow[], x: number, z: number, reach: number ): number {
+
+	let low = Infinity;
+	for ( const { line } of all ) for ( let p = 0; p < line.length - POINT; p += POINT ) {
+
+		const o = p + POINT, wide = Math.max( line[ p + 3 ], line[ o + 3 ] ) + reach;
+		if ( Math.max( line[ p ], line[ o ] ) + wide > x && Math.min( line[ p ], line[ o ] ) - wide < x && Math.max( line[ p + 2 ], line[ o + 2 ] ) + wide > z && Math.min( line[ p + 2 ], line[ o + 2 ] ) - wide < z ) low = Math.min( low, line[ p + 1 ], line[ o + 1 ] );
+
+	}
+	return low;
+
+}
+
+/** The same as `lowestOf`, for asking many places with the same reach: they are sorted by squares a few times as wide as that. */
+export function lowestBy( all: Hollow[] ): ( x: number, z: number, reach: number ) => number {
+
+	const squares = new Map<number, Hollow[]>();
+	let of = NaN;
+	return ( x, z, reach ) => {
+
+		if ( reach !== of ) { squares.clear(); of = reach; }
+		const side = Math.max( 64, 4 * reach ), a = Math.floor( x / side ), c = Math.floor( z / side ), key = ( a + 32768 ) * 65536 + c + 32768;
+		let near = squares.get( key );
+		if ( ! near ) squares.set( key, near = hollowsIn( all, a * side, c * side, ( a + 1 ) * side, ( c + 1 ) * side, reach ) );
+		return lowestOf( near, x, z, reach );
+
+	};
+
+}
+
+/** the side of the cubes that a place is looked up in, metres, and how many times as wide those are that they are sorted from, up to the widest */
+const CUBE = 48, WIDER = 4, WIDEST = 768;
+
+/**
+ * Those stretches of some hollows that a place can be less than `far` metres from by `airAt`, for asking many places: up to there `airAt` says the
+ * same of them as of all. Where hundreds of halls are dug into one mountain few are near any one place.
+ */
+export function hollowsBy( all: Hollow[], far: number, side = CUBE ): ( x: number, y: number, z: number ) => Hollow[] {
+
+	const cubes = new Map<number, Hollow[]>(), wider = side < WIDEST ? hollowsBy( all, far, side * WIDER ) : () => all;
+	let last = NaN, found: Hollow[] = [];
+	return ( x, y, z ) => {
+
+		const a = Math.floor( x / side ), b = Math.floor( y / side ), c = Math.floor( z / side ), key = ( ( a + 32768 ) * 65536 + c + 32768 ) * 4096 + b + 2048;
+		if ( key === last ) return found;
+		last = key;
+		const known = cubes.get( key );
+		if ( known ) return found = known;
+		found = [];
+		const mx = ( a + 0.5 ) * side, my = ( b + 0.5 ) * side, mz = ( c + 0.5 ) * side;
+		for ( const { id, line } of wider( x, y, z ) ) {
+
+			let from = - 1;
+			for ( let p = 0; p < line.length - POINT; p += POINT ) {
+
+				const o = p + POINT, w = Math.max( line[ p + 3 ], line[ o + 3 ] ), h = ROUND * Math.max( line[ p + 4 ], line[ o + 4 ] ), small = Math.min( line[ p + 3 ], line[ o + 3 ], ROUND * line[ p + 4 ], ROUND * line[ o + 4 ] );
+				const y0 = line[ p + 1 ] + MIDDLE * line[ p + 4 ], y1 = line[ o + 1 ] + MIDDLE * line[ o + 4 ];
+				const out = Math.max( 0, across( line, p, mx, mz ).d - side * Math.SQRT1_2 ) / w, over = Math.max( 0, Math.min( y0, y1 ) - my - side / 2, my - side / 2 - Math.max( y0, y1 ) ) / h;
+				const near = ! ( small * ( Math.sqrt( out * out + over * over ) - 1 ) > far );
+				if ( near && from < 0 ) from = p;
+				if ( ! near && from >= 0 ) { found.push( { id, line: line.subarray( from, o ) } ); from = - 1; }
+
+			}
+			if ( from >= 0 ) found.push( { id, line: line.subarray( from ) } );
+
+		}
+		cubes.set( key, found );
+		return found;
+
+	};
+
+}
+
 /**
  * The ground where a roof is down, or Infinity where none is: what has come down lies at its slope on
  * both sides of the bed. Only what lies `inside` metres within the walls counts.

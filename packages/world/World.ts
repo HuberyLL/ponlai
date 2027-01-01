@@ -41,7 +41,7 @@ import { type Cooked, MAP, type Tile } from './land/format.ts';
 import type { Surfaces } from './land/Surfaces.ts';
 import type { Lamp } from '../render/light/index.ts';
 import common from '../render/light/common.wgsl?raw';
-import { type Read, Tiles } from './land/Tiles.ts';
+import { LEVELS, type Read, Tiles } from './land/Tiles.ts';
 import { Around, GIVES, type Told as Surfaced } from './light/Around.ts';
 import hollow from './light/hollow.wgsl?raw';
 import faces from './light/faces.wgsl?raw';
@@ -69,8 +69,10 @@ import wet from './water/water.wgsl?raw';
 const LIMIT = 2, FULL = 0.92, NEARLY = 0.75, AT_ALL = 6;
 /** the side of the square of lots that the ground wanders by ( shares.wgsl ) */
 const LOTS = 256;
+/** So many numbers of each of the squares there are, and none of those there might be. */
+const inAll = ( of: number[], each: number ): number[] => [ ...of, ...new Array<number>( SQUARES * each - of.length ).fill( 0 ) ];
 /** where in the frame's numbers those of the rain begin, bytes ( picture/frame.wgsl `rain` ) */
-const RAINS = 4 * ( 16 * 4 + 4 * 8 + 20 * SQUARES.length + 16 );
+const RAINS = 4 * ( 16 * 4 + 4 * 8 + 20 * SQUARES + 8 + LEVELS );
 /** which way the wind blows over the ground */
 const BLOWS = [ 0.86, 0.51 ] as const;
 /** how fast a fresh breeze is where beasts and people stand, metres a second */
@@ -89,7 +91,7 @@ const EMBERS_BY_NIGHT = 0.3;
 /** Where the eye is and what it sees by. Angles in radians, `angle` in degrees; `hour` is the one that the sky begins with, 0 to 24, `time` the second it is; `mist`: how much the mist that lies low scatters, a metre; `still`: the clouds stand, and the hour; `lean`: how far the eye is laid over to its left. */
 export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number }
 
-/** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and level it is. */
+/** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and dry or cold it is. */
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array; /** what the small plants look like from afar ( tools/world/cover.mjs ), COVER by COVER places; none where there are none */ cover?: Uint8Array }
 
 /** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. `past`: what the last picture left for the one in between, where one is wanted: the two are drawn into in turns. */
@@ -139,7 +141,7 @@ export class OpenWorld {
 	private readonly rain: Rainfall;
 	readonly told: Told;
 	private readonly surfaces: Surfaces;
-	private readonly squares = new Squares( SUNS );
+	private readonly squares: Squares;
 	private whole: Whole | null = null;
 	private readonly drawns = new Sizes<Drawn>( free );
 	/** the last picture's hollows, in whatever size that was */
@@ -171,15 +173,16 @@ export class OpenWorld {
 		this.smoothly = kit.sampler( 'smoothly', true );
 		this.repeating = kit.sampler( 'repeating', true, 'repeat', 'repeat', 8 );
 		this.against = kit.device.createSampler( { label: 'against', compare: 'greater', magFilter: 'linear', minFilter: 'linear' } );
-		this.sunMaps = kit.texture( 'sun maps', 'depth32float', [ SUNS, SUNS, SQUARES.length ], TEXTURE.SAMPLED | TEXTURE.TARGET );
-		this.sunViews = Array.from( SQUARES, ( _, k ) => this.sunMaps.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
+		this.squares = new Squares( SUNS, cooked.size, cooked.high );
+		this.sunMaps = kit.texture( 'sun maps', 'depth32float', [ SUNS, SUNS, this.squares.sizes.length ], TEXTURE.SAMPLED | TEXTURE.TARGET );
+		this.sunViews = Array.from( this.squares.sizes, ( _, k ) => this.sunMaps.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
 		this.none = kit.texture( 'no light', 'rgba16float', [ 1, 1, 1 ], TEXTURE.SAMPLED, '3d' );
 		this.nobody = kit.buffer( 'nobody', 16 );
 		this.hides = new Hides( kit );
 		this.bareLaid = kit.texture( 'nothing laid', 'r32float', [ 1, 1 ], TEXTURE.SAMPLED );
 		this.fog = [ 0, 1, 2 ].map( ( k ) => kit.texture( `fog ${ k }`, 'rgba16float', [ 160, 90, 96 ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) );
 		this.from = from;
-		( { maps: this.maps, heights: this.heights } = this.fromAbove( from ) );
+		( { maps: this.maps, heights: this.heights } = this.fromAbove( from, cooked.climate ) );
 		const { cover = new Uint8Array( 4 ) } = from, places = Math.sqrt( cover.length / 4 );
 		this.covers = kit.texture( 'covers', 'rgba8unorm-srgb', [ places, places ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		kit.device.queue.writeTexture( { texture: this.covers }, cover, { bytesPerRow: places * 4 }, [ places, places, 1 ] );
@@ -204,11 +207,12 @@ export class OpenWorld {
 	get settled(): boolean { return this.tiles.settled && ! this.things.missing && this.guests.every( ( guest ) => guest.ready ?? true ); }
 
 	/** What is told of the world from above ( tools/world/plant.mjs ), and how high it lies. */
-	private fromAbove( { height, above }: FromAbove ): { maps: GpuTexture; heights: GpuTexture } {
+	private fromAbove( { height, above }: FromAbove, climate = false ): { maps: GpuTexture; heights: GpuTexture } {
 
-		const { kit } = this, usage = TEXTURE.SAMPLED | TEXTURE.COPY_DST, heights = kit.texture( 'heights', 'r32float', [ MAP, MAP ], usage ), maps = kit.texture( 'above', 'rgba8unorm', [ MAP, MAP ], usage );
+		// ( a world that does not tell of it is neither dry nor cold anywhere )
+		const told = climate ? above : above.map( ( v, k ) => k % 4 === 3 ? 128 : v ), { kit } = this, usage = TEXTURE.SAMPLED | TEXTURE.COPY_DST, heights = kit.texture( 'heights', 'r32float', [ MAP, MAP ], usage ), maps = kit.texture( 'above', 'rgba8unorm', [ MAP, MAP ], usage );
 		kit.device.queue.writeTexture( { texture: heights }, height, { bytesPerRow: MAP * 4 }, [ MAP, MAP, 1 ] );
-		kit.device.queue.writeTexture( { texture: maps }, above, { bytesPerRow: MAP * 4 }, [ MAP, MAP, 1 ] );
+		kit.device.queue.writeTexture( { texture: maps }, told, { bytesPerRow: MAP * 4 }, [ MAP, MAP, 1 ] );
 		return { maps, heights };
 
 	}
@@ -290,7 +294,7 @@ export class OpenWorld {
 		const turns = this.squares.turn( still, sun, this.tiles.turn, n, ! last ), { shown: squares } = this.squares;
 		const numbers = [
 			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, sunWide, 0, 0, 0, sky.gain, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
-			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, 0, 0, last ? 1 : 0, ...BLOWS, blows, look.mist, ...squares.flatMap( ( s ) => [ ...s.matrix ] ), ...squares.flatMap( ( s ) => [ 2 * SQUARES[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), last?.time ?? look.time, this.mean.count, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
+			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, this.cooked.snow ?? 1e6, squares.length, last ? 1 : 0, ...BLOWS, blows, look.mist, ...inAll( squares.flatMap( ( s ) => [ ...s.matrix ] ), 16 ), ...inAll( squares.flatMap( ( s ) => [ 2 * this.squares.sizes[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), 4 ), last?.time ?? look.time, this.mean.count, 0, 0, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
 		];
 		kit.device.queue.writeBuffer( uniform, 0, Float32Array.from( numbers ) );
 		this.last = { still: still.clip, shift, time: look.time, look: { ...look, eye: [ ...look.eye ] }, back: view.back, gone, drawn: t.drawn };
@@ -353,7 +357,7 @@ export class OpenWorld {
 			for ( const far of fars ) far.draw( over, 'eye', uniform, smoothly );
 			over.end();
 			const coating = encoder.beginComputePass( { label: 'ground, coat' } );
-			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, coat ], 'main', { FETCHED: FETCHED[ 2 ], BEGINS } ).run( coating, { ...lies, covers: this.covers, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0, FETCHED: FETCHED[ 2 ], BEGINS } ).run( coating, { ...lies, covers: this.covers, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 			coating.end();
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, { ...water.lies, roofs: lies.roofs } );
 			// ( the things and the ground have told of every pixel by now: a guest that stands before them tells of its own )
@@ -419,7 +423,7 @@ export class OpenWorld {
 
 			const aloft = [ ALOFT, frame, shadows ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
 			run( 'fog fill', [ ...aloft, fog ], { last: this.fog[ was ], cells: this.fog[ now ], maps: this.maps, grounds: water.lies.grounds, airs: this.around?.airs ?? this.none }, 40, 23, 24, 'fill', RIMS );
-			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ], glows: this.around?.glowing ?? this.none }, 20, 12, 1, 'gather', RIMS );
+			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ], glows: this.around?.glowing ?? this.none, mists: water.falls.mists }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows, near: t.near, nearer: this.nearer }, ...half );
 			this.hollowed = hollows;
 			run( 'light', [ ...aloft, kinds, seas, SOAKED, WGSL.spread, this.casts.maps.code, casts, light ], { ...water.lies, ...this.casts.maps.bindings, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted, skins: things.skins }, ...whole, 1, 'main', RIMS );

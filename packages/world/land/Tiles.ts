@@ -6,10 +6,10 @@
 // seam, and nothing of it ever changes at once: neither where the eye moves on nor when a tile comes in.
 import { BUFFER, type GpuBuffer, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { shows, type Vec } from '../maths.ts';
-import { ACROSS, BEFORE, bytesOf, cellOf, sideOf, TALL, type Tile, TOP, VERTEX } from './format.ts';
+import { ACROSS, BEFORE, cellOf, doubled, numbered, riseOf, sideOf, type Tile, VERTEX } from './format.ts';
 
-/** Where a world's tiles are read from: so many bytes from a place on. */
-export type Read = ( at: number, bytes: number ) => Promise<ArrayBuffer>;
+/** Where the bytes of a world's tiles come from ( format.ts ). */
+export type Read = ( tile: Tile ) => Promise<ArrayBuffer>;
 
 /** Hands out runs of a long buffer and takes them back. */
 class Room {
@@ -51,14 +51,14 @@ class Room {
 }
 
 /** A tile that is on the graphics card. */
-interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array; /** which of its quads lie over each part of it, once somebody has asked */ parts: Parts | null }
+interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array | Uint32Array; /** which of its quads lie over each part of it, once somebody has asked */ parts: Parts | null }
 /** into how many parts a tile's side is cut for that */
 const PARTS = 16;
 /** Which of a tile's quads lie over each part of it: those over part k stand in `list` from `begins[ k ]` on, up to where the next begins. */
 interface Parts { begins: Uint32Array; list: Uint32Array }
 
 /** ( Counted first and then written down: it is asked for in the middle of a walk, and may not take longer than the walk has. ) */
-function partsOf( data: Uint32Array, faces: Uint16Array, part: ( v: number ) => number ): Parts {
+function partsOf( data: Uint32Array, faces: Uint16Array | Uint32Array, part: ( v: number ) => number ): Parts {
 
 	const boxes = new Uint8Array( faces.length ), begins = new Uint32Array( PARTS * PARTS + 1 );
 	for ( let q = 0; q < faces.length; q += 4 ) {
@@ -93,8 +93,10 @@ const over = ( g: Ground ): number => 3 * cellOf( g.tile.level );
 /** A tile that is drawn, and which of its quarters, one bit each: the others are drawn finer. */
 export interface Shown { ground: Ground; quarters: number }
 
-/** how many corners, sides of triangles and tiles there is room for: all that the levels reach, and a third more */
-const CORNERS = 12e6, SIDES = 7.2e7, SLOTS = 2048;
+/** How many corners, sides of triangles and tiles there is room for: over open land all that the levels reach, and a third more. Among mountains a tile has several times as many: there no more than so great a share of the room is asked for, and every level reaches less far for it */
+const CORNERS = 12e6, SIDES = 7.2e7, SLOTS = 2048, FILLS = 0.88, LEAST = 0.5, EASES = 8;
+/** How many levels there may be: so many a picture's frame has room for ( picture/frame.wgsl `grounds` ). The widest of a world of 98 km is the ninth. */
+export const LEVELS = 12;
 /** how many tiles are fetched at once */
 const HANDS = 16;
 /** how many quads are put in their place in one picture, or one tile if that has more: some milliseconds' work */
@@ -112,6 +114,8 @@ export class Tiles {
 	private readonly kit: Kit;
 	private readonly read: Read;
 	private readonly half: number;
+	/** the widest level, and its tiles: they are always there */
+	private readonly widest: number;
 	private readonly top: Ground[];
 	private readonly corners = new Room( CORNERS );
 	private readonly sides = new Room( SIDES );
@@ -121,12 +125,16 @@ export class Tiles {
 	private readonly arrived: { ground: Ground; bytes: ArrayBuffer }[] = [];
 	private wanted: { ground: Ground; need: number }[] = [];
 	private busy = 0;
+	/** how full the room may get now, and whether a tile has found no place in it since that was last made less */
+	private fills = FILLS;
+	private full = false;
 	private frame = 0;
 	private readonly all: Ground[];
 	/** nothing of what was seen before is looked at any more: what is there may be drawn at once */
 	private jumped = true;
-	/** how far from the eye each level goes now, metres; the widest without end */
-	readonly reaches = new Float32Array( 8 ).fill( 1e9 );
+	/** how far from the eye each level goes now, metres; the widest without end; and how far it will, once it is all there */
+	readonly reaches = new Float32Array( LEVELS ).fill( 1e9 );
+	private readonly goals = new Float32Array( LEVELS ).fill( 1e9 );
 	/** what is drawn now */
 	shown: Shown[] = [];
 	/** another number each time that this, or how far its levels go, is not what it was in the last picture */
@@ -138,6 +146,8 @@ export class Tiles {
 		this.kit = kit;
 		this.read = read;
 		this.half = size / 2;
+		this.widest = list.reduce( ( most, t ) => Math.max( most, t.level ), 0 );
+		if ( this.widest >= LEVELS ) throw new Error( `ground of level ${ this.widest }: there is room for ${ LEVELS } levels` );
 		this.vertices = kit.buffer( 'ground vertices', CORNERS * VERTEX * 4 );
 		this.indices = kit.buffer( 'ground indices', SIDES * 2, BUFFER.INDEX | BUFFER.COPY_DST );
 		this.slots = kit.buffer( 'ground slots', SLOTS * 16 );
@@ -151,8 +161,8 @@ export class Tiles {
 		for ( const g of all.values() ) all.get( key( g.tile.level + 1, g.tile.i >> 1, g.tile.j >> 1 ) )?.under.push( g );
 		for ( const g of all.values() ) if ( g.under.length !== 4 ) g.under = [];
 		this.all = [ ...all.values() ];
-		this.top = this.all.filter( ( g ) => g.tile.level === TOP );
-		this.reaches.fill( 0, 0, TOP );
+		this.top = this.all.filter( ( g ) => g.tile.level === this.widest );
+		this.reaches.fill( 0, 0, this.widest );
 
 	}
 
@@ -168,6 +178,7 @@ export class Tiles {
 	jump(): void {
 
 		this.jumped = true;
+		this.fills = FILLS;
 
 	}
 
@@ -184,22 +195,57 @@ export class Tiles {
 			ground.waiting = false;
 
 		}
-		// how far each level is there without a gap
-		const { reaches } = this, whole = Array.from( { length: TOP }, ( _, level ) => REACH * cellOf( level ) );
-		this.wanted = [];
+		// ( what lies in the room leaves gaps that no other tile fits in: then less is asked for, or the same tile would be read again and again and never have a place )
+		if ( this.full && this.frame % EASES === 0 ) {
+
+			this.fills = Math.max( LEAST, this.fills - 0.03 );
+			this.full = false;
+
+		}
+		const { reaches, goals, widest, fills } = this, near: { g: Ground; share: number }[] = [], takes = [ 0, 0, 0 ];
 		for ( const g of this.all ) {
 
-			const { level } = g.tile, far = level === TOP ? 0 : Tiles.far( g, eye ), most = level === TOP ? 1 : REACH * cellOf( level );
-			if ( far > AHEAD * most ) continue;
+			const { level, vertices, quads } = g.tile, share = level === widest ? 0 : Tiles.far( g, eye ) / ( REACH * cellOf( level ) );
+			if ( share > AHEAD ) continue;
+			near.push( { g, share } );
+			takes[ 0 ] += vertices / CORNERS;
+			takes[ 1 ] += quads * 6 / SIDES;
+			takes[ 2 ] += 1 / SLOTS;
+
+		}
+		// where all that does not go into the room, the levels go so great a part of their way that it does
+		let part = 1;
+		if ( takes.some( ( t ) => t > fills ) ) {
+
+			near.sort( ( a, b ) => b.share - a.share );
+			for ( const { g: { tile }, share } of near ) {
+
+				if ( ! takes.some( ( t ) => t > fills ) ) break;
+				part = share / AHEAD;
+				takes[ 0 ] -= tile.vertices / CORNERS;
+				takes[ 1 ] -= tile.quads * 6 / SIDES;
+				takes[ 2 ] -= 1 / SLOTS;
+
+			}
+
+		}
+		for ( let level = widest - 1; level >= 0; level -- ) goals[ level ] = Math.max( 0, Math.min( part * REACH * cellOf( level ), TURNS * goals[ level + 1 ] - BESIDE * cellOf( level ) ) );
+		// how far each level is there without a gap
+		const whole = goals.slice();
+		this.wanted = [];
+		for ( const { g, share } of near ) {
+
+			const { level } = g.tile;
+			if ( share > 0 && share >= part * AHEAD ) continue;
 			if ( g.held ) { g.held.used = this.frame; continue; }
-			if ( level < TOP ) whole[ level ] = Math.min( whole[ level ], far );
+			if ( level < widest ) whole[ level ] = Math.min( whole[ level ], share * REACH * cellOf( level ) );
 			// ( a finer level goes nowhere without the coarser one )
-			if ( ! g.waiting ) this.wanted.push( { ground: g, need: far / most + ( TOP - level ) * 0.25 } );
+			if ( ! g.waiting ) this.wanted.push( { ground: g, need: share + ( widest - level ) * 0.25 } );
 
 		}
 		this.wanted.sort( ( a, b ) => a.need - b.need );
 		this.fetch();
-		for ( let level = TOP - 1; level >= 0; level -- ) {
+		for ( let level = widest - 1; level >= 0; level -- ) {
 
 			const most = Math.max( 0, Math.min( whole[ level ], TURNS * reaches[ level + 1 ] - BESIDE * cellOf( level ) ) );
 			reaches[ level ] = this.jumped ? most : Math.min( most, reaches[ level ] + REACH * cellOf( level ) / GROWS );
@@ -210,7 +256,8 @@ export class Tiles {
 		const visit = ( g: Ground ): void => {
 
 			let quarters = 15;
-			for ( const u of g.under ) if ( Tiles.far( u, eye ) < reaches[ u.tile.level ] ) { quarters &= ~ ( 1 << ( u.tile.i & 1 ) + 2 * ( u.tile.j & 1 ) ); visit( u ); }
+			// ( `held` is asked, too: the reach ends at the nearest tile that is not there, and as a number of 32 bits it may come out a hair farther )
+			for ( const u of g.under ) if ( u.held && Tiles.far( u, eye ) < reaches[ u.tile.level ] ) { quarters &= ~ ( 1 << ( u.tile.i & 1 ) + 2 * ( u.tile.j & 1 ) ); visit( u ); }
 			if ( quarters && g.held ) this.shown.push( { ground: g, quarters } );
 
 		};
@@ -238,7 +285,7 @@ export class Tiles {
 	/** Whether each level goes as far as it is to. */
 	get whole(): boolean {
 
-		return Array.from( { length: TOP } ).every( ( _, level ) => this.reaches[ level ] >= REACH * cellOf( level ) * 0.999 );
+		return Array.from( { length: this.widest } ).every( ( _, level ) => this.reaches[ level ] >= this.goals[ level ] * 0.999 );
 
 	}
 
@@ -249,7 +296,7 @@ export class Tiles {
 			const { ground } = this.wanted.shift()!, { tile } = ground;
 			ground.waiting = true;
 			this.busy ++;
-			void this.read( tile.at, bytesOf( tile ) ).then( ( bytes ) => { this.arrived.push( { ground, bytes } ); }, () => { ground.waiting = false; } ).finally( () => {
+			void this.read( tile ).then( ( bytes ) => { this.arrived.push( { ground, bytes } ); }, () => { ground.waiting = false; } ).finally( () => {
 
 				this.busy --;
 				this.fetch();
@@ -274,6 +321,7 @@ export class Tiles {
 				// (everything there is, is in use: its level goes only as far as it is there)
 				if ( vertex >= 0 ) this.corners.give( vertex, tile.vertices );
 				if ( index >= 0 ) this.sides.give( index, sides );
+				this.full = true;
 				return;
 
 			}
@@ -291,8 +339,8 @@ export class Tiles {
 		}
 		queue.writeBuffer( this.vertices, vertex * VERTEX * 4, data );
 		queue.writeBuffer( this.indices, index * 2, list );
-		queue.writeBuffer( this.slots, slot * 16, Float32Array.of( ground.x, tile.base, ground.z, ground.side ) );
-		ground.held = { slot, vertex, index, used: this.frame, data, faces, parts: null };
+		queue.writeBuffer( this.slots, slot * 16, Float32Array.of( ground.x, tile.base, ground.z, ground.side + doubled( tile ) / 16 ) );
+		ground.held = { slot, vertex, index, used: this.frame, data, faces: numbered( tile, faces ), parts: null };
 		this.there.add( ground );
 
 	}
@@ -339,7 +387,7 @@ export class Tiles {
 
 	private static under( { tile, held, x: x0, z: z0, side }: Ground, x: number, z: number, under: number ): number | null {
 
-		const { data, faces } = held!, step = side / ACROSS, px = ( x - x0 ) / step + BEFORE, pz = ( z - z0 ) / step + BEFORE;
+		const { data, faces } = held!, step = side / ACROSS, rise = riseOf( tile ), px = ( x - x0 ) / step + BEFORE, pz = ( z - z0 ) / step + BEFORE;
 		let most: number | null = null;
 		const X = ( k: number ): number => data[ k * VERTEX ] & 0xffff, Y = ( k: number ): number => data[ k * VERTEX ] >>> 16, Z = ( k: number ): number => data[ k * VERTEX + 1 ] & 0xffff;
 		const part = ( v: number ): number => Math.min( PARTS - 1, Math.max( 0, Math.floor( ( v - BEFORE ) / ACROSS * PARTS ) ) ), { begins, list } = held!.parts ??= partsOf( data, faces, part ), k = part( pz ) * PARTS + part( px );
@@ -349,7 +397,7 @@ export class Tiles {
 			if ( ! d ) return;
 			const u = ( ( px - ax ) * cz - ( pz - az ) * cx ) / d, v = ( bx * ( pz - az ) - bz * ( px - ax ) ) / d;
 			if ( u < 0 || v < 0 || u + v > 1 ) return;
-			const y = tile.base + ( Y( a ) + ( Y( b ) - Y( a ) ) * u + ( Y( c ) - Y( a ) ) * v ) * step * TALL;
+			const y = tile.base + ( Y( a ) + ( Y( b ) - Y( a ) ) * u + ( Y( c ) - Y( a ) ) * v ) * rise;
 			if ( y <= under && ( most === null || y > most ) ) most = y;
 
 		};
@@ -380,9 +428,9 @@ export class Tiles {
 
 			// ( those that follow each other go in one )
 			let count = 0;
-			const drawn = quarters >> k & 1;
-			for ( ; k < 4 && ( quarters >> k & 1 ) === drawn; k ++ ) count += tile.quarters[ k ];
-			if ( drawn && count ) { pass.drawIndexed( count * 6, 1, held!.index + first * 6, held!.vertex, held!.slot ); quads += count; }
+			const drawn = quarters >> k & 1, from = tile.firsts[ k ];
+			for ( ; k < 4 && ( quarters >> k & 1 ) === drawn && tile.firsts[ k ] === from; k ++ ) count += tile.quarters[ k ];
+			if ( drawn && count ) { pass.drawIndexed( count * 6, 1, held!.index + first * 6, held!.vertex + from, held!.slot ); quads += count; }
 			first += count;
 
 		}

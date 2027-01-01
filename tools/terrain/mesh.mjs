@@ -108,3 +108,56 @@ export function meshTile( solid, span, x0, z0, n, v, signs = v ) {
 	return { pos: Float32Array.from( pos ), nor: Float32Array.from( nor ), idx: Uint32Array.from( idx ), cells: Int32Array.from( cells ) };
 
 }
+
+/**
+ * The bodies of a mesh, each all that hangs together by its edges: which each triangle belongs to, by the number of one of them, and of each body the box it
+ * lies in, whether it is whole, having another triangle beyond every edge, and m³, less than nothing for a hole within the rock. What goes on past the
+ * square is not whole. Two that only share a corner are two: a wide step has one for all that passes through its cell.
+ */
+export function bodiesOf( { pos, idx } ) {
+
+	const n = pos.length / 3, many = idx.length / 3, root = Int32Array.from( { length: many }, ( _, t ) => t ), edges = new Map(), first = new Int32Array( idx.length ), much = new Int32Array( idx.length ), bodies = new Map();
+	const find = ( a ) => { while ( root[ a ] !== a ) a = root[ a ] = root[ root[ a ] ]; return a; };
+	for ( let q = 0; q < idx.length; q ++ ) {
+
+		// ( each edge has a number, the first triangle beside it, and how many more go along it one way than the other )
+		const t = Math.floor( q / 3 ), a = idx[ q ], b = idx[ q % 3 === 2 ? q - 2 : q + 1 ], key = a < b ? a * n + b : b * n + a;
+		let e = edges.get( key );
+		if ( e === undefined ) { edges.set( key, e = edges.size ); first[ e ] = t; } else root[ find( t ) ] = find( first[ e ] );
+		much[ e ] += a < b ? 1 : - 1;
+
+	}
+	for ( let t = 0; t < many; t ++ ) {
+
+		const r = root[ t ] = find( t ), body = bodies.get( r ) ?? { low: [ Infinity, Infinity, Infinity ], high: [ - Infinity, - Infinity, - Infinity ], triangles: 0, whole: true, volume: 0, from: pos.slice( idx[ r * 3 ] * 3, idx[ r * 3 ] * 3 + 3 ) };
+		const [ ax, ay, az, bx, by, bz, cx, cy, cz ] = [ 0, 1, 2, 3, 4, 5, 6, 7, 8 ].map( ( k ) => pos[ idx[ t * 3 + Math.floor( k / 3 ) ] * 3 + k % 3 ] - body.from[ k % 3 ] );
+		for ( let k = 0; k < 3; k ++ ) for ( let c = 0, o = idx[ t * 3 + k ] * 3; c < 3; c ++ ) { body.low[ c ] = Math.min( body.low[ c ], pos[ o + c ] ); body.high[ c ] = Math.max( body.high[ c ], pos[ o + c ] ); }
+		body.volume += ( ax * ( by * cz - bz * cy ) + ay * ( bz * cx - bx * cz ) + az * ( bx * cy - by * cx ) ) / 6;
+		body.triangles ++;
+		bodies.set( r, body );
+
+	}
+	for ( const e of edges.values() ) if ( much[ e ] ) bodies.get( root[ first[ e ] ] ).whole = false;
+	return { root, bodies };
+
+}
+
+/** The corners of some body of a mesh. */
+export const cornersOf = ( { idx }, root, r ) => { const all = new Set(); root.forEach( ( o, t ) => { if ( o === r ) for ( let e = 0; e < 3; e ++ ) all.add( idx[ t * 3 + e ] ); } ); return [ ...all ]; };
+
+/**
+ * Leaves out of a mesh what hangs on nothing: whatever is whole and less than `least` metres across, and what `hangs` says, which is asked with a body
+ * and its corners. Close by a steep wall the roughness of its rock now and then has a surface of its own, a stone in the air or a hole within the rock.
+ * Returns the mesh and which of its vertices are gone.
+ */
+export function withoutCrumbs( mesh, least, hangs = () => false ) {
+
+	const { pos, idx } = mesh, { root, bodies } = bodiesOf( mesh ), gone = new Uint8Array( pos.length / 3 ), off = new Set();
+	for ( const [ r, body ] of bodies ) if ( body.whole && Math.hypot( ...body.high.map( ( v, c ) => v - body.low[ c ] ) ) < least || hangs( body, () => cornersOf( mesh, root, r ) ) ) off.add( r );
+	if ( ! off.size ) return { mesh, gone };
+	const left = idx.filter( ( _, q ) => ! off.has( root[ Math.floor( q / 3 ) ] ) );
+	for ( const k of idx ) gone[ k ] = 1;
+	for ( const k of left ) gone[ k ] = 0;
+	return { mesh: { ...mesh, idx: left }, gone };
+
+}

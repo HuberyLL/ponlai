@@ -2,13 +2,14 @@
 //
 // A tool asks `window.__WORLD__` for pictures.
 import { BUFFER, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
-import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
+import { bytesOf, type Cooked, ENTRY, MAP, ONE, readTiles, type Tile, type Whole } from '../../packages/world/data.ts';
 import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { Clock } from '../scenes/Clock.ts';
 import { Loop } from '../stage/Loop.ts';
 import { DEFAULTS, file, Stage, tick, told } from '../stage/Stage.ts';
 import { Ruler } from './Ruler.ts';
 import { Tries, flameFile } from './Tries.ts';
+import { Unsqueezer } from './Unsqueezer.ts';
 import { Walker } from './Walker.ts';
 import type { Heard } from './Heard.ts';
 import type { Wild } from './Wild.ts';
@@ -34,6 +35,7 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	// ( a part of a file; one that comes back short is asked for once more, past what the browser has kept )
 	const some = async ( name: string, from: number, bytes: number ): Promise<ArrayBuffer> => {
 
+		if ( bytes === 0 ) return new ArrayBuffer( 0 );
 		for ( let k = 0; k < 3; k ++ ) {
 
 			const got = await file( place + name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, k === 0 ? 'default' : 'reload' );
@@ -43,8 +45,22 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 		throw new Error( `world: ${ name } does not hold ${ bytes } bytes from ${ from } on` );
 
 	};
-	const [ cooked, list, heights, above, crowd, rivers ] = await Promise.all( [ file( `${ place }world.json` ).then( told<Cooked> ), file( `${ place }tiles.list` ), some( 'maps.bin', 0, MAP * MAP * 4 ), file( `${ place }above.bin` ), file( `${ place }things.list` ), file( `${ place }rivers.bin` ) ] );
-	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) );
+	const cooked = told<Cooked>( await file( `${ place }world.json` ) ), hands = cooked.squeezed ? new Unsqueezer() : null;
+	/** one of the files that are read whole, as it is or from what is kept small of it */
+	const whole = async ( name: Whole, plain: () => Promise<ArrayBuffer> ): Promise<ArrayBuffer> => hands ? hands.open( name, await file( `${ place }${ name }.small` ) ) : plain();
+	const [ list, heights, above, crowd, rivers, tides, lie ] = await Promise.all( [
+		whole( 'tiles.list', () => file( `${ place }tiles.list` ) ), whole( 'maps', () => some( 'maps.bin', 0, MAP * MAP * 4 ) ), whole( 'above', () => file( `${ place }above.bin` ) ), file( `${ place }things.list` ), whole( 'rivers', () => file( `${ place }rivers.bin` ) ),
+		cooked.sea === null ? null : whole( 'tides', () => file( `artifacts/world/tides/${ cooked.name }.bin` ) ), hands && whole( 'places.list', () => file( `${ place }places.list` ) ),
+	] );
+	/** what colour the ground is from above. Where nobody has worked that out for this world it is grass all over: another world's would be wrong at every place */
+	const soilOf = async (): Promise<Surfaced[ 'soil' ]> => {
+
+		const own = cooked.soil ? place : 'artifacts/world/light/', { world, ...lies } = told<Omit<Surfaced[ 'soil' ], 'colours'> & { world: string }>( await file( `${ own }soil.json` ) );
+		if ( world !== cooked.name ) return { side: 64, half: cooked.size / 2, levels: 7, colours: Uint8Array.from( { length: 64 * 64 * 4 * 4 / 3 }, ( _, k ) => k % 4 === 3 ? 255 : 255 * turf[ k % 4 ] ** ( 1 / 2.2 ) ).buffer };
+		return { ...lies, colours: cooked.soil ? await whole( 'soil', () => file( `${ place }soil.bin` ) ) : await file( `${ own }soil.bin` ) };
+
+	};
+	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) ), turf = baked.layers.find( ( l ) => l.name === 'turf' )!.mean;
 	const stands = new Uint32Array( crowd );
 	const kept = 'artifacts/world/things/', built = told<Built>( await file( `${ kept }things.json` ) ), [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ kept }${ n }.bin` ) ) );
 	// ( the crowds lie one after the other )
@@ -53,9 +69,12 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	const crowds = await some( 'things.bin', 0, ( many[ 0 ] + many[ 1 ] ) * ONE * 4 ), first = many[ 0 ] * ONE * 4;
 	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, [ crowds.slice( 0, first ), crowds.slice( first ) ], ( from, bytes ) => some( 'things.bin', from, bytes ) );
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
-	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: { ...told<Omit<Surfaced[ 'soil' ], 'colours'>>( await file( `${ near }soil.json` ) ), colours: await file( `${ near }soil.bin` ) } };
+	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: await soilOf() };
+	const tiles = readTiles( new Float64Array( list ) ), places = lie && new Float64Array( lie ), of = new Map( tiles.map( ( t, k ) => [ t, k ] ) );
 	// ( a world whose small plants nobody has looked at from afar yet has none there )
-	return new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( `artifacts/world/tides/${ cooked.name }.bin` ) ), rivers: new Float32Array( rivers ), cover: new Uint8Array( await file( `${ place }cover.bin` ).catch( () => new ArrayBuffer( 4 ) ) ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, await coming, await Swell.draw( kit ), await upscaler, surfaced );
+	const cover = new Uint8Array( await file( `${ place }cover.bin` ).catch( () => new ArrayBuffer( 4 ) ) );
+	const read = async ( tile: Tile ): Promise<ArrayBuffer> => { if ( ! places || ! hands ) return some( 'tiles.bin', tile.at, bytesOf( tile ) ); const k = of.get( tile )!; return hands.open( tile, await some( 'tiles.small', places[ k * 2 ], places[ k * 2 + 1 ] ) ); };
+	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ), cover }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
 
 }
 
@@ -662,6 +681,13 @@ async function start(): Promise<void> {
 		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
 	} );
 	loop.start();
+	// ( with `watch` the page begins again, where the eye is, as soon as the world is another: tools/world/shape.mjs writes that file last )
+	if ( query.has( 'watch' ) ) {
+
+		const written = async (): Promise<string | null> => ( await fetch( `artifacts/world/${ name }/above.bin`, { method: 'HEAD', cache: 'no-store' } ) ).headers.get( 'last-modified' ), was = await written();
+		setInterval( async () => { if ( await written() !== was ) location.search = new URLSearchParams( { ...Object.fromEntries( query ), ...walker.here() } ).toString(); }, 1500 );
+
+	}
 
 }
 start().catch( ( error: Error ) => {

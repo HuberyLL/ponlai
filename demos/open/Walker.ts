@@ -12,6 +12,8 @@ const RAIL = { near: 8, far: 60, low: 0.26, steep: 0.87 };
 const STEP = 0.2, STEEP = 0.9;
 const SKIES: readonly SkyName[] = [ 'fair', 'cloudy', 'overcast', 'rain', 'storm' ];
 const SPEED: Record<Way, number> = { walk: 5, fly: 40, above: 18 };
+/** in the air one goes faster the higher one is over the ground: by so many metres twice as fast, and so many times at most */
+const LOFTY = 160, SWIFT = 9;
 
 export class Walker {
 
@@ -72,10 +74,25 @@ export class Walker {
 
 	}
 
+	/** What of the page's address says where the eye is, how it goes, and what the weather and the hour are. */
+	here(): Record<string, string> {
+
+		const [ x, y, z ] = this.eye.map( ( v ) => v.toFixed( 1 ) );
+		return { x, y, z, turn: this.turn.toFixed( 3 ), lift: this.lift.toFixed( 3 ), hour: this.world.sky.hour.toFixed( 2 ), weather: this.weather, way: this.way };
+
+	}
+
 	private go( way: Way ): void {
 
 		if ( way === 'above' && this.way !== 'above' ) this.on.splice( 0, 3, ...this.eye );
 		this.way = way;
+
+	}
+
+	private swift(): number {
+
+		const { eye, world: { tiles, cooked } } = this;
+		return Math.min( SWIFT, 1 + Math.max( 0, eye[ 1 ] - Math.max( cooked.sea ?? - 1e4, tiles.highAt( eye[ 0 ], eye[ 2 ], eye[ 1 ] ) ?? 0 ) ) / LOFTY );
 
 	}
 
@@ -84,7 +101,7 @@ export class Walker {
 
 		const dt = Math.min( 0.1, now - this.last ), { held, eye, pace, on } = this, key = ( a: string, b: string ): number => ( held.has( a ) ? 1 : 0 ) - ( held.has( b ) ? 1 : 0 );
 		this.last = now;
-		const fast = held.has( 'ShiftLeft' ) || held.has( 'ShiftRight' ) ? 4 : 1, speed = SPEED[ this.way ] * fast * ( this.way === 'above' ? this.far / 28 : 1 ), ahead = key( 'KeyW', 'KeyS' ), side = key( 'KeyD', 'KeyA' ), up = key( 'KeyE', 'KeyQ' );
+		const fast = held.has( 'ShiftLeft' ) || held.has( 'ShiftRight' ) ? 4 : 1, speed = SPEED[ this.way ] * fast * ( this.way === 'above' ? this.far / 28 : this.way === 'fly' ? this.swift() : 1 ), ahead = key( 'KeyW', 'KeyS' ), side = key( 'KeyD', 'KeyA' ), up = key( 'KeyE', 'KeyQ' );
 		const c = Math.cos( this.turn ), s = Math.sin( this.turn ), l = this.way === 'fly' ? Math.cos( this.lift ) : 1;
 		const to: Vec = [ ( s * ahead * l + c * side ) * speed, ( this.way === 'fly' ? Math.sin( this.lift ) * ahead + up : 0 ) * speed, ( - c * ahead * l + s * side ) * speed ];
 		for ( let k = 0; k < 3; k ++ ) pace[ k ] += ( to[ k ] - pace[ k ] ) * ( 1 - Math.exp( - dt * 9 ) );

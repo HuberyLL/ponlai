@@ -9,7 +9,6 @@
 import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
-import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
 import rained from '../rain/rained.wgsl?raw';
@@ -97,6 +96,9 @@ class Lying<T> {
 export const turnOf = ( word: number ): number => ( word >>> 8 & 255 ) / 256 * 2 * Math.PI;
 export const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 * ( MOST - LEAST );
 
+/** Where the list of what stands in the world is read from: so many bytes from a place on. */
+type Fetch = ( at: number, bytes: number ) => Promise<ArrayBuffer>;
+
 export class Things {
 
 	readonly detail: Detail;
@@ -112,7 +114,7 @@ export class Things {
 	readonly trunks: Lying<Stands>;
 	private readonly byCell: Lying<Cell>;
 	private readonly kit: Kit;
-	private readonly read: Read;
+	private readonly read: Fetch;
 	private readonly half: number;
 	private readonly motion: Motion;
 	private readonly cells: Cell[][] = [ [], [], [] ];
@@ -142,7 +144,7 @@ export class Things {
 	private readonly rides: GpuBuffer;
 	private busy = 0;
 
-	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'form' | 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, crowds: readonly [ ArrayBuffer, ArrayBuffer ], read: Read ) {
+	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'form' | 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, crowds: readonly [ ArrayBuffer, ArrayBuffer ], read: Fetch ) {
 
 		this.kit = kit;
 		this.built = built;

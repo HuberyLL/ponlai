@@ -11,9 +11,11 @@
 // they are, and the ground between them falls into parts that no water crosses. So a part can be
 // worked out alone, in any order, and its neighbour fits.
 import type { Chart, Process, Setting } from '../kernel/types.ts';
-import { cellAt, cellX, cellZ, DI, DIAGONAL, DJ, smoothAt } from '../kernel/chart.ts';
+import { beside, cellAt, cellsIn, cellX, cellZ, DI, DIAGONAL, DJ, FAR, smoothAt } from '../kernel/chart.ts';
+import { eachCell, shared } from '../kernel/crew.ts';
 import { hash } from '../kernel/maths.ts';
 import { newQueue, type Queue } from '../kernel/queue.ts';
+import { reachOf, weigh } from '../kernel/sketch.ts';
 
 /** the ground whose water makes a stream that the next level takes as given, m² */
 const STREAM = 60000;
@@ -24,8 +26,11 @@ const STRETCH = 10;
 /** a pit of fewer cells is soon full of what is washed into it, and water less deep than this is none, metres; and it stands so far under the brim as the finer levels start from it, whose ground is uneven by about as much, metres */
 const SMALL = 24, SHALLOW = 1, BOARD = 1.5;
 
-/** what the process keeps from step to step. `shut` marks water with no way out */
-interface Scratch { key: Float64Array; queue: Queue; rank: Int32Array; wear: Float32Array; edge: Uint8Array; shut: Uint8Array; steps: number }
+/** where it hardly ever rains so much of the cutting is left: what a storm in a hundred years does */
+const DRY = 0.03;
+
+/** what the process keeps from step to step. `shut` marks water with no way out, `rain` tells how much of its work water does in a cell, and `firm` how high the hard rock reaches that stands in the ground there */
+interface Scratch { springs: [ number, number ][]; key: Float64Array; queue: Queue; rank: Int32Array; order: Int32Array; wear: Float32Array; edge: Uint8Array; shut: Uint8Array; rain: Float32Array | null; firm: Float64Array | null; steps: number }
 
 export interface WaterNumbers {
 	/** how fast it cuts */
@@ -34,10 +39,23 @@ export interface WaterNumbers {
 	gathers?: number;
 	/** on the first level, how many times its own area of land standing water needs to feed it; with 0 every pit is full. Without it pits hold none, and fill with what is washed into them */
 	lakes?: number;
+	/** where water comes out of the ground, on the first level: x and z, metres, and as much as so much land gives, m² */
+	springs?: { at: [ number, number ]; gives: number }[];
 }
 
 /** whether a cell lies under standing water, other than the sea */
 const under = ( { rock, pool: level }: Chart, k: number ): boolean => rock[ k ] < level[ k ];
+
+/** How readily the rock in a cell wears, and how high the hard rock in it reaches. */
+type Wears = Pick<Scratch, 'wear' | 'rain' | 'firm'>;
+const ask = ( chart: Chart, set: Setting, { wear, rain }: Wears, k: number, x: number, z: number ): void => { wear[ k ] = set.rock.wear( x, chart.rock[ k ], z, chart.cell ) * ( rain ? rain[ k ] : 1 ); };
+const asks = shared<Wears>( 'how readily each cell wears', ( chart, set, wears, from, to ) => eachCell( chart, from, to, ( k, x, z ) => {
+
+	if ( chart.part[ k ] < 0 ) return;
+	ask( chart, set, wears, k, x, z );
+	if ( wears.firm ) wears.firm[ k ] = set.rock.firm!( x, z, 0, Infinity );
+
+} ) );
 
 export function water( p: WaterNumbers ): Process {
 
@@ -54,17 +72,27 @@ export function water( p: WaterNumbers ): Process {
 	};
 	return {
 		name: 'water',
+		within: ( land ) => p.springs ? { ...p, springs: p.springs.filter( ( { at } ) => land.holds( at ) ) } : p,
 		begin( chart, set, above ) {
 
-			const n = chart.rock.length, key = new Float64Array( n );
-			s = { key, queue: newQueue( key ), rank: new Int32Array( n ), wear: new Float32Array( n ), edge: new Uint8Array( n ), shut: new Uint8Array( n ), steps: 0 };
+			const n = chart.rock.length, key = beside( chart, Float64Array );
+			s = { springs: above ? [] : ( p.springs ?? [] ).map( ( { at: [ x, z ], gives } ) => [ cellAt( chart, x, z ), gives ] ), key, queue: newQueue( key ), rank: beside( chart, Int32Array ), order: beside( chart, Int32Array ), wear: beside( chart, Float32Array ), edge: new Uint8Array( n ), shut: new Uint8Array( n ), rain: null, firm: set.rock.firm ? beside( chart, Float64Array ) : null, steps: 0 };
+			const { dry } = set.laws;
+			if ( dry ) {
+
+				const { i0, j0, i1, j1 } = cellsIn( chart, reachOf( dry ) );
+				s.rain = beside( chart, Float32Array ).fill( 1 );
+				for ( let j = j0; j < j1; j ++ ) for ( let k = j * chart.w + i0; k < j * chart.w + i1; k ++ ) s.rain[ k ] = 1 - ( 1 - DRY ) * weigh( dry, cellX( chart, k ), cellZ( chart, k ), set.seed );
+
+			}
 			// (a finer level's slopes run down to the water that the coarser one has left standing, wherever that goes from there)
 			if ( above ) for ( let k = 0; k < n; k ++ ) s.shut[ k ] = under( chart, k ) ? 1 : 0;
 			if ( above ) layStreams( chart, above, s.edge );
-			else for ( let k = 0; k < n; k ++ ) {
+			else for ( let k = 0, { part } = chart; k < n; k ++ ) {
 
 				const i = k % chart.w, j = ( k - i ) / chart.w;
-				if ( i === 0 || j === 0 || i === chart.w - 1 || j === chart.h - 1 ) s.edge[ k ] = 1;
+				// ( and what is outside begins beyond it: a land's own water leaves it there )
+				if ( i === 0 || j === 0 || i === chart.w - 1 || j === chart.h - 1 || part[ k - 1 ] < 0 || part[ k + 1 ] < 0 || part[ k - chart.w ] < 0 || part[ k + chart.w ] < 0 ) s.edge[ k ] = 1;
 
 			}
 			drain( chart, set, s );
@@ -73,15 +101,17 @@ export function water( p: WaterNumbers ): Process {
 		step( chart, set, years ) {
 
 			find( chart, set );
-			const { rock, to, flow, order, fixed, pool: level, cell } = chart;
-			if ( s.steps ++ % 4 === 0 ) for ( let k = 0; k < rock.length; k ++ ) if ( chart.part[ k ] >= 0 ) s.wear[ k ] = set.rock.wear( cellX( chart, k ), rock[ k ], cellZ( chart, k ), cell );
+			const { rock, to, flow, order, fixed, pool: level, cell } = chart, { firm } = s;
+			if ( s.steps ++ % 4 === 0 ) asks( chart, set, { wear: s.wear, rain: s.rain, firm } );
 			for ( let q = 0; q < order.length; q ++ ) {
 
 				const k = order[ q ], r = to[ k ];
 				if ( r === k || fixed[ k ] || under( chart, k ) || flow[ k ] <= least ) continue;
 				const straight = Math.abs( r - k ) === 1 || Math.abs( r - k ) === chart.w;
 				const f = p.cut * s.wear[ k ] * years * Math.sqrt( flow[ k ] - least ) / ( straight ? cell : cell * DIAGONAL );
-				rock[ k ] = ( rock[ k ] + f * Math.max( rock[ r ], level[ r ] ) ) / ( 1 + f );
+				const y = ( rock[ k ] + f * Math.max( rock[ r ], level[ r ] ) ) / ( 1 + f );
+				// ( what is soft is cut down to the hard rock in it, and from there on it goes as that lets it )
+				if ( firm && rock[ k ] > firm[ k ] && y < firm[ k ] ) { rock[ k ] = firm[ k ]; ask( chart, set, s, k, cellX( chart, k ), cellZ( chart, k ) ); } else rock[ k ] = y;
 
 			}
 
@@ -97,42 +127,93 @@ export function water( p: WaterNumbers ): Process {
 
 }
 
+/**
+ * Of the neighbours already drained, the steepest way down, each weighed by a lot of its own: water that always took the
+ * steepest of eight ways would run in straight lines along them ( Fairfield and Leymarie 1991 ).
+ */
+const chooses = shared<Pick<Scratch, 'key' | 'rank'>>( 'the way the water of each cell takes', ( { w, h, i0, j0, cell, part, fixed, to, flow }, { seed }, { key, rank }, from, up ) => {
+
+	const n = w * h, step = DI.map( ( i, d ) => DJ[ d ] * w + i );
+	for ( let j = from, k = from * w; j < up; j ++ ) for ( let i = 0; i < w; i ++, k ++ ) {
+
+		const q = rank[ k ];
+		if ( q === n ) continue;
+		flow[ k ] = cell * cell;
+		if ( to[ k ] === k ) continue;
+		const all = i > 0 && i < w - 1 && j > 0 && j < h - 1, y = key[ k ], own = part[ k ];
+		let best = 0;
+		for ( let d = 0; d < 8; d ++ ) {
+
+			const c = k + step[ d ];
+			if ( ! all && ( c < 0 || c >= n || i + DI[ d ] < 0 || i + DI[ d ] >= w ) ) continue;
+			if ( rank[ c ] >= q || ( part[ c ] !== own && ! fixed[ c ] ) ) continue;
+			const steep = ( y - key[ c ] ) * ( d < 4 ? 1 : 1 / DIAGONAL );
+			// ( no lot makes more of it than this )
+			if ( steep * 1.45 <= best ) continue;
+			const drop = steep * ( 0.55 + 0.9 * hash( i0 + i, j0 + j, 100 + d, seed ) );
+			if ( drop > best ) {
+
+				best = drop;
+				to[ k ] = c;
+
+			}
+
+		}
+
+	}
+
+} );
+
 /** Finds where the water of every cell goes: `to`, `flow` and `order`. */
 function drain( chart: Chart, set: Setting, s: Scratch ): void {
 
-	const { w, h, rock, fixed, part, to, flow, sinks, cell } = chart, n = rock.length, sea = set.laws.sea;
-	const { key, queue, rank } = s, order = chart.order.length === n ? chart.order : new Int32Array( n );
+	const { w, rock, fixed, part, to, flow, sinks } = chart, n = rock.length, sea = set.laws.sea;
+	const { key, queue, rank, order } = s, step = DI.map( ( i, d ) => DJ[ d ] * w + i );
 	let m = 0;
+	/** whether all eight cells round one are on the chart */
+	const within = ( k: number, i: number ): boolean => i > 0 && i < w - 1 && k >= w && k < n - w;
 
 	const visit = ( k: number ): void => {
 
-		const i = k % w, j = ( k - i ) / w;
+		const i = k % w, all = within( k, i ), y = key[ k ], own = fixed[ k ] ? - 1 : part[ k ];
 		for ( let d = 0; d < 8; d ++ ) {
 
-			const a = i + DI[ d ], b = j + DJ[ d ];
-			if ( a < 0 || b < 0 || a >= w || b >= h ) continue;
-			const c = b * w + a;
-			if ( rank[ c ] >= 0 || part[ c ] < 0 || ( ! fixed[ k ] && part[ c ] !== part[ k ] ) ) continue;
+			const c = k + step[ d ];
+			if ( ! all && ( c < 0 || c >= n || i + DI[ d ] < 0 || i + DI[ d ] >= w ) ) continue;
+			if ( rank[ c ] >= 0 || ( own >= 0 && part[ c ] !== own ) ) continue;
 			rank[ c ] = n;
 			to[ c ] = k;
 			// over level ground and through pits it wanders
-			key[ c ] = rock[ c ] > key[ k ] ? rock[ c ] : key[ k ] + 1e-6 * ( 0.2 + hash( chart.i0 + a, chart.j0 + b, 4, set.seed ) );
+			key[ c ] = rock[ c ] > y ? rock[ c ] : y + 1e-6 * ( 0.2 + hash( chart.i0 + i + DI[ d ], chart.j0 + ( k - i ) / w + DJ[ d ], 4, set.seed ) );
 			queue.push( c );
 
 		}
 
 	};
 
-	rank.fill( - 1 );
+	// ( what is outside is taken to have been looked at: a rank of n is none )
 	for ( let k = 0; k < n; k ++ ) {
 
+		rank[ k ] = part[ k ] < 0 ? n : - 1;
+		if ( part[ k ] <= FAR ) continue;
 		fixed[ k ] = s.edge[ k ] || sinks[ k ] || s.shut[ k ] || ( sea !== null && rock[ k ] <= sea ) ? 1 : 0;
 		if ( ! fixed[ k ] ) continue;
 		key[ k ] = s.shut[ k ] ? Math.max( rock[ k ], chart.pool[ k ] ) : rock[ k ];
 		to[ k ] = k;
 		rank[ k ] = m;
 		order[ m ++ ] = k;
-		queue.push( k );
+
+	}
+	// ( most of these are open sea, and nothing comes to them but from the shore )
+	for ( let q = 0; q < m; q ++ ) {
+
+		const k = order[ q ], i = k % w, all = within( k, i );
+		for ( let d = 0; d < 8; d ++ ) {
+
+			const c = k + step[ d ];
+			if ( ( all || ( c >= 0 && c < n && i + DI[ d ] >= 0 && i + DI[ d ] < w ) ) && rank[ c ] < 0 ) { queue.push( k ); break; }
+
+		}
 
 	}
 	// from the lowest up, the outlets with the rest: one that stands higher than what is beside it must not have that first
@@ -154,7 +235,7 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 	};
 	flood();
 	// a corner of a part that no stream touches is an outlet of its own
-	for ( let k = 0; k < n; k ++ ) if ( rank[ k ] < 0 && part[ k ] >= 0 ) {
+	for ( let k = 0; k < n; k ++ ) if ( rank[ k ] < 0 ) {
 
 		key[ k ] = rock[ k ];
 		to[ k ] = k;
@@ -165,39 +246,15 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 
 	}
 
-	// of the neighbours already drained, the steepest way down, each weighed by a lot of its own: water that
-	// always took the steepest of eight ways would run in straight lines along them ( Fairfield and Leymarie 1991 )
-	for ( let q = 0; q < m; q ++ ) {
-
-		const k = order[ q ];
-		flow[ k ] = cell * cell;
-		if ( to[ k ] === k ) continue;
-		const i = k % w, j = ( k - i ) / w;
-		let best = 0;
-		for ( let d = 0; d < 8; d ++ ) {
-
-			const a = i + DI[ d ], b = j + DJ[ d ];
-			if ( a < 0 || b < 0 || a >= w || b >= h ) continue;
-			const c = b * w + a;
-			if ( rank[ c ] < 0 || rank[ c ] >= q || ( part[ c ] !== part[ k ] && ! fixed[ c ] ) ) continue;
-			const drop = ( key[ k ] - key[ c ] ) * ( d < 4 ? 1 : 1 / DIAGONAL ) * ( 0.55 + 0.9 * hash( chart.i0 + i, chart.j0 + j, 100 + d, set.seed ) );
-			if ( drop > best ) {
-
-				best = drop;
-				to[ k ] = c;
-
-			}
-
-		}
-
-	}
+	chooses( chart, set, { key, rank } );
+	for ( const [ k, gives ] of s.springs ) flow[ k ] += gives;
 	for ( let q = m - 1; q >= 0; q -- ) {
 
 		const k = order[ q ];
 		if ( to[ k ] !== k ) flow[ to[ k ] ] += flow[ k ];
 
 	}
-	chart.order = m === order.length ? order : order.slice( 0, m );
+	chart.order = order.subarray( 0, m );
 
 }
 
@@ -233,9 +290,18 @@ function fill( chart: Chart, set: Setting, s: Scratch, lakes: number ): void {
 	if ( ! pits.length ) return;
 	for ( let k = 0; k < n; k ++ ) if ( of[ k ] >= 0 ) {
 
-		const pit = pits[ of[ k ] ];
-		if ( wet( k ) && of[ to[ k ] ] !== of[ k ] ) pit.feeds += flow[ k ];
-		round( k, ( c ) => { if ( of[ c ] !== of[ k ] ) pit.pass = Math.min( pit.pass, Math.max( seen( chart, k ), seen( chart, c ) ) ); } );
+		const own = of[ k ], pit = pits[ own ];
+		if ( pit.cells.length < SMALL ) continue;
+		if ( wet( k ) && of[ to[ k ] ] !== own ) pit.feeds += flow[ k ];
+		// ( its own height is asked for once, and those round it only where it is lower than the lowest way out so far )
+		let y = NaN;
+		round( k, ( c ) => {
+
+			if ( of[ c ] === own ) return;
+			if ( y !== y ) y = seen( chart, k );
+			if ( y < pit.pass ) pit.pass = Math.min( pit.pass, Math.max( y, seen( chart, c ) ) );
+
+		} );
 
 	}
 	let closed = false;
