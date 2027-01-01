@@ -521,7 +521,7 @@ export async function startSky( address: string, live: URLSearchParams | null = 
 		for ( let y = 4; y < high; y += 8 ) for ( let x = 4; x < wide; x += 8 ) {
 
 			const { d, far } = look( x, y );
-			if ( far > 0 ) ways.push( ...d, far, x + 0.5, y + 0.5, 0, 0 );
+			if ( far > 0 ) ways.push( ...d, far, ( x + 0.5 ) / wide, ( y + 0.5 ) / high, 0, 0 );
 
 		}
 		return { places: Float32Array.from( places ), ways: Float32Array.from( ways ) };

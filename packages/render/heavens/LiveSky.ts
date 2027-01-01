@@ -19,7 +19,7 @@ import type { BookFile } from '../clouds/BookIndex.ts';
 import { ClearSky, type SkyLamp } from '../clouds/ClearSky.ts';
 import { BROAD, Openness, type V3 } from '../clouds/Clouds.ts';
 import type { View } from '../clouds/Lists.ts';
-import { HASTE, LiveClouds, PACE, type Pace } from '../clouds/Live.ts';
+import { HASTE, LIT, LiveClouds, PACE, type Pace } from '../clouds/Live.ts';
 import { LiveAir, type AirState } from '../clouds/LiveAir.ts';
 import { RIMS } from '../clouds/Rounds.ts';
 import { Sight, type SightOptions } from '../clouds/Sight.ts';
@@ -38,9 +38,13 @@ const RAD = Math.PI / 180;
 const ROUND: [ number, number ] = [ 1024, 256 ], SHADOW = 512, CELLS = [ 25, 200 ];
 /** s before it burns that a stroke of lightning is told to the clouds. */
 const AHEAD = 1.2;
+/** m: a stroke that is farther off tells of itself only where the clouds it lights are in the picture: what it gives the land under the eye nobody sees. */
+const APART = 12000;
 /** Frames that the light in the clouds is given before a sky is shown for the first time, and how many of them in haste. */
 const COMES = 100, HASTY = 80;
 type V2 = readonly [ number, number ];
+/** The light inside the clouds changes as slowly as they do. An eye that stays among the same ones has it from fewer steps of its paths, and each path counts for longer; one that flies as fast as `at`, m/s, or faster, comes to others all the time. */
+const EASY = { steps: 40, fades: 1.5, at: 400 };
 /** m from one frame to the next that no eye flies, not even the fastest over a frame that took a second. */
 const LEAP = 3000;
 /** Frames after which what stands beyond the air is looked at anew all round: it goes with the hour. */
@@ -118,6 +122,8 @@ export class LiveSky {
 	/** the coloured light as a lamp for the air: when it was asked for, and what came; whether an answer is on its way */
 	private glow: { at: number; lamp: SkyLamp | null } | null = null;
 	private asked = false;
+	/** the last stroke, and whether it is seen */
+	private asks = { id: - 1, sees: false };
 
 	constructor( private readonly options: LiveSkyOptions ) {
 
@@ -127,7 +133,7 @@ export class LiveSky {
 		this.air = new LiveAir( kit, this.clear );
 		this.clouds = new LiveClouds( kit, book, this.air, 25, stock );
 		this.main = new Sight( kit, size, sight );
-		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 0.8, every: 2, least: 0.25, ...round } );
+		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 2.4, every: 4, least: 0.25, ...round } );
 		this.skies = skiesBy( told, book.library );
 		this.slicer = new Slicer( told, file, Math.max( told.pace / 2, 2.5 ) );
 		this.dome = kit.texture( 'sky, the whole of it', 'rgba16float', ROUND, both );
@@ -192,9 +198,9 @@ export class LiveSky {
 		beyond.on_ground();
 		clouds.aglow = beyond.aglow;
 
-		const { share: storms, field, up: hang } = skies.strikes( t, view.eye ), struck = clock_ + ( strikes ?? 0 ), of = strikes === undefined ? strokeNext( told.seed, struck, storms, AHEAD, field, hang ) : strokeNext( told.seed, struck, 1, AHEAD, undefined, told.lift ), burns = of ? flares( of, struck ) : 0, dims = of && field ? nearBy( of, view.eye ) : 1, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit * dims ) as unknown as V3 } : undefined;
+		const { share: storms, field, up: hang } = skies.strikes( t, view.eye ), struck = clock_ + ( strikes ?? 0 ), next = strikes === undefined ? strokeNext( told.seed, struck, storms, AHEAD, field, hang ) : strokeNext( told.seed, struck, 1, AHEAD, undefined, told.lift ), of = next && this.sees( next, view ) ? next : null, burns = of ? flares( of, struck ) : 0, dims = of && field ? nearBy( of, view.eye ) : 1, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit * dims ) as unknown as V3 } : undefined;
 		// ( a sky that is not shown yet, and one that stands still, gets all it can in each frame )
-		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : PACE, ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { through } = rest;
+		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : hurries ? PACE : this.paceFor( Math.hypot( ...this.goes ) ), ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { through } = rest;
 		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even, beside: Boolean( told.climes?.length ) }, sheets: weather.sheets, showers: wets ? weather.showers.map( ( q ) => q.wide < BROAD ? { ...q, thick: q.thick * wets( q.at ) } : q ) : weather.showers, soon: { after, sheets: skies.layers( t + after ).sheets }, winds: skies.winds, seconds: Math.max( seconds, 1 / 240 ), own: goes, share: hurries ? 1 : roundsIn( seconds ), gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does, waits );
 		this.unit = unit;
 		this.second = s;
@@ -222,6 +228,26 @@ export class LiveSky {
 	get round(): Sight { return this.rest; }
 	get lamps(): GpuBuffer { return this.air.lamps; }
 	async open(): Promise<number> { return this.opens.told(); }
+
+	private paceFor( speed: number ): Pace {
+
+		const f = Math.min( speed / EASY.at, 1 ), { steps, fades } = PACE;
+		return { ...PACE, steps: EASY.steps + ( steps - EASY.steps ) * f, fades: EASY.fades * ( fades / EASY.fades ) ** f };
+
+	}
+
+	/** Whether the camera sees what a stroke lights, or stands so near that all the sky tells of it. Each is asked once, when it is first told: none begins or ends while it burns. */
+	private sees( stroke: Stroke, { eye, ahead, right, up }: View ): boolean {
+
+		if ( this.asks.id !== stroke.id ) {
+
+			const mid = stroke.bolt[ stroke.bolt.length >> 1 ], off = eye.map( ( v, c ) => mid[ c ] - v ), far = Math.hypot( ...off ), aside = Math.acos( Math.max( - 1, Math.min( 1, off.reduce( ( sum, v, c ) => sum + v * ahead[ c ], 0 ) / far ) ) );
+			this.asks = { id: stroke.id, sees: far < APART || aside < Math.atan( Math.hypot( ...right, ...up ) ) + Math.asin( LIT / far ) };
+
+		}
+		return this.asks.sees;
+
+	}
 
 	private sliceAt( s: number ): number { return Math.floor( s * this.options.told.pace / this.slicer.long + 1e-6 ); }
 

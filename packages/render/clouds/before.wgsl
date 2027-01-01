@@ -3,7 +3,6 @@
 
 const REACH = 150000.0;		// m, as far as a look goes
 const SLICES = 32u;			// of a way, each a little longer than the one before
-const PART = 8u;			// texels of a picture, each way, that share one way through the air
 
 // How far a line goes till it is over a height.
 fn rises_to( o: vec3f, d: vec3f, high: f32 ) -> f32 {
@@ -33,7 +32,7 @@ fn ends_at( k: u32 ) -> f32 { let u = f32( k + 1u ) / f32( SLICES ); return REAC
 // place of the rest. ( A share, not how much is lost: under a storm hardly a hundredth is left, and a small difference of large numbers tells nothing. )
 struct Dimmed { keeps: vec3f, grey: vec3f };
 
-// For a texel of the picture. round_: whether that goes all the way round. The table holds the shares in its first half, the grey light in the other.
+// For a place of the picture, 0 to 1 each way. round_: whether that goes all the way round. The table holds the shares in its first half, the grey light in the other.
 fn dimmed( veil: texture_3d<f32>, q: vec2f, r: f32, round_: bool ) -> Dimmed {
 
 	let n = vec3f( textureDimensions( veil ) );
@@ -46,10 +45,9 @@ fn dimmed( veil: texture_3d<f32>, q: vec2f, r: f32, round_: bool ) -> Dimmed {
 }
 fn slice_at( r: f32 ) -> f32 { return sqrt( clamp( r / REACH, 0.0, 1.0 ) ) * f32( SLICES ); }
 
-// Where a texel's way stands in the table; only what goes all the way round has something beyond its sides.
+// Where the way to a place of the picture stands in the table; only what goes all the way round has something beyond its sides.
 fn column( q: vec2f, n: vec2f, round_: bool ) -> vec2f {
 
-	let u = q / ( n * f32( PART ) );
-	return vec2f( select( clamp( u.x, 0.5 / n.x, 1.0 - 0.5 / n.x ), u.x, round_ ), u.y );
+	return vec2f( select( clamp( q.x, 0.5 / n.x, 1.0 - 0.5 / n.x ), q.x, round_ ), q.y );
 
 }

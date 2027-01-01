@@ -24,10 +24,14 @@
 @group( 0 ) @binding( 66 ) var<storage, read_write> flashes: array<vec2u>;			// what the clouds make of that, for each look, and how much of it is known, half floats
 
 override COVERED: bool = false;	// whether anything stands before the sky ( pick.wgsl )
-override SHARE: f32 = 0.3;		// of all that a look can lose: after so much the light is worked out anew
-override LONG: f32 = 4.0;		// cells of the nets: or after so far
-override HOPS: u32 = 6u;		// looks towards the lamp through the shapes
-override ICES: u32 = 6u;		// places of a look where it asks for wisps of ice: they are so thin that a few tell them
+override SHARE: f32 = 0.5;		// of all that a look can lose: after so much the light is worked out anew
+override LONG: f32 = 8.0;		// cells of the nets: or after so far
+override HOPS: u32 = 3u;		// looks towards the lamp through the shapes
+override ICES: u32 = 3u;		// places of a look where it asks for wisps of ice: they are so thin that a few tell them
+override THINLY: f32 = 0.06;		// a step through thin cloud is as much longer as it takes to lose so much there: what hides little is told by few places
+override LONGER: f32 = 5.0;		// but no longer than so many usual ones
+override TIRES: f32 = 0.02;		// a look's steps grow by so much of the first ones with each place that it has asked for: all wait for the last of them, which would go through a whole sky of thin cloud in hundreds
+override ENOUGH: f32 = 0.03;		// where less than so much of a look is left the cloud on from there is taken to be as bright as its last place
 override GATHER: u32 = 8u;		// what only few of the looks that go side by side need at a time waits for a turn that they have in common, one of so many
 override COUNTS: bool = false;	// for a report: whether to count what the turns are for
 override STRUCK: bool = false;	// whether there is one
@@ -198,7 +202,7 @@ fn glow_there( w: vec3f ) -> vec3f {
 // The light of the air before a place, dimmed by the clouds' shade: `light` is what the clear air has. And what a stroke of lightning adds to it.
 fn air_before( q: vec2f, r: f32, light: vec3f ) -> vec3f {
 
-	let v = dimmed( veil, q, r, E.ahead.w > 0.0 );
+	let v = dimmed( veil, q / vec2f( E.size ), r, E.ahead.w > 0.0 );
 	return v.keeps * light + v.grey;
 
 }
@@ -206,7 +210,7 @@ fn gleam_before( q: vec2f, r: f32 ) -> vec3f {
 
 	let n = vec3f( textureDimensions( gleam ) );
 	let k = slice_at( r );
-	return textureSampleLevel( gleam, smooth_, vec3f( column( q, n.xy, E.ahead.w > 0.0 ), ( max( k, 1.0 ) - 0.5 ) / n.z ), 0.0 ).xyz * min( k * k, 1.0 );
+	return textureSampleLevel( gleam, smooth_, vec3f( column( q / vec2f( E.size ), n.xy, E.ahead.w > 0.0 ), ( max( k, 1.0 ) - 0.5 ) / n.z ), 0.0 ).xyz * min( k * k, 1.0 );
 
 }
 
@@ -284,6 +288,8 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 	var at = - 1.0;
 	var gone = vec2f( 0.0 );
 	var inside = 0.0;
+	var wider = 1.0;			// how many usual steps the next one is long
+	var places = 0.0;			// that it asked for
 	// a place whose light is wanted: where, how far off, how much the look loses there; the way to the lamp and how far; the stride, where it began, and the cloud so far
 	var stride = 0u;
 	var w1 = vec3f( 0.0 );
@@ -358,7 +364,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 				if ( at >= 0.0 ) { light += gone.x * lit; flash += gone.x * lit2; }
 				// all of the air on the way, as far as it is seen: here the grey light in it; whoever shows the picture knows its own
-				let air = dimmed( veil, q, stop, E.ahead.w > 0.0 );
+				let air = dimmed( veil, q / vec2f( E.size ), stop, E.ahead.w > 0.0 );
 				light += left * air.grey;
 				if ( STRUCK && ! early ) {
 
@@ -436,6 +442,8 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 				at = - 1.0;
 				gone = vec2f( 0.0 );
 				inside = 0.0;
+				wider = 1.0;
+				places = 0.0;
 				stride = 0u;
 				u_ice = fract( f32( hash3( vec3u( tile, 23u ) ).x >> 8u ) / 16777216.0 + f32( ( E.frame + 4u * which ) & 4095u ) * 0.61803399 );
 				a_wet = 0.0;
@@ -478,7 +486,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 			if ( t >= stop || left < last ) { t = OVER; continue; }
 			if ( bare || ( min( r_wet, r_ice ) <= t && left >= DIM ) ) { continue; }
 			h = max( NEAREST, EVEN * t );
-			r = t + h * E.fine * rnd();
+			r = t + h * E.fine * max( wider, 1.0 + TIRES * places ) * rnd();
 			w = risen( o + d * r );
 			e = rising( w, d );
 
@@ -493,7 +501,7 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 		if ( stride == 0u ) { counted.x ++; } else { counted.y ++; }
 		let there = at_hand( w, e, h * coarse );
-		h *= E.fine;
+		h *= E.fine * select( max( wider, 1.0 + TIRES * places ), 1.0, stride > 0u );
 
 		if ( stride > 0u ) {
 
@@ -504,14 +512,17 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 		}
 		t += h;
+		places += 1.0;
 		if ( there <= 0.0 ) {
 
 			bare = true;
+			wider = 1.0;
 			t = max( t, r + clear_ );
 			continue;
 
 		}
 		let lost = left * ( 1.0 - exp( - V.thick * there * h ) );
+		if ( THINLY > 0.0 ) { wider = clamp( THINLY / max( left, 0.1 ) * h / ( max( NEAREST, EVEN * t ) * E.fine ) / max( V.thick * there * h, 1e-6 ), 1.0, LONGER ); }
 		mine[ kind_of ] += lost;
 		if ( left < DIM ) { left -= lost; continue; }
 		if ( at >= 0.0 && r - inside > 4.0 * h ) {
@@ -525,7 +536,13 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 		inside = r;
 		far += lost * vec2f( r, 1.0 );
 		left -= lost;
-		if ( at >= 0.0 && gone.x <= SHARE * ( left + lost + gone.x ) && r - at <= LONG * N[ k ].cell ) { gone += lost * vec2f( 1.0, r - at ); continue; }
+		if ( at >= 0.0 && gone.x <= SHARE * ( left + lost + gone.x ) && r - at <= LONG * N[ k ].cell * ( 1.0 + TIRES * places ) ) {
+
+			gone += lost * vec2f( 1.0, r - at );
+			if ( left < ENOUGH ) { gone += left * vec2f( 1.0, r - at ); far += left * vec2f( r, 1.0 ); left = 0.0; }
+			continue;
+
+		}
 
 		// the light is worked out anew here: first how much cloud there is on the way to the lamp
 		w1 = w;

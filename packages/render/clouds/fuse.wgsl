@@ -16,7 +16,10 @@
 @group( 0 ) @binding( 67 ) var flash0: texture_2d<f32>;								// and in the frame before; w: how much is known of it
 @group( 0 ) @binding( 68 ) var flash_out: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 76 ) var kept0: texture_2d<f32>;								// how much of the clear air's own light is left, which stands behind and between the clouds
-@group( 0 ) @binding( 77 ) var kept_out: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 77 ) var kept_out: texture_storage_2d<rgba16float, write>;	// and how far the ways go there ( `ends_at` )
+struct Covers { foot: f32, near: f32, reach: i32, far: f32 };						// pick.wgsl
+@group( 0 ) @binding( 78 ) var<uniform> C: Covers;
+@group( 0 ) @binding( 79 ) var before: texture_depth_2d;
 @group( 0 ) @binding( 80 ) var<storage, read_write> news: array<News>;
 @group( 0 ) @binding( 81 ) var shift_out: texture_storage_2d<rgba16float, write>;	// for every tile what is to be added to what was known: to the light, and to what is left of what stands behind;
 @group( 0 ) @binding( 82 ) var shift_kept_out: texture_storage_2d<rgba16float, write>;	// to what is left of the air's;
@@ -34,6 +37,29 @@ const GUESSED = 0.03;			// the say of one whose light was only guessed. One that
 const SOFT_TILL = 0.8;		// what less than so much is known of is softer than it will be
 const SOLID = 0.25;			// what hides so much counts as a cloud that hides what is behind it
 const NEARER = 0.8;			// and one that is at so much of another's distance as nearer than that
+
+// A look at a mountain tells of the clouds before it, and one beside it of all there are. So the sky at its edge, and what of the sky it gives free as the eye goes by,
+// must not go by what was seen of the mountain, nor the mountain by what was seen of the sky: there would be a seam along it, for as long as looks count.
+const MIDDLE = 15000.0;					// m: a way that ends there is half way between one that ends at the eye, 1, and one that does not, 0
+const APART = vec2f( 0.08, 0.3 );		// two that differ by so much have little to tell each other, and more than that nothing, if anything better is known:
+const PAST = 2e-5;						// what was seen there last stays behind any look near by that goes as far, and before one that does not
+fn ends_at( p: vec2f ) -> f32 {
+
+	if ( ! COVERED ) { return 0.0; }
+	let n = textureDimensions( before );
+	let depth = textureLoad( before, min( vec2u( p / vec2f( E.size ) * vec2f( n ) ), n - 1u ), 0 );
+	return depth / ( depth + C.near / MIDDLE );
+
+}
+// How much what was seen on a way that ends at a counts for one that ends at b. ( All of it where a cloud before both hides what comes after. )
+// clouds: how much they hide, times how far they are, km; times 1
+fn counts_for( clouds: vec2f, a: f32, b: f32, least: f32 ) -> f32 {
+
+	let at = clouds.y / max( clouds.y + clouds.x * 1000.0 / MIDDLE, 1e-6 );
+	let behind = 1.0 - clouds.y * smoothstep( 0.0, 0.05, at - max( a, b ) );
+	return max( 1.0 - behind * smoothstep( APART.x, APART.y, abs( a - b ) ), least );
+
+}
 
 // A look between texels that keeps their edges ( Catmull and Rom's curve; Jimenez 2016 ).
 //
@@ -93,6 +119,7 @@ struct News {
 	pad: vec2f,
 };
 override AGREES: bool = true;
+const FADES = 0.16;				// s, in which what was known of mist comes to count for a third
 
 // Of what stands before the sea little is cloud, and none of what goes on in the sky over the horizon has a say there.
 fn wet( d: vec3f ) -> bool { return E.ahead.w == 0.0 && meets_sea( E.eye.xyz, d ) < 1e8; }
@@ -115,17 +142,20 @@ fn compare( @builtin( global_invocation_id ) g: vec3u ) {
 		looked = true;
 		if ( s.poor == 2u ) { continue; }
 		let far = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
-		let d = way_at( spot( g.xy, n, place_dealt( crowded[ i ] ) ) );
+		let place = spot( g.xy, n, place_dealt( crowded[ i ] ) );
+		let d = way_at( place );
 		if ( wet( d ) ) { continue; }
 		let at = stood( d, far );
 		if ( ! inside( at ) ) { continue; }
 		let was = even( far0, at );
 		if ( was.z < 0.5 ) { continue; }
+		let kept = even( kept0, at );
+		if ( counts_for( was.xy, kept.w, ends_at( place ), 0.0 ) < 0.5 ) { continue; }
 		let say = select( 1.0, GUESSED, s.poor == 1u );
 		let old = even( light0, at ) * vec4f( vec3f( E.gain ), 1.0 );
 		let more = ( s.light.y - old.y ) / ( s.light.y + old.y + 1e-9 );
 		all_.light += say * ( s.light - old );
-		all_.kept += say * ( s.light.w * s.keeps - even( kept0, at ).xyz );
+		all_.kept += say * ( s.light.w * s.keeps - kept.xyz );
 		all_.brighter += say * more;
 		all_.far += say * ( far - was.xyw );
 		all_.spread += say * vec2f( more * more, ( s.hides - was.y ) * ( s.hides - was.y ) );
@@ -187,12 +217,13 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	if ( any( g.xy >= E.size ) ) { return; }
 	let p = vec2f( g.xy ) + 0.5;
 	let tile = vec2i( g.xy / SIDE );
+	let ends = ends_at( p );
 	if ( COVERED && how_dealt( crowded[ u32( tile.y ) * E.tiles.x + u32( tile.x ) ] ) == NO_LOOK ) {
 
 		// ( nothing is known here any more; its light stays only so that what lies beside it is not mixed with black )
 		let same = min( vec2u( p * vec2f( E.size0 ) / vec2f( E.size ) ), E.size0 - 1u );
 		textureStore( light_out, g.xy, textureLoad( light0, same, 0 ) * vec4f( vec3f( E.gain ), 1.0 ) );
-		textureStore( kept_out, g.xy, textureLoad( kept0, same, 0 ) );
+		textureStore( kept_out, g.xy, vec4f( textureLoad( kept0, same, 0 ).xyz, ends ) );
 		textureStore( far_out, g.xy, vec4f( 0.0 ) );
 		if ( STRUCK ) { textureStore( flash_out, g.xy, vec4f( 0.0 ) ); }
 		return;
@@ -231,11 +262,12 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 			let shot = shot_at( vec2u( q ), n );
 			let s = unpacked( shots[ shot ], E.frame );
 			if ( ! s.good ) { continue; }
-			let v = spot( vec2u( q ), n, place_dealt( told ) ) + off - p;
+			let place = spot( vec2u( q ), n, place_dealt( told ) );
+			let v = place + off - p;
 			let far = dot( v, v );
 			let clear = s.light.w * s.keeps;
 			if ( s.poor == 2u ) { let w = exp( - far * WIDE ); spare += w * s.light; spare_kept += w * clear; spares += w; continue; }
-			let say = select( 1.0, GUESSED, s.poor == 1u );
+			let say = select( 1.0, GUESSED, s.poor == 1u ) * counts_for( vec2f( s.hides * s.far, s.hides ), ends_at( place ), ends, LITTLE );
 			let wide = say * exp( - far * WIDE );
 			let w = say * exp( - far * NEAR ) + LITTLE * wide;
 			let hides = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
@@ -299,6 +331,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	if ( drifts > 1.0 ) { let was = sought( d, drifts ); if ( was.known > 0.0 ) { uv = was.uv; old_far = was.far; known = was.known; } else { known *= 0.3; } }
 	if ( drifts > 1.0 && known > 0.0 ) { let off = unlike( d, old_far, tile, side, p ); known *= mix( 1.0, exp( - 0.7 * off.x ), off.y ); }
 
+	if ( known > 0.0 ) { known *= counts_for( old_far.xy, even( kept0, uv ).w, ends, PAST ); }
+
 	// So far of what has a face. Of an eye that flies through a cloud the same way goes on, by as much as what it sees there is mist ( `misty` )
 	var mist = 0.0;
 	var same = vec2f( 0.0 );
@@ -312,14 +346,14 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 		mist = mix( before, misty( seen.xyz ), smoothstep( 0.0, 0.5, all_near ) );
 		// ( into it and out of it: nothing that was seen there counts, for all places round this one alike )
 		let holds = 1.0 - smoothstep( 0.3, 0.9, abs( mist - before ) );
-		let there = was.z * holds * mist;
+		let there = was.z * holds * mist * select( 1.0, counts_for( was.xy, even( kept0, same ).w, ends, PAST ), was.z > 0.0 );
 		known = known * holds * ( 1.0 - mist );
 		by_way = there / max( known + there, 1e-9 );
 		known += there;
 		old_far = mix( old_far, was, by_way );
 
 	}
-	known *= E.lasts * mix( 1.0, pow( E.lasts, 1.5 ), mist );
+	known *= mix( E.lasts, min( E.lasts, exp( - E.seconds / FADES ) ), mist );
 	// ( a place of which nothing is known yet begins soft and gets clear by and by: at once as fine as it can be, each texel would tell of the one look nearest to it, and a sky that a mountain gives free would be sand. And mist is soft )
 	let soft = select( 0.0, max( smoothstep( SOFT_TILL, 0.2, known ), mist ), all_near > 1e-4 );
 	light = mix( light, broad / max( all_near, 1e-9 ) * many, soft );
@@ -381,10 +415,10 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 	}
 	let all_ = known + many;
-	if ( all_ < 1e-4 ) {
+	if ( all_ < 1e-6 ) {
 
 		textureStore( light_out, g.xy, select( vec4f( 0.0, 0.0, 0.0, 1.0 ), spare / max( spares, 1e-9 ), spares > 0.0 ) );
-		textureStore( kept_out, g.xy, vec4f( select( vec3f( 1.0 ), spare_kept / max( spares, 1e-9 ), spares > 0.0 ), 0.0 ) );
+		textureStore( kept_out, g.xy, vec4f( select( vec3f( 1.0 ), spare_kept / max( spares, 1e-9 ), spares > 0.0 ), ends ) );
 		textureStore( far_out, g.xy, vec4f( 0.0 ) );
 		return;
 
@@ -393,7 +427,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	kept = ( kept + known * old_kept ) / all_;
 	there = ( there + known * old_far.xyw ) / all_;
 	textureStore( light_out, g.xy, vec4f( light.xyz, min( light.w, 1.0 ) ) );
-	textureStore( kept_out, g.xy, vec4f( min( kept, vec3f( 1.0 ) ), 0.0 ) );
+	textureStore( kept_out, g.xy, vec4f( min( kept, vec3f( 1.0 ) ), ends ) );
 	textureStore( far_out, g.xy, vec4f( there.xy, all_, there.z ) );
 
 }

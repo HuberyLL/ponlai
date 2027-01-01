@@ -35,8 +35,10 @@ const TURNS = [ [ 0, 0, 0.6 ], [ 1, 0, 0.7 ], [ 1, 1, 0.8 ], [ 0, 1, 1 ] ] as co
 const WHOLE = [ 'choose', 'begin', 'go', 'finish', 'learn', 'tell' ] as const;
 /** How little the grains of light go by their neighbours (glow.wgsl). */
 const SOFT = 4;
-/** m round a stroke of lightning within which the clouds are lit by it; how many paths are under way for that, their steps in a sixtieth of a second, and how many begin from a grain at once. It is all over in a second: so this work goes on in every picture, and does not wait for the rounds of the rest. */
-const STRUCK = { round: 9000, ways: 32768, turns: 100, steps: 24, young: 4, known: 128, forgets: 1800 };
+/** m round a stroke of lightning within which the clouds are lit by it. */
+export const LIT = 9000;
+/** How many paths are under way for that, their steps in a sixtieth of a second, and how many begin from a grain at once. It is all over in a second: so this work goes on in every picture, and does not wait for the rounds of the rest. */
+const STRUCK = { ways: 32768, turns: 100, steps: 24, young: 4, known: 128, forgets: 1800 };
 /** Where in a round each piece of work has its place, the bricks in two halves: those that take longest fall to different frames, were there two of them to a round or four. */
 const PLACES = { cells: 0, light: 0.5, bricks: [ 0.26, 0.76 ] };
 /** g/m3 of sheets thinner than this are none. */
@@ -231,7 +233,7 @@ export class LiveClouds {
 		this.lit = lit;
 		const { lamp, todo } = this.set( now, slice.of, showers, n_, own, pace, due.cells, due.bricks );
 		if ( ! this.whole && this.rounds.waiting === 0 ) [ this.whole, this.since ] = [ true, n_ ];
-		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash?.id }, struck = now.flash ? this.strikes( now.flash, ++ this.pictures, now.seconds, pace ) : ( this.pictures ++, null ), burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
+		const book_ = { ...book.bindings, eddies: this.eddies, around, sheets: b.sheets }, shapes = { ...book_, wraps: around, clouds: b.clouds, list: slice.lists }, moved = winds.map( ( [ x, y ], k ) => [ x * now.own, y * now.own, k === 0 ? LIFTS * now.own : 0 ] as const ), between: Between = { seconds: now.seconds, moved, gain: now.gain ?? 1, stroke: now.flash && { id: now.flash.id, at: middle( now.flash ), round: LIT } }, struck = now.flash ? this.strikes( now.flash, ++ this.pictures, now.seconds, pace ) : ( this.pictures ++, null ), burning: Record<string, number> = struck ? { STRUCK: 1 } : {};
 		const sights = this.whole || pace.blind ? views.filter( ( { sight, view } ) => sight.set( view, between, slice.of.top, now.share ) ) : [];
 		const deeper = [ b.deeper0, b.deeper1 ], [ asks, answers ] = [ deeper[ n_ & 1 ], deeper[ n_ & 1 ^ 1 ] ], rain = { F: n.F, rain: this.rain };
 		const step = ( file: string, entry: string, constants: Record<string, number> = {} ) => kit.compute( `clouds, ${ entry }`, shader( file ), entry, constants );
@@ -464,7 +466,7 @@ export class LiveClouds {
 		new Uint32Array( told )[ 18 ] = bolt.length - 1;
 		put( struck.known.V, told );
 		put( struck.known.H, Float32Array.of( SOFT, 0, 0, 0 ) );
-		struck.trails.forEach( ( R ) => put( R, this.trail( { list: 0, share: 1, round: picture, own: ( picture * 0x9e3779b1 ) >>> 8, slice: this.slice!.of, forgets: STRUCK.forgets, young: STRUCK.young, known: STRUCK.known, more: 1, grains: pace.grains, ways: STRUCK.ways, steps: Math.round( STRUCK.steps * Math.min( Math.max( 60 * seconds, 0.5 ), 4 ) ), since: struck.since & 0xffffff, near: [ ...mid, STRUCK.round ] } ) ) );
+		struck.trails.forEach( ( R ) => put( R, this.trail( { list: 0, share: 1, round: picture, own: ( picture * 0x9e3779b1 ) >>> 8, slice: this.slice!.of, forgets: STRUCK.forgets, young: STRUCK.young, known: STRUCK.known, more: 1, grains: pace.grains, ways: STRUCK.ways, steps: Math.round( STRUCK.steps * Math.min( Math.max( 60 * seconds, 0.5 ), 4 ) ), since: struck.since & 0xffffff, near: [ ...mid, LIT ] } ) ) );
 		return struck;
 
 	}
@@ -509,6 +511,7 @@ export class LiveClouds {
 
 /** m that folds rise in a cloud in one of its own seconds, as far as they seem to: its outline does not go with them. */
 const LIFTS = 0.5;
+const middle = ( { bolt }: Flash ): readonly [ number, number, number ] => { const [ x, y, z ] = bolt[ bolt.length >> 1 ]; return [ x, y, z ]; };
 
 /** Numbers with a point, then whole ones, and so on, as a shader reads them one after the other. */
 function words( ...parts: readonly ( readonly number[] )[] ): ArrayBuffer {

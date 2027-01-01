@@ -20,11 +20,13 @@ struct Sight {
 	burns: f32,					// the share of what was known of a stroke of lightning that still counts
 	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does; w: how far its eye will have gone, m, 0 if it hardly does,
 	comes: u32,					// and so many looks go to what will have come into sight by then
+	seconds: f32,				// since the frame before
 	size0: vec2u,				// the size of the frame before's picture
 	then: f32,					// how many rounds of looks there were up to this frame, one at every tile in each,
 	now: f32,					// and with it
 	airs: f32,					// so much what is found of the air's shade counts beside what was known ( veil.wgsl )
 	news: u32,					// 1: what the looks found new up to the last frame is in the picture; 2: what they did up to this one goes into it now ( fuse.wgsl ); 3: both
+	struck: vec4f,				// the middle of the ways on which what a stroke of lightning lights is seen, and the cosine of how far off it they go ( Sight.ts `cone` )
 };
 @group( 0 ) @binding( 56 ) var<uniform> E: Sight;
 
@@ -117,10 +119,9 @@ fn way_on() -> vec3f { return vec3f( E.right1.w, E.up1.w, E.ahead1.w ); }
 // tell of each place, another thing every time. But it is the same mist on all sides, and what was seen that way goes on, though not for long.
 // How much what hides so much so far off is such: by how soon it is passed. ( There is no door between the two: places on both sides of one would differ. )
 const PASSED = vec2f( 0.7, 1.8 );	// s
-const LASTS = 0.4;					// s, in which what was known comes to count for a third ( Sight.ts ): that tells how long the last picture stood
 fn misty( clouds: vec3f ) -> f32 {
 
-	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( - LASTS * log( clamp( E.lasts, 1e-6, 0.9999 ) ), 1e-3 );
+	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( E.seconds, 1e-3 );
 	return smoothstep( 0.15, 0.5, clouds.y ) * smoothstep( PASSED.y, PASSED.x, 1000.0 * clouds.x / max( clouds.y * fast, 1e-3 ) );
 
 }
