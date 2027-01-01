@@ -1,6 +1,7 @@
-// needs: frame.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl, rings.wgsl
+// needs: frame.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl, rings.wgsl, unseen.wgsl and what that needs
 // The water's face: a net over the sea, finer near the eye, and bands along the rivers. It writes down which way the water faces, how rough it is below what a pixel shows, and how much foam lies on it; water.wgsl lights it.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
+@group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var lace: texture_2d_array<f32>;                 // foam as it grows old ( lace.wgsl )
 @group( 0 ) @binding( 3 ) var waves_before: texture_2d_array<f32>;
 /** quads along a ring's side, and how wide those of the first are; how many rings there are */
@@ -529,6 +530,9 @@ struct Told {
 	if ( i.flow.w < 0 && ( dry || all( abs( i.rest - i.inner.xy ) < vec2f( i.inner.z ) ) ) ) { discard; }
 	let off = i.rest - frame.eye.xz;
 	if ( dot( off, off ) > endOf( frame.eye.y - frame.lens.w ) ) { discard; }
+	let own_river = select( 0.0, 2.0, i.flow.w >= 0 || i.flow.w < -1.5 );
+	// ( where clouds hide it altogether nobody sees its waves )
+	if ( unseen( i.at, distance( i.at, frame.eye.xyz ) ) ) { return Told( vec4f( 0, 0, 0.01, own_river ), vec4f( i.moved, 0 ) ); }
 	if ( i.flow.w < 0 && ( w.part >= 1 || i.flow.w < -1.5 ) ) {
 
 		// ( what really moves tells all of it )
@@ -606,6 +610,6 @@ struct Told {
 	// ( no face that is seen turns away from the eye )
 	let c = dot( n, v );
 	if ( c < 0.02 ) { n = normalize( n + v * ( 0.02 - c ) ); }
-	return Told( vec4f( flat8( n ), rough, clamp( foam, 0.0, 1.0 ) + select( 0.0, 2.0, i.flow.w >= 0 || i.flow.w < -1.5 ) ), vec4f( i.moved + vec3f( gone.x, 0, gone.y ), 0 ) );
+	return Told( vec4f( flat8( n ), rough, clamp( foam, 0.0, 1.0 ) + own_river ), vec4f( i.moved + vec3f( gone.x, 0, gone.y ), 0 ) );
 
 }

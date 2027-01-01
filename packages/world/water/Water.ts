@@ -3,8 +3,10 @@
 // The waves are the render pipeline's ( Swell.ts ). The sea's face is a net in rings round the eye, the rivers are bands along their
 // beds. Both write down what they are like where they are seen, before the depth of what lies under them, and how far they have
 // moved since the last picture; water.wgsl lights them from that once everything else has its light.
-import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderPass, type RenderStep } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderPass, type RenderStep } from '../../render/detail/index.ts';
+import hides from '../air/hides.wgsl?raw';
 import { MAP } from '../land/format.ts';
+import unseen from '../land/unseen.wgsl?raw';
 import frame from '../picture/frame.wgsl?raw';
 import { planesOf, type Matrix, type Vec } from '../maths.ts';
 import type { Things } from '../things/Things.ts';
@@ -86,7 +88,7 @@ export class Water {
 
 	private faces( vertex: string, MESH: number ): RenderStep {
 
-		return this.kit.render( vertex, [ frame, sea, rivering, shallow, foam, rings, surface ], { vertex: vertex === 'brook' ? 'river' : vertex, constants: vertex === 'river' ? {} : vertex === 'brook' ? { ROWS: 1 } : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		return this.kit.render( vertex, [ frame, sea, rivering, shallow, foam, rings, hides, unseen, surface ], { vertex: vertex === 'brook' ? 'river' : vertex, constants: vertex === 'river' ? {} : vertex === 'brook' ? { ROWS: 1 } : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 
 	}
 
@@ -96,8 +98,8 @@ export class Water {
 
 	}
 
-	/** Draws what is seen of it through `clip`; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is, of the sea and of other water; `dry`: there has been none for a while, or none of the sea; `also`: what else stands as water, in the same pass. */
-	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: Readonly<Record<'all' | 'sea', boolean>>, also: ( pass: RenderPass ) => void ): void {
+	/** Draws what is seen of it through `clip`; `depth` holds everything else and gets the water before it. `had`: the clouds of the last picture ( land/unseen.wgsl ). `asked`: is told how many pixels that is, of the sea and of other water; `dry`: there has been none for a while, or none of the sea; `also`: what else stands as water, in the same pass. */
+	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, had: Bindings, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: Readonly<Record<'all' | 'sea', boolean>>, also: ( pass: RenderPass ) => void ): void {
 
 		const meshes = { sea: dry.sea ? ASKING : NET, flow: dry.all ? ASKING : NET }, nets = this.nets.find( clip, eye, meshes, this.sea, this.shallows.rivers ? this.shallows.stands : null, faces.height ), pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
 		pass.beginOcclusionQuery( 0 );
@@ -106,7 +108,7 @@ export class Water {
 			if ( vertex === 'flow' ) { pass.endOcclusionQuery(); pass.beginOcclusionQuery( 1 ); }
 			if ( ! count ) continue;
 			const net = vertex === 'sea' ? meshes.sea : meshes.flow;
-			this.faces( vertex, net ).set( pass, { ...this.lies, waves: this.swell.now, waves_before: this.swell.before, frame: uniform, ...this.rivers.lies, patches: this.nets.patches, lace: this.lace } );
+			this.faces( vertex, net ).set( pass, { ...this.lies, waves: this.swell.now, waves_before: this.swell.before, frame: uniform, ...this.rivers.lies, patches: this.nets.patches, lace: this.lace, ...had } );
 			if ( vertex === 'sea' || vertex === 'flow' ) {
 
 				pass.setIndexBuffer( this.quads.get( net )!, 'uint32' );

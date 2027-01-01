@@ -347,6 +347,8 @@ export class OpenWorld {
 			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing, this.told.nearest );
 
 		} else water.rest();
+		// what hid the land and the water in the last picture
+		const had = { ...sky.had, ...this.pools.had };
 		kit.submit( 'eye', ( encoder ) => {
 
 			lawn.lay( encoder, look.eye, this.tiles, { frame: uniform, vertices, slots } );
@@ -368,7 +370,7 @@ export class OpenWorld {
 			far.draw( over, 'eye', uniform, smoothly );
 			over.end();
 			const coating = encoder.beginComputePass( { label: 'ground, coat' } );
-			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, hides, unseen, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0 } ).run( coating, { ...lies, ...sky.had, ...this.pools.had, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, hides, unseen, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0 } ).run( coating, { ...lies, ...had, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 			coating.end();
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, { ...water.lies, roofs: lies.roofs } );
 			// ( the things and the ground have told of every pixel by now: a guest that stands before them tells of its own )
@@ -390,7 +392,7 @@ export class OpenWorld {
 			}
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
-			water.draw( encoder, view.clip, look.eye, uniform, t.faces, t.moves, t.front, this.told.water, { all: this.told.dry >= DRY, sea: this.told.inland >= DRY }, ( pass ) => this.rain.stands( pass, uniform, t.depth, t.colours ) );
+			water.draw( encoder, view.clip, look.eye, uniform, { ...had, smoothly }, t.faces, t.moves, t.front, this.told.water, { all: this.told.dry >= DRY, sea: this.told.inland >= DRY }, ( pass ) => this.rain.stands( pass, uniform, t.depth, t.colours ) );
 
 		} );
 		sky.looks( t.front, view.near );
