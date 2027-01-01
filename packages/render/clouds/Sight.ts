@@ -16,8 +16,8 @@ const PART = 8, SLICES = 32;
 const NEW = 0.15, ROUNDS = 1024;
 /** How many times in a round each way through the air is gone through: it takes dozens of steps, and the clouds' shade goes slowly. */
 const TURNS = 2;
-/** s: so far ahead of a camera that turns it asks for what will come into sight; and how many looks do that, as a share of the tiles. */
-const AHEAD = 0.75, COMES = 1 / 32;
+/** s: so far ahead of a camera that turns or flies it asks for what will come into sight; how many looks do that, as a share of the tiles; and how many of one that gets farther than so many metres in that time: out of a cloud it finds a whole sky that it knew nothing of. */
+const AHEAD = 0.75, COMES = 1 / 32, FLIES = 1 / 10, FAR = 60;
 
 export interface SightOptions {
 	/** how long a step of its looks is, and how long it counts when it picks how fine a shape it asks for: 1 for the finest picture */
@@ -45,12 +45,12 @@ export interface Before { depth: GpuTexture; near: number; foot: number; reach: 
 /** A picture that tells apart what the clouds' shade leaves of the clear air's own light. */
 export interface Sighted extends CloudPicture { kept: GpuTexture }
 
-/** Where a picture will be in a little while if the camera goes on as it did since the last one; null if it stands still. */
+/** Where a picture will be in a little while if the camera goes on as it did since the last one: which way it looks, and, the fourth of each three, how far its eye will have gone; null if it stands still. */
 function going( view: View | Round, last: View | Round, seconds: number ): number[] | null {
 
 	if ( 'round' in view || 'round' in last || seconds <= 0 ) return null;
-	const sides = [ 'right', 'up', 'ahead' ] as const, turned = sides.map( ( k ) => view[ k ].map( ( v, c ) => v - last[ k ][ c ] ) );
-	return turned.flat().some( ( v ) => Math.abs( v ) > 1e-6 ) ? sides.flatMap( ( k, n ) => [ ...view[ k ].map( ( v, c ) => v + turned[ n ][ c ] * AHEAD / seconds ), 0 ] ) : null;
+	const sides = [ 'right', 'up', 'ahead' ] as const, turned = sides.map( ( k ) => view[ k ].map( ( v, c ) => v - last[ k ][ c ] ) ), gone = view.eye.map( ( v, c ) => ( v - last.eye[ c ] ) * AHEAD / seconds ), flies = Math.hypot( ...gone ) > FAR;
+	return flies || turned.flat().some( ( v ) => Math.abs( v ) > 1e-6 ) ? sides.flatMap( ( k, n ) => [ ...view[ k ].map( ( v, c ) => v + turned[ n ][ c ] * AHEAD / seconds ), flies ? gone[ n ] : 0 ] ) : null;
 
 }
 
@@ -161,7 +161,7 @@ export class Sight {
 		u.set( [ ...size, ...tiles, ++ this.looked, most ], 44 );
 		const soon = going( view, last, seconds );
 		if ( soon ) f.set( soon, 56 );
-		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * COMES * share ) : 0;
+		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * ( soon[ 3 ] || soon[ 7 ] || soon[ 11 ] ? FLIES : COMES ) * share ) : 0;
 		u.set( from.size, 70 );
 		const stays = this.before ? Math.exp( - seconds / lasts ) : 0;
 		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );

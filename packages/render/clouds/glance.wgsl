@@ -244,7 +244,7 @@ fn struck_from( q: vec2f, r: f32, left: vec3f, w: vec3f ) -> vec4f {
 @compute @workgroup_size( 64 )
 fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
-	let o = V.eye.xyz;
+	var o = V.eye.xyz;
 	let across = ( E.tiles.x + 7u ) / 8u;
 	let plain = across * ( ( E.tiles.y + 7u ) / 8u ) * 64u;
 	let more = min( atomicLoad( &rays[ 1 ] ), E.most );
@@ -412,6 +412,8 @@ fn glance( @builtin( local_invocation_index ) i: u32 ) {
 
 				}
 				state = hash3( vec3u( shot, E.frame, select( 911u, 912u, early ) ) ).x;
+				// ( from anywhere on the way that the eye has before it )
+				o = V.eye.xyz + select( vec3f( 0.0 ), way_on() * rnd(), early );
 				own_shelf = BAND * ( rnd() - 0.5 );
 				coarse = coarse_at( d );
 				let c = dot( d, V.sun.xyz );

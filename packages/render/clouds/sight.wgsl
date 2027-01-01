@@ -18,7 +18,7 @@ struct Sight {
 	coarse: f32,
 	top: f32,					// m, over which there is no cloud
 	burns: f32,					// the share of what was known of a stroke of lightning that still counts
-	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does,
+	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does; w: how far its eye will have gone, m, 0 if it hardly does,
 	comes: u32,					// and so many looks go to what will have come into sight by then
 	size0: vec2u,				// the size of the frame before's picture
 	then: f32,					// how many rounds of looks there were up to this frame, one at every tile in each,
@@ -111,15 +111,18 @@ fn was_at( p: vec3f, kind: u32 ) -> vec2f {
 }
 fn inside( uv: vec2f ) -> bool { return all( uv >= vec2f( 0.0 ) ) && all( uv <= vec2f( 1.0 ) ); }
 
-// A way that the picture does not hold yet and will soon, found by chance; w: 0 if there was none.
+// How far the eye will have gone by then.
+fn way_on() -> vec3f { return vec3f( E.right1.w, E.up1.w, E.ahead1.w ); }
+// A way that the picture does not hold yet and will soon, found by chance; w: 0 if there was none. For an eye that flies all of them are such.
 fn coming( n: u32 ) -> vec4f {
 
+	let flies = any( way_on() != vec3f( 0.0 ) );
 	for ( var j = 0u; j < 8u; j ++ ) {
 
 		let u = unit3( vec3u( n, j, E.frame ) ).xy * 2.0 - 1.0;
 		let d = normalize( E.ahead1.xyz + u.x * E.right1.xyz - u.y * E.up1.xyz + vec3f( 1.3e-6, 1.1e-6, 1.7e-6 ) );
 		let q = vec2f( dot( d, E.right.xyz ) / dot( E.right.xyz, E.right.xyz ), dot( d, E.up.xyz ) / dot( E.up.xyz, E.up.xyz ) );
-		if ( any( abs( q ) > vec2f( dot( d, E.ahead.xyz ) ) ) ) { return vec4f( d, 1.0 ); }
+		if ( flies || any( abs( q ) > vec2f( dot( d, E.ahead.xyz ) ) ) ) { return vec4f( d, 1.0 ); }
 
 	}
 	return vec4f( 0.0 );
