@@ -30,6 +30,8 @@ const HEAPS_GO = 14.0;
 const PARTED = 200.0;
 const PARTS = vec2f( 4.0, 8.0 );
 const MUCH = 0.02;
+/** and where so little is in a step nobody sees whether it goes in billows: it has their mean */
+const FAINT = 0.001;
 /** which smaller copy of a block of the noise has little finer than so many metres, where the block is `wide` metres */
 fn evenedTo( long: f32, wide: f32 ) -> f32 { return log2( max( 0.5 * long * f32( textureDimensions( grains ).x ) / wide, 1.0 ) ); }
 struct Billow { lumps: vec2f, fine: f32, much: f32 };
@@ -104,17 +106,19 @@ fn landAt( at: vec2f ) -> f32 {
 			let y0 = frame.eye.y + way.y * before - a.lies.x;
 			let y1 = frame.eye.y + way.y * far - a.lies.x;
 			let hanging = a.pall.w > 1e-8 && max( y0, y1 ) > a.pall.x - a.lies.x - 2.0 * a.pall.y && min( y0, y1 ) < a.pall.x - a.lies.x + 2.0 * a.pall.y;
-			let dusty = raisedOf( a ) * a.dust.w * exp( - max( min( y0, y1 ), 0.0 ) / ( 1.8 * a.lies.y ) ) * long > MUCH;
+			let holds = raisedOf( a ) * a.dust.w * exp( - max( min( y0, y1 ), 0.0 ) / ( 1.8 * a.lies.y ) ) * long;
+			let dusty = holds > MUCH;
+			let faint = ! hanging && holds < FAINT;
 			let parts = clamp( ceil( long / PARTED ), 1.0, select( select( 1.0, PARTS.x, dusty ), PARTS.y, hanging ) );
 			let each = long / parts;
 			let sends = daySent( p.xz );
-			var billow = 0.0;
+			var billow = select( 0.0, 0.5, faint );
 			var hung = 0.0;
 			// what the day does in the smoke that hangs, and what the glow under it does, each by how much of that part is seen
 			var day = 0.0;
 			var night = 0.0;
 			var shows = 0.0;
-			for ( var j = 0.0; j < parts; j += 1.0 ) {
+			for ( var j = select( 0.0, parts, faint ); j < parts; j += 1.0 ) {
 
 				let q = frame.eye.xyz + way * ( before + ( j + 0.5 ) * each );
 				let one = billowAt( q - goes, each );
