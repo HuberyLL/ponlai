@@ -27,6 +27,8 @@ export const ALOFT = `const NEAR_SEA = ${ NEAR_SEA }.0;\n` + shadersOf( { ...SHA
 const PACE = 10, WIND = [ 5, - 2 ] as const;
 /** the level pictures of the sky alone that the exposure goes by, one after the other all round: the same however much sky the camera sees and whichever way it looks, or all that is seen would get brighter and darker as one turns */
 const LEVEL = { up: 11, wide: 66, size: [ 96, 40 ], sides: 6 } as const;
+/** one picture of so many has one of them drawn and measured */
+const ASKS = 4;
 /** what stands before the great moon is held back: to this share, from so many degrees off its middle to so many */
 const HELD = [ 0.3, 13, 55 ] as const;
 /** 1/m for a gram of cloud in a cubic metre ( LiveSky.ts ) */
@@ -108,6 +110,9 @@ export class Sky {
 	private readonly brights: number[] = [];
 	private side = 0;
 	private asking = false;
+	/** whether this picture has the level one drawn for it; and how many have gone by since the last that had */
+	private levelled = false;
+	private pauses = 0;
 	private anew = true;
 	/** what was made for one picture, and goes with the next */
 	private lent: GpuTexture[] = [];
@@ -327,6 +332,9 @@ export class Sky {
 	/** The level picture of the sky alone. */
 	level( pass: ComputePass ): void {
 
+		// ( the eye gets used to another light in seconds: one picture of a few is asked )
+		if ( this.asking || ! this.anew && ( this.pauses = ( this.pauses + 1 ) % ASKS ) > 0 ) return;
+		this.levelled = true;
 		const { kit, alone, beyond, lies, onLevel } = this, { light, kept } = this.live!.round.seen;
 		kit.compute( 'heavens, level', ALOFT, 'level', RIMS ).run( pass, { ...lies, round_: light, round_kept: kept, mirror: beyond.mirror, alone }, LEVEL.size[ 0 ] / 8, LEVEL.size[ 1 ] / 8 );
 		kit.compute( 'heavens, on level ground', ALOFT, 'on_level', RIMS ).run( pass, { ...lies, level_out: onLevel }, 1 );
@@ -336,7 +344,8 @@ export class Sky {
 	/** Asks how bright and how open the sky is; it is told a few pictures later. */
 	measure(): void {
 
-		if ( this.asking ) return;
+		if ( ! this.levelled ) return;
+		this.levelled = false;
 		this.asking = true;
 		const live = this.live!, { day: { sun, unit }, stroke } = live.now, { side } = this;
 		Promise.all( [ this.grading.bright( { light: this.alone, unit, view: this.levelView, sun: this.sunWay, high: sun.up } ), live.open(), this.kit.read( this.onLevel ), this.kit.read( this.free ) ] ).then( ( [ bright, open, level, free ] ) => {
