@@ -204,23 +204,25 @@ fn all_round( @builtin( global_invocation_id ) g: vec3u ) {
 }
 
 // Its light on level ground goes to that of the sky ( lay.wgsl ). One row for each of the workers, the first adds them up.
-var<workgroup> rows: array<vec3f, 64>;
+var<workgroup> rows: array<vec3f, 256>;
 
-@compute @workgroup_size( 64 )
-fn on_ground( @builtin( local_invocation_index ) k: u32 ) {
+// ( a quarter of a row each )
+@compute @workgroup_size( 256 )
+fn on_ground( @builtin( local_invocation_index ) own: u32 ) {
 
 	let n = textureDimensions( aglow );
+	let k = own / 4u;
 	let step = vec2u( 8u, n.y / 64u );
 	let e = ( 1.0 - ( f32( k ) + 0.5 ) / 64.0 ) * 0.5 * PI;
 	var s = vec3f( 0.0 );
-	for ( var x = 0u; x < n.x; x += step.x ) { s += textureLoad( aglow, vec2u( x + step.x / 2u, k * step.y + step.y / 2u ), 0 ).xyz; }
-	rows[ k ] = s * sin( e ) * cos( e ) * 0.5 * PI / 64.0 * TAU * f32( step.x ) / f32( n.x );
+	for ( var x = ( own % 4u ) * n.x / 4u; x < ( own % 4u + 1u ) * n.x / 4u; x += step.x ) { s += textureLoad( aglow, vec2u( x + step.x / 2u, k * step.y + step.y / 2u ), 0 ).xyz; }
+	rows[ own ] = s * sin( e ) * cos( e ) * 0.5 * PI / 64.0 * TAU * f32( step.x ) / f32( n.x );
 	workgroupBarrier();
 
-	if ( k == 0u ) {
+	if ( own == 0u ) {
 
 		var all_ = vec3f( 0.0 );
-		for ( var i = 0u; i < 64u; i ++ ) { all_ += rows[ i ]; }
+		for ( var i = 0u; i < 256u; i ++ ) { all_ += rows[ i ]; }
 		lamps[ 16 ] += vec4f( all_, 0.0 );
 
 	}

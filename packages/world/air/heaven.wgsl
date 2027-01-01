@@ -144,22 +144,26 @@ fn over_round( mid: vec3f, wide: f32, k: u32 ) -> vec3f {
 	return normalize( mid + tan( radians( wide ) ) * sqrt( ( f32( k ) + 0.5 ) / 64.0 ) * ( q.x * over + q.y * cross( over, mid ) ) );
 
 }
+var<workgroup> free_moon: array<f32, 64>;
+var<workgroup> free_sun: array<vec4f, 64>;
+var<workgroup> free_past: array<f32, 16>;
 /** How much of the great moon and of the sun's face is seen from the eye, past the clouds; the sun past the land and the trees too. And how much of the lamp's light the mist over the eye lets down to it. */
-@compute @workgroup_size( 1 ) fn stand_free() {
+@compute @workgroup_size( 64 ) fn stand_free( @builtin( local_invocation_index ) own: u32 ) {
 
+	// ( each asks one way of them: one after the other the whole card would wait for it )
+	free_moon[ own ] = textureSampleLevel( dome, smooth_, domed( over_round( heavens.moon.xyz, heavens.moon.w, own ) ), 0.0 ).w / 64.0;
+	let d = over_round( V.sun.xyz, FACE * heavens.right.w, own );
+	free_sun[ own ] = select( vec4f( 0.0 ), textureSampleLevel( dome, smooth_, domed( d ), 0.0 ).w / 64.0 * vec4f( d, 1.0 ), meets_sea( V.eye.xyz, d ) > 1e8 );
+	// ( the lamp's own maps tell it, from a hand's breadth all round the eye: so it goes evenly behind a trunk )
+	let side = normalize( cross( frame.sun.xyz, vec3f( 0.0, 1.0, 0.0 ) ) );
+	if ( own < 16u ) { let o = spiral( f32( own ), 16.0, 0.0 ) * 0.2; free_past[ own ] = sunPast( frame.eye.xyz + side * o.x + cross( side, frame.sun.xyz ) * o.y, 0u ) / 16.0; }
+	workgroupBarrier();
+	if ( own > 0u ) { return; }
 	var moon = 0.0;
 	var sun = vec4f( 0.0 );
-	for ( var k = 0u; k < 64u; k ++ ) {
-
-		moon += textureSampleLevel( dome, smooth_, domed( over_round( heavens.moon.xyz, heavens.moon.w, k ) ), 0.0 ).w / 64.0;
-		let d = over_round( V.sun.xyz, FACE * heavens.right.w, k );
-		if ( meets_sea( V.eye.xyz, d ) > 1e8 ) { sun += textureSampleLevel( dome, smooth_, domed( d ), 0.0 ).w / 64.0 * vec4f( d, 1.0 ); }
-
-	}
-	// ( the lamp's own maps tell it, from a hand's breadth all round the eye: so it goes evenly behind a trunk )
 	var past = 0.0;
-	let side = normalize( cross( frame.sun.xyz, vec3f( 0.0, 1.0, 0.0 ) ) );
-	for ( var k = 0; k < 16; k ++ ) { let o = spiral( f32( k ), 16.0, 0.0 ) * 0.2; past += sunPast( frame.eye.xyz + side * o.x + cross( side, frame.sun.xyz ) * o.y, 0u ) / 16.0; }
+	for ( var k = 0u; k < 64u; k ++ ) { moon += free_moon[ k ]; sun += free_sun[ k ]; }
+	for ( var k = 0u; k < 16u; k ++ ) { past += free_past[ k ]; }
 	free_out[ 0 ] = moon;
 	free_out[ 1 ] = sun.w * past;
 	free_out[ 2 ] = sun.x;
