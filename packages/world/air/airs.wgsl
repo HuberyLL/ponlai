@@ -24,6 +24,9 @@ fn airAt( at: vec2f ) -> PlaceAir {
 	return PlaceAir( textureSampleLevel( airs_lie, airs_by, uv, 0, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 1, 0.0 ), textureSampleLevel( airs_lie, airs_by, uv, 2, 0.0 ) * vec4f( placed_air.glows.xxx, 1.0 ), textureSampleLevel( airs_lie, airs_by, uv, 3, 0.0 ) );
 
 }
+/** two of those alone: the light of the ground, and what hangs over it */
+fn glowAt( at: vec2f ) -> vec3f { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 2, 0.0 ).rgb * placed_air.glows.x; }
+fn pallAt( at: vec2f ) -> vec4f { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 3, 0.0 ); }
 /** how much of the day's light what hangs there sends on, 1 as much as the dust does */
 fn daySent( at: vec2f ) -> f32 { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 4, 0.0 ).x; }
 /** how much of the dust the wind has raised there, 1 on a quiet day */

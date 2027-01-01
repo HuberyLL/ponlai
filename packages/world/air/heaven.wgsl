@@ -34,6 +34,7 @@ fn thin_about( uv: vec2f ) -> f32 {
 // The rings in the clouds this way, which stand so far off and hide so much.
 fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
 
+	if ( heavens.ring.x <= 0.0 && heavens.ring.y <= 0.0 ) { return vec3f( 0.0 ); }
 	var l = vec3f( 0.0 );
 	let off = from_moon( d ) / heavens.moon.w - 1.0;
 	if ( heavens.ring.x > 0.0 && off < 1.0 ) { l = heavens.ring.x * moon_ring( off, hides, thin_about( uv ) ); }

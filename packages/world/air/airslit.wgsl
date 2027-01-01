@@ -37,14 +37,17 @@ fn cloudsDim( clouds: Clouds, way: vec3f ) -> CloudDims {
 	// ( in a storm its own clouds hang so low that they hide the smoke, and are black as they are: no colour is laid on them )
 	// ( and who stands under the smoke sees all clouds over him from there, those too that lie beyond it: else a near one is cut out of those behind. Only low over the horizon there is a way out )
 	let here = frame.eye.xz + way.xz * min( clouds.far, UNDER_SMOKE );
-	let near = airAt( here );
-	let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, near.pall.w * near.pall.y * smoothstep( 0.12, 0.35, way.y ) ) ) * smoothstep( 1.4, 1.0, placed_air.size.w );
-	let keeps = pastAirBy( a, a.lies.x ).round * mix( 1.0, sqrt( min( daySent( there ), daySent( here ) ) ), under );
+	let hangs = pallAt( here );
+	let under = smoothstep( 0.6, 1.9, 2.0 * max( a.pall.w * a.pall.y, hangs.w * hangs.y * smoothstep( 0.12, 0.35, way.y ) ) ) * smoothstep( 1.4, 1.0, placed_air.size.w );
+	let keeps = pastAirBy( a, a.lies.x ).round;
+	let comes = through( way.y ) / PI;
+	// ( most places have no smoke over them, and nothing of what follows )
+	if ( under <= 0.0 ) { return CloudDims( keeps, ( 1.0 - clouds.left ) * comes ); }
 	// ( and what of them the sky leaves dark looks down on the burning ground: the lower the more )
 	let sky = skyLight( vec3f( 0.0, 1.0, 0.0 ) ).y / PI * ( 1.0 - clouds.left );
 	let below = 1.0 - clouds.light.y / max( clouds.light.y + 0.25 * sky, 1e-9 );
 	let over = max( frame.eye.y + way.y * clouds.far - a.lies.x, 0.0 );
 	// ( what little comes through the thickest of them lights the land under it: so a storm is no blacker than that )
-	return CloudDims( keeps, ( 1.0 - clouds.left ) * ( through( way.y ) / PI + 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, near.glow.rgb ) ) );
+	return CloudDims( keeps * mix( 1.0, sqrt( min( daySent( there ), daySent( here ) ) ), under ), ( 1.0 - clouds.left ) * ( comes + 0.06 * mix( 0.35, 1.0, below ) * exp( - over / HIGH_GLOW ) * under * max( a.glow.rgb, glowAt( here ) ) ) );
 
 }
