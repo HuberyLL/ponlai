@@ -40,6 +40,8 @@ Contents:
 - [People: how the people are made (`tools/people/`)](#people-how-the-people-are-made-toolspeople)
 - [Motion: the library people move by
   (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
+- [Adept: how adepts move, checked, and the strides they go by
+  (`tools/adept/`)](#adept-how-adepts-move-checked-and-the-strides-they-go-by-toolsadept)
 - [Terrain: the terrain generator's tools
   (`tools/terrain/`)](#terrain-the-terrain-generators-tools-toolsterrain)
 - [State: the check of a world's state (`tools/state/`)](#state-the-check-of-a-worlds-state-toolsstate)
@@ -90,7 +92,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | The views `tools/kit/finish.mjs` compares and times | `tools/world/views.json` |
 | A page keeps the best even rate the graphics card can and finds back to it, on the CPU | `tools/world/verify-beat.mjs` |
 | Whether every shader and pipeline of the frame can be made, on the pages themselves and without drawing (no turn on the card) | `tools/world/verify-compiles.mjs` |
-| Whether the pages on the small land (`cameras.html`, `motions.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
+| Whether the pages on the small land (`cameras.html`, `motions.html`, `adept.html`, `create.html`) come up, without an error and with a picture (renders) | `tools/world/verify-pages.mjs` |
 | Cook a world: grow all of a recipe's ground and cut it into tiles of every fineness | `tools/world/cook.mjs` |
 | Work out of a cooked world where what grows, where buildings stand and what water does | `tools/world/plant.mjs` |
 | What a world's small plants look like from where they are no longer drawn | `tools/world/cover.mjs` |
@@ -163,9 +165,18 @@ What the manifest says and how motion is added: `tools/motion/README.md`.
 | Turn motion published as `.fbx` bones or `.c3d` markers into takes the library reads | `tools/motion/convert/` (`tools/motion/README.md`, Takes of another kind) |
 | Whether a thing of any shape, size and weight is held as people hold it, by a man, a woman, a left-handed man and a child: the palms on it and turned to it, the fingers closed on it, what is open upright, no jump, no wrung arm, clear of the legs, laid on the ground; and whether each takes a thing up in time from wherever it stands about it | `tools/motion/verify-holds.mjs` |
 | Whether any motion the preview shows goes wrong as no person's does, on a man, a woman and a boy, read from the skin that is drawn: a part of the body through another, through what it holds or the ground, a standing foot that hovers or slides, a sudden start or a twitch the captured person did not make, a whole body that is shoved or turned at once, one that goes to and fro between captures, nearly stops on its way, hurries or stoops before the captured person does, a jerk, a wrung arm; and of two who do something together, that they do not begin, are not where they are to be from each other, do not touch what they are to, or go through each other (`--all` every motion on every figure, `--table` each one's worst moment) | `tools/motion/verify-moves.mjs` |
+| Whether a body's parts can be at things of their own: its legs walk on whatever is done over its hips, that is done as it was captured, nothing jumps as it begins or ends, and the fingers have the shape that was captured or is asked for | `tools/motion/verify-parts.mjs` (`--table`, `--faults`) |
 | How a figure goes into a way of moving, through it and out of it, frame by frame, as one contact sheet of stills | `tools/motion/motion-sheet.mjs` |
 | What a person does in a motion-capture take, as a sheet of stick figures | `tools/motion/sticks.mjs` |
 | Which stances a take goes through, with their seconds | `tools/motion/stance.mjs` |
+
+## Adept: how adepts move, checked, and the strides they go by (`tools/adept/`)
+
+| Question | Tool |
+| --- | --- |
+| Whether a body that flies, rides a sword, sits, lets spells go and is struck moves as one body does, whatever it is told and whenever: no jump, no part through another, no wrung hand, no head carried past where he turns or bent aside, no jolt and no sway in a steady walk, the spell on time and at its aim, the keys answered at once, the same calls the same movement | `tools/adept/verify-adept.mjs` (`--table`, `--faults`) |
+| How an adept stands, walks and runs: a captured person's strides at an adept's pace and under an adept's bearing | `tools/adept/make-strides.mjs` |
+| What an adept does with his whole body (cuts, great spells, falls), and how his hips drive a spell: captured fighters' moves, named in `tools/adept/moves.json` | `tools/adept/make-moves.mjs`, `tools/adept/make-drives.mjs` |
 
 ## Terrain: the terrain generator's tools (`tools/terrain/`)
 

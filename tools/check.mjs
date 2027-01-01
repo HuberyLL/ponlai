@@ -113,7 +113,8 @@ const all = [
 	[ 'lint', npm( 'lint' ) ],
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations', 'library', 'lint' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
-	...byFiles( 'motion', 'moves', 'holds' ),
+	...byFiles( 'motion', 'moves', 'holds', 'parts' ),
+	...byFiles( 'adept', 'adept' ),
 	...checks( 'render', 'graphics-options', 'shaders' ),
 	...byFiles( 'render', 'detail', 'order' ),
 	...byFiles( 'world', 'beat' ),
@@ -126,7 +127,7 @@ const all = [
 ];
 
 // the checks that read public/
-const READ_ASSETS = new Set( [ 'verify-moves', 'verify-holds' ] );
+const READ_ASSETS = new Set( [ 'verify-moves', 'verify-holds', 'verify-parts', 'verify-adept' ] );
 
 // with the applications' priority they would hold back whatever has the ordinary one (kit/qos.mjs)
 const env = { ...process.env, [ `${ PROJECT.machine.envPrefix }QOS` ]: 'off' };
