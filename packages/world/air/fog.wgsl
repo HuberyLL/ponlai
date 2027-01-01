@@ -46,10 +46,23 @@ fn sentBy( c: f32 ) -> f32 {
 /** of the light that comes down on level ground from all round, what a drop or a mote that sees dark ground under it sends on each way */
 const ROUND = 0.6 / PI;
 
+/** how much of a cell is new when it is asked anew */
+const SETTLES = 0.154;
 /** what falls there from all round; w: how much of the lamp's light does */
 @compute @workgroup_size( 4, 4, 4 ) fn fill( @builtin( global_invocation_id ) at: vec3u ) {
 
 	let size = vec3f( textureDimensions( cells ) );
+	var had = vec4f( -1 );
+	if ( frame.world.w > 0 ) {
+
+		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );
+		let q = frame.before * vec4f( mid, 1 );
+		let old = vec3f( q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5, slice( distance( mid, frame.eye.xyz ) ) );
+		if ( q.w > 0 && all( old.xy > vec2f( 0 ) ) && all( old.xy < vec2f( 1 ) ) ) { had = textureSampleLevel( last, smoothly, old, 0 ); }
+
+	}
+	// ( of the cells that the last picture tells of every other one is asked anew, each in its turn )
+	if ( had.a >= 0 && ( ( at.x + at.y + at.z + u32( frame.lens.z ) ) & 1u ) == 1u ) { textureStore( cells, at, had ); return; }
 	let turn = fract( hash1( at.xy + at.z * 57u ) + frame.lens.z * 0.618034 );
 	let uvw = ( vec3f( at ) + vec3f( 0.5, 0.5, turn ) ) / size;
 	let p = frame.eye.xyz + wayOf( &frame, uvw.xy ) * farOf( uvw.z );
@@ -61,15 +74,7 @@ const ROUND = 0.6 / PI;
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }
 	var now = vec4f( ( round_light( placed( p, frame.lens.w ) ) + through( 1.0 ) ) * ( 1 - 0.75 * crowns ), beams.x );
 	if ( placed_air.size.y > 0 ) { let past = pastAir( p ); now = vec4f( now.rgb * past.round + past.glow, now.a ); }
-	if ( frame.world.w > 0 ) {
-
-		let mid = frame.eye.xyz + wayOf( &frame, ( vec2f( at.xy ) + 0.5 ) / size.xy ) * farOf( ( f32( at.z ) + 0.5 ) / size.z );
-		let q = frame.before * vec4f( mid, 1 );
-		let old = vec3f( q.xy / q.w * vec2f( 0.5, -0.5 ) + 0.5, slice( distance( mid, frame.eye.xyz ) ) );
-		if ( q.w > 0 && all( old.xy > vec2f( 0 ) ) && all( old.xy < vec2f( 1 ) ) ) { now = mix( textureSampleLevel( last, smoothly, old, 0 ), now, 0.08 ); }
-
-	}
-	textureStore( cells, at, now );
+	textureStore( cells, at, select( now, mix( had, now, SETTLES ), had.a >= 0 ) );
 
 }
 
