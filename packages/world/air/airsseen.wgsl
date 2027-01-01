@@ -80,8 +80,12 @@ fn landAt( at: vec2f ) -> f32 {
 	var before = 0.0;
 	var clean = vec3f( 0 );            // the clean air's own light so far
 	var clean_seen = vec3f( 0 );       // and what of it the dust before it leaves
+	// how high a way of these stands over the next one, for each metre off; and whether the land hides all from here on, from this way and from those beside it: nobody asks for the air in a mountain
+	let apart_ = frame.size.y / ( f32( size.y ) * frame.lens.y );
+	var hidden = false;
 	for ( var k = 0u; k < size.z; k ++ ) {
 
+		if ( hidden ) { textureStore( airs_out, vec3u( at.xy, k ), vec4f( sum + clean_seen - left * clean, left ) ); continue; }
 		let far = airFar( ( f32( k ) + 0.5 ) / f32( size.z ) );
 		let mid = 0.5 * ( before + far );
 		let p = frame.eye.xyz + way * mid;
@@ -173,6 +177,7 @@ fn landAt( at: vec2f ) -> f32 {
 		}
 		textureStore( airs_out, vec3u( at.xy, k ), vec4f( sum + clean_seen - left * clean, left ) );
 		before = far;
+		hidden = frame.eye.y + way.y * far + 60.0 + 4.0 * apart_ * far < landAt( frame.eye.xz + way.xz * far );
 
 	}
 
