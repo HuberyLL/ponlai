@@ -5,7 +5,7 @@
 @group( 0 ) @binding( 3 ) var waves_before: texture_2d_array<f32>;
 /** quads along a ring's side, and how wide those of the first are; how many rings there are */
 override MESH = 192i;
-/** each ring is laid in so many patches a side ( Nets.ts ), and which of them are drawn: the ring times 256 and the patch; or the pieces of the rivers */
+/** each ring is laid in so many patches a side ( Nets.ts ), and which of them are drawn: the ring times 256 and the patch; or of the rivers the first piece times RUN and how many follow it */
 const PATCHES = 16;
 @group( 0 ) @binding( 59 ) var<storage, read> patches: array<u32>;
 const NEAREST = 19.2;
@@ -178,11 +178,14 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 @vertex fn river( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
 
 	const ROWS = 8u;
+	const RUN = 64u;
 	let quad = vertex / 6;
 	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
-	let p = &pieces[ patches[ k ] ];
-	let a = select( ( *p ).a, ( *p ).b, corner.y == 1 );
-	let b = select( ( *p ).along, ( *p ).blong, corner.y == 1 );
+	// ( from far off one band goes from the first of some pieces to the last: Nets.ts )
+	let p = &pieces[ patches[ k ] / RUN ];
+	let last = &pieces[ patches[ k ] / RUN + patches[ k ] % RUN ];
+	let a = select( ( *p ).a, ( *last ).b, corner.y == 1 );
+	let b = select( ( *p ).along, ( *last ).blong, corner.y == 1 );
 	let e = f32( quad + corner.x ) / f32( ROWS ) * 2 - 1;
 	// ( as wide as it is and some more: the banks cut it off )
 	var xz = a.xz + vec2f( -b.y, b.x ) * e * ( a.w + 1.4 );
