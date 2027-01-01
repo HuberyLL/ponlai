@@ -429,17 +429,6 @@ fn sought( d: vec3f, drifts: f32 ) -> Was {
 	return Was( vec2f( - 1.0 ), 0.0, vec4f( 0.0 ) );
 
 }
-// Who flies through a cloud has left behind by the next picture all that he sees of it in this one: nothing would ever be known, and a few looks alone would
-// tell of each place, another thing every time. But it is the same mist on all sides, and what was seen that way goes on, though not for long.
-// How much what hides so much so far off is such: by how soon it is passed. ( There is no door between the two: places on both sides of one would differ. )
-const PASSED = vec2f( 0.7, 1.8 );	// s
-const LASTS = 0.4;					// s, in which what was known comes to count for a third ( Sight.ts ): that tells how long the last picture stood
-fn misty( clouds: vec3f ) -> f32 {
-
-	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( - LASTS * log( clamp( E.lasts, 1e-6, 0.9999 ) ), 1e-3 );
-	return smoothstep( 0.15, 0.5, clouds.y ) * smoothstep( PASSED.y, PASSED.x, 1000.0 * clouds.x / max( clouds.y * fast, 1e-3 ) );
-
-}
 // x: how many texels lie between where the new looks near by say that this stood and where it did, by that of them which agrees most; y: how much say they have.
 fn unlike( d: vec3f, old: vec4f, tile: vec2i, side: vec2i, p: vec2f ) -> vec2f {
 

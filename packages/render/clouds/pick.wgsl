@@ -98,6 +98,20 @@ fn pick( @builtin( global_invocation_id ) g: vec3u ) {
 	}
 
 	let i = g.y * E.tiles.x + g.x;
+	// Mist has one look a tile in every picture: what is known of it is not where it stood ( fuse.wgsl ), and is soon forgotten.
+	if ( any( way_on() != vec3f( 0.0 ) ) ) {
+
+		let here = textureLoad( far0, min( vec2u( ( vec2f( g.xy ) + 0.5 ) * f32( SIDE ) * vec2f( E.size0 ) / vec2f( E.size ) ), E.size0 - 1u ), 0 );
+		if ( here.z > 0.0 && misty( here.xyw ) > 0.5 ) {
+
+			let place = place_of( g.xy, E.frame );
+			crowded[ i ] = dealt( 0u, place );
+			deal( g.xy, place, 1u );
+			return;
+
+		}
+
+	}
 	// ( and one of those needs to know no more than it comes to in that way )
 	let turns = select( 1.0, f32( turns_of( g.xy ) ), COVERED );
 	if ( known >= KNOWN / turns ) {

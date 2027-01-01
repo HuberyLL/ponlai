@@ -113,6 +113,17 @@ fn inside( uv: vec2f ) -> bool { return all( uv >= vec2f( 0.0 ) ) && all( uv <= 
 
 // How far the eye will have gone by then.
 fn way_on() -> vec3f { return vec3f( E.right1.w, E.up1.w, E.ahead1.w ); }
+// Who flies through a cloud has left behind by the next picture all that he sees of it in this one: nothing would ever be known, and a few looks alone would
+// tell of each place, another thing every time. But it is the same mist on all sides, and what was seen that way goes on, though not for long.
+// How much what hides so much so far off is such: by how soon it is passed. ( There is no door between the two: places on both sides of one would differ. )
+const PASSED = vec2f( 0.7, 1.8 );	// s
+const LASTS = 0.4;					// s, in which what was known comes to count for a third ( Sight.ts ): that tells how long the last picture stood
+fn misty( clouds: vec3f ) -> f32 {
+
+	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( - LASTS * log( clamp( E.lasts, 1e-6, 0.9999 ) ), 1e-3 );
+	return smoothstep( 0.15, 0.5, clouds.y ) * smoothstep( PASSED.y, PASSED.x, 1000.0 * clouds.x / max( clouds.y * fast, 1e-3 ) );
+
+}
 // A way that the picture does not hold yet and will soon, found by chance; w: 0 if there was none. For an eye that flies all of them are such.
 fn coming( n: u32 ) -> vec4f {
 
