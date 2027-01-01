@@ -1,19 +1,19 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.27.8",
+	"release": "assets-2027.01.01",
 	"archive": {
-		"name": "ponlai-assets-2026.12.27.8.tar.gz",
-		"size": 366435804,
-		"sha256": "e8aa1b0aa9efd650b3e93e199a470c5a47656f22c9126ab86a243689c2f5e308"
+		"name": "ponlai-assets-2027.01.01.tar.gz",
+		"size": 366881771,
+		"sha256": "1c9bc6caabea472c60b7234b18786e087c1cabde1af7d6f139cdaae249ba6276"
 	},
 	"files": {
 		"characters/motions/blows.motion": {
-			"size": 585564,
-			"sha256": "39fb8723cf37a5de5e349fd58dae9a1af9df862949203db2164d35a048944786"
+			"size": 639771,
+			"sha256": "a7fa7eb0052f8be2b953110914a3c71a2bb1aeb716739921debe9cc31bfe5af4"
 		},
 		"characters/motions/bouts.motion": {
-			"size": 5707694,
-			"sha256": "6c05069af63b8c256c315db699c01e6cd5989683eda471c900e0f6eb3439b8b8"
+			"size": 5683605,
+			"sha256": "aa7b0bdbc0ddd270d20875d7de3d3d78ff91de0a06bed0be1d05079022177d88"
 		},
 		"characters/motions/dances.motion": {
 			"size": 1360149,
@@ -36,8 +36,8 @@
 			"sha256": "a16b4c9d3b773f21053f940ee406c4b14eb2f74ad839bc29dec29b749f27cd38"
 		},
 		"characters/motions/weapons.motion": {
-			"size": 950094,
-			"sha256": "f627855733d54d5c126eaaadb77c28492680a31b6496b29084fd50c8b1e7d703"
+			"size": 1118917,
+			"sha256": "1a1e81097b272e186832713f9cc590ed7aec0a6ff31975cf0290b12ef43d6841"
 		},
 		"characters/motions/woman.more.motion": {
 			"size": 13991694,
@@ -48,8 +48,8 @@
 			"sha256": "bd34417d1ae7291b7eb75d45491b0551ed1980ad88fd82709fe2abaa7ae65413"
 		},
 		"characters/motions/work.motion": {
-			"size": 1625886,
-			"sha256": "4f1fb52b743a5c754432d5493d0e4b7914bb2255c7bfb181c86ffd28fea7f0dd"
+			"size": 1872848,
+			"sha256": "a7169fe873d21659364cf7edc7d7648327a6147ff988c8474f815aca078dd666"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,

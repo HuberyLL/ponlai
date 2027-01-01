@@ -89,6 +89,7 @@ Pages to try:
 | <http://127.0.0.1:5190/world.html?world=plain> | The open world's frame on a small land made as the page opens, without a cooked file |
 | <http://127.0.0.1:5190/cameras.html> | The camera system: every view and move, in a yard with two people |
 | <http://127.0.0.1:5190/create.html> | Making a person: face, body, skin, hair and clothes, once their files are made |
+| <http://127.0.0.1:5190/adept.html> | An adept to steer: flight, a sword to ride, spells, and another who fights back |
 | <http://127.0.0.1:5190/motions.html> | People moving in every way of the motion library |
 | <http://127.0.0.1:5190/beasts.html> | Beasts of legend walking, running and flying by themselves, once their bodies are made |
 | <http://127.0.0.1:5190/world.html> | The open world, to walk through, once its land is made |
@@ -129,7 +130,7 @@ as this repository's.
 ## Structure
 
 The code is organised in four layers, from the bottom up: the render pipeline (`packages/render/`)
-and the systems beside it (motion, cameras, sound, interface, terrain, the state of a world), the open world
+and the systems beside it (motion, adepts, cameras, sound, interface, terrain, the state of a world), the open world
 (`packages/world/`, with `packages/figure/`), the game's content and its NPCs' minds (`game/`), and the
 pages (`demos/`). Each layer
 imports only from the layers below it. [Architecture](ARCHITECTURE.md) describes the layers, how data flows

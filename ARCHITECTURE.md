@@ -21,6 +21,7 @@ or a check of its own. `/` is a plain list of the pages:
 - `world.html`: the open world;
 - `cameras.html`: the camera system, in a yard with two people;
 - `create.html`: a person made to one's own choice, from the face to the clothes;
+- `adept.html`: an adept to steer, against another who fights back;
 - `motions.html`: the motion library, on a figure;
 - `beasts.html`: the beasts of legend, live, in a field;
 - `scenes.html`: the render pipeline's parts by themselves (`?scene=<name>`): the detail system, a wood,
@@ -98,6 +99,10 @@ from `game/`.
   (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
   them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
   WebGPU over a finished picture, and imports neither the render pipeline nor the camera system.
+- **How adepts move** (`packages/adept/`): someone who walks, takes to the air, rides a sword, sits in
+  meditation, lets spells go and is struck, steered by a player's keys or by an NPC's mind through the
+  same few wishes ([README.md](packages/adept/README.md)). On the ground it stands, walks and runs as a person was
+  captured doing it, borne as an adept is; all else is a few poses and the laws of a body's weight. It is plain TypeScript without three.js; its page is `adept.html`.
 - **The motion library** (`packages/motion/`) moves a figure of a person by captured motion
   ([README.md](packages/motion/README.md)). It is plain TypeScript without three.js.
 - **How beasts move** (`packages/beasts/`): four-legged ones on any ground (`FourLegs.ts`), long ones
@@ -140,8 +145,8 @@ from `game/`.
   motion and camera pages move them, and where a person's file is missing a plain body made in code (`StandIn.ts`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage and installs the settings. The open world's page
-  (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`), the beasts' page (`demos/beasts/`) and the page where a person is
-  made (`demos/create/`) draw with the open world's frame and share their start (`demos/stage/`); the pages of the render pipeline's parts (`demos/scenes/`) each put together
+  (`demos/open/`), the motion preview (`demos/motions/`), the camera page (`demos/cameras/`), the adepts' page (`demos/adept/`), the beasts' page (`demos/beasts/`)
+  and the page where a person is made (`demos/create/`) draw with the open world's frame and share their start (`demos/stage/`); the pages of the render pipeline's parts (`demos/scenes/`) each put together
   what their part needs.
 
 ### Why the layers are split this way
@@ -185,6 +190,8 @@ The folders, with what each holds. For the files in a folder, run
 | `demos/scenes/` | The pages of the render pipeline's parts, `scenes.html`. |
 | `demos/motions/` | The motion preview, `motions.html`: a figure moving in any of the motion library's ways. |
 | `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
+| `packages/adept/` | How an adept moves: its steps and its flight, its stances, what it does on its feet, how it casts, what it does as it is struck ([README.md](packages/adept/README.md)). |
+| `demos/adept/` | The adepts' page, `adept.html`: an arena, what flies in a duel, and the simple mind of the one across. |
 | `demos/cameras/` | The camera page, `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
 | `demos/create/` | The page where a person is made, `create.html`: the person before the camera, and the interface's pages beside them. |
 | `demos/ui/` | The game's interface on a page: the stand-in it asks, the devices in the player's hands, and `scenes.html?scene=ui`, a page for each of its parts, played by hand or by a script. |

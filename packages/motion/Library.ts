@@ -1,4 +1,5 @@
-import { COLUMNS, PLACE, TURN, decode, giveWay, type Act, type Raw, type Stretch } from './Coding.ts';
+import { COLUMNS, FINGER, FINGERS, PLACE, TURN, decode, giveWay, type Act, type Raw, type Stretch } from './Coding.ts';
+import { SHAPE } from './Fingers.ts';
 import { mul, normalize, turn, type Floats } from './quat.ts';
 import { chain, COUNT, gazeOf, J, MIRROR, STANDARD } from './Skeleton.ts';
 import type { Lay } from './Load.ts';
@@ -123,9 +124,10 @@ export const TURNING = 0.3;
 const SOME = 10, GOES = 0.3, UP = 0.9, ARM = [ 0, 1, 2, 3 ], BACK = [ J.spine, J.chest, J.neck, J.head ];
 
 /** A pose: each joint's turn relative to its parent since the T pose, and the hips' place from the
- * root (legs). */
-export interface Pose { turns: Float32Array; hips: Float32Array }
-export const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ) } );
+ * root (legs). And the shape of the left hand and of the right (Fingers.ts `Shape`), of those whose fingers were captured: `fingered` is
+ * 1 for the left, 2 for the right, 3 for both. */
+export interface Pose { turns: Float32Array; hips: Float32Array; fingers: Float32Array; fingered: number }
+export const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ), fingers: new Float32Array( FINGERS ), fingered: 0 } );
 
 const _at = new Int32Array( 4 ), _w = new Float64Array( 4 ), _v = new Float64Array( 3 ), _root = new Float64Array( 3 );
 
@@ -220,6 +222,9 @@ export class Library {
 	readonly lets: readonly ( readonly Arrival[] )[];
 	private readonly turns: Int16Array;
 	private readonly hips: Int16Array;
+	// the fingers of the stretches that have them; and what to add to a frame of each to find its row there
+	private readonly fingers: Int16Array;
+	private readonly rows: Int32Array;
 
 	/** The library of some files' motion, made ready a few milliseconds at a time. */
 	static async of( raws: readonly Raw[] ): Promise<Library> {
@@ -259,8 +264,10 @@ export class Library {
 		this.trod = new Float32Array( n * 2 );
 		this.turns = new Int16Array( n * COUNT * 3 );
 		this.hips = new Int16Array( n * 3 );
-		let at = 0;
-		for ( const { header, columns, ways, contacts, leaving } of raws ) {
+		this.fingers = new Int16Array( raws.reduce( ( s, r ) => s + r.fingers.length, 0 ) );
+		let at = 0, row = 0;
+		const rows: number[] = [];
+		for ( const { header, columns, fingers, ways, contacts, leaving } of raws ) {
 
 			if ( header.fps !== this.fps || header.ways.join() !== this.ways.join() ) throw new Error( 'the motion libraries read together were not built together' );
 			const nth = stretches.length;
@@ -269,8 +276,11 @@ export class Library {
 
 				this.stretch.fill( stretches.length, at + s.start, at + s.start + s.count );
 				stretches.push( { ...s, start: at + s.start } );
+				rows.push( row - at - s.start );
+				if ( s.fingers ) row += s.count;
 
 			}
+			this.fingers.set( fingers, row * FINGERS - fingers.length );
 			this.way.set( ways, at );
 			this.contact.set( contacts, at );
 			this.leaving.set( leaving, at );
@@ -284,6 +294,7 @@ export class Library {
 
 		}
 		this.stretches = stretches;
+		this.rows = Int32Array.from( rows );
 		this.acts = acts;
 		this.out = this.way.slice();
 		for ( const { start, count } of stretches ) for ( let f = start + 1; f < start + count; f ++ ) if ( this.out[ f ] === BETWEEN ) this.out[ f ] = this.out[ f - 1 ];
@@ -651,7 +662,27 @@ export class Library {
 		}
 		for ( let k = 0; k < 3; k ++ ) out.hips[ k ] = this.hips[ frame * 3 + k ] / PLACE;
 		out.hips[ 0 ] *= flip;
+		_w.set( [ 1, 0, 0, 0 ] );
+		_at.fill( frame );
+		this.hands( mirrored, out );
 		return out;
+
+	}
+
+	// The shapes of the hands at the moment that `about` was asked for. (They are the same numbers for either hand.)
+	private hands( mirrored: boolean, out: Pose ): void {
+
+		const { fingers } = this, s = this.stretch[ _at[ 0 ] ], had = this.stretches[ s ].fingers ?? 0;
+		out.fingered = mirrored ? ( had & 1 ) << 1 | had >> 1 : had;
+		if ( ! had ) return;
+		for ( let k = 0; k < FINGERS; k ++ ) {
+
+			const from = mirrored ? ( k + SHAPE ) % FINGERS : k;
+			let sum = 0;
+			for ( let i = 0; i < 4; i ++ ) if ( _w[ i ] ) sum += fingers[ ( _at[ i ] + this.rows[ s ] ) * FINGERS + from ] * _w[ i ];
+			out.fingers[ k ] = sum / FINGER;
+
+		}
 
 	}
 
@@ -688,6 +719,7 @@ export class Library {
 		}
 		for ( let k = 0; k < 3; k ++ ) out.hips[ k ] = ( hips[ _at[ 0 ] * 3 + k ] * _w[ 0 ] + hips[ _at[ 1 ] * 3 + k ] * _w[ 1 ] + hips[ _at[ 2 ] * 3 + k ] * _w[ 2 ] + hips[ _at[ 3 ] * 3 + k ] * _w[ 3 ] ) / PLACE;
 		out.hips[ 0 ] *= flip;
+		this.hands( mirrored, out );
 		return out;
 
 	}
@@ -750,6 +782,21 @@ export class Library {
 		_w[ 1 ] = - 1.5 * t3 + 2 * t2 + 0.5 * t;
 		_w[ 2 ] = - 0.5 * t3 + t2 - 0.5 * t;
 		_w[ 3 ] = 0.5 * t3 - 0.5 * t2;
+		// (before its first frame and after its last a stretch goes on as it goes there: it would set off and end at half its speed)
+		if ( f === first ) {
+
+			_w[ 0 ] += 2 * _w[ 2 ];
+			_w[ 1 ] -= _w[ 2 ];
+			_w[ 2 ] = 0;
+
+		}
+		if ( f + 1 >= last ) {
+
+			_w[ 1 ] += 2 * _w[ 3 ];
+			_w[ 0 ] -= _w[ 3 ];
+			_w[ 3 ] = 0;
+
+		}
 
 	}
 

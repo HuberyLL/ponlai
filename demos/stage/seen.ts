@@ -29,6 +29,18 @@ export function shapeOf( geometry: THREE.BufferGeometry, by?: THREE.Matrix4 ): S
 
 }
 
+/** A three.js shape of its corners' places and its faces, seen as round; or with an edge at each of its faces, `edged`. */
+export function solidOf( position: readonly number[], index: readonly number[], edged = false ): THREE.BufferGeometry {
+
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( position, 3 ) );
+	g.setIndex( new THREE.Uint32BufferAttribute( index, 1 ) );
+	const own = edged ? g.toNonIndexed() : g;
+	own.computeVertexNormals();
+	return own;
+
+}
+
 /** Several of them as one. */
 export function joined( shapes: readonly Shape[] ): Shape {
 

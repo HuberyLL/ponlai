@@ -1,5 +1,5 @@
 import { COUNT, J, JOINTS, STANDARD, chain, gazeOf } from './Skeleton.ts';
-import type { Pose } from './Library.ts';
+import type { Pose as Whole } from './Library.ts';
 import { between, from, fromVector, mul, toVector, turn, wrap, type Floats } from './quat.ts';
 
 // A body's inertia: how it goes on when what it follows changes.
@@ -22,6 +22,9 @@ import { between, from, fromVector, mul, toVector, turn, wrap, type Floats } fro
 // comes to where it is to be keeps the speed it has; any other speed it is first brought to rest from, as a person who
 // thinks better of it stops his hand and then goes back at ease. All that a body does of its own beside the captured
 // motion goes so (`Off`): passing into another, a step to stand elsewhere, a hand on its way to another place on a load.
+
+/** a pose but for its fingers, which hang on nothing else (Fingers.ts `Play`) */
+type Pose = Pick<Whole, 'turns' | 'hips'>;
 
 const LN2 = 0.6931471805599453;
 /** how hard a body pushes what it moves of its own (legs, or rad, a second a second); the least time that takes, and the
@@ -313,12 +316,17 @@ export class Passing {
 const _by = new Float64Array( 12 );
 
 /** What a pose is off another by: of each joint, where its bone points (by its turn from the middle of its ways, as the axis times
- * the angle) and how it is turned about its own length; and then where the hips are. */
+ * the angle) and how it is turned about its own length, a forearm from its upper arm too; and then where the hips are. */
 const EACH = 6, HIPS = COUNT * EACH, ALL = HIPS + 3;
+/** which of the two each of those numbers is of: 0 its hips and legs, 1 what is over them */
+const PART: readonly number[] = Array.from( { length: ALL }, ( _, i ) => i < HIPS && i >= EACH && ! /Leg|Foot|Toes/.test( JOINTS[ Math.floor( i / EACH ) ] ) ? 1 : 0 ), OF: readonly number[] = ENDS.map( ( e ) => e < HIPS / EACH * 3 ? PART[ e / 3 * EACH ] : 1 );
 /** along which axis each joint's bone lies at the T pose */
 const ALONG: readonly number[] = JOINTS.map( ( name ) => /Shoulder|Arm|Hand/.test( name ) ? 0 : /Foot|Toes/.test( name ) ? 2 : 1 ), AXES = [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ];
 /** Each joint is seen from its parent, but a forearm from the chest. (How an upper arm is turned about its length nobody sees as
- * long as the elbow is straight. If its forearm went with that, the hand would be thrown aside as the elbow bends.) */
+ * long as the elbow is straight. If its forearm went with that, the hand would be thrown aside as the elbow bends.) How
+ * it is turned about its length is told from the chest and from the upper arm (`lay`): the first alone may take one that is turned as a person's
+ * is in both captures right round against its upper arm between them, which no elbow lets it, and the second alone spins it where the elbow is bent
+ * all the way.) */
 const FOREARMS = [ J.leftLowerArm, J.rightLowerArm ];
 /** Which way that axis lies in the middle of all the ways its joint lets it: as at the T pose, but for an arm, whose is before the
  * body. */
@@ -329,6 +337,9 @@ const MIDDLE: readonly number[] = JOINTS.flatMap( ( name, j ) => {
 
 } );
 
+/** how a forearm is turned about its length, from its upper arm */
+const rollOf = ( turns: ArrayLike<number>, j: number ): number => 2 * Math.atan2( turns[ j * 4 ], turns[ j * 4 + 3 ] );
+
 function see( turns: ArrayLike<number>, out: Float64Array ): void {
 
 	out.set( turns );
@@ -338,20 +349,28 @@ function see( turns: ArrayLike<number>, out: Float64Array ): void {
 
 export class Inertia {
 
-	// what the pose is off the capture's
-	private readonly off = new Off( ALL );
+	// what the pose is off the capture's: its hips and legs, and what is over them (each has nothing of the other's)
+	private readonly off = [ new Off( ALL ), new Off( ALL ) ] as const;
 
 	reset(): void {
 
-		this.off.reset();
+		for ( const off of this.off ) off.reset();
+
+	}
+
+	/** Whether it is off it at all. */
+	private get left(): boolean {
+
+		return this.off[ 0 ].left > 0 || this.off[ 1 ].left > 0;
 
 	}
 
 	/** From the capture `was` to the capture `is`, each a pose and its rates at this moment. `quick`: how much quicker than
-	 * the captured body's its time runs. */
-	pass( was: Pose, wasRates: Rates, is: Pose, isRates: Rates, quick: number ): void {
+	 * the captured body's its time runs. `parted`: what is over its hips goes by another moment than its legs, so each of the two is there in a
+	 * time of its own; `over`: and it is only that that passes, while the legs go on with what they are at. */
+	pass( was: Pose, wasRates: Rates, is: Pose, isRates: Rates, quick: number, parted = false, over = false ): void {
 
-		const { off } = this, { by, rate } = off;
+		const by = _was, rate = _wasRate;
 		// what is shown against what the new capture has, now and a moment on
 		this.shown( was, 0, _now );
 		onward( was, wasRates, _pose );
@@ -371,26 +390,38 @@ export class Inertia {
 			_nextAt[ i ] = ( _nextAt[ i ] - _onAt[ i ] - _nowAt[ i ] ) / H;
 
 		}
-		let time = ENDS.reduce( ( time, e ) => Math.max( time, takes( _nowAt, _nextAt, e, PUSH * quick * quick ) ), 0 );
-		for ( let i = 0; i < HIPS; i += 3 ) time = Math.max( time, takes( by, rate, i, TURNS * quick * quick ) );
-		off.go( time );
+		const times = [ 0, 0 ];
+		ENDS.forEach( ( e, i ) => times[ OF[ i ] ] = Math.max( times[ OF[ i ] ], takes( _nowAt, _nextAt, e, PUSH * quick * quick ) ) );
+		for ( let i = 0; i < HIPS; i += 3 ) times[ PART[ i ] ] = Math.max( times[ PART[ i ] ], takes( by, rate, i, TURNS * quick * quick ) );
+		this.off.forEach( ( off, part ) => {
+
+			if ( over && ! part ) return;
+			for ( let i = 0; i < ALL; i ++ ) {
+
+				off.by[ i ] = PART[ i ] === part ? by[ i ] : 0;
+				off.rate[ i ] = PART[ i ] === part ? rate[ i ] : 0;
+
+			}
+			off.go( parted ? times[ part ] : Math.max( ...times ) );
+
+		} );
 
 	}
 
 	// a capture's pose as it is shown, so many seconds on
 	private shown( pose: Pose, on: number, out: Pose ): void {
 
-		const { by, rate, left } = this.off;
+		const { off } = this;
 		copy( pose, out );
-		if ( ! ( left > 0 ) ) return;
-		for ( let i = 0; i < ALL; i ++ ) _off[ i ] = by[ i ] + rate[ i ] * on;
+		if ( ! this.left ) return;
+		for ( let i = 0; i < ALL; i ++ ) _off[ i ] = off[ PART[ i ] ].by[ i ] + off[ PART[ i ] ].rate[ i ] * on;
 		lay( _off, out );
 
 	}
 
 	step( dt: number ): void {
 
-		this.off.step( dt );
+		for ( const off of this.off ) off.step( dt );
 
 	}
 
@@ -398,7 +429,7 @@ export class Inertia {
 	 * each of `ENDS`). Returns whether they are off it at all. */
 	parts( pose: Pose, way: Float32Array, rate: Float32Array ): boolean {
 
-		if ( ! ( this.off.left > 0 ) ) return false;
+		if ( ! this.left ) return false;
 		this.shown( pose, 0, _now );
 		this.shown( pose, H, _next );
 		places( _now, _nowAt );
@@ -421,14 +452,16 @@ export class Inertia {
 	/** The body's pose: the capture's, and what is left of the difference. */
 	apply( pose: Pose ): void {
 
-		if ( this.off.left > 0 ) lay( this.off.by, pose );
+		if ( ! this.left ) return;
+		for ( let i = 0; i < ALL; i ++ ) _off[ i ] = this.off[ PART[ i ] ].by[ i ];
+		lay( _off, pose );
 
 	}
 
 }
 
 const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ) } );
-const _pose = newPose(), _now = newPose(), _next = newPose(), _off = new Float64Array( ALL ), _turns = new Float32Array( COUNT * 4 ), _p = new Float64Array( COUNT * 4 ), _q = new Float64Array( COUNT * 4 ), _u = new Float64Array( 3 ), _w = new Float64Array( 3 );
+const _pose = newPose(), _now = newPose(), _next = newPose(), _off = new Float64Array( ALL ), _was = new Float64Array( ALL ), _wasRate = new Float64Array( ALL ), _turns = new Float32Array( COUNT * 4 ), _p = new Float64Array( COUNT * 4 ), _q = new Float64Array( COUNT * 4 ), _u = new Float64Array( 3 ), _w = new Float64Array( 3 );
 const _nowAt = new Float32Array( COUNT * 3 + 3 ), _nextAt = new Float32Array( COUNT * 3 + 3 ), _isAt = new Float32Array( COUNT * 3 + 3 ), _onAt = new Float32Array( COUNT * 3 + 3 );
 
 function copy( from: Pose, to: Pose ): void {
@@ -487,6 +520,7 @@ function less( pose: Pose, other: Pose, out: Float64Array ): void {
 		out[ t + 3 ] = wrap( 2 * Math.atan2( _b[ axis ], _b[ 3 ] ) );
 
 	}
+	for ( const f of FOREARMS ) out[ f * EACH + 4 ] = wrap( rollOf( pose.turns, f ) - rollOf( other.turns, f ) );
 	for ( let k = 0; k < 3; k ++ ) out[ HIPS + k ] = pose.hips[ k ] - other.hips[ k ];
 
 }
@@ -509,7 +543,18 @@ function lay( off: Float64Array, { turns, hips }: Pose ): void {
 		mul( _q, o, _q, o, _b, 0 );
 
 	}
-	for ( const f of FOREARMS ) for ( let up = f - 2; up < f; up ++ ) from( _q, f * 4, _q, up * 4, _q, f * 4 );
+	for ( const f of FOREARMS ) {
+
+		for ( let up = f - 2; up < f; up ++ ) from( _q, f * 4, _q, up * 4, _q, f * 4 );
+		// (how far what the chest sees is from what the upper arm does, about its length: all of that goes where the elbow is straight, for there the two
+		// bones turn as one; the more it is bent the more of it stays, up to a rad)
+		const apart = rollOf( _q, f ) - rollOf( turns, f ) - off[ f * EACH + 4 ], more = wrap( Math.sin( apart ) * ( _q[ f * 4 + 1 ] ** 2 + _q[ f * 4 + 2 ] ** 2 ) - apart );
+		_b.fill( 0 );
+		_b[ 0 ] = Math.sin( more / 2 );
+		_b[ 3 ] = Math.cos( more / 2 );
+		mul( _q, f * 4, _q, f * 4, _b, 0 );
+
+	}
 	turns.set( _q );
 	for ( let k = 0; k < 3; k ++ ) hips[ k ] += off[ HIPS + k ];
 

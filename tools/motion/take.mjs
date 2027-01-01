@@ -21,11 +21,12 @@
 import { readFileSync } from 'node:fs';
 import { COUNT, J, JOINTS, PARENT, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
 import { REACHES, SOLE, smooth } from '../../packages/motion/Feet.ts';
+import { BONES, SHAPE, TOLD } from '../../packages/motion/Fingers.ts';
 import { bend } from '../../packages/motion/Limb.ts';
 import { TOE, contacts, floors, levelFloor, stand } from './floor.mjs';
 import { FPS, lowPass } from './signal.mjs';
 import { likeOwn } from './standard.mjs';
-import { between, from, mul, normalize, turn } from '../../packages/motion/quat.ts';
+import { between, from, mul, normalize, seenFrom, turn, wrap } from '../../packages/motion/quat.ts';
 
 const sided = ( names ) => Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( names ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + side.slice( 1 ) + name ] ) ) );
 const LIMBS = sided( { Shoulder: 'Shoulder', UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand', UpperLeg: 'UpLeg', LowerLeg: 'Leg', Foot: 'Foot', Toes: 'ToeBase' } );
@@ -39,7 +40,9 @@ const AXES = [ 'X', 'Y', 'Z' ], Y_UP = { X: [ 0, 1 ], Y: [ 1, 1 ], Z: [ 2, 1 ] }
 /** Each library's own way of writing a take: which of its joints each of the body's is, the length
  * of its unit (m), whether its T pose is its joints at no turn or its first frame, whether the arms hang
  * (`hangs`) where its joints have no turn, how a joint's frame lies in the T pose where that is not along the world's axes
- * (`rests`), how its axes lie where y is not up (`axes`), and whether it was captured by a suit's sensors (`suit`) and not by markers, which can be lost. */
+ * (`rests`), how its axes lie where y is not up (`axes`), and whether it was captured by a suit's sensors (`suit`) and not by markers, which can be lost. And what it calls
+ * the joints of its fingers where that is not as in `DIGITS` (`fingers`). */
+const DIGITS = ( side, finger, joint ) => `${ side }Hand${ [ 'Thumb', 'Index', 'Middle', 'Ring', 'Pinky' ][ finger ] }${ joint + 1 }`;
 export const SOURCES = {
 	robomocap: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false },
 	// (its unit is an inch over 0.45)
@@ -56,13 +59,13 @@ export const SOURCES = {
 // (its second man, who fights, was solved on a skeleton that rests as the first one's)
 SOURCES[ 'accad.fighter' ] = SOURCES[ 'accad.man' ];
 SOURCES[ '100style' ] = { names: { hips: 'Hips', spine: 'Chest', chest: 'Chest4', neck: 'Neck', head: 'Head', ...sided( { Shoulder: 'Collar', UpperArm: 'Shoulder', LowerArm: 'Elbow', Hand: 'Wrist', UpperLeg: 'Hip', LowerLeg: 'Knee', Foot: 'Ankle', Toes: 'Toe' } ) }, unit: 0.01, first: false, suit: true };
-SOURCES.haley = { names: { hips: 'Hip', spine: 'LowerSpine', chest: 'Chest', neck: 'Neck', head: 'Head', ...Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( { Shoulder: 'Clavicle', UpperArm: 'Shoulder', LowerArm: 'Forearm', Hand: 'Hand', UpperLeg: 'Thigh', LowerLeg: 'Shin', Foot: 'Foot', Toes: 'Toe' } ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + name ] ) ) ) }, unit: 0.01, first: false, axes: Z_UP };
+SOURCES.haley = { names: { hips: 'Hip', spine: 'LowerSpine', chest: 'Chest', neck: 'Neck', head: 'Head', ...Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( { Shoulder: 'Clavicle', UpperArm: 'Shoulder', LowerArm: 'Forearm', Hand: 'Hand', UpperLeg: 'Thigh', LowerLeg: 'Shin', Foot: 'Foot', Toes: 'Toe' } ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + name ] ) ) ) }, unit: 0.01, first: false, axes: Z_UP, fingers: ( side, finger, joint ) => `${ side[ 0 ] }Finger${ finger }${ joint || '' }` };
 // (what the converters in tools/motion/convert write)
-SOURCES.rocketbox = SOURCES.pushes = SOURCES.jbear = SOURCES.rapa = SOURCES.backalley = SOURCES.karate = SOURCES.lanna = SOURCES.emokine = SOURCES[ 'rapa-mage' ] = SOURCES.mixamo = { names: LAB, unit: 0.01, first: false };
+SOURCES.course = SOURCES.rocketbox = SOURCES.pushes = SOURCES.jbear = SOURCES.rapa = SOURCES.backalley = SOURCES.karate = SOURCES.lanna = SOURCES.emokine = SOURCES[ 'rapa-mage' ] = SOURCES.mixamo = { names: LAB, unit: 0.01, first: false };
 SOURCES.kickcap = { ...SOURCES.pushes, suit: true };
 SOURCES[ 'emm-upc' ] = SOURCES[ '100style' ];
 
-/** The file's joints and channels as they are (centimetres, degrees). */
+/** The file's joints and channels as they are (centimetres, degrees), with where each joint's bone ends (`tip`) if no other hangs on it. */
 export function readBVH( path ) {
 
 	const text = readFileSync( path, 'latin1' );
@@ -74,7 +77,7 @@ export function readBVH( path ) {
 		const w = line.trim().split( /\s+/ );
 		if ( w[ 0 ] === 'ROOT' || w[ 0 ] === 'JOINT' ) {
 
-			joints.push( { name: w[ 1 ], parent: stack.findLast( ( j ) => j >= 0 ) ?? - 1, offset: [ 0, 0, 0 ], channels: [], first: 0 } );
+			joints.push( { name: w[ 1 ], parent: stack.findLast( ( j ) => j >= 0 ) ?? - 1, offset: [ 0, 0, 0 ], tip: null, channels: [], first: 0 } );
 			stack.push( joints.length - 1 );
 
 		} else if ( w[ 0 ] === 'End' ) {
@@ -87,7 +90,7 @@ export function readBVH( path ) {
 			end = false;
 			stack.pop();
 
-		} else if ( w[ 0 ] === 'OFFSET' && ! end ) joints[ stack.at( - 1 ) ].offset = w.slice( 1, 4 ).map( Number );
+		} else if ( w[ 0 ] === 'OFFSET' ) joints[ stack.at( end ? - 2 : - 1 ) ][ end ? 'tip' : 'offset' ] = w.slice( 1, 4 ).map( Number );
 		else if ( w[ 0 ] === 'CHANNELS' ) {
 
 			const j = joints[ stack.at( - 1 ) ];
@@ -517,6 +520,37 @@ function untwist( all, n ) {
 
 }
 
+/** how much lower than at the T pose a shoulder is as its arm hangs, and how much higher it comes with an arm raised by a quarter round (rad);
+ * and how far off that a take's shoulders mostly are for it to be the performer, and from where on it is his skeleton */
+const LOWER = 0.12, RAISES = 0.31, OWN = 0.14, DRAWN = 0.24;
+
+/** Has the shoulders of a take as high as a person's are. A solver's T pose is its maker's drawing: where that has the collar bones higher than
+ * they are in a person who stands so, everybody's shoulders are turned down from it all the time, by a quarter of a right angle and more. The bones
+ * are where the performer had them; but laid on another body that turn drags its shoulders down, and the skin of its neck and back with them. So the
+ * drawing is put right and not the motion: the collar bone points down at the T pose by what it is mostly lower than a person's, and is turned by as
+ * much less. */
+function girdle( all, n, offsets, empty ) {
+
+	const q = [ 0, 0, 0, 1 ], v = [ 0, 0, 0 ];
+	for ( const side of [ 'left', 'right' ] ) {
+
+		const shoulder = J[ `${ side }Shoulder` ], arm = shoulder + 1, out = [ side === 'left' ? 1 : - 1, 0, 0 ], offs = [], up = ( f, j ) => {
+
+			from( q, 0, all, ( f * COUNT + J.chest ) * 4, all, ( f * COUNT + j ) * 4 );
+			turn( v, 0, q, 0, out, 0 );
+			return Math.asin( Math.min( Math.max( v[ 1 ], - 1 ), 1 ) );
+
+		};
+		for ( let f = 0; f < n; f ++ ) if ( ! empty[ f ] ) offs.push( up( f, shoulder ) + LOWER - RAISES * ( up( f, arm ) / ( Math.PI / 2 ) + 1 ) );
+		const off = offs.sort( ( a, b ) => a - b )[ offs.length >> 1 ], h = off * smooth( ( Math.abs( off ) - OWN ) / ( DRAWN - OWN ) ) * out[ 0 ] / 2;
+		if ( h === 0 ) continue;
+		for ( let f = 0; f < n; f ++ ) mul( all, ( f * COUNT + shoulder ) * 4, all, ( f * COUNT + shoulder ) * 4, [ 0, 0, - Math.sin( h ), Math.cos( h ) ], 0 );
+		turn( offsets, arm * 3, [ 0, 0, Math.sin( h ), Math.cos( h ) ], 0, offsets, arm * 3 );
+
+	}
+
+}
+
 /** Turns a foot back that the solver has turned over about its own length, as it does with a hand, by any
  * angle and for a moment or minutes: where it is further round from its shin than an ankle goes, it is as
  * in the sound frames about it. The toes are a hinge on the foot. */
@@ -690,13 +724,66 @@ function mend( local, n, rate, cutoff, empty, pressed, suit ) {
 
 }
 
+// The fingers of the left hand and of the right, each its three joints and where its tip is from the last (null: the take has not all of them).
+function handsOf( joints, named ) {
+
+	return [ 'Left', 'Right' ].map( ( side ) => {
+
+		const hand = Array.from( { length: SHAPE / TOLD }, ( _, i ) => {
+
+			const bones = Array.from( { length: BONES }, ( _, k ) => joints.findIndex( ( { name } ) => name === named( side, i, k ) ) ), last = joints[ bones.at( - 1 ) ];
+			return { bones, tip: last?.tip && Math.hypot( ...last.tip ) > 0 ? last.tip : last?.offset };
+
+		} );
+		return hand.some( ( { bones } ) => bones.includes( - 1 ) ) ? null : hand.map( ( { bones, tip } ) => bones.map( ( at, k ) => ( { at, to: k + 1 < BONES ? joints[ bones[ k + 1 ] ].offset : tip } ) ) );
+
+	} );
+
+}
+
+/** where the thumb of a left hand bends to: across the palm */
+const ACROSS = [ 0.35, - 0.5, - 0.8 ];
+
+// A hand's shape as a file has it at a moment (packages/motion Fingers.ts `Shape`): from where each bone of a finger points, seen from the palm.
+function shapeOf( hand, side, world, all, wrist, out, o ) {
+
+	const way = [ 0, 0, 0 ], before = [ 0, 0, 0 ], about = [ 0, 0, 0 ], cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], dot = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
+	hand.forEach( ( bones, i ) => bones.forEach( ( { at, to }, k ) => {
+
+		turn( way, 0, world, at * 4, to, 0 );
+		seenFrom( way, 0, all, wrist, way, 0 );
+		const long = Math.hypot( ...way ), from = o + i * TOLD;
+		// (as of a left hand)
+		for ( let n = 0; n < 3; n ++ ) way[ n ] *= ( n === 0 && side ? - 1 : 1 ) / long;
+		if ( k === 0 ) {
+
+			out[ from ] = Math.asin( way[ 2 ] );
+			out[ from + 1 ] = Math.atan2( - way[ 1 ], way[ 0 ] );
+			cross( way, i ? [ way[ 1 ], - way[ 0 ], 0 ] : ACROSS ).forEach( ( v, n ) => about[ n ] = v );
+
+		} else {
+
+			const off = cross( before, way );
+			out[ from + 1 + k ] = Math.atan2( Math.hypot( ...off ) * Math.sign( dot( off, about ) ), dot( before, way ) );
+
+		}
+		for ( let n = 0; n < 3; n ++ ) before[ n ] = way[ n ];
+
+	} ) );
+
+}
+
+/** the least that some joint of a hand is turned from how the skeleton rests, at some time, in a take that shows its fingers (rad): one
+ * whose fingers were not captured has them at rest all along */
+const TURNED = 0.12;
+
 /** `source`: one of SOURCES. `cutoff`: the low-pass's, in Hz. `skeleton`: a take of the same person
  * whose joints' places are taken where this file has none (a skeleton solved from an empty first
  * frame). `uneven`: it goes over a slope or steps, and the ground is read from its feet. `cuts`: the seconds (from, to)
  * of it that are wanted, where the rest need not be put on the standard body with care. */
 export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, uneven = false, cuts = [ [ 0, Infinity ] ] } = {} ) {
 
-	const { names, unit, first, hangs, suit, rests, axes = Y_UP } = SOURCES[ source ];
+	const { names, unit, first, hangs, suit, rests, axes = Y_UP, fingers = DIGITS } = SOURCES[ source ];
 	const bvh = readBVH( path ), n = bvh.count, rate = 1 / bvh.step, bones = bvh.joints.length;
 	if ( bvh.joints.every( ( j ) => j.offset.every( ( v ) => v === 0 ) ) ) {
 
@@ -711,7 +798,7 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 
 	// every joint's turn in the world at a row of the file
 	const world = new Float64Array( bones * 4 ), one = new Float64Array( 4 );
-	for ( const j of bvh.joints ) j.offset = AXES.reduce( ( out, a, k ) => ( out[ axes[ a ][ 0 ] ] = j.offset[ k ] * axes[ a ][ 1 ], out ), [ 0, 0, 0 ] );
+	for ( const j of bvh.joints ) for ( const of of [ 'offset', 'tip' ] ) if ( j[ of ] ) j[ of ] = AXES.reduce( ( out, a, k ) => ( out[ axes[ a ][ 0 ] ] = j[ of ][ k ] * axes[ a ][ 1 ], out ), [ 0, 0, 0 ] );
 	const turnsAt = ( row ) => bvh.joints.forEach( ( j, i ) => {
 
 		const o = i * 4;
@@ -768,7 +855,7 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	}
 	const whole = empty.indexOf( 0 );
 	if ( whole < 0 ) throw new Error( `${ path }: no frame holds a body` );
-	const all = new Float64Array( n * COUNT * 4 ), hips = new Float64Array( n * 3 );
+	const all = new Float64Array( n * COUNT * 4 ), hips = new Float64Array( n * 3 ), hands = handsOf( bvh.joints, fingers ), shapes = new Float64Array( n * SHAPE * 2 );
 	for ( let f = 0, last = whole; f < n; f ++ ) {
 
 		if ( ! empty[ f ] ) last = f;
@@ -780,6 +867,7 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 
 		} );
 		for ( let j = 0; j < COUNT; j ++ ) mul( all, ( f * COUNT + j ) * 4, world, index[ j ] * 4, back, index[ j ] * 4 );
+		hands.forEach( ( hand, side ) => hand && shapeOf( hand, side, world, all, ( f * COUNT + ( side ? J.rightHand : J.leftHand ) ) * 4, shapes, ( f * 2 + side ) * SHAPE ) );
 
 	}
 	for ( const side of [ 'left', 'right' ] ) {
@@ -789,6 +877,7 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 
 	}
 	untwist( all, n );
+	girdle( all, n, offsets, empty );
 	const local = new Float64Array( n * COUNT * 4 );
 	for ( let f = 0; f < n; f ++ ) for ( let j = 0; j < COUNT; j ++ ) {
 
@@ -815,9 +904,16 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	mend( local, n, rate, cutoff, empty, pressed, suit );
 	lowPass( local, COUNT * 4, n, cutoff, rate );
 	lowPass( hips, 3, n, cutoff, rate );
+	lowPass( shapes, SHAPE * 2, n, cutoff, rate );
 
+	const past = ( channel ) => {
+
+		for ( let i = channel; i < bvh.values.length; i += bvh.channels ) if ( Math.abs( wrap( bvh.values[ i ] * Math.PI / 180 ) ) > TURNED ) return true;
+		return false;
+
+	};
 	// thinned to FPS
-	const count = Math.floor( ( n - 1 ) * FPS / rate ) + 1;
+	const count = Math.floor( ( n - 1 ) * FPS / rate ) + 1, even = Math.abs( rate / FPS - Math.round( rate / FPS ) ) < 0.01;
 	// what lies within a quarter of a second of an empty frame is not the person's motion
 	const near = Math.ceil( rate / 4 ), good = new Uint8Array( count ), taken = ( f ) => Math.min( Math.round( f * rate / FPS ), n - 1 );
 	for ( let f = 0; f < count; f ++ ) {
@@ -826,13 +922,16 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 		good[ f ] = empty.subarray( Math.max( s - near, 0 ), s + near + 1 ).includes( 1 ) ? 0 : 1;
 
 	}
-	const take = { count, good, offsets, local: new Float64Array( count * COUNT * 4 ), hips: new Float64Array( count * 3 ) };
+	const take = { count, good, offsets, local: new Float64Array( count * COUNT * 4 ), hips: new Float64Array( count * 3 ), fingers: new Float64Array( count * SHAPE * 2 ), fingered: hands.reduce( ( sum, hand, side ) => hand?.flat().some( ( { at } ) => bvh.joints[ at ].channels.some( ( c, k ) => c.endsWith( 'rotation' ) && past( bvh.joints[ at ].first + k ) ) ) ? sum | 1 << side : sum, 0 ) };
 	for ( let f = 0; f < count; f ++ ) {
 
-		const s = taken( f );
-		take.local.set( local.subarray( s * COUNT * 4, ( s + 1 ) * COUNT * 4 ), f * COUNT * 4 );
+		// (a take of another beat is read between its rows: 24 a second told by the nearest stand still at every fifth)
+		const s = taken( f ), at = even ? s : Math.min( f * rate / FPS, n - 1 ), a = Math.floor( at ), b = Math.min( a + 1, n - 1 ), t = at - a;
+		const reads = ( out, rows, wide ) => { for ( let k = 0; k < wide; k ++ ) out[ f * wide + k ] = rows[ a * wide + k ] + ( rows[ b * wide + k ] - rows[ a * wide + k ] ) * t; };
+		reads( take.local, local, COUNT * 4 );
 		for ( let j = 0; j < COUNT; j ++ ) normalize( take.local, ( f * COUNT + j ) * 4 );
-		take.hips.set( hips.subarray( s * 3, s * 3 + 3 ), f * 3 );
+		reads( take.hips, hips, 3 );
+		reads( take.fingers, shapes, SHAPE * 2 );
 
 	}
 	// (first of all, as what is asked of the standard body is read from them; and last, whatever else has moved an arm)

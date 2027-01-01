@@ -130,9 +130,9 @@ const ENDS: readonly ( readonly number[] )[] = PARTS.map( ( _, part ) => {
 
 } );
 
-/** what of a body's arms is kept out of another body, and out of what of that; how far (legs) one of its parts reaches from its joint at the
+/** what of a body is kept out of another one, its arms and what it kicks with, and out of what of that; how far (legs) one of its parts reaches from its joint at the
  * most, and what is about it */
-const ARMS = STATIONS.map( ( _, i ) => i ).filter( ( i ) => ARM_OF[ i ] >= 0 ), OTHERS = [ PELVIS, WAIST, CHEST, NECK, HEAD, LEFT + UPPER, LEFT + FORE, RIGHT + UPPER, RIGHT + FORE, LEFT + THIGH, RIGHT + THIGH ], REACH = 0.7;
+const LIMBS = STATIONS.map( ( _, i ) => i ).filter( ( i ) => ARM_OF[ i ] >= 0 || [ LEFT + SHIN, RIGHT + SHIN, LEFT + FOOT, RIGHT + FOOT ].includes( STATIONS[ i ].part ) ), OTHERS = [ PELVIS, WAIST, CHEST, NECK, HEAD, LEFT + UPPER, LEFT + FORE, RIGHT + UPPER, RIGHT + FORE, LEFT + THIGH, RIGHT + THIGH ], REACH = 0.7;
 
 /** Another body beside this one: where that stands, how it is, and at which part of it each hand of this one is (-1: none). */
 export interface Beside { volume: Volume; space: Space; bodily: { turns: ArrayLike<number>; places: ArrayLike<number> }; on: readonly number[] }
@@ -431,12 +431,12 @@ export class Touches {
 
 	}
 
-	/** Keep its arms out of another body (Together.ts), but for a palm and the part it is at: `on`, by the hand. To be asked after `ask`; `from`: the
+	/** Keep its limbs out of another body (Together.ts), but for a palm and the part it is at: `on`, by the hand. To be asked after `ask`; `from`: the
 	 * space this one is in. */
 	leave( fit: Fit, from: Space, { volume, bodily: { turns, places }, space, on }: Beside ): void {
 
 		const { figure, person } = this;
-		for ( const a of ARMS ) for ( const b of OTHERS ) {
+		for ( const a of LIMBS ) for ( const b of OTHERS ) {
 
 			const { part, ring } = STATIONS[ a ];
 			// (its palm lies on it, and so may the knuckles and the finger tips, but none is in it)

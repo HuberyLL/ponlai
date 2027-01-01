@@ -2,6 +2,7 @@
 	"entryPoints": {
 		"motion": { "main": "packages/motion/index.ts", "headless": "packages/motion/index.ts" },
 		"beasts": { "main": "packages/beasts/index.ts", "headless": "packages/beasts/index.ts" },
+		"adept": { "main": "packages/adept/index.ts", "headless": "packages/adept/index.ts" },
 		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts",
 			"plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
 			"reef": "packages/render/reef.ts", "making": "packages/render/making.ts", "building": "packages/render/building.ts", "creatures": "packages/render/creatures.ts", "detail": "packages/render/detail/index.ts",

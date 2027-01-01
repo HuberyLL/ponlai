@@ -353,6 +353,22 @@ export class CameraSystem {
 
 	}
 
+	// Whoever comes down stands on the ground then, and goes no further: a view that thought them under it would shy from it.
+	private lands( anchor: Vec3, aim: Vec3, over: number ): void {
+
+		const feet = vec( aim.x, aim.y - over, aim.z );
+		for ( let k = 0; k < 4; k ++ ) {
+
+			const under = - this.world.distance( feet, GROUND );
+			if ( under <= 0 ) return;
+			feet.y += under;
+			aim.y += under;
+			anchor.y += under;
+
+		}
+
+	}
+
 	// How much of that way is free.
 	private free( f: Readonly<Framing>, raise: number, solids: number ): number {
 
@@ -425,6 +441,7 @@ export class CameraSystem {
 			aim.x = now.aim.x + drift.x * t;
 			aim.y = now.aim.y + drift.y * t;
 			aim.z = now.aim.z + drift.z * t;
+			if ( drift.y < 0 && solids & GROUND ) this.lands( then.anchor, aim, now.over );
 			this.inTheOpen( then, aim, solids );
 			then.yaw += clamp( drift.yaw, - 4, 4 ) * turn;
 			then.pitch = clamp( then.pitch + drift.pitch * turn, - 89 * RAD, 89 * RAD );

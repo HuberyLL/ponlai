@@ -13,12 +13,12 @@
 // Exit codes: 0 built; 1 a stretch does not hold what the manifest says, or holds a pose or a jerk that is
 // no person's or a step that is not marked (sound.mjs), each named with its second in the take; 2 could not run.
 import '../kit/qos.mjs';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { COUNT, J, MIRROR, PARENT, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
 import { Library, palmsOf } from '../../packages/motion/Library.ts';
-import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
+import { COLUMNS, FINGER, FINGERS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
 import { mul, normalize } from '../../packages/motion/quat.ts';
 import { leavings } from './leaving.mjs';
 import { LOW, STANCES, stances } from './stance.mjs';
@@ -26,7 +26,8 @@ import { unmarked, unsound } from './sound.mjs';
 import { FPS } from './signal.mjs';
 import { carriedOn } from './stride.mjs';
 import { readTake } from './take.mjs';
-import { readThings, unzip } from './things.mjs';
+import { takesOf } from './takes.mjs';
+import { readThings } from './things.mjs';
 import { actsOf } from './together.mjs';
 
 const ROOT = resolve( import.meta.dirname, '../..' );
@@ -43,45 +44,8 @@ const manifest = JSON.parse( readFileSync( join( import.meta.dirname, 'library.j
 const WAYS = Object.keys( manifest.ways ), BETWEEN = 255, HOLDS = WAYS.map( ( w ) => ( { hands: 3, shoulder: 2 } )[ manifest.holds[ w ] ] ?? 0 ), RESTING = new Set( manifest.resting.map( ( w ) => WAYS.indexOf( w ) ) );
 const takes = resolve( ROOT, option( 'takes', 'artifacts/motion-takes' ) ), out = resolve( ROOT, option( 'out', 'public/characters/motions' ) );
 
-async function download( url, file ) {
-
-	const answer = await fetch( url );
-	if ( ! answer.ok ) throw Object.assign( new Error( `${ url }: ${ answer.status }; downloaded by hand, it goes to ${ file }` ), { exit: 2 } );
-	mkdirSync( dirname( file ), { recursive: true } );
-	writeFileSync( `${ file }.part`, Buffer.from( await answer.arrayBuffer() ) );
-	renameSync( `${ file }.part`, file );
-
-}
-
-/** A take's file, or what was tracked beside it (`kind`: a source's `things` or `meta`). A source that
- * is published as one `archive` is unpacked from `archive.zip` in its folder, as far as the manifest names its takes. */
-async function fetched( source, take, kind = 'url' ) {
-
-	const file = join( takes, source, `${ take }${ { url: '.bvh', things: '.objects.npz', meta: '.meta.json' }[ kind ] }` ), { archive, made } = manifest.sources[ source ];
-	if ( existsSync( file ) ) return file;
-	if ( made ) throw Object.assign( new Error( `no ${ file }: it is made by ${ made } (tools/motion/README.md)` ), { exit: 2 } );
-	if ( archive ) {
-
-		const zip = join( takes, source, 'archive.zip' );
-		if ( ! existsSync( zip ) ) {
-
-			console.log( `downloading ${ source }` );
-			await download( archive, zip );
-
-		}
-		const named = new Set( Object.values( manifest.sets ).flatMap( ( set ) => set.stretches.flatMap( ( s ) => ( s.source ?? set.source ) === source ? [ s.take, s.skeleton ] : [] ) ) );
-		for ( const [ name, content ] of unzip( readFileSync( zip ), ( n ) => n.endsWith( '.bvh' ) && named.has( basename( n, '.bvh' ) ) ) ) writeFileSync( join( takes, source, basename( name ) ), content() );
-		if ( ! existsSync( file ) ) throw Object.assign( new Error( `${ archive } holds no ${ take }` ), { exit: 2 } );
-
-	} else {
-
-		console.log( `downloading ${ source } ${ take }${ kind === 'url' ? '' : `'s ${ kind }` }` );
-		await download( manifest.sources[ source ][ kind ].replace( '{take}', take ).replace( '{subject}', take.split( '_' )[ 0 ].padStart( 3, '0' ) ), file );
-
-	}
-	return file;
-
-}
+/** (as far as the manifest names its takes) */
+const fetched = takesOf( manifest.sources, takes, ( source ) => new Set( Object.values( manifest.sets ).flatMap( ( set ) => set.stretches.flatMap( ( s ) => ( s.source ?? set.source ) === source ? [ s.take, s.skeleton ] : [] ) ) ) );
 
 /** legs a second: the quickest a hand, a foot, the head or the hips of a body at rest move */
 const SETTLED = 0.12;
@@ -310,7 +274,7 @@ function leftLed( { places }, ways, from ) {
 /** A take's mirror image. */
 function mirrored( take ) {
 
-	const { count } = take, out = { ...take, local: new Float64Array( count * COUNT * 4 ), places: new Float64Array( count * COUNT * 3 ), hips: take.hips.slice(), root: take.root.slice(), floor: take.floor.slice(), contact: take.contact.map( ( c ) => ( c & 1 ) << 1 | c >> 1 & 1 ) };
+	const { count } = take, out = { ...take, local: new Float64Array( count * COUNT * 4 ), places: new Float64Array( count * COUNT * 3 ), hips: take.hips.slice(), root: take.root.slice(), floor: take.floor.slice(), fingers: new Float64Array( count * FINGERS ), fingered: ( take.fingered & 1 ) << 1 | take.fingered >> 1, contact: take.contact.map( ( c ) => ( c & 1 ) << 1 | c >> 1 & 1 ) };
 	for ( let f = 0; f < count; f ++ ) {
 
 		for ( let j = 0; j < COUNT; j ++ ) {
@@ -320,6 +284,7 @@ function mirrored( take ) {
 			for ( let k = 0; k < 3; k ++ ) out.places[ q + k ] = take.places[ p + k ] * ( k === 0 ? - 1 : 1 );
 
 		}
+		for ( let k = 0; k < FINGERS; k ++ ) out.fingers[ f * FINGERS + k ] = take.fingers[ f * FINGERS + ( k + FINGERS / 2 ) % FINGERS ];
 		for ( const k of [ 0, 2 ] ) out.root[ f * 3 + k ] *= - 1;
 		out.hips[ f * 3 ] *= - 1;
 		[ out.floor[ f * 3 + 1 ], out.floor[ f * 3 + 2 ] ] = [ take.floor[ f * 3 + 2 ], take.floor[ f * 3 + 1 ] ];
@@ -425,7 +390,7 @@ async function build( name ) {
 
 	const set = manifest.sets[ name ];
 	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, through: manifest.through, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
-	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map(), longest = new Map();
+	const broken = [], columns = [], fingers = [], ways = [], contacts = [], cache = new Map(), shown = new Map(), longest = new Map();
 	// how a stretch's take is read, and what of each is wanted
 	const how = ( stretch ) => {
 
@@ -444,6 +409,7 @@ async function build( name ) {
 		const way = waysOf( stretch, whole, from, to, things ), left = touch ? touch.hand === 0 : leftLed( whole, way, from ), take = left ? mirrored( whole ) : whole;
 		if ( left && args.includes( '--report' ) ) console.log( `  ${ stretch.take } ${ stretch.cut }: its left hand leads, so it is mirrored` );
 		if ( touch ) way.fill( WAYS.indexOf( stretch.as.touch ), touch.at - from, touch.until - from );
+		const fingered = stretch.wrapped ? 0 : take.fingered;
 		const grips = things ? things.subarray( from, to ) : gripsOf( take, way, from );
 		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( w !== null && ! way.includes( WAYS.indexOf( w ) ) ) broken.push( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` );
 		// (a take of standing alone is kept whole: it is how a body stands)
@@ -452,7 +418,7 @@ async function build( name ) {
 
 			broken.push( ...[ ...unsound( take, f0, f1, FPS, stretch.rough ), ...stretch.rough ? [] : unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
 			if ( ! ( longest.get( stretch.take )?.f1 - longest.get( stretch.take )?.f0 >= f1 - f0 ) ) longest.set( stretch.take, { index: header.stretches.length, take: whole, f0, f1, mirrored: left } );
-			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
+			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take, ...( fingered && { fingers: fingered } ) } );
 			header.frames += f1 - f0;
 			for ( let f = f0; f < f1; f ++ ) {
 
@@ -483,6 +449,7 @@ async function build( name ) {
 				for ( const k of [ 1, 2 ] ) row[ at + 6 + k ] = Math.round( ( take.floor[ r + k ] - take.floor[ r ] ) * PLACE );
 				if ( ! row.every( Number.isFinite ) ) throw new Error( `${ stretch.take }: frame ${ f } is not a pose` );
 				columns.push( row );
+				if ( fingered ) fingers.push( Int32Array.from( take.fingers.subarray( f * FINGERS, ( f + 1 ) * FINGERS ), ( v ) => Math.round( v * FINGER ) ) );
 				ways.push( way[ f - from ] );
 				contacts.push( take.contact[ f ] | grips[ f - from ] << 2 );
 
@@ -499,9 +466,8 @@ async function build( name ) {
 	}
 	if ( broken.length > 0 ) throw Object.assign( new Error( broken.join( '\n' ) ), { exit: 1 } );
 	if ( set.acts ) header.acts = actsOf( set.acts, longest, args.includes( '--report' ) );
-	const flat = new Int32Array( header.frames * COLUMNS );
-	columns.forEach( ( row, f ) => flat.set( row, f * COLUMNS ) );
-	const raw = { header, columns: flat, ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ), leaving: new Uint8Array( header.frames ) };
+	const flat = ( rows, width ) => rows.reduce( ( all, row, f ) => ( all.set( row, f * width ), all ), new Int32Array( rows.length * width ) );
+	const raw = { header, columns: flat( columns, COLUMNS ), fingers: flat( fingers, FINGERS ), ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ), leaving: new Uint8Array( header.frames ) };
 	raw.leaving = leavings( await Library.of( [ raw ] ) );
 	const file = deflateRawSync( encode( raw ), { level: 9 } );
 	mkdirSync( out, { recursive: true } );

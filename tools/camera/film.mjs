@@ -1,20 +1,21 @@
-// Films the camera page: each scene is a few seconds of it, stepped frame by frame, as a clip and a sheet.
+// Films a page: each scene is a few seconds of it, stepped frame by frame, as a clip and a sheet.
 //
-// It answers how a view, a change of views or a film's move looks: on one page load, with the page's
+// It answers how a view, a change of views, a film's move or a body's motion looks: on one page load, with the page's
 // own stepper (`loop.step`: a fixed step, no wall clock), so a slow or busy machine films the same as a
 // fast one. The numbers of the same motion are tools/camera/verify-camera.mjs's.
 //
 // Usage:
-//   node tools/camera/film.mjs <cameras.html's url> <outDir> --scene "name|seconds|js" [--scene ...] [options]
+//   node tools/camera/film.mjs <the page's url> <outDir> --scene "name|seconds|js" [--scene ...] [options]
 //   node tools/camera/film.mjs http://127.0.0.1:6400/cameras.html artifacts/film \
 //       --scene "house|8|p.still( 'tactical', [ 20, 14, 200 ], 0 ); return ( t ) => p.hand.turn( 1, 0 )"
 //
 // Options:
 //   --scene "name|s|js"  a scene, repeatable. The code runs once before it, with `p` the page's handle
-//                        (`cameraPage`: docs/reference/url-options.md, The camera page), and may return
+//                        (docs/reference/url-options.md: `cameraPage` of the camera page), and may return
 //                        a function of the scene's time (s), called before every frame. The page goes on
 //                        from where the scene before left it
 //   --scenes <file>      scenes from a file, one a line, the same way (lines that begin with # are left out)
+//   --handle <name>      the page's handle; default cameraPage; `adeptPage` for adept.html
 //   --only <a,b>         the scenes of these names alone
 //   --fps <n>            the clip's frames a second; default 30
 //   --step <n>           the page's frames a second, a multiple of the clip's; default 60, or the clip's own
@@ -41,7 +42,7 @@ import { pageUrl } from '../kit/page-query.mjs';
 import PROJECT from '../project.mjs';
 
 const args = process.argv.slice( 2 ), places = [], scenes = [];
-const options = { fps: 30, step: '', tiles: 12, size: '960x540', q: '', only: '' };
+const options = { fps: 30, step: '', tiles: 12, size: '960x540', q: '', only: '', handle: 'cameraPage' };
 const usage = ( why ) => { console.error( `film: ${ why } (--help)` ); process.exit( 2 ); };
 const scene = ( text ) => {
 
@@ -70,7 +71,7 @@ const errors = [];
 let session = null, code = 0;
 mkdirSync( outDir, { recursive: true } );
 await reservePage( { url } );
-await acquireGpuLock( 'camera film', { shared: true } );
+await acquireGpuLock( 'page film', { shared: true } );
 try {
 
 	session = await launchCapture( { viewport: { width, height }, deviceScaleFactor: 1, url } );
@@ -82,15 +83,15 @@ try {
 
 		const every = rate / fps, frames = Math.max( Math.round( seconds * fps ), 1 ), begun = Date.now();
 		folder = mkdtempSync( path.join( outDir, `.${ name }-` ) );
-		await page.evaluate( async ( { code, frames, every, rate, handle } ) => {
+		await page.evaluate( async ( { code, frames, every, rate, handle, own } ) => {
 
-			const s = window[ handle ], each = new Function( 'p', code )( s.cameraPage );
+			const s = window[ handle ], each = new Function( 'p', code )( s[ own ] );
 			await s.loop.step( {
 				frames: frames * every, dt: 1 / rate, clock: 'running', camera: ( k ) => each?.( k / rate ), pace: window.__frameRoom,
 				onFrame: async ( k ) => { if ( k % every === 0 ) await window.__film( k / every ); },
 			} );
 
-		}, { code, frames, every, rate, handle: PROJECT.page.handle } );
+		}, { code, frames, every, rate, handle: PROJECT.page.handle, own: options.handle } );
 		const out = path.join( outDir, name ), from = [ '-y', '-loglevel', 'error', '-framerate', String( fps ), '-i', path.join( folder, '%05d.png' ) ];
 		if ( frames > 1 ) execFileSync( 'ffmpeg', [ ...from, '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${ out }.mp4` ] );
 		const n = Math.min( tiles, frames ), across = n > 9 ? 4 : n > 4 ? 3 : n > 1 ? 2 : 1, step = Math.max( Math.floor( frames / n ), 1 );
@@ -119,7 +120,7 @@ async function open( p ) {
 	p.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'warning' ) errors.push( `${ m.type() }: ${ m.text() }` ); } );
 	p.on( 'pageerror', ( e ) => errors.push( `pageerror: ${ e.message }` ) );
 	await p.goto( pageUrl( url ) );
-	await p.waitForFunction( ( g ) => window[ g.handle ]?.cameraPage && window[ g.diagnostics ], PROJECT.page, { timeout: 240000 } );
+	await p.waitForFunction( ( g ) => window[ g.handle ]?.[ g.own ] && window[ g.diagnostics ], { ...PROJECT.page, own: options.handle }, { timeout: 240000 } );
 	await waitForScene( p, { frames: 4, wait: 0, settle: 0, timeout: 240000 } );
 	return p;
 

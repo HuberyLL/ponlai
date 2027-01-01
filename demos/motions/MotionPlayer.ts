@@ -100,6 +100,8 @@ export class MotionPlayer {
 	stays = SHOWN.stays;
 	holds: ThingName | null = SHOWN.holds;
 	body = SHOWN.body;
+	walking = SHOWN.walking;
+	shapes = SHOWN.shapes;
 	private readonly further: MotionChoice;
 	private readonly who: Pick<Showing, 'sex' | 'years'>;
 	private readonly people: Folk;
@@ -145,8 +147,8 @@ export class MotionPlayer {
 
 		}
 
-		const { figure: { motions, rig }, further, who, walkSpeed, stays, holds, body } = this;
-		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { ...SHOWN, way, holds, walkSpeed, stays, body, ...who } );
+		const { figure: { motions, rig }, further, who, walkSpeed, stays, holds, body, walking, shapes } = this;
+		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { ...SHOWN, way, holds, walkSpeed, stays, body, walking, shapes, ...who } );
 
 	}
 
@@ -176,10 +178,10 @@ export class MotionPlayer {
 	}
 
 	/** The way it moves in now, and the capture it follows. */
-	get shows(): { way: string | null; take: string; frame: number; mirrored: boolean } {
+	get shows(): { way: string | null; above: string | null; take: string; frame: number; mirrored: boolean } {
 
-		const { way, moment } = this.play.performer.shown;
-		return { way, ...moment };
+		const { way, above, moment } = this.play.performer.shown;
+		return { way, above, ...moment };
 
 	}
 

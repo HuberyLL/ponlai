@@ -51,7 +51,7 @@ An option a page does not know, or a value outside its range, is reported on the
 
 ## The pages on the small land
 
-`motions.html`, `cameras.html`, `create.html` and `beasts.html` stand in the open world's own frame (`packages/world/`) on a small land made
+`motions.html`, `cameras.html`, `adept.html`, `create.html` and `beasts.html` stand in the open world's own frame (`packages/world/`) on a small land made
 as the page opens (`packages/world/plain/`), without a file of the cooked world; `world.html?world=plain` is that land
 by itself. They share their start (`demos/stage/`) and take `hour`, `weather`, `dpr`, `t` and `paused`. The sky has its
 grown clouds where these were cooked (`artifacts/world/sky/`), and is clear in every weather where not.
@@ -111,6 +111,11 @@ ways, for looking at it up close (`demos/motions/`).
   figure to take up, carry and put down, held as its shape, size and weight say. Of the ways made on
   the spot it shows those that one hand may keep something in (`keeps` in the library's list), as
   `motion=mouth&motionThing=cup`. A way that holds something is shown with a box or a log without it.
+- `motionWalking` has the figure walk on as it moves so, over its hips alone:
+  `motion=spell&motionWalking`. An act is done again a little after it is over.
+- `motionHands` gives its empty hands a shape of `packages/motion/Shapes.ts` whatever its arms do: one
+  for both, or the left one's and the right one's, as `motionHands=flat,sword`. Without it they are as
+  the captured ones are where fingers were captured, and else at rest.
 - `motionWho` names who moves, by their file (`public/people/`): each sex has a library of its own,
   and a child or an old body moves by it in its own measures. `motionWith` names who does with them
   what two do together. The files are in no release yet: whoever has none sees plain grey bodies that move the
@@ -172,6 +177,23 @@ worked, and the panel's sliders set the numbers of its shot. What is not sharp t
 `__PONLAI__.cameraPage` holds the `camera`, the `hand`, the page's `shots`, `choose( name )` and
 `still( name, [ x, z, degrees ], seconds )`.
 
+## The adepts' page
+
+`adept.html` is where the adepts' motion (`packages/adept/`) is tried by hand (`demos/adept/`): one adept
+is steered, another fights back in the air or with a sword on the ground, or walks about and greets once he is told not to fight, over an arena of
+hills and stone pillars. The keys are written on the page: Shift is a way out, and a run for as long as it is held; only Space
+takes off. The one he fights is kept in the picture, and Tab lets go of them. The panel says whether one is the man or the woman, whether the other one fights, fences or stands about,
+whether the two are seen from before, how the hands rest, how fast the mouse turns the view and how slowly time goes. What flies is drawn as plain shapes: the page is about the bodies. Its own options:
+
+- `who` names the man, and after a comma the woman, by their files in `public/people/`: `p10,p03`.
+- `adeptPlays` says who moves the nearer one: `hand`, the keys, or `duel`, a mind as the other one's.
+  Nothing is played back, so `t` is how long they have been at it when the page opens, and with `paused`
+  the same address shows the same moment.
+
+`__PONLAI__.adeptPage` holds the `duel`, the `camera`, the `hand`, the panel's `state`, `press( code )` and
+`release( code )` for the keys (a button's code is `Mouse0` or `Mouse2`) and `begin()`.
+`tools/camera/film.mjs --handle adeptPage` films it.
+
 ## The page where a person is made
 
 `create.html` is where a person is made (`demos/create/`): they stand in the light of an afternoon, and the
@@ -214,6 +236,8 @@ the two equal).
 | `place` | text | none | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
 | `motion` | text | free | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
 | `motionThing` | text |  | the thing the figure holds on `motions.html`, one of `demos/motions/things.ts` (none: what the way of moving is shown with) |
+| `motionWalking` | named (its value unread) | off | the figure on `motions.html` walks on as it moves as asked, over its hips alone |
+| `motionHands` | a comma list | as captured | the shape of its hands while they are empty, or the left one's and the right one's, of `packages/motion/Shapes.ts` |
 | `motionWho` | text | p10 | who moves on `motions.html`, by the name of their file |
 | `motionWith` | text | p03, or p10 beside a woman | who does with them there what two do together |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | the side `motions.html` looks at the figure from |
@@ -229,5 +253,6 @@ the two equal).
 | `making` | `face`, `features`, `body`, `skin`, `hair`, `clothes` | face | the page of `create.html` that lies open |
 | `round` | a number, -180 to 180 | the page's own | from where `create.html` looks at the person, round from straight ahead toward their left (degrees) |
 | `afar` | a number, 0 to 1 | the page's own | how much of the person `create.html` shows: 0 their face, 1 all of them |
+| `adeptPlays` | `hand`, `duel` | hand | who moves the nearer adept on `adept.html`: the hand at the keys, or a mind as the other one's |
 
 <!-- every-option:end -->

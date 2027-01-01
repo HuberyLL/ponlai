@@ -1,7 +1,7 @@
 // Checks that the pages on the small made-up land (packages/world/plain) come up, without an error and with a picture.
 //
 // It opens the small land by itself (world.html?world=plain), the cameras' yard by day and by night, the motion
-// preview and, where their files are, the page where a person is made and that of the beasts, paused at a fixed second, waits until the picture is
+// preview, the adepts' arena and, where their files are, the page where a person is made and that of the beasts, paused at a fixed second, waits until the picture is
 // gathered, and fails when a page wrote an error or when its picture is one plain colour. It is the quickest look at the whole frame: the land, the light, the sky, guests, their shade and the upscaler,
 // with no file but what is in git and the motions.
 //
@@ -33,6 +33,7 @@ const PAGES = {
 	'yard': 'cameras.html?paused&t=4&shot=tactical&shotAt=0,2,0',
 	'yard-night': 'cameras.html?paused&t=4&shot=shoulder&shotAt=0,2,180&hour=22',
 	'motion': 'motions.html?paused&motion=free&t=4',
+	'adept': 'adept.html?paused&adeptPlays=duel&t=6',
 	'create': 'create.html?paused',
 	'beasts': 'beasts.html?paused&t=4',
 };

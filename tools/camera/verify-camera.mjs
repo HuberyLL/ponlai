@@ -7,7 +7,7 @@
 // Options:
 //   --walks n      how many walks through the yard, each with its own hand and shots (6)
 //   --walk n       that walk alone
-//   --only part    one part alone: pictures, hand, rest, rate, changes, walls, film, land
+//   --only part    one part alone: pictures, hand, rest, rate, changes, walls, landing, film, land
 //   --tell n       lists every frame whose pace changes by more than n: when, the seven paces of the picture
 //                  after and before (its place, its turn, its lens), and where that was
 //
@@ -27,6 +27,8 @@
 // - walls: over long walks with a restless hand the camera is never in or against something its shot
 //   does not see through, the line from it to its subject is free, and it seldom has to give way with a
 //   start: in one frame of a thousand at most.
+// - landing: someone who comes down out of the air and stands is seen from as far off all the while, since they stop at the
+//   ground and the camera knows it; one that does not know it (planted) comes closer, and is caught.
 // - film: a reel (packages/camera/Reel.ts) shows each take for its time and from its time of the scene on, and leaves
 //   the view it was put over; a cut that jars is told and a clean one is not; a camera that stands does not move, and
 //   one that turns keeps its subject at its place; a whip turns one way, without a jump, and ends where the next
@@ -47,7 +49,7 @@ import { oneTake } from '../../packages/camera/land/oneTake.ts';
 import { scout } from '../../packages/camera/land/scout.ts';
 import { Reel, jars } from '../../packages/camera/Reel.ts';
 import { frameOf, framing, poseOf, faceBoth } from '../../packages/camera/Framing.ts';
-import { sweep } from '../../packages/camera/Sight.ts';
+import { levelWorld, sweep } from '../../packages/camera/Sight.ts';
 import { ROUND, groundHeight, walk, yard } from '../../demos/cameras/yard.ts';
 
 const { values: options } = parseArgs( { options: { walks: { type: 'string', default: '6' }, walk: { type: 'string' }, only: { type: 'string' }, tell: { type: 'string' } } } );
@@ -362,6 +364,36 @@ function walls() {
 
 }
 
+// ---- landing
+
+function landing() {
+
+	// how near the camera comes to them, against how far off it is as they hang there
+	const nearest = ( camera, h ) => {
+
+		const HIGH = 7, PACE = 6, dt = 1 / 60, at = { x: 0, y: HIGH, z: 0 };
+		let first = 0, least = Infinity;
+		camera.play( SHOTS.shoulder, () => person( at.x, at.z, 0, at.y ) );
+		camera.step( dt );
+		h.turn( 0, 0.12 );
+		for ( let i = 0; i < 240; i ++ ) {
+
+			if ( i > 90 ) at.y = Math.max( at.y - PACE * dt, 0 );
+			const { position, anchor } = camera.step( dt ), off = Math.hypot( position.x - anchor.x, position.y - anchor.y, position.z - anchor.z );
+			if ( i === 90 ) first = off;
+			if ( i > 90 ) least = Math.min( least, off );
+
+		}
+		return least / first;
+
+	};
+	const h = new Hand(), knows = nearest( new CameraSystem( levelWorld(), h ), h ), g = new Hand(), blind = new CameraSystem( levelWorld(), g );
+	blind.lands = () => {};
+	const not = nearest( blind, g );
+	say( 'landing', `the camera keeps ${ ( knows * 100 ).toFixed( 0 ) } % of its way from someone who comes down and stands; one that thinks they go on under the ground keeps ${ ( not * 100 ).toFixed( 0 ) } %`, knows > 0.98 && not < 0.9 );
+
+}
+
 // ---- films
 
 function film() {
@@ -607,7 +639,7 @@ function land() {
 
 }
 
-const parts = { pictures, hand, rest, rate, changes, walls, film, land };
+const parts = { pictures, hand, rest, rate, changes, walls, landing, film, land };
 if ( options.only && ! parts[ options.only ] ) throw new RangeError( `--only ${ options.only }: one of ${ Object.keys( parts ).join( ', ' ) }` );
 for ( const [ name, part ] of Object.entries( parts ) ) if ( ! options.only || options.only === name ) part();
 console.log( failures.length ? `verify-camera: ${ failures.length } failed` : 'verify-camera: all hold' );
