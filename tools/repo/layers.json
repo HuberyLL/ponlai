@@ -10,6 +10,7 @@
 			"clouds": "packages/render/clouds/index.ts", "heavens": "packages/render/heavens/index.ts" },
 		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
 		"world": { "main": "packages/world/index.ts", "headless": "packages/world/data.ts" },
+		"sound": { "main": "packages/sound/index.ts", "headless": "packages/sound/index.ts" },
 		"ui": { "main": "packages/ui/index.ts", "headless": "packages/ui/sentences.ts" },
 		"content": { "main": "game/content/index.ts", "headless": "game/content/index.ts" },
 		"interface": { "main": "game/interface/index.ts", "headless": "game/interface/data.ts" },

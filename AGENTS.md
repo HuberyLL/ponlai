@@ -26,7 +26,7 @@ more: an unlicensed asset, a secret or a binary in git.
   (`docs/reference/architecture-rules.md`, rule 4). A picture has no such promise beyond looking the
   same.
 - **Four layers, one direction.** At the bottom `packages/render/` (the render pipeline) and, beside
-  it, `motion/` (how people move), `beasts/` (how beasts do), `camera/`, `ui/` (the interface system),
+  it, `motion/` (how people move), `beasts/` (how beasts do), `camera/`, `sound/` (what is heard), `ui/` (the interface system),
   `terrain/` (the terrain generator) and `state/` (what is so in a world, and its saves); on them
   `figure/` and `world/` (the open world). On those `game/`: `content/` (what grows, stands and lives
   in a world, as numbers), `npc/` (the NPCs' minds, headless) and `interface/` (what the player reads

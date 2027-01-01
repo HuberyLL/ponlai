@@ -112,6 +112,9 @@ export class Happens implements Guest {
 
 	}
 
+	/** All that it was told to let happen and where that is, each under the name it was asked for by, for what is heard of it. */
+	get happenings(): readonly { name: string; of: Happening }[] { return this.plain.map( ( of, k ) => { const { kind } = this.asked[ k ]; return { name: typeof kind === 'string' ? kind : '', of }; } ); }
+
 	/** how high the ground lies, or the sea over it */
 	private highAt( x: number, z: number ): number { return Math.max( this.world.tiles.highAt( x, z ) ?? - 1e4, this.world.cooked.sea ?? - 1e4 ); }
 
