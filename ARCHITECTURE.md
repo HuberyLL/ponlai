@@ -111,7 +111,11 @@ from `game/`.
   others. Left to itself each goes about as its kind does
   (`Life.ts`), round what stands in its way on the land that it is told of (`Haunt.ts`) and round the others
   that are about, by whether their ways would meet (`Passers.ts`); in the open world the land is
-  `packages/world/land/Footing.ts`. It is plain TypeScript without three.js; its page is `beasts.html` (`demos/beasts/`), and
+  `packages/world/land/Footing.ts`. How it fights is told as
+  rows of numbers too, once for every kind of body (by spells from afar, `Casts.ts`; by its body, `Moves.ts`),
+  and laid over whatever it is doing (`Fight.ts`); which spells a beast has, and of what, is
+  `game/content/beasts/Fights.ts`. It is plain TypeScript without three.js; its page is `beasts.html`
+  (`demos/beasts/`), and
   `world.html?beasts` lets them live in the open world.
 - **The NPCs' minds** (`game/npc/`) let language models decide for a game's characters: who is asked
   what and when (`mind/`), which model answers (`brain/`), what an NPC reads (`page/`) and in which

@@ -3,18 +3,21 @@
 import { bearingOf, type Bearing } from './Bearing.ts';
 import { Bird, type BirdHead } from './Bird.ts';
 import type { BodyHead, BeastBody, Bones, FourLegged } from './Body.ts';
+import type { Fight, Fighting, Move, Seat, Tuned } from './Fight.ts';
 import type { FlyWish } from './Flyer.ts';
 import { FourLegs, type GroundAt } from './FourLegs.ts';
 import { GALLOP, TROT, WALK } from './gaits/cat.ts';
 import { HORSE_GALLOP, HORSE_TROT, HORSE_WALK } from './gaits/horse.ts';
 import { PIGEON } from './gaits/pigeon.ts';
 import type { Means, Wish } from './Goer.ts';
+import { MOVES } from './Moves.ts';
 import { Heeds, type Haunt } from './Haunt.ts';
 import { briskOf, weighed, LongBody, type LongHead } from './LongBody.ts';
 import { bendOf, creepsBy, laneOf, meansOf, OnBelly } from './OnBelly.ts';
 import { OneLeg, type OneLegged } from './OneLeg.ts';
 import { lying, reachOf, Stares, type Lies, type Passer } from './Passers.ts';
 import { Roams } from './Roams.ts';
+import { seatsOf } from './Seats.ts';
 import { Soars, type Flying } from './Soars.ts';
 import { chances, clamp } from './turns.ts';
 import type { Flies } from './Wings.ts';
@@ -24,8 +27,8 @@ export type BeastPace = typeof PACES[ number ];
 
 type Vec = FlyWish[ 'way' ];
 
-/** What is wanted of the one that is steered: a way over the ground, up or down, and how fast; or a place. */
-export interface Steered { way: Vec | null; pace: BeastPace; goal: Vec | null }
+/** What is wanted of the one that is steered: a way over the ground, up or down, and how fast; or a place. `eyes`: whom it keeps its eyes on, and turns to where it stands. */
+export interface Steered { way: Vec | null; pace: BeastPace; goal: Vec | null; eyes?: Vec | null }
 
 export interface Life {
 	readonly bones: Bones;
@@ -48,6 +51,14 @@ export interface Life {
 	goes( dt: number, hand: Steered ): void;
 	/** One step straight on, the way it began. */
 	straight( dt: number, pace: BeastPace ): void;
+	/** Begins a move of a fight against whoever is at a place, or against nobody, in the steps that follow, whatever it is about; false: its kind has no such move. */
+	fights( move: Tuned, whom: ( () => Vec ) | null ): boolean;
+	/** what is told of the move it is in */
+	fighting(): Fighting | null;
+	/** What of its fight others have a say in: whether it is in one, and whether its blow has landed. */
+	readonly fight: Pick<Fight, 'wary' | 'lands'>;
+	/** Where a spell of its comes together there, as it is just now: one place, or one for each of its heads or tails. */
+	seats( from: Seat ): Vec[];
 }
 
 /** Where it begins, and the middle of where it lives. */
@@ -73,18 +84,27 @@ function liesOf( life: Life ): Lies { const [ x, , z ] = life.place(); return ly
 /** Those that one on the ground has to go round: what is high over it is not in its way, however large. */
 const besides = ( life: Life, others: readonly Passer[] ): readonly Passer[] => { const [ , y ] = life.place(); return others.filter( ( o ) => o.y - o.tall < y + life.tall ); };
 
-/** What a hand wants of one that goes on the ground: a way, or to a place, slower as it comes near it. */
-function onGround( { way, pace, goal }: Steered, now: { x: number; z: number; heading: number; speed: number }, speeds: readonly [ number, number, number ] ): Wish {
+/** What a hand wants of one that goes on the ground: a way, or to a place, slower as it comes near it. `turns`: whether it can on the spot. */
+function onGround( { way, pace, goal, eyes: look = null }: Steered, now: { x: number; z: number; heading: number; speed: number }, speeds: readonly [ number, number, number ], turns = true ): Wish {
 
 	const speed = speeds[ at( pace ) ];
-	if ( way && Math.hypot( way[ 0 ], way[ 2 ] ) > 0.1 ) return { heading: Math.atan2( way[ 0 ], way[ 2 ] ), speed };
+	if ( way && Math.hypot( way[ 0 ], way[ 2 ] ) > 0.1 ) return { heading: Math.atan2( way[ 0 ], way[ 2 ] ), speed, look };
 	if ( goal ) {
 
 		const x = goal[ 0 ] - now.x, z = goal[ 2 ] - now.z, far = Math.hypot( x, z );
-		if ( far > 0.4 + 0.2 * now.speed ) return { heading: Math.atan2( x, z ), speed: Math.min( speed, Math.max( speeds[ 0 ] * 0.6, Math.sqrt( 5 * far ) ) ) };
+		if ( far > 0.4 + 0.2 * now.speed ) return { heading: Math.atan2( x, z ), speed: Math.min( speed, Math.max( speeds[ 0 ] * 0.6, Math.sqrt( 5 * far ) ) ), look };
 
 	}
-	return { heading: now.heading, speed: 0 };
+	return { heading: look && turns ? Math.atan2( look[ 0 ] - now.x, look[ 2 ] - now.z ) : now.heading, speed: 0, look };
+
+}
+
+/** Begins a move, if it is among those of its kind: from the other side than the last one. */
+function begun( fight: Fight, all: Readonly<Record<string, Move>>, card: Tuned, whom: ( () => Vec ) | null ): boolean {
+
+	const move = all[ card.does ];
+	if ( move ) fight.begins( move, card, - fight.chose, whom );
+	return move !== undefined;
 
 }
 
@@ -95,6 +115,7 @@ class Walker implements Life {
 	readonly tall: number;
 	readonly flesh: number;
 	readonly bones: Bones;
+	private readonly seat: ReturnType<typeof seatsOf>;
 	private readonly legs: FourLegs;
 	private readonly high: number;
 	private readonly roams: Roams;
@@ -117,9 +138,10 @@ class Walker implements Life {
 		this.speeds = [ 0.42 * unit * walks, 1.3 * unit * trots, 3.1 * unit * runs ];
 		this.roams = new Roams( { ...start.home, far: Math.max( STRAYS, STRAYS_BY * this.size ), speeds: this.speeds, eyes: head.at[ head.head ][ 1 ], ground: land.ground }, seed * 17, new Heeds( land, BROAD * this.size, () => liesOf( this ), MEANS, seed ), bearingOf( head ) );
 		this.bones = this.legs.bones;
+		this.seat = seatsOf( head, this.bones, this.size );
 
 	}
-	place(): Vec { const { x, z } = this.legs.goer; return [ x, this.ground( x, z ) + 0.62 * this.high, z ]; }
+	place(): Vec { const { x, z } = this.legs.goer; return [ x, this.ground( x, z ) + 0.62 * this.high + this.legs.hangs, z ]; }
 	heading(): number { return this.legs.goer.heading; }
 	speed(): number { return this.legs.goer.speed; }
 	does(): string { return this.speed() < 0.05 ? 'stands' : [ 'walks', 'trots', 'gallops' ][ this.legs.gait ]; }
@@ -127,6 +149,10 @@ class Walker implements Life {
 	lives( dt: number, others: readonly Passer[] ): void { this.legs.step( dt, this.roams.step( dt, this.legs.goer, besides( this, others ) ) ); }
 	straight( dt: number, pace: BeastPace ): void { this.legs.step( dt, { heading: this.start.heading, speed: this.speeds[ at( pace ) ] } ); }
 	goes( dt: number, hand: Steered ): void { this.legs.step( dt, onGround( hand, this.legs.goer, this.speeds ) ); }
+	fights( move: Tuned, whom: ( () => Vec ) | null ): boolean { return begun( this.legs.fight, MOVES.legs, move, whom ); }
+	fighting(): Fighting | null { return this.legs.fight.tells(); }
+	get fight(): Fight { return this.legs.fight; }
+	seats( from: Seat ): Vec[] { return this.seat( from, this.fight.side, this.place() ); }
 
 }
 
@@ -137,6 +163,7 @@ class Hopper implements Life {
 	readonly tall: number;
 	readonly flesh: number;
 	readonly bones: Bones;
+	private readonly seat: ReturnType<typeof seatsOf>;
 	private readonly leg: OneLeg;
 	private readonly high: number;
 	private readonly roams: Roams;
@@ -157,6 +184,7 @@ class Hopper implements Life {
 		this.flesh = 0.3 * this.size;
 		this.roams = new Roams( { ...start.home, far: Math.max( STRAYS, STRAYS_BY * this.size ), speeds: this.speeds, eyes: head.at[ head.head ][ 1 ], ground: land.ground }, seed * 17, new Heeds( land, BROAD * this.size, () => liesOf( this ), MEANS, seed ), bearingOf( head ) );
 		this.bones = this.leg.bones;
+		this.seat = seatsOf( head, this.bones, this.size );
 
 	}
 	private get where() { const { at, yaw: { value: heading }, speed } = this.leg; return { x: at[ 0 ], z: at[ 2 ], heading, speed }; }
@@ -164,6 +192,10 @@ class Hopper implements Life {
 	heading(): number { return this.leg.yaw.value; }
 	speed(): number { return this.leg.speed; }
 	does(): string { return this.leg.does === 'stands' ? 'stands' : 'hops'; }
+	fights( move: Tuned, whom: ( () => Vec ) | null ): boolean { return begun( this.leg.fight, MOVES.one, move, whom ); }
+	fighting(): Fighting | null { return this.leg.fight.tells(); }
+	get fight(): Fight { return this.leg.fight; }
+	seats( from: Seat ): Vec[] { return this.seat( from, this.fight.side, this.place() ); }
 	aloft(): null { return null; }
 	lives( dt: number, others: readonly Passer[] ): void { this.leg.step( dt, this.roams.step( dt, this.where, besides( this, others ) ) ); }
 	straight( dt: number, pace: BeastPace ): void { this.leg.step( dt, { heading: this.start.heading, speed: this.speeds[ at( pace ) ] } ); }
@@ -181,6 +213,7 @@ class Dragon implements Life {
 	readonly tall: number;
 	readonly flesh: number;
 	readonly bones: Bones;
+	private readonly seat: ReturnType<typeof seatsOf>;
 	private readonly long: LongBody;
 	private readonly soars: Soars;
 	private readonly head: LongHead;
@@ -211,6 +244,7 @@ class Dragon implements Life {
 		this.long = new LongBody( head, PIGEON, this.ground, { x: start.x, y: Math.min( this.tops( start.x, start.z ) + 1.3 * low, ( water?.( start.x, start.z ) ?? Infinity ) - 0.6 * low ), z: start.z, heading: start.heading }, seed );
 		this.soars = new Soars( { x: ( start.home.x + start.x ) / 2, z: ( start.home.z + start.z ) / 2, far: Math.max( 2.6 * L, FAR ), low, high: Math.max( 0.9 * L, 2 * low ), speeds: [ 0.16 * soars, 0.42 * soars ], round: Math.max( 0.24 * L, Math.min( 1.6 * L, ROUND ) ), room: roomOf( this ), tall: this.tall, under: water }, seed );
 		this.bones = this.long.bones;
+		this.seat = seatsOf( head, this.bones, this.size );
 
 	}
 	/** the middle of its body */
@@ -224,6 +258,10 @@ class Dragon implements Life {
 	heading(): number { const { course } = this.long.goer; return Math.atan2( course[ 0 ], course[ 2 ] ); }
 	speed(): number { return this.long.goer.speed; }
 	does(): string { return this.head.wet ? 'swims' : 'flies'; }
+	fights( move: Tuned, whom: ( () => Vec ) | null ): boolean { return begun( this.long.fight, MOVES.long, move, whom ); }
+	fighting(): Fighting | null { return this.long.fight.tells(); }
+	get fight(): Fight { return this.long.fight; }
+	seats( from: Seat ): Vec[] { return this.seat( from, this.fight.side, this.place() ); }
 	aloft(): Flying { return this.long.goer; }
 	lives( dt: number, others: readonly Passer[], lead?: Life ): void {
 
@@ -232,14 +270,14 @@ class Dragon implements Life {
 
 	}
 	straight( dt: number, pace: BeastPace ): void { this.long.step( dt, { way: [ Math.sin( this.start.heading ), 0, Math.cos( this.start.heading ) ], speed: this.speeds[ at( pace ) ] } ); }
-	goes( dt: number, { way, pace, goal }: Steered ): void {
+	goes( dt: number, { way, pace, goal, eyes: look = null }: Steered ): void {
 
 		const { goer } = this.long, speed = this.speeds[ at( pace ) ];
 		// (it cannot stand in the air: told nothing, it goes slowly on; at the place it was sent to it goes round)
 		let wish: FlyWish = { way: [ goer.course[ 0 ], 0, goer.course[ 2 ] ], speed: this.speeds[ 0 ] };
 		if ( way ) wish = { way, speed };
 		else if ( goal ) wish = { way: this.soars.round( goer, [ goal[ 0 ], goal[ 1 ] + 0.4 * this.head.long, goal[ 2 ] ] ), speed };
-		this.long.step( dt, { ...wish, way: this.soars.kept( goer, wish.way, this.tops ) } );
+		this.long.step( dt, { ...wish, way: this.soars.kept( goer, wish.way, this.tops ), look } );
 
 	}
 
@@ -255,6 +293,7 @@ class Winged implements Life {
 	readonly tall: number;
 	readonly flesh: number;
 	readonly bones: Bones;
+	private readonly seat: ReturnType<typeof seatsOf>;
 	private readonly bird: Bird;
 	private readonly soars: Soars;
 	private readonly speeds: [ number, number, number ];
@@ -288,6 +327,7 @@ class Winged implements Life {
 		const { beats, glides } = this.bears = bearingOf( head );
 		this.bird = new Bird( head, { ...FLIES, rate: FLIES.rate * beats, glides: [ FLIES.glides[ 0 ] * glides, FLIES.glides[ 1 ] * glides ] }, this.ground, { x: start.x, y: this.tops( start.x, start.z ) + 4 * L, z: start.z, heading: start.heading }, seed );
 		this.bones = this.bird.bones;
+		this.seat = seatsOf( head, this.bones, this.size );
 		this.flesh = 0.08 * L;
 		this.dice = chances( seed * 29 + 3 );
 		this.till = 6 + 24 * this.dice();
@@ -301,6 +341,10 @@ class Winged implements Life {
 	speed(): number { return this.bird.goer.speed; }
 	does(): string { const { does, gliding } = this.bird; return does === 'flies' ? gliding ? 'glides' : 'beats its wings' : does; }
 	aloft(): Flying | null { return this.bird.does === 'flies' ? this.bird.goer : null; }
+	fights( move: Tuned, whom: ( () => Vec ) | null ): boolean { return begun( this.bird.fight, MOVES.bird, move, whom ); }
+	fighting(): Fighting | null { return this.bird.fight.tells(); }
+	get fight(): Fight { return this.bird.fight; }
+	seats( from: Seat ): Vec[] { return this.seat( from, this.fight.side, this.place() ); }
 	lives( dt: number, others: readonly Passer[], lead?: Life ): void {
 
 		const { bird, dice } = this, stands = bird.does === 'stands', with_ = lead?.aloft();
@@ -363,7 +407,7 @@ class Winged implements Life {
 	/** level, the way it goes */
 	private onward(): Vec { const { course } = this.bird.goer; return [ course[ 0 ], 0, course[ 2 ] ]; }
 	straight( dt: number, pace: BeastPace ): void { this.bird.step( dt, { way: [ Math.sin( this.start.heading ), 0, Math.cos( this.start.heading ) ], speed: this.speeds[ at( pace ) ] } ); }
-	goes( dt: number, { way, pace, goal }: Steered ): void {
+	goes( dt: number, { way, pace, goal, eyes: look = null }: Steered ): void {
 
 		const { bird } = this, { goer } = bird, speed = this.speeds[ at( pace ) ], stands = bird.does === 'stands';
 		// (sent down near the ground it lands, and it stays there until it is sent anywhere else)
@@ -375,10 +419,10 @@ class Winged implements Life {
 			if ( ! this.goal && goer.at[ 1 ] - this.ground( goer.at[ 0 ], goer.at[ 2 ] ) < 0.8 * bird.landing + this.long ) this.goal = [ x, this.ground( x, z ), z ];
 
 		} else if ( way ) this.goal = null;
-		if ( this.goal ) bird.step( dt, { way: this.onward(), speed, land: this.goal } );
+		if ( this.goal ) bird.step( dt, { way: this.onward(), speed, land: this.goal, look } );
 		// (it cannot stand in the air: told nothing, it goes on)
-		else if ( stands || ! way ) bird.step( dt, { way: this.onward(), speed: this.speeds[ 1 ] } );
-		else bird.step( dt, { way: this.soars.kept( goer, way, this.tops ), speed } );
+		else if ( stands || ! way ) bird.step( dt, { way: this.onward(), speed: this.speeds[ 1 ], look } );
+		else bird.step( dt, { way: this.soars.kept( goer, way, this.tops ), speed, look } );
 
 	}
 
@@ -401,6 +445,7 @@ class Creeper implements Life {
 	readonly tall: number;
 	readonly flesh: number;
 	readonly bones: Bones;
+	private readonly seat: ReturnType<typeof seatsOf>;
 	private readonly body: OnBelly;
 	private readonly roams: Roams;
 	private readonly speeds: [ number, number, number ];
@@ -416,6 +461,7 @@ class Creeper implements Life {
 		this.speeds = [ 0.16 * by, 0.32 * by, 0.62 * by ];
 		this.body = new OnBelly( head, land.ground, start, seed, ( x, z ) => land.fits?.( x, z, lane ) ?? true, PIGEON );
 		this.bones = this.body.bones;
+		this.seat = seatsOf( head, this.bones, this.size );
 		this.roams = new Roams( { ...start.home, far: Math.max( STRAYS, 2.2 * L ), speeds: this.speeds, eyes: 0.1 * L, ground: land.ground }, seed * 17, new Heeds( land, lane, () => liesOf( this ), meansOf( L ), seed, bendOf( L ) ), bearingOf( head ) );
 
 	}
@@ -429,10 +475,14 @@ class Creeper implements Life {
 	heading(): number { return this.body.goer.heading; }
 	speed(): number { return this.body.goer.speed; }
 	does(): string { return this.speed() < 0.05 ? 'lies' : 'creeps'; }
+	fights( move: Tuned, whom: ( () => Vec ) | null ): boolean { return begun( this.body.fight, MOVES.belly, move, whom ); }
+	fighting(): Fighting | null { return this.body.fight.tells(); }
+	get fight(): Fight { return this.body.fight; }
+	seats( from: Seat ): Vec[] { return this.seat( from, this.fight.side, this.place() ); }
 	aloft(): null { return null; }
 	lives( dt: number, others: readonly Passer[] ): void { this.body.step( dt, this.roams.step( dt, this.body.goer, besides( this, others ) ) ); }
 	straight( dt: number, pace: BeastPace ): void { this.body.step( dt, { heading: this.start.heading, speed: this.speeds[ at( pace ) ] } ); }
-	goes( dt: number, hand: Steered ): void { this.body.step( dt, onGround( hand, this.body.goer, this.speeds ) ); }
+	goes( dt: number, hand: Steered ): void { this.body.step( dt, onGround( hand, this.body.goer, this.speeds, false ) ); }
 
 }
 

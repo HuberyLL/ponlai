@@ -123,6 +123,8 @@ export function flick( t: number, seed: number, late = 0 ): number {
 
 }
 
+/** Nothing below 0 and `x` above it, one going over into the other within about `wide`. */
+export const soft = ( x: number, wide: number ): number => wide * Math.log1p( Math.exp( Math.min( x / wide, 60 ) ) ) + Math.max( 0, x - 60 * wide );
 /** Chances that come out the same for the same seed. */
 export function chances( seed: number ): () => number {
 

@@ -14,8 +14,10 @@ import { BUILDS, CREATURES } from '../../game/content/index.ts';
 import { failed, openPage } from '../stage/page.ts';
 import { lookBy } from '../stage/seen.ts';
 import { BeastPanel, type BeastState } from './BeastPanel.ts';
+import { Bout, movesOf, type Blow } from './Bout.ts';
 import { heightAt, LAST, LEVEL } from './field.ts';
 import { beside } from './Beside.ts';
+import { Lights } from './Lights.ts';
 import { BEASTS, bodiesOf, Herd, STEP, type Living } from './Herd.ts';
 
 /** the height of what is seen, in degrees */
@@ -24,6 +26,10 @@ const FOV = 34;
 const LINES = { reach: 72, strong: 0.3 };
 /** the camera's place from a beast of a tiger's size as the page opens, and beside one whose gait is looked at ( m ) */
 const BACK = new THREE.Vector3( 4.6, 1.5, 3.4 ), BESIDE = 6.4;
+/** and from between two that fight, over how far apart they stand */
+const BETWEEN = new THREE.Vector3( 1.3, 0.3, 0.25 );
+/** the keys of a fight: its three spells, what it does to whoever is right before it, how it gets out of the way, how it guards itself, and how it is hit */
+const BLOWS: Readonly<Record<string, Blow>> = { KeyJ: 0, KeyK: 1, KeyL: 2, KeyH: 3, KeyU: 'slips', KeyO: 'wards', KeyI: 'reels' };
 /** how near the ground the camera comes ( m ) */
 const LOW = 0.25;
 
@@ -43,7 +49,18 @@ export async function startBeastPage(): Promise<void> {
 	world.guests.push( new Ruled( kit, heightAt, LINES ), ...herd.guests, ...person ? [ person ] : [] );
 	const begins = straight ? [ { x: 0, z: 0, heading: 0.6, home: { x: 0, z: 0 } } ] : herd.homes( 0, 0 );
 	herd.begin( begins );
-	const { living } = herd;
+	const fight = settings.has( 'beastFights' ) && here.length > 1;
+	if ( fight ) {
+
+		// ( the first two stand before each other, and how far apart that is they tell themselves )
+		const apart = Bout.apart( herd.living[ 0 ], herd.living[ 1 ] ) / 2;
+		[ - 1, 1 ].forEach( ( side, i ) => { begins[ i ] = { x: 0, z: side * apart, heading: side < 0 ? 0 : Math.PI, home: { x: 0, z: 0 } }; } );
+		herd.begin( begins );
+
+	}
+	const { living } = herd, bout = new Bout( living, heightAt );
+	world.guests.push( new Lights( kit, () => bout.spells.lights() ) );
+	if ( fight ) bout.begin( [ living[ 0 ], living[ 1 ] ] );
 	const one = (): Living => living.find( ( b ) => b.name === state.beast )!;
 
 	const keys = new Set<string>(), camera = new THREE.PerspectiveCamera( FOV, 1, 0.1, 1000 ), controls = new OrbitControls( camera, canvas ), followed = new THREE.Vector3();
@@ -68,19 +85,28 @@ export async function startBeastPage(): Promise<void> {
 
 	}
 
-	/** One step of everybody's: the one that is followed goes as the hand at the keys has it. */
-	const goOn = (): void => herd.goOn( ( who ) => {
+	/** One step of everybody's: the one that is followed goes as the hand at the keys has it, and two that fight as that wants it. */
+	function goOn(): void {
 
-		if ( who !== one() ) return false;
-		const { life } = who;
-		const hand = straight ? null : steered();
-		if ( straight ) life.straight( STEP, straight ); else if ( hand ) life.goes( STEP, hand );
-		return !! ( straight ?? hand );
+		bout.step( STEP );
+		herd.goOn( ( who ) => {
 
-	} );
+			const { life } = who, hand = ( who === one() && ! straight ? steered() : null ) ?? bout.goes( who );
+			if ( straight ) life.straight( STEP, straight ); else if ( hand ) life.goes( STEP, hand );
+			return !! ( straight ?? hand );
 
-	/** The place of the one followed, as it is drawn. */
-	function followPoint( out: THREE.Vector3 ): THREE.Vector3 { return out.fromArray( one().shown ); }
+		} );
+
+	}
+
+	/** The place of the one followed, as it is drawn; of two that fight, between them. */
+	function followPoint( out: THREE.Vector3 ): THREE.Vector3 {
+
+		out.fromArray( one().shown );
+		const other = bout.pair && living.find( ( b ) => b !== one() && bout.pair!.includes( b ) );
+		return other ? out.lerp( new THREE.Vector3( ...other.shown ), 0.5 ) : out;
+
+	}
 
 	function frame(): void {
 
@@ -89,7 +115,7 @@ export async function startBeastPage(): Promise<void> {
 		followPoint( followed );
 		controls.target.copy( followed );
 		// (a gait is looked at from its side)
-		camera.position.copy( straight ? new THREE.Vector3( - Math.cos( heading ) * BESIDE, 0.5, Math.sin( heading ) * BESIDE ) : BACK ).multiplyScalar( size ).add( followed );
+		camera.position.copy( straight ? new THREE.Vector3( - Math.cos( heading ) * BESIDE, 0.5, Math.sin( heading ) * BESIDE ) : fight ? BETWEEN : BACK ).multiplyScalar( fight ? Bout.apart( living[ 0 ], living[ 1 ] ) : size ).add( followed );
 		controls.update();
 		stands();
 		run.leapt();
@@ -104,10 +130,21 @@ export async function startBeastPage(): Promise<void> {
 
 	}
 
+	/** The one that is followed and the nearest to it fight by themselves, or leave off. */
+	function fights(): void {
+
+		const other = bout.pair ? null : bout.nearest( one() );
+		bout.begin( other && [ one(), other ] );
+		if ( other ) state.byItself = true;
+
+	}
+	const strikes = ( blow: Blow ): boolean => bout.strikes( one(), blow ) || blow === 'slips' && bout.strikes( one(), 'dodge' );
+
 	function follow( name: string ): void {
 
 		const by = camera.position.clone().sub( controls.target ).divideScalar( one().life.size );
 		state.beast = name;
+		if ( ! bout.pair?.includes( one() ) ) bout.begin( null );
 		goal = null;
 		state.byItself = true;
 		followPoint( followed );
@@ -145,7 +182,8 @@ export async function startBeastPage(): Promise<void> {
 			if ( e.metaKey || e.ctrlKey || e.altKey || ( e.target as HTMLElement | null )?.closest?.( '.lil-gui' ) ) return;
 			keys.add( e.code );
 			if ( e.code === 'KeyE' || e.code === 'KeyQ' ) return;
-			if ( /^Digit[123]$/.test( e.code ) ) state.pace = PACES[ Number( e.code[ 5 ] ) - 1 ];
+			if ( e.code in BLOWS && ! e.repeat ) strikes( BLOWS[ e.code ] ); else if ( e.code === 'KeyF' && ! e.repeat ) fights();
+			else if ( /^Digit[123]$/.test( e.code ) ) state.pace = PACES[ Number( e.code[ 5 ] ) - 1 ];
 			else if ( e.code === 'Space' ) { state.byItself = true; goal = null; } else if ( e.code === 'Tab' ) follow( living[ ( living.indexOf( one() ) + 1 ) % living.length ].name );
 			else if ( ! e.code.startsWith( 'Arrow' ) ) return;
 			e.preventDefault();
@@ -158,7 +196,7 @@ export async function startBeastPage(): Promise<void> {
 
 	for ( let n = Math.round( run.time / STEP ); n > 0; n -- ) goOn();
 	herd.show( 0 );
-	const panel = new BeastPanel( state, here, { follow }, ! run.paused );
+	const panel = new BeastPanel( state, here, { follow, strikes, fights, moves: () => movesOf( state.beast ).map( ( { does } ) => does ) }, ! run.paused );
 	if ( ! run.paused ) listen();
 	frame();
 	// ( a picture that stands still is a picture of all of them )
@@ -181,14 +219,14 @@ export async function startBeastPage(): Promise<void> {
 		camera.lookAt( controls.target );
 		camera.updateMatrixWorld();
 		lookBy( look, camera.position, camera.quaternion, FOV );
-		const { life } = one();
-		panel.show( `${ state.beast }   ${ life.does() }   ${ life.speed().toFixed( 1 ) } m/s\n${ state.byItself ? 'goes by itself' : 'steered' }` );
+		const { life } = one(), move = life.fighting();
+		panel.show( `${ state.beast }   ${ move ? `${ move.does }: ${ move.phase }` : life.does() }   ${ life.speed().toFixed( 1 ) } m/s\n${ bout.pair ? 'fights' : state.byItself ? 'goes by itself' : 'steered' }` );
 
 	}
 	shows( {
 		step,
 		tells: () => ( { beast: state.beast } ),
-		handles: { beastPage: { stands, person, build: ( name: string, build?: BeastBuild ) => herd.rebuild( name, build ), get state() { const { life, shown } = one(); return { ...state, does: life.does(), speed: life.speed(), at: shown }; }, follow, living, camera, controls } },
+		handles: { beastPage: { bout, strikes, stands, person, build: ( name: string, build?: BeastBuild ) => herd.rebuild( name, build ), get state() { const { life, shown } = one(); return { ...state, does: life.does(), speed: life.speed(), at: shown }; }, follow, living, camera, controls } },
 	} );
 
 }

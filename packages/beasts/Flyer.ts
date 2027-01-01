@@ -12,6 +12,9 @@ export interface FlyWish {
 	look?: Vec | null;
 	/** a place on the ground it is to stand at, or to stay at when it is there */
 	land?: Vec | null;
+	/** how much harder than it does by itself it hastens, slows down and turns, and how fast it turns at least, also as it hangs in one place ( rad/s ) */
+	hard?: number;
+	turns?: number;
 }
 export interface FlyMeans {
 	/** how hard it speeds up and slows down ( m/s2 ) */
@@ -64,8 +67,8 @@ export class Flyer {
 	/** `side` and `up`: how far its way bends off its course now ( rad ). */
 	step( dt: number, wish: FlyWish, side = 0, up = 0 ): void {
 
-		const { starts, brakes, tight, load, nimble, steep } = this.means, want = clamp( ( wish.speed - this.speed ) * 1.5, - brakes, starts );
-		this.gain += ( want - this.gain ) * Math.min( 1, 3 * dt );
+		const { hard = 1, turns = 0 } = wish, { tight } = this.means, [ starts, brakes, load, nimble ] = [ this.means.starts * hard, this.means.brakes * hard, this.means.load * hard, this.means.nimble * hard ], steep = Math.min( this.means.steep * Math.sqrt( hard ), Math.max( this.means.steep, 1.3 ) ), want = clamp( ( wish.speed - this.speed ) * 1.5, - brakes, starts );
+		this.gain += ( want - this.gain ) * Math.min( 1, 3 * hard * dt );
 		this.speed = Math.max( 0, this.speed + this.gain * dt );
 		// (it goes round to what is behind it and never over its head: a quarter of a turn at a time, the way it is turning
 		// already where both are as near, and no steeper than it can)
@@ -73,7 +76,7 @@ export class Flyer {
 		const aside = Math.abs( behind ) > 2.6 ? Math.sign( this.bending[ 1 ] || behind ) * 1.4 : clamp( behind, - 1.4, 1.4 ), rises = clamp( Math.atan2( on[ 1 ], flat ), - steep, steep ), level = Math.cos( rises );
 		const to: Vec = [ Math.sin( now + aside ) * level, Math.sin( rises ), Math.cos( now + aside ) * level ], c = cross( this.course, to ), off = Math.atan2( size( c ), dot( this.course, to ) ), axis = unit( c );
 		// (it leans into the turn first, and out of it before it is there)
-		const most = Math.min( this.speed / tight, load * 9.81 / Math.max( this.speed, 0.1 ) ), fast = Math.min( most, off * nimble * TURNS ), k = 1 - Math.exp( - nimble * dt );
+		const most = Math.max( turns, Math.min( this.speed / tight * Math.sqrt( hard ), load * 9.81 / Math.max( this.speed, 0.1 ) ) ), fast = Math.min( most, off * Math.max( nimble * TURNS, 1.3 * turns ) ), k = 1 - Math.exp( - Math.max( nimble, 3 * turns ) * dt );
 		this.bending = add( this.bending, add( times( axis, fast ), this.bending, - 1 ), k );
 		const rate = size( this.bending ), was = this.way;
 		if ( rate > 1e-6 ) this.course = unit( turned( about( times( this.bending, 1 / rate ), rate * dt ), this.course ) );

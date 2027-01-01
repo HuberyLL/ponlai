@@ -11,6 +11,8 @@ export interface Wish {
 	speed: number;
 	/** what it looks at, if anything */
 	look?: readonly [ number, number, number ] | null;
+	/** how many times as hard as by itself it brakes: something is in its way */
+	checks?: number;
 }
 
 export interface Means {
@@ -45,8 +47,8 @@ export class Goer {
 		const { means } = this, off = angle( wish.heading - this.heading ), far = Math.abs( off );
 		// (it slows for a sharp turn, and goes round it in a few steps rather than on the spot)
 		this.bound = wish.speed * mix( 1, 0.35, ease( 0.5, 1.8, far ) );
-		const want = clamp( ( this.bound - this.speed ) / 0.3, - means.brakes * G, means.starts * G * mix( 0.5, 1, ease( 0, 2, this.bound ) ) );
-		this.gain += clamp( want - this.gain, - 2.4 * G * dt, 2.4 * G * dt );
+		const { checks = 1 } = wish, want = clamp( ( this.bound - this.speed ) / 0.3 * checks, - means.brakes * G * checks, means.starts * G * mix( 0.5, 1, ease( 0, 2, this.bound ) ) );
+		this.gain += clamp( want - this.gain, - 2.4 * G * dt * checks ** 2, 2.4 * G * dt );
 		this.speed = Math.max( 0, this.speed + this.gain * dt );
 		if ( this.speed === 0 && this.bound === 0 ) this.gain = 0;
 

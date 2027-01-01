@@ -4,7 +4,7 @@
 // knee turned round, and on to the toes. Of one whose legs hang under it anyway, all of it is the same but smaller.
 import type { BodyHead, Bones } from './Body.ts';
 import type { GroundAt } from './FourLegs.ts';
-import { about, add, after, back, clamp, cross, dot, facing, laid, size, slerp, STILL, sub, times, turned, unit, type Turn, type Vec } from './turns.ts';
+import { about, add, after, angle, back, clamp, cross, dot, ease, facing, laid, mix, size, slerp, STILL, sub, times, turned, unit, type Turn, type Vec } from './turns.ts';
 
 /** `flat`: how its foot is turned from how it trails when it stands; `sole`: how high the foot's joint is then */
 export interface BirdLeg { bones: [ number, number, number ]; tip: Vec; flat: Turn; sole: number }
@@ -78,23 +78,68 @@ export class BirdLegs {
 
 	}
 
-	/** `grips`: how far a leg has come from trailing ( 0 ) to standing ( 1 ); `trails`: how a bone of it is turned in the air. */
-	lay( bones: Bones, root: Vec, trunk: Turn, stance: Stance | null, grips: ( leg: number ) => number, trails: ( leg: number, bone: number ) => Turn ): void {
+	/** `grips`: how far a leg has come from trailing ( 0 ) to standing ( 1 ); `trails`: how a bone of it is turned in the air; `struck`: how far one on that side is put out before the body: a half drawn up under it, 1 struck out. */
+	lay( bones: Bones, root: Vec, trunk: Turn, stance: Stance | null, grips: ( leg: number ) => number, trails: ( leg: number, bone: number ) => Turn, struck: ( side: number ) => number = () => 0 ): void {
 
 		const { rest } = bones, left = turned( trunk, LEFT );
 		this.legs.forEach( ( { bones: ids, upper: a, lower: b, ways, bends, flat, most }, l ) => {
 
-			const free = ids.map( ( _, j ) => trails( l, j ) ), w = stance ? grips( l ) : 0;
-			if ( w < 1e-4 || ! stance ) { ids.forEach( ( id, j ) => bones.point( id, free[ j ] ) ); return; }
-			const knee = add( root, turned( trunk, sub( rest[ ids[ 0 ] ], rest[ 0 ] ) ) ), to = sub( stance.feet[ l ], knee ), d = drawn( size( to ), Math.abs( a - b ) + 0.12 * Math.min( a, b ), a + b ), way = unit( to );
-			const x = ( a * a - b * b + d * d ) / ( 2 * d ), h = Math.sqrt( Math.max( a * a - x * x, 0 ) ), heel = add( times( way, x ), unit( cross( left, way ) ), bends * h );
-			const side = unit( sub( left, times( way, dot( left, way ) ) ) );
-			const set = [ laid( ways[ 0 ], LEFT, unit( heel ), side ), laid( ways[ 1 ], LEFT, unit( sub( times( way, d ), heel ) ), side ), after( facing( stance.yaw ), flat ) ];
-			ids.forEach( ( id, j ) => bones.point( id, w > 0.9999 ? set[ j ] : after( free[ j ], down( after( back( free[ j ] ), set[ j ] ), w, most ) ) ) );
+			const free = ids.map( ( _, j ) => trails( l, j ) ), w = stance ? grips( l ) : 0, out = clamp( struck( Math.abs( this.knees[ l ][ 0 ] ) < 0.02 * this.long ? 0 : Math.sign( this.knees[ l ][ 0 ] ) ), 0, 1.15 );
+			// (its foot at a place from its knee, and turned so)
+			const reach = ( to: Vec, foot: Turn ): Turn[] => {
+
+				const d = drawn( size( to ), Math.abs( a - b ) + 0.12 * Math.min( a, b ), a + b ), way = unit( to ), x = ( a * a - b * b + d * d ) / ( 2 * d ), h = Math.sqrt( Math.max( a * a - x * x, 0 ) ), heel = add( times( way, x ), unit( cross( left, way ) ), bends * h );
+				const side = unit( sub( left, times( way, dot( left, way ) ) ) );
+				return [ laid( ways[ 0 ], LEFT, unit( heel ), side ), laid( ways[ 1 ], LEFT, unit( sub( times( way, d ), heel ) ), side ), foot ];
+
+			};
+			let pose = free;
+			if ( w > 1e-4 && stance ) {
+
+				const set = reach( sub( stance.feet[ l ], add( root, turned( trunk, sub( rest[ ids[ 0 ] ], rest[ 0 ] ) ) ) ), after( facing( stance.yaw ), flat ) );
+				pose = w > 0.9999 ? set : set.map( ( q, j ) => after( free[ j ], down( after( back( free[ j ] ), q ), w, most ) ) );
+
+			}
+			if ( out > 1e-4 ) {
+
+				// (drawn up it is folded under the breast; struck out it is almost straight before it, the sole ahead)
+				const k = ease( 0, 0.5, out ), far = ease( 0.45, 1, out ), tilt = mix( 0.3, 1.2, far ), set = reach( turned( trunk, times( [ 0, - Math.cos( tilt ), Math.sin( tilt ) ], mix( 0.52, 0.95, far ) * ( a + b ) ) ), after( trunk, after( about( LEFT, - mix( 0.15, 1.15, far ) ), flat ) ) ), from = pose;
+				pose = set.map( ( q, j ) => k > 0.9999 ? q : w > 0.5 ? slerp( from[ j ], q, k ) : after( from[ j ], down( after( back( from[ j ] ), q ), k, most ) ) );
+
+			}
+			ids.forEach( ( id, j ) => bones.point( id, pose[ j ] ) );
 
 		} );
 
 	}
+
+}
+
+/** From one stance to the next: a foot at a time, or all of them at once, with a leap. */
+export class Hop {
+
+	since = 0;
+	readonly lasts: number;
+	private readonly from: Stance;
+	private readonly to: Stance;
+	private readonly high: number;
+	private readonly leaps: boolean;
+
+	/** `high`: how far up a foot is lifted ( m ) */
+	constructor( from: Stance, to: Stance, lasts: number, high: number, leaps: boolean ) { this.from = from; this.to = to; this.lasts = lasts; this.high = high; this.leaps = leaps; }
+	step( dt: number ): Stance {
+
+		this.since += dt;
+		const { from, to, high, leaps } = this, u = clamp( this.since / this.lasts, 0, 1 ), n = from.feet.length, e = ease( 0, 1, u );
+		return { x: mix( from.x, to.x, e ), z: mix( from.z, to.z, e ), yaw: from.yaw + angle( to.yaw - from.yaw ) * e, feet: from.feet.map( ( p, i ) => {
+
+			const a = leaps || n === 1 ? 0.12 : 0.45 * i / ( n - 1 ), v = clamp( ( u - a ) / ( leaps || n === 1 ? 0.76 : 0.55 ), 0, 1 ), k = ease( 0, 1, v );
+			return [ mix( p[ 0 ], to.feet[ i ][ 0 ], k ), mix( p[ 1 ], to.feet[ i ][ 1 ], k ) + high * 4 * v * ( 1 - v ), mix( p[ 2 ], to.feet[ i ][ 2 ], k ) ];
+
+		} ) };
+
+	}
+	get done(): boolean { return this.since >= this.lasts; }
 
 }
 
