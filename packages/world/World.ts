@@ -319,7 +319,7 @@ export class OpenWorld {
 		for ( const guest of this.guests ) guest.find?.( moment );
 		const guests = this.guests.filter( ( guest ) => ! guest.idle ), lamps = this.guests.flatMap( ( guest ) => guest.lamps?.( moment ) ?? [] );
 		if ( around ) around.lamps = lamps.length ? lamps : NO_LAMPS;
-		around?.go( still, sky, sea, look.still ? 0 : gone, here.past );
+		around?.go( still, sky, sea, look.still ? 0 : gone, here.past, guests.length ? 0 : this.told.near );
 		if ( guests.length ) this.casts.draw( guests, moment, sunWide );
 		if ( turns.length ) kit.submit( 'sun', ( encoder ) => {
 
@@ -393,7 +393,7 @@ export class OpenWorld {
 		sky.looks( t.front, view.near );
 		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted, nearest: this.told.nears }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted, bodies: t.bodies ?? this.nobody, hidden: this.hides.draw( guests, look.eye, uniform, t ) }, wide / width, n, look.mist, this.rain.wets ) ?? 0;
-		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, ...GIVES, sky.flashes ? 1 : 0 ) );
+		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( this.around?.shown ?? 0, ...GIVES, sky.flashes ? 1 : 0 ) );
 		// ( without the light round the eye nothing of theirs can be lit but what stands )
 		const lay = round > 0 && guests.length > 0, lit = ( before: 'solids' | 'water' ): Lit => ( { ...moment, light: around!.by!, seen: around!.pictured( before ), sum: t.near, maps: this.casts.maps } );
 		if ( lay ) {

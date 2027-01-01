@@ -66,6 +66,8 @@ const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 const SHOWS = 5e-4;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
 export const GIVES = [ 280, 390 ] as const;
+/** where nothing at all is seen nearer than this, metres, it lights nothing that is seen ( who flies fast comes that much nearer before he is told of ), and goes on with one picture in so many */
+const BEYOND = 600, IDLES = 6;
 
 /** the level of the ground's colours that is kept for who asks for one; and what is under plants */
 const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
@@ -125,6 +127,9 @@ export class Around implements Stuff, Stands {
 	private left: Piece[] = [];
 	/** how much of it is shown yet, 0 to 1 */
 	private comes = 0;
+	/** how much of it is shown, 0 to 1: nothing while it is at rest, for then nobody works out the light of a pixel; and for how many pictures it has been */
+	shown = 0;
+	private rested = 0;
 	private starts = true;
 	private crowd: Crowd = { count: 0, places: new Float32Array( PLACE * 1024 ) };
 	private words = new Uint32Array( this.crowd.places.buffer );
@@ -194,7 +199,7 @@ export class Around implements Stuff, Stands {
 		this.since = 0;
 		this.leaps ++;
 		this.left = [];
-		this.comes = 0;
+		this.comes = this.shown = this.rested = 0;
 
 	}
 
@@ -270,15 +275,21 @@ export class Around implements Stuff, Stands {
 	/** Whether it is all there and shown: until then a tool goes on. */
 	get ready(): boolean { return this.comes === 1; }
 
-	/** Goes on with the eye and the sky to the next picture, so many seconds later; `past`: what the air of the place makes of the light on its way down. Draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
-	go( view: View, sky: Sky, sea: number, seconds: number, past: Past ): void {
+	/** Goes on with the eye and the sky to the next picture, so many seconds later; `past`: what the air of the place makes of the light on its way down. Draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now.
+	 * `near`: how near anything is seen that it may light, metres. */
+	go( view: View, sky: Sky, sea: number, seconds: number, past: Past, near: number ): void {
 
+		const rests = this.comes === 1 && near > BEYOND;
+		this.rested = rests ? this.rested + 1 : 0;
+		this.shown = rests ? 0 : Math.min( this.comes, this.shown + 1 / COMES );
+		if ( ! this.asking ) this.since -= seconds;
+		if ( this.rested % IDLES ) return;
 		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
 		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ), ...past.lamp, 0, ...past.round, 0, ...past.astray, past.turned, ...past.glow, 0 ) );
 		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
 		// ( what a stroke of lightning adds comes at once from the sky itself: light.wgsl `flash` )
-		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && ( this.since -= seconds ) <= 0;
+		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && this.since <= 0;
 		kit.computing( 'light, above', ( pass ) => {
 
 			kit.compute( 'light, veil', [ ALOFT, above ], 'veiled_round', RIMS ).run( pass, { ...sky.lies, asked, veils_out: veils }, VEILS / 8, VEILS / 8 );
@@ -326,7 +337,7 @@ export class Around implements Stuff, Stands {
 
 	}
 
-	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
+	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there. Hands back how much of it is there yet: whoever needs it waits for that. Of the pixels' light so much is `shown`; the rest is as the far light has it. */
 	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, mist: number, wet: boolean ): number {
 
 		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, bodies, hidden, near, watered, faces: skin, met } = seen;
@@ -350,7 +361,7 @@ export class Around implements Stuff, Stands {
 		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
 		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, bodies, hidden, fronts: front, depths: depth }, reader: READER };
 		// ( the haze before it is the world's own )
-		light.shade( this.seen, near, { first: true, turn, alone: true } );
+		if ( ! this.rested ) light.shade( this.seen, near, { first: true, turn, alone: true } );
 		return comes;
 
 	}
