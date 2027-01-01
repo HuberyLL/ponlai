@@ -360,10 +360,11 @@ export class Kernels {
 
 	}
 
-	kernel( file: string, entry = 'main' ): Kernel {
+	/** `constants`: what the shader's `override`s are, where they are another than it says. */
+	kernel( file: string, entry = 'main', constants: Record<string, number> = {} ): Kernel {
 
 		const program = this.program( file, [ entry ] );
-		return new Kernel( `${ file }:${ entry }`, program, this.kit.compute( `${ file }:${ entry }`, program.code, entry ) );
+		return new Kernel( `${ file }:${ entry }`, program, this.kit.compute( `${ file }:${ entry }`, program.code, entry, constants ) );
 
 	}
 

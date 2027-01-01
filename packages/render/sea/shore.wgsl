@@ -10,6 +10,7 @@
 // Depth, pressure and the surface's climb live in a cell's middle, the velocities on its east and north sides.
 //!use common.wgsl
 //!use brinks.wgsl
+//!use tiles.wgsl
 
 struct Shore {
 	cells: vec2u,
@@ -249,8 +250,9 @@ fn lifted( w: f32, h: f32 ) -> f32 {
 // A step begins: the velocities before the pressure has its say. A front's tumbling is that of the step before: here every cell reads
 // its neighbours' marks, so none may be changed ( weigh ).
 @compute @workgroup_size( 8, 8 )
-fn push( @builtin( global_invocation_id ) id: vec3u ) {
+fn push( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
+	let id = cell_in( tile, own );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -286,8 +288,9 @@ fn climb( q: vec2i, u: vec2f ) -> f32 {
 
 // Which fronts break; then the equation of each cell's pressure, brought to p = source + the neighbours' weighted pressures.
 @compute @workgroup_size( 8, 8 )
-fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
+fn weigh( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
+	let id = cell_in( tile, own );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -352,7 +355,7 @@ fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
 // One sweep over every other cell, so that each reads only cells of the other colour and the order does not matter.
 fn sweep( id: vec3u, colour: u32 ) {
 
-	let q = vec2i( i32( id.x * 2u + ( ( id.y + colour ) & 1u ) ), i32( id.y ) );
+	let q = vec2i( i32( id.x + ( ( id.y + colour ) & 1u ) ), i32( id.y ) );
 	if ( any( q >= vec2i( P.cells ) ) ) { return; }
 
 	let i = index( q );
@@ -362,17 +365,17 @@ fn sweep( id: vec3u, colour: u32 ) {
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn red( @builtin( global_invocation_id ) id: vec3u ) {
+@compute @workgroup_size( 4, 8 )
+fn red( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
-	sweep( id, 0u );
+	sweep( cell_in( tile, vec3u( 2u * own.x, own.y, 0u ) ), 0u );
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn black( @builtin( global_invocation_id ) id: vec3u ) {
+@compute @workgroup_size( 4, 8 )
+fn black( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
-	sweep( id, 1u );
+	sweep( cell_in( tile, vec3u( 2u * own.x, own.y, 0u ) ), 1u );
 
 }
 
@@ -396,8 +399,9 @@ fn outside( i: u32 ) -> vec4f {
 
 // The pressure slows and speeds the water.
 @compute @workgroup_size( 8, 8 )
-fn pull( @builtin( global_invocation_id ) id: vec3u ) {
+fn pull( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
+	let id = cell_in( tile, own );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -442,8 +446,9 @@ fn filled( q: vec2i, d: vec2i, own: i32 ) -> f32 {
 
 // The flow fills and empties the cells.
 @compute @workgroup_size( 8, 8 )
-fn fill( @builtin( global_invocation_id ) id: vec3u ) {
+fn fill( @builtin( workgroup_id ) tile: vec3u, @builtin( local_invocation_id ) own: vec3u ) {
 
+	let id = cell_in( tile, own );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );

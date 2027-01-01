@@ -4,7 +4,7 @@ import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture } from '../de
 import { level, pyramid, type Block, type Kernels, type Work } from './Kernels.ts';
 import { TILE_CUTS, TILE_SIZES, TILE_TURNS, type SeaWeather } from './weathers.ts';
 
-const N = 512, TILES = TILE_SIZES.length, LEVELS = 10, FIELDS = 5, TAU = 2 * Math.PI;
+const TILES = TILE_SIZES.length, FIELDS = 5, TAU = 2 * Math.PI;
 /** How much of each tile a reader takes; below nothing: the picture reads that tile's slopes itself. */
 export type Shares = readonly number[];
 export const ALL: Shares = [ 1, 1, 1, 1, 1 ];
@@ -20,6 +20,8 @@ export interface WavesOptions {
 	cut?: number;
 	/** of a model so many times smaller than what it shows: all else is told in true metres and seconds; its waves are so much shorter, as steep, and √model times sooner past */
 	model?: number;
+	/** cells on a tile's side, a power of two: 512. With fewer the same waves cost less, and the shortest of each tile are blunter */
+	side?: number;
 }
 
 export class Waves {
@@ -37,6 +39,8 @@ export class Waves {
 	readonly steepness = new Float64Array( TILES );
 	readonly cuts: readonly number[];
 	time = 0;
+	private readonly side: number;
+	private readonly levels: number;
 
 	private readonly amplitude: GpuBuffer;
 	/** the same as `shape` holds, but not pulled together, one field after the other: what a shore's edge is fed with (rim.wgsl) */
@@ -45,7 +49,8 @@ export class Waves {
 
 	private constructor( private readonly kernels: Kernels, readonly options: WavesOptions ) {
 
-		const { weather, seed, depth = 15, cut } = options, { kit } = kernels;
+		const { weather, seed, depth = 15, cut, side: N = 512 } = options, { kit } = kernels, LEVELS = this.levels = Math.log2( N ) + 1;
+		this.side = N;
 		this.cuts = [ ...TILE_CUTS.slice( 0, 2 ), cut ?? TILE_CUTS[ 2 ], ...TILE_CUTS.slice( 3 ) ];
 		this.amplitude = kit.buffer( 'sea amplitudes', TILES * N * N * 8 );
 		this.sums = kit.buffer( 'sea sums', FIELDS * TILES * N * N * 8 );
@@ -63,7 +68,7 @@ export class Waves {
 
 	static async draw( kernels: Kernels, options: WavesOptions ): Promise<Waves> {
 
-		const waves = new Waves( kernels, options ), work = kernels.work( 'draw the waves' ), seed = kernels.kernel( 'waves.wgsl', 'seed' );
+		const waves = new Waves( kernels, options ), { side: N } = waves, work = kernels.work( 'draw the waves' ), seed = kernels.kernel( 'waves.wgsl', 'seed' );
 		for ( const P of waves.tiles ) work.run( seed, { P, drawn: waves.amplitude }, N / 8, N / 8 );
 		work.go();
 		waves.measure( new Float32Array( await kernels.kit.read( waves.amplitude ) ) );
@@ -74,7 +79,7 @@ export class Waves {
 	/** What the smaller copies leave out: a copy is a mean of its cells, then a cubic spline between them, and each wave comes through both by a known share. */
 	private measure( amplitude: Float32Array ): void {
 
-		const signed = Array.from( { length: N }, ( _, i ) => i < N / 2 ? i : i - N ), sinc = ( x: number ) => x === 0 ? 1 : Math.sin( Math.PI * x ) / ( Math.PI * x );
+		const { side: N, levels: LEVELS } = this, signed = Array.from( { length: N }, ( _, i ) => i < N / 2 ? i : i - N ), sinc = ( x: number ) => x === 0 ? 1 : Math.sin( Math.PI * x ) / ( Math.PI * x );
 		const kept = Array.from( { length: LEVELS }, ( _, level ) => signed.map( ( m ) => {
 
 			const e = TAU * m / N;
@@ -114,17 +119,17 @@ export class Waves {
 
 	}
 
-	/** The same as a part of other work. `maps`: the textures too, not only the sums. */
-	move( work: Work, time: number, { maps: all = true } = {} ): void {
+	/** The same as a part of other work. `maps`: the textures too, not only the sums; `smaller`: and their smaller copies. */
+	move( work: Work, time: number, { maps: all = true, smaller = true } = {} ): void {
 
-		const { kernels, sums, amplitude: drawn, shape, slope, options: { sharp = 1, model = 1 } } = this, move = kernels.kernel( 'waves.wgsl', 'move_on' ), add = kernels.kernel( 'fft.wgsl' ), halve = kernels.kernel( 'maps.wgsl', 'halve' );
+		const { side: N, levels: LEVELS, kernels, sums, amplitude: drawn, shape, slope, options: { sharp = 1, model = 1 } } = this, move = kernels.kernel( 'waves.wgsl', 'move_on' ), add = kernels.kernel( 'fft.wgsl', 'main', { N, STAGES: LEVELS - 1 } ), halve = kernels.kernel( 'maps.wgsl', 'halve' );
 		for ( const P of this.tiles ) work.run( move, { P, M: { time: time * Math.sqrt( model ), sharp, fields: FIELDS, small: 1 / model }, amplitude: drawn, sums }, N / 8, N / 8 );
 		const lines = FIELDS * TILES * N;
-		for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines }, sums }, Math.min( lines, 1024 ), lines / 1024 );
+		for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines }, sums }, Math.min( lines, 1024 ), Math.ceil( lines / 1024 ) );
 		this.time = time;
 		if ( ! all ) return;
 		work.run( kernels.kernel( 'maps.wgsl', 'gather' ), { S: { n: N, a: 0, b: 0, c: 0 }, sums, shape: level( shape, 0 ), slope: level( slope, 0 ) }, N / 8, N / 8, TILES );
-		for ( let l = 1; l < LEVELS; l ++ ) for ( const maps of [ shape, slope ] ) work.run( halve, { large: level( maps, l - 1 ), small: level( maps, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
+		if ( smaller ) for ( let l = 1; l < LEVELS; l ++ ) for ( const maps of [ shape, slope ] ) work.run( halve, { large: level( maps, l - 1 ), small: level( maps, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
 
 	}
 
@@ -144,7 +149,7 @@ export class Waves {
 
 	private told( work: Work, what: 'bend' | 'lean', layers = 1 ): GpuTexture {
 
-		const { kernels, shape, slope, time } = this, kept = this.blended[ what ] ??= { map: pyramid( kernels.kit, `sea ${ what }`, 'rgba16float', [ N, N, layers * TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, LEVELS ), time: NaN };
+		const { side: N, levels: LEVELS, kernels, shape, slope, time } = this, kept = this.blended[ what ] ??= { map: pyramid( kernels.kit, `sea ${ what }`, 'rgba16float', [ N, N, layers * TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, LEVELS ), time: NaN };
 		if ( kept.time !== time ) for ( let l = 0; l < LEVELS; l ++ ) work.run( kernels.kernel( 'maps.wgsl', what ), { shapes: level( shape, l ), slopes: level( slope, l ), bent: level( kept.map, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
 		kept.time = time;
 		return kept.map;
@@ -155,7 +160,7 @@ export class Waves {
 	sea( shares: Shares = ALL ): Block {
 
 		const { weather: { wind, way, gust, patch }, model = 1 } = this.options, far = 0.8 * wind * this.time / Math.sqrt( model ), drift = [ far * Math.cos( way ), far * Math.sin( way ) ];
-		return { tile: TILE_SIZES.map( ( size, t ) => [ size / model, TILE_TURNS[ t ], shares[ t ], t < 2 ? drift[ t ] : this.cuts[ t ] / model ] ), n: N, levels: LEVELS, gust, gusts: patch / model };
+		return { tile: TILE_SIZES.map( ( size, t ) => [ size / model, TILE_TURNS[ t ], shares[ t ], t < 2 ? drift[ t ] : this.cuts[ t ] / model ] ), n: this.side, levels: this.levels, gust, gusts: patch / model };
 
 	}
 
