@@ -181,14 +181,14 @@ export function InitPassData( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxHrPos: N
 
 }
 
-/** Accumulate( FfxInt32x2 iPxHrPos ): the pass body. */
-export function AccumulatePixel( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxHrPos: N ): void {
+/** Accumulate( FfxInt32x2 iPxHrPos ): the pass body; `colours`: what it reads the picture's colours through (Upsample.ts). */
+export function AccumulatePixel( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxHrPos: N, colours: ( iSamplePos: N ) => N ): void {
 
 	const { params, data } = InitPassData( b, o, iPxHrPos );
 
 	If( params.bIsExistingSample.and( params.bIsNewSample.not() ), () => {
 
-		ReprojectHistoryColor( b, o, params, data );
+		ReprojectHistoryColor( b, params, data );
 
 	} );
 
@@ -196,7 +196,7 @@ export function AccumulatePixel( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxHrPos
 
 	ComputeBaseAccumulationWeight( b, params, data );
 
-	ComputeUpsampledColorAndWeight( b, o, params, data );
+	ComputeUpsampledColorAndWeight( b, o, params, data, colours );
 
 	RectifyHistory( params, data );
 

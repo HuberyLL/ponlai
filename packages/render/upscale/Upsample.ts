@@ -5,10 +5,10 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { If, float, int, vec2, vec3, ivec2, min, max, clamp, floor, dot, length, exp, select } from './Tsl.ts';
+import { If, float, int, vec2, vec3, ivec2, min, max, clamp, floor, exp, select, sqrt } from './Tsl.ts';
 import { ffxLerp, type N } from './Core.ts';
 import {
-	ClampLoad, IsOnScreen, RGBToYCoCg, YCoCgToRGB, Tonemap, InverseTonemap, RectificationBoxAddSample,
+	RGBToYCoCg, YCoCgToRGB, Tonemap, InverseTonemap, RectificationBoxAddSample,
 	RectificationBoxComputeVarianceBoxData, FSR3UPSCALER_EPSILON, fAverageLanczosWeightPerFrame,
 	type AccumulationPassCommonParams, type AccumulationPassData, type RectificationBox,
 } from './Common.ts';
@@ -30,7 +30,9 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 // Differences from upstream: the Xbox paired 16-bit path
 // (FFX_FSR3UPSCALER_USE_XBOX_PAIRED_16BIT_MATH_OPTIMIZATIONS) and the FFX_HALF weight are not
 // ported. The 3 x 3 loops are unrolled at build time, as upstream's FFX_UNROLL asks; the flips stay
-// runtime selects.
+// runtime selects. What a sample has of its column and of its row alone ( whether it is in the picture, the square
+// of how far away it is, its weight in the box, a bell, which is the product of two ) is found for the three columns
+// and the three rows, not for each of the nine; and its colour comes from workgroup memory (Specialised.ts `tiledColours`).
 //
 // Every lerp is `ffxLerp` ( x, y, t ), never TSL's method form: three's `a.mix( b, t )` is
 // mix( b, t, a ), not mix( a, b, t ). The kernel bias once went through it and came out as
@@ -44,13 +46,13 @@ export function Deringing( clippingBox: RectificationBox, fColor: N ): void {
 
 }
 
-export function GetUpsampleLanczosWeight( b: Fsr3Bindings, o: Fsr3ShaderOptions, fSrcSampleOffset: N, fKernelWeight: N ): N {
+/** The weight of a sample, by the square of how far away it is. */
+export function GetUpsampleLanczosWeight( b: Fsr3Bindings, o: Fsr3ShaderOptions, fOffsetSq: N ): N {
 
-	const fSrcSampleOffsetBiased = fSrcSampleOffset.mul( vec2( fKernelWeight ) ).toVar();
 	const type = o.FFX_FSR3UPSCALER_OPTION_UPSAMPLE_USE_LANCZOS_TYPE;
-	if ( type === 0 ) return Lanczos2( length( fSrcSampleOffsetBiased ) ); // LANCZOS_TYPE_REFERENCE
-	if ( type === 1 ) return Lanczos2_UseLUT( b, length( fSrcSampleOffsetBiased ) ); // LANCZOS_TYPE_LUT
-	return Lanczos2ApproxSq( dot( fSrcSampleOffsetBiased, fSrcSampleOffsetBiased ) ); // LANCZOS_TYPE_APPROXIMATE
+	if ( type === 0 ) return Lanczos2( sqrt( fOffsetSq ) ); // LANCZOS_TYPE_REFERENCE
+	if ( type === 1 ) return Lanczos2_UseLUT( b, sqrt( fOffsetSq ) ); // LANCZOS_TYPE_LUT
+	return Lanczos2ApproxSq( fOffsetSq ); // LANCZOS_TYPE_APPROXIMATE
 
 }
 
@@ -71,7 +73,8 @@ export function LoadPreparedColor( b: Fsr3Bindings, iSamplePos: N ): N {
 
 }
 
-export function ComputeUpsampledColorAndWeight( b: Fsr3Bindings, o: Fsr3ShaderOptions, params: AccumulationPassCommonParams, data: AccumulationPassData ): void {
+/** `colours`: that of a render pixel, `LoadPreparedColor`'s, of any place ( Specialised.ts `tiledColours` ). */
+export function ComputeUpsampledColorAndWeight( b: Fsr3Bindings, o: Fsr3ShaderOptions, params: AccumulationPassCommonParams, data: AccumulationPassData, colours: ( iSamplePos: N ) => N ): void {
 
 	// We compute a sliced lanczos filter with 2 lobes (other slices are accumulated temporaly)
 	const fDstOutputPos = vec2( params.iPxHrPos ).add( vec2( 0.5 ) ).toVar();
@@ -90,25 +93,25 @@ export function ComputeUpsampledColorAndWeight( b: Fsr3Bindings, o: Fsr3ShaderOp
 	// This reduces branch or cmove on sampled colors, but moving this overhead to sample position / weight calculation time which apply to less values.
 	const bFlipRow = fSrcUnjitteredPos.y.greaterThan( fSrcOutputPos.y ).toVar();
 	const bFlipCol = fSrcUnjitteredPos.x.greaterThan( fSrcOutputPos.x ).toVar();
-	const fOffsetTL = vec2( offsetTL ).toVar();
 
 	const bIsInitialSample = params.fAccumulation.equal( 0.0 ).toVar();
 
-	const sampleColRow = ( row: number, col: number ) => ivec2( select( bFlipCol, int( 3 - col ), int( col ) ), select( bFlipRow, int( 3 - row ), int( row ) ) );
+	// ( the three columns, in x, and the three rows, in y, at once: what either has of its own )
+	const fRectificationCurveBias = - 2.3;
+	const iSize = ivec2( b.RenderSize() ).toVar();
+	const lines = [ 0, 1, 2 ].map( ( k ) => {
+
+		const iStep = offsetTL.add( ivec2( select( bFlipCol, int( 3 - k ), int( k ) ), select( bFlipRow, int( 3 - k ), int( k ) ) ) ).toVar();
+		const iPos = iSrcInputPos.add( iStep ).toVar();
+		const fOffset = fBaseSampleOffset.add( vec2( iStep ) ).toVar();
+		const fOffsetSq = fOffset.mul( fOffset ).toVar();
+		const fOnScreen = vec2( float( iPos.x.greaterThanEqual( 0 ).and( iPos.x.lessThan( iSize.x ) ) ), float( iPos.y.greaterThanEqual( 0 ).and( iPos.y.lessThan( iSize.y ) ) ) ).toVar();
+		return { iPos, fOffsetSq, fOnScreen, fBoxWeight: exp( fOffsetSq.mul( fRectificationCurveBias ) ).mul( fOnScreen ).toVar() };
+
+	} );
 
 	const fSamples: N[] = [];
-	for ( let row = 0; row < 3; row ++ ) {
-
-		for ( let col = 0; col < 3; col ++ ) {
-
-			const iSampleColRow = sampleColRow( row, col );
-			const iSrcSamplePos = iSrcInputPos.add( offsetTL ).add( iSampleColRow );
-			const iSampleCoord = ClampLoad( iSrcSamplePos, ivec2( 0, 0 ), ivec2( b.RenderSize() ) );
-			fSamples.push( LoadPreparedColor( b, iSampleCoord ).toVar() );
-
-		}
-
-	}
+	for ( const row of lines ) for ( const col of lines ) fSamples.push( colours( ivec2( col.iPos.x, row.iPos.y ) ).toVar() );
 
 	if ( o.FFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT ) {
 
@@ -136,46 +139,22 @@ export function ComputeUpsampledColorAndWeight( b: Fsr3Bindings, o: Fsr3ShaderOp
 			) ).toVar();
 
 	const fKernelBias = ffxLerp( fKernelBiasMin, fKernelBiasMax, fKernelBiasWeight ).toVar();
+	const fKernelBiasSq = fKernelBias.mul( fKernelBias ).toVar();
 
-	let iSampleIndex = 0;
-	for ( let row = 0; row < 3; row ++ ) {
+	// ( a first sample takes the box's colour in the end, and weighs nothing here )
+	const fCounts = float( bIsInitialSample.not() ).toVar();
+	lines.forEach( ( row, r ) => lines.forEach( ( col, c ) => {
 
-		for ( let col = 0; col < 3; col ++ ) {
+		const sample = fSamples[ 3 * r + c ];
+		const fSampleWeight = fCounts.mul( col.fOnScreen.x ).mul( row.fOnScreen.y ).mul( GetUpsampleLanczosWeight( b, o, col.fOffsetSq.x.add( row.fOffsetSq.y ).mul( fKernelBiasSq ) ) ).toVar();
 
-			const sampleColRowV = sampleColRow( row, col );
-			const fOffset = fOffsetTL.add( vec2( sampleColRowV ) );
-			const fSrcSampleOffset = fBaseSampleOffset.add( fOffset ).toVar();
+		data.fUpsampledColor.addAssign( sample.mul( fSampleWeight ) );
+		data.fUpsampledWeight.addAssign( fSampleWeight );
 
-			const iSrcSamplePos = iSrcInputPos.add( offsetTL ).add( sampleColRowV );
+		// Update rectification box
+		RectificationBoxAddSample( r === 0 && c === 0, data.clippingBox, sample, col.fBoxWeight.x.mul( row.fBoxWeight.y ).toVar() );
 
-			const fOnScreenFactor = float( IsOnScreen( iSrcSamplePos, ivec2( b.RenderSize() ) ) ).toVar();
-
-			const sample = fSamples[ iSampleIndex ];
-			If( bIsInitialSample.not(), () => {
-
-				const fSampleWeight = fOnScreenFactor.mul( float( GetUpsampleLanczosWeight( b, o, fSrcSampleOffset, fKernelBias ) ) ).toVar();
-
-				data.fUpsampledColor.addAssign( sample.mul( fSampleWeight ) );
-				data.fUpsampledWeight.addAssign( fSampleWeight );
-
-			} );
-
-			// Update rectification box
-			{
-
-				const fRectificationCurveBias = - 2.3;
-				const fSrcSampleOffsetSq = dot( fSrcSampleOffset, fSrcSampleOffset );
-				const fBoxSampleWeight = exp( fSrcSampleOffsetSq.mul( fRectificationCurveBias ) ).mul( fOnScreenFactor ).toVar();
-
-				const bInitialSample = ( row === 0 ) && ( col === 0 );
-				RectificationBoxAddSample( bInitialSample, data.clippingBox, sample, fBoxSampleWeight );
-
-			}
-			++ iSampleIndex;
-
-		}
-
-	}
+	} ) );
 
 	RectificationBoxComputeVarianceBoxData( data.clippingBox );
 

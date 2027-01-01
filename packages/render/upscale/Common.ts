@@ -6,7 +6,7 @@
  */
 
 import {
-	Fn, If, float, int, uint, vec2, vec3, ivec2, uvec2, abs, max, min, sqrt, dot, length, normalize, cross, exp, log2, floor,
+	Fn, If, float, int, uint, vec2, vec3, ivec2, uvec2, abs, max, min, sqrt, dot, length, normalize, cross, floor,
 	select,
 } from './Tsl.ts';
 import { ffxLerp, ffxSaturate, ffxPow, ffxFract, ffxAsFloat, allNotEqualZero3, type N } from './Core.ts';
@@ -61,9 +61,6 @@ export const DISOCCLUSION = 1;
 export const SHADING_CHANGE = 2;
 export const ACCUMULAION = 3;
 
-export const FRAME_INFO_EXPOSURE = 0;
-export const FRAME_INFO_LOG_LUMA = 1;
-export const FRAME_INFO_SCENE_AVERAGE_LUMA = 2;
 
 export function TonemapFirstFrame( b: Fsr3Bindings ): N {
 
@@ -95,16 +92,6 @@ export function PreviousFrameShadingChangeRenderSize( b: Fsr3Bindings ): N {
 	return ivec2( vec2( b.PreviousFrameRenderSize() ).mul( 0.5 ) );
 
 }
-
-/** (defined upstream when the pass binds FRAME_INFO as an SRV) */
-export function SceneAverageLuma( b: Fsr3Bindings ): N {
-
-	return b.FrameInfo().element( FRAME_INFO_SCENE_AVERAGE_LUMA );
-
-}
-
-// Auto exposure
-export const resetAutoExposureAverageSmoothing = 1e4;
 
 /** AccumulationPassCommonParams: the accumulation's per-pixel inputs. */
 export interface AccumulationPassCommonParams {
@@ -315,21 +302,6 @@ export const IsOnScreen = /*@__PURE__*/ Fn( ( [ pos, size ]: N[] ) => {
 	return p.x.lessThan( s.x ).and( p.y.lessThan( s.y ) );
 
 } ).setLayout( { name: 'IsOnScreen', type: 'bool', inputs: [ { name: 'pos', type: 'ivec2' }, { name: 'size', type: 'ivec2' } ] } );
-
-export const ComputeAutoExposureFromLavg = /*@__PURE__*/ Fn( ( [ LavgIn ]: N[] ) => {
-
-	const Lavg = exp( LavgIn ).toVar();
-
-	const S = 100.0; //ISO arithmetic speed
-	const K = 12.5;
-	const ExposureISO100 = log2( Lavg.mul( S ).div( K ) ).toVar();
-
-	const q = 0.65;
-	const Lmax = float( 78.0 / ( q * S ) ).mul( ffxPow( float( 2.0 ), ExposureISO100 ) ).toVar();
-
-	return float( 1.0 ).div( Lmax );
-
-} ).setLayout( { name: 'ComputeAutoExposureFromLavg', type: 'float', inputs: [ { name: 'Lavg', type: 'float' } ] } );
 
 export function ComputeHrPosFromLrPos( b: Fsr3Bindings, iPxLrPos: N ): N {
 

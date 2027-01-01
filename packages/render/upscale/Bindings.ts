@@ -12,7 +12,7 @@ import {
 } from './Tsl.ts';
 import { ffxAsFloat, ffxAsUInt32, ffxFract, type N } from './Core.ts';
 import {
-	FFX_FSR3UPSCALER_ENABLE_AUTO_EXPOSURE, getResourceAliases,
+	getResourceAliases,
 	type Fsr3ShaderOptions, type Fsr3FramePlan,
 } from './Host.ts';
 import * as R from './Resources.ts';
@@ -34,7 +34,7 @@ import { ownBinding } from '../util/OwnBinding.ts';
 //   in `FSR3_INTERNAL_RESOURCES`'s format; the linearly sampled ones have LinearFilter and
 //   ClampToEdgeWrapping (SPD_MIPS a mip filter: `LinearMipmapNearestFilter`).
 // - `buffers`: the reconstructed previous nearest depth (StorageBufferAttribute of render-max
-//   width x height u32) and FRAME_INFO (StorageBufferAttribute of one vec4).
+//   width x height u32).
 // - `inputs`: the frame's inputs as accessors the integration writes, so it can adapt its own
 //   formats (view z to device depth, NDC velocity to FSR's motion) without touching the port. Each
 //   returns what upstream's resource read returns, before upstream's callback adds anything
@@ -78,11 +78,11 @@ import { ownBinding } from '../util/OwnBinding.ts';
 //   `LoadRwNewLocks`: it reads past NEW_LOCKS only in the last partial workgroup of an upscale
 //   size that is not a multiple of 8, where the store it feeds (`storeIf`) drops the texel.
 // - The reconstructed previous nearest depth is a u32 storage buffer: `StoreReconstructedDepth`
-//   is an `atomicMin` (`atomicMax` when inverted) on its element; FRAME_INFO is a vec4 storage
-//   buffer (`LoadFrameInfo` / `StoreFrameInfo` read and write element 0).
+//   is an `atomicMin` (`atomicMax` when inverted) on its element.
+// - FRAME_INFO and all that upstream works out for it, the auto exposure, are gone: whoever draws the picture
+//   sets how it is exposed, and nothing else reads it.
 // - The SPD atomic counter callbacks (`SPD_IncreaseAtomicCounter`, `SPD_ResetAtomicCounter`) are
-//   gone with the counter (Spd.ts); `RWLoadPyramid( p, 5 )`, the tail's only read, loads SPD_MIPS's
-//   level 5 through a sampled binding in the tail's own dispatch.
+//   gone with the counter (Spd.ts), and the read of SPD_MIPS's level 5 for SPD's tail.
 // - r32float does not filter in WebGPU core: `SampleLanczos2Weight` filters by
 //   hand, the same weights as a bilinear clamp-to-edge sample.
 // - `GetSPDMipDimensions` and the resource dimension getters read `textureDimensions` (level 0's:
@@ -112,7 +112,6 @@ export interface Fsr3BindingsDescription {
 	textures: Map<number, THREE.Texture>;
 	buffers: {
 		reconstructedPrevNearestDepth: THREE.StorageBufferAttribute;
-		frameInfo: THREE.StorageBufferAttribute;
 	};
 	inputs: Fsr3Inputs;
 }
@@ -127,12 +126,9 @@ export class Fsr3Bindings {
 	private srvAliases: Map<number, number>;
 	private uavAliases: Map<number, number>;
 	private reconstructedDepthBuffer: THREE.StorageBufferAttribute;
-	private readonly frameInfoBuffer: THREE.StorageBufferAttribute;
 	private reconstructedDepthRead: N = null;
 	private reconstructedDepthAtomic: N = null;
 	private reconstructedDepthWrite: N = null;
-	private frameInfoRead: N = null;
-	private frameInfoReadWrite: N = null;
 
 	// cbFSR3Upscaler
 	readonly iRenderSize = uniform( 'ivec2' ).setName( 'iRenderSize' ) as N;
@@ -160,7 +156,6 @@ export class Fsr3Bindings {
 	readonly fMinDisocclusionAccumulation = uniform( 'float' ).setName( 'fMinDisocclusionAccumulation' ) as N;
 
 	// cbSPD
-	readonly mips = uniform( 'uint' ).setName( 'mips' ) as N;
 	readonly numWorkGroups = uniform( 'uint' ).setName( 'numWorkGroups' ) as N;
 	readonly workGroupOffset = uniform( 'uvec2' ).setName( 'workGroupOffset' ) as N;
 	readonly renderSize = uniform( 'uvec2' ).setName( 'renderSize' ) as N;
@@ -174,7 +169,6 @@ export class Fsr3Bindings {
 		this.textures = desc.textures;
 		this.inputs = desc.inputs;
 		this.reconstructedDepthBuffer = desc.buffers.reconstructedPrevNearestDepth;
-		this.frameInfoBuffer = desc.buffers.frameInfo;
 		const aliases = getResourceAliases( 0 );
 		this.srvAliases = aliases.srv;
 		this.uavAliases = aliases.uav;
@@ -208,7 +202,6 @@ export class Fsr3Bindings {
 		this.fAccumulationAddedPerFrame.value = c.accumulationAddedPerFrame;
 		this.fMinDisocclusionAccumulation.value = c.minDisocclusionAccumulation;
 
-		this.mips.value = plan.spd.mips;
 		this.numWorkGroups.value = plan.spd.numWorkGroups;
 		this.workGroupOffset.value.set( plan.spd.workGroupOffset[ 0 ], plan.spd.workGroupOffset[ 1 ] );
 		this.renderSize.value.set( plan.spd.renderSize[ 0 ], plan.spd.renderSize[ 1 ] );
@@ -391,7 +384,6 @@ export class Fsr3Bindings {
 	RCASConfig(): N { return this.rcasConfig; }
 
 	// cbSPD
-	MipCount(): N { return this.mips; }
 	NumWorkGroups(): N { return this.numWorkGroups; }
 	WorkGroupOffset(): N { return this.workGroupOffset; }
 	SPD_RenderSize(): N { return this.renderSize; }
@@ -670,19 +662,10 @@ export class Fsr3Bindings {
 	LoadDilatedDepth( iPxInput: N ): N { return this.srvLoadZeroOutside( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_DEPTH, iPxInput ).x; }
 
 
-	/** r_input_exposure[ 0, 0 ].x with upstream's fallback (0 -> 1); with auto exposure the input is FRAME_INFO. */
+	/** r_input_exposure[ 0, 0 ].x with upstream's fallback (0 -> 1). */
 	Exposure(): N {
 
-		let exposureIn: N;
-		if ( this.flags & FFX_FSR3UPSCALER_ENABLE_AUTO_EXPOSURE ) {
-
-			exposureIn = this.FrameInfo().x;
-
-		} else {
-
-			exposureIn = this.inputs.LoadInputExposure ? this.inputs.LoadInputExposure() : float( 0 );
-
-		}
+		const exposureIn = this.inputs.LoadInputExposure ? this.inputs.LoadInputExposure() : float( 0 );
 		// upstream's PC build maps only 0 to 1 (its `< 2^-15` test is the Xbox build's)
 		const e0 = float( exposureIn ).toVar();
 		return select( e0.equal( 0.0 ), float( 1.0 ), e0 );
@@ -703,52 +686,11 @@ export class Fsr3Bindings {
 
 	}
 
-	LoadFrameInfo(): N {
-
-		return this.frameInfoRW().element( 0 );
-
-	}
-
-	StoreFrameInfo( fInfo: N ): void {
-
-		this.frameInfoRW().element( 0 ).assign( fInfo );
-
-	}
-
-	FrameInfo(): N {
-
-		if ( this.frameInfoRead === null ) this.frameInfoRead = storage( this.frameInfoBuffer, 'vec4', 1 ).toReadOnly();
-		return this.frameInfoRead.element( 0 );
-
-	}
-
-	/** FRAME_INFO for the clear kernel and the luminance pyramid. */
-	frameInfoRW(): N {
-
-		if ( this.frameInfoReadWrite === null ) this.frameInfoReadWrite = storage( this.frameInfoBuffer, 'vec4', 1 );
-		return this.frameInfoReadWrite;
-
-	}
-
-	/** SPD_MIPS level `index` (0..5) for the pyramids' stores; levels above 5 store nothing, as
-	 * upstream's StorePyramid has no UAV for them. */
+	/** SPD_MIPS level `index` (0..2) for the pyramid's stores. */
 	StorePyramid( iPxPos: N, outValue: N, index: number ): void {
 
-		if ( index > 5 ) return;
 		const size = max( ivec2( 1 ), this.resourceSize( 'renderMaxHalf' ).shiftRight( ivec2( index ) ) );
 		this.storeIf( this.uav( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS, index ), iPxPos, vec4( outValue, 0, 0 ), size );
-
-	}
-
-	/** RWLoadPyramid( p, 5 ): the tail's read of level 5, through the tail dispatch's sampled binding. */
-	RWLoadPyramid( iPxPos: N, index: number ): N {
-
-		const node = this.srv( R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS );
-		const q = ivec2( iPxPos ).toVar();
-		// level `index`'s own size (a storage texture's `textureSize` is level 0's in r187), so
-		// the tail reads 0 past it as upstream's UAV load does
-		const size = this.spdMipSize( index );
-		return select( this.inside( q, size ), node.load( q ).level( int( index ) ), vec4( 0 ) ).xy;
 
 	}
 

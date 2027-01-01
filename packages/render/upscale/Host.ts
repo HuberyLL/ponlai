@@ -17,7 +17,7 @@ import {
 	FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_PREVIOUS_LUMA, FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RCAS_INPUT,
 	FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FARTHEST_DEPTH, FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_INSTABILITY,
 	FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERMEDIATE_FP16x1, FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS,
-	FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FRAME_INFO, FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RECONSTRUCTED_PREVIOUS_NEAREST_DEPTH,
+	FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RECONSTRUCTED_PREVIOUS_NEAREST_DEPTH,
 } from './Resources.ts';
 
 // FSR 3's host side in plain TypeScript: flags, quality modes, jitter and per-frame constants.
@@ -37,11 +37,12 @@ import {
 //   `fsr3upscalerDebugCheckDispatch` and the watermark are not ported: `Upscaler.ts` and TSL
 //   take their place. `getPipelinePermutationFlags` is ported to say which options each pass is
 //   built with.
-// - The SPD atomic counter and its two clears are gone: the luminance and shading-change pyramids'
-//   last workgroup tail is a second dispatch (`Spd.ts`), so nothing counts workgroups.
-// - Upstream picks the Lanczos LUT for the history reprojection on GPUs whose wave size ranges
-//   32 to 64 (AMD's), the reference Lanczos otherwise; there are no wave sizes in WebGPU, so the
-//   choice is an option (`useLut`, default false: the reference, what other vendors get).
+// - The auto exposure is not ported: the exposure is always the caller's. Of the luminance pyramid's pass only the farthest
+//   depth's mip is left (`FarthestDepth.ts`), a texel a thread, and SPD's atomic counter and its two clears are gone with its tail (`Spd.ts`).
+// - Upstream reads the history through the Lanczos LUT on GPUs whose wave size ranges 32 to 64 (AMD's),
+//   through the reference Lanczos otherwise; the port has one filter for all (Specialised.ts `sampleHistory`).
+// - SPD_MIPS is cleared at a reset alone. Upstream clears it in every frame, for it shares its memory and may be read
+//   beyond what was written; here it has its own, each frame writes the same texels of it, and the others stay as they were cleared.
 // - The reconstructed previous depth is cleared to the bits of 1.0 (0 when inverted). Upstream
 //   schedules a float clear of 1.0 on its R32_UINT target; the backends clear that resource with the
 //   raw bits of the colour union (Vulkan reads the float's bits as the uint), the far depth that
@@ -109,15 +110,13 @@ export interface Fsr3ShaderOptions {
 	FFX_FSR3UPSCALER_OPTION_JITTERED_MOTION_VECTORS: boolean;
 	FFX_FSR3UPSCALER_OPTION_INVERTED_DEPTH: boolean;
 	FFX_FSR3UPSCALER_OPTION_APPLY_SHARPENING: boolean;
-	/** 0 the reference Lanczos, 1 the LUT (the permutation's USE_LANCZOS_TYPE bit). */
-	FFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE: 0 | 1;
 	/** ffx_fsr3upscaler_upsample.h's default, 2 (the approximation); no permutation sets it. */
 	FFX_FSR3UPSCALER_OPTION_UPSAMPLE_USE_LANCZOS_TYPE: 0 | 1 | 2;
 }
 
 /** ffx_fsr3upscaler.cpp: the permutation a pass is built with. `fp16` and `force64` are kept for
  * the signature; the port has no FP16 or wave64 variants and ignores those bits. */
-export function getPipelinePermutationFlags( contextFlags: number, passId: number, fp16: boolean, force64: boolean, useLut: boolean ): number {
+export function getPipelinePermutationFlags( contextFlags: number, passId: number, fp16: boolean, force64: boolean ): number {
 
 	let flags = 0;
 	flags |= ( contextFlags & FFX_FSR3UPSCALER_ENABLE_HIGH_DYNAMIC_RANGE ) ? FSR3UPSCALER_SHADER_PERMUTATION_HDR_COLOR_INPUT : 0;
@@ -125,7 +124,6 @@ export function getPipelinePermutationFlags( contextFlags: number, passId: numbe
 	flags |= ( contextFlags & FFX_FSR3UPSCALER_ENABLE_MOTION_VECTORS_JITTER_CANCELLATION ) ? FSR3UPSCALER_SHADER_PERMUTATION_JITTER_MOTION_VECTORS : 0;
 	flags |= ( contextFlags & FFX_FSR3UPSCALER_ENABLE_DEPTH_INVERTED ) ? FSR3UPSCALER_SHADER_PERMUTATION_DEPTH_INVERTED : 0;
 	flags |= ( passId === FFX_FSR3UPSCALER_PASS_ACCUMULATE_SHARPEN ) ? FSR3UPSCALER_SHADER_PERMUTATION_ENABLE_SHARPENING : 0;
-	flags |= ( useLut ) ? FSR3UPSCALER_SHADER_PERMUTATION_USE_LANCZOS_TYPE : 0;
 	flags |= ( force64 ) ? FSR3UPSCALER_SHADER_PERMUTATION_FORCE_WAVE64 : 0;
 	flags |= ( fp16 && ( passId !== FFX_FSR3UPSCALER_PASS_RCAS ) ) ? FSR3UPSCALER_SHADER_PERMUTATION_ALLOW_FP16 : 0;
 	return flags;
@@ -136,7 +134,6 @@ export function getPipelinePermutationFlags( contextFlags: number, passId: numbe
 export function getShaderOptions( permutationFlags: number ): Fsr3ShaderOptions {
 
 	return {
-		FFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE: ( permutationFlags & FSR3UPSCALER_SHADER_PERMUTATION_USE_LANCZOS_TYPE ) ? 1 : 0,
 		FFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT: ( permutationFlags & FSR3UPSCALER_SHADER_PERMUTATION_HDR_COLOR_INPUT ) !== 0,
 		FFX_FSR3UPSCALER_OPTION_LOW_RESOLUTION_MOTION_VECTORS: ( permutationFlags & FSR3UPSCALER_SHADER_PERMUTATION_LOW_RES_MOTION_VECTORS ) !== 0,
 		FFX_FSR3UPSCALER_OPTION_JITTERED_MOTION_VECTORS: ( permutationFlags & FSR3UPSCALER_SHADER_PERMUTATION_JITTER_MOTION_VECTORS ) !== 0,
@@ -147,10 +144,10 @@ export function getShaderOptions( permutationFlags: number ): Fsr3ShaderOptions 
 
 }
 
-/** No FP16, no wave64; for `useLut` see the header. */
-export function getPassOptions( contextFlags: number, passId: number, useLut = false ): Fsr3ShaderOptions {
+/** No FP16, no wave64. */
+export function getPassOptions( contextFlags: number, passId: number ): Fsr3ShaderOptions {
 
-	return getShaderOptions( getPipelinePermutationFlags( contextFlags, passId, false, false, useLut ) );
+	return getShaderOptions( getPipelinePermutationFlags( contextFlags, passId, false, false ) );
 
 }
 
@@ -327,9 +324,6 @@ export interface Fsr3FramePlan {
 	uavAliases: Map<number, number>;
 	clears: Fsr3ClearJob[];
 	jobs: Fsr3ComputeJob[];
-	/** the luminance pyramid's tail dispatch and the shading-change pyramid's (see `Spd.ts`) run
-	 * after their pyramid when `spd.mips > 6`: one workgroup each */
-	spdTail: boolean;
 }
 
 function newConstants(): Fsr3UpscalerConstants {
@@ -632,8 +626,6 @@ export class Fsr3UpscalerContext {
 
 			clears.push( { label: 'Clear Resource', target: accumulationSrvResourceIndex, color: [ 0, 0, 0, 0 ] } );
 			clears.push( { label: 'Clear Scene Luminance', target: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS, color: [ 0, 0, 0, 0 ] } );
-			// Auto exposure always used to track luma changes in locking logic
-			clears.push( { label: 'Clear Frame Info', target: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FRAME_INFO, color: [ - 1, 1, 0, 0 ] } );
 
 		}
 
@@ -665,12 +657,11 @@ export class Fsr3UpscalerContext {
 		const sharpenessRemapped = fr( fr( - 2.0 * fr( params.sharpness ) ) + 2.0 );
 		const rcas: Fsr3UpscalerRcasConstants = { rcasConfig: FsrRcasCon( sharpenessRemapped ) };
 
-		// the aliased resources are discarded (their contents undefined, nothing to do here); SPD_MIPS
-		// is cleared every frame "to prevent reading pixels that have never been written"
-		clears.push( { label: 'Clear Spd Mips', target: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS, color: [ 0, 0, 0, 0 ] } );
+		// the aliased resources are discarded (their contents undefined, nothing to do here)
+		// ( upstream's "Clear Spd Mips", for each frame: see the header )
 
 		jobs.push( { pass: FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS, dispatchX: dispatchSrcX, dispatchY: dispatchSrcY } );
-		jobs.push( { pass: FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, dispatchX: setup.dispatchThreadGroupCountXY[ 0 ], dispatchY: setup.dispatchThreadGroupCountXY[ 1 ] } );
+		jobs.push( { pass: FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID, dispatchX: dispatchShadingChangePassX, dispatchY: dispatchShadingChangePassY } );
 		jobs.push( { pass: FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, dispatchX: setup.dispatchThreadGroupCountXY[ 0 ], dispatchY: setup.dispatchThreadGroupCountXY[ 1 ] } );
 		jobs.push( { pass: FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, dispatchX: dispatchShadingChangePassX, dispatchY: dispatchShadingChangePassY } );
 		jobs.push( { pass: FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, dispatchX: dispatchSrcX, dispatchY: dispatchSrcY } );
@@ -690,7 +681,7 @@ export class Fsr3UpscalerContext {
 
 		const plan: Fsr3FramePlan = {
 			constants: structuredClone( constants ), spd, rcas, resourceFrameIndex: context.resourceFrameIndex,
-			srvAliases: aliases.srv, uavAliases: aliases.uav, clears, jobs, spdTail: spd.mips > 6,
+			srvAliases: aliases.srv, uavAliases: aliases.uav, clears, jobs,
 		};
 
 		context.resourceFrameIndex = ( context.resourceFrameIndex + 1 ) % FSR3UPSCALER_MAX_QUEUED_FRAMES;

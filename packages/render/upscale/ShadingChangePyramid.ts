@@ -11,7 +11,7 @@ import {
 	SHADING_CHANGE_SET_SIZE, iShadingChangeMipStart, fShadingChangeSamplePow, FSR3UPSCALER_FP16_MAX, FSR3UPSCALER_FP16_MIN,
 	FSR3UPSCALER_FP32_MIN, FSR3UPSCALER_EPSILON, MinDividedByMax, ClampLoad, IsUvInside,
 } from './Common.ts';
-import { SpdDownsample, SpdDownsampleTail, type SpdCallbacks } from './Spd.ts';
+import { SpdDownsample, type SpdCallbacks } from './Spd.ts';
 import { s_MipLevelsToUse } from './ShadingChange.ts';
 import type { Fsr3Bindings } from './Bindings.ts';
 
@@ -19,7 +19,7 @@ import type { Fsr3Bindings } from './Bindings.ts';
 //
 // For each render pixel, the smallest signed relative difference between this frame's luma and last
 // frame's around the reprojected position (five-tap crosses, sorted, walked together), then SPD
-// over ( difference, its sign, 1 ) into SPD_MIPS levels 0..5, which the shading-change pass
+// over ( difference, its sign ) into SPD_MIPS levels 0..2, which the shading-change pass
 // samples.
 //
 // Differences from upstream:
@@ -31,19 +31,12 @@ import type { Fsr3Bindings } from './Bindings.ts';
 //   never read again.
 // - `ffxPow( x, fShadingChangeSamplePow )` with the constant 1.0 is x (the folding the shader
 //   compiler does upstream; WGSL's pow( x, 1 ) need not return x exactly).
-// - The atomic counter and FFX_HALF callbacks are gone (Spd.ts). The tail
-//   (`ComputeShadingChangePyramidTail`) stores nothing: every store of a level above 5 falls
-//   through `StorePyramid`, as upstream's. It is ported for completeness; running it changes no
-//   resource.
-// - Only the levels the shading-change pass reads are stored ( iShadingChangeMipStart ..
-//   s_MipLevelsToUse - 1, ShadingChange.ts: 0..2 ). Upstream also stores levels 3..5, which nothing
-//   reads before the next frame's clear (the luminance pyramid's level 5 is read by its tail before
-//   this pass runs). Six storage bindings in one kernel pass WebGPU's default limit of four storage
-//   textures per stage (each level is a binding of its own: Bindings.ts `uav`).
+// - Only the levels the shading-change pass reads are made ( iShadingChangeMipStart .. s_MipLevelsToUse - 1,
+//   ShadingChange.ts: 0..2 ), so the atomic counter, the tail and SPD's read of level 5 are gone (Spd.ts), and the FFX_HALF
+//   callbacks with them. Upstream reduces a third number too, 1 everywhere, which it does not store.
 
 const DIFFERENCE = 0;
 const SIGN_SUM = 1;
-const MIP0_INDICATOR = 2;
 
 const iSampleOffsets = [ [ + 0, + 0 ], [ - 1, + 0 ], [ + 1, + 0 ], [ + 0, - 1 ], [ + 0, + 1 ] ];
 
@@ -210,8 +203,6 @@ function callbacks( b: Fsr3Bindings ): SpdCallbacks {
 
 	const spdIntermediateR = workgroupArray( 'float', 256 );
 	const spdIntermediateG = workgroupArray( 'float', 256 );
-	const spdIntermediateB = workgroupArray( 'float', 256 );
-	const spdIntermediateA = workgroupArray( 'float', 256 );
 	const at = ( x: N, y: N ) => uint( x ).mul( 16 ).add( uint( y ) );
 
 	const SpdLoadSourceImageFn = Fn( ( [ iPxPos ]: N[] ) => {
@@ -227,7 +218,6 @@ function callbacks( b: Fsr3Bindings ): SpdCallbacks {
 		const channel = ( i: number ) => fOutput[ 'xyzw'[ i ] ];
 		channel( DIFFERENCE ).assign( fScaledAndSignedLumaDiff );
 		channel( SIGN_SUM ).assign( select( fScaledAndSignedLumaDiff.notEqual( 0.0 ), sign( fScaledAndSignedLumaDiff ), float( 0.0 ) ) );
-		channel( MIP0_INDICATOR ).assign( 1.0 );
 
 		return fOutput;
 
@@ -238,12 +228,6 @@ function callbacks( b: Fsr3Bindings ): SpdCallbacks {
 		// one WGSL function per kernel (SPD calls it sixteen times per thread); built per kernel, so
 		// r187's shared-layout uniform naming cannot cross kernels
 		SpdLoadSourceImage: ( p: N ) => SpdLoadSourceImageFn( ivec2( p ) ),
-
-		SpdLoad( tex: N ): N {
-
-			return vec4( b.RWLoadPyramid( tex, 5 ), 0, 0 );
-
-		},
 
 		SpdReduce4( v0: N, v1: N, v2: N, v3: N ): N {
 
@@ -264,7 +248,7 @@ function callbacks( b: Fsr3Bindings ): SpdCallbacks {
 		SpdLoadIntermediate( x: N, y: N ): N {
 
 			const i = at( x, y );
-			return vec4( spdIntermediateR.element( i ), spdIntermediateG.element( i ), spdIntermediateB.element( i ), spdIntermediateA.element( i ) );
+			return vec4( spdIntermediateR.element( i ), spdIntermediateG.element( i ), 0, 0 );
 
 		},
 
@@ -273,8 +257,6 @@ function callbacks( b: Fsr3Bindings ): SpdCallbacks {
 			const i = at( x, y ).toVar();
 			spdIntermediateR.element( i ).assign( value.x );
 			spdIntermediateG.element( i ).assign( value.y );
-			spdIntermediateB.element( i ).assign( value.z );
-			spdIntermediateA.element( i ).assign( value.w );
 
 		},
 
@@ -282,16 +264,9 @@ function callbacks( b: Fsr3Bindings ): SpdCallbacks {
 
 }
 
-/** ComputeShadingChangePyramid: SPD's per-tile part (levels 0..5). */
+/** ComputeShadingChangePyramid: levels 0..2 of a tile. */
 export function ComputeShadingChangePyramid( b: Fsr3Bindings, WorkGroupId: N, LocalThreadIndex: N ): void {
 
-	SpdDownsample( callbacks( b ), WorkGroupId.xy, LocalThreadIndex, b.MipCount(), uint( WorkGroupId.z ), b.WorkGroupOffset() );
-
-}
-
-/** The last workgroup's part (stores nothing, see the header). */
-export function ComputeShadingChangePyramidTail( b: Fsr3Bindings, LocalThreadIndex: N ): void {
-
-	SpdDownsampleTail( callbacks( b ), LocalThreadIndex, b.MipCount(), uint( 0 ) );
+	SpdDownsample( callbacks( b ), WorkGroupId.xy, LocalThreadIndex, uint( WorkGroupId.z ), b.WorkGroupOffset() );
 
 }
