@@ -36,7 +36,7 @@ struct Trails {
 	under: f32,				// m, up to where the light in clear air is followed too, under a closed sky
 	rains: f32,				// m, up to where rain may fall; 0 if none does
 	ahead: f32,				// frames by which the clouds that the nets are told of are ahead of those that are seen
-	pad: f32,
+	piece: f32,				// which of the pictures that share a frame's steps this is: each has luck of its own
 };
 @group( 0 ) @binding( 47 ) var<uniform> R: Trails;
 @group( 0 ) @binding( 48 ) var<storage, read> grains: array<u32>;
@@ -290,7 +290,7 @@ fn go( @builtin( global_invocation_id ) which: vec3u ) {
 	if ( i >= R.ways || ( ways[ i ].how != GOES && ways[ i ].how != LOOKS ) ) { return; }
 	own = ways[ i ];
 	path = begun();
-	state = hash3( vec3u( i, R.frame, 79u ) ).x;
+	state = hash3( vec3u( i, R.frame, 79u + 256u * u32( R.piece ) ) ).x;
 	for ( var n = 0u; n < R.steps && ( own.how == GOES || own.how == LOOKS ); n ++ ) {
 
 		let looks = ALONE && own.how == LOOKS;

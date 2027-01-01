@@ -2,8 +2,8 @@
 //
 // A round sets every cloud where it stands now (ride.wgsl), looks after some of the nets' blocks (cells.wgsl, roam.wgsl, shade.wgsl), takes
 // a few looks for each picture (Sight.ts) and works out what those looks missed: bricks of the shapes at hand (Stock.ts), and the light of
-// the grains they came through (trail.wgsl). A frame does as much of a round as the time it stands for asks (Rota.ts): the light in some;
-// the blocks and the camera's own picture get their share in every frame, and the picture of the sky all round in some. What the shaders count is rounds, but in the pictures.
+// the grains they came through (trail.wgsl). A frame does as much of a round as the time it stands for asks (Rota.ts): the
+// blocks, the light's paths and the camera's own picture get their share in every frame, and the picture of the sky all round and the bricks in some. What the shaders count is rounds, but in the pictures.
 // All light is in the units that the clear sky was given; what is kept of the light in the clouds is told by the lamp's own, so it goes with the hour.
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import { Rota } from '../detail/Rota.ts';
@@ -31,6 +31,8 @@ const WAYS = 65536, WAY = 20, SLOTS = 32768, PARTS = 7 * 64 * 14 * 4, WIDELY = 7
 const TALL = 250;
 /** Whose turn it is to have a new path, one after the other: grains that looks asked for or, in the air over the sea, that other paths did ( 1 ); first those of which little is known, then all ( 1 ). And how many of the free ways are given away when they have had their choice. */
 const TURNS = [ [ 0, 0, 0.6 ], [ 1, 0, 0.7 ], [ 1, 1, 0.8 ], [ 0, 1, 1 ] ] as const;
+/** What the paths of the light go through (trail.wgsl), where all of it falls to one picture. */
+const WHOLE = [ 'choose', 'begin', 'go', 'finish', 'learn', 'tell' ] as const;
 /** How little the grains of light go by their neighbours (glow.wgsl). */
 const SOFT = 4;
 /** m round a stroke of lightning within which the clouds are lit by it; how many paths are under way for that, their steps in a sixtieth of a second, and how many begin from a grain at once. It is all over in a second: so this work goes on in every picture, and does not wait for the rounds of the rest. */
@@ -120,6 +122,9 @@ export class LiveClouds {
 	private pictures = 0;
 	/** what of the lists of all that is asked for was gone through, and begins again with the next frame */
 	private readonly done = { light: true, bricks: true };
+	/** steps that the paths of the light have yet to go for this picture's share, and a number of its own for each picture */
+	private walks = 0;
+	private piece = 0;
 	/** whether the light of a stroke is to be wiped before the next one is told */
 	private begins = false;
 	/** what is still to be done of this frame */
@@ -291,7 +296,7 @@ export class LiveClouds {
 			const part = parts( encoder );
 			sights.forEach( ( one, k ) => { if ( late( one ) ) look( part, one, k, before ); } );
 			// the light inside the clouds: who gets a path, where that begins, how it goes on, and what those find that end
-			const follow = ( name: string, turns: readonly { R: GpuBuffer; grains: GpuBuffer; ALL: number }[], known: Bindings, ways: number, constants: Record<string, number>, first?: ( pass: ComputePass ) => void ) => {
+			const follow = ( name: string, turns: readonly { R: GpuBuffer; grains: GpuBuffer; ALL: number }[], known: Bindings, ways: number, constants: Record<string, number>, first?: ( pass: ComputePass ) => void, which: readonly string[] = WHOLE ) => {
 
 				const own = { ...lamp, shade: this.shade, world: clear.world, aglow: this.aglow ?? this.dark, grams: this.grams, about: b.about, roams: b.roams, deeper: asks, ...known, glow: known.glow_out, peak: b.peak, crests: b.crests, R: turns[ 0 ].R };
 				const does = ( entry: string, bindings: Bindings = own, many = ways, more: Record<string, number> = {} ) => ( pass: ComputePass ) => step( 'trail.wgsl', entry, { ...RIMS, ...constants, ...more, ...this.trying } ).run( pass, bindings, Math.ceil( many / 64 ) );
@@ -299,7 +304,8 @@ export class LiveClouds {
 					[ 'choose', ( pass ) => { first?.( pass ); does( 'rest' )( pass ); for ( const { ALL, ...list } of turns ) does( 'choose', { ...own, ...list }, pace.grains, { ALL } )( pass ); } ],
 					[ 'begin', does( 'begin' ) ], [ 'go', does( 'go' ) ], [ 'finish', does( 'finish' ) ], [ 'learn', does( 'learn' ) ], [ 'tell', ( pass ) => { does( 'tell' )( pass ); does( 'put' )( pass ); if ( constants.ALONE ) return; does( 'sum_up', own, PARTS / 4 )( pass ); does( 'weigh', own, PARTS / 4 )( pass ); } ],
 				];
-				if ( this.finely ) for ( const [ how, run ] of steps ) part( `${ name }, ${ how }`, run ); else part( name, ( pass ) => steps.forEach( ( [ , run ] ) => run( pass ) ) );
+				const does_ = which.flatMap( ( how ) => steps.filter( ( [ one ] ) => one === how ) );
+				if ( this.finely ) for ( const [ how, run ] of does_ ) part( `${ name }, ${ how }`, run ); else part( name, ( pass ) => does_.forEach( ( [ , run ] ) => run( pass ) ) );
 
 			};
 			const freed = ( next: GpuBuffer ): void => {
@@ -308,12 +314,15 @@ export class LiveClouds {
 				encoder.clearBuffer( next, ( 16 + 2 * WAYS ) * 4, SLOTS * 4 );
 
 			};
+			// ( the paths go on a little in every picture. Once in a round those that have come to their end tell what they found, and others begin: with all of it in one picture that one took as long as two )
+			const spread = now.share < 1, light = ( which?: readonly string[] ) => follow( 'light', TURNS.map( ( [ list, ALL ], n ) => ( { R: this.trails[ n ], grains: list ? answers : b.asked, ALL } ) ), { lore: b.lore, tries: b.tries, next: b.next, ways: b.ways, H: n.H, glow_out: this.glow }, pace.ways, {}, undefined, which );
+			if ( spread ) light( [ 'go' ] );
 			if ( due.light ) {
 
 				encoder.clearBuffer( asks, 0, 64 );
 				encoder.clearBuffer( asks, ( 16 + DEEPER ) * 4 );
 				freed( b.next );
-				follow( 'light', TURNS.map( ( [ list, ALL ], n ) => ( { R: this.trails[ n ], grains: list ? answers : b.asked, ALL } ) ), { lore: b.lore, tries: b.tries, next: b.next, ways: b.ways, H: n.H, glow_out: this.glow }, pace.ways, {} );
+				light( spread ? [ 'finish', 'learn', 'tell', 'choose', 'begin' ] : WHOLE );
 				part( 'light, how many ask', ( pass ) => step( 'keep.wgsl', 'eager' ).run( pass, { asked: b.asked }, 1 ) );
 				done.light = true;
 
@@ -386,7 +395,12 @@ export class LiveClouds {
 		const bend = this.turns[ lit.half ? 1 : 0 ] ??= turnsOf( this.kit, lit.half ?? 0 );
 		put( n.V, new Uint8Array( this.told( bend, round, pace.turns ) ) );
 		put( n.H, Float32Array.of( SOFT, lit.under?.share ?? 0, lit.even ?? 0, 0 ) );
-		TURNS.forEach( ( [ list, , share ], k ) => put( this.trails[ k ], this.trail( { list, share, round, own, slice, forgets: pace.fades * part / seconds, young: list ? 4 : 8, known: pace.known, more: pace.more, since: this.since, grains: pace.grains, ways: pace.ways, steps: pace.steps, ahead: goes > 0 ? soon.after / goes : 0 } ) ) );
+		// ( the paths go on a few steps in each picture, so many in a round )
+		this.walks = part < 1 ? this.walks + pace.steps * part : pace.steps;
+		const steps = Math.floor( this.walks );
+		this.walks -= steps;
+		this.piece = ( this.piece + 1 ) % 1024;
+		TURNS.forEach( ( [ list, , share ], k ) => put( this.trails[ k ], this.trail( { list, share, round, own, slice, forgets: pace.fades * part / seconds, young: list ? 4 : 8, known: pace.known, more: pace.more, since: this.since, grains: pace.grains, ways: pace.ways, steps, piece: this.piece, ahead: goes > 0 ? soon.after / goes : 0 } ) ) );
 		put( n.B, Uint32Array.of( own, own ^ 0x5bd1e9, bricks, 0 ) );
 		return { todo, lamp: { N: n.N, V: n.V, L: clear.lamps, bend: bend.texture, air_light: clear.light, air_left: clear.left, smooth_: this.smooth, wraps: this.around } };
 
@@ -419,9 +433,9 @@ export class LiveClouds {
 	}
 
 	/** The numbers of trail.wgsl. `list`: whose grains, those of looks or of other paths; `since`: the round before which nothing counts; `near`: only those round a place, m. */
-	private trail( { list, share, round, own, slice: { foot, top, rain }, forgets, young, known, more, grains, ways, steps, ahead = 0, since = 0, near = [ 0, 0, 0, 0 ] }: { list: number; share: number; round: number; own: number; slice: Slice; forgets: number; young: number; known: number; more: number; grains: number; ways: number; steps: number; ahead?: number; since?: number; near?: readonly number[] } ): Uint8Array {
+	private trail( { list, share, round, own, slice: { foot, top, rain }, forgets, young, known, more, grains, ways, steps, ahead = 0, piece = 0, since = 0, near = [ 0, 0, 0, 0 ] }: { list: number; share: number; round: number; own: number; slice: Slice; forgets: number; young: number; known: number; more: number; grains: number; ways: number; steps: number; ahead?: number; piece?: number; since?: number; near?: readonly number[] } ): Uint8Array {
 
-		return new Uint8Array( words( [], [ round & 0xffffff, ...list ? [ 0, 16, DEEPER ] : [ 2, ASKED.grains, ASKED.room ], own, grains, young ], [ share, known, more, forgets ], [ since ], near, [ ways, steps ], [ rain > 0 ? 0 : foot - TALL, top + TALL, this.lit!.under?.high ?? 0, rain, ahead, 0 ] ) );
+		return new Uint8Array( words( [], [ round & 0xffffff, ...list ? [ 0, 16, DEEPER ] : [ 2, ASKED.grains, ASKED.room ], own, grains, young ], [ share, known, more, forgets ], [ since ], near, [ ways, steps ], [ rain > 0 ? 0 : foot - TALL, top + TALL, this.lit!.under?.high ?? 0, rain, ahead, piece ] ) );
 
 	}
 
