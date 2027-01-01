@@ -161,16 +161,19 @@ export class Sight {
 		u.set( [ ...size, ...tiles, ++ this.looked, most ], 44 );
 		const soon = going( view, last, seconds );
 		if ( soon ) f.set( soon, 56 );
-		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * ( soon[ 3 ] || soon[ 7 ] || soon[ 11 ] ? FLIES : COMES ) * share ) : 0;
+		const flies = !! soon && [ 3, 7, 11 ].some( ( k ) => soon[ k ] !== 0 );
+		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * ( flies ? FLIES : COMES ) * share ) : 0;
 		u.set( from.size, 70 );
 		const stays = this.before ? Math.exp( - seconds / lasts ) : 0;
 		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );
 		this.stroke = stroke;
 		const to = this.round + share;
-		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, Math.floor( to ) > Math.floor( this.round ) ];
+		// ( an eye that flies sees more of what is new in one picture than else in a round: with a step in each there is none to be seen )
+		const ends = Math.floor( to ) > Math.floor( this.round );
+		[ this.agreed, this.agrees ] = [ this.agrees || ! this.before, flies || ends ];
 		f.set( [ this.round, to, 1 - ( 1 - NEW ) ** Math.max( share, 1 / TURNS ) ], 72 );
 		u[ 75 ] = ( this.agreed ? 1 : 0 ) | ( this.agrees ? 2 : 0 );
-		if ( this.agrees ) this.through ++;
+		if ( ends ) this.through ++;
 		this.round = to % ROUNDS;
 		if ( stroke > 0 ) this.here.flashes ??= this.flashing( size, tiles[ 0 ] * tiles[ 1 ] * FEW, [ ...columns, SLICES ] );
 		this.kit.device.queue.writeBuffer( this.E, 0, numbers );

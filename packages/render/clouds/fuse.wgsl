@@ -95,8 +95,8 @@ struct News {
 };
 override AGREES: bool = true;
 
-// Of what stands before the sea little is cloud, and none of what goes on in the sky over the horizon has a say there.
-fn wet( d: vec3f ) -> bool { return E.ahead.w == 0.0 && meets_sea( E.eye.xyz, d ) < 1e8; }
+// Of what stands before the sea little is cloud, and none of what goes on in the sky over the horizon has a say there: unless it is hidden by more than half, as from within a cloud.
+fn wet( d: vec3f, hides: f32 ) -> bool { return E.ahead.w == 0.0 && hides < 0.5 && meets_sea( E.eye.xyz, d ) < 1e8; }
 const FOLLOWS = 0.3;							// so much of it is made up for in a round of looks,
 const AGREED = vec2f( 0.15, 0.45 );				// where so great a share of the squares is not chance
 const ROUND = vec3f( 1.0, 0.726, 0.278 );		// the say of a tile, and of those one and two farther on
@@ -117,7 +117,7 @@ fn compare( @builtin( global_invocation_id ) g: vec3u ) {
 		if ( s.poor == 2u ) { continue; }
 		let far = s.hides * vec3f( s.far, 1.0, f32( s.kind ) );
 		let d = way_at( spot( g.xy, n, place_dealt( crowded[ i ] ) ) );
-		if ( wet( d ) ) { continue; }
+		if ( wet( d, s.hides ) ) { continue; }
 		let at = stood( d, far );
 		if ( ! inside( at ) ) { continue; }
 		let was = even( far0, at );
@@ -318,8 +318,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 		old = max( keen( light0, uv ), vec4f( 0.0 ) ) * vec4f( vec3f( E.gain ), 1.0 );
 		old_kept = max( keen( kept0, uv ).xyz, vec3f( 0.0 ) );
-		// ( mist looks the same over the sea's edge and under it, and is so new always that it needs no such step )
-		if ( AGREES && E.news >= 2u && ! wet( d ) && ! within ) {
+		if ( AGREES && E.news >= 2u && ! wet( d, old_far.y ) ) {
 
 			var tile = p / f32( SIDE ) / vec2f( E.tiles );
 			if ( ! round_ ) { tile = clamp( tile, 0.5 / vec2f( E.tiles ), 1.0 - 0.5 / vec2f( E.tiles ) ); }
