@@ -98,6 +98,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Work out of a cooked world where what grows, where buildings stand and what water does | `tools/world/plant.mjs` |
 | What a world's small plants look like from where they are no longer drawn | `tools/world/cover.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
+| Say anew which liquids the waters of a world are, and where | `tools/world/waters.mjs` |
 | Make a cooked world small enough for a page to fetch it over a network as one goes; whether it is still the same (`--check`) | `tools/world/squeeze.mjs` |
 | Bake the surfaces of the ground | `tools/world/surfaces.mjs` |
 | Build what stands in the world, plants, stones, buildings and items, for the detail system | `tools/world/things.mjs` |
