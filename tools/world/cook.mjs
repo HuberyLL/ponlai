@@ -20,6 +20,7 @@ import { bowlAt } from '../../packages/terrain/kernel/bowls.ts';
 import { linearAt } from '../../packages/terrain/kernel/chart.ts';
 import { around, growGround, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
+import { airAt } from '../../packages/terrain/kernel/hollow.ts';
 import { layerOf } from '../../packages/terrain/kernel/laid.ts';
 import { layered } from '../../packages/terrain/kernel/maths.ts';
 import { weigh } from '../../packages/terrain/kernel/sketch.ts';
@@ -29,10 +30,12 @@ import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, readTiles, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
 import { bedAt, lakeAt, lakesOf, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
 import { changedSince, growFirst, partsOf, share } from '../terrain/grow.mjs';
-import { meshTile, withoutCrumbs } from '../terrain/mesh.mjs';
+import { bodiesOf, cornersOf, meshTile, withoutCrumbs } from '../terrain/mesh.mjs';
 
 /** a stone less wide than this that hangs on nothing is no part of the ground, metres */
 const CRUMB = 24;
+/** nor is what was left between hall and hall and hangs on nothing, when it is less than this, m³; a stone that floats where nothing was dug stays. It is looked for so far round a tile, metres, and none is wider */
+const HANGS = 1e5, ROUND = 512;
 /** the side of the area a worker takes at a time, as a tile's level: the wider ones are cut from the first level of the ground alone */
 const JOB = TOP;
 /** the widest level of a world: a dozen of its tiles go into a side, or as few of the usual widest */
@@ -52,6 +55,8 @@ const REACH = 30;
 
 const clamp = ( v, a, b ) => Math.max( a, Math.min( b, v ) );
 const byte = ( v ) => Math.round( 255 * clamp( v, 0, 1 ) );
+/** one number for a cell of a tile's grid or of the ground some way round it */
+const cellKey = ( a, b, d ) => ( ( a + 512 ) * 2048 + d + 512 ) * 65536 + b + 32768;
 
 /** A tile as it is written: its mesh's corners as `ends` gives them, each with the coarser ground's that it goes over into, only those its quads use, the quads quarter by quarter, and a hem round its edge. */
 function pack( { pos, idx, cells }, level, i, j, half, ends ) {
@@ -130,10 +135,10 @@ if ( ! isMainThread && workerData?.cook ) {
 	/** Whether an area is cut finer than the first level's ground is anywhere: of a world cooked coarse that alone is grown, and it does for tiles of half its cells, too. */
 	const finer = ( { x0, z0, x1, z1 } ) => least < JOB - 1 || fine.some( ( [ a, b, c, d ] ) => x0 < c && x1 > a && z0 < d && z1 > b );
 	/** The ground of a tile's area with its rivers' beds cut in, and what it tells of a place. */
-	const groundOf = ( level, x0, z0, x1, z1 ) => {
+	const groundOf = ( level, x0, z0, x1, z1, coarse = false ) => {
 
 		const pad = 2 * cellOf( level ), area = { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
-		const g = growGround( world, area, level > JOB || ! finer( area ) || drowned( area ) ? [] : partsFor( world, area ).map( partOf ) ), near = { far: 0, half: 0, level: 0 }, river = riversNear( pieces, area.x0, area.z0, area.x1, area.z1, REACH );
+		const g = growGround( world, area, coarse || level > JOB || ! finer( area ) || drowned( area ) ? [] : partsFor( world, area ).map( partOf ) ), near = { far: 0, half: 0, level: 0 }, river = riversNear( pieces, area.x0, area.z0, area.x1, area.z1, REACH );
 		const bed = ( x, z ) => {
 
 			river( x, z, near );
@@ -143,31 +148,68 @@ if ( ! isMainThread && workerData?.cook ) {
 		return { g, bed, near, river };
 
 	};
-	/** The meshes of the tiles of an area, each cut when it is first asked for, and what is told of their corners. */
-	const meshesOf = ( { g, bed, near, river } ) => {
+	/** The rock of a stretch of such a ground as a mesh is made from it: how far a place is from its surface, and between which heights that lies. */
+	const rockOf = ( { g, bed, near, river }, x0, z0, x1, z1 ) => {
 
-		const all = new Map();
+		const own = nearby( g, x0, z0, x1, z1 );
+		let lastX = NaN, lastZ = NaN, floor = Infinity;
+		const solid = ( x, y, z, width ) => {
+
+			if ( x !== lastX || z !== lastZ ) { floor = bed( x, z ); lastX = x; lastZ = z; }
+			const d = solidAt( own, x, y, z, width );
+			return floor < Infinity ? Math.max( d, ( y - floor ) * 0.8 ) : d;
+
+		};
+		const span = ( x, z, reach, out ) => {
+
+			spanAt( own, x, z, reach, out );
+			river( x, z, near );
+			if ( near.far < near.half + reach + 4 ) out[ 0 ] = Math.min( out[ 0 ], near.level - 0.24 * near.half - 3 - reach );
+
+		};
+		return { own, solid, span };
+
+	};
+	const hanging = new Map();
+	/** The cells of a tile's grid, and of the ground round it, where rock hangs on nothing. A finer tile than a job's own asks the job's, so that they all leave out the same. */
+	const hangingIn = ( level, i, j ) => {
+
+		const key = ( level * 65536 + i ) * 65536 + j;
+		if ( hanging.has( key ) ) return hanging.get( key );
+		const side = sideOf( level ), v = cellOf( level ), steps = Math.ceil( ROUND / v ), x0 = i * side - half - steps * v, z0 = j * side - half - steps * v, across = side + 2 * steps * v, cells = new Set();
+		const { own, solid, span } = rockOf( groundOf( level, x0, z0, x0 + across, z0 + across, true ), x0 - 2 * v, z0 - 2 * v, x0 + across + 2 * v, z0 + across + 2 * v );
+		if ( ! own.hollows.length ) { hanging.set( key, cells ); return cells; }
+		const mesh = meshTile( solid, span, x0, z0, STEPS + 2 * steps, v, cellOf( 0 ) ), { root, bodies } = bodiesOf( mesh ), dug = ( k ) => { const [ x, y, z ] = mesh.pos.subarray( k * 3, k * 3 + 3 ), near = own.hollowsBy( x, y, z ); return near.length > 0 && airAt( near, x, y, z ) < 2 * v; };
+		for ( const [ r, { low, high, whole, volume } ] of bodies ) {
+
+			if ( ! whole || volume <= 0 || volume > HANGS || high[ 0 ] - low[ 0 ] > ROUND || high[ 2 ] - low[ 2 ] > ROUND ) continue;
+			const corners = cornersOf( mesh, root, r );
+			// ( with the cells round them: nearer its surface lies a little elsewhere )
+			if ( corners.some( dug ) ) for ( const k of corners ) for ( let d = 0; d < 27; d ++ ) cells.add( cellKey( mesh.cells[ k * 3 ] - steps + d % 3 - 1, mesh.cells[ k * 3 + 1 ] + Math.floor( d / 3 ) % 3 - 1, mesh.cells[ k * 3 + 2 ] - steps + Math.floor( d / 9 ) - 1 ) );
+
+		}
+		hanging.set( key, cells );
+		return cells;
+
+	};
+	/** The meshes of the tiles of an area, each cut when it is first asked for, and what is told of their corners. */
+	const meshesOf = ( ground ) => {
+
+		const { near, river } = ground, all = new Map();
 		return ( level, i, j ) => {
 
 			const key = ( level * 65536 + i ) * 65536 + j;
 			if ( all.has( key ) ) return all.get( key );
-			const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half, own = nearby( g, x0 - 2 * v, z0 - 2 * v, x0 + side + 2 * v, z0 + side + 2 * v );
-			let lastX = NaN, lastZ = NaN, floor = Infinity;
-			const solid = ( x, y, z, width ) => {
+			const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half, { own, solid, span } = rockOf( ground, x0 - 2 * v, z0 - 2 * v, x0 + side + 2 * v, z0 + side + 2 * v );
+			const up = Math.max( 0, JOB - level ), raw = meshTile( solid, span, x0, z0, STEPS, v, cellOf( 0 ) ), cellIn = ( c, a ) => Math.floor( ( ( a & ( 1 << up ) - 1 ) * STEPS + c ) / 2 ** up );
+			const hangs = ( { low, high, whole, volume }, corners ) => {
 
-				if ( x !== lastX || z !== lastZ ) { floor = bed( x, z ); lastX = x; lastZ = z; }
-				const d = solidAt( own, x, y, z, width );
-				return floor < Infinity ? Math.max( d, ( y - floor ) * 0.8 ) : d;
-
-			};
-			const span = ( x, z, reach, out ) => {
-
-				spanAt( own, x, z, reach, out );
-				river( x, z, near );
-				if ( near.far < near.half + reach + 4 ) out[ 0 ] = Math.min( out[ 0 ], near.level - 0.24 * near.half - 3 - reach );
+				if ( high[ 0 ] - low[ 0 ] > ROUND || high[ 2 ] - low[ 2 ] > ROUND || whole && ( volume <= 0 || volume > 2 * HANGS ) ) return false;
+				const there = hangingIn( level + up, i >> up, j >> up );
+				return there.size > 0 && corners().every( ( k ) => there.has( cellKey( cellIn( raw.cells[ k * 3 ], i ), Math.floor( raw.cells[ k * 3 + 1 ] / 2 ** up ), cellIn( raw.cells[ k * 3 + 2 ], j ) ) ) );
 
 			};
-			const { mesh, gone } = withoutCrumbs( meshTile( solid, span, x0, z0, STEPS, v, cellOf( 0 ) ), Math.max( CRUMB, 3 * v ) ), { chart: c, set } = own, { pos, nor, cells } = mesh, place = new Map(), told = new Map();
+			const { mesh, gone } = withoutCrumbs( raw, Math.max( CRUMB, 3 * v ), hangs ), { chart: c, set } = own, { pos, nor, cells } = mesh, place = new Map(), told = new Map();
 			for ( let k = 0; k < cells.length; k += 3 ) if ( ! gone[ k / 3 ] ) place.set( ( cells[ k ] + 2 + ( cells[ k + 2 ] + 2 ) * 256 ) * 65536 + cells[ k + 1 ] + 32768, k / 3 );
 			/** what the ground is at a corner: how hard its bed is, a lot of its own for each bed, how likely it is loose, and how much water comes by */
 			const tell = ( k ) => {
@@ -336,7 +378,7 @@ if ( isMainThread ) {
 	const { bowls } = world.chart, streams = piecesOf( streamsIn( world.chart, - half, - half, half, half ), sea ), bowlOf = ( x, z, past ) => { const at = bowlAt( bowls, x, z ); return at && at.past < past ? at.bowl : null; };
 	// ( a stream that comes to where water stands in bowls ends there: from then on that is its bed )
 	const pieces = streams.filter( ( _, k ) => { const o = k - k % PIECE; return ! bowlOf( ( streams[ o ] + streams[ o + 4 ] ) / 2, ( streams[ o + 2 ] + streams[ o + 6 ] ) / 2, 6 ); } ), only = given.only?.split( ',' ).map( Number ) ?? [ - half, - half, half, half ], queue = [];
-	// What the folder was cooked from is told beside the tiles. With that, only the squares that a change has reached are cooked again: a tile sees two cells of the next wider one round it.
+	// What the folder was cooked from is told beside the tiles. With that, only the squares that a change has reached are cooked again: a tile sees two cells of the next wider one round it, and as far as `ROUND` what hangs there.
 	const was = given.changed !== undefined && existsSync( `${ out }from.json` ) ? JSON.parse( readFileSync( `${ out }from.json`, 'utf8' ) ) : null, least = given.least ?? was?.least, fine = given.fine ?? was?.fine;
 	const from = { keys: world.keys ?? null, laws: recipe.laws, later: recipe.levels.slice( 1 ), least, fine }, sameAs = ( key ) => JSON.stringify( was?.[ key ] ) === JSON.stringify( JSON.parse( JSON.stringify( from[ key ] ?? null ) ) ?? undefined );
 	const changed = was?.keys && world.keys && [ 'later', 'least', 'fine' ].every( sameAs ) ? changedSince( world, was.keys ) : null;
@@ -350,7 +392,7 @@ if ( isMainThread ) {
 	const touched = ( level, i, j ) => {
 
 		if ( ! changed ) return true;
-		const { cell, w } = world.chart, s = sideOf( level ), pad = 4 * cellOf( level ), low = ( v ) => Math.max( 0, Math.floor( ( v * s - pad ) / cell ) ), high = ( v ) => Math.min( w, Math.ceil( ( v * s + s + pad ) / cell ) );
+		const { cell, w } = world.chart, s = sideOf( level ), pad = Math.max( ROUND, 4 * cellOf( level ) ), low = ( v ) => Math.max( 0, Math.floor( ( v * s - pad ) / cell ) ), high = ( v ) => Math.min( w, Math.ceil( ( v * s + s + pad ) / cell ) );
 		for ( let b = low( j ); b < high( j ); b ++ ) for ( let a = low( i ); a < high( i ); a ++ ) if ( changed[ b * w + a ] ) return true;
 		return false;
 
