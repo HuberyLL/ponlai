@@ -118,12 +118,17 @@ fn try_now( at: u32, age: f32, many: f32 ) { tries[ at ] = ( R.frame << 14u ) | 
 // What was found before that frame is of another cloud.
 fn since_when( k: u32, c: vec3u ) -> u32 { return max( about[ block_at( k, stored( k, c / 4u ) ) ].since & 0xffffffu, R.since ); }
 
+// Whether what is known of a grain is the light of the clear air under a closed sky.
+const AIR = 1e-3;			// g/m3: a grain that holds less is such a one
+fn in_air( at: u32 ) -> bool { return ! ALONE && V.flash.w > 0.0 && kept( at ).w <= AIR; }
+
 // How many paths tell of a grain, for what they still count.
+const LASTS = 8.0;	// that light is so much longer remembered: few paths tell it, and it changes as the whole sky does, not as one cloud
 fn told_of( at: u32, k: u32, c: vec3u ) -> f32 {
 
 	let v = tried( at );
 	if ( v.many == 0.0 || v.then < since_when( k, c ) ) { return 0.0; }
-	return v.many * exp2( - f32( R.frame - v.then ) / R.forgets );
+	return v.many * exp2( - f32( R.frame - v.then ) / ( R.forgets * select( 1.0, LASTS, in_air( at ) ) ) );
 
 }
 
@@ -390,7 +395,9 @@ fn learn( @builtin( global_invocation_id ) which: vec3u ) {
 	var many = 0.0;
 	var took = 0.0;
 	let g = grain_of( at );
-	let round_ = select( 0.0, known_round( g ), ways[ i ].much > AIR );
+	// ( in the clear air what is guessed has to do for what is not known yet: the first path of all may be the one that has luck )
+	var round_ = known_round( g );
+	if ( round_ <= 0.0 && ways[ i ].much <= AIR && ! ALONE ) { round_ = glow_guessed( middle( g.w, g.xyz ) ).y / glowing(); }
 	for ( var j = atomicLoad( &next[ slot_of( at ) ] ); j > 0u; j = atomicLoad( &next[ AFTER + j - 1u ] ) ) {
 
 		if ( ways[ j - 1u ].at != at ) { continue; }
@@ -454,7 +461,6 @@ const SURE = 16.0;			// a neighbour of which so many paths are known has its ful
 // known round there, and what is over goes to all grains of that part of the sky, each by how bright it is: nothing is lost, and none stands out by luck.
 const LUCKY = 6.0;
 const SPECKS = 60.0;	// what is over so many times that light is lost, as it is where a picture is made at leisure ( `settled` )
-const AIR = 1e-3;			// g/m3: in a grain that holds less the light in the clear air is followed: that is of a kind of its own, and hardly any of it is luck
 fn number( at: u32 ) -> f32 { return bitcast<f32>( atomicLoad( &next[ at ] ) ); }
 
 // The light of a gram that is known in and round a grain; 0 if none is.
@@ -476,7 +482,7 @@ fn known_round( g: vec4u ) -> f32 {
 const PART = 16u;			// grains a side has such a part, over the whole height of its net,
 const ALONG = 8u;			// and so many of them lie side by side
 const LEVELS = 14u;		// for each its light by how bright it is, in steps of twice: a dark place next to a bright one has more of its light by luck, and loses it sooner
-const FLOORS = 4u;			// and for each the lowest layers of grains by themselves: right over the sea light comes in from far off under the clouds, and none of that belongs higher up
+const FLOORS = 5u;			// and for each the lowest layers of grains by themselves: right over the sea light comes in from far off under the clouds, and none of that belongs higher up; and the clear air under a closed sky by itself, where more is luck than in any cloud
 const PARTS = 7u * ALONG * ALONG * LEVELS * FLOORS;
 const WHOLE = 7u * ALONG * ALONG;	// all of these at one place taken together
 const EVERY = 4u;			// a part is gone over in every so many frames
@@ -484,7 +490,7 @@ const OLD = 4.0;			// a grain of which so many paths are known has something to 
 const VARIES = 4.0;	// what one path finds is as good as anything: so great is the square of its spread against the mean
 const GOES_BY = 0.006;		// and so fast light goes, a frame, if it does
 const FASTEST = 0.015;		// a frame
-fn floor_of( at: u32 ) -> u32 { return at / ( GRAINS.x * GRAINS.y * GRAINS.z ) * FLOORS + min( ( at / ( GRAINS.x * GRAINS.y ) ) % GRAINS.z, FLOORS - 1u ); }
+fn floor_of( at: u32 ) -> u32 { return at / ( GRAINS.x * GRAINS.y * GRAINS.z ) * FLOORS + select( min( ( at / ( GRAINS.x * GRAINS.y ) ) % GRAINS.z, FLOORS - 2u ), FLOORS - 1u, in_air( at ) ); }
 fn part_of( at: u32, level: u32 ) -> u32 { return ( ( floor_of( at ) * LEVELS + level ) * ALONG + ( at / GRAINS.x ) % GRAINS.y / PART ) * ALONG + at % GRAINS.x / PART; }
 fn whole_of( at: u32 ) -> u32 { return ( at / ( GRAINS.x * GRAINS.y * GRAINS.z ) * ALONG + ( at / GRAINS.x ) % GRAINS.y / PART ) * ALONG + at % GRAINS.x / PART; }
 fn level_of( light: f32 ) -> f32 { return clamp( - log2( max( light, 1e-9 ) ), 0.0, f32( LEVELS - 1u ) ); }
@@ -525,15 +531,17 @@ fn then_known( at: u32 ) -> vec4f {
 
 // What is known of a grain as it is now: its light, raised by its share of what luck brought, and how much say it has. by: what is held of the layer that it lies in,
 // for right over the sea less is luck than a little higher.
+var<private> told_by: f32;	// how many paths tell of the grain that was asked last
 fn known_now( k: u32, q: vec3i, by: Goes ) -> vec4f {
 
 	if ( any( q < vec3i( 0 ) ) || any( q >= vec3i( GRAINS ) ) ) { return vec4f( 0.0 ); }
 	let j = grain_at( k, vec3u( q ) );
-	let sure = min( told_of( j, k, vec3u( q ) ) / SURE, 1.0 );
+	told_by = told_of( j, k, vec3u( q ) );
+	let sure = min( told_by / SURE, 1.0 );
 	let v = kept( j );
 	if ( sure <= 0.0 || v.w <= 0.0 ) { return vec4f( 0.0 ); }
 	let now = exp( clamp( by.grows * ( age_now( tried( j ) ) + abs( N[ k ].late ) - R.ahead ), vec3f( - 0.7 ), vec3f( 0.7 ) ) );
-	return vec4f( v.xyz / v.w * now * select( vec3f( 1.0 ), 1.0 + by.more, v.w > AIR ), v.w * sure );
+	return vec4f( v.xyz / v.w * now * ( 1.0 + by.more ), v.w * sure );
 
 }
 
@@ -550,10 +558,15 @@ fn told_now( k: u32, q: vec3i ) -> f32 {
 // grains of it tell of it too, those farther off the more the fewer paths it has itself: some `TOGETHER` paths in all. But the more unlike the light is that one
 // is told to have, the less it has to say: under a gap in the clouds it is bright and next to that dark, and right over the sea light comes in from far off
 // that never gets a hundred metres higher.
+//
+// How unlike two are is known no better than their paths tell it. In the clear air under a closed sky a handful tell each grain, and the one of them that finds the
+// sun through a thin place brings more than all others: such a grain would be unlike all round it, and so nobody would set it right. So there only what is more than
+// chance counts as unlike.
 const TOGETHER = 500.0;
 const UNLIKE = 1.0;			// half as bright or twice as bright: as if it were so much farther off
+const BY_CHANCE = VARIES / ( 0.6931 * 0.6931 );	// the square of how many times twice as bright one path alone may make a grain
 var<private> goes: array<Goes, 5>;	// by the layers under and over it
-fn together( k: u32, c: vec3i, paths: f32 ) -> vec4f {
+fn together( k: u32, c: vec3i, paths: f32, airy: bool ) -> vec4f {
 
 	// ( so many grains count as one that has all the say where each step takes so much of it, in all three ways: ( 2 pi / ( soft ln 2 ) ) ^ 1.5 )
 	let soft = softness( k, c, clamp( 9.0647 * pow( max( paths, 1.0 ) / TOGETHER, 2.0 / 3.0 ), 0.05 * H.soft, H.soft ) );
@@ -568,22 +581,17 @@ fn together( k: u32, c: vec3i, paths: f32 ) -> vec4f {
 		let there = told_now( k, c + e );
 		// ( of a stroke of lightning so few paths tell that what is unlike is luck )
 		let times = select( 0.0, log2( max( there, 1e-20 ) / max( here, 1e-20 ) ), ! ALONE && min( there, here ) > 0.0 );
-		s += v.w * exp2( - dot( vec3f( e * e ), soft ) - UNLIKE * times * times ) * vec4f( min( v.xyz, most ), 1.0 );
+		let chance = select( 0.0, BY_CHANCE * ( 1.0 / max( paths, 1.0 ) + 1.0 / max( told_by, 1.0 ) ), airy );
+		s += v.w * exp2( - dot( vec3f( e * e ), soft ) - UNLIKE * times * times / ( 1.0 + chance ) ) * vec4f( min( v.xyz, most ), 1.0 );
 
 	}
 	return s;
 
 }
 
-// What is known of those grains now, for whoever looks ( `settle` ).
-@compute @workgroup_size( 64 )
-fn tell( @builtin( global_invocation_id ) which: vec3u ) {
+// What is told of a grain by what is known of it and round it.
+fn told( at: u32, g: vec4u, airy: bool ) -> vec4f {
 
-	let i = which.x;
-	if ( i >= R.ways || ways[ i ].how < ENDS ) { return; }
-	if ( ways[ i ].how != TELLS ) { ways[ i ].how = RESTS; return; }
-	let at = ways[ i ].at;
-	let g = grain_of( at );
 	let c = vec3i( g.xyz );
 	for ( var n = 0; n < 5; n ++ ) {
 
@@ -601,7 +609,20 @@ fn tell( @builtin( global_invocation_id ) which: vec3u ) {
 		near[ n ] = known_now( g.w, c + e, goes[ e.z + 2 ] );
 
 	}
-	let v = told_light( together( g.w, c, told_of( at, g.w, g.xyz ) ), 1.0 );
+	return told_light( together( g.w, c, told_of( at, g.w, g.xyz ), airy ), 1.0 );
+
+}
+
+// What is known of those grains now, for whoever looks ( `settle` ).
+@compute @workgroup_size( 64 )
+fn tell( @builtin( global_invocation_id ) which: vec3u ) {
+
+	let i = which.x;
+	if ( i >= R.ways || ways[ i ].how < ENDS ) { return; }
+	if ( ways[ i ].how != TELLS ) { ways[ i ].how = RESTS; return; }
+	let at = ways[ i ].at;
+	let g = grain_of( at );
+	let v = told( at, g, in_air( at ) );
 	ways[ i ].l = v.xyz;
 	ways[ i ].much = v.w;
 
@@ -616,6 +637,49 @@ fn put( @builtin( global_invocation_id ) which: vec3u ) {
 	ways[ i ].how = RESTS;
 	let at = ways[ i ].at;
 	textureStore( glow_out, vec3u( at % GRAINS.x, ( at / GRAINS.x ) % GRAINS.y, at / ( GRAINS.x * GRAINS.y ) ), vec4f( ways[ i ].l, ways[ i ].much ) );
+
+}
+
+// A grain in the clear air is told again and again by all that is known round it, whether a path of its own ended or not. So few are asked for there that one is told
+// seldom, and for the first time while next to nothing is known round it: a path that had luck stood as a bright block in the haze until the next one came,
+// seconds later. And those between them that nobody followed are told too, or the light would break off at their sides. In every frame it is the turn of one
+// grain of each column, in one net.
+@group( 0 ) @binding( 87 ) var<storage, read_write> again: array<vec4f>;
+fn turn_of( g: vec2u ) -> vec4u {
+
+	var layers: array<u32, 7>;
+	var all_ = 0u;
+	for ( var k = 0u; k < 7u; k ++ ) { layers[ k ] = min( u32( max( R.under / ( 2.0 * N[ k ].tall ) + 0.5, 0.0 ) ), GRAINS.z ); all_ += layers[ k ]; }
+	if ( all_ == 0u ) { return vec4u( g, 0u, 7u ); }
+	var n = ( R.frame + ( ( ( g.y * GRAINS.x + g.x ) * 2654435769u ) >> 16u ) ) % all_;
+	var k = 0u;
+	while ( n >= layers[ k ] ) { n -= layers[ k ]; k ++; }
+	return vec4u( g, n, k );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn retell( @builtin( global_invocation_id ) which: vec3u ) {
+
+	let i = which.y * GRAINS.x + which.x;
+	again[ i ] = vec4f( 0.0 );
+	let g = turn_of( which.xy );
+	if ( g.w == 7u ) { return; }
+	let at = grain_at( g.w, g.xyz );
+	let crest = crests[ block_at( g.w, stored( g.w, g.xyz / 4u ) ) ][ ( g.y & 3u ) + 4u * ( g.z & 3u ) ];
+	if ( select( ( ( crest >> ( 8u * ( g.x & 3u ) ) ) & 0xffu ) != 0u, kept( at ).w > AIR, kept( at ).w > 0.0 ) ) { return; }
+	again[ i ] = told( at, g, true );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn reput( @builtin( global_invocation_id ) which: vec3u ) {
+
+	let v = again[ which.y * GRAINS.x + which.x ];
+	if ( v.w <= 0.0 ) { return; }
+	let g = turn_of( which.xy );
+	let at = grain_at( g.w, g.xyz );
+	textureStore( glow_out, vec3u( at % GRAINS.x, ( at / GRAINS.x ) % GRAINS.y, at / ( GRAINS.x * GRAINS.y ) ), v );
 
 }
 
