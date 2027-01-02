@@ -1,5 +1,5 @@
 // A sky told by numbers alone, so that a worker can make the very same one.
-import type { Land } from '../clouds/Land.ts';
+import type { LandHeights } from '../clouds/Land.ts';
 import type { Library } from '../clouds/Roster.ts';
 import { sunAt } from './Day.ts';
 import { climeAt, frontOf, locally, SKIES, Skies, skyBetween, type Clime, type SkyKind, type SkyName, type Turn } from './Weathers.ts';
@@ -23,7 +23,7 @@ export interface Told {
 	/** the places that have a weather of their own */
 	climes?: readonly Clime[];
 	/** the land under it, where there is some */
-	land?: Land;
+	land?: LandHeights;
 }
 
 /** The weather over the island in one of the clouds' own seconds, past or to come. */

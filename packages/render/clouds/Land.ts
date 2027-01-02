@@ -2,14 +2,14 @@
 // cloud's shadow is seen, in the air hardly.
 
 /** The land in squares, row by row from the south and west corner on: m over the sea, the lowest and the highest place of each. The sea lies round it. */
-export interface Land { lows: Float32Array<ArrayBuffer>; highs: Float32Array<ArrayBuffer>; /** squares along a side, a power of two */ many: number; /** m */ side: number }
+export interface LandHeights { lows: Float32Array<ArrayBuffer>; highs: Float32Array<ArrayBuffer>; /** squares along a side, a power of two */ many: number; /** m */ side: number }
 /** Between which heights the land lies somewhere, m over the sea: from a place, m east and north, so far on both ways. The sea is land too. */
 export type Lies = ( x: number, y: number, wide: number ) => readonly [ low: number, high: number ];
 
 const SEA: readonly [ number, number ] = [ 0, 0 ];
 
 /** `height`: m, `along` by `along` of them, row by row from the north and west corner on, of a land `side` metres wide whose sea lies at `sea`. */
-export function landOf( height: Float32Array, along: number, side: number, sea: number, many = 512 ): Land {
+export function landOf( height: Float32Array, along: number, side: number, sea: number, many = 512 ): LandHeights {
 
 	const lows = new Float32Array( many * many ).fill( Infinity ), highs = new Float32Array( many * many ), each = along / many;
 	for ( let j = 0; j < along; j ++ ) for ( let i = 0, to = ( many - 1 - Math.floor( j / each ) ) * many; i < along; i ++ ) {
@@ -24,10 +24,10 @@ export function landOf( height: Float32Array, along: number, side: number, sea: 
 }
 
 /** The same squares two by two, and so on up to one, so that a wide block asks no more of them than a small one. */
-export function liesOn( land?: Land ): Lies {
+export function liesOn( land?: LandHeights ): Lies {
 
 	if ( ! land ) return () => SEA;
-	const { many, side } = land, levels = [ land as Pick<Land, 'lows' | 'highs'> ];
+	const { many, side } = land, levels = [ land as Pick<LandHeights, 'lows' | 'highs'> ];
 	for ( let n = many / 2; n >= 1; n /= 2 ) {
 
 		const from = levels[ levels.length - 1 ], lows = new Float32Array( n * n ), highs = new Float32Array( n * n );

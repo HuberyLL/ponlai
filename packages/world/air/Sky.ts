@@ -3,7 +3,7 @@
 // The sky's axes are x east, y north, z up from the sea; the world's are x east, y up, z south. A sky goes on from second to
 // second and cannot leap: for another hour or another weather it is made anew, which takes about two seconds, and
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
-import { Book, ClearSky, HASTE, PLAIN_AIR, RIMS, shadersOf, viewOf, type BookFile, type Land } from '../../render/clouds/index.ts';
+import { Book, ClearSky, HASTE, PLAIN_AIR, RIMS, shadersOf, viewOf, type BookFile, type LandHeights } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, nameAt, pooledBy, RAINBOW, raisedBy, SHADERS, rainsAt, strokeAt, sunAt, type Clime, type Lean, type OwnSky, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
@@ -97,7 +97,7 @@ export class Sky {
 	private lost: Error | null = null;
 	/** m by which the low clouds hang higher than over the sea */
 	lift = 0;
-	private land?: Land;
+	private land?: LandHeights;
 	/** the sky's own second, which stands still until it is shown */
 	private s = 0;
 	/** how many pictures it stands yet at its first second, after a stroke that was not of its weather */
@@ -156,7 +156,7 @@ export class Sky {
 	}
 
 	/** The land under it: how high that reaches over its sea, metres, and where. */
-	over( high: number, land: Land ): void {
+	over( high: number, land: LandHeights ): void {
 
 		this.lift = Math.min( LIFTED, Math.max( 0, ( high - LOW_LAND ) * LIFTS ) );
 		this.land = land;
