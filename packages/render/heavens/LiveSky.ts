@@ -7,7 +7,7 @@
 //               what stands beyond that;
 //   `dome`      how bright the whole sky is any way, for what mirrors it;
 //   `falls`     how it lights a surface by the way that faces;
-//   `shadow`    how much of the lamp's light comes through the clouds to the sea, near by and far round; `clouds.lamp` tells it for any place in the air;
+//   `clouds.lamp`  how much of the lamp's light comes through the clouds to any place in the air;
 //   `lamps`     the lamp's own light at sixteen heights, and the sky's on level ground;
 //   `open`      how open the sky is, for the colour step;
 //   `now`       the lamp's way and breadth, the weather's numbers, and the stroke of lightning that burns.
@@ -34,8 +34,8 @@ import { skiesBy, type Told } from './Told.ts';
 import type { Above, Skies } from './Weathers.ts';
 
 const RAD = Math.PI / 180;
-/** Texels of the round picture, and of a map of the clouds' shadow; m, a texel of the near one and of the far one. */
-const ROUND: [ number, number ] = [ 1024, 256 ], SHADOW = 512, CELLS = [ 25, 200 ];
+/** Texels of the round picture; in so many rounds of looks it is gone through once, and then tells others of itself. */
+const ROUND: [ number, number ] = [ 1024, 256 ], TELLS = 4;
 /** s before it burns that a stroke of lightning is told to the clouds. */
 const AHEAD = 1.2;
 /** m: a stroke that is farther off tells of itself only where the clouds it lights are in the picture: what it gives the land under the eye nobody sees. */
@@ -94,9 +94,14 @@ export class LiveSky {
 
 	readonly clouds: LiveClouds;
 	readonly air: LiveAir;
-	readonly dome: GpuTexture;
 	readonly falls: GpuBuffer;
-	readonly shadow: GpuTexture;
+	/** the whole sky as it was told last, and as it is now, on its way there, in turns */
+	private readonly domes: readonly GpuTexture[];
+	private readonly toldDome: GpuTexture;
+	private readonly toldFalls: GpuBuffer;
+	private turn = 0;
+	/** s until what was told last is all there */
+	private left = 0;
 	private readonly clear: ClearSky;
 	private readonly main: Sight;
 	private readonly rest: Sight;
@@ -133,13 +138,14 @@ export class LiveSky {
 		this.air = new LiveAir( kit, this.clear );
 		this.clouds = new LiveClouds( kit, book, this.air, 25, stock );
 		this.main = new Sight( kit, size, sight );
-		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 2.4, every: 4, least: 0.25, ...round } );
+		this.rest = new Sight( kit, ROUND, { fine: 2, coarse: 4, lasts: 2.4, every: TELLS, least: 0.25, ...round } );
 		this.skies = skiesBy( told, book.library );
 		this.slicer = new Slicer( told, file, Math.max( told.pace / 2, 2.5 ) );
-		this.dome = kit.texture( 'sky, the whole of it', 'rgba16float', ROUND, both );
-		this.shadow = kit.texture( 'sky, shadow of the clouds', 'r16float', [ SHADOW, SHADOW, CELLS.length ], both );
+		this.toldDome = kit.texture( 'sky, the whole of it as told', 'rgba16float', ROUND, both );
+		this.domes = [ 0, 1 ].map( ( k ) => kit.texture( `sky, the whole of it ${ k }`, 'rgba16float', ROUND, both ) );
+		this.toldFalls = kit.buffer( 'sky, falls on, as told', 9 * 16 );
 		this.falls = kit.buffer( 'sky, falls on', 9 * 16 );
-		this.Q = kit.buffer( 'sky, asked', 48, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.Q = kit.buffer( 'sky, asked', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.opens = new Openness( kit, RIMS );
 
 	}
@@ -206,8 +212,8 @@ export class LiveSky {
 		this.unit = unit;
 		this.second = s;
 		this.frames ++;
-		// ( once a round, in the frame after it: not all in one frame )
-		if ( burns > 0 || through > this.heard ) this.tell( view.eye, burns );
+		// ( once a round, in the frame after it: not all in one frame. What burns is there at once )
+		this.tell( burns > 0 || through > this.heard, burns, hurries || burns > 0 ? 0 : seconds );
 		this.heard = through;
 		return this.last = { day, weather, heaven, lamp, stroke: of && burns > 0 ? { of, burns } : null };
 
@@ -226,6 +232,7 @@ export class LiveSky {
 
 	/** The clouds as the camera sees them, and all round: light, what is left behind them, how far they are (Sight.ts). */
 	get picture(): Sight { return this.main; }
+	get dome(): GpuTexture { return this.domes[ this.turn ]; }
 	get round(): Sight { return this.rest; }
 	get lamps(): GpuBuffer { return this.air.lamps; }
 	async open(): Promise<number> { return this.opens.told(); }
@@ -306,17 +313,28 @@ export class LiveSky {
 
 	}
 
-	/** Works out what others ask of the sky. */
-	private tell( [ x, y ]: V3, burns: number ): void {
+	/** Works out what others ask of the sky, `anew` once it was all looked at; that comes in over as long as it takes until the next time. */
+	private tell( anew: boolean, burns: number, seconds: number ): void {
 
-		const { kit, beyond } = this.options, { Q, clouds, rest, dome, falls, shadow } = this, code = shader( 'dome.wgsl' ), step = ( name: string ) => kit.compute( `sky, ${ name }`, code, name, RIMS ), { light, kept } = rest.seen, flash = rest.flash;
-		kit.device.queue.writeBuffer( Q, 0, Float32Array.from( [ flash ? burns : 0, 0, 0, 0, ...CELLS.flatMap( ( cell ) => [ ( Math.round( x / cell ) - SHADOW / 2 ) * cell, ( Math.round( y / cell ) - SHADOW / 2 ) * cell, cell, 0 ] ) ] ) );
+		// ( a sky that hurries, or stands still, has all of it at once )
+		if ( anew ) this.left = seconds > 0 ? TELLS / ROUNDS : 0;
+		else if ( this.left <= 0 ) return;
+		const { kit, beyond } = this.options, { Q, clouds, rest, domes, toldDome, falls, toldFalls } = this, code = shader( 'dome.wgsl' ), step = ( name: string ) => kit.compute( `sky, ${ name }`, code, name, RIMS ), { light, kept } = rest.seen, flash = rest.flash;
+		const share = this.left > seconds ? seconds / this.left : 1, was = this.dome;
+		this.left = Math.max( this.left - seconds, 0 );
+		this.turn ^= 1;
+		kit.device.queue.writeBuffer( Q, 0, Float32Array.of( flash ? burns : 0, share, 0, 0 ) );
 		kit.computing( 'sky, told', ( pass ) => {
 
-			step( 'whole' ).run( pass, { ...clouds.lamp, Q, round_: light, kept, flash: flash ?? light, mirror: beyond.mirror, dome_out: dome }, ROUND[ 0 ] / 8, ROUND[ 1 ] / 8 );
-			step( 'falls' ).run( pass, { dome, falls_on: falls }, 1 );
-			step( 'shadow' ).run( pass, { ...clouds.lamp, Q, shadow_out: shadow }, SHADOW / 8, SHADOW / 8, CELLS.length );
-			this.opens.count( pass, clouds.lamp, 1 );
+			if ( anew ) {
+
+				step( 'whole' ).run( pass, { ...clouds.lamp, Q, round_: light, kept, flash: flash ?? light, mirror: beyond.mirror, dome_out: toldDome }, ROUND[ 0 ] / 8, ROUND[ 1 ] / 8 );
+				step( 'falls' ).run( pass, { dome: toldDome, falls_on: toldFalls }, 1 );
+				this.opens.count( pass, clouds.lamp, 1 );
+
+			}
+			step( 'come' ).run( pass, { Q, dome_was: was, dome: toldDome, dome_out: domes[ this.turn ] }, ROUND[ 0 ] / 8, ROUND[ 1 ] / 8 );
+			step( 'come_down' ).run( pass, { Q, falls_on: falls, falls_told: toldFalls }, 1 );
 
 		} );
 
@@ -326,7 +344,7 @@ export class LiveSky {
 
 		this.gone = true;
 		this.slicer.destroy();
-		for ( const one of [ this.clear, this.air, this.clouds, this.main, this.rest, this.dome, this.falls, this.shadow, this.Q, this.opens ] ) one.destroy();
+		for ( const one of [ this.clear, this.air, this.clouds, this.main, this.rest, ...this.domes, this.toldDome, this.falls, this.toldFalls, this.Q, this.opens ] ) one.destroy();
 
 	}
 

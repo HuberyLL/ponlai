@@ -91,13 +91,16 @@ function rainedOn( { wet, drips }: Rains, hard: number, long: number ): Rains {
 /** what each sky has come to after so many times MARK whole steps from its first change on: so it never matters who asked before, and who goes to where a weather comes later need not begin again */
 const added = new WeakMap<Told, Rains[]>(), MARK = 60;
 
+/** where it has always rained at least so hard all is under water; towards the edge of such a place it is less and less, or who flies over that would find all wet at once */
+const SOAKS = 0.15;
+
 /** The rain at a place, metres east and north, at one of the scene's seconds, and what it has left behind. Where a place has a weather of its own it has always been so. */
 export function rainsAt( told: Told, s: number, at: readonly number[] ): Rains {
 
 	const all = rainsBy( told, s + soonerAt( told, at ) ), much = Math.max( 0, ...told.climes?.map( ( one ) => climeAt( one, at ) ) ?? [] );
 	if ( much === 0 ) return all;
 	const hard = hardOf( kindAt( told, s, at ).drops ), mixes = ( a: number, b: number ): number => a * ( 1 - much ) + b * much;
-	return { hard, wet: mixes( all.wet, hard > 0 ? 1 : 0 ), drips: mixes( all.drips, hard ) };
+	return { hard, wet: mixes( all.wet, Math.min( hard / SOAKS, 1 ) ), drips: mixes( all.drips, hard ) };
 
 }
 
