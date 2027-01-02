@@ -91,7 +91,10 @@ fn stone_fs( i: OnStone ) -> Height {
 fn still( i: Whole ) -> @location( 0 ) vec4f {
 
 	let at = place_at( i.clip.xy );
-	let r = riverAt( at, frame.world.x );
+	var r = riverAt( at, frame.world.x );
+	// ( the water here finds its own way round a bend. Told of it as well it ran wrong, and inside a bend, where one piece of the river gives way to the next, two speeds lay side by side:
+	// that tore the water up, and a sheet of foam lay on it )
+	r.bends = 0;
 	// ( some more than it is wide: the banks bound it )
 	if ( r.past > 1.6 ) { return vec4f( 0.0 ); }
 	// ( no river stands deeper than its bed was cut: where it falls down a cliff its level and the rock's edge do not lie quite alike, and tens of metres of water would come down at once. There it is a sheet )

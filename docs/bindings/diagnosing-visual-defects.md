@@ -35,6 +35,9 @@ Check a fingerprint against these first (the commits give the measurements):
 - A square of a river near the eye that is brighter against the sun than the rest, with straight edges: the ripples too small
   to be seen were told by one rule in the windows of moving water and by another past them, and the sun's light spreads by
   how steep they are. Read the roughness in the target `faces`; both sides ask `rippleSteep` (`packages/world/water/surface.wgsl`).
+- A solid white sheet on deep, calm water below a bend, gone after some seconds: foam from water that is told to be stirred
+  more than it is. Turn off `airy` in `packages/world/water/stirs.wgsl`, then look at what the water begins with
+  (`packages/world/water/bed.wgsl`, `still`): two speeds side by side tear it up.
 - Pixels that differ between two runs of one build belong to another skill: see the binding of
   `diagnosing-nondeterministic-frames`.
 
