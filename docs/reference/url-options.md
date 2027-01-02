@@ -64,9 +64,9 @@ they come up.
 `world.html?happens=campfire` lets an effect happen a few steps before the eye: a kind by its name
 (`packages/render/effects/kinds.ts`), or an element on a shape as `ice@ball` (`trials.ts` there). As JSON, one or
 a list, it may also say where, when, how large and more (`packages/world/guests/Happens.ts` `Wanted`):
-`world.html?happens={"kind":"campfire","at":[-63,556]}`. The key F lets the next of a short list happen before one who walks.
+`world.html?happens={"kind":"campfire","at":[-4012,4390]}`. The key F lets the next of a short list happen before one who walks.
 
-`world.html?flies=flyingShip-1,0,1500,40,80,2` lets a ship go round a place: which thing it is, the place's x and z, how high
+`world.html?flies=flyingShip-1,-4070,4350,220,80,2` lets a ship go round a place: which thing it is, the place's x and z, how high
 above 0 it flies and how wide its ring is, metres, and how many times as large as it was made it is (`packages/world/guests/Movers.ts`).
 
 ## The liquids of the open world

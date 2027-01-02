@@ -1,4 +1,4 @@
-// The page the waters of the island are built on: a pool in the wood, the brook that falls into it and the stream that leaves it, and pictures of them for comparing.
+// The page the waters inland are built on: a pool in the wood, the brook that falls into it and the stream that leaves it, and pictures of them for comparing.
 //
 // The wood and its light are those of demos/scenes/wood/, with a place of its own; the water is the sea's (packages/render/sea/). `scenes.html?scene=glade&place=<address>` reads the files from
 // a small file server outside the repository and waits; a tool then asks `window.__GLADE__.shoot( job )` for pictures, which go back to it as raw light. Nothing of the old water is loaded.

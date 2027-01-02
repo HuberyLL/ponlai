@@ -28,6 +28,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { WORLD } from '../../packages/world/data.ts';
 import { chromium } from '../kit/gentle-pages.mjs';
 import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
 import { announceHeadedRun, requireDisplayAllowed } from '../kit/display-gate.mjs';
@@ -55,7 +56,7 @@ let code = 0, browser = null;
 try {
 
 	await server.listen();
-	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }${ 'far' in given ? '&far' : '' }${ given.with ? `&${ given.with }` : '' }`;
+	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? WORLD }${ 'far' in given ? '&far' : '' }${ given.with ? `&${ given.with }` : '' }`;
 	if ( 'headed' in given ) requireDisplayAllowed( 'look.mjs --headed' );
 	await reservePage( { url } );
 	await acquireGpuLock( 'open world', { shared: ! jobs.every( ( j ) => j.clock || j.flows || j.paces ), timeout: 7200 } );

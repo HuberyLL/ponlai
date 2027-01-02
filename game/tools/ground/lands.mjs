@@ -2,7 +2,7 @@
 //
 // A land is what a scene kneads: heights, the water, where people walk, where the wood stands, and rough rocks
 // that stand on it, each with the kind of rock it is made of; `bed` is the kind that shows where the land is
-// too steep for loose ground; `ground` names the surfaces it has, if they are not the island's. x goes to the right, z
+// too steep for loose ground; `ground` names the surfaces it has, if they are not the common ones ( game/content/ground/Loose.ts ). x goes to the right, z
 // toward the viewer.
 const { noise3, smoothstep } = await import( new URL( '../../../packages/render/util/noise.ts', import.meta.url ) ), { LOOSE_GROUND } = await import( new URL( '../../content/ground/index.ts', import.meta.url ) );
 
@@ -130,7 +130,7 @@ const row = ( water, k = 1, ground ) => {
 const only = ( name ) => {
 
 	const water = { 'sea-bed': 0.45, 'wet-sand': - 0.05, pebbles: - 0.05 }[ name ], under = { 'reef-rubble': 'dry-sand', 'limestone-rubble': 'soil' }[ name ], all = ( k ) => () => name === k ? 1 : 0;
-	// (the island's own, or another's: then it has that surface alone)
+	// (the common ones, or another's: then it has that surface alone)
 	const known = [ ...LOOSE_GROUND.surfaces.map( ( s ) => s.name ), ...LOOSE_GROUND.stones.map( ( s ) => s.kind ) ].includes( name );
 	const heap = ( x, z, from, to ) => 1 - smoothstep( from, to, Math.hypot( 0.4 * x, 0.8 * z ) + roll( [ [ 1.6, 0.7 ], [ 0.6, 0.25 ] ], x, z, 29 ) );
 	return {

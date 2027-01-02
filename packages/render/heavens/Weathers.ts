@@ -35,7 +35,7 @@ export interface SkyKind {
 	/** 0: dry, 1: rain, 2: a storm's */
 	drops: number;
 }
-/** The weather over the island at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
+/** The weather over the middle of the world at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
 export interface Turn { from: SkyName; to: SkyName; progress: number }
 
 const NONE = - 2.8;
@@ -141,7 +141,7 @@ const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
 
 /**
  * Rain falls in curtains, each under a place of its own that rides on the wind: how far apart they come up, m, and how often, s; how
- * long they last; how many of those places have one; nearer than `near` to the island they thin out, or nothing would be seen there.
+ * long they last; how many of those places have one; nearer than `near` to that middle they thin out, or nothing would be seen there.
  */
 interface Curtain { side: number; span: number; long: number; many: number; near: V2; reach: number; wide: V2; thick: V2; uneven: number }
 const CURTAINS: Readonly<Record<'rain' | 'storm', Curtain>> = {
@@ -160,7 +160,7 @@ const DRIZZLE = { wide: 14000, thick: 0.0006, less: 0.0002 };
 export interface SkiesOptions {
 	library: Library;
 	seed: number;
-	/** the weather over the island, for times past and to come */
+	/** the weather over the middle of the world, for times past and to come */
 	turn( t: number ): Turn;
 	/** the sun's height, degrees */
 	sun( t: number ): number;

@@ -34,7 +34,7 @@ export const SCENES = {
 	walk: { back: 'walk', frames: 288, long: 12, begin: ( o ) => o.play.setGoal( 'den' ), script: [
 		[ 1.4, ( o ) => { hold( 'KeyW' )( o ); hold( 'ShiftLeft' )( o ); } ], [ 5.4, free( 'ShiftLeft' ) ], [ 7.6, press( 'KeyV' ) ], [ 11.4, free( 'KeyW' ) ] ] },
 	gather: { back: 'wood', frames: 1, long: 6, step: ( o, t ) => o.play.beside( t > 0.6 && t < 4.4 ? 'tree' : null, () => spot( 1222, 420 ) ), script: [ [ 1.4, hold( 'KeyE' ) ], [ 4.2, free( 'KeyE' ) ] ] },
-	fight: { back: 'lion', frames: 280, long: 11.6, begin: ( o ) => { o.play.body.health = 0.83; o.play.meet( 'lion', [ 3990, 4600 ], () => lion( o.play.time ) ); }, script: [
+	fight: { back: 'lion', frames: 280, long: 11.6, begin: ( o ) => { o.play.body.health = 0.83; o.play.meet( 'lion', [ 45100, 53490 ], () => lion( o.play.time ) ); }, script: [
 		[ 0.7, press( 'KeyQ' ) ], [ 1.4, press( 'Mouse0' ) ], [ 1.9, press( 'Mouse0' ) ], [ 3.4, press( 'Mouse0' ) ], [ 5.1, press( 'KeyC' ) ], [ 5.9, press( 'Mouse0' ) ], [ 7.9, ( o ) => o.play.bitten( 0.34, spot( 200, 420 ) ) ], [ 10.1, press( 'KeyR' ) ] ] },
 	bag: { back: 'river', frames: 1, long: 12, script: [
 		[ 0.5, press( 'Tab' ) ], [ 3.5, click ], [ 4.4, press( 'KeyF' ) ], [ 6.4, hold( 'Mouse0' ) ], [ 7.9, free( 'Mouse0' ) ], [ 9.6, hold( 'Mouse0' ) ], [ 10.6, free( 'Mouse0' ) ] ],

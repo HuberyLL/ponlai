@@ -2,7 +2,7 @@
 //
 // A tool asks `window.__WORLD__` for pictures.
 import { BUFFER, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
-import { POURED, bytesOf, type Cooked, ENTRY, MAP, ONE, readTiles, type Tile, type Whole } from '../../packages/world/data.ts';
+import { POURED, bytesOf, type Cooked, ENTRY, MAP, ONE, readTiles, type Tile, type Whole, WORLD } from '../../packages/world/data.ts';
 import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, PLAIN_SIZE, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { pools } from './Pools.ts';
 import { Clock } from '../scenes/Clock.ts';
@@ -66,9 +66,8 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	/** what colour the ground is from above. Where nobody has worked that out for this world it is grass all over: another world's would be wrong at every place */
 	const soilOf = async (): Promise<Surfaced[ 'soil' ]> => {
 
-		const own = cooked.soil ? place : 'artifacts/world/light/', { world, ...lies } = told<Omit<Surfaced[ 'soil' ], 'colours'> & { world: string }>( await file( `${ own }soil.json` ) );
-		if ( world !== cooked.name ) return { side: 64, half: cooked.size / 2, levels: 7, colours: Uint8Array.from( { length: 64 * 64 * 4 * 4 / 3 }, ( _, k ) => k % 4 === 3 ? 255 : 255 * turf[ k % 4 ] ** ( 1 / 2.2 ) ).buffer };
-		return { ...lies, colours: cooked.soil ? await whole( 'soil', () => file( `${ place }soil.bin` ) ) : await file( `${ own }soil.bin` ) };
+		if ( ! cooked.soil ) return { side: 64, half: cooked.size / 2, levels: 7, colours: Uint8Array.from( { length: 64 * 64 * 4 * 4 / 3 }, ( _, k ) => k % 4 === 3 ? 255 : 255 * turf[ k % 4 ] ** ( 1 / 2.2 ) ).buffer };
+		return { ...told<Omit<Surfaced[ 'soil' ], 'colours'>>( await file( `${ place }soil.json` ) ), colours: await whole( 'soil', () => file( `${ place }soil.bin` ) ) };
 
 	};
 	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) ), turf = baked.layers.find( ( l ) => l.name === 'turf' )!.mean;
@@ -91,7 +90,7 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 
 async function start(): Promise<void> {
 
-	const name = query.get( 'world' ) ?? 'coast', stage = await Stage.open( canvas, { keeps: query.has( 'tool' ) } ), { kit, device, errors, made, format } = stage;
+	const name = query.get( 'world' ) ?? WORLD, stage = await Stage.open( canvas, { keeps: query.has( 'tool' ) } ), { kit, device, errors, made, format } = stage;
 	// ( `plain`: the small land made up without a file, which any page may stand on; `pools`: that with a row of pools )
 	const plain = name === 'plain' || name === 'pools', sky = stage.sky( { clouds: ! plain } ), world = plain ? await plainWorld( kit, name === 'pools' ? pools( query.get( 'land' ), PLAIN_SIZE ) : { level: 2 }, await sky, await stage.upscaler ) : await cookedWorld( stage, name, sky ), { cooked } = world;
 	if ( query.has( 'balls' ) ) world.guests.push( new ( await import( './Balls.ts' ) ).Balls( kit, world ) );
