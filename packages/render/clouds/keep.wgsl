@@ -27,10 +27,11 @@ const SPARE = 0.06;				// how much of the stock is to stay free
 fn pace() {
 
 	let slow = bitcast<f32>( atomicLoad( &asked[ SLOW ] ) );
-	let room = f32( B.z ) - min( f32( atomicLoad( &asked[ BRICKS ] ) ), 0.7 * f32( B.z ) );
+	let missing = f32( atomicLoad( &asked[ BRICKS ] ) + atomicLoad( &asked[ NEEDED ] ) );
+	let room = f32( B.z ) - min( missing, 0.7 * f32( B.z ) );
 	atomicStore( &asked[ SLOW ], bitcast<u32>( clamp( max( slow, 1.0 ) * pow( clamp( f32( atomicLoad( &asked[ OLD ] ) ) / max( 1.2 * room, 1.0 ), 0.25, 4.0 ), 0.1 ), 1.0, 16.0 ) ) );
 	let crowded = bitcast<f32>( atomicLoad( &asked[ CROWDED ] ) );
-	let left = ( f32( atomicLoad( &free[ 0 ] ) ) - f32( atomicLoad( &asked[ BRICKS ] ) ) ) / f32( S.slots.x * S.slots.y * S.slots.z );
+	let left = ( f32( atomicLoad( &free[ 0 ] ) ) - missing ) / f32( S.slots.x * S.slots.y * S.slots.z );
 	atomicStore( &asked[ LEFT ], bitcast<u32>( left ) );
 	atomicStore( &asked[ CROWDED ], bitcast<u32>( clamp( crowded + clamp( 0.02 * ( SPARE - left ), - 0.002, 0.01 ), 0.0, 2.0 ) ) );
 
@@ -41,7 +42,7 @@ fn pace() {
 fn eager() {
 
 	let eager_ = bitcast<f32>( atomicLoad( &asked[ EAGER ] ) );
-	let lights = 0.8 * f32( LISTS[ LIGHT + 1u ] - LISTS[ LIGHT ] ) / max( f32( atomicLoad( &asked[ LIGHT ] ) ), 1.0 );
+	let lights = 0.8 * f32( UPTO[ LIGHT ] - LISTS[ LIGHT ] ) / max( f32( atomicLoad( &asked[ LIGHT ] ) ), 1.0 );
 	atomicStore( &asked[ EAGER ], bitcast<u32>( select( 0.1, clamp( eager_ * clamp( lights, 0.5, 1.1 ), 0.002, 1.0 ), eager_ > 0.0 ) ) );
 
 }

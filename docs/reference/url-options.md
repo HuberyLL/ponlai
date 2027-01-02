@@ -81,6 +81,12 @@ of a cooked world the first, and all that stands and runs on its land the second
 `world.html?world=<name>&watch` begins again, where the eye is, each time `tools/world/shape.mjs` has cooked a change into that
 world.
 
+## The hours and the weather of the open world
+
+In `world.html` a day takes forty minutes and one weather follows another by the seed (`packages/render/heavens/Course.ts`);
+the line at the foot tells which it is. `hour` is where it begins, `hours` how many go by in a second (`hours` at 0 holds the
+sun), and `weather` holds that one weather. The key C changes it by hand.
+
 ## What is heard in the open world
 
 `world.html` sounds after the first key or click, for a browser lets no page sound before. `world.html?sound` shows what is heard
@@ -242,7 +248,7 @@ the two equal).
 | `paused` | named (its value unread) | running | holds the page still, for a capture |
 | `t` | a number from 0 | 0 | the time that is shown (s) |
 | `hour` | a number | the page's own | the hour of the day |
-| `weather` | `clear`, `fair`, `cloudy`, `overcast`, `rain`, `storm` | clear | the weather; clear without the grown clouds |
+| `weather` | `clear`, `fair`, `cloudy`, `mist`, `overcast`, `rain`, `storm` | clear | the weather; clear without the grown clouds |
 | `dpr` | a number from 0 | the display's ratio | the finished picture's pixels to each of the page's |
 | `scene` | `detail`, `wood`, `cove`, `glade`, `sky`, `ui` | none | the part `scenes.html` shows |
 | `place` | text | none | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |

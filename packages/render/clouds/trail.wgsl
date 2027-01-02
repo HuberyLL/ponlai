@@ -36,7 +36,7 @@ struct Trails {
 	under: f32,				// m, up to where the light in clear air is followed too, under a closed sky
 	rains: f32,				// m, up to where rain may fall; 0 if none does
 	ahead: f32,				// frames by which the clouds that the nets are told of are ahead of those that are seen
-	pad: f32,
+	piece: f32,				// which of the pictures that share a frame's steps this is: each has luck of its own
 };
 @group( 0 ) @binding( 47 ) var<uniform> R: Trails;
 @group( 0 ) @binding( 48 ) var<storage, read> grains: array<u32>;
@@ -147,7 +147,10 @@ fn middle( k: u32, g: vec3u ) -> vec3f { return N[ k ].lo + ( vec3f( g ) + 0.5 )
 @compute @workgroup_size( 64 )
 fn rest( @builtin( global_invocation_id ) which: vec3u ) {
 
-	if ( which.x >= R.ways || ways[ which.x ].how != RESTS ) { return; }
+	if ( which.x >= R.ways ) { return; }
+	// ( those that looked for the stroke before this one end here )
+	if ( ALONE && ways[ which.x ].since < R.since ) { ways[ which.x ].how = RESTS; }
+	if ( ways[ which.x ].how != RESTS ) { return; }
 	atomicStore( &next[ OF_FREE + atomicAdd( &next[ FREE ], 1u ) ], which.x );
 
 }
@@ -159,7 +162,16 @@ fn choose( @builtin( global_invocation_id ) which: vec3u ) {
 	let many = min( grains[ R.count ], R.room );
 	let room = u32( R.share * f32( atomicLoad( &next[ FREE ] ) ) );
 	if ( which.x >= min( many, R.most ) || atomicLoad( &next[ GIVEN ] ) >= room ) { return; }
-	let at = grains[ R.first + ( R.start + which.x ) % many ];
+	var at = grains[ R.first + ( R.start + which.x ) % many ];
+	if ( ALONE ) {
+
+		// ( many small ones ask for the same broad one: about one of them is enough )
+		let small = grain_of( at );
+		state = hash3( vec3u( at, R.frame, 76u ) ).x;
+		if ( small.w < BROAD && rnd() >= exp2( - 2.0 * f32( BROAD - small.w ) ) ) { return; }
+		at = grain_by( broad_net( small.w ), middle( small.w, small.xyz ) );
+
+	}
 	let before = tried( at );
 	if ( R.frame - before.then < WAITS && tries[ at ] > 0u ) { return; }
 	let g = grain_of( at );
@@ -278,7 +290,7 @@ fn go( @builtin( global_invocation_id ) which: vec3u ) {
 	if ( i >= R.ways || ( ways[ i ].how != GOES && ways[ i ].how != LOOKS ) ) { return; }
 	own = ways[ i ];
 	path = begun();
-	state = hash3( vec3u( i, R.frame, 79u ) ).x;
+	state = hash3( vec3u( i, R.frame, 79u + 256u * u32( R.piece ) ) ).x;
 	for ( var n = 0u; n < R.steps && ( own.how == GOES || own.how == LOOKS ); n ++ ) {
 
 		let looks = ALONE && own.how == LOOKS;
@@ -520,7 +532,7 @@ fn known_now( k: u32, q: vec3i, by: Goes ) -> vec4f {
 	let sure = min( told_of( j, k, vec3u( q ) ) / SURE, 1.0 );
 	let v = kept( j );
 	if ( sure <= 0.0 || v.w <= 0.0 ) { return vec4f( 0.0 ); }
-	let now = exp( clamp( by.grows * ( age_now( tried( j ) ) + N[ k ].late - R.ahead ), vec3f( - 0.7 ), vec3f( 0.7 ) ) );
+	let now = exp( clamp( by.grows * ( age_now( tried( j ) ) + abs( N[ k ].late ) - R.ahead ), vec3f( - 0.7 ), vec3f( 0.7 ) ) );
 	return vec4f( v.xyz / v.w * now * select( vec3f( 1.0 ), 1.0 + by.more, v.w > AIR ), v.w * sure );
 
 }
@@ -554,7 +566,8 @@ fn together( k: u32, c: vec3i, paths: f32 ) -> vec4f {
 		let v = known_now( k, c + e, goes[ e.z + 2 ] );
 		if ( v.w <= 0.0 ) { continue; }
 		let there = told_now( k, c + e );
-		let times = select( 0.0, log2( max( there, 1e-20 ) / max( here, 1e-20 ) ), min( there, here ) > 0.0 );
+		// ( of a stroke of lightning so few paths tell that what is unlike is luck )
+		let times = select( 0.0, log2( max( there, 1e-20 ) / max( here, 1e-20 ) ), ! ALONE && min( there, here ) > 0.0 );
 		s += v.w * exp2( - dot( vec3f( e * e ), soft ) - UNLIKE * times * times ) * vec4f( min( v.xyz, most ), 1.0 );
 
 	}
@@ -588,9 +601,7 @@ fn tell( @builtin( global_invocation_id ) which: vec3u ) {
 		near[ n ] = known_now( g.w, c + e, goes[ e.z + 2 ] );
 
 	}
-	var s = vec4f( 0.0 );
-	if ( ALONE ) { s = settled( g.w, c ); } else { s = together( g.w, c, told_of( at, g.w, g.xyz ) ); }
-	let v = told_light( s, 1.0 );
+	let v = told_light( together( g.w, c, told_of( at, g.w, g.xyz ) ), 1.0 );
 	ways[ i ].l = v.xyz;
 	ways[ i ].much = v.w;
 

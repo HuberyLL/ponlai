@@ -22,6 +22,8 @@ const ring = ( at: Place, far: number, uneven: number, near: number, edge: numbe
 
 /** points by the way they lie from the middle of the world ( degrees, from east round by south ) and how far ( kilometres ) */
 const about = ( ...points: [ number, number ][] ): Place[] => points.map( ( [ way, far ] ) => [ 1000 * far * Math.cos( way * Math.PI / 180 ), 1000 * far * Math.sin( way * Math.PI / 180 ) ] );
+/** where the air of a place lies: all of it from `edge` metres inside on */
+const airy = ( area: Place[], edge: number ): Sketch => ( { area, edge, rough: 900 } );
 
 /** all of a country and, over so many metres, what goes over into it */
 const fading = ( area: Place[], edge: number ): Sketch => ( { area, edge, rough: 900 } );
@@ -121,6 +123,7 @@ const WALL: Place[] = [ ...HIGH, HIGH[ 0 ] ];
 const HERBS: Place = [ - 30500, - 4300 ];
 /** the running sands, with one green valley open to the sea in them, where what fell from the sky has left a bowl, and the tables left standing in the northern part of them */
 const SANDS: Place[] = about( [ 112, 34 ], [ 122, 28.5 ], [ 136, 27 ], [ 150, 28.5 ], [ 161, 33 ], [ 164, 40 ], [ 162, 50 ], [ 147, 49 ], [ 137, 51 ], [ 134, 50 ], [ 133.4, 36.4 ], [ 122.6, 36.4 ], [ 122, 49 ], [ 113, 49 ] );
+/** the middle of that bowl */
 const CRATER: Place = about( [ 128, 40 ] )[ 0 ];
 const TABLES: Place[] = about( [ 141, 33 ], [ 150, 32.5 ], [ 159, 36 ], [ 160, 44 ], [ 150, 45 ], [ 142, 44 ] );
 
@@ -760,6 +763,18 @@ export const realm: Recipe = {
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
+	// ( each reaches so far beyond its ground that who sees all of a place from outside stands in its air already, and comes into it over kilometres )
+	airs: {
+		high: airy( round( MOUNTAIN, 15000 ), 6500 ), burnt: airy( round( [ FIRE[ 0 ] + 2000, FIRE[ 1 ] + 500 ], 10000, 0.1 ), 5000 ), sands: airy( SANDS, 5000 ),
+		ice: airy( [ [ - 22500, - 60000 ], [ - 22500, - 31500 ], [ - 19500, - 28500 ], [ 0, - 28500 ], [ 17500, - 28500 ], [ 24500, - 32000 ], [ 29500, - 38500 ], [ 29500, - 60000 ] ], 5500 ),
+		gloom: airy( round( [ DARKEST[ 0 ] + 800, DARKEST[ 1 ] - 2000 ], 15000, 0.12 ), 6000 ), rent: airy( round( BROKEN, 15500, 0.1 ), 7000 ),
+		dusk: airy( [ [ - 60000, - 21000 ], [ - 31500, - 21000 ], [ - 28000, - 9000 ], [ - 28000, 2000 ], [ - 30500, 13000 ], [ - 38000, 16500 ], [ - 60000, 14000 ] ], 5000 ),
+		jade: airy( [ [ - 17000, 25000 ], [ 23000, 25000 ], [ 27000, 36000 ], [ 22000, 60000 ], [ - 18000, 60000 ], [ - 20500, 40000 ] ], 7000 ),
+		pearl: airy( round( ISLAND, 14500, 0.1 ), 6500 ), dawn: airy( round( about( [ 2, 41 ] )[ 0 ], 14000, 0.1 ), 6500 ), abyss: airy( round( HOLE, 12500 ), 6000 ),
+		thunder: airy( round( THUNDER, 8000 ), 4000 ), ink: airy( round( [ LAKE[ 0 ], LAKE[ 1 ] + 700 ], 6300 ), 3000 ), foxes: airy( round( FOXES, 9000 ), 4500 ),
+		winged: airy( round( about( [ 45, 39 ] )[ 0 ], 10500, 0.1 ), 4000 ), field: airy( [ [ - 18000, 900 ], [ - 10500, 200 ], [ - 2500, - 200 ], [ 300, 4500 ], [ - 2000, 9000 ], [ - 9000, 7600 ], [ - 16500, 9000 ] ], 2200 ),
+		dew: airy( round( CRATER, 9000 ), 4500 ),
+	},
 	liquids: {
 		// the ring round the great mountain holds nothing up, not even a feather; the river from each of its corners has a colour of its own; where the flood was dammed three times stands what ran out of the one with nine heads
 		sea: {

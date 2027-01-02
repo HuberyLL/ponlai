@@ -2,7 +2,7 @@
 export { OpenWorld, type Sight } from './World.ts';
 export type { Told as Surfaced } from './light/Around.ts';
 export { viewFrom } from './maths.ts';
-export { Sky } from './air/Sky.ts';
+export { Sky, SKY_SEED } from './air/Sky.ts';
 export { surfacesOf, type Baked } from './land/Surfaces.ts';
 export { Footing } from './land/Footing.ts';
 export { Things, type Built } from './things/Things.ts';

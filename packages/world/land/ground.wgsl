@@ -19,14 +19,18 @@ const ASH = vec3f( 0.62, 0.58, 0.58 );
 
 struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32 }     // the last: how deep rain stands there, metres
 struct Taken { colour: vec3f, high: f32, slope: vec2f, rough: f32, open: f32 }
-/** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place. */
-struct Laid { at: array<vec3f, 3>, w: vec3f, whole: f32 }
+/** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place; and how wide that look is, in doublings of the square. */
+struct Laid { at: array<vec3f, 3>, w: vec3f, whole: f32, wide: f32 }
 
 fn laidAt( layer: u32, uv: vec2f, du: vec2f, dv: vec2f ) -> Laid {
 
 	var out: Laid;
 	// ( where a pixel is as wide as a quarter of the square, one look at it is all of it; it goes over into that little by little )
-	out.whole = smoothstep( 0.03, 0.0625, max( dot( du, du ), dot( dv, dv ) ) );
+	let long = max( dot( du, du ), dot( dv, dv ) );
+	out.whole = smoothstep( 0.03, 0.0625, long );
+	let over = du.x * dv.y - du.y * dv.x;
+	// ( as the sampler takes it: no more than eight times as long as it is broad )
+	out.wide = log2( WIDELY * sqrt( max( long / 64, over * over / max( long, 1e-12 ) ) ) + 1e-9 );
 	if ( out.whole >= 1 ) { return out; }
 	let k = uv * 1.6;
 	let skew = vec2f( k.x - k.y * 0.57735027, k.y * 1.15470054 );
@@ -51,10 +55,12 @@ fn turning( turn: f32 ) -> mat2x2f {
 	return mat2x2f( c, s, -s, c );
 
 }
+/** From so wide a look on the smallest two copies of the square tell it all, and it need not be drawn out: that took up to eight looks at the same few dots. */
+const ALL_OF_IT = -1.0;
 /** So little of a piece is not looked at. */
 const HARDLY = 0.02;
-/** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off, and dunes lie bare for as far: what is left of their lights and darks there would come again in rows and columns. */
-fn widely( layer: u32 ) -> f32 { return select( 1.0, 4.0, layers[ layer ].sheer == 0 || layer == SAND ); }
+/** How much wider than a pixel the one look at the whole square is: what is left of its lights and darks there would come again in rows and columns. */
+const WIDELY = 4.0;
 /** What the years make of the grains and the stones of a desert: iron coats them, and they are golden where those of a shore are pale. */
 fn rustOf( layer: u32 ) -> vec3f {
 
@@ -70,7 +76,8 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 	var all = vec4f( 0 );
 	if ( ( *l ).whole > 0 ) {
 
-		let c = textureSampleGrad( layerColours, repeating, uv, layer, widely( layer ) * du, widely( layer ) * dv );
+		var c: vec4f;
+		if ( ( *l ).wide > ALL_OF_IT ) { c = textureSampleLevel( layerColours, repeating, uv, layer, f32( textureNumLevels( layerColours ) ) - 1 + ( *l ).wide ); } else { c = textureSampleGrad( layerColours, repeating, uv, layer, WIDELY * du, WIDELY * dv ); }
 		all = vec4f( c.rgb * c.rgb, c.a );
 		if ( ( *l ).whole >= 1 ) { return all; }
 
@@ -95,7 +102,12 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
 
 	var all = vec4f( 0 );
-	if ( l.whole > 0 ) { all = reliefOne( layer, uv, widely( layer ) * du, widely( layer ) * dv, 0 ); if ( l.whole >= 1 ) { return all; } }
+	if ( l.whole > 0 ) {
+
+		if ( l.wide > ALL_OF_IT ) { all = slopeIn( textureSampleLevel( layerShapes, repeating, uv, layer, f32( textureNumLevels( layerShapes ) ) - 1 + l.wide ) ); } else { all = reliefOne( layer, uv, WIDELY * du, WIDELY * dv, 0 ); }
+		if ( l.whole >= 1 ) { return all; }
+
+	}
 	var sum = vec4f( 0 );
 	var much = 0.0;
 	for ( var k = 0; k < 3; k ++ ) {
@@ -111,9 +123,14 @@ fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
 fn reliefOne( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, turn: f32 ) -> vec4f {
 
 	let m = turning( turn );
-	let shape = textureSampleGrad( layerShapes, repeating, m * uv, layer, m * du, m * dv );
+	let shape = slopeIn( textureSampleGrad( layerShapes, repeating, m * uv, layer, m * du, m * dv ) );
+	return vec4f( shape.xy * m, shape.zw );
+
+}
+fn slopeIn( shape: vec4f ) -> vec4f {
+
 	let n = shape.xy * 2 - 1;
-	return vec4f( ( -n / sqrt( max( 0.04, 1 - dot( n, n ) ) ) ) * m, shape.zw );
+	return vec4f( -n / sqrt( max( 0.04, 1 - dot( n, n ) ) ), shape.zw );
 
 }
 /** One surface where it is laid at `at`, metres. */
@@ -165,14 +182,15 @@ fn cracksAt( at: vec3f, along: vec2f, wide: f32 ) -> vec3f {
 		let seen = 1 - smoothstep( 0.14, 0.42, wide / long );
 		if ( seen <= 0 ) { break; }
 		let own = f32( k ) * 7.31;
+		// ( none runs on for ever: each is deep in one place and gone in the next, and so no line can be followed over the wall )
+		let round = at.xz + 2.6 * long * vec2f( mess( vec2f( at.y / ( 2.3 * long ), own + 11.9 ) ), mess( vec2f( at.y / ( 1.9 * long ), own + 23.3 ) ) );
+		let holds = smoothstep( vec2f( 0.3, 0.52 ), vec2f( 0.72, 0.85 ), vec2f( mess( round / ( 1.9 * long ) + own + 5.7 ), mess( round.yx / ( 1.3 * long ) + own + 31.1 ) ) );
+		if ( all( holds <= vec2f( 0 ) ) ) { long /= 2.7; continue; }
 		// ( they lean and wander a little as they go down, and the beds of the rock dip )
 		let about = at.xz / ( 3.1 * long );
 		let lean = vec2f( mess( about + own ), mess( about.yx + own + 19.7 ) );
 		let p = at.xz / long + 0.9 * vec2f( mess( vec2f( at.y / ( 5.3 * long ) + 2 * lean.x, own ) ), mess( vec2f( at.y / ( 5.3 * long ) + 2 * lean.y, own + 3.5 ) ) );
 		let q = vec2f( at.y / ( 1.7 * long ) + 0.9 * lean.x, own + 2.5 + 0.8 * lean.y );
-		// ( none runs on for ever: each is deep in one place and gone in the next, and so no line can be followed over the wall )
-		let round = at.xz + 2.6 * long * vec2f( mess( vec2f( at.y / ( 2.3 * long ), own + 11.9 ) ), mess( vec2f( at.y / ( 1.9 * long ), own + 23.3 ) ) );
-		let holds = smoothstep( vec2f( 0.3, 0.52 ), vec2f( 0.72, 0.85 ), vec2f( mess( round / ( 1.9 * long ) + own + 5.7 ), mess( round.yx / ( 1.3 * long ) + own + 31.1 ) ) );
 		let here = abs( vec2f( mess( p ), mess( q ) ) * 2 - 1 );
 		let there = abs( vec2f( mess( p + E * along ), mess( q + vec2f( E, 0 ) ) ) * 2 - 1 );
 		// ( faces that lean together in a crease, more than lines on a flat wall )
@@ -217,9 +235,15 @@ const CROWNS = vec2f( 250, 700 );
 /** How wide a crown is and how high it stands out, metres. */
 const CROWN = 8.5;
 
+/** Turf is as dark between its blades as the ground of anything that grows close. Near by they stand there themselves and hide that; over so many metres they give way to the turf that is
+ * painted, and then it stands for their tips, which is what is seen of a meadow from afar: so open to the sky as those are. Else a slope in the shade of a mountain is black. */
+const THINS = vec2f( 8, 60 );
+const TIPS = 0.85;
+
 fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, pixel: vec2f ) -> Surface {
 
 	let near = 1 - smoothstep( 9.0, 22.0, far );
+	let blades = smoothstep( THINS.x, THINS.y, far );
 	let wide = max( length( dx ), length( dy ) );
 	let lies = sharesAt( at, n, what, wide );
 	var share = lies.share;
@@ -257,7 +281,9 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	var which: array<u32, 3>;
 	var stands: array<f32, 3>;
 	var many = 0u;
-	if ( bare < 0.995 ) {
+	// ( what closed snow lies over from so far off that its own small rises are finer than a pixel is not asked for: nothing of it is left below )
+	let buried = bare <= 0.005 && wide > 0.6 && snowOn( at, n, seen.w, 1.0, wide ) >= 1;
+	if ( bare < 0.995 && ! buried ) {
 
 		// ( sand passes into the sand of the sea's floor without an edge )
 		let blends = select( 0.022, 0.2, over < 0.3 );
@@ -290,6 +316,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 			let g = 1 / layers[ which[ k ] ].wide;
 			let relief = reliefOf( which[ k ], laid * g, lx * g, ly * g, laids[ k ] );
 			var t = Taken( got[ k ].rgb * mix( vec3f( 1 ), rustOf( which[ k ] ), lies.dry * ( 1 - lies.burnt ) ), got[ k ].a, relief.xy, relief.z, relief.w );
+			if ( which[ k ] == TURF ) { t.open = mix( t.open, TIPS, blades ); }
 			if ( near > 0 ) {
 
 				let g = grainOf( which[ k ], laid, lx, ly );

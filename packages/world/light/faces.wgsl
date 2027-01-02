@@ -1,13 +1,15 @@
-// needs: common.wgsl ( of the light )
+// needs: common.wgsl ( of the light ), `SINKS` ( water/Liquids.ts )
 // What a pixel of the world shows, as the light asks it: the stand-in for render/light/faces.wgsl. What it is stands in the fourth
 // number of `moves`: 0 the ground, 1 grass, from 2 to 2.45 a far plant ( frame.wgsl `FAR_PLANT` ), from 3 on what the things are made of, from 259 on what the guests are, 291 the ground under a puddle. What lies farther off than
-// this light goes is as if it were not there: light.wgsl lights it.
+// this light goes, or deep under water, is as if it were not there: light.wgsl lights it.
 @group( 0 ) @binding( 3 ) var moves: texture_2d<f32>;
 @group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 6 ) var rests: texture_2d<u32>;                    // of a thing: the way its triangle faces, and how far the wind has brought it ( settle.wgsl )
 @group( 0 ) @binding( 24 ) var<uniform> whats: array<vec4f, 292>;        // of each of those: its kind ( common.wgsl ), what part of it is glossy, and how strong its gloss is
 
 @group( 0 ) @binding( 4 ) var colours: texture_2d<f32>;
+@group( 0 ) @binding( 25 ) var fronts: texture_depth_2d;                 // how deep the picture is with the water before it
+@group( 0 ) @binding( 26 ) var sunken: texture_2d<f32>;                  // what of the lamp's light comes down through that, and how deep it is ( sunken.wgsl )
 
 const REACHES_TO = 400.0;
 /** From here on that number says that the pixel tells of itself what it is, for no other is made of the same ( guests/writes.wgsl ): then `moves` holds how it glows, and `rests` its kind and how it shines. */
@@ -22,7 +24,7 @@ fn filmed( rough: f32 ) -> f32 { return smoothstep( 0.4, 0.19, rough ) * step( 0
 fn kindAt( pixel: vec2u ) -> vec4u {
 
 	let far = textureLoad( depth, pixel, 0 );
-	if ( far * REACHES_TO < eye.at.w ) { return vec4u( 0 ); }
+	if ( far * REACHES_TO < eye.at.w || ( textureLoad( fronts, pixel, 0 ) > far && abs( textureLoad( sunken, pixel, 0 ).a ) > SINKS ) ) { return vec4u( 0 ); }
 	let which = textureLoad( moves, pixel, 0 ).w;
 	if ( which > SAYS_ITSELF ) { let own = textureLoad( rests, pixel, 0 ); return vec4u( ( own.y & 255 ) + 1, own.y >> 8, own.z & 255, 0 ); }
 	let what = whats[ u32( which + 0.5 ) ];

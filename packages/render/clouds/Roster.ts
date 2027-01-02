@@ -146,8 +146,10 @@ interface Born { from: number; long: number; x: number; y: number; life: Life; n
 export interface RosterOptions {
 	library: Library;
 	seed: number;
-	/** the weather over the middle of the world at a time */
-	weather( t: number ): Weather;
+	/** the weather over the middle of the world at a time; at a place that is told, the one that it has of its own, if it has any ( `apart` ) */
+	weather( t: number, at?: readonly [ number, number ] ): Weather;
+	/** whether a place has another weather than all else, m */
+	apart?( at: readonly [ number, number ] ): boolean;
 	/** m/s that the whole sky rides on */
 	carried?: readonly [ number, number ];
 	/** s/m: weather comes over the sea with the wind, and a place far off has that many seconds later's */
@@ -223,7 +225,7 @@ export class Roster {
 
 			const u = hash( i, j, slot * 4 + key ), v = hash( i, j, slot * 4 + 1 + key ), x = ( i + v[ 0 ] ) * side, y = ( j + v[ 1 ] ) * side;
 			// where it is when it is born: the weather of that place decides
-			const px = x + carried[ 0 ] * at, py = y + carried[ 1 ] * at, now = this.weather( at + ahead * long + LATE * Math.round( ( px * front[ 0 ] + py * front[ 1 ] ) / LATE ) ), [ many, from, to ] = now[ kind ];
+			const px = x + carried[ 0 ] * at, py = y + carried[ 1 ] * at, when = at + ahead * long + LATE * Math.round( ( px * front[ 0 ] + py * front[ 1 ] ) / LATE ), now = this.options.apart?.( [ px, py ] ) ? this.options.weather( when, [ px, py ] ) : this.weather( when ), [ many, from, to ] = now[ kind ];
 			if ( u[ 0 ] >= many || u[ 0 ] >= many * step( from, to, damp( x, y, seed ) ) * ( 1 - now.ebb * step( 5e3, 15e3, Math.hypot( px, py ) ) ) ) continue;
 			const w = hash( i, j, slot * 4 + 2 + key ), sister = library.has( low ) && hash( i, j, slot * 4 + 3 + key )[ 0 ] >= now.tall, lives = library.get( sister ? low : kind )!, small = kind === 'puffs';
 			// many small ones, few large

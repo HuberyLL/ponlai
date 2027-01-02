@@ -22,7 +22,7 @@ export interface AloftOptions {
 	front: V2;
 }
 /** A layer over the whole sky, but for where it is and how damp. */
-export type Laid = Omit<Sheet, 'page' | 'shift' | 'front' | 'soon' | 'slip' | 'rise' | 'air'>;
+export type Laid = Omit<Sheet, 'page' | 'shift' | 'front' | 'soon' | 'slip' | 'rise' | 'air' | 'mid' | 'strays' | 'heaps'>;
 export const PLAIN: Laid = { base: 0, turn: 0, wide: 1, tall: 1, swing: 0, patch: 9000, piece: 4000, rough: 0.1, eddy: 640, seed: 1, long: 1, crisp: 0, ebb: 0, rim: 20e3, torn: 0, steep: 4, sharp: 1, faint: 1, fine: 0, foot: 0 };
 /** The times that a layer's damp is told for: so many of them, s apart, the third of them now (shape.wgsl). */
 export const TIMES = 16, SOON = 800;

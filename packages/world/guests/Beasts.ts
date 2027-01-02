@@ -69,10 +69,10 @@ export class Beasts implements Guest {
 
 	cast( pass: RenderPass, map: CastMap, holds: readonly boolean[] ): void { this.drawn.cast( pass, { ...map, holds } ); }
 
-	comb( pass: ComputePass, { width, height, moves, rests, colours, facing, bodies }: Combed ): void {
+	comb( pass: ComputePass, { width, height, ids, rests, colours, facing, bodies }: Combed ): void {
 
 		const { eye, clip } = this.view!;
-		this.drawn.comb( pass, groom, { moves, rests, colours, facing, bodies }, ( one ) => {
+		this.drawn.comb( pass, groom, { ids, rests, colours, facing, bodies }, ( one ) => {
 
 			// ( the eight corners of the cube round it; one of them behind the eye, and it is asked for everywhere )
 			const low = [ 1, 1 ], high = [ - 1, - 1 ];

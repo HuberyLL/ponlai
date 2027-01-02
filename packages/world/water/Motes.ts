@@ -6,7 +6,7 @@ import { BUFFER, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from
 import { Specks } from '../../render/light/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import speck from '../../render/light/speck.wgsl?raw';
-import type { Guest, Lit } from '../guests/Guest.ts';
+import type { Draws, Guest, Lit } from '../guests/Guest.ts';
 import type { View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { STEAM } from './Glare.ts';
@@ -40,13 +40,13 @@ export class Motes implements Guest {
 	/** Whether there are any. */
 	get some(): boolean { return this.much > LEAST; }
 
-	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): void {
+	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): Draws {
 
 		const { kit, numbers, much, shines } = this, { eye, toward } = view as View, along = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1, specks = this.specks ??= new Specks( kit, COUNT );
 		kit.device.queue.writeBuffer( numbers, 0, Float32Array.of( time, OPEN, BEYOND, much, eye[ 0 ] + toward[ 0 ] / along * BEFORE, eye[ 1 ], eye[ 2 ] + toward[ 2 ] / along * BEFORE, shines ) );
 		kit.computing( 'motes', ( pass ) => kit.compute( 'motes', [ common, speck, frame, STEAM, code ], 'motes' ).run( pass, { ...this.lies, eye: seen.eye, floating: numbers, specks: specks.all, frame: uniform }, COUNT / 64 ) );
 		light.air( specks, seen, turn );
-		specks.late( seen, gathered, light.mist );
+		return specks.late( seen, gathered, light.mist );
 
 	}
 

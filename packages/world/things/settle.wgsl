@@ -15,6 +15,8 @@
 @group( 0 ) @binding( 11 ) var facing: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 12 ) var moves: texture_storage_2d<rgba16float, write>;        // how far the wind has taken it since the last picture, metres; and what it is made of ( light/faces.wgsl )
 @group( 0 ) @binding( 13 ) var rests: texture_storage_2d<rgba16uint, write>;         // the way its triangle faces the eye, and how far the wind has taken it from where it rests ( light/shown.wgsl )
+@group( 0 ) @binding( 15 ) var depths: texture_depth_2d;
+@group( 0 ) @binding( 16 ) var fronts: texture_depth_2d;                             // with the water before it
 
 /** Of what moves by itself ( Things.ts `Rider` ): the rows of its matrix now, and those of the last picture. */
 struct Ride { a: vec4f, b: vec4f, c: vec4f, wasA: vec4f, wasB: vec4f, wasC: vec4f }
@@ -55,8 +57,8 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
 	let id = textureLoad( ids, at.xy, 0 ).x;
-	// ( the ground, or grass and far trees: Things.ts `drawn` )
-	if ( id >= 0xfffffffe ) { return; }
+	// ( the ground, or what tells of itself: Things.ts `drawn` )
+	if ( id >= 0xffff0000 ) { return; }
 	let uv = ( vec2f( at.xy ) + 0.5 ) * frame.size.zw;
 	let way = wayOf( &frame, uv );
 	let a = ask( id, frame.eye.xyz, way, wayOf( &frame, uv + vec2f( frame.shown.z, 0 ) ), wayOf( &frame, uv + vec2f( 0, frame.shown.w ) ) );
@@ -135,7 +137,8 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 		before = vec3f( dot( ride.wasA, q ), dot( ride.wasB, q ), dot( ride.wasC, q ) );
 
 	}
-	textureStore( moves, at.xy, vec4f( now - before, f32( a.material + 3 ) ) );
+	// ( the water before it has told how far it has gone )
+	if ( textureLoad( fronts, at.xy, 0 ) <= textureLoad( depths, at.xy, 0 ) ) { textureStore( moves, at.xy, vec4f( now - before, f32( a.material + 3 ) ) ); }
 	let own = select( a.flat_, - a.flat_, dot( a.flat_, v ) < 0 );
 	textureStore( rests, at.xy, vec4u( pack4x8snorm( vec4f( flat8( own ), 0, 0 ) ), bitcast<vec3u>( vec3i( round( clamp( now - a.rest, vec3f( -0.5 ), vec3f( 0.5 ) ) * 65534 ) ) ) ) & vec4u( 0xffff ) );
 	textureStore( facing, at.xy, vec4f( flat8( n ), 1, toldOf( through, agree ) ) );

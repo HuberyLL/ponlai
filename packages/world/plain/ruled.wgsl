@@ -1,8 +1,9 @@
-// needs: frame.wgsl, guest.wgsl
+// needs: frame.wgsl
 // Lines on the ground ( Ruled.ts ).
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var<uniform> how: vec4f;      // cells each way, how wide one is, how strong the lines are, whether there are fine ones
 @group( 0 ) @binding( 2 ) var<storage, read> heights: array<f32>;
+@group( 0 ) @binding( 3 ) var ids: texture_2d<u32>;          // 0xffffffff where the ground itself is seen ( things/Things.ts `drawn` )
 
 struct Over { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f }
 
@@ -37,7 +38,7 @@ fn linesAt( v: vec2f, wide: vec2f ) -> vec2f { return ( 1 - min( abs( fract( v -
 		if ( middle.x > 0.01 ) { colour = vec3f( 0.02, 0.05, 0.4 ); much = max( much, middle.x * 0.9 ); }
 
 	}
-	if ( much < 0.004 ) { discard; }
+	if ( much < 0.004 || textureLoad( ids, vec2u( i.clip.xy ), 0 ).x != 0xffffffff ) { discard; }
 	return vec4f( sqrt( colour ), much );
 
 }

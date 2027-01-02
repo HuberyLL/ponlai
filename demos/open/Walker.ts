@@ -1,6 +1,6 @@
 // Moves the eye through the open world: on foot, in the air, or from above as a game's camera does.
-import type { SkyName } from '../../packages/render/heavens/index.ts';
-import type { Sight, OpenWorld } from '../../packages/world/index.ts';
+import { weathersFrom, type SkyName } from '../../packages/render/heavens/index.ts';
+import { SKY_SEED, type Sight, type OpenWorld } from '../../packages/world/index.ts';
 
 type Way = 'walk' | 'fly' | 'above';
 type Vec = Sight[ 'eye' ];
@@ -10,10 +10,12 @@ const TALL = 1.7, NEAR = 0.5;
 const RAIL = { near: 8, far: 60, low: 0.26, steep: 0.87 };
 /** on foot one gets up what is no higher than this, metres, and what rises no more than so much for each metre */
 const STEP = 0.2, STEEP = 0.9;
-const SKIES: readonly SkyName[] = [ 'fair', 'cloudy', 'overcast', 'rain', 'storm' ];
+const SKIES: readonly SkyName[] = [ 'fair', 'cloudy', 'mist', 'overcast', 'rain', 'storm' ];
 /** where one begins in the great world: in a meadow before a lone mountain; and in a world too small to have that place */
 const MEADOW = { x: - 4008, z: 4392, turn: - 2.16, lift: 0.03 }, MIDDLE = { x: 0, z: 1500, turn: 0, lift: - 0.08 };
 const SPEED: Record<Way, number> = { walk: 5, fly: 40, above: 18 };
+/** hours that go by in a second: a day takes forty minutes */
+const HOURS = 0.01;
 /** in the air one goes faster the higher one is over the ground: by so many metres twice as fast, and so many times at most */
 const LOFTY = 160, SWIFT = 9;
 
@@ -26,6 +28,9 @@ export class Walker {
 	private hour: number;
 	private readonly hours: number;
 	private weather: SkyName;
+	/** the weathers that follow; none where the address asks for one */
+	private then: Sight[ 'then' ];
+	private readonly changes: boolean;
 	private far = 28;
 	private readonly on: Vec;
 	private readonly pace: Vec = [ 0, 0, 0 ];
@@ -43,8 +48,10 @@ export class Walker {
 		this.turn = n( 'turn', from.turn );
 		this.lift = n( 'lift', from.lift );
 		this.hour = n( 'hour', 9.2 );
-		this.hours = n( 'hours', 0 );
+		this.hours = n( 'hours', HOURS );
 		this.weather = ( query.get( 'weather' ) as SkyName | null ) ?? 'fair';
+		this.changes = ! query.has( 'weather' );
+		this.comes();
 		this.way = ( query.get( 'way' ) as Way | null ) ?? 'walk';
 		addEventListener( 'keydown', ( e ) => {
 
@@ -54,7 +61,7 @@ export class Walker {
 			// ( from the hour it is )
 			const by = ( { BracketRight: 1, BracketLeft: - 1 } as Record<string, number> )[ e.code ];
 			if ( by ) this.hour = ( world.sky.hour + by + 24 ) % 24;
-			if ( e.code === 'KeyC' ) { this.hour = world.sky.hour; this.weather = SKIES[ ( SKIES.indexOf( this.weather ) + 1 ) % SKIES.length ]; }
+			if ( e.code === 'KeyC' ) { this.hour = world.sky.hour; this.weather = SKIES[ ( SKIES.indexOf( this.weather ) + 1 ) % SKIES.length ]; this.comes(); }
 
 		} );
 		addEventListener( 'keyup', ( e ) => this.held.delete( e.code ) );
@@ -83,6 +90,9 @@ export class Walker {
 		return { x, y, z, turn: this.turn.toFixed( 3 ), lift: this.lift.toFixed( 3 ), hour: this.world.sky.hour.toFixed( 2 ), weather: this.weather, way: this.way };
 
 	}
+
+	/** What comes after the weather there is. */
+	private comes(): void { this.then = this.changes ? weathersFrom( SKY_SEED, this.weather ) : undefined; }
 
 	private go( way: Way ): void {
 
@@ -145,6 +155,7 @@ export class Walker {
 		look.hour = this.hour;
 		look.hours = this.hours;
 		look.weather = this.weather;
+		look.then = this.then;
 		look.time = now;
 
 	}
@@ -171,8 +182,8 @@ export class Walker {
 	/** `happens`: what the page lets happen just now ( Tries.ts ). */
 	says( look: Sight, missing: number, happens = '' ): string {
 
-		const { hour } = this.world.sky;
-		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   F something happens   wheel distance\nsound:   G a fight   V somebody calls out   N what is heard   M on and off\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ look.weather }${ happens && `   ${ happens }` }${ missing ? `   loading ${ missing }` : '' }`;
+		const { world } = this, { hour } = world.sky;
+		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   F something happens   wheel distance\nsound:   G a fight   V somebody calls out   N what is heard   M on and off\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ world.sky.weather }${ happens && `   ${ happens }` }${ missing ? `   loading ${ missing }` : '' }`;
 
 	}
 

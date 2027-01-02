@@ -4,6 +4,7 @@
 // is laid along its way ( falls.wgsl ). At the foot stands the mist that the falling water stirs up ( air/fog.wgsl ).
 import { BUFFER, type GpuBuffer, type Kit } from '../../render/detail/index.ts';
 import type { Vec } from '../maths.ts';
+import { Balls, Roomy } from './Balls.ts';
 import { NUMBERS } from './Rivers.ts';
 
 /** what is steeper falls, rise over run; what falls less far stays part of the river, metres; a ledge that is longer ends a fall, metres */
@@ -17,6 +18,8 @@ const KEEPS = 0.45;
 /** how many clouds of mist are told of at once, and from how far off, metres */
 export const MISTS = 12;
 const SEEN = 9000;
+/** a thread of water that looks less wide than so many pixels is not drawn */
+const THREAD = 0.6;
 const ROW = 8;
 
 interface Cloud { at: Vec; wide: number; thick: number }
@@ -31,15 +34,21 @@ export class Falls {
 	/** which of the rivers' pieces fall: they have no face of their own */
 	readonly dropped: ReadonlySet<number>;
 	private readonly kit: Kit;
-	private readonly balls: Float32Array;
+	private readonly balls: Balls;
+	/** which stretch each of them holds */
+	private readonly holds: Uint32Array;
 	private readonly list: Uint32Array<ArrayBuffer>;
 	private readonly clouds: Cloud[] = [];
+	private readonly room = new Roomy();
+	/** how many stretches were found last, and the clouds that are near enough */
+	private many = 0;
+	private near: Cloud[] = [];
 
 	/** `told`: the rivers' pieces, `after`: which comes after each, or - 1; `stiffAt`: how sluggish the liquid at a place is, for what is so stirs up no mist. */
 	constructor( kit: Kit, told: Float32Array, after: ArrayLike<number>, private readonly stiffAt: ( x: number, z: number ) => number ) {
 
 		this.kit = kit;
-		const rows: number[] = [], balls: number[] = [], dropped = new Set<number>(), count = told.length / NUMBERS, steep = ( k: number ): boolean => told[ k * NUMBERS + 16 ] > STEEP, led = new Uint8Array( count );
+		const rows: number[] = [], balls: number[] = [], holds: number[] = [], dropped = new Set<number>(), count = told.length / NUMBERS, steep = ( k: number ): boolean => told[ k * NUMBERS + 16 ] > STEEP, led = new Uint8Array( count );
 		for ( let k = 0; k < count; k ++ ) if ( steep( k ) && after[ k ] >= 0 && steep( after[ k ] ) ) led[ after[ k ] ] = 1;
 		for ( let first = 0; first < count; first ++ ) {
 
@@ -56,12 +65,13 @@ export class Falls {
 			const tail = run.splice( steeps ), high = told[ first * NUMBERS + 1 ] - told[ run[ run.length - 1 ] * NUMBERS + 9 ];
 			if ( high < LEAST ) continue;
 			for ( const k of run ) dropped.add( k );
-			this.follow( told, run, tail, high, rows, balls );
+			this.follow( told, run, tail, high, rows, balls, holds );
 
 		}
 		this.dropped = dropped;
-		this.balls = Float32Array.from( balls );
-		this.list = new Uint32Array( Math.max( 1, balls.length / 5 ) );
+		this.balls = new Balls( Float32Array.from( balls ) );
+		this.holds = Uint32Array.from( holds );
+		this.list = new Uint32Array( Math.max( 1, holds.length ) );
 		this.rows = kit.filled( 'falls', Float32Array.from( rows.length ? rows : new Array<number>( 2 * ROW ).fill( 0 ) ) );
 		this.stretches = kit.buffer( 'falls seen', this.list.byteLength );
 		this.mists = kit.buffer( 'mist of falls', ( 1 + 2 * MISTS ) * 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
@@ -69,7 +79,7 @@ export class Falls {
 	}
 
 	/** Lets a drop go at the lip and lays a row wherever it has come a good way on. */
-	private follow( told: Float32Array, run: readonly number[], tail: readonly number[], high: number, rows: number[], balls: number[] ): void {
+	private follow( told: Float32Array, run: readonly number[], tail: readonly number[], high: number, rows: number[], balls: number[], holds: number[] ): void {
 
 		// the rock under the river's middle: how far from the lip, x, height, z, half as wide
 		const line: number[][] = [];
@@ -122,7 +132,9 @@ export class Falls {
 		for ( let k = from; k + 1 < to; k ++ ) {
 
 			const a = k * ROW, b = a + ROW;
-			balls.push( ( rows[ a ] + rows[ b ] ) / 2, ( rows[ a + 1 ] + rows[ b + 1 ] ) / 2, ( rows[ a + 2 ] + rows[ b + 2 ] ) / 2, Math.hypot( rows[ b ] - rows[ a ], rows[ b + 1 ] - rows[ a + 1 ], rows[ b + 2 ] - rows[ a + 2 ] ) / 2 + 1.6 * half + 2, k );
+			const far = Math.hypot( rows[ b ] - rows[ a ], rows[ b + 1 ] - rows[ a + 1 ], rows[ b + 2 ] - rows[ a + 2 ] ) / 2 + 1.6 * half + 2;
+			balls.push( ( rows[ a ] + rows[ b ] ) / 2, ( rows[ a + 1 ] + rows[ b + 1 ] ) / 2, ( rows[ a + 2 ] + rows[ b + 2 ] ) / 2, far, far );
+			holds.push( k );
 
 		}
 		// ( what a thread of water stirs up blows away unseen )
@@ -136,25 +148,22 @@ export class Falls {
 	/** Finds what is seen, and which clouds count; gives how many stretches that is. `planes`: maths.ts `planesOf`; `fine`: how many pixels a metre is at a metre's distance. */
 	find( planes: Float32Array, eye: Vec, fine: number ): number {
 
-		const { balls, list, kit } = this;
-		let to = 0;
-		for ( let k = 0; k < balls.length; k += 5 ) {
+		const { balls, holds, list, kit, room } = this, away = ( { at }: Cloud ): number => Math.hypot( at[ 0 ] - eye[ 0 ], at[ 1 ] - eye[ 1 ], at[ 2 ] - eye[ 2 ] );
+		if ( ! room.holds( planes, eye, fine ) ) {
 
-			const x = balls[ k ], y = balls[ k + 1 ], z = balls[ k + 2 ], r = balls[ k + 3 ];
-			let seen = true;
-			for ( let p = 0; p < 24 && seen; p += 4 ) seen = planes[ p ] * x + planes[ p + 1 ] * y + planes[ p + 2 ] * z + planes[ p + 3 ] > - r;
-			// ( a thread of water that is no pixel wide )
-			if ( seen && r * fine > 0.6 * Math.hypot( x - eye[ 0 ], y - eye[ 1 ], z - eye[ 2 ] ) ) list[ to ++ ] = balls[ k + 4 ];
+			const to = this.many = balls.find( planes, eye, THREAD / fine, room, list, 0 );
+			for ( let k = 0; k < to; k ++ ) list[ k ] = holds[ list[ k ] ];
+			if ( to ) kit.device.queue.writeBuffer( this.stretches, 0, list, 0, to );
+			this.near = this.clouds.filter( ( c ) => away( c ) < SEEN + room.goes );
 
 		}
-		if ( to ) kit.device.queue.writeBuffer( this.stretches, 0, list, 0, to );
-		const near = this.clouds.map( ( c ) => { const far = Math.hypot( c.at[ 0 ] - eye[ 0 ], c.at[ 1 ] - eye[ 1 ], c.at[ 2 ] - eye[ 2 ] ), t = Math.max( 0, Math.min( 1, ( SEEN - far ) / ( 0.3 * SEEN ) ) ); return { c, counts: t * c.wide / ( far + c.wide ), shows: t }; } ).filter( ( { counts } ) => counts > 0.004 ).sort( ( a, b ) => b.counts - a.counts );
+		const near = this.near.map( ( c ) => { const far = away( c ), t = Math.max( 0, Math.min( 1, ( SEEN - far ) / ( 0.3 * SEEN ) ) ); return { c, counts: t * c.wide / ( far + c.wide ), shows: t }; } ).filter( ( { counts } ) => counts > 0.004 ).sort( ( a, b ) => b.counts - a.counts );
 		// ( those that count least go by and by, so that none is gone at once )
 		const least = near.length > MISTS ? near[ MISTS ].counts : 0, told = new Float32Array( ( 1 + 2 * MISTS ) * 4 );
 		near.slice( 0, MISTS ).forEach( ( { c, counts, shows }, k ) => told.set( [ ...c.at, c.wide, c.thick * shows * Math.min( 1, ( counts - least ) / ( 0.3 * counts ) ), 0, 0, 0 ], 4 + k * 8 ) );
 		told[ 0 ] = Math.min( MISTS, near.length );
 		kit.device.queue.writeBuffer( this.mists, 0, told );
-		return to;
+		return this.many;
 
 	}
 

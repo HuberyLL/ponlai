@@ -14,7 +14,7 @@
 //
 // The eye's curves are those of Wyman, Sloan and Shirley (2013).
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
-import type { Air } from './Air.ts';
+import { atWave, thinAt, type Air } from './Air.ts';
 import { shader } from './shaders.ts';
 
 /** A lamp in the sky. */
@@ -175,8 +175,8 @@ export class ClearSky implements AirTables {
 		const four = ( f: ( w: number, k: number ) => number ) => [ 0, 1, 2, 3 ].map( ( i ) => f( WAVES[ 4 * b + i ], 4 * b + i ) );
 		const haze = ( w: number ) => air.haze * ( w / 550 ) ** - air.slope, S = new ArrayBuffer( 160 ), f = new Float32Array( S );
 		f.set( [
-			...four( ( w ) => 1.24062e-6 * ( w * 1e-3 ) ** - 4 * 1e3 ), ...four( haze ), ...four( ( w ) => air.ozone * 2.687e20 / 15000 * told( OZONE, w ) * 1e3 ), ...four( ( w ) => haze( w ) * air.eaten ),
-			...four( ( _, k ) => SUNS[ k ] * ( typeof light === 'object' ? light[ k ] : light ?? 1 ) / unit ), ...four( () => air.ground ), ...way, air.low, air.lean, high,
+			...four( ( w ) => thinAt( w, air ) ), ...four( haze ), ...four( ( w ) => air.ozone * 2.687e20 / 15000 * told( OZONE, w ) * 1e3 ), ...four( ( w ) => haze( w ) * air.eaten ),
+			...four( ( _, k ) => SUNS[ k ] * ( typeof light === 'object' ? light[ k ] : light ?? 1 ) * ( air.sun ? atWave( air.sun, WAVES[ k ] ) : 1 ) / unit ), ...four( () => air.ground ), ...way, air.low, air.lean, high,
 		] );
 		new Uint32Array( S )[ 31 ] = 96;
 		f.set( [ 0, 0, 20, 4, ...four( ( w ) => air.dust * ( w / 550 ) ** - 1.2 ) ], 32 );

@@ -18,7 +18,7 @@ export interface Page {
 	shows( own: Pick<Running, 'step' | 'over' | 'tells'> & { handles?: object } ): void;
 }
 
-const SKIES: readonly SkyName[] = [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm' ];
+const SKIES: readonly SkyName[] = [ 'clear', 'fair', 'cloudy', 'mist', 'overcast', 'rain', 'storm' ];
 
 /** `hour`, `weather`: those of the page where the address says no others. */
 export async function openPage( { hour, weather }: { hour: number; weather: SkyName }, make: Makes ): Promise<Page> {

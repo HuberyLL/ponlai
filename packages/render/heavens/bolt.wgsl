@@ -20,6 +20,7 @@ struct Bolt {
 const STEPS = 160u;
 const KEEN = 0.6;			// px of 960: how wide the lens draws it, and the glow close about it
 const SOFT = 2.2;
+const ENDS = 4.0;			// so many times as far as the glow is wide nothing is left of it
 
 fn lies( p: vec3f ) -> vec3f {
 
@@ -71,32 +72,51 @@ fn blurred( along: f32, off: f32, long: f32, wide: f32 ) -> f32 {
 
 }
 
+// What one piece gives to a place in the picture.
+fn given( i: u32, at: vec2f, keen: f32, soft: f32 ) -> f32 {
+
+	let a = pieces[ i ];
+	let v = pieces[ i + 1u ].xy - a.xy;
+	let long = max( length( v ), 1e-3 );
+	let q = at - a.xy;
+	let along = dot( q, v ) / long;
+	let off = ( q.x * v.y - q.y * v.x ) / long;
+	if ( along < - ENDS * soft || along > long + ENDS * soft || abs( off ) > ENDS * soft ) { return 0.0; }
+	return a.z * ( 0.75 * blurred( along, off, long, keen ) + 0.25 * blurred( along, off, long, soft ) );
+
+}
+
+// The pieces that come near a square of eight by eight: its 64 places look for them together, each among others. Where a great knot of them lies, each place goes through all.
+const MOST = 128u;
+var<workgroup> found: atomic<u32>;
+var<workgroup> about: array<u32, MOST>;
+
 @compute @workgroup_size( 8, 8 )
-fn draw( @builtin( global_invocation_id ) g: vec3u ) {
+fn draw( @builtin( global_invocation_id ) g: vec3u, @builtin( workgroup_id ) square: vec3u, @builtin( local_invocation_index ) own: u32 ) {
 
-	if ( any( g.xy >= B.size ) ) { return; }
-
-	let at = vec2f( g.xy ) + 0.5;
 	let scale = f32( B.size.x ) / 960.0;
 	let keen = max( KEEN * scale, 0.45 );
 	let soft = max( SOFT * scale, 1.0 );
-	var s = 0.0;
-
-	for ( var i = 0u; i + 1u < B.many; i ++ ) {
+	let mid = vec2f( square.xy * 8u ) + 4.0;
+	let near = sqrt( 2.0 ) * ( ENDS * soft + 4.0 );
+	for ( var i = own; i + 1u < B.many; i += 64u ) {
 
 		let a = pieces[ i ];
 		if ( a.z <= 0.0 ) { continue; }
 		let v = pieces[ i + 1u ].xy - a.xy;
-		let long = max( length( v ), 1e-3 );
-		let q = at - a.xy;
-		let along = dot( q, v ) / long;
-		if ( along < - 4.0 * soft || along > long + 4.0 * soft ) { continue; }
-		let off = ( q.x * v.y - q.y * v.x ) / long;
-		if ( abs( off ) > 4.0 * soft ) { continue; }
-		s += a.z * ( 0.75 * blurred( along, off, long, keen ) + 0.25 * blurred( along, off, long, soft ) );
+		if ( distance( mid, a.xy + v * clamp( dot( mid - a.xy, v ) / max( dot( v, v ), 1e-6 ), 0.0, 1.0 ) ) > near ) { continue; }
+		let n = atomicAdd( &found, 1u );
+		if ( n < MOST ) { about[ n ] = i; }
 
 	}
+	workgroupBarrier();
+	if ( any( g.xy >= B.size ) ) { return; }
 
+	let at = vec2f( g.xy ) + 0.5;
+	let many = atomicLoad( &found );
+	var s = 0.0;
+	if ( many <= MOST ) { for ( var k = 0u; k < many; k ++ ) { s += given( about[ k ], at, keen, soft ); } }
+	else { for ( var i = 0u; i + 1u < B.many; i ++ ) { if ( pieces[ i ].z > 0.0 ) { s += given( i, at, keen, soft ); } } }
 	textureStore( out, g.xy, vec4f( B.light.xyz * s, 1.0 ) );
 
 }

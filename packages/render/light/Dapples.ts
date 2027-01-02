@@ -34,6 +34,8 @@ const RENEWS = 0.25;
 const LEAST = 0.3;
 /** Till the sun has gone on so far, over `LAG`, a level goes on by whole texels: what it still shows is moved over, and only what comes in is drawn. All of it is again once it has gone so far, over its reach. */
 const STAYS = 0.15, ANEW = 0.5;
+/** An eye that goes through a level's reach in fewer pictures than this flies by: none of it is drawn till it is slower. What lies there is asked as all that lies beyond the levels is. */
+const BY = 30;
 /** So many texels round what comes in are drawn too, for what blends with it. */
 const ROUND = 24;
 /** Which levels take turns to be drawn: the finest every other time. And over so many pictures each is spread, all that one costs the same. */
@@ -78,6 +80,8 @@ export class Dapples {
 	/** and round which when all of it was drawn */
 	private readonly wholes: Vec[] = [];
 	private slides: Sliding | null = null;
+	/** the middle in the last picture */
+	private was: Vec = [ 0, 0, 0 ];
 	private turn = 0;
 
 	/** `maps` hold what stands high, in directions over the sun's disc; `ground`: how high it is (floor.wgsl). */
@@ -104,7 +108,8 @@ export class Dapples {
 	/** `middle`: on the ground; `afresh`: all of it, with no picture to go on from; else one level goes on, a part of it with each picture, and the others stay as they are. */
 	aim( toward: Vec, light: Vec, middle: Vec, afresh: boolean ): void {
 
-		const { levels, count } = this.maps.options, { step, blend, size, crowns } = this.options, { u, v } = frameOf( toward ), { queue } = this.kit.device, { stands } = this, old = afresh ? null : this.packed;
+		const { levels, count } = this.maps.options, { step, blend, size, crowns } = this.options, { u, v } = frameOf( toward ), { queue } = this.kit.device, { stands, was: last } = this, old = afresh ? null : this.packed, goes = Math.hypot( ...middle.map( ( v, k ) => v - last[ k ] ) );
+		this.was = [ ...middle ];
 		// (how bright it is shows at once, on every level)
 		if ( old ) {
 
@@ -118,7 +123,7 @@ export class Dapples {
 		if ( old ) queue.writeBuffer( this.before, 0, old );
 		levels.forEach( ( { reach, tall, deep = 0 }, level ) => {
 
-			if ( old && level !== own ) return;
+			if ( old && ( level !== own || goes * BY > reach ) ) return;
 
 			const soften = Math.max( blend * size / 2 / reach, 0.55 );
 			const high = tall + deep, half = halfOf( toward, reach, high );

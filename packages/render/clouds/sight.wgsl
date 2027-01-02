@@ -18,13 +18,15 @@ struct Sight {
 	coarse: f32,
 	top: f32,					// m, over which there is no cloud
 	burns: f32,					// the share of what was known of a stroke of lightning that still counts
-	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does,
+	right1: vec4f, up1: vec4f, ahead1: vec4f,	// the same as the first three, as it will be in a little while if the camera goes on as it does; w: how far its eye will have gone, m, 0 if it hardly does,
 	comes: u32,					// and so many looks go to what will have come into sight by then
+	seconds: f32,				// since the frame before
 	size0: vec2u,				// the size of the frame before's picture
 	then: f32,					// how many rounds of looks there were up to this frame, one at every tile in each,
 	now: f32,					// and with it
 	airs: f32,					// so much what is found of the air's shade counts beside what was known ( veil.wgsl )
 	news: u32,					// 1: what the looks found new up to the last frame is in the picture; 2: what they did up to this one goes into it now ( fuse.wgsl ); 3: both
+	struck: vec4f,				// the middle of the ways on which what a stroke of lightning lights is seen, and the cosine of how far off it they go ( Sight.ts `cone` )
 };
 @group( 0 ) @binding( 56 ) var<uniform> E: Sight;
 
@@ -87,8 +89,9 @@ fn dealt( how: u32, place: u32 ) -> u32 { return how | ( place << 4u ); }
 fn how_dealt( v: u32 ) -> u32 { return v & 15u; }
 fn place_dealt( v: u32 ) -> u32 { return v >> 4u; }
 fn no_look( frame: u32 ) -> vec4u { return vec4u( 0u, 0u, ( ( frame + 128u ) & 0xffu ) << 24u, 0xffffffffu ); }
-// And in the place of one that is to come: where it falls.
-fn a_look( place: u32 ) -> vec4u { return vec4u( place, 0u, 0u, 0u ); }
+// And in the place of one that is to come: where it falls, and how far off that ends it which stands before the sky there, m; 0: nothing does. It counts as none of this
+// frame, too: one that falls beside the picture is never taken, and in every 256th frame it would be read as if it had been, and shine at the picture's side.
+fn a_look( place: u32, ends: f32, frame: u32 ) -> vec4u { return vec4u( place, bitcast<u32>( ends ), ( ( frame + 128u ) & 0xffu ) << 24u, 0u ); }
 fn is_no_look( v: vec4u, frame: u32 ) -> bool { return v.w == 0xffffffffu && ( v.z >> 24u ) == ( ( frame + 128u ) & 0xffu ); }
 
 const SKY = 20000.0;		// m: as far off as this counts what has no cloud
@@ -110,15 +113,28 @@ fn was_at( p: vec3f, kind: u32 ) -> vec2f {
 }
 fn inside( uv: vec2f ) -> bool { return all( uv >= vec2f( 0.0 ) ) && all( uv <= vec2f( 1.0 ) ); }
 
-// A way that the picture does not hold yet and will soon, found by chance; w: 0 if there was none.
+// How far the eye will have gone by then.
+fn way_on() -> vec3f { return vec3f( E.right1.w, E.up1.w, E.ahead1.w ); }
+// Who flies through a cloud has left behind by the next picture all that he sees of it in this one: nothing would ever be known, and a few looks alone would
+// tell of each place, another thing every time. But it is the same mist on all sides, and what was seen that way goes on, though not for long.
+// How much what hides so much so far off is such: by how soon it is passed. ( There is no door between the two: places on both sides of one would differ. )
+const PASSED = vec2f( 0.7, 1.8 );	// s
+fn misty( clouds: vec3f ) -> f32 {
+
+	let fast = length( E.eye.xyz - E.eye0.xyz ) / max( E.seconds, 1e-3 );
+	return smoothstep( 0.15, 0.5, clouds.y ) * smoothstep( PASSED.y, PASSED.x, 1000.0 * clouds.x / max( clouds.y * fast, 1e-3 ) );
+
+}
+// A way that the picture does not hold yet and will soon, found by chance; w: 0 if there was none. For an eye that flies all of them are such.
 fn coming( n: u32 ) -> vec4f {
 
+	let flies = any( way_on() != vec3f( 0.0 ) );
 	for ( var j = 0u; j < 8u; j ++ ) {
 
 		let u = unit3( vec3u( n, j, E.frame ) ).xy * 2.0 - 1.0;
 		let d = normalize( E.ahead1.xyz + u.x * E.right1.xyz - u.y * E.up1.xyz + vec3f( 1.3e-6, 1.1e-6, 1.7e-6 ) );
 		let q = vec2f( dot( d, E.right.xyz ) / dot( E.right.xyz, E.right.xyz ), dot( d, E.up.xyz ) / dot( E.up.xyz, E.up.xyz ) );
-		if ( any( abs( q ) > vec2f( dot( d, E.ahead.xyz ) ) ) ) { return vec4f( d, 1.0 ); }
+		if ( flies || any( abs( q ) > vec2f( dot( d, E.ahead.xyz ) ) ) ) { return vec4f( d, 1.0 ); }
 
 	}
 	return vec4f( 0.0 );

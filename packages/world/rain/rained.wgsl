@@ -23,6 +23,9 @@ fn roofsOver( p: vec3f ) -> vec3f {
 fn rainedOn( p: vec3f, n: vec3f, pixel: vec2f ) -> f32 {
 
 	if ( frame.rain.y <= 0 ) { return 0; }
+	let wets = frame.rain.y * mix( 0.2, 1.0, smoothstep( -0.4, 0.3, n.y ) );
+	// ( so far off that nobody knows of a roof )
+	if ( roofsOver( p ).z <= 0 ) { return 0.9 * wets; }
 	const TAPS = 4;
 	let lot = vec2f( woven( pixel, frame.lens.z ), woven( pixel.yx + 17, frame.lens.z ) );
 	var open = 0.0;
@@ -35,7 +38,7 @@ fn rainedOn( p: vec3f, n: vec3f, pixel: vec2f ) -> f32 {
 		open += select( 0.8, ( 1 - 0.6 * smoothstep( 0.0, 1.5, over.x - q.y ) ) * ( 1 - smoothstep( 0.03, 0.2, over.y - q.y ) ), over.z > 0 ) / f32( TAPS );
 
 	}
-	return frame.rain.y * mix( 0.5, 1.0, open ) * mix( 0.2, 1.0, smoothstep( -0.4, 0.3, n.y ) );
+	return wets * mix( 0.5, 1.0, open );
 
 }
 /** how much of that has soaked in, and how much of a film stands on it, 0 to 1 */

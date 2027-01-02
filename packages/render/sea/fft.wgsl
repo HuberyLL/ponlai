@@ -9,7 +9,7 @@ struct Lines {
 	apart: u32,			// from one number of a line to the next: 1 along rows, N along columns
 	down: u32,			// from one line to the next
 	lines: u32,			// lines in all
-	slack: u32,
+	from_: u32,			// the first of them
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> L: Lines;
@@ -23,8 +23,9 @@ fn main( @builtin( workgroup_id ) g: vec3u, @builtin( local_invocation_index ) l
 
 	// Tiles are squares of N by N one after another; a line's start is found from its number.
 	let HALF = N / 2u;
-	let line = g.x + g.y * 1024u;
-	if ( line >= L.lines ) { return; }
+	let one = g.x + g.y * 1024u;
+	if ( one >= L.lines ) { return; }
+	let line = L.from_ + one;
 	let start = ( line / N ) * N * N + ( line % N ) * L.down;
 
 	for ( var i = li; i < N; i += 64u ) { a[ i ] = sums[ start + i * L.apart ]; }

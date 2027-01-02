@@ -1,5 +1,5 @@
 // The great moon: its ground, grown once (moon.wgsl), how it stands in the sky, and what it is as a lamp.
-import type { Air } from '../clouds/Air.ts';
+import { thinAt, type Air } from '../clouds/Air.ts';
 import { WAVES, type SkyLamp } from '../clouds/ClearSky.ts';
 import type { V3 } from '../clouds/Clouds.ts';
 import type { View } from '../clouds/Lists.ts';
@@ -108,7 +108,7 @@ export class Moon {
 
 		const { way, wide, bright, lamp } = look, half = wide / 2 * RAD, over = side( way ), up = cross( over, way ), of = this.shares?.of;
 		if ( ! of ) throw new Error( 'moon: its face was not looked at yet' );
-		const lost = ( w: number ) => 1.24062e-3 * ( w * 1e-3 ) ** - 4 * 8 + air.haze * air.low * ( w / 550 ) ** - air.slope, slant = 1 / Math.max( way[ 2 ], 0.12 );
+		const lost = ( w: number ) => thinAt( w, air ) * 8 + air.haze * air.low * ( w / 550 ) ** - air.slope, slant = 1 / Math.max( way[ 2 ], 0.12 );
 		return {
 			way, far: FAR_SIDE, light: WAVES.map( ( w ) => along( SENDS, w ) * Math.exp( COLD * slant * ( lost( w ) - lost( 550 ) ) ) * 0.5 * bright * lamp * Math.sin( half ) ** 2 ),
 			parts: SPOTS.map( ( [ x, y ], k ) => {

@@ -6,10 +6,12 @@
 // bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
 import { PLACE, TEXTURE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Lamp, type LampSide, type Mist, type Panorama, type Piece, type Plane, type Reader, type SeenFrame, type SoilMap, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import { RIMS } from '../../render/clouds/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import probes from '../../render/light/probes.wgsl?raw';
 import fresnel from '../../render/sea/fresnel.wgsl?raw';
-import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
+import type { Past } from '../air/Airs.ts';
+import { ALOFT, type Sky } from '../air/Sky.ts';
 import corner from '../land/corner.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
 import { CELL } from '../things/format.ts';
@@ -17,7 +19,7 @@ import type { Things } from '../things/Things.ts';
 import { shows, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { GLARED, type Glare } from '../water/Glare.ts';
-import { UNDER } from '../water/Liquids.ts';
+import { SINKS, UNDER } from '../water/Liquids.ts';
 import { MIRRORS } from '../water/mirrors.ts';
 import { SOAKED } from '../water/damp.ts';
 import above from './above.wgsl?raw';
@@ -55,6 +57,8 @@ const LAMPLIT = 30;
 const WIDE = 256, HIGH = 128, EVERY = 0.6;
 /** how far round the eye the light is asked that the lens goes by, metres, and at how many places ( meter.wgsl ) */
 const METERED = 16, PLACES = 64;
+/** at how many places it is looked up whether land or the sea lies under it; and from how high over them they count less and less, metres: from there on most of what is seen is sky, haze and cloud */
+const UNDERS = 32, HIGH_UP = [ 150, 450 ] as const;
 /** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
 const VEIL = 1024, VEILS = 128;
 /** how many pieces of a light that starts anew are worked out in one picture, and in how many pictures it then comes in */
@@ -69,11 +73,16 @@ const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 const SHOWS = 5e-4;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
 export const GIVES = [ 280, 390 ] as const;
+/** where nothing at all is seen nearer than this, metres, it lights nothing that is seen ( who flies fast comes that much nearer before he is told of ), and goes on with one picture in so many */
+const BEYOND = 600, IDLES = 6;
+/** And so it does for who flies faster than the first, metres a second, until he is slower than the second: he is through all that it reaches in a second,
+ * before it has heard how bright the sky is over there and has handed that on. What is near is lit as what lies farther off is, and looks the same. */
+const HASTY = [ 400, 320 ] as const;
 
 /** the level of the ground's colours that is kept for who asks for one; and what is under plants */
 const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
 
-const READER: Reader = { faces, shown: UNDER + SOAKED + shown };
+const READER: Reader = { faces: SINKS + faces, shown: UNDER + SOAKED + shown };
 
 export class Around implements Stuff, Stands {
 
@@ -96,6 +105,8 @@ export class Around implements Stuff, Stands {
 	/** and what fires and lamps send toward the eye from each of them ( glows.wgsl ): there once any has burned in a mist that shows it; and whether that is so in this picture */
 	private glows: GpuTexture | null = null;
 	private glow = false;
+	/** whether `watered` has been told of anything: not where the water is too far off for the light round the eye */
+	beamed = false;
 	/** the fires and lamps that burn near by; another list only when another one burns ( render/light/Lamps.ts ) */
 	lamps: readonly Lamp[] = [];
 	/** what smoke, sparks and the like ask what hangs in the air ( render/light/Light.ts `wisps` ); null: they are not asked for. The world has a haze of its own ( air/fog.wgsl ), so this is next to none */
@@ -122,8 +133,8 @@ export class Around implements Stuff, Stands {
 	private heard: { sky: Panorama; lamp: Vec } | null = null;
 	private asking = false;
 	private since = 0;
-	/** what light there is round the eye, as the card told it last, four numbers a place ( meter.wgsl ); null: nothing yet since the eye leapt */
-	measured: Float32Array | null = null;
+	/** what light there is round the eye, as the card told it last, four numbers a place ( meter.wgsl ), and how much of what is seen from there is land near by, not water or what lies far below; null: nothing yet since the eye leapt */
+	measured: { met: Float32Array; land: number } | null = null;
 	private meeting = false;
 	private readonly meters: GpuBuffer;
 	private readonly metered: GpuBuffer;
@@ -133,6 +144,12 @@ export class Around implements Stuff, Stands {
 	private left: Piece[] = [];
 	/** how much of it is shown yet, 0 to 1 */
 	private comes = 0;
+	/** how much of it is shown, 0 to 1: nothing while it is at rest, for then nobody works out the light of a pixel; and for how many pictures it has been */
+	shown = 0;
+	private rested = 0;
+	/** where the eye was in the last picture, and whether it is too fast for this light */
+	private was: Vec | null = null;
+	private hasty = false;
 	private starts = true;
 	private crowd: Crowd = { count: 0, places: new Float32Array( PLACE * 1024 ) };
 	private words = new Uint32Array( this.crowd.places.buffer );
@@ -181,7 +198,7 @@ export class Around implements Stuff, Stands {
 		this.which = told.kinds;
 		this.rows = kit.buffer( 'light, rows', this.numbers.byteLength );
 		this.eye = kit.uniform( 'light, eye', this.eyes );
-		this.asked = kit.uniform( 'light, asked', new Float32Array( 12 ) );
+		this.asked = kit.uniform( 'light, asked', new Float32Array( 28 ) );
 		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
 		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
 		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
@@ -205,7 +222,9 @@ export class Around implements Stuff, Stands {
 		this.since = 0;
 		this.leaps ++;
 		this.left = [];
-		this.comes = 0;
+		this.comes = this.shown = this.rested = 0;
+		this.was = null;
+		this.hasty = false;
 
 	}
 
@@ -214,6 +233,23 @@ export class Around implements Stuff, Stands {
 
 		const { heights, size } = this, side = Math.sqrt( heights.length ), at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / size + 0.5 ) * side - 0.5, 0 ), side - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ], k = j * side + i;
 		return ( heights[ k ] * ( 1 - u ) + heights[ k + 1 ] * u ) * ( 1 - v ) + ( heights[ k + side ] * ( 1 - u ) + heights[ k + side + 1 ] * u ) * v;
+
+	}
+
+	/** How much of what is seen under a place is land, and not the sea, and how near that lies. */
+	private landUnder( [ x, y, z ]: Vec, sea: number ): number {
+
+		const over = Math.max( 1, y - Math.max( sea, this.groundAt( x, z ) ) ), near = Math.min( Math.max( ( HIGH_UP[ 1 ] - over ) / ( HIGH_UP[ 1 ] - HIGH_UP[ 0 ] ), 0 ), 1 );
+		if ( near === 0 ) return 0;
+		let land = 0;
+		for ( let i = 0; i < UNDERS; i ++ ) {
+
+			// ( evenly over all ways down, each as much as it sends to level ground )
+			const a = i * 2.399963, u = ( i + 0.5 ) / UNDERS, off = over * Math.sqrt( u / ( 1 - u ) );
+			if ( this.groundAt( x + off * Math.cos( a ), z + off * Math.sin( a ) ) > sea ) land ++;
+
+		}
+		return near * land / UNDERS;
 
 	}
 
@@ -281,15 +317,25 @@ export class Around implements Stuff, Stands {
 	/** Whether it is all there and shown: until then a tool goes on. */
 	get ready(): boolean { return this.comes === 1; }
 
-	/** Goes on with the eye and the sky to the next picture, so many seconds later: draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
-	go( view: View, sky: Sky, sea: number, seconds: number ): void {
+	/** Goes on with the eye and the sky to the next picture, so many seconds later; `past`: what the air of the place makes of the light on its way down. Draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now.
+	 * `near`: how near anything is seen that it may light, metres. */
+	go( view: View, sky: Sky, sea: number, seconds: number, past: Past, near: number ): void {
 
+		const eye = [ ...view.eye ] as unknown as Vec, fast = this.was && seconds > 0 ? Math.hypot( ...eye.map( ( v, k ) => v - this.was![ k ] ) ) / seconds : 0;
+		this.was = eye;
+		this.hasty = fast > HASTY[ this.hasty ? 1 : 0 ];
+		// ( what is seen near by loses it little by little: only then it may rest )
+		this.shown = near > BEYOND && this.comes === 1 ? 0 : this.hasty ? Math.max( 0, this.shown - 1 / COMES ) : Math.min( this.comes, this.shown + 1 / COMES );
+		const rests = this.comes === 1 && this.shown === 0;
+		this.rested = rests ? this.rested + 1 : 0;
+		if ( ! this.asking ) this.since -= seconds;
+		if ( this.rested % IDLES ) return;
 		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
 		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
-		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ) ) );
+		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ), ...past.lamp, 0, ...past.round, 0, ...past.astray, past.turned, ...past.glow, 0 ) );
 		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
 		// ( what a stroke of lightning adds comes at once from the sky itself: light.wgsl `flash` )
-		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && ( this.since -= seconds ) <= 0;
+		const asks = ! this.asking && ! ( this.heard && sky.flashes ) && this.since <= 0;
 		kit.computing( 'light, above', ( pass ) => {
 
 			kit.compute( 'light, veil', [ ALOFT, above ], 'veiled_round', RIMS ).run( pass, { ...sky.lies, asked, veils_out: veils }, VEILS / 8, VEILS / 8 );
@@ -334,12 +380,12 @@ export class Around implements Stuff, Stands {
 
 		}
 		for ( const piece of this.left.splice( 0, PIECES ) ) piece.run();
-		this.meet( view.eye );
+		this.meet( eye, sea );
 
 	}
 
 	/** Asks what light there is round the eye; it is told a few pictures later. ( What it hears before all of the light is there counts for nothing, but then its shader is made while the world loads. ) */
-	private meet( eye: Vec ): void {
+	private meet( eye: Vec, sea: number ): void {
 
 		if ( this.meeting ) return;
 		const { kit, leaps, ready } = this;
@@ -349,17 +395,17 @@ export class Around implements Stuff, Stands {
 		void kit.read( this.metered ).then( ( bytes ) => {
 
 			this.meeting = false;
-			if ( ready && leaps === this.leaps ) this.measured = new Float32Array( bytes );
+			if ( ready && leaps === this.leaps ) this.measured = { met: new Float32Array( bytes ), land: this.landUnder( eye, sea ) };
 
 		}, () => { this.meeting = false; } );
 
 	}
 
-	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
-	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, mist: number, wet: boolean ): number {
+	/** Lights what a picture shows near by, into its `near`. `mist`: how much the mist that lies low scatters, a metre; `wet`: it has rained there; `water`: how far off the nearest water in sight is, metres. Hands back how much of it is there yet: whoever needs it waits for that. Of the pixels' light so much is `shown`; the rest is as the far light has it. */
+	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number, mist: number, wet: boolean, water: number ): number {
 
 		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, bodies, hidden, near, watered, faces: skin, met } = seen;
-		this.glow = false;
+		this.glow = this.beamed = false;
 		if ( comes === 0 ) return 0;
 		eyes.set( view.clip, 0 );
 		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, wet ? 1 : 0 ], 16 );
@@ -374,12 +420,13 @@ export class Around implements Stuff, Stands {
 			this.glow = light.lampwise( 'lamps in the air', glows, 'main', { eye, asks: this.asks, glows: this.glows }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
 
 		}
-		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+		this.beamed = water < GIVES[ 1 ];
+		if ( this.beamed ) light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
 		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
 		this.seen = { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, bodies, hidden, fronts: front, depths: depth }, reader: READER };
 		// ( the haze before it is the world's own )
-		light.shade( this.seen, near, { first: true, turn, alone: true } );
+		if ( ! this.rested ) light.shade( this.seen, near, { first: true, turn, alone: true } );
 		return comes;
 
 	}

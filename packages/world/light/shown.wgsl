@@ -1,8 +1,5 @@
 // needs: common.wgsl ( of the light ), faces.wgsl, breeze.wgsl, `UNDER` ( water/Liquids.ts ), damp.wgsl
 // The rest of what a pixel of the world shows: the stand-in for render/light/shown.wgsl.
-@group( 0 ) @binding( 25 ) var fronts: texture_depth_2d;                 // how deep the picture is with the water before it
-@group( 0 ) @binding( 26 ) var sunken: texture_2d<f32>;                  // what of the lamp's light comes down through that, and how deep it is ( sunken.wgsl )
-
 @group( 0 ) @binding( 29 ) var<storage, read> bodies: array<vec4u>;      // what the hair of living bodies tells of itself ( bodies.wgsl ); what else is theirs stands in `rests`
 
 @group( 0 ) @binding( 30 ) var hidden: texture_2d<f32>;                  // what the guests leave of the light from round about ( Hides.ts ); of one texel only: all of it

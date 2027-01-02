@@ -1,11 +1,11 @@
 // dome.wgsl: what the rest of the world asks of the sky ( LiveSky.ts ): how bright it is any way, clouds and all; how it lights a surface by the
-// way that faces; and how much of the lamp's light comes through the clouds to every place of the sea round the eye.
+// way that faces.
 //!use lamp.wgsl
 //!use drapes.wgsl
 
 struct Asked {
-	burns: vec4f,				// x: how strongly a stroke of lightning burns
-	lo: array<vec4f, 2>,		// m, the corner of each of the maps of the clouds' shadow; z: a texel's side
+	burns: f32,					// how strongly a stroke of lightning burns
+	share: f32,					// how much of what was told last comes in now
 };
 @group( 0 ) @binding( 71 ) var<uniform> Q: Asked;
 @group( 0 ) @binding( 72 ) var round_: texture_2d<f32>;		// the clouds all round: their light, and what is left of what stands beyond the air
@@ -15,7 +15,8 @@ struct Asked {
 @group( 0 ) @binding( 75 ) var dome_out: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 76 ) var dome: texture_2d<f32>;
 @group( 0 ) @binding( 77 ) var<storage, read_write> falls_on: array<vec4f>;		// nine colours
-@group( 0 ) @binding( 78 ) var shadow_out: texture_storage_2d_array<r16float, write>;
+@group( 0 ) @binding( 78 ) var<storage, read> falls_told: array<vec4f>;
+@group( 0 ) @binding( 80 ) var dome_was: texture_2d<f32>;
 
 @compute @workgroup_size( 8, 8 )
 fn whole( @builtin( global_invocation_id ) g: vec3u ) {
@@ -26,7 +27,7 @@ fn whole( @builtin( global_invocation_id ) g: vec3u ) {
 	let d = way_of( uv );
 	let c = textureSampleLevel( round_, smooth_, uv, 0.0 );
 	var l = c.xyz + textureSampleLevel( kept, smooth_, uv, 0.0 ).xyz * textureSampleLevel( world, smooth_, round_at( d ), 0.0 ).xyz + c.w * textureSampleLevel( mirror, smooth_, dome_at( d ), 0.0 ).xyz;
-	if ( Q.burns.x > 0.0 ) { l += Q.burns.x * textureSampleLevel( flash, smooth_, uv, 0.0 ).xyz; }
+	if ( Q.burns > 0.0 ) { l += Q.burns * textureSampleLevel( flash, smooth_, uv, 0.0 ).xyz; }
 	textureStore( dome_out, g.xy, vec4f( l, c.w ) );
 
 }
@@ -65,11 +66,14 @@ fn falls( @builtin( local_invocation_index ) i: u32 ) {
 
 }
 
+// What is told once a round comes in little by little until the next is there: else the light on land, water and mist would leap with each, and who
+// flies in under a storm would see all of it grow dark at once.
 @compute @workgroup_size( 8, 8 )
-fn shadow( @builtin( global_invocation_id ) g: vec3u ) {
+fn come( @builtin( global_invocation_id ) g: vec3u ) {
 
-	if ( any( g.xy >= textureDimensions( shadow_out ) ) || g.z > 1u ) { return; }
-	let at = Q.lo[ g.z ].xy + ( vec2f( g.xy ) + 0.5 ) * Q.lo[ g.z ].z;
-	textureStore( shadow_out, g.xy, g.z, vec4f( through_clouds( vec3f( at, 1.0 ), 0.0 ), 0.0, 0.0, 0.0 ) );
+	if ( any( g.xy >= textureDimensions( dome_out ) ) ) { return; }
+	textureStore( dome_out, g.xy, mix( textureLoad( dome_was, g.xy, 0 ), textureLoad( dome, g.xy, 0 ), Q.share ) );
 
 }
+@compute @workgroup_size( 1 )
+fn come_down() { for ( var k = 0u; k < 9u; k ++ ) { falls_on[ k ] = mix( falls_on[ k ], falls_told[ k ], Q.share ); } }

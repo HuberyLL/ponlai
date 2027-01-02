@@ -1,6 +1,6 @@
 // Small things in the air, drawn over a frame (specks.wgsl): whoever fills their buffer says where each is
 // and what it is like (speck.wgsl), and the light then lights them (Light.ts `air`).
-import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../detail/Gpu.ts';
 import type { Seen } from './Light.ts';
 import common from './common.wgsl?raw';
 import mistCode from './mist.wgsl?raw';
@@ -58,19 +58,18 @@ export class Specks {
 
 	}
 
-	/** Lays them right over a picture of any size, for what is so fine and so fast that no picture tells anything of the next: gathering would leave a haze of it. `seen`: the picture that they stand in. */
-	late( seen: Seen, onto: GpuTexture, mist: Bindings ): void {
+	/** What lays them right over a picture of any size, `onto`, in a pass that whoever draws it opens for all there are: the pass alone reads and writes all of it. For what is so fine and so fast that no picture
+	 * tells anything of the next: gathering would leave a haze of it. `seen`: the picture that they stand in. */
+	late( seen: Seen, onto: GpuTexture, mist: Bindings ): ( pass: RenderPass ) => void {
 
-		const { kit } = this, step = kit.render( 'specks, late', [ common, mistCode, speck, specks, latest ], { ...LAID, fragment: 'late' } ), size = this.size ??= kit.buffer( 'specks, onto', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		const { kit, count } = this, step = kit.render( 'specks, late', [ common, mistCode, speck, specks, latest ], { ...LAID, fragment: 'late' } ), size = this.size ??= kit.buffer( 'specks, onto', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		kit.device.queue.writeBuffer( size, 0, Float32Array.of( onto.width, onto.height, 0, 0 ) );
-		kit.submit( 'specks, late', ( encoder ) => {
+		return ( pass ) => {
 
-			const pass = encoder.beginRenderPass( { label: 'specks, late', colorAttachments: [ { view: onto.createView(), loadOp: 'load', storeOp: 'store' } ] } );
 			step.set( pass, { eye: seen.eye, specks: this.all, onto: size, stands: seen.depth, ...mist } );
-			pass.draw( 4, this.count );
-			pass.end();
+			pass.draw( 4, count );
 
-		} );
+		};
 
 	}
 

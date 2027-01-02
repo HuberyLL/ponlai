@@ -1,4 +1,4 @@
-// Looks the WGSL shaders through as they are put together, with no browser and no GPU.
+// Looks the WGSL shaders through as they are put together, with no browser and no GPU; with --compiler a browser's compiler reads them, too.
 //
 // A shader of the kit (packages/render/detail/Gpu.ts) is several files joined, so two that are each right can be
 // wrong together, and neither the type check nor the build sees it: the page then draws nothing. This reads the
@@ -13,18 +13,20 @@
 // It then plants each of those faults in a shader of its own and fails unless it finds them.
 //
 // Usage:
-//   node tools/render/verify-shaders.mjs [folder] [--left] [--texts file]
+//   node tools/render/verify-shaders.mjs [folder] [--left] [--texts file] [--compiler]
 //
 // Options:
 //   folder    another worktree to look through; this one by default
 //   --left    names the shaders that could not be put together, and why
 //   --texts   writes every shader put together to a file, a list of { where, text }, for a compiler
+//   --compiler   has the compiler of Playwright's Chromium read them: types and grammar. Nothing is drawn and no pipeline is made, so what
+//             only a pipeline shows, as a limit that is passed, it does not tell: that does tools/world/verify-compiles.mjs
 //
 // Output: for each shader with a fault its file, its label and what is wrong; then one line with the counts.
 //
-// GPU lock and browser: neither.
+// GPU lock and browser: neither; with --compiler a browser whose adapter is the CPU, and no lock.
 //
-// Cost: about two seconds, CPU only.
+// Cost: about two seconds, CPU only; some seconds more with --compiler.
 //
 // Exit codes: 0 nothing found; 1 a fault found, or a planted one missed.
 import '../kit/help.mjs';
@@ -34,7 +36,7 @@ import ts from 'typescript';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 
-const args = process.argv.slice( 2 ), into = args.includes( '--texts' ) ? args.splice( args.indexOf( '--texts' ), 2 )[ 1 ] : null, root = path.resolve( args.find( ( a ) => ! a.startsWith( '--' ) ) ?? ROOT );
+const args = process.argv.slice( 2 ), compiler = args.includes( '--compiler' ), into = args.includes( '--texts' ) ? args.splice( args.indexOf( '--texts' ), 2 )[ 1 ] : null, root = path.resolve( args.find( ( a ) => ! a.startsWith( '--' ) ) ?? ROOT );
 const SKY = [ 'packages/render/clouds/shaders.ts', 'packages/render/heavens/shaders.ts' ].map( ( f ) => path.join( root, f ) );
 /** What only the running page knows. */
 class Unknown extends Error {}
@@ -343,7 +345,46 @@ const PLANT = 'planted.ts';
 sources.set( PLANT, ts.createSourceFile( PLANT, `const a = '@compute @workgroup_size( 8 ) fn main() {} fn same() {}', b = 'fn same() {}'; kit.compute( 'planted', [ a, page.tells, b ] );`, ts.ScriptTarget.Latest, true ) );
 assert.deepEqual( faultsOfParts( sourceOf( PLANT ).statements[ 1 ].expression, PLANT ), [ 'same is declared twice' ], 'planted and not found: a name declared twice beside an unknown part' );
 
+/** What a browser's compiler says is wrong in some texts. */
+async function read( all ) {
+
+	const { chromium } = await import( 'playwright' ), browser = await chromium.launch( { args: [ '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader' ] } );
+	try {
+
+		// ( WebGPU is given to secure pages alone: this one is nowhere )
+		const page = await browser.newPage();
+		await page.route( '**/*', ( route ) => route.fulfill( { contentType: 'text/html', body: '' } ) );
+		await page.goto( 'http://localhost/' );
+		return await page.evaluate( async ( texts ) => {
+
+			const adapter = await navigator.gpu?.requestAdapter();
+			if ( ! adapter ) throw new Error( 'this browser has no WebGPU' );
+			const device = await adapter.requestDevice( { requiredFeatures: [ ...adapter.features ].filter( ( f ) => ! f.startsWith( 'chromium' ) ) } ), said = [];
+			for ( const { where, text } of texts ) {
+
+				device.pushErrorScope( 'validation' );
+				const { messages } = await device.createShaderModule( { code: text } ).getCompilationInfo();
+				await device.popErrorScope();
+				for ( const { type, message, lineNum } of messages ) if ( type === 'error' ) said.push( { where, message, line: text.split( '\n' )[ lineNum - 1 ]?.trim().slice( 0, 160 ) ?? '' } );
+
+			}
+			return said;
+
+		}, all );
+
+	} finally { await browser.close(); }
+
+}
 if ( into ) writeFileSync( into, JSON.stringify( [ ...texts ].map( ( [ text, where ] ) => ( { where, text } ) ) ) );
+if ( compiler ) {
+
+	// ( only what it is told itself counts: a compiler that reads nothing would find nothing )
+	const said = await read( [ { where: 'planted', text: SOUND.replace( 'v * 0.5', 'v > 0.5 & v < 1.0' ) }, ...[ ...texts ].map( ( [ text, where ] ) => ( { where, text } ) ) ] );
+	assert( said.some( ( { where } ) => where === 'planted' ), 'planted and not found: two comparisons with no brackets' );
+	for ( const { where, message, line } of said ) if ( where !== 'planted' ) { faulty ++; console.log( `${ where }: ${ message }: ${ line }` ); }
+	console.log( `verify-shaders: ${ texts.size } read by a compiler` );
+
+}
 if ( args.includes( '--left' ) ) console.log( left.join( '\n' ) );
 console.log( `verify-shaders: ${ count } shaders looked through, ${ faulty } faulty; ${ left.length } known only as the page runs ( ${ assertions() } assertions )` );
 process.exit( faulty > 0 ? 1 : 0 );

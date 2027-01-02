@@ -8,7 +8,7 @@
 import { vec2, ivec2 } from './Tsl.ts';
 import type { N } from './Core.ts';
 import { IsUvInside, RGBToYCoCg, type AccumulationPassCommonParams, type AccumulationPassData } from './Common.ts';
-import { CustomTextureSample, FetchBicubicSamples, getLanczosSampler1D } from './Sample.ts';
+import { sampleHistory } from './Specialised.ts';
 import type { Fsr3Bindings } from './Bindings.ts';
 import type { Fsr3ShaderOptions } from './Host.ts';
 
@@ -17,29 +17,8 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 // The colour is the previous frame's upscaled one, and `GetMotionVector` gives the motion vector
 // the accumulation uses.
 //
-// Differences from upstream: the FFX_HALF history sampler (FFX_FSR3UPSCALER_OPTION_REPROJECT_
-// SAMPLERS_USE_DATA_HALF) is not ported. FFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE is the
-// options' (0 reference by default, 1 the LUT).
-
-export function WrapHistory( b: Fsr3Bindings, iPxSample: N ): N {
-
-	return b.LoadHistory( iPxSample );
-
-}
-
-/** DeclareCustomFetchBicubicSamples( FetchHistorySamples, WrapHistory ) */
-export function FetchHistorySamples( b: Fsr3Bindings, iPxSample: N, iTextureSize: N ) {
-
-	return FetchBicubicSamples( ( p ) => WrapHistory( b, p ), iPxSample, iTextureSize );
-
-}
-
-/** DeclareCustomTextureSample( HistorySample, GET_LANCZOS_SAMPLER1D( REPROJECT_USE_LANCZOS_TYPE ), FetchHistorySamples ) */
-export function HistorySample( b: Fsr3Bindings, o: Fsr3ShaderOptions, fUvSample: N, iTextureSize: N ): N {
-
-	return CustomTextureSample( getLanczosSampler1D( b, o.FFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE ), ( p, s ) => FetchHistorySamples( b, p, s ), fUvSample, iTextureSize );
-
-}
+// Differences from upstream: the picture before is sampled by Specialised.ts `sampleHistory`, not by
+// the 4 x 4 loads that upstream's macros declare.
 
 export function GetMotionVector( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxHrPos: N, fHrUv: N ): N {
 
@@ -60,9 +39,9 @@ export function ComputeReprojectedUVs( params: AccumulationPassCommonParams ): v
 
 }
 
-export function ReprojectHistoryColor( b: Fsr3Bindings, o: Fsr3ShaderOptions, params: AccumulationPassCommonParams, data: AccumulationPassData ): void {
+export function ReprojectHistoryColor( b: Fsr3Bindings, params: AccumulationPassCommonParams, data: AccumulationPassData ): void {
 
-	const fReprojectedHistory = HistorySample( b, o, params.fReprojectedHrUv, b.PreviousFrameUpscaleSize() ).toVar();
+	const fReprojectedHistory = sampleHistory( b, params.fReprojectedHrUv, b.PreviousFrameUpscaleSize() ).toVar();
 
 	data.fHistoryColor.assign( fReprojectedHistory.rgb );
 	data.fHistoryColor.mulAssign( b.DeltaPreExposure() );

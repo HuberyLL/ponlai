@@ -119,17 +119,17 @@ export class Waves {
 
 	}
 
-	/** The same as a part of other work. `maps`: the textures too, not only the sums; `smaller`: and their smaller copies. */
-	move( work: Work, time: number, { maps: all = true, smaller = true } = {} ): void {
+	/** The same as a part of other work. `maps`: the textures too, not only the sums; `smaller`: and their smaller copies; `carried`: the water that the waves carry along, which only a shore asks for; `tiles`: of the first so many tiles alone, the others stay as they were. */
+	move( work: Work, time: number, { maps: all = true, smaller = true, carried = true, tiles = TILES }: { maps?: boolean; smaller?: boolean; carried?: boolean; tiles?: number } = {} ): void {
 
 		const { side: N, levels: LEVELS, kernels, sums, amplitude: drawn, shape, slope, options: { sharp = 1, model = 1 } } = this, move = kernels.kernel( 'waves.wgsl', 'move_on' ), add = kernels.kernel( 'fft.wgsl', 'main', { N, STAGES: LEVELS - 1 } ), halve = kernels.kernel( 'maps.wgsl', 'halve' );
-		for ( const P of this.tiles ) work.run( move, { P, M: { time: time * Math.sqrt( model ), sharp, fields: FIELDS, small: 1 / model }, amplitude: drawn, sums }, N / 8, N / 8 );
-		const lines = FIELDS * TILES * N;
-		for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines }, sums }, Math.min( lines, 1024 ), Math.ceil( lines / 1024 ) );
+		const fields = carried ? FIELDS : FIELDS - 1, runs = tiles === TILES ? [ { from_: 0, lines: fields * TILES * N } ] : Array.from( { length: fields }, ( _, k ) => ( { from_: k * TILES * N, lines: tiles * N } ) );
+		for ( const P of this.tiles.slice( 0, tiles ) ) work.run( move, { P, M: { time: time * Math.sqrt( model ), sharp, fields, small: 1 / model }, amplitude: drawn, sums }, N / 8, N / 8 );
+		for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) for ( const { from_, lines } of runs ) work.run( add, { L: { apart, down, lines, from_ }, sums }, Math.min( lines, 1024 ), Math.ceil( lines / 1024 ) );
 		this.time = time;
 		if ( ! all ) return;
-		work.run( kernels.kernel( 'maps.wgsl', 'gather' ), { S: { n: N, a: 0, b: 0, c: 0 }, sums, shape: level( shape, 0 ), slope: level( slope, 0 ) }, N / 8, N / 8, TILES );
-		if ( smaller ) for ( let l = 1; l < LEVELS; l ++ ) for ( const maps of [ shape, slope ] ) work.run( halve, { large: level( maps, l - 1 ), small: level( maps, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
+		work.run( kernels.kernel( 'maps.wgsl', 'gather' ), { S: { n: N, a: 0, b: 0, c: 0 }, sums, shape: level( shape, 0 ), slope: level( slope, 0 ) }, N / 8, N / 8, tiles );
+		if ( smaller ) for ( let l = 1; l < LEVELS; l ++ ) for ( const maps of [ shape, slope ] ) work.run( halve, { large: level( maps, l - 1 ), small: level( maps, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, tiles );
 
 	}
 

@@ -75,7 +75,7 @@ export class Boils {
 		tiles.forEach( ( { v, size, largest, smallest }, i ) => {
 
 			work.run( boil, { P: { size, largest, smallest, spread, time, pace, n: N, seed: seed + 7 * i }, sums: v }, N / 8, N / 8 );
-			for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines: N }, sums: v }, N );
+			for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines: N, from_: 0 }, sums: v }, N );
 
 		} );
 		tiles.forEach( ( { v }, i ) => work.copy( v, all, { at: i * N * N * 8 } ) );

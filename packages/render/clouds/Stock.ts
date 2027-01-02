@@ -16,6 +16,8 @@ const RISES = [ 0.8, 0.35 ], LAG = 0.5;
 const WEATHER = 4;
 /** Between two shelves some looks ask the one and some the other, over so much of the way (glance.wgsl). */
 const BAND = 0.3;
+/** So many more bricks are worked out at once where looks know nothing at all without them: seldom, and then all of the picture waits for them (glance.wgsl, `by_kind`). */
+const FIRSTS = 512;
 /** Numbers of the uniform: twelve for each shelf, then the rest. */
 const WORDS = SHELVES * KINDS * 12 + 24;
 export interface StockOptions { /** layers of 1024 bricks */ deep?: number; finer?: readonly number[]; sees?: readonly number[] }
@@ -122,7 +124,7 @@ export class Stock {
 		const { S, table, homes, free, stock } = this;
 		keep.run( pass, { S, homes, free, asked }, Math.ceil( this.room / 64 ) );
 		pace.run( pass, { S, asked, free, B: bindings.B }, 1 );
-		bake.run( pass, { ...bindings, asks: asked, S, homes, free, table_out: table, stock_out: stock }, groups );
+		bake.run( pass, { ...bindings, asks: asked, S, homes, free, table_out: table, stock_out: stock }, groups + FIRSTS );
 
 	}
 

@@ -27,9 +27,9 @@ fn strand( x: f32, second: f32, wide: f32, long: f32, k: i32 ) -> f32 { return u
 
 @vertex fn fall( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
 
-	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
-	let row = rows[ stretches[ k ] + corner.y ];
-	let e = f32( vertex / 6 + corner.x ) / f32( COLUMNS ) * 2 - 1;
+	// ( two points to each line between its columns: Water.ts `band` )
+	let row = rows[ stretches[ k ] + ( vertex & 1u ) ];
+	let e = f32( vertex >> 1u ) / f32( COLUMNS ) * 2 - 1;
 	let way = row.way.xy;
 	// ( as wide as its water spreads, and room beside it for the drops that leave it )
 	let wide = row.at.w * ( 1 + 0.03 * row.way.z );

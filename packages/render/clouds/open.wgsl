@@ -13,7 +13,7 @@ const PART = 16u;
 fn holds( k: u32, w: vec3f ) -> bool {
 
 	let q = cells_in( k, w );
-	return all( q.xy >= vec2f( RIM ) ) && all( q.xy <= vec2f( f32( ACROSS ) - RIM ) ) && q.z <= f32( HIGH );
+	return N[ k ].late >= 0.0 && all( q.xy >= vec2f( RIM ) ) && all( q.xy <= vec2f( f32( ACROSS ) - RIM ) ) && q.z <= f32( HIGH );
 
 }
 

@@ -1,11 +1,11 @@
 // grade.wgsl: develops a picture of the sky's light as a camera would, and to the chosen look (Tone.ts tells what the numbers mean).
 //
-// `expose` holds the glare back and sets the exposure and the colours, in the light itself. `shrink` and `spread` make what the lens
-// scatters: three wide glows. `finish` adds them, bends the light to what a screen can show and has the last word on contrast and white;
-// `show` does the same for a screen of eight bits.
+// `shrink_light`, `shrink` and `spread` make what the lens scatters: three wide glows. `finish` holds the glare back and sets the exposure and the
+// colours, in the light itself ( `exposed` ), adds the glows, bends the light to what a screen can show and has the last word on contrast and white;
+// `show` does the same for a screen of eight bits. All of a pixel is done in one go: a picture as large as a screen is dear to write down and read again.
 
 struct Numbers {
-	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; ahead.w: which grain, 0 to 63
+	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; right.w: how soft its darks are, 0 to 1; ahead.w: which grain, 0 to 63
 	size: vec2u,
 	held: f32,			// 1 to hold the glare back
 	unit: f32,			// how much light the picture counts as 1
@@ -15,6 +15,9 @@ struct Numbers {
 	night: vec4f,		// from, to, keen, dusk
 	blues: vec4f,		// cyan, deep, pale, gold
 	white: vec4f,		// w: contrast
+	darks: vec4f,		// what the darks lean to; w: how much colour is left
+	lights: vec4f,		// what the lights lean to; w: how much of a blue's
+	print: vec4f,		// how hard the print is, about which brightness, how bright its black is, and how much more light the darks are given
 };
 struct Blur { way: vec2i, sigma: f32, block: u32 };
 
@@ -47,12 +50,10 @@ fn kept( g: vec2u ) -> f32 {
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn expose( @builtin( global_invocation_id ) g: vec3u ) {
+// The light of a place in the picture as the film gets it.
+fn exposed( light: vec3f, g: vec2u ) -> vec3f {
 
-	if ( any( g.xy >= D.size ) ) { return; }
-
-	var a = max( textureLoad( picture, g.xy, 0 ).xyz, vec3f( 0.0 ) ) * kept( g.xy ) * D.gain.xyz;
+	var a = max( light, vec3f( 0.0 ) ) * kept( g ) * D.gain.xyz;
 
 	// at night
 	let mean = max( ( a.x + a.y + a.z ) / 3.0, 1e-7 );
@@ -68,8 +69,7 @@ fn expose( @builtin( global_invocation_id ) g: vec3u ) {
 	// colours run into each other, so the brighter one is, the paler
 	let y = dot( a, LIGHT );
 	a += D.blues.z * y / ( y + 1.0 ) * ( y - a );
-	a = vec3f( max( a.x - D.blues.y * max( a.z - a.x, 0.0 ), a.x * 0.15 ), a.y + D.blues.x * max( a.z - a.y, 0.0 ), a.z );
-	textureStore( out, g.xy, vec4f( a, 1.0 ) );
+	return vec3f( max( a.x - D.blues.y * max( a.z - a.x, 0.0 ), a.x * 0.15 ), a.y + D.blues.x * max( a.z - a.y, 0.0 ), a.z );
 
 }
 
@@ -89,6 +89,25 @@ fn measure( @builtin( global_invocation_id ) g: vec3u ) {
 
 	} }
 	parts[ g.y * across + g.x ] = sum;
+
+}
+
+// The first glow's, straight from the light.
+@compute @workgroup_size( 8, 8 )
+fn shrink_light( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= textureDimensions( out ) ) ) { return; }
+
+	let most = 60.0 / max( D.gain.xyz, vec3f( 1e-9 ) );
+	var sum = vec3f( 0.0 );
+	// ( a look at the corner that four pixels share tells the mean of them )
+	for ( var j = 0u; j < B.block; j += 2u ) { for ( var i = 0u; i < B.block; i += 2u ) {
+
+		let many = vec2f( min( vec2u( 2u ), B.block - vec2u( i, j ) ) );
+		sum += many.x * many.y * min( textureSampleLevel( picture, edge, ( vec2f( g.xy * B.block + vec2u( i, j ) ) + 0.5 * many ) / vec2f( D.size ), 0.0 ).xyz, most );
+
+	} }
+	textureStore( out, g.xy, vec4f( min( exposed( sum / f32( B.block * B.block ), g.xy * B.block + B.block / 2u ), vec3f( 60.0 ) ), 1.0 ) );
 
 }
 
@@ -131,22 +150,42 @@ fn amber( x: vec3f, much: f32 ) -> vec3f {
 
 }
 
+// The last word on the colours, on what a screen shows ( Tone.ts `Print` ): every hue steps back toward one, blue most of all, and the darks and the
+// lights each lean to a colour of their own, so a picture is of one piece whatever stands in it. The print is harder about a middle brightness.
+fn printed( a: vec3f ) -> vec3f {
+
+	let was = max( dot( a, LIGHT ), 1e-5 );
+	let y = was * ( 1.0 + D.print.w * exp( - was / 0.2 ) );
+	let blue = clamp( 3.0 * ( a.z - max( a.x, a.y ) ) / max( a.z, 1e-4 ), 0.0, 1.0 );
+	// ( the light that the darks are given shows the colour of what stands there, and does not make more of the colour of the light that falls there )
+	let c = ( a - was ) * pow( y / was, mix( 1.0, 0.3, D.right.w ) ) * D.darks.w * mix( 1.0, D.lights.w, blue );
+	let hard = D.print.y * pow( y / D.print.y, D.print.x );
+	// ( what would be brighter than white comes near it )
+	let to = D.print.z + ( 1.0 - D.print.z ) * hard / ( 1.0 + max( hard - 0.85, 0.0 ) );
+	let lean = mix( D.darks.xyz, D.lights.xyz, smoothstep( 0.05, 0.85, y ) );
+	return clamp( to + c * min( to / y, 1.6 ) + 2.0 * min( to, 1.0 - min( to, 1.0 ) ) * ( lean - dot( lean, LIGHT ) ), vec3f( 0.0 ), vec3f( 1.0 ) );
+
+}
+
 fn finished( g: vec2u ) -> vec3f {
 
-	// a lens is a little soft
-	var a = vec3f( 0.0 );
-	let n = vec2i( D.size ) - 1;
-	for ( var j = - 1; j < 2; j ++ ) { for ( var i = - 1; i < 2; i ++ ) { a += textureLoad( picture, clamp( vec2i( g ) + vec2i( i, j ), vec2i( 0 ), n ), 0 ).xyz * select( 0.7217, 0.13915, i != 0 ) * select( 0.7217, 0.13915, j != 0 ); } }
+	// a lens is a little soft: a pixel has 0.72 of its own light and 0.14 of that of each side, across and down ( four looks between the pixels tell it )
 	let q = ( vec2f( g ) + 0.5 ) / vec2f( D.size );
+	let off = 0.2783 / vec2f( D.size );
+	var a = vec3f( 0.0 );
+	for ( var k = 0u; k < 4u; k ++ ) { a += 0.25 * textureSampleLevel( picture, edge, q + off * ( 2.0 * vec2f( f32( k & 1u ), f32( k >> 1u ) ) - 1.0 ), 0.0 ).xyz; }
+	a = exposed( a, g );
 	a = mix( a, 0.5 * textureSampleLevel( glow0, edge, q, 0.0 ).xyz + 0.3 * textureSampleLevel( glow1, edge, q, 0.0 ).xyz + 0.2 * textureSampleLevel( glow2, edge, q, 0.0 ).xyz, D.gain.w ) * 0.6;
 
 	// Narkowicz's fit of the ACES curve, colour by colour: a deep blue stays deep
 	a = clamp( a * ( 2.51 * a + 0.03 ) / ( a * ( 2.43 * a + 0.59 ) + 0.14 ), vec3f( 0.0 ), vec3f( 1.0 ) );
 	a = select( 1.055 * pow( max( a, vec3f( 1e-9 ) ), vec3f( 1.0 / 2.4 ) ) - 0.055, 12.92 * a, a <= vec3f( 0.0031308 ) );
-	// ( harder or softer about the middle. Under it a harder print goes down to black along a curve that is as steep there: a straight line would make all black that lies four stops under it )
+	// ( harder or softer about the middle. Under it a harder print goes down to black along a curve that is as steep there: along a straight line all that lies four stops under it
+	// would be black, green and blue long before red. Where the airs of places lean the picture a softer one goes along it too )
 	let line = 0.42 + ( a - 0.42 ) * D.white.w;
-	a = clamp( select( line, max( line, 0.42 * pow( max( a, vec3f( 1e-9 ) ) / 0.42, vec3f( D.white.w ) ) ), a < vec3f( 0.42 ) ), vec3f( 0.0 ), vec3f( 1.0 ) );
-	return clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) * D.white.xyz;
+	let curve = 0.42 * pow( max( a, vec3f( 1e-9 ) ) / 0.42, vec3f( D.white.w ) );
+	a = clamp( select( line, mix( max( line, curve ), curve, D.right.w ), a < vec3f( 0.42 ) ), vec3f( 0.0 ), vec3f( 1.0 ) );
+	return printed( clamp( amber( a, D.blues.w ), vec3f( 0.0 ), vec3f( 1.0 ) ) ) * D.white.xyz;
 
 }
 @compute @workgroup_size( 8, 8 )

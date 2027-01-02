@@ -1,7 +1,7 @@
 // Lines on the ground of a small world, by which one reads how a view and a foot move over it: a metre apart, and where asked for
 // finer ones between them and the two through the middle in their own colours. They darken the ground's own colour, so it is lit as it is without them.
-import type { GpuBuffer, Kit, RenderPass } from '../../render/detail/index.ts';
-import { GUEST, GUESTS, type Guest, type Moment } from '../guests/Guest.ts';
+import type { GpuBuffer, GpuTexture, Kit, RenderPass } from '../../render/detail/index.ts';
+import { type Guest, MARKS, type Moment } from '../guests/Guest.ts';
 import frame from '../picture/frame.wgsl?raw';
 import type { High } from './Land.ts';
 import code from './ruled.wgsl?raw';
@@ -27,11 +27,9 @@ export class Ruled implements Guest {
 
 	}
 
-	stand( pass: RenderPass, { frame: uniform }: Moment ): void {
+	marks( pass: RenderPass, { frame: uniform }: Moment, ids: GpuTexture ): void {
 
-		// ( only the ground's colour is drawn over )
-		const [ colours, ...others ] = GUESTS.targets, over = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
-		this.kit.render( 'ruled', [ frame, GUEST, code ], { targets: [ { ...colours, blend: over }, ...others.map( ( t ) => ( { ...t, writeMask: 0 } ) ) ], depth: { ...GUESTS.depth, depthWriteEnabled: false } } ).set( pass, { frame: uniform, how: this.how, heights: this.heights } );
+		this.kit.render( 'ruled', [ frame, code ], MARKS ).set( pass, { frame: uniform, how: this.how, heights: this.heights, ids } );
 		pass.draw( this.cells ** 2 * 6 );
 
 	}

@@ -9,9 +9,10 @@ import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type 
 import type { Book } from './Book.ts';
 import type { PageKey } from './BookIndex.ts';
 import type { ClearSky } from './ClearSky.ts';
-import { ACROSS, BLOCK, FIRST, HIGH, MORE, NETS, RAINS, STRETCHES, blocksOf, looksOf, netsRound, type Above, type Net, type Round, type Span, type View } from './Lists.ts';
+import { ACROSS, BLOCK, FIRST, HIGH, MORE, NETS, RAINS, STRAYS, STRETCHES, blocksOf, looksOf, netsRound, type Above, type Net, type Round, type Span, type View } from './Lists.ts';
 import type { Up } from './Roster.ts';
 import { shader } from './shaders.ts';
+import { heightsOf } from './Slices.ts';
 import { eddiesOf, turnsOf, type Turns } from './Tables.ts';
 
 type V2 = readonly [ number, number ];
@@ -41,11 +42,17 @@ export interface Sheet {
 	air?: 0 | 1 | 2;
 	/** m that its damp has gone along it, and that its eddies have risen, by themselves */
 	slip?: V2; rise?: number;
+	/** m: round which place it thins out by its `ebb`; the origin, if none is told */
+	mid?: V2;
+	/** how unevenly it ends there; `STRAYS`, if it is not told */
+	strays?: number;
+	/** by which share of its height it heaps up there at most; 0, if it is not told */
+	heaps?: number;
 	/** g/m3 more than the page has, at sixteen times */
 	soon: readonly number[];
 }
 /** Rain under a cloud (shower.wgsl). */
-export interface Shower { at: V2; lean: V2; base: number; wide: number; thick: number; seed: number; uneven: number }
+export interface Shower { at: V2; lean: V2; base: number; wide: number; thick: number; seed: number; uneven: number; /** it goes along with the eye, but not its shafts */ stays?: boolean }
 
 /** A stroke of lightning: 24 places along it, m, each with the share of the piece after it, and all of the light that it sends one way. */
 export interface Flash { bolt: readonly ( readonly number[] )[]; light: V3 }
@@ -62,13 +69,15 @@ export interface CloudLight {
 	thick?: number;
 	/** under a closed sky the light in the clear air is followed as well, up to so many metres; `share`, from 0 to 1: how closed it is */
 	under?: { high: number; share: number };
+	/** weathers stand side by side: a storm may stand between a place and a low lamp, and yet far from being over it */
+	beside?: boolean;
 	/** how much of the light comes from all round and not from the lamp, as in the dusk: then it is even over a stretch of cloud, and grains share what they know */
 	even?: number;
 }
 
 /** A shower as wide as this, m, falls everywhere. */
-const BROAD = 9000;
-const WORDS = { cloud: 24, sheet: 46, shower: 10, light: 124, look: 24, net: 8 };
+export const BROAD = 9000;
+const WORDS = { cloud: 24, sheet: 50, shower: 10, light: 124, look: 24, net: 8 };
 const CELLS = ACROSS * ACROSS * HIGH * NETS, GRAINS = [ ACROSS / 2, ACROSS / 2, HIGH / 2 * NETS ];
 const BLOCKS = ( ACROSS / BLOCK ) ** 2 * ( HIGH / BLOCK ) * NETS;
 /** A cell of a page as a share of the distance, below which finer ones show nothing more. */
@@ -248,16 +257,15 @@ export class Clouds {
 		} );
 		const layers = over.map( ( { s: q, page }, i ) => {
 
-			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], q.rise ?? 0, 0, ...q.soon ], i * WORDS.sheet );
+			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.strays ?? STRAYS, q.heaps ?? 0, 0, ...q.soon ], i * WORDS.sheet );
 			su[ i * WORDS.sheet + 5 ] = book.ask( page );
-			const { lo, n, tall } = book.written( page )!;
-			return { floor: q.base + ( lo[ 2 ] - 60 ) * q.tall, roof: q.base + ( lo[ 2 ] + n[ 2 ] * tall + 60 ) * q.tall };
+			return heightsOf( q, book.written( page )! );
 
 		} );
 		const broad = showers.filter( ( q ) => q.wide >= BROAD ), top = ( q: Shower ) => q.base + 150;
 		[ ...broad, ...showers.filter( ( q ) => q.wide < BROAD ) ].forEach( ( q, i ) => {
 
-			r.set( [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, 0 ], i * WORDS.shower );
+			r.set( [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, q.stays ? 1 : 0 ], i * WORDS.shower );
 			// its foot stands aside from where it leaves its cloud
 			if ( i >= broad.length ) spans.push( { entry: RAINS + i, x: q.at[ 0 ] + q.lean[ 0 ] * q.base / 2, y: q.at[ 1 ] + q.lean[ 1 ] * q.base / 2, reach: 2 * q.wide + Math.hypot( ...q.lean ) * ( q.base / 2 + 150 ), low: 0, high: top( q ) } );
 
@@ -293,7 +301,7 @@ export class Clouds {
 		this.lit = lit;
 		const before = this.nets;
 		this.nets = netsRound( ...round, this.finest, moved );
-		this.net = this.kept( kit.uniform( 'clouds, nets', Float32Array.from( this.nets.flatMap( ( n ) => [ n.x, n.y, 0, n.cell, n.tall, 0, 0, 0 ] ) ) ) );
+		this.net = this.kept( kit.uniform( 'clouds, nets', Float32Array.from( this.nets.flatMap( ( n, k ) => [ n.x, n.y, 0, n.cell, n.tall, 0, 0, 0, k + 1, 0, 0, 0 ] ) ) ) );
 		const { todo, list, blocks } = blocksOf( this.nets, this.above, lit.under && lit.under.share > 0 ? lit.under.high : - 1 ), buffer = this.kept( kit.filled( 'clouds, blocks', todo.length > 0 ? todo : new Uint32Array( 4 ) ) ), N = this.net;
 		const shapes = { ...this.shapes, list: this.kept( kit.filled( 'clouds, in blocks', list.length > 0 ? list : new Uint32Array( 1 ) ) ), N };
 		this.todo = { buffer, blocks, list: todo };

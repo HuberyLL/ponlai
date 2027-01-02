@@ -17,6 +17,7 @@ struct Lit {
 	flash: vec4f,		// its light; w: how closed the sky is, 0 to 1: under a closed one the light in the clear air is followed too
 	bolt: array<vec4f, 24>,	// the ends of its pieces, each as long as the next; w: how strongly the piece after it shines
 	glows: f32,			// how much light a 1 stands for in what is known inside the clouds; 0: what the lamp and the sky give at the time
+	beside: f32,		// 1 where weathers stand side by side: a storm may stand between a place and the lamp and yet far from being over it
 };
 struct Lamps { lit: array<vec4f, 16>, on: vec4f };	// the lamp's light at heights from the sea up to HIGHEST; the light of the sky on level ground
 
@@ -91,7 +92,7 @@ fn deep_at( w: vec3f ) -> f32 {
 
 	let k = net_of( vec3f( w.xy, max( w.z, 0.0 ) ) );
 	if ( k == NETS ) { return 0.0; }
-	return V.thick * in_net( shade, k, w ).x;
+	return V.thick * in_nets( shade, k, w ).x;
 
 }
 
@@ -103,7 +104,7 @@ fn glow_at( w: vec3f ) -> vec4f {
 
 	for ( var k = net_of( w ); k < NETS; k ++ ) {
 
-		let v = in_net( glow, k, w );
+		let v = in_nets( glow, k, w );
 		if ( v.w > 1e-5 ) { return vec4f( glowing() * v.xyz / v.w, 1.0 ); }
 
 	}
@@ -137,12 +138,26 @@ fn glow_guessed( w: vec3f ) -> vec3f {
 
 const OVERHEAD = 0.55;		// a drop in the clear air sees the clouds over it and the dark sea under it: it sends on so much of what comes down
 
+// The share of the sky's light that comes through. What stands on the way to a lamp overhead tells how thick the clouds over a place are, `dull`; but a low
+// lamp may be behind a storm a day's walk away, and the sky over the place is open. So of what stands farther on that way than OVER_ONE counts no more than
+// a common cover of cloud: without it all the air in a storm's long shadow was black at dusk.
+const OVER_ONE = 8000.0;	// m
+const COMMON = 6.0;		// as an optical depth, straight up
+fn open_over( w: vec3f, dull: f32 ) -> f32 {
+
+	if ( V.beside <= 0.0 || V.sun.z >= 0.5 || dull > 0.95 ) { return dull; }
+	let far = deep_at( w + V.sun.xyz * ( OVER_ONE / max( length( V.sun.xy ), 0.5 ) ) ) * ( 1.0 - smoothstep( 0.3, 0.5, V.sun.z ) );
+	let up = max( V.sun.z, 0.02 );
+	return 1.0 / max( 1.0 / max( dull, 1e-4 ) - 0.092 * max( far * up - COMMON, 0.0 ), 1.0 );
+
+}
+
 // The light that comes down on a level place from all round, each through the clouds: the sky's, and the lamp's that they turned. Under a
 // closed sky the paths know it better than any rule.
 fn round_light( w: vec3f ) -> vec3f {
 
 	let dull = through_clouds( w, 1.0 );
-	let plain = L.on.xyz * dull + L.lit[ 0 ].xyz * max( V.sun.z, 0.0 ) * max( dull - through_clouds( w, 0.0 ), 0.0 );
+	let plain = L.on.xyz * open_over( w, dull ) + L.lit[ 0 ].xyz * max( V.sun.z, 0.0 ) * max( dull - through_clouds( w, 0.0 ), 0.0 );
 	if ( V.flash.w <= 0.0 ) { return plain; }
 	let v = glow_at( vec3f( w.xy, max( w.z, 5.0 ) ) );
 	return mix( plain, v.xyz * PI / OVERHEAD, V.flash.w * v.w );

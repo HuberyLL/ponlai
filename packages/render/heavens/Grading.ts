@@ -4,7 +4,7 @@ import type { View } from '../clouds/Lists.ts';
 import { shader } from '../clouds/shaders.ts';
 import { Glare } from './Glare.ts';
 import code from './grade.wgsl?raw';
-import { WHITE, exposed, tone, type Grade } from './Tone.ts';
+import { WHITE, exposed, leant, NO_LEAN, tone, type Grade, type Lean } from './Tone.ts';
 
 /** A picture's light, and how it was taken. */
 export interface Shot {
@@ -18,6 +18,8 @@ export interface Shot {
 	high: number;
 	/** how far the print and the balance of the colours that suit a picture of the clouds alone are taken back, 0 to 1: under a closed sky they would leave the land under it all but black, and blue */
 	eased?: number;
+	/** what the place where it is taken has of its own */
+	lean?: Lean;
 }
 
 /** Where a finished picture is wanted at once in the eight bits of a screen. */
@@ -54,10 +56,10 @@ export class Grading {
 
 	private numbers( { view, unit, sun, high }: Shot, grade: Grade | null, turn = 0 ): GpuBuffer {
 
-		const f = new Float32Array( 44 ), held = this.glare.update( high );
-		f.set( [ ...view.right, 0, ...view.up, 0, ...view.ahead, turn % 64, 0, 0, held ? 1 : 0, unit, ...sun, 0 ] );
+		const f = new Float32Array( 56 ), held = this.glare.update( high );
+		f.set( [ ...view.right, grade?.soft ?? 0, ...view.up, 0, ...view.ahead, turn % 64, 0, 0, held ? 1 : 0, unit, ...sun, 0 ] );
 		new Uint32Array( f.buffer ).set( view.size, 12 );
-		if ( grade ) f.set( [ ...grade.wb.map( ( v ) => v * 2 ** grade.ev * unit ), grade.bloom, ...grade.rods, grade.own, grade.from, grade.to, grade.keen, grade.dusk, grade.cyan, grade.deep, grade.pale, grade.gold, ...WHITE, grade.con ], 20 );
+		if ( grade ) f.set( [ ...grade.wb.map( ( v ) => v * 2 ** grade.ev * unit ), grade.bloom, ...grade.rods, grade.own, grade.from, grade.to, grade.keen, grade.dusk, grade.cyan, grade.deep, grade.pale, grade.gold, ...WHITE, grade.con, ...grade.darks, grade.chroma, ...grade.lights, grade.blues, grade.print, grade.about, grade.foot, grade.fill ], 20 );
 		return this.kept( this.kit.uniform( 'grade', f ) );
 
 	}
@@ -76,9 +78,10 @@ export class Grading {
 	}
 
 	/** What `develop` does with a picture. */
-	gradeOf( { high, eased = 0 }: Pick<Shot, 'high' | 'eased'>, open: number, bright: number ): Grade {
+	gradeOf( { high, eased = 0, lean = NO_LEAN }: Pick<Shot, 'high' | 'eased' | 'lean'>, open: number, bright: number ): Grade {
 
-		const grade = exposed( tone( high, open ), bright ), [ r, g, b ] = grade.wb.map( ( v ) => v ** ( 1 - EASES.colours * eased ) );
+		// ( only the colours are an open sky's: how dark a closed one is stays )
+		const own = exposed( tone( high, open ), bright ), grade = leant( lean.open > 0 ? { ...exposed( tone( high, open + ( 1 - open ) * lean.open ), bright ), ev: own.ev } : own, lean ), [ r, g, b ] = grade.wb.map( ( v ) => v ** ( 1 - EASES.colours * eased ) );
 		return eased === 0 ? grade : { ...grade, wb: [ r, g, b ], dusk: 1 + ( grade.dusk - 1 ) * ( 1 - EASES.print * eased ) };
 
 	}
@@ -94,10 +97,9 @@ export class Grading {
 		const { kit, edge } = this, [ wide, high ] = shot.view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, picture = ( label: string, size: readonly [ number, number ] ) => kit.passing( label, 'rgba16float', size, usage );
 		this.spent.splice( 0 ).forEach( ( one ) => one.destroy() );
 		const D = this.numbers( shot, this.gradeOf( shot, open, bright ), screen?.turn ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
-		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) );
-		step( 'expose', { D, picture: shot.light, keeps: this.glare.keeps, edge, out: light }, wide, high );
+		const from_light = { D, picture: shot.light, keeps: this.glare.keeps, edge };
 		// ( each is made of the one before it, which is small already: none of them reads the whole picture again )
-		let whole = 1, from = light;
+		let whole = 1, from = shot.light;
 		const glows = GLOWS.map( ( share, n ) => {
 
 			const far = share * high, block = Math.max( Math.floor( far / 3 / whole ), 1 ), size = [ Math.floor( from.width / block ), Math.floor( from.height / block ) ] as const, [ a, b ] = [ 0, 1 ].map( ( k ) => this.kept( picture( `grade, glow ${ n } ${ k }`, size ) ) );
@@ -111,7 +113,7 @@ export class Grading {
 				return this.kept( kit.uniform( 'grade, blur', new Uint8Array( q ) ) );
 
 			}, right = blur( 1, 0 );
-			step( 'shrink', { B: right, picture: from, out: a }, ...size );
+			if ( n === 0 ) step( 'shrink_light', { ...from_light, B: right, out: a }, ...size ); else step( 'shrink', { B: right, picture: from, out: a }, ...size );
 			from = a;
 			return { a, spread: () => {
 
@@ -122,7 +124,7 @@ export class Grading {
 
 		} ), [ glow0, glow1, glow2 ] = glows.map( ( g ) => g.a );
 		for ( const { spread } of glows ) spread();
-		const all = { D, picture: light, edge, glow0, glow1, glow2 };
+		const all = { ...from_light, glow0, glow1, glow2 };
 		if ( ! screen ) {
 
 			const done = picture( 'grade, finished', [ wide, high ] );

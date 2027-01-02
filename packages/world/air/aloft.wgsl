@@ -7,7 +7,7 @@
 //!use sun.wgsl
 
 struct Heavens {
-	right: vec4f, up: vec4f, ahead: vec4f,		// the level picture that the exposure goes by: half its breadth and height at distance 1, and where it looks; up.w: half the height of the eye's own picture
+	right: vec4f, up: vec4f, ahead: vec4f,		// the level picture that the exposure goes by: half its breadth and height at distance 1, and where it looks; up.w: half the height of the eye's own picture; right.w: how many times as wide the sun's face is shown as it is
 	moon: vec4f,		// the way to the great moon's middle; w: half its breadth, degrees
 	held: vec4f,		// what stands before the moon is held back: the share that is left there; to how many degrees from its middle, and from how many none is; how far all this goes
 	ring: vec4f,		// how strong the ring round the moon is, and the sun's; z: whether the sun's own face shows; w: how brightly a stroke of lightning burns
@@ -71,8 +71,6 @@ fn airTo( d: vec3f, far: f32 ) -> Air {
 	return Air( 1.0 - part * ( 1.0 - textureSampleLevel( air_left, smooth_, at, 0.0 ).xyz ), part * textureSampleLevel( air_light, smooth_, at, 0.0 ).xyz );
 
 }
-
-
 // The moon is shown dimmer than it lights the world. What stands before it has to be dimmed as well, or it would outshine it; behind a closed
 // sky there is nothing to hold back.
 fn from_moon( d: vec3f ) -> f32 { return apart( d, heavens.moon.xyz ); }
@@ -88,15 +86,49 @@ struct Clouds { light: vec3f, left: f32, kept: vec3f, far: f32 };
 /** `uv`: where that way stands in the picture; `texel`: how high one of theirs is there, as an angle; `wet`: whether it is the sea that lies there, or the sky. A texel that the horizon crosses is of both its sides: so near it the next one is asked that lies all on its own. */
 fn cloudsAt( d: vec3f, uv: vec2f, wet: bool ) -> Clouds {
 
-	let texels = vec2f( textureDimensions( front ) );
 	// ( how far the round sea's edge lies under the eye's level, and how many texels it is from there to this way )
-	let texel = 2.0 * heavens.up.w / texels.y;
-	let off = ( d.z + 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) ) / texel;
+	let texels = f32( textureDimensions( front ).y );
+	let off = ( d.z + 2.0 * sqrt( max( V.eye.z, 0.0 ) * BEND ) ) / ( 2.0 * heavens.up.w / texels );
+	return cloudsBefore( vec2f( uv.x, uv.y + select( - max( 1.5 - off, 0.0 ), max( 1.5 + off, 0.0 ), wet ) / texels ) );
+
+}
+/** The same before land: a look at the clouds ends at the land that stands on its way, so the texel itself is the right one, over the sea's edge as under it. */
+fn cloudsBefore( uv: vec2f ) -> Clouds {
+
 	// ( the sampler goes round, a picture does not )
-	let q = vec2f( clamp( uv.x, 0.5 / texels.x, 1.0 - 0.5 / texels.x ), clamp( uv.y + select( - max( 1.5 - off, 0.0 ), max( 1.5 + off, 0.0 ), wet ) / texels.y, 0.0, 1.0 ) );
+	let texels = vec2f( textureDimensions( front ) );
+	let q = vec2f( clamp( uv.x, 0.5 / texels.x, 1.0 - 0.5 / texels.x ), clamp( uv.y, 0.0, 1.0 ) );
 	let c = textureSampleLevel( front, smooth_, q, 0.0 );
 	let f = textureSampleLevel( front_far, smooth_, q, 0.0 ).xy;
 	return Clouds( c.xyz, c.w, textureSampleLevel( front_kept, smooth_, q, 0.0 ).xyz, select( 140000.0, f.x / max( f.y, 1e-6 ) * 1000.0, f.y > 0.001 ) );
+
+}
+
+/** how much of the clear air's own light the clouds leave it on that way, by colour: as much of it as the lamp comes through to. ( Behind a thick cloud nobody has looked: about a third. ) */
+fn litUnder( c: Clouds ) -> vec3f { return mix( vec3f( 0.35 ), min( c.kept / max( c.left, 0.02 ), vec3f( 1.0 ) ), smoothstep( 0.02, 0.2, c.left ) ); }
+/** The grey light that air in their shade sends on instead, which takes so much of what goes through it out of its way: `share` of what all of it does up to a place. By the sky over the eye alone it would
+ * be several times too much beneath a storm: it is never more than what the clouds' picture has on that way, which goes as far and farther. */
+fn greyUnder( c: Clouds, takes: vec3f, share: f32 ) -> vec3f { return min( skyLight( vec3f( 0.0, 1.0, 0.0 ) ) / PI * takes * ( 1.0 - litUnder( c ) ), c.light * share ); }
+/** What the air on the way to a place adds where clouds shade it: its own light where the lamp comes through to it, and the grey light under the clouds, of which their
+ * picture `c` tells for the whole way that it looked along, up to `ends`. */
+fn airUnder( d: vec3f, far: f32, ends: f32, c: Clouds ) -> vec3f {
+
+	let air = airTo( d, far );
+	let part = min( ( 1.0 - air.left.y ) / max( 1.0 - airTo( d, max( ends, far ) ).left.y, 1e-4 ), 1.0 );
+	return held( d ) * ( litUnder( c ) * air.light + smoothstep( 0.15, 0.6, c.left ) * part * c.light );
+
+}
+/** What the air before land adds beyond the last of the haze's cells: without it far mountains would be dark, not pale. `dims`: what the air of a place leaves of light there.
+ * The grey light is all here, however much a cloud hides: heaven.wgsl takes the same out again by as much as it lays that cloud over the land. ( Where the two were not the
+ * same a dark line ran along each slope that a cloud just touches. ) */
+fn airBeyond( d: vec3f, far: f32, uv: vec2f, dims: vec3f ) -> vec3f {
+
+	if ( far <= FOG_FAR ) { return vec3f( 0.0 ); }
+	let c = cloudsBefore( uv );
+	let near = airTo( d, FOG_FAR );
+	let all_ = airTo( d, far );
+	let takes = max( near.left - all_.left, vec3f( 0.0 ) );
+	return held( d ) * ( litUnder( c ) * max( all_.light - near.light, vec3f( 0.0 ) ) + greyUnder( c, takes, takes.y / max( 1.0 - all_.left.y, 1e-4 ) ) * dims );
 
 }
 

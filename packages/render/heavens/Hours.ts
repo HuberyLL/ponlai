@@ -39,7 +39,7 @@ const OPENS = [ [ - 5, 6.4 ], [ - 4, 6.2 ], [ - 3, 5.6 ], [ - 2, 5.2 ], [ - 1, 4
  */
 export function lens( high: number ): number { return along( OPENS, high ) * ( high > - 5 ? 1 : 1 - step( 0, 7, - 5 - high ) ); }
 
-const SHOWN = [ [ - 12, 2.98 ], [ - 9.5, 2.7 ], [ - 7, 2.2 ], [ - 5, 1.9 ], [ - 4, 1.9 ], [ - 3, 2.1 ], [ - 2, 2.4 ], [ 0, 3 ], [ 3.5, 3.6 ], [ 10, 3.5 ], [ 30, 3.4 ] ] as const;
+const SHOWN = [ [ - 12, 0.5 ], [ - 9.5, 0.65 ], [ - 7, 1 ], [ - 5, 1.6 ], [ - 4, 1.9 ], [ - 3, 2.1 ], [ - 2, 2.4 ], [ 0, 3 ], [ 3.5, 3.6 ], [ 10, 3.5 ], [ 30, 3.4 ] ] as const;
 const SHINES = [ [ - 12, 1 ], [ - 9.5, 0.8 ], [ - 7, 0.45 ], [ - 5, 0.15 ], [ - 4, 0.07 ], [ - 3, 0.02 ], [ - 2, 0 ] ] as const;
 const EVENS = [ [ - 4, 0 ], [ - 2, 0.1 ], [ 0, 0.3 ], [ 3.5, 0.55 ], [ 10, 0.62 ] ] as const;
 /** How much of its full light the great moon gives the world. */

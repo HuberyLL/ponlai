@@ -6,7 +6,7 @@
 // other, so that none is ever seen to come, to go or to change. The small ones are fetched for the cells round the eye and drawn as
 // long as they are some pixels wide; near the end of that they shrink into the ground, which from there on has their colour
 // ( land/coat.wgsl ).
-import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type ComputePass, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -64,6 +64,8 @@ class Lying<T> {
 
 	private readonly half: number;
 	private readonly all = new Map<number, T[]>();
+	/** the cells of each row of which something is there, in their order, and how much */
+	private readonly filled: ( { at: number[]; many: number[] } | undefined )[] = [];
 
 	constructor( size: number, private readonly cell: number ) {
 
@@ -82,6 +84,25 @@ class Lying<T> {
 	}
 
 	at( i: number, j: number ): readonly T[] { return this.all.get( i * 65536 + j ) ?? []; }
+
+	/** Tells that something of a cell is there now, or no more. */
+	fill( i: number, j: number, more: 1 | - 1 ): void {
+
+		const row = this.filled[ i ] ??= { at: [], many: [] };
+		let k = row.at.findIndex( ( v ) => v >= j );
+		if ( k < 0 ) k = row.at.length;
+		if ( row.at[ k ] !== j ) { row.at.splice( k, 0, j ); row.many.splice( k, 0, 0 ); }
+		row.many[ k ] += more;
+		if ( row.many[ k ] === 0 ) { row.at.splice( k, 1 ); row.many.splice( k, 1 ); }
+
+	}
+
+	/** The cells between two corners, both with them, of which something is there: row by row, and those of a row one after another. */
+	*filledIn( i0: number, j0: number, i1: number, j1: number ): Generator<[ number, number ]> {
+
+		for ( let i = i0; i <= i1; i ++ ) for ( const j of this.filled[ i ]?.at ?? [] ) if ( j > j1 ) break; else if ( j >= j0 ) yield [ i, j ];
+
+	}
 
 	near( x: number, z: number, reach = WIDE ): T[] {
 
@@ -192,7 +213,7 @@ export class Things {
 			by.get( key )!.push( o );
 
 		}
-		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at, 0 ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); }
+		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at, 0 ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); this.byCell.fill( i, j, 1 ); }
 
 	}
 
@@ -238,7 +259,8 @@ export class Things {
 	*lots( x0: number, z0: number, x1: number, z1: number ): Generator<{ lot: Lot; x: number; z: number }> {
 
 		const cell = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + this.half ) / CELL ), 0 ), 2 * this.half / CELL - 1 );
-		for ( let i = cell( x0 ), last = cell( x1 ); i <= last; i ++ ) for ( let j = cell( z0 ), end = cell( z1 ); j <= end; j ++ ) {
+		// ( a low sun looks far over a world: most of the cells that it looks over are bare, or not known )
+		for ( const [ i, j ] of this.byCell.filledIn( cell( x0 ), cell( z0 ), cell( x1 ), cell( z1 ) ) ) {
 
 			const at = { x: i * CELL - this.half, z: j * CELL - this.half };
 			for ( const lot of this.standing.get( i * 65536 + j ) ?? [] ) yield { lot, ...at };
@@ -269,6 +291,9 @@ export class Things {
 
 	}
 
+	/** whether nothing at all stands in this world */
+	get none(): boolean { return this.large.length === 0 && this.cells.every( ( all ) => all.length === 0 ); }
+
 	/** how many cells are still on their way */
 	get missing(): number {
 
@@ -294,6 +319,7 @@ export class Things {
 
 			const { cell, bytes, grows } = this.arrived.shift()!, all = this.fresh || ! grows;
 			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ), 1 );
+			this.byCell.fill( cell.i, cell.j, 1 );
 			// ( where the eye has only just come to nobody has seen it bare )
 			cell.grown = all ? 1 : 0;
 			if ( ! all ) this.growing.add( cell );
@@ -317,7 +343,7 @@ export class Things {
 		for ( const crowd of [ 1, 2 ] ) for ( const cell of this.cells[ crowd ] ) {
 
 			const d = off( cell ), far = FETCHED[ crowd ];
-			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
+			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; this.byCell.fill( cell.i, cell.j, - 1 ); } continue; }
 			if ( cell.held ) {
 
 				if ( fresh && d < far ) this.take( cell.held, d, eye, focal, crowd === known ? this.pictured[ 1 ] : null, far, cell.grown );
@@ -488,7 +514,7 @@ export class Things {
 
 	}
 
-	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, 0xffffffff where it is none and 0xfffffffe where one of those has been drawn since, and what behind.wgsl reads. */
+	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, 0xffffffff where it is none, and from 0xffff0000 on where one of those has been drawn since: 0xfffffffe grass and far plants, the others the guests ( guests/guest.wgsl ); and what behind.wgsl reads. */
 	get drawn(): { ids: GpuTexture; before: Bindings } {
 
 		if ( ! this.target ) throw new Error( 'things: nothing has been drawn' );
@@ -508,13 +534,12 @@ export class Things {
 
 	}
 
-	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture, water: Bindings ): void {
+	/** Writes down what is seen of them for the light, when all else has been drawn; `fronts`: how deep the picture is with the water before it. */
+	settle( pass: ComputePass, uniform: GpuBuffer, { colours, facing, moves, rests, depth: depths, front: fronts }: Record<'colours' | 'facing' | 'moves' | 'rests' | 'depth' | 'front', GpuTexture>, water: Bindings ): void {
 
 		if ( ! this.near.count && ! this.riders.length || ! this.target ) return;
-		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + DAMP + rained + own + settle ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, rides: this.rides, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
-		pass.end();
+		const { kit, detail, eyes } = this;
+		kit.compute( 'settle', [ frame, WGSL.format, WGSL.wind, WGSL.ask, WGSL.spread, WGSL.paint, DAMP, rained, own, settle ] ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, rides: this.rides, colours, facing, moves, rests, depths, fronts }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 
 	}
 

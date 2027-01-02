@@ -30,14 +30,16 @@ fn reaching( p: vec3f, faces: vec3f, turn: u32 ) -> f32 {
 @compute @workgroup_size( 4, 4, 4 ) fn air( @builtin( global_invocation_id ) at: vec3u ) {
 
 	let size = textureDimensions( airs );
-	if ( any( at >= size ) ) { return; }
+	// ( the fog asks every other one in a picture, and the rest in the next )
+	if ( any( at >= size ) || ( ( at.x + at.y + at.z + u32( asks.x ) ) & 1u ) == 1u ) { return; }
 	let turn = fract( f32( ( ( at.x * 374761393 + at.y * 668265263 + at.z * 2147483647 ) ^ ( at.x * 1274126177 ) ) >> 12 ) / 1048576 + asks.x * 0.618034 );
 	let uv = ( vec2f( at.xy ) + 0.5 ) / vec2f( size.xy ) * vec2f( 2, -2 ) + vec2f( -1, 1 );
 	let way = normalize( eye.ahead.xyz + eye.right.xyz * uv.x + eye.up.xyz * uv.y );
 	let far = asks.y * ( exp2( ( f32( at.z ) + turn ) / 96 * log2( 1 + asks.z / asks.y ) ) - 1 );
 	let counts = countsAt( far );
 	if ( counts == 0 ) { textureStore( airs, at, vec4f( 0 ) ); return; }
-	let one = u32( asks.x ) + at.x + at.y * 3 + at.z * 5;
+	// ( an even number for all that are asked: by halves, or the same half of the lamp would answer each time )
+	let one = ( u32( asks.x ) + at.x + at.y * 3 + at.z * 5 ) / 2;
 	sparing( 4, one );
 	textureStore( airs, at, vec4f( reaching( eye.at.xyz + way * far, vec3f( 0 ), one ), counts, 0, 0 ) );
 

@@ -121,7 +121,7 @@ export class Far {
 				pass.end();
 				// ( two rows of the sheet at a time )
 				const compute = encoder.beginComputePass( { label: 'portrait' } );
-				for ( const [ entry, half ] of [ [ 'main', 1 ], [ 'rest', 2 ] ] as const ) kit.compute( `portray, ${ entry }`, frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + ways + portray, entry, { ROW: Math.floor( first / WAYS ) } ).run( compute, { portrait, blocks: detail.blocks, places: picks.places, picks: picks.picks, corners: detail.corners, triangles: detail.triangles, ids, sheets: things.sheets, weave: things.weave, skins: things.skins, wind: things.wind, colours: level( this.colours, 0 ), faces: level( this.faces, 0 ), looks: level( this.looks, 0 ) }, side / half / 8, Math.ceil( 2 * SIDE / half / 8 ) );
+				for ( const [ entry, half ] of [ [ 'main', 1 ], [ 'rest', 2 ] ] as const ) kit.compute( `portray, ${ entry }`, [ frame, WGSL.format, WGSL.wind, WGSL.ask, WGSL.spread, WGSL.paint, ways, portray ], entry, { ROW: Math.floor( first / WAYS ) } ).run( compute, { portrait, blocks: detail.blocks, places: picks.places, picks: picks.picks, corners: detail.corners, triangles: detail.triangles, ids, sheets: things.sheets, weave: things.weave, skins: things.skins, wind: things.wind, colours: level( this.colours, 0 ), faces: level( this.faces, 0 ), looks: level( this.looks, 0 ) }, side / half / 8, Math.ceil( 2 * SIDE / half / 8 ) );
 				compute.end();
 
 			} );
@@ -157,8 +157,8 @@ export class Far {
 		const c = this.crowd( name ), { kit, stands, balls, how: { nearest: NEAREST } } = this, all = { sift: c.sift, stands, balls, seen: c.seen, args: c.args, ...before };
 		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, 0, view.focal, SMALLEST, this.count, whole ? 1 : 0 ) );
 		const groups = Math.max( 1, Math.ceil( this.count / 64 ) ), pass = encoder.beginComputePass( { label: 'sift' } );
-		kit.compute( 'sift clear', behind + stand + sift, 'clear' ).run( pass, all, 1 );
-		kit.compute( 'sift', behind + stand + sift, 'main', { NEAREST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
+		kit.compute( 'sift clear', [ behind, stand, sift ], 'clear' ).run( pass, all, 1 );
+		kit.compute( 'sift', [ behind, stand, sift ], 'main', { NEAREST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
 		pass.end();
 
 	}
@@ -166,7 +166,7 @@ export class Far {
 	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
 		const { kit, stands, balls, light, faces, looks, how: { nearest: NEAREST, side: SIDE } } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { NEAREST, BEGINS, SIDE, LEVELS };
-		const step = square < 0 ? kit.render( 'far trees', frame + ways + own + stand + rained + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + own + stand + rained + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
+		const step = square < 0 ? kit.render( 'far trees', [ frame, ways, own, stand, rained, far ], { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', [ frame, ways, own, stand, rained, far ], { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
 		step.set( pass, { frame: uniform, stands, balls, seen: c.seen, colours: light, faces, looks, smoothly } );
 		pass.drawIndirect( c.args, 0 );
 

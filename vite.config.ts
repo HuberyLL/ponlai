@@ -60,7 +60,9 @@ export default defineConfig( {
 		// index.html inside this root, which would make the dev server reload every open page. The
 		// glob is anchored to this config's own .claude/: a relative '**/.claude/**' also matched
 		// every file of a dev server started inside a worktree, which then served stale modules.
-		watch: { ignored: [ decodeURIComponent( new URL( './.claude/', import.meta.url ).pathname ) + '**' ] },
+		// The same goes for artifacts/: a copy of the checkout kept there links back to artifacts/ itself,
+		// and a server that watches it goes round and round until the memory is full.
+		watch: { ignored: [ './.claude/', './artifacts/' ].map( ( dir ) => decodeURIComponent( new URL( dir, import.meta.url ).pathname ) + '**' ) },
 		// a worktree's packages are links to the main checkout's (tools/repo/vite-fs-allow.mjs)
 		fs: { allow: fsAllow() },
 	},

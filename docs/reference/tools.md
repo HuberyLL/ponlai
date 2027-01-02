@@ -54,7 +54,7 @@ Contents:
 | --- | --- |
 | Serve this worktree's app, or another commit's, without a port clash | `tools/kit/serve.mjs` |
 | Prove a finished branch against `main`: the checks, the views, the frame's time, on one sheet and one page | `tools/kit/finish.mjs` |
-| Diff, crop, lay out, average or measure pictures, or measure the flicker of a film's frames | `tools/kit/img.py` |
+| Diff, crop, lay out, average or measure pictures, or measure the flicker of a film's frames, or find what changes at once in a flight | `tools/kit/img.py` |
 | Run a command under the GPU lock; who holds the lock, the queue, a start estimate, the scheduling table, the lock's log | `tools/kit/gpu-lock.mjs` |
 | Run this copy of the lock directly (testing a change to the lock) | `tools/kit/gpu-lock-impl.mjs` |
 | Run a long command as a job; wait on jobs or a condition; stop jobs | `tools/kit/job.mjs` |
@@ -69,7 +69,7 @@ Contents:
 | --- | --- |
 | The detail system's builder: levels that fit, no gap, no thinning from afar | `tools/render/verify-detail.mjs` |
 | The graphics menu's options against the quality tiers, the merge of the layers and the stored record, on the CPU | `tools/render/verify-graphics-options.mjs` |
-| The WGSL shaders as they are put together: a binding number used twice, a name declared twice or nowhere, on the CPU | `tools/render/verify-shaders.mjs` |
+| The WGSL shaders as they are put together: a binding number used twice, a name declared twice or nowhere, on the CPU; with `--compiler` types and grammar too, in seconds and without a place at the card: before any trial that renders | `tools/render/verify-shaders.mjs` |
 | What goes to the graphics card keeps its order while some of it waits for its shaders, on the CPU | `tools/render/verify-order.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
 | Bake the campfire's flame and smoke from threejs-fire-pro's simulation, and its own renders to compare | `tools/render/bake-campfire.mjs` (`record`, `pack`, `--shots`) |
@@ -98,6 +98,7 @@ They need no GPU but where a line says so, and write into `artifacts/world/`.
 | Work out of a cooked world where what grows, where buildings stand and what water does | `tools/world/plant.mjs` |
 | What a world's small plants look like from where they are no longer drawn | `tools/world/cover.mjs` |
 | How the swell reaches a world's coast | `tools/world/tides.mjs` |
+| Say anew where the places of a world lie that have an air of their own | `tools/world/airs.mjs` |
 | Say anew which liquids the waters of a world are, and where | `tools/world/waters.mjs` |
 | Make a cooked world small enough for a page to fetch it over a network as one goes; whether it is still the same (`--check`) | `tools/world/squeeze.mjs` |
 | Bake the surfaces of the ground | `tools/world/surfaces.mjs` |

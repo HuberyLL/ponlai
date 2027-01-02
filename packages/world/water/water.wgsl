@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, liquids.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
+// needs: aloft.wgsl, frame.wgsl, airs.wgsl, airslit.wgsl, shadows.wgsl, hides.wgsl, poolsupon.wgsl, liquids.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl, foams.wgsl
 // Lights the water and all else that runs ( Liquids.ts ): a part of the light is mirrored by its face, the rest goes down, loses its red in every
 // metre, meets the ground, and comes back with what the liquid itself has scattered on the way, and with what shines in it. Foam lies on it, or a skin of its own.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -18,6 +18,9 @@ const FORWARD = 5.0;
 /** how many of its small faces a pixel draws in a picture for what of the sky it mirrors */
 const OWN_FACES = 4;
 
+/** what the air of the place makes of the light on its way down to it ( airs.wgsl ) */
+var<private> past_air: PastAir = NO_AIR;
+fn fromSky( n: vec3f ) -> vec3f { return skyLight( n ) * past_air.round + past_air.glow; }
 /** Foam that lies thin lets the water's own light through; over ground just under it, it is greyer. */
 fn thinOf( l: Liquid ) -> vec3f { return mix( l.milk, l.skin, 0.7 ); }
 fn overOf( l: Liquid ) -> vec3f { return 0.7 * l.skin; }
@@ -94,8 +97,8 @@ fn strikesAt( at: vec2f, along: vec2f, across: vec2f ) -> vec2f {
 
 }
 
-/** What is seen of `c` through so much air. */
-fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
+/** What is seen of `c` through so much air, along a way that lies so in the picture of the sky. */
+fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32, sight: vec2f ) -> vec3f {
 
 	let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
 	let d_ = aloft( way );
@@ -104,16 +107,25 @@ fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
 	// ( far off the sky tells itself what stands before the sea: the clouds' shade in the air, and rain )
 	if ( far > NEAR_SEA ) {
 
-		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
-		var afar = held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c;
-		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl )
-		if ( frame.rain.x > 0 ) { afar = afar * air.a + air.rgb * ( 1 - air.a ); }
+		let clouds = cloudsAt( d_, sight, true );
+		let dims = cloudsDim( clouds, way );
+		var afar = held( d_ ) * ( clouds.light * dims.keeps + dims.adds + clouds.kept * clear.light );
+		let behind = clouds.left * clear.left * c;
+		// ( but the rain round the eye it does not know: that lies before the sea as before the sky, heaven.wgsl. Whoever is up in the clouds has them before the rain )
+		if ( frame.was.w > 0 ) {
+
+			let near = textureSampleLevel( fog, smoothly, vec3f( uv, slice( min( far, clouds.far ) ) ), 0 );
+			let rain = near.rgb * ( 1 - near.a );
+			afar = afar * near.a + rain + behind * air.a + clouds.left * max( air.rgb * ( 1 - air.a ) - rain, vec3f( 0 ) );
+
+		} else { afar += behind; }
 		hazed = mix( hazed, afar, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
 
 	}
 	return hazed;
 
 }
+
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -127,6 +139,9 @@ fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
 	let v = -way;
 	let p = placeOf( &frame, uv, front );
 	let far = distance( p, frame.eye.xyz );
+	let sight = straightAt( &frame, way );
+	let pool = poolsBefore( sight, far );
+	if ( seenPast( cloudsAt( aloft( way ), sight, true ), pool, far, false ) < UNSEEN ) { textureStore( wetted, at.xy, vec4f( pool.seen.rgb, 0 ) ); return; }
 	let face = textureLoad( faces, at.xy, 0 );
 	let river = face.w >= 1.5;
 	let falls = face.w >= 4.5;
@@ -164,17 +179,18 @@ fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
 	let by_near = textureLoad( watered, at.xy, 0 );
 	var shade = by_near.x;
 	if ( by_near.y < 1 ) { shade = mix( sunAt( p + vec3f( 0, 0.05, 0 ), vec3f( 0, 1, 0 ), turn ), shade, by_near.y ); }
-	let lamp_ = sunlight( p.y - frame.lens.w );
+	past_air = pastAir( p );
+	let lamp_ = sunlight( p.y - frame.lens.w ) * past_air.lamp;
 	let sunny = lamp_ * shade;
-	let above = skyLight( vec3f( 0, 1, 0 ) );
+	let above = fromSky( vec3f( 0, 1, 0 ) ) + sunlight( p.y - frame.lens.w ) * past_air.astray * shade;
 	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - fresnel( max( sun.y, 0.0 ), WATER ) ) + above * 0.94 ) / PI;
 	if ( falls ) {
 
 		// what falls is drops and air: light goes round in it, so that it is white on all sides. ( What shines keeps its own colour where it is thick. )
 		let colour = mix( mix( thinOf( liquid ), liquid.milk, liquid.gloss ), liquid.skin, foam * ( 1 - 0.6 * liquid.gloss ) );
 		// ( between the strands of water it is darker, for one stands before the other )
-		let own_ = colour * mix( mix( 0.25, 0.85, foam ), 1.0, liquid.gloss ) * ( sunny * max( 0.42 + 0.58 * dot( n, sun ), 0.12 ) + mix( above, skyLight( n ), 0.6 ) ) / PI + ( liquid.glow + 0.55 * liquid.veins ) * exp( -( 1 - foam ) * liquid.dims );
-		textureStore( wetted, at.xy, vec4f( airBefore( mix( under.rgb, own_, select( 1.0, face.z, depth > 0 ) ), uv, way, far ), 1 ) );
+		let own_ = colour * mix( mix( 0.25, 0.85, foam ), 1.0, liquid.gloss ) * ( sunny * max( 0.42 + 0.58 * dot( n, sun ), 0.12 ) + mix( above, fromSky( n ), 0.6 ) ) / PI + ( liquid.glow + 0.55 * liquid.veins ) * exp( -( 1 - foam ) * liquid.dims );
+		textureStore( wetted, at.xy, vec4f( airBefore( mix( under.rgb, own_, select( 1.0, face.z, depth > 0 ) ), uv, way, far, sight ), 1 ) );
 		return;
 
 	}
@@ -263,7 +279,7 @@ fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
 	for ( var k = 0; k < OWN_FACES; k ++ ) {
 
 		let one = facetOf( n, v, r, drawn( at.xy, frame.lens.z * f32( OWN_FACES ) + f32( k ) ) );
-		sky += bright( one.back ) * one.sent;
+		sky += airAcross( p, one.back, bright( one.back ), shade ) * one.sent;
 		sent += one.sent;
 		stood += one.stood + one.inner;
 
@@ -320,7 +336,7 @@ fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
 
 		let thin = mix( thinOf( liquid ), overOf( liquid ), shoal );
 		let colour = mix( thin, liquid.skin, max( froth.w, froth.z * 0.6 ) );
-		let given = ( sunny * max( mix( sun.y, dot( n, sun ), 0.7 ), 0.04 ) + mix( above, skyLight( n ), 0.7 ) ) / PI;
+		let given = ( sunny * max( mix( sun.y, dot( n, sun ), 0.7 ), 0.04 ) + mix( above, fromSky( n ), 0.7 ) ) / PI;
 		c = mix( c, colour * given + max( froth.w, liquid.gloss ) * ( seen + glint_ ), foam );
 		// ( what shines under it comes through, redder where it is thicker. From afar how much is told is no longer how thick it is, but how much of the pixel lies under it )
 		if ( any( liquid.dims > vec3f( 0 ) ) ) {
@@ -335,6 +351,6 @@ fn airBefore( c: vec3f, uv: vec2f, way: vec3f, far: f32 ) -> vec3f {
 	// ( no hard edge where the water ends )
 	if ( ground > 0 ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.03, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) ) ); }
 
-	textureStore( wetted, at.xy, vec4f( airBefore( c, uv, way, far ), 1 ) );
+	textureStore( wetted, at.xy, vec4f( airBefore( c, uv, way, far, sight ), 1 ) );
 
 }

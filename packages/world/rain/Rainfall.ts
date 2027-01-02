@@ -7,7 +7,7 @@ import { Specks, type Casters, type Vec } from '../../render/light/index.ts';
 import type { Rains } from '../../render/heavens/index.ts';
 import common from '../../render/light/common.wgsl?raw';
 import speck from '../../render/light/speck.wgsl?raw';
-import type { Guest, Lit } from '../guests/Guest.ts';
+import type { Draws, Guest, Lit } from '../guests/Guest.ts';
 import type { View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import puddles from './puddles.wgsl?raw';
@@ -59,19 +59,20 @@ export class Rainfall implements Guest {
 
 	}
 
-	/** Lays the face of standing water over the ground that has told of it: `depth` holds all that is seen and gets it before that. */
-	stands( encoder: Encoder, uniform: GpuBuffer, { faces, front, depths, colours }: { faces: GpuTexture; front: GpuTexture; depths: GpuTexture; colours: GpuTexture } ): void {
+	/** Lays the face of standing water over the ground that has told of it: into `faces` and `front`, as the other water ( water/Water.ts ); `depth` holds all that is seen without water. */
+	stands( encoder: Encoder, uniform: GpuBuffer, { depth, front, colours, faces }: Record<'depth' | 'front' | 'colours' | 'faces', GpuTexture> ): void {
 
 		if ( this.now.wet <= STANDS ) return;
+		// ( how it moves the ground under it has told )
 		const pass = encoder.beginRenderPass( { label: 'puddles', colorAttachments: [ { view: faces.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: front.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
-		this.kit.render( 'puddles', [ frame, rings, puddles ], { targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, depths, colours } );
+		this.kit.render( 'puddles', [ frame, rings, puddles ], { targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, depths: depth, colours } );
 		pass.draw( 3 );
 		pass.end();
 
 	}
 
 	/** Says where every drop is, lights it and lays it over the picture. */
-	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): void {
+	late( { light, seen, frame: uniform, turn, time, view }: Lit, gathered: GpuTexture ): Draws {
 
 		const { kit, falling, middle } = this, { eye, toward } = view as View, level = Math.hypot( toward[ 0 ], toward[ 2 ] ) || 1;
 		const drops = this.drops ??= new Specks( kit, Object.values( KINDS ).reduce( ( a, b ) => a + b, 0 ) );
@@ -82,7 +83,7 @@ export class Rainfall implements Guest {
 
 		} );
 		light.air( drops, seen, turn );
-		drops.late( seen, gathered, light.mist );
+		return drops.late( seen, gathered, light.mist );
 
 	}
 

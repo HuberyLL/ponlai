@@ -36,6 +36,7 @@ export class BookIndex {
 	/** the kinds of clouds with all their lives, and by its own name each that is the only one of its run */
 	readonly library: Library;
 	private readonly lives = new Map<string, LivesFile[ 'lives' ][ number ]>();
+	private readonly moved = new Map<Life, readonly ( readonly PageFile[] | undefined )[]>();
 
 	/** `room`: bricks that a book on the card holds. */
 	constructor( protected readonly file: BookFile, protected readonly room = 65535 ) {
@@ -79,23 +80,48 @@ export class BookIndex {
 
 	}
 
-	/** Whether there is room for these pages all at once, with a share of it to `spare`. */
-	fits( keys: Iterable<PageKey>, spare = 0 ): boolean {
+	/** The pages of a life by its moments, each in all its sizes of cell: for whoever asks for thousands of them at a time, so that no name has to be made for each. */
+	sizes( life: Life ): readonly ( readonly PageFile[] | undefined )[] {
 
-		const once = new Set<string>();
-		let bricks = 0, words = 0;
+		const { run, k, t } = life, known = this.moved.get( life );
+		if ( known ) return known;
+		const one = this.file.runs[ run ], pages = isLives( one ) ? this.lives.get( `${ run } ${ k }` )?.pages : one.pages, all = t.map( ( at ) => pages?.[ at ] );
+		this.moved.set( life, all );
+		return all;
+
+	}
+
+	/** Whether there is room for these pages all at once, with a share of it to `spare`. */
+	fits( keys: Iterable<PageKey>, spare = 0 ): boolean { return this.share( keys ) <= 1 - spare; }
+
+	/** What share of a book's room these pages take all at once. */
+	share( keys: Iterable<PageKey> ): number {
+
+		const once = new Set<PageFile>();
 		for ( const key of keys ) {
 
-			const name = nameOf( key ), file = once.has( name ) ? null : this.written( key );
-			once.add( name );
-			if ( ! file ) continue;
-			const many = file.many[ 0 ] * file.many[ 1 ] * file.many[ 2 ];
-			bricks += file.bricks;
+			const file = this.written( key );
+			if ( file ) once.add( file );
+
+		}
+		return this.takes( once );
+
+	}
+
+	/** The same for what is written down of them, each told once. */
+	takes( files: Iterable<PageFile> ): number {
+
+		let bricks = 0, words = 0, pages = 0;
+		for ( const { many: [ x, y, z ], bricks: more } of files ) {
+
+			const many = x * y * z;
+			bricks += more;
 			words += many + many % 2;
+			pages ++;
 
 		}
 		// ( the places in `words` are never quite without gaps )
-		return bricks <= this.room * ( 1 - spare ) && words < WORDS * 0.9 * ( 1 - spare ) && once.size < PAGES * ( 1 - spare );
+		return Math.max( bricks / this.room, words / ( WORDS * 0.9 ), pages / PAGES );
 
 	}
 

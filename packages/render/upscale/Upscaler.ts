@@ -111,7 +111,7 @@ export class Upscaler {
 		for ( const d of R.FSR3_INTERNAL_RESOURCES ) {
 
 			// (the reference Lanczos, no table of it)
-			if ( d.format === 'buffer-u32' || d.format === 'buffer-vec4f' || d.id === R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LANCZOS_LUT ) continue;
+			if ( d.format === 'buffer-u32' || d.id === R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LANCZOS_LUT ) continue;
 			this.textures.set( d.id, storageTexture( d.name, R.formatFor( d, tier1 ), d.linear, d.mips ) );
 
 		}
@@ -121,7 +121,7 @@ export class Upscaler {
 		const load = ( t: N, p: N ): N => textureLoad( t, ivec2( p ), int( 0 ) ).setUpdateMatrix( false );
 		const bindings = this.bindings = new Fsr3Bindings( {
 			flags: this.flags, textures: this.textures,
-			buffers: { reconstructedPrevNearestDepth: new THREE.StorageBufferAttribute( new Uint32Array( 1 ), 1 ), frameInfo: new THREE.StorageBufferAttribute( new Float32Array( 4 ), 4 ) },
+			buffers: { reconstructedPrevNearestDepth: new THREE.StorageBufferAttribute( new Uint32Array( 1 ), 1 ) },
 			inputs: {
 				LoadInputColor: ( p ) => load( lit, p ).rgb,
 				LoadInputDepth: ( p ) => { const z = load( far, p ).r; return select( z.greaterThan( - FAR ), near.div( max( z.negate(), 1e-6 ) ), float( 0 ) ); },
@@ -131,7 +131,7 @@ export class Upscaler {
 				GetReactiveMaskResourceDimensions: () => ivec2( this.bindings.RenderSize() ),
 			},
 		} );
-		this.kernels = createPassKernels( bindings, full, full, gathers.sky ? null : ( at ) => texture( colour, at ).level( float( 0 ) ) );
+		this.kernels = createPassKernels( bindings, gathers.sky ? null : ( at ) => texture( colour, at ).level( float( 0 ) ) );
 		this.resize( small, full );
 
 	}
@@ -186,22 +186,20 @@ export class Upscaler {
 	/** Brings the picture that `inputs` hold to its full size. */
 	run(): void {
 
-		const { renderer, kernels, plan } = this;
-		for ( const job of plan.clears ) renderer.compute( kernels.clear( job ), this.over( job ) );
-		for ( const id of PASSES ) for ( const job of plan.jobs ) if ( job.pass === id ) {
+		const { renderer, kernels, plan } = this, all: THREE.ComputeNode[] = [], then = ( kernel: THREE.ComputeNode, over: [ number, number, number ] ): void => { kernel.dispatchSize = over; all.push( kernel ); };
+		for ( const job of plan.clears ) then( kernels.clear( job ), this.over( job ) );
+		for ( const id of PASSES ) for ( const job of plan.jobs ) if ( job.pass === id ) then( kernels.pass( id ), [ job.dispatchX, job.dispatchY, 1 ] );
+		// ( all in one pass: each that is opened takes its time )
+		renderer.compute( all );
 
-			renderer.compute( kernels.pass( id ), [ job.dispatchX, job.dispatchY, 1 ] );
-			if ( id === H.FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID && plan.spdTail ) renderer.compute( kernels.lumaPyramidTail(), [ 1, 1, 1 ] );
-
-		}
 	}
 
 	/** How many workgroups clear one of FSR's resources. */
 	private over( { target }: H.Fsr3ClearJob ): [ number, number, number ] {
 
-		const { full: { width, height } } = this;
-		if ( target === R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FRAME_INFO ) return [ 1, 1, 1 ];
-		if ( target === R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RECONSTRUCTED_PREVIOUS_NEAREST_DEPTH ) return [ groups( width ), groups( height ), 1 ];
+		const { small, full: { width, height } } = this;
+		// ( it has room for a picture drawn at its full size, and holds only the one that is drawn )
+		if ( target === R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_RECONSTRUCTED_PREVIOUS_NEAREST_DEPTH ) return [ groups( small.width ), groups( small.height ), 1 ];
 		if ( target === R.FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS ) return [ groups( Math.trunc( width / 2 ) ), groups( Math.trunc( height / 2 ) ), 1 ];
 		const s = R.getResourceSize( R.FSR3_INTERNAL_RESOURCES.find( ( d ) => d.id === target )!, this.full, this.full );
 		return [ groups( s.width ), groups( s.height ), 1 ];

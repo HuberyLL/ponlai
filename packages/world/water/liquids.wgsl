@@ -42,7 +42,8 @@ fn liquidStep( at: vec2f, land: bool, row: i32 ) -> vec4f {
 
 }
 /** how much of its waves the sea has at a place, 1 water, 0 none */
-fn wavesAt( at: vec2f ) -> f32 { if ( liquids.size.w <= 0 ) { return 1; } return liquidRow( at, false, 8 ).x; }
+fn wavesAt( at: vec2f ) -> f32 { return wavesIn( at, false ); }
+fn wavesIn( at: vec2f, land: bool ) -> f32 { if ( liquids.size.w <= 0 ) { return 1; } return liquidRow( at, land, 8 ).x; }
 
 /** What a liquid's face is like, beside its waves. */
 struct LiquidFace {

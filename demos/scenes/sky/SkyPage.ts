@@ -8,7 +8,7 @@ import { Clock, timesOf } from '../Clock.ts';
 import probe from './probe.wgsl?raw';
 import screen from './screen.wgsl?raw';
 import standIns from './whole.wgsl?raw';
-import { Book, bookAt, ClearSky, Clouds, PLAIN_AIR, RIM, Steady, added, shadersOf, viewOf, type Air, type BookFile, type Cloud, type SkyLamp, type Pace, type Round, type CloudPicture, type SightOptions, type CloudSheet, type Shower } from '../../../packages/render/clouds/index.ts';
+import { Book, bookAt, ClearSky, Clouds, PLAIN_AIR, RIMS, Steady, added, shadersOf, viewOf, type Air, type BookFile, type Cloud, type SkyLamp, type Pace, type Round, type CloudPicture, type SightOptions, type CloudSheet, type Shower } from '../../../packages/render/clouds/index.ts';
 import { BUFFER, Kit, TEXTURE, gpuDevice, type Bindings, type Device, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import { Beyond, Grading, HALO, LiveSky, RAINBOW, SHADERS, Skies, boltIn, dayAt, flares, nightAt, skiesBy, strokeAt, sunAt, type Day, type Heaven, type LiveSkyOptions, type SkyName, type Stroke, type Told, type Turn } from '../../../packages/render/heavens/index.ts';
 
@@ -521,7 +521,7 @@ export async function startSky( address: string, live: URLSearchParams | null = 
 		for ( let y = 4; y < high; y += 8 ) for ( let x = 4; x < wide; x += 8 ) {
 
 			const { d, far } = look( x, y );
-			if ( far > 0 ) ways.push( ...d, far, x + 0.5, y + 0.5, 0, 0 );
+			if ( far > 0 ) ways.push( ...d, far, ( x + 0.5 ) / wide, ( y + 0.5 ) / high, 0, 0 );
 
 		}
 		return { places: Float32Array.from( places ), ways: Float32Array.from( ways ) };
@@ -616,7 +616,7 @@ export async function startSky( address: string, live: URLSearchParams | null = 
 
 			const now_ = await live.open();
 			open = open < 0 ? now_ : open + ( now_ - open ) * 0.1;
-			const { scene, front, round_, struck, lent } = shownLive( live, view, open, stand ), picture = await putTogether( live.clouds, front, round_, scene, live.now.heaven, n === 0 ? 16 : 4, struck, { RIM, LIVE: 1 } );
+			const { scene, front, round_, struck, lent } = shownLive( live, view, open, stand ), picture = await putTogether( live.clouds, front, round_, scene, live.now.heaven, n === 0 ? 16 : 4, struck, { ...RIMS, LIVE: 1 } );
 			lent.forEach( ( one ) => one.destroy() );
 			const as = `clips/${ name }/${ String( n / every ).padStart( 4, '0' ) }`;
 			await send( `${ as }.rgba`, eightBits( await developed( picture, view, scene.tone, last, struck ? 0 : 0.2 ) ) );
@@ -696,12 +696,12 @@ export async function startSky( address: string, live: URLSearchParams | null = 
 				S.set( [ ...eye.right, 0, ...eye.up, 0, ...eye.ahead, 0 ] );
 				new Uint32Array( S.buffer ).set( [ wide, high ], 12 );
 				const numbers = kit.uniform( 'live, as a film', S );
-				kit.computing( 'live, as a film', ( pass ) => kit.compute( 'live, as a film', shadersOf( { ...SHADERS, 'probe.wgsl': probe } )( 'probe.wgsl' ), 'as_film', { RIM } ).run( pass, { ...cells, S: numbers, own: lit, far, kept, film }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) ) );
+				kit.computing( 'live, as a film', ( pass ) => kit.compute( 'live, as a film', shadersOf( { ...SHADERS, 'probe.wgsl': probe } )( 'probe.wgsl' ), 'as_film', RIMS ).run( pass, { ...cells, S: numbers, own: lit, far, kept, film }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) ) );
 				await send( `${ as }.live.film`, await kit.read( film ) );
 				for ( const one of [ film, numbers ] ) one.destroy();
-				await answers( `${ as }.live`, asks, cells, { RIM }, live.picture.shade );
-				if ( beside.columns ) await answers( `${ as }.live.up`, columnsOf( view.eye ), cells, { RIM } );
-				await finished( `${ as }.live`, await live.open(), await putTogether( live.clouds, live.picture.seen, live.round.seen, scene, heaven, 32, null, { RIM, LIVE: 1 } ) );
+				await answers( `${ as }.live`, asks, cells, RIMS, live.picture.shade );
+				if ( beside.columns ) await answers( `${ as }.live.up`, columnsOf( view.eye ), cells, RIMS );
+				await finished( `${ as }.live`, await live.open(), await putTogether( live.clouds, live.picture.seen, live.round.seen, scene, heaven, 32, null, { ...RIMS, LIVE: 1 } ) );
 				const { luck, drifts } = await live.clouds.report();
 				told[ `${ as }: luck, drifts` ] = `${ luck }; ${ drifts }`;
 
@@ -780,7 +780,7 @@ export async function startSky( address: string, live: URLSearchParams | null = 
 
 			}
 			const { scene, front, round_, struck, lent } = shownLive( live, view, open, stand ), { day: { sun, unit }, heaven } = live.now;
-			const { whole, alone } = await put( live.clouds, front, round_, scene, heaven, 1, struck, { RIM, LIVE: 1 }, 2, false ), light = laid( whole, size, 1 ), shot = { light, unit, view: eye, sun: toward( sun.way, sun.up ), high: sun.up };
+			const { whole, alone } = await put( live.clouds, front, round_, scene, heaven, 1, struck, { ...RIMS, LIVE: 1 }, 2, false ), light = laid( whole, size, 1 ), shot = { light, unit, view: eye, sun: toward( sun.way, sun.up ), high: sun.up };
 			// how bright and how open the sky is comes a few frames late
 			if ( ! asking ) {
 

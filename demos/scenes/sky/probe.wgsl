@@ -46,7 +46,7 @@ fn as_film( @builtin( global_invocation_id ) g: vec3u ) {
 }
 
 struct Way { d: vec3f, far: f32, spot: vec2f };
-@group( 0 ) @binding( 62 ) var<storage, read> ways: array<Way>;				// where it goes, how far, m; and the texel of the picture
+@group( 0 ) @binding( 62 ) var<storage, read> ways: array<Way>;				// where it goes, how far, m; and the place in the picture, 0 to 1
 @group( 0 ) @binding( 74 ) var veil: texture_3d<f32>;						// before.wgsl, `dimmed`
 const STEPS = 1024u;
 

@@ -61,14 +61,14 @@
 //
 // Options:
 //   <play>,...    only these: ways of moving and things, by name, and what two do together, as `two greet` (all its captures)
-//   --all         each play by every figure, over several threads; without it each is played by one of them, always the same
+//   --all         each play by every figure; without it each is played by one of them, always the same
 //   --table       prints a line for each play: every measure, with the second of the worst
 //   --faults      its planted faults too: they prove the check
 //
 // Output: one line on stdout with the poses read, the worst of each measure and the count of assertions made; a failed
 // assertion's message and stack on stderr.
 //
-// GPU lock and browser: neither. Cost: about a quarter of a minute, CPU only, on one thread; as long on several with `--all`.
+// GPU lock and browser: neither. Cost: some minutes, CPU only, on up to four threads; with `--all` several times that, on up to six.
 //
 // Exit codes: 0 every check passes; 1 a check failed (the assertion is thrown); 2 bad usage, or the assets are missing (fetch
 // them: node tools/repo/assets.mjs pull).
@@ -797,6 +797,8 @@ const FAULTS = [
 ];
 
 // ---- a thread of its own, or the command
+/** fewer plays than this are played by one thread */
+const ALONE = 12;
 let opened = null;
 const loaded = new Map();
 /** A figure, loaded once. */
@@ -840,7 +842,8 @@ else {
 	if ( unknown.length ) usage( `no way of moving and no thing is called ${ unknown.join( ', ' ) }; there are ${ [ ...new Set( plays.map( ( play ) => play.replace( / \d+[ab]$/, '' ) ) ) ].join( ', ' ) }` );
 	const jobs = plays.filter( ( name ) => ! only || only.some( ( asked ) => isOf( name, asked ) ) ).flatMap( ( name ) => ( all ? Object.keys( FIGURES ) : [ oneOf( name ) ] ).map( ( who ) => ( { who, name } ) ) ), results = new Array( jobs.length );
 
-	const threads = all ? Math.min( Math.max( Math.floor( availableParallelism() / 2 ), 1 ), 6, jobs.length ) : 1;
+	// (each thread reads the figures for itself, in some seconds: for a few plays one is soonest done)
+	const threads = jobs.length < ALONE ? 1 : Math.min( Math.max( Math.floor( availableParallelism() / 2 ), 1 ), all ? 6 : 4 );
 	if ( threads > 1 ) {
 
 		let next = 0;

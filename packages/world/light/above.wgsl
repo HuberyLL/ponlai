@@ -5,6 +5,11 @@ struct Asked {
 	middle: vec4f,     // round which place; the fourth: how high the sea lies
 	u: vec4f,          // two ways across the lamp's light, as long as the picture of the clouds' shade reaches
 	v: vec4f,
+	// what the air of the place makes of the light on its way down to it ( airs.wgsl `PastAir` )
+	lamp: vec4f,
+	round: vec4f,
+	astray: vec4f,     // the fourth: what of the lamp's light that the clouds hold back comes down all the same, from all over
+	glow: vec4f,
 }
 @group( 0 ) @binding( 0 ) var<uniform> asked: Asked;
 @group( 0 ) @binding( 1 ) var veils_out: texture_storage_2d<rgba16float, write>;
@@ -26,7 +31,9 @@ override ROUND_HIGH = 128u;
 	let up = ( f32( id.y ) + 0.5 ) / f32( ROUND_HIGH ) * PI;
 	let a = ( f32( id.x ) + 0.5 ) / f32( ROUND_WIDE ) * 2 * PI;
 	let way = vec3f( sin( up ) * cos( a ), cos( up ), - sin( up ) * sin( a ) );
-	panorama[ id.y * ROUND_WIDE + id.x ] = vec4f( bright( way ) + THROUGH * max( V.sun.z, 0.0 ) * sunlight( 0.0 ) / PI, 1 );
-	if ( all( id.xy == vec2u( 0 ) ) ) { panorama[ ROUND_WIDE * ROUND_HIGH ] = vec4f( sunlight( asked.middle.y - asked.middle.w ), 1 ); }
+	let middle = placed( asked.middle.xyz, asked.middle.w );
+	let straight = through_clouds( middle, 0.0 );
+	panorama[ id.y * ROUND_WIDE + id.x ] = vec4f( asked.round.rgb * ( bright( way ) + THROUGH * max( V.sun.z, 0.0 ) * sunlight( 0.0 ) / PI ) + ( ( asked.astray.rgb * straight + asked.round.rgb * asked.astray.w * max( through_clouds( middle, 1.0 ) - straight, 0.0 ) * max( V.sun.z, 0.0 ) ) * sunlight( 0.0 ) + asked.glow.rgb ) / PI, 1 );
+	if ( all( id.xy == vec2u( 0 ) ) ) { panorama[ ROUND_WIDE * ROUND_HIGH ] = vec4f( asked.lamp.rgb * sunlight( asked.middle.y - asked.middle.w ), 1 ); }
 
 }

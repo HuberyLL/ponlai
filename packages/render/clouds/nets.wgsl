@@ -14,10 +14,13 @@ struct Net {
 	lo: vec3f,				// m, its corner
 	cell: f32,				// m, across
 	tall: f32,				// m, up
-	late: f32,				// frames by which its cells are behind the clouds that they are told of ( cells.wgsl )
+	late: f32,				// frames by which its cells are behind the clouds that they are told of ( cells.wgsl ); less than 0: it may not be asked ( Along.ts )
 	first: vec2f,			// cells: where its first one lies in the textures, which go round, so that a net may move on over the air and its cells stay
+	next: f32,				// the wider one that tells of what it does not, and how much it gives way to that everywhere, 0 to 1: it does as the eye has outrun it ( Along.ts )
+	gives: f32,
 };
 
+override MEETS: f32 = 0.0;	// cells beside those in which two nets tell of a place together ( Rounds.ts )
 override RIM: f32 = 1.0;	// cells along its sides that a net does not tell of: what comes in there while it moves on is not known yet
 
 @group( 0 ) @binding( 10 ) var<uniform> N: array<Net, 7>;
@@ -32,18 +35,38 @@ fn rising( w: vec3f, d: vec3f ) -> vec3f { return vec3f( d.xy, d.z + 2.0 * BEND 
 // Where a place lies in a net, in cells.
 fn cells_in( k: u32, w: vec3f ) -> vec3f { return ( w - N[ k ].lo ) / vec3f( N[ k ].cell, N[ k ].cell, N[ k ].tall ); }
 
-// The finest net that holds a place; NETS where none does: beyond the last, or over the highest cloud, or under the sea.
-fn net_of( w: vec3f ) -> u32 {
+// Whether a net tells of a place.
+fn tells( k: u32, w: vec3f ) -> bool {
 
-	for ( var k = 0u; k < NETS; k ++ ) {
+	let q = cells_in( k, w );
+	return N[ k ].late >= 0.0 && all( q.xy >= vec2f( RIM ) ) && all( q.xy <= vec2f( f32( ACROSS ) - RIM ) ) && q.z >= 0.0 && q.z <= f32( HIGH ) - 1.0;
 
-		let q = cells_in( k, w );
-		if ( all( q.xy >= vec2f( RIM ) ) && all( q.xy <= vec2f( f32( ACROSS ) - RIM ) ) && q.z >= 0.0 && q.z <= f32( HIGH ) - 1.0 ) { return k; }
+}
 
-	}
+// The finest net that holds a place, from net k0 on; NETS where none does: beyond the last, or over the highest cloud, or under the sea.
+fn net_from( k0: u32, w: vec3f ) -> u32 {
+
+	for ( var k = k0; k < NETS; k ++ ) { if ( tells( k, w ) ) { return k; } }
 	return NETS;
 
 }
+fn net_of( w: vec3f ) -> u32 { return net_from( 0u, w ); }
+
+// How far a net gives way at a place to its next wider one: none of it inside, all of it at its sides. Broader cells see less of how the light falls off in a
+// cloud, so where one net ended and the next began at once a straight line would stand in the clouds.
+fn gives_way( k: u32, w: vec3f ) -> f32 {
+
+	if ( MEETS <= 0.0 || k + 1u >= NETS ) { return 0.0; }
+	let q = cells_in( k, w );
+	let side = min( min( q.xy, vec2f( f32( ACROSS ) ) - q.xy ) - RIM, vec2f( f32( HIGH ) - 1.0 - q.z ) );
+	return max( 1.0 - smoothstep( 0.0, MEETS, min( side.x, side.y ) ), N[ k ].gives );
+
+}
+
+// The light of a stroke of lightning has a second to be found in: near the middle of the nets it is kept in broader grains than all other light, or most of
+// them would have none yet as it burns.
+const BROAD = 2u;
+fn broad_net( k: u32 ) -> u32 { return max( k, BROAD ); }
 
 // Smoothly between the cells of one net; t may have fewer cells than the nets, but as many a side for each.
 fn in_net( t: texture_3d<f32>, k: u32, w: vec3f ) -> vec4f {
@@ -52,6 +75,17 @@ fn in_net( t: texture_3d<f32>, k: u32, w: vec3f ) -> vec4f {
 	let deep = n.z / f32( NETS );
 	let q = ( cells_in( k, w ) + vec3f( N[ k ].first, 0.0 ) ) * vec3f( n.xy / f32( ACROSS ), deep / f32( HIGH ) );
 	return textureSampleLevel( t, wraps, vec3f( q.xy, clamp( q.z, 0.5, deep - 0.5 ) + deep * f32( k ) ) / n, 0.0 );
+
+}
+// The same from one net over to the next.
+fn in_nets( t: texture_3d<f32>, k: u32, w: vec3f ) -> vec4f {
+
+	let v = in_net( t, k, w );
+	let gives = gives_way( k, w );
+	if ( gives <= 0.0 ) { return v; }
+	// ( far behind the eye one that is left may lie beyond the next )
+	let next = u32( N[ k ].next );
+	return select( v, mix( v, in_net( t, next, w ), gives ), tells( next, w ) );
 
 }
 

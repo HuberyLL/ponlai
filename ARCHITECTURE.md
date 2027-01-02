@@ -94,6 +94,10 @@ from `game/`.
   waves of the render pipeline's water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
   that breaks at the coast, are its own. How hard it rains and how wet that has left the land follows
   from the sky's weather and its second alone, and each surface takes it for itself
+  (`rain/Rainfall.ts`). A sea of clouds lies in the land's hollows (`air/Pools.ts`), and a place may have an
+  air of its own, dust, smoke or the glow of its ground (`air/Airs.ts`): it is seen from afar where it lies, and who
+  walks into it finds the sky, the light, the lens and what drifts in the wind turning with it over
+  kilometres. All land between such places has a normal one.
   (`rain/Rainfall.ts`). A place's waters may be another liquid than water, lava, spirit milk or a sea with stars in it
   (`water/Liquids.ts`): each is a row of numbers for one way of drawing, a world's recipe says which lies where, and what
   shines lights the land and the mist round it (`water/Glare.ts`). Water stays water whatever its colour: what makes a spring
@@ -212,7 +216,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, the bones that move it, and their skin, eyes, hair and what they wear, each person a file of numbers; and one who is being made to somebody's choices, added up from what each choice changes (`Shaping.ts`, `Maker.ts`). |
 | `packages/render/coat/` | What grows on a beast: fur strand by strand, scales, fins and feathers, each of them drawn, carried by the bones that `packages/beasts/` moves; and where its feathers burn, the lines that a fire runs along. From afar a thinner mesh and less of the fur, by how large a pixel is on it. |
 | `packages/render/clouds/` | The clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. Their page is `demos/scenes/sky/`. |
-| `packages/render/heavens/` | The rest of the sky: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
+| `packages/render/heavens/` | The rest of the sky: the weathers, which of them comes after which (`Course.ts`), and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. A land may have a sky of its own (`Own.ts`): its air is of another make, so all that the sky does follows. |
 | `packages/render/light/` | The light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. Its page is `demos/scenes/wood/`. |
 | `packages/render/sea/` | The water: the waves of a sea or a pool, one foam for all of it, how it runs up a shore, down a brook and over a fall, and the light on it, in it and through it. Its pages are `demos/scenes/cove/` and `demos/scenes/glade/`. |
 | `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. What an energy is made of is an element (`elements/`: metal, wood, water, fire, earth, wind, thunder, ice, poison), each drawn in a way of its own and held by any shape there is. Lit by the new light, and like it on the page `demos/scenes/wood/` alone for now. |
@@ -229,7 +233,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/plain/` | A small land made in a moment, without a cooked file, for a page that shows one thing: its ground and soils, solids for the light, shapes and lines as guests. |
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
-| `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, and the haze. |
+| `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers, the water round the eye that really moves, and its foam; the sky as the world takes it, the haze, and the sea of clouds that lies in the hollows of the land (`air/Pools.ts`). |
 | `packages/world/rain/` | The rain: what it meets, how wet it leaves what is seen, puddles and rings, and the drops that fall and splash. |
 | `packages/world/heard/` | What sounds in the land by itself: the wind, leaves, rain, rivers, the surf, thunder, what one treads on, and the birds and crickets that live there. |
 | `packages/world/light/`, `packages/world/picture/` | The light round the eye and that of what lies far off, and how a picture is steadied and finished. |

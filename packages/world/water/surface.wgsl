@@ -1,11 +1,12 @@
-// needs: frame.wgsl, liquids.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl, rings.wgsl, skins.wgsl
+// needs: frame.wgsl, liquids.wgsl, sea.wgsl, rivers.wgsl, shallows.wgsl, foams.wgsl, rings.wgsl, skins.wgsl, unseen.wgsl and what that needs
 // The water's face: a net over the sea, finer near the eye, and bands along the rivers. It writes down which way the water faces, how rough it is below what a pixel shows, and how much foam lies on it; water.wgsl lights it.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
+@group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var lace: texture_2d_array<f32>;                 // foam as it grows old ( lace.wgsl )
 @group( 0 ) @binding( 3 ) var waves_before: texture_2d_array<f32>;
 /** quads along a ring's side, and how wide those of the first are; how many rings there are */
 override MESH = 192i;
-/** each ring is laid in so many patches a side ( Nets.ts ), and which of them are drawn: the ring times 256 and the patch; or the pieces of the rivers */
+/** each ring is laid in so many patches a side ( Nets.ts ), and which of them are drawn: the ring times 256 and the patch; or of the rivers the first piece times RUN and how many follow it */
 const PATCHES = 16;
 @group( 0 ) @binding( 59 ) var<storage, read> patches: array<u32>;
 const NEAREST = 19.2;
@@ -37,13 +38,20 @@ const RINGS = 15u;
 fn endOf( over: f32 ) -> f32 { return max( 78643.0 * 78643.0, over / ( 4 * 6.7270e-8 ) ); }
 
 struct Out {
-	@builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
+	@builtin( position ) @invariant clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
 	@location( 4 ) moved: vec3f,                             // how far it has gone since the last picture
 	@location( 5 ) @interpolate( flat ) inner: vec3f,        // the square that the next finer ring fills: its middle, half its side
 }
 
+/** m: where the net's points lie as far apart as the longest waves are long ( Swell.ts ), none of them takes a point anywhere, and none is asked for */
+const LONGEST = 60.0;
 /** how much of the swell at the coast is shown so far from the eye */
 fn surfs( at: vec3f ) -> f32 { return 1 - smoothstep( 5000.0, 7000.0, distance( at, frame.eye.xyz ) ); }
+/** 1: water that does not move by itself ( shallows.wgsl ), with no skin on it and nothing that boils in it: nearly all of an open sea, and most brooks that are far off. None of that is asked there, and the shader that does without it is far quicker than one that only finds that there is none. */
+override BARE = 0;
+fn movesAt( at: vec2f ) -> Shallow { if ( BARE > 0 ) { return Shallow(); } return shallowAt( at ); }
+fn faceAt( at: vec2f, land: bool ) -> LiquidFace { if ( BARE > 0 ) { return LiquidFace( wavesIn( at, land ), 0, 0, 4, 0, 0, 0.3, 0 ); } return liquidFace( at, land ); }
+
 /** where a point of the still sea is at a second */
 fn lifted( moved: texture_2d_array<f32>, rest: vec2f, wide: f32, ground: f32, time: f32 ) -> vec3f {
 
@@ -168,13 +176,15 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 	if ( o.clip.w < -12 - 4 * s || abs( o.clip.x ) > room || abs( o.clip.y ) > room ) { return o; }
 	let wide = max( 0.2, away * 2.4 / f32( MESH ) );
 	var ground = softly( rest, groundUnder( rest ) );
-	var w = shallowAt( rest );
+	var w = movesAt( rest );
 	if ( which > -1.5 && ( roofed( ground, distance( rest, frame.eye.xz ) ) || sheer( rest, ground, w.part ) ) ) { ground = level - UNDER_ROOF; w.part = 0; }
 	o.deep = level - ground;
-	if ( which > -1.5 && w.part < 1 ) {
+	let rises = 1 - smoothstep( 0.8 * LONGEST, LONGEST, wide );
+	if ( which > -1.5 && w.part < 1 && rises > 0 ) {
 
-		o.at = lifted( waves, rest, wide, ground, frame.eye.w );
-		o.moved = o.at - lifted( waves_before, rest, wide, ground, frame.was.x );
+		let now = lifted( waves, rest, wide, ground, frame.eye.w );
+		o.moved = ( now - lifted( waves_before, rest, wide, ground, frame.was.x ) ) * rises;
+		o.at = mix( o.at, now, rises );
 
 	}
 	if ( w.part > 0 ) {
@@ -198,19 +208,23 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 
 }
 
+/** into how many strips a river's band is cut from one bank to the other: 1 for one that is far off ( Nets.ts `NARROW` ) */
+override ROWS: u32 = 8;
 @vertex fn river( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
 
-	const ROWS = 8u;
-	let quad = vertex / 6;
-	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
-	let p = &pieces[ patches[ k ] ];
-	let a = select( ( *p ).a, ( *p ).b, corner.y == 1 );
-	let b = select( ( *p ).along, ( *p ).blong, corner.y == 1 );
-	let e = f32( quad + corner.x ) / f32( ROWS ) * 2 - 1;
+	const RUN = 64u;
+	// ( two points to each line between its strips, where it begins and where it ends: Water.ts `band` )
+	let ends = ( vertex & 1u ) == 1u;
+	// ( from far off one band goes from the first of some pieces to the last: Nets.ts )
+	let p = &pieces[ patches[ k ] / RUN ];
+	let last = &pieces[ patches[ k ] / RUN + patches[ k ] % RUN ];
+	let a = select( ( *p ).a, ( *last ).b, ends );
+	let b = select( ( *p ).along, ( *last ).blong, ends );
+	let e = f32( vertex >> 1u ) / f32( ROWS ) * 2 - 1;
 	// ( as wide as it is and some more: the banks cut it off )
 	var xz = a.xz + vec2f( -b.y, b.x ) * e * ( a.w + 1.4 );
 	// ( water that stands lies round its ends too )
-	if ( ( *p ).more.w > 0 ) { xz += b.xy * ( a.w + 1.4 ) * select( -1.0, 1.0, corner.y == 1 ); }
+	if ( ( *p ).more.w > 0 ) { xz += b.xy * ( a.w + 1.4 ) * select( -1.0, 1.0, ends ); }
 	var o: Out;
 	o.at = vec3f( xz.x, a.y, xz.y );
 	o.rest = xz;
@@ -221,8 +235,20 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 
 }
 
+/** past all the smaller copies of a tile, where the last of them is taken, its mean; how long a pixel's stretch is at the most against the width that it is read with ( the sampler's own ); and from what share of a tile on a pixel sees hardly more than the mean */
+const MEAN = 16.0;
+const STRETCH = 4.0;
+const WHOLE = 0.5;
+/** whether a pixel that is so drawn out covers so much of a tile so wide that it is told by the mean: one look, where many would bring the same */
+fn blurs( wide: f32, dx: vec2f, dy: vec2f ) -> bool {
+
+	let long = max( length( dx ), length( dy ) );
+	return max( abs( dx.x * dy.y - dx.y * dy.x ) / max( long, 1e-6 ), long / STRETCH ) > WHOLE * wide;
+
+}
 fn slopeOf( k: i32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec4f {
 
+	if ( blurs( tides.tiles[ k ].x, dx, dy ) ) { return textureSampleLevel( slopes, again, vec2f( 0 ), k, MEAN ); }
 	let a = -tides.tiles[ k ].y;
 	let one = 1 / tides.tiles[ k ].x;
 	return textureSampleGrad( slopes, again, turnedBy( at, a ) * one, k, turnedBy( dx, a ) * one, turnedBy( dy, a ) * one );
@@ -512,7 +538,7 @@ struct Told {
 	var foam = 0.0;
 	var gone = vec2f( 0 );
 	let land = i.flow.w >= 0 || i.flow.w < -1.5;
-	let liquid = liquidFace( i.rest, land );
+	let liquid = faceAt( i.rest, land );
 	// ( where on the liquid's own skin this is, with the axes that it lies along )
 	var skin_at = i.rest;
 	var skin_way = vec2f( 1, 0 );
@@ -522,7 +548,7 @@ struct Told {
 	if ( i.flow.w < 0 ) { ground = softly( i.rest, ground ); }
 	let gx = dpdx( ground );
 	let gy = dpdy( ground );
-	var w = shallowAt( i.rest );
+	var w = movesAt( i.rest );
 	let roof = i.flow.w < 0 && i.flow.w > -1.5 && ( roofed( ground, distance( i.rest, frame.eye.xz ) ) || sheer( i.rest, ground, w.part ) );
 	if ( roof ) { ground = frame.lens.w - UNDER_ROOF; w.part = 0; }
 	let moves = w.part > 0.5;
@@ -535,6 +561,9 @@ struct Told {
 	if ( i.flow.w < 0 && ( dry || all( abs( i.rest - i.inner.xy ) < vec2f( i.inner.z ) ) ) ) { discard; }
 	let off = i.rest - frame.eye.xz;
 	if ( dot( off, off ) > endOf( frame.eye.y - frame.lens.w ) ) { discard; }
+	let own_river = select( 0.0, 2.0, land );
+	// ( where clouds hide it altogether nobody sees its waves )
+	if ( unseen( i.at, distance( i.at, frame.eye.xyz ) ) ) { return Told( vec4f( 0, 0, 0.01, own_river ), vec4f( i.moved, 0 ) ); }
 	if ( i.flow.w < 0 && ( w.part >= 1 || i.flow.w < -1.5 ) ) {
 
 		// ( what really moves tells all of it )
@@ -639,6 +668,6 @@ struct Told {
 	// ( no face that is seen turns away from the eye )
 	let c = dot( n, v );
 	if ( c < 0.02 ) { n = normalize( n + v * ( 0.02 - c ) ); }
-	return Told( vec4f( flat8( n ), rough, clamp( foam, 0.0, 1.0 ) + select( 0.0, 2.0, land ) ), vec4f( i.moved + vec3f( gone.x, 0, gone.y ), 0 ) );
+	return Told( vec4f( flat8( n ), rough, clamp( foam, 0.0, 1.0 ) + own_river ), vec4f( i.moved + vec3f( gone.x, 0, gone.y ), 0 ) );
 
 }

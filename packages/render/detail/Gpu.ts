@@ -116,8 +116,8 @@ function layoutEntry( d: Declared, resource: Resource, stages: number, filterabl
 
 }
 
-/** so many ways to bind a group are kept */
-const BOUND = 64;
+/** so many ways to bind a group are kept, and so many of the last are looked through one thing after the other, which takes less than to name all */
+const BOUND = 64, LATELY = 4;
 const names = new WeakMap<object, number>();
 let named = 0;
 
@@ -131,6 +131,15 @@ function nameOf( r: Resource ): string {
 
 }
 
+/** Whether two are the same part of the same thing. */
+function same( a: Resource, b: Resource ): boolean {
+
+	if ( a === b ) return true;
+	if ( 'buffer' in a ) return 'buffer' in b && a.buffer === b.buffer && a.offset === b.offset && a.size === b.size;
+	return 'view' in a && 'view' in b && a.view === b.view;
+
+}
+
 class Step implements Coming {
 
 	/** what it binds, group by group */
@@ -141,6 +150,8 @@ class Step implements Coming {
 	comes: Promise<void> | null = null;
 	/** what was bound to each group, by what it was: it is the same from one picture to the next, or to the one after that where two are used in turn */
 	private readonly bound: Map<string, BindGroup>[];
+	/** the last of them, each with what it binds, in the order of the group's */
+	private readonly lately: { of: Resource[]; group: BindGroup }[][];
 	private readonly device: Device;
 	readonly label: string;
 	private readonly stages: number;
@@ -157,13 +168,14 @@ class Step implements Coming {
 		const all = reached( code, entries );
 		this.groups = Array.from( { length: Math.max( - 1, ...all.map( ( d ) => d.group ) ) + 1 }, ( _, g ) => all.filter( ( d ) => d.group === g ) );
 		this.bound = this.groups.map( () => new Map() );
+		this.lately = this.groups.map( () => [] );
 
 	}
 
 	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is begun on its first use, from what is bound. */
 	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
 
-		const { device, label, groups, bound } = this;
+		const { device, label, groups, bound, lately } = this;
 		const given = ( d: Declared ) => {
 
 			const r = bindings[ d.name ];
@@ -182,6 +194,8 @@ class Step implements Coming {
 		pass.setPipeline( later ? this : this.built! );
 		groups.forEach( ( own, g ) => {
 
+			const last = lately[ g ], known = last.find( ( { of } ) => own.every( ( d, k ) => same( of[ k ], given( d ) ) ) );
+			if ( known ) return pass.setBindGroup( g, known.group );
 			let name = '';
 			for ( const d of own ) name += nameOf( given( d ) );
 			let group = bound[ g ].get( name );
@@ -192,6 +206,8 @@ class Step implements Coming {
 				bound[ g ].set( name, group );
 
 			}
+			last.unshift( { of: own.map( given ), group } );
+			last.length = Math.min( last.length, LATELY );
 			pass.setBindGroup( g, group );
 
 		} );

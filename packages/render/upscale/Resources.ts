@@ -32,20 +32,18 @@
 // - the reconstructed previous nearest depth (R32_UINT, written with `InterlockedMin` / `Max`)
 //   is a storage buffer of u32 at the render-max size, row-major ( y * maxRenderWidth + x ):
 //   WebGPU has no texture atomics;
-// - FRAME_INFO (one RGBA32F texel the luminance pyramid's last workgroup reads and writes) is a
-//   storage buffer of 4 floats: rgba32float is no read-write storage format;
+// - FRAME_INFO is gone with the auto exposure, which nothing here asks for (FarthestDepth.ts);
 // - the Lanczos LUT (R16_SNORM, 128 x 1) is an r32float texture holding the snorm values exactly
 //   as the hardware converts them ( c / 32767 ), filtered by hand: there is no 16-bit snorm format
 //   in WebGPU core and r32float does not filter;
-// - SPD_ATOMIC_COUNT is gone (SPD's tail is a second dispatch: `Spd.ts`); the default reactivity
+// - SPD_ATOMIC_COUNT is gone (SPD has no tail here: `Spd.ts`); the default reactivity
 //   and default exposure resources are the accessors' defaults in `Bindings.ts` (0 and 0, which
 //   `Exposure()` turns into 1).
 // SPD_MIPS: upstream allocates the full chain of the half render-max size (mip count 0) and binds
-// levels 0..5 as UAVs; nothing reads or writes a level above 5 (the pyramids' stores of levels 6+
-// fall through `StorePyramid`), so the port allocates the 6 levels. three r187 binds one mip level
-// of a StorageTexture for writing (`textureStore( ... ).setMipLevel( i )` binds a view of that
-// level), so it stays one texture; the integration gives it 6 `mipmaps` entries (three then
-// allocates 6 levels and generates none) and samples it with a mip filter.
+// levels 0..5 as UAVs; nothing reads a level above 2 (ShadingChange.ts), so the port allocates three.
+// three r187 binds one mip level of a StorageTexture for writing (`textureStore( ... ).setMipLevel( i )`
+// binds a view of that level), so it stays one texture; the integration gives it as many `mipmaps` entries
+// (three then allocates those levels and generates none) and samples it with a mip filter.
 // Aliasing: upstream aliases INTERMEDIATE_FP16x1 as FARTHEST_DEPTH (written by prepare inputs, read
 // by the luminance pyramid) and as LUMA_INSTABILITY (written by luma instability, read by the
 // accumulation), and discards the aliasable resources each frame (their contents undefined). WebGPU
@@ -87,7 +85,6 @@ export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_3 = 30;
 export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_4 = 31;
 export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS_LEVEL_5 = 32;
 export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_DEFAULT_EXPOSURE = 33;
-export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FRAME_INFO = 34;
 export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_AUTOREACTIVE = 35;
 export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_AUTOCOMPOSITION_DEPRECATED = 36;
 export const FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY_1 = 37;
@@ -115,7 +112,7 @@ export const FFX_FSR3UPSCALER_CONSTANTBUFFER_COUNT = 4;
  */
 export type Fsr3SizeClass = 'renderMax' | 'renderMaxHalf' | 'upscaleMax' | 'fixed';
 
-export type Fsr3Format = 'r8unorm' | 'r16float' | 'rg16float' | 'rgba8unorm' | 'rgba16float' | 'r32float' | 'r32uint' | 'buffer-u32' | 'buffer-vec4f';
+export type Fsr3Format = 'r8unorm' | 'r16float' | 'rg16float' | 'rgba8unorm' | 'rgba16float' | 'r32float' | 'r32uint' | 'buffer-u32';
 
 export interface Fsr3ResourceDescription {
 	id: number;
@@ -163,13 +160,12 @@ export const FSR3_INTERNAL_RESOURCES: readonly Fsr3ResourceDescription[] = [
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_NEW_LOCKS, name: 'FSR3UPSCALER_NewLocks', sizeClass: 'upscaleMax', upstreamFormat: 'R8_UNORM', format: 'r32float', mips: 1, aliasable: true, readWrite: true, linear: false, clears: 'never (the accumulation zeroes each texel it reads)' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR_1, name: 'FSR3UPSCALER_InternalUpscaled1', sizeClass: 'upscaleMax', upstreamFormat: 'R16G16B16A16_FLOAT', format: 'rgba16float', mips: 1, pingPong: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR_2, aliasable: false, readWrite: false, linear: true, clears: 'never' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR_2, name: 'FSR3UPSCALER_InternalUpscaled2', sizeClass: 'upscaleMax', upstreamFormat: 'R16G16B16A16_FLOAT', format: 'rgba16float', mips: 1, pingPong: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_INTERNAL_UPSCALED_COLOR_1, aliasable: false, readWrite: false, linear: true, clears: 'never' },
-	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS, name: 'FSR3UPSCALER_SpdMips', sizeClass: 'renderMaxHalf', upstreamFormat: 'R16G16_FLOAT (full chain)', format: 'rgba16float', mips: 6, aliasable: true, readWrite: false, linear: true, clears: 'every frame (and on reset), all levels' },
+	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_SPD_MIPS, name: 'FSR3UPSCALER_SpdMips', sizeClass: 'renderMaxHalf', upstreamFormat: 'R16G16_FLOAT (full chain)', format: 'rgba16float', mips: 3, aliasable: true, readWrite: false, linear: true, clears: 'at a reset' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FARTHEST_DEPTH_MIP1, name: 'FSR3UPSCALER_FarthestDepthMip1', sizeClass: 'renderMaxHalf', upstreamFormat: 'R16_FLOAT', format: 'rgba16float', mips: 1, aliasable: true, readWrite: false, linear: true, clears: 'never (discarded each frame)' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY_1, name: 'FSR3UPSCALER_LumaHistory1', sizeClass: 'renderMax', upstreamFormat: 'R16G16B16A16_FLOAT', format: 'rgba16float', mips: 1, pingPong: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY_2, aliasable: false, readWrite: false, linear: true, clears: 'never' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY_2, name: 'FSR3UPSCALER_LumaHistory2', sizeClass: 'renderMax', upstreamFormat: 'R16G16B16A16_FLOAT', format: 'rgba16float', mips: 1, pingPong: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LUMA_HISTORY_1, aliasable: false, readWrite: false, linear: true, clears: 'never' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_REACTIVE_MASKS, name: 'FSR3UPSCALER_DilatedReactiveMasks', sizeClass: 'renderMax', upstreamFormat: 'R8G8B8A8_UNORM', format: 'rgba8unorm', mips: 1, aliasable: true, readWrite: false, linear: true, clears: 'never (discarded each frame)' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_LANCZOS_LUT, name: 'FSR3UPSCALER_LanczosLutData', sizeClass: 'fixed', width: 128, height: 1, upstreamFormat: 'R16_SNORM (read only, initialised)', format: 'r32float', mips: 1, aliasable: false, readWrite: false, linear: false, clears: 'never (`createLanczos2LutData`)' },
-	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_FRAME_INFO, name: 'FSR3UPSCALER_FrameInfo', sizeClass: 'fixed', width: 1, height: 1, upstreamFormat: 'R32G32B32A32_FLOAT', format: 'buffer-vec4f', mips: 1, aliasable: false, readWrite: true, linear: false, clears: 'on reset to ( -1, 1, 0, 0 )' },
 	// shared resources
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_DEPTH, name: 'FSR3UPSCALER_DilatedDepth', sizeClass: 'renderMax', upstreamFormat: 'R32_FLOAT', format: 'r32float', mips: 1, aliasable: false, readWrite: false, linear: false, clears: 'never' },
 	{ id: FFX_FSR3UPSCALER_RESOURCE_IDENTIFIER_DILATED_MOTION_VECTORS, name: 'FSR3UPSCALER_DilatedVelocity', sizeClass: 'renderMax', upstreamFormat: 'R16G16_FLOAT', format: 'rgba16float', mips: 1, aliasable: false, readWrite: false, linear: true, clears: 'never' },
