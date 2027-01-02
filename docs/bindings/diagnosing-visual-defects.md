@@ -28,6 +28,10 @@ Check a fingerprint against these first (the commits give the measurements):
 - Black or missing pixels in the brightest light: a `tanh` of a large number.
 - A coarse patch far off, or something that comes and goes: a list of what is drawn ran over
   (`packages/world/Told.ts`).
+- White spikes on a river, in a net of lines and only near the eye: every other cell of the moving water leaps up. A step
+  carries a wave too far for the depth there (`packages/world/water/Shallows.ts`, `stepsOf`).
+- Hard-edged blocks that the land is seen through as through water, only after a leap from a place by water: a field that is
+  worked on by a list of wet tiles still held the last place (`packages/render/sea/Shore.ts`, `level`).
 - Pixels that differ between two runs of one build belong to another skill: see the binding of
   `diagnosing-nondeterministic-frames`.
 

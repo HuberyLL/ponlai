@@ -8,6 +8,7 @@
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Kernels, Shore, type Given, type ShoreKind, type Work } from '../../render/sea/index.ts';
 import { MAP } from '../land/format.ts';
+import { deepIn } from '../land/rivers.ts';
 import type { Things } from '../things/Things.ts';
 import { Beds, topsOf } from './Beds.ts';
 import bed from './bed.wgsl?raw';
@@ -27,7 +28,7 @@ const SIDE = 512, BLOCK = 64;
 /** Seconds of one beat: all windows' steps are so long or whole numbers of it. */
 const BEAT = 1 / 60;
 interface WindowKind {
-	/** metres; beats of one step, or how many steps make one beat; for how many steps the water round it is a straight line */
+	/** metres; beats of one step, or how many steps make one beat, more in a deep river ( `stepsOf` ); for how many beats the water round it is a straight line */
 	cell: number;
 	beats: number;
 	steps: number;
@@ -55,10 +56,17 @@ interface WindowKind {
  * enough; and a river runs by its weight alone, as the brook of the glade does: demos/scenes/glade/waters.ts. )
  */
 const WINDOWS: readonly WindowKind[] = [
-	{ cell: 0.08, beats: 1, steps: 3, hold: 3, rim: 2.5, open: [ 0, 0 ], deepest: 2.5, stony: 0.8, stones: 1, on: 8, above: 40, over: 'river', kind: { keeps: 1, shallow: 0.05, soak: 0.0002, squeezed: 1, steepest: 1.5, calms: 0.004, meets: 0.5, sweeps: 2 }, river: { shallow: 1e9, sweeps: 0 } },
+	{ cell: 0.08, beats: 1, steps: 3, hold: 1, rim: 2.5, open: [ 0, 0 ], deepest: 2.5, stony: 0.8, stones: 1, on: 8, above: 40, over: 'river', kind: { keeps: 1, shallow: 0.05, soak: 0.0002, squeezed: 1, steepest: 1.5, calms: 0.004, meets: 0.5, sweeps: 2 }, river: { shallow: 1e9, sweeps: 0 } },
 	{ cell: 0.25, beats: 1, steps: 1, hold: 2, rim: 9, open: [ 3.2, 4.8 ], deepest: 5, stony: 0.75, stones: 0.5, on: 8, above: 130, over: 'both', kind: { keeps: 1, sweeps: 4, shallow: 0.1, soak: 0.001 }, river: { shallow: 1e9, sweeps: 0, squeezed: 1, steepest: 1.5, meets: 0.5 } },
-	{ cell: 1, beats: 2, steps: 1, hold: 1, rim: 36, open: [ 7, 12 ], deepest: 14, stony: 1, stones: 0, on: 3, above: 500, over: 'sea', kind: { keeps: 1, sweeps: 4, shallow: 0.15, soak: 0.001 }, river: {} },
+	{ cell: 1, beats: 2, steps: 1, hold: 2, rim: 36, open: [ 7, 12 ], deepest: 14, stony: 1, stones: 0, on: 3, above: 500, over: 'sea', kind: { keeps: 1, sweeps: 4, shallow: 0.15, soak: 0.001 }, river: {} },
 ];
+/** No river is told to run faster than this ( bed.wgsl `still` ), metres a second. */
+const RUNS = 3;
+/**
+ * In how many steps a window goes through its beats. A river alone moves without the pressure that holds the shortest waves back by the sea: there no step may carry such a wave, with
+ * the water under it, farther than about half a cell, or every other cell leaps up, by metres, and the next one down. So the deeper the river the shorter its steps.
+ */
+const stepsOf = ( { cell, beats, steps, deepest, river }: WindowKind, sea: boolean, deep: number ): number => sea || river.sweeps !== 0 ? steps : Math.max( steps, Math.ceil( ( Math.sqrt( 9.81 * Math.min( deepest, deep ) ) + RUNS ) * beats * BEAT / ( 0.45 * cell ) ) );
 /** Manning's n of a coast's sand; how many seconds a river takes to come back to its level. */
 const ROUGH = 0.022, SINKS = 3;
 /** Seconds that the water has had to settle where the eye leaps to, how many beats of that are done in one picture, and over how many seconds a window comes in where the eye has walked. */
@@ -76,6 +84,8 @@ const FOAMS = 9, FOAM_BEATS = 2;
 /** The world in squares of so many metres: whether there is sea in one, and which rivers. */
 const SQUARE = 32;
 
+/** Seconds of one step, and how many of them the water round a window is a straight line for. */
+const paceOf = ( { beats, hold }: WindowKind, steps: number ): { dt: number; hold: number } => ( { dt: beats * BEAT / steps, hold: hold / beats * steps } );
 /** What is more sluggish than this does not run as water does ( Liquids.ts ). */
 const THICK = 0.3;
 
@@ -86,9 +96,9 @@ const even = ( beat: number ): number => beat - beat % 2;
 const bare = ( code: string ): string => code.replace( /\/\*[\s\S]*?\*\//g, '' );
 
 /** `stands`: none of its water has been in sight for a while, and it stands as it was; `stood`: it has done so until now; `stirs`: how much its water is stirred, now and a beat ago ( stirs.wgsl ), and `white`: its fronts and what of it whitens by being stirred, null where no river is seen in it; `front`: what tells the foam where its water whitens; `beds`: draws its ground; `part`: how much of it is shown, 0 to 1; `laid`: in how many of its turns its ground is looked at again; `from`: where the eye was when it was laid with all known that lies near, else null. */
-interface Window { kind: WindowKind; shore: Shore; stirs: [ GpuBuffer, GpuBuffer ] | null; white: GpuBuffer | null; front: GpuBuffer; lies: GpuTexture; layer: number; beds: Beds; live: boolean; stands: boolean; stood: boolean; part: number; laid: number; from: readonly [ number, number ] | null }
-/** Whether there is sea near a place; and how high the nearest river stands there, null where none is. */
-interface Near { sea: boolean; river: number | null }
+interface Window { kind: WindowKind; shore: Shore; stirs: [ GpuBuffer, GpuBuffer ] | null; white: GpuBuffer | null; front: GpuBuffer; lies: GpuTexture; layer: number; beds: Beds; live: boolean; stands: boolean; stood: boolean; part: number; laid: number; /** whether it moves as by the sea, or as a river alone; in how many steps */ sea: boolean; steps: number; from: readonly [ number, number ] | null }
+/** Whether there is sea near a place; how high the nearest river stands there, null where none is; and how deep the broadest of them is. */
+interface Near { sea: boolean; river: number | null; deep: number }
 export interface Grounds { /** what sea.wgsl reads ( Water.ts ) */ lies: Readonly<Record<string, GpuBuffer | GpuTexture | GpuSampler>>; heights: Float32Array; size: number; level: number; rivers: Rivers; liquids: Liquids }
 
 /** What goes along on this water ( Foams.ts ): it moves on after every few beats, and is shown with each picture. */
@@ -139,11 +149,11 @@ export class Shallows {
 
 			const lies = map( `still water ${ layer }`, 'rgba32float', TEXTURE.SAMPLED | TEXTURE.TARGET ), wider = WINDOWS[ layer + 1 ] ? layer + 1 : null;
 			const shore: Shore = new Shore( this.kernels, swell.waves, {
-				corner: [ 0, 0 ], cells: [ SIDE, SIDE ], cell: kind.cell, bed: null, sides: [ 1, 1, 1, 1 ], rim: kind.rim, open: kind.open, dt: kind.beats * BEAT / kind.steps, hold: kind.hold, wets: true, ...kind.kind,
+				corner: [ 0, 0 ], cells: [ SIDE, SIDE ], cell: kind.cell, bed: null, sides: [ 1, 1, 1, 1 ], rim: kind.rim, open: kind.open, ...paceOf( kind, kind.steps ), wets: true, ...kind.kind,
 				outside: ( work, outer, first, time ) => this.meet( work, layer, wider, outer, first, time ),
 			} );
 			const stirs: Window[ 'stirs' ] = kind.over === 'sea' ? null : [ kit.buffer( 'stirs', SIDE * SIDE * 4 ), kit.buffer( 'stirs before', SIDE * SIDE * 4 ) ], white = stirs && kit.buffer( 'white water', SIDE * SIDE * 8 );
-			return { kind, shore, stirs, white, front: shore.front, lies, layer, beds: new Beds( kit, this.kernels, things, SIDE, grounds.level, tops ), live: false, stands: false, stood: false, part: 0, laid: 0, from: null };
+			return { kind, shore, stirs, white, front: shore.front, lies, layer, beds: new Beds( kit, this.kernels, things, SIDE, grounds.level, tops ), live: false, stands: false, stood: false, part: 0, laid: 0, sea: true, steps: kind.steps, from: null };
 
 		} );
 		this.squares = this.squared( grounds );
@@ -160,23 +170,24 @@ export class Shallows {
 
 	}
 
-	/** Whether there is sea within so many metres of a place; and how high the nearest river stands that is, null where none is. */
+	/** Whether there is sea within so many metres of a place; and how high the nearest river stands that is, null where none is, and how deep any of them may be. */
 	private near( x: number, z: number, reach: number ): Near {
 
 		const { squares: { side, sea, rivers }, grounds: { size, rivers: { told } } } = this, on = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + size / 2 ) / SQUARE ), 0 ), side - 1 );
-		let some = false, far = reach, river: number | null = null;
+		let some = false, far = reach, deep = 0, river: number | null = null;
 		for ( let j = on( z - reach ); j <= on( z + reach ); j ++ ) for ( let i = on( x - reach ); i <= on( x + reach ); i ++ ) {
 
 			some ||= sea[ j * side + i ] > 0;
 			for ( const o of rivers.get( j * side + i ) ?? [] ) {
 
 				const d = Math.hypot( told[ o ] - x, told[ o + 2 ] - z );
+				if ( d < reach ) deep = Math.max( deep, deepIn( 2 * told[ o + 3 ] ) );
 				if ( d < far ) { far = d; river = told[ o + 1 ]; }
 
 			}
 
 		}
-		return { sea: some, river };
+		return { sea: some, river, deep };
 
 	}
 
@@ -206,7 +217,7 @@ export class Shallows {
 		if ( known ) this.knows ++;
 		this.known = known;
 		if ( this.leapt && this.knows < 3 ) { this.hide(); return; }
-		const { windows, grounds: { level }, numbers } = this, till = Math.floor( time / BEAT + 1e-3 ) - 2, about = this.near( x, z, SIDE / 2 * RIVERS ), { river } = about, wanted = windows.map( ( { kind } ) => {
+		const { windows, grounds: { level }, numbers } = this, till = Math.floor( time / BEAT + 1e-3 ) - 2, about = { ...this.near( x, z, SIDE / 2 * RIVERS ), deep: this.near( x, z, SIDE * RIVERS ).deep }, { river } = about, wanted = windows.map( ( { kind } ) => {
 
 			const near = this.near( x, z, SIDE / 2 * kind.cell );
 			return kind.over !== 'river' && near.sea && y - level < kind.above || kind.over !== 'sea' && near.river !== null && y - near.river < Math.min( kind.above, FLOWS );
@@ -294,14 +305,14 @@ export class Shallows {
 	private hide(): void { this.shown = false; this.kit.device.queue.writeBuffer( this.given.shallows, 0, new Float32Array( 16 ) ); }
 
 	/** One beat for an eye at x, y of the still sea: first each window goes where it belongs, then those move on whose step begins, the widest first. */
-	private pulse( work: Work, x: number, y: number, wanted: readonly boolean[], settled: boolean, { sea, river }: Near ): void {
+	private pulse( work: Work, x: number, y: number, wanted: readonly boolean[], settled: boolean, near: Near ): void {
 
-		const now = this.beat ++;
+		const now = this.beat ++, { river } = near;
 		for ( const w of [ ...this.windows ].reverse() ) {
 
 			const { kind, shore } = w;
 			if ( ! wanted[ w.layer ] ) { w.live = false; continue; }
-			if ( now % Math.max( 1, kind.beats * kind.hold / kind.steps ) === 0 ) this.follow( work, w, x, y, now, settled );
+			if ( now % kind.hold === 0 ) { this.pace( w, near ); this.follow( work, w, x, y, now, settled ); }
 			if ( ! w.live || now % kind.beats !== 0 ) continue;
 			if ( w.stands ) { w.stood = true; continue; }
 			if ( w.stood ) {
@@ -312,8 +323,8 @@ export class Shallows {
 
 			}
 			// ( by the sea next to nothing of it is dry )
-			shore.dry = ! sea;
-			shore.step( work, kind.steps, sea ? {} : kind.river );
+			shore.dry = ! w.sea;
+			shore.step( work, w.steps, w.sea ? {} : kind.river );
 			w.front = shore.front;
 			if ( w.stirs && w.white && river !== null ) {
 
@@ -326,6 +337,17 @@ export class Shallows {
 			if ( wanted[ w.layer - 1 ] ) shore.level( work, 1 );
 
 		}
+
+	}
+
+	/** As the water moves that is near: only where the last straight line of what is round the window ends. */
+	private pace( w: Window, { sea, deep }: Near ): void {
+
+		const steps = stepsOf( w.kind, sea, deep );
+		w.sea = sea;
+		if ( steps === w.steps ) return;
+		w.steps = steps;
+		w.shore.pace( paceOf( w.kind, steps ) );
 
 	}
 

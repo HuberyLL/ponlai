@@ -71,14 +71,14 @@ export class Shore {
 	/** what falls free over a brink */
 	readonly falls: Falls | null = null;
 	/** seconds of one step */
-	readonly dt: number;
+	dt: number;
 	time = 0;
 
 	private readonly kind: ShoreKind;
 	private readonly tells: ShoreOptions[ 'outside' ];
 	private readonly rim: number;
 	private readonly open: readonly [ number, number ];
-	private readonly hold: number;
+	private hold: number;
 	private last: GpuBuffer;
 	private next: GpuBuffer;
 	private spare: GpuBuffer;
@@ -96,6 +96,8 @@ export class Shore {
 	private tiles: Tiles;
 	private anew = ANEW;
 	private asked = 0;
+	/** whether `flat` still tells of the water and the ground that were there before: many steps may pass until `level` runs, and what is dry by then is in no list */
+	private untold = true;
 	/** whether much of it is dry ground now, so that it is worth while to ask where there is water; only with `wets` */
 	dry = true;
 
@@ -182,7 +184,18 @@ export class Shore {
 		this.outside( work, this.time );
 		this.known = true;
 		this.anew = ANEW;
+		this.untold = true;
 		return this;
+
+	}
+
+	/** From here on its steps are so long, and the outer sea is a straight line for so many of them. Only between two of its holds. */
+	pace( { dt, hold }: { dt: number; hold: number } ): void {
+
+		if ( this.steps % this.hold > 0 ) throw new Error( 'sea: steps become longer or shorter only where the last straight line of the outer sea ends' );
+		this.dt = dt;
+		this.hold = hold;
+		this.steps = 0;
 
 	}
 
@@ -209,6 +222,7 @@ export class Shore {
 		this.corner = [ corner[ 0 ] + by[ 0 ] * cell, corner[ 1 ] + by[ 1 ] * cell ];
 		this.known = false;
 		this.anew = ANEW;
+		this.untold = true;
 		return this;
 
 	}
@@ -261,7 +275,7 @@ export class Shore {
 	level( work: Work, on: number ): this {
 
 		const { bed, cells } = this, P = { cells, dry: 0.0006, films: this.falls ? FILMS : 0, far: 1 };
-		if ( this.anew > 0 ) this.tiles = this.all;
+		if ( this.anew > 0 || this.untold ) this.tiles = this.all;
 		this.over( work, 'level.wgsl', 'start', { P, bed, water: this.last, next: this.flat } );
 		for ( let far = 1, left = on; left > 0; left -= far, far = this.wet ? Math.min( 2 * far, left ) : 1 ) {
 
@@ -269,6 +283,8 @@ export class Shore {
 			[ this.flat, this.spare ] = [ this.spare, this.flat ];
 
 		}
+		// ( both of them have been written by now, if the surface runs on at all )
+		if ( on > 0 ) this.untold = false;
 		return this;
 
 	}
