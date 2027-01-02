@@ -16,12 +16,17 @@ struct Stirs { cells: vec2u, cell: f32, dt: f32 };
 fn index( q: vec2i ) -> u32 { let c = clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1 ); return u32( c.y ) * P.cells.x + u32( c.x ); }
 fn runs( q: vec2i ) -> vec2f { let i = index( q ); return 0.5 * vec2f( water[ i ].y + water[ index( q - vec2i( 1, 0 ) ) ].y, water[ i ].z + water[ index( q - vec2i( 0, 1 ) ) ].z ); }
 
-// Water takes in air where its whirls throw it up faster than it falls back: from about half a metre a second on ( Brocchini and Peregrine, J. Fluid Mech. 449, 2001 ).
+// how large the whirls are in water so deep, metres
+fn whirls( h: f32 ) -> f32 { return clamp( 0.3 * h, 0.03, 0.3 ); }
+
+// Water takes in air where its whirls throw it up faster than it falls back ( Brocchini and Peregrine, J. Fluid Mech. 449, 2001 ): the larger they are the faster they have to turn for it, as
+// sqrt( g L ), and the smallest are held down by the water's skin up to about half a metre a second. So a brook is white where a deep river, stirred as much, only heaves.
 // carry.wgsl beats air in where a front rises about as fast as its wave runs, so such water is told to it as one.
 fn told( i: u32, k: f32 ) {
 
 	next[ i ] = k;
-	let airy = smoothstep( 0.4, 0.8, sqrt( k ) );
+	let least = max( 0.4, 0.43 * sqrt( 9.81 * whirls( water[ i ].x ) ) );
+	let airy = smoothstep( least, 2.0 * least, sqrt( k ) );
 	white[ i ] = vec2f( max( front[ i ].x, airy ), max( front[ i ].y, 0.8 * airy * sqrt( 9.81 * max( water[ i ].x, 0.05 ) ) ) );
 
 }
@@ -50,7 +55,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let e = ( runs( q + vec2i( 1, 0 ) ) - runs( q - vec2i( 1, 0 ) ) ) / ( 2.0 * P.cell );
 	let b = ( runs( q + vec2i( 0, 1 ) ) - runs( q - vec2i( 0, 1 ) ) ) / ( 2.0 * P.cell );
 	let shear = 2.0 * ( e.x * e.x + b.y * b.y ) + ( e.y + b.x ) * ( e.y + b.x );
-	let long = clamp( 0.3 * h, 0.03, 0.3 );
+	let long = whirls( h );
 	let s = sqrt( k + 1e-4 );
 	// ( a front loses about a tenth of its flow's energy while the water runs through its own depth )
 	let breaks = front[ i ].x * 0.1 * dot( u, u ) * length( u ) / max( h, 0.05 );
