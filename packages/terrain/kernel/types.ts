@@ -285,7 +285,7 @@ export interface Recipe {
 	lays?: Record<string, Kind>;
 	laws: Laws;
 	/** where its seas, and what stands and runs on its land, are another liquid than water: by the names of packages/world/water/Liquids.ts */
-	waters?: { sea?: Record<string, Sketch>; land?: Record<string, Sketch> };
+	liquids?: { sea?: Record<string, Sketch>; land?: Record<string, Sketch> };
 	/** from the large and slow to the small and quick */
 	levels: Level[];
 }

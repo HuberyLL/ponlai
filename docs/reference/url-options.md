@@ -71,7 +71,7 @@ above 0 it flies and how wide its ring is, metres, and how many times as large a
 
 ## The liquids of the open world
 
-What a world's waters are is told by its recipe (`waters`), and what each liquid is like by `packages/world/water/Liquids.ts`.
+What a world's waters are is told by its recipe (`liquids`), and what each liquid is like by `packages/world/water/Liquids.ts`.
 `world.html?world=pools&land=lava,milk` is a small land with a row of pools, each of one of the named liquids, up to five of
 them: standing, running and falling (`demos/open/Pools.ts`). `world.html?world=<name>&sea=stars&land=lava` makes all the seas
 of a cooked world the first, and all that stands and runs on its land the second.
