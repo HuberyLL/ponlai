@@ -38,7 +38,7 @@ const RINGS = 15u;
 fn endOf( over: f32 ) -> f32 { return max( 78643.0 * 78643.0, over / ( 4 * 6.7270e-8 ) ); }
 
 struct Out {
-	@builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
+	@builtin( position ) @invariant clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
 	@location( 4 ) moved: vec3f,                             // how far it has gone since the last picture
 	@location( 5 ) @interpolate( flat ) inner: vec3f,        // the square that the next finer ring fills: its middle, half its side
 }
@@ -47,6 +47,11 @@ struct Out {
 const LONGEST = 60.0;
 /** how much of the swell at the coast is shown so far from the eye */
 fn surfs( at: vec3f ) -> f32 { return 1 - smoothstep( 5000.0, 7000.0, distance( at, frame.eye.xyz ) ); }
+/** 1: water that does not move by itself ( shallows.wgsl ), with no skin on it and nothing that boils in it: nearly all of an open sea, and most brooks that are far off. None of that is asked there, and the shader that does without it is far quicker than one that only finds that there is none. */
+override BARE = 0;
+fn movesAt( at: vec2f ) -> Shallow { if ( BARE > 0 ) { return Shallow(); } return shallowAt( at ); }
+fn faceAt( at: vec2f, land: bool ) -> LiquidFace { if ( BARE > 0 ) { return LiquidFace( wavesIn( at, land ), 0, 0, 4, 0, 0, 0.3, 0 ); } return liquidFace( at, land ); }
+
 /** where a point of the still sea is at a second */
 fn lifted( moved: texture_2d_array<f32>, rest: vec2f, wide: f32, ground: f32, time: f32 ) -> vec3f {
 
@@ -171,7 +176,7 @@ fn netted( vertex: u32, patch_: u32, level: f32, which: f32 ) -> Out {
 	if ( o.clip.w < -12 - 4 * s || abs( o.clip.x ) > room || abs( o.clip.y ) > room ) { return o; }
 	let wide = max( 0.2, away * 2.4 / f32( MESH ) );
 	var ground = softly( rest, groundUnder( rest ) );
-	var w = shallowAt( rest );
+	var w = movesAt( rest );
 	if ( which > -1.5 && ( roofed( ground, distance( rest, frame.eye.xz ) ) || sheer( rest, ground, w.part ) ) ) { ground = level - UNDER_ROOF; w.part = 0; }
 	o.deep = level - ground;
 	let rises = 1 - smoothstep( 0.8 * LONGEST, LONGEST, wide );
@@ -208,18 +213,18 @@ override ROWS: u32 = 8;
 @vertex fn river( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) k: u32 ) -> Out {
 
 	const RUN = 64u;
-	let quad = vertex / 6;
-	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
+	// ( two points to each line between its strips, where it begins and where it ends: Water.ts `band` )
+	let ends = ( vertex & 1u ) == 1u;
 	// ( from far off one band goes from the first of some pieces to the last: Nets.ts )
 	let p = &pieces[ patches[ k ] / RUN ];
 	let last = &pieces[ patches[ k ] / RUN + patches[ k ] % RUN ];
-	let a = select( ( *p ).a, ( *last ).b, corner.y == 1 );
-	let b = select( ( *p ).along, ( *last ).blong, corner.y == 1 );
-	let e = f32( quad + corner.x ) / f32( ROWS ) * 2 - 1;
+	let a = select( ( *p ).a, ( *last ).b, ends );
+	let b = select( ( *p ).along, ( *last ).blong, ends );
+	let e = f32( vertex >> 1u ) / f32( ROWS ) * 2 - 1;
 	// ( as wide as it is and some more: the banks cut it off )
 	var xz = a.xz + vec2f( -b.y, b.x ) * e * ( a.w + 1.4 );
 	// ( water that stands lies round its ends too )
-	if ( ( *p ).more.w > 0 ) { xz += b.xy * ( a.w + 1.4 ) * select( -1.0, 1.0, corner.y == 1 ); }
+	if ( ( *p ).more.w > 0 ) { xz += b.xy * ( a.w + 1.4 ) * select( -1.0, 1.0, ends ); }
 	var o: Out;
 	o.at = vec3f( xz.x, a.y, xz.y );
 	o.rest = xz;
@@ -533,7 +538,7 @@ struct Told {
 	var foam = 0.0;
 	var gone = vec2f( 0 );
 	let land = i.flow.w >= 0 || i.flow.w < -1.5;
-	let liquid = liquidFace( i.rest, land );
+	let liquid = faceAt( i.rest, land );
 	// ( where on the liquid's own skin this is, with the axes that it lies along )
 	var skin_at = i.rest;
 	var skin_way = vec2f( 1, 0 );
@@ -543,7 +548,7 @@ struct Told {
 	if ( i.flow.w < 0 ) { ground = softly( i.rest, ground ); }
 	let gx = dpdx( ground );
 	let gy = dpdy( ground );
-	var w = shallowAt( i.rest );
+	var w = movesAt( i.rest );
 	let roof = i.flow.w < 0 && i.flow.w > -1.5 && ( roofed( ground, distance( i.rest, frame.eye.xz ) ) || sheer( i.rest, ground, w.part ) );
 	if ( roof ) { ground = frame.lens.w - UNDER_ROOF; w.part = 0; }
 	let moves = w.part > 0.5;

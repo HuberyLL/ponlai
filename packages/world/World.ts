@@ -260,7 +260,7 @@ export class OpenWorld {
 		}
 		const target = own | TEXTURE.TARGET, front = (): GpuTexture => texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), moves = (): GpuTexture => texture( 'moves', 'rgba16float', 1, target ), drawn = this.drawns.take( width, height, () => ( {
 			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: moves(), rests: texture( 'rests', 'rgba16uint', 1, target ), bodies: null, near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float', 1, target ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
-			front: front(), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float', 1, target ), lit: texture( 'lit', 'rgba16float', 1, target ), laid: texture( 'laid', 'r32float' ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ), past: null,
+			front: front(), faces: texture( 'faces', 'rgba16float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET ), wetted: texture( 'wetted', 'rgba16float', 1, target ), lit: texture( 'lit', 'rgba16float', 1, target ), laid: texture( 'laid', 'r32float' ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ), past: null,
 		} ) );
 		// ( hair alone has so much to tell )
 		if ( this.guests.some( ( guest ) => guest.comb ) ) drawn.bodies ??= kit.buffer( 'bodies', width * height * 16 );

@@ -32,6 +32,12 @@ const SQUARES = ( RINGS + FLOWS ) * PATCHES ** 2;
 
 /** What is drawn of a net: which of the list. */
 export interface Drawn { first: number; count: number }
+const NONE: Drawn = { first: 0, count: 0 };
+/** the rivers' bands: in strips; in one; and in one where they are bare as well */
+type Band = 'river' | 'brook' | 'rill';
+type Between = ( x0: number, z0: number, x1: number, z1: number ) => boolean;
+/** Where water is bare ( surface.wgsl `BARE` ), everywhere between two corners, x and z: the sea, where it does not move by itself and no skin of its own lies on it; rivers, where none lies on them, and so far from the eye, metres, none of them moves by itself. */
+export interface Bare { sea: Between; land: Between; past: number }
 
 export class Nets {
 
@@ -54,8 +60,11 @@ export class Nets {
 	/** how wide the widest piece of each run is, m */
 	private readonly widest: Float32Array;
 	private readonly seen: Uint32Array<ArrayBuffer>;
+	/** what is laid aside while the others are listed: patches, and bands */
+	private readonly aside = new Uint32Array( SQUARES );
+	private readonly rills: Uint32Array;
 	private readonly room = new Roomy();
-	private found: Record<'river' | 'brook', Drawn> = { river: { first: SQUARES, count: 0 }, brook: { first: SQUARES, count: 0 } };
+	private found: Record<Band, Drawn> = { river: NONE, brook: NONE, rill: NONE };
 
 	/** `height`: how high the world lies, `tiles`: the pieces of its ground, `size`: how wide it is, `level`: its sea's; `dropped`: the pieces that are falls ( Falls.ts ). */
 	constructor( kit: Kit, height: Float32Array, tiles: readonly Tile[], size: number, level: number, rivers: Rivers, dropped: ReadonlySet<number> ) {
@@ -64,6 +73,7 @@ export class Nets {
 		this.size = size;
 		this.level = level;
 		this.list = new Uint32Array( SQUARES + rivers.count );
+		this.rills = new Uint32Array( rivers.count );
 		this.patches = kit.buffer( 'water patches', this.list.byteLength );
 		// ( seen from above a rock that hangs over the sea is land like any other: but where a piece of the ground reaches down into the sea, there may be sea under all of it. The finest piece tells it of the least )
 		const finest = tiles.reduce( ( a, t ) => Math.min( a, t.level ), Infinity );
@@ -157,12 +167,12 @@ export class Nets {
 
 	}
 
-	/** Those of a net that may be seen. `mesh`: quads along a ring's side; `flows`: over a river that really moves, not over the sea. */
-	private net( planes: Float32Array, eye: Vec, mesh: number, level: number, flows: boolean, first: number ): Drawn {
+	/** Those of a net that may be seen: first those on which something lies, then the bare ones. `mesh`: quads along a ring's side; `flows`: over a river that really moves, not over the sea. */
+	private net( planes: Float32Array, eye: Vec, mesh: number, level: number, flows: boolean, first: number, bare: Bare ): readonly [ Drawn, Drawn ] {
 
-		const { list } = this, over = eye[ 1 ] - level, rings = flows ? FLOWS : RINGS, up = flows ? FALLS : MOVED;
-		let to = first;
-		if ( over < 0.05 ) return { first, count: 0 };
+		const { list, aside } = this, over = eye[ 1 ] - level, rings = flows ? FLOWS : RINGS, up = flows ? FALLS : MOVED;
+		let to = first, bares = 0;
+		if ( over < 0.05 ) return [ NONE, NONE ];
 		for ( let ring = 0; ring < rings; ring ++ ) {
 
 			const side = NEAREST * 2 ** ring, s = 2 * side / mesh, wide = 2 * side / PATCHES;
@@ -174,53 +184,58 @@ export class Nets {
 				const x0 = x + i * wide - off, z0 = z + j * wide - off, x1 = x + ( i + 1 ) * wide + off, z1 = z + ( j + 1 ) * wide + off;
 				if ( Math.max( eye[ 0 ] - x0, x1 - eye[ 0 ], eye[ 2 ] - z0, z1 - eye[ 2 ] ) < inner ) continue;
 				if ( ! shows( planes, x0 - MOVED, level - up, z0 - MOVED, x1 + MOVED, level + up, z1 + MOVED ) || ! flows && this.dry( x0, z0, x1, z1 ) ) continue;
-				list[ to ++ ] = ring << 8 | j * PATCHES + i;
+				const patch = ring << 8 | j * PATCHES + i;
+				if ( ! flows && bare.sea( x0, z0, x1, z1 ) ) aside[ bares ++ ] = patch; else list[ to ++ ] = patch;
 
 			}
 
 		}
-		return { first, count: to - first };
+		list.set( aside.subarray( 0, bares ), to );
+		return [ { first, count: to - first }, { first: to, count: bares } ];
 
 	}
 
-	/** Finds what one picture may show, seen through `clip`. `meshes`: quads along a ring's side, of the sea and of the river that really moves; `flows`: how high that stands; null: there is none. `high`: the picture's height, pixels. */
-	find( clip: Matrix, eye: Vec, meshes: Readonly<Record<'sea' | 'flow', number>>, sea: boolean, flows: number | null, high: number ): Record<'sea' | 'flow' | 'river' | 'brook', Drawn> {
+	/** Finds what one picture may show, seen through `clip`. `meshes`: quads along a ring's side, of the sea and of the river that really moves; `flows`: how high that stands; null: there is none. `high`: the picture's height, pixels; `bare`: where the sea is. */
+	find( clip: Matrix, eye: Vec, meshes: Readonly<Record<'sea' | 'flow', number>>, sea: boolean, flows: number | null, high: number, bare: Bare ): Record<'sea' | 'bare' | 'flow' | Band, Drawn> {
 
-		const { queue } = this.kit.device, { list, room } = this, planes = planesOf( clip ), none = { first: 0, count: 0 }, fine = high / 2 * Math.hypot( clip[ 1 ], clip[ 5 ], clip[ 9 ] );
-		const open = sea ? this.net( planes, eye, meshes.sea, this.level, false, 0 ) : none, flow = flows === null ? none : this.net( planes, eye, meshes.flow, flows, true, open.count ), squares = open.count + flow.count;
+		const { queue } = this.kit.device, { list, room } = this, planes = planesOf( clip ), fine = high / 2 * Math.hypot( clip[ 1 ], clip[ 5 ], clip[ 9 ] );
+		const [ open, bares ] = sea ? this.net( planes, eye, meshes.sea, this.level, false, 0, bare ) : [ NONE, NONE ], before = open.count + bares.count, [ flow ] = flows === null ? [ NONE ] : this.net( planes, eye, meshes.flow, flows, true, before, bare ), squares = before + flow.count;
 		if ( squares ) queue.writeBuffer( this.patches, 0, list, 0, squares );
 		if ( ! room.holds( planes, eye, fine ) ) {
 
-			const { river, brook } = this.found = this.bands( planes, eye, fine ), count = river.count + brook.count;
+			const { river, brook, rill } = this.found = this.bands( planes, eye, fine, bare ), count = river.count + brook.count + rill.count;
 			if ( count ) queue.writeBuffer( this.patches, SQUARES * 4, list, SQUARES, count );
 
 		}
-		return { sea: open, flow, ...this.found };
+		return { sea: open, bare: bares, flow, ...this.found };
 
 	}
 
 	/** The bands of the rivers that an eye may see that goes and turns as far as there is room for. */
-	private bands( planes: Float32Array, eye: Vec, fine: number ): Record<'river' | 'brook', Drawn> {
+	private bands( planes: Float32Array, eye: Vec, fine: number, bare: Bare ): Record<Band, Drawn> {
 
-		const { list, balls, room, seen, runs, round, strays, widest } = this, many = balls.find( planes, eye, THREAD / fine, room, seen, 0 ), least = SEEN / fine, narrow = NARROW / fine;
-		let to = SQUARES, back = list.length;
+		const { list, rills, balls, room, seen, runs, round, strays, widest } = this, many = balls.find( planes, eye, THREAD / fine, room, seen, 0 ), least = SEEN / fine, narrow = NARROW / fine;
+		let to = SQUARES, back = list.length, rill = 0;
 		for ( let n = 0; n < many; n ++ ) {
 
 			const r = seen[ n ], run = runs[ r ], x = round[ r * 4 ] - eye[ 0 ], y = round[ r * 4 + 1 ] - eye[ 1 ], z = round[ r * 4 + 2 ] - eye[ 2 ], far = Math.max( Math.sqrt( x * x + y * y + z * z ) - round[ r * 4 + 3 ] - room.goes, 0 ), may = least * far, brook = widest[ r ] < narrow * far;
+			const reach = round[ r * 4 + 3 ], a = round[ r * 4 ], b = round[ r * 4 + 2 ], plain = brook && far > bare.past && bare.land( a - reach, b - reach, a + reach, b + reach );
 			let h = 0;
 			while ( h + 1 < HALVES && strays[ r * HALVES + h + 1 ] <= may ) h ++;
 			const each = 1 << h;
 			for ( let from = 0; from < run.many; from += each ) {
 
 				const band = ( run.first + from ) * RUN + Math.min( each, run.many - from ) - 1;
-				if ( brook ) list[ -- back ] = band; else list[ to ++ ] = band;
+				if ( plain ) rills[ rill ++ ] = band; else if ( brook ) list[ -- back ] = band; else list[ to ++ ] = band;
 
 			}
 
 		}
 		// ( what was laid down from the list's end goes behind the others )
+		const brooks = list.length - back;
 		list.copyWithin( to, back );
-		return { river: { first: SQUARES, count: to - SQUARES }, brook: { first: to, count: list.length - back } };
+		list.set( rills.subarray( 0, rill ), to + brooks );
+		return { river: { first: SQUARES, count: to - SQUARES }, brook: { first: to, count: brooks }, rill: { first: to + brooks, count: rill } };
 
 	}
 

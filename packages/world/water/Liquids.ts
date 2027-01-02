@@ -160,12 +160,16 @@ export class Liquids {
 	/** which one lies at a place, by its number among all that the world has: first the two plain ones, then the seas', then the land's; -1 where that is not one alone */
 	private readonly ones: Record<'sea' | 'land', Int8Array>;
 
+	/** how many places where a skin lies on the sea or on the land's water, or bubbles rise in it, come before each row and column of the map: of any rectangle that is told by its four corners ( Crow 1984 ) */
+	private readonly skinned: Record<'sea' | 'land', Uint32Array>;
+
 	/** `side`: how wide the world is, metres. */
 	constructor( private readonly kit: Kit, private readonly side: number, private readonly waters: Waters = { sea: [], land: [], lie: new Uint8Array( 0 ) } ) {
 
 		this.size = waters.sea.length + waters.land.length > 0 ? POURED : 1;
 		this.rows = { sea: new Float32Array( this.size ** 2 * EACH ), land: new Float32Array( this.size ** 2 * EACH ) };
 		this.ones = { sea: new Int8Array( this.size ** 2 ), land: new Int8Array( this.size ** 2 ) };
+		this.skinned = { sea: new Uint32Array( ( this.size + 1 ) ** 2 ), land: new Uint32Array( ( this.size + 1 ) ** 2 ) };
 		if ( 2 + waters.sea.length + waters.land.length > KINDS ) throw new RangeError( `world: more than ${ KINDS } liquids` );
 		this.told = kit.buffer( 'liquids', 16 + KINDS * EACH * 4, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.maps = kit.texture( 'liquids, where', 'rgba16float', [ this.size, this.size, 2 * LAYERS + 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
@@ -224,9 +228,16 @@ export class Liquids {
 			for ( const n of PATTERNS ) out[ k * EACH + n ] = ( own[ one ] ?? plain )[ n ];
 
 		}
+		const { size } = this, n = size + 1, sums = this.skinned[ kind ];
+		for ( let j = 0; j < size; j ++ ) for ( let i = 0; i < size; i ++ ) {
+
+			const k = ( j * size + i ) * EACH;
+			sums[ ( j + 1 ) * n + i + 1 ] = sums[ j * n + i + 1 ] + sums[ ( j + 1 ) * n + i ] - sums[ j * n + i ] + ( out[ k + 33 ] + out[ k + 34 ] + out[ k + 39 ] > 0 ? 1 : 0 );
+
+		}
 		if ( kind === 'land' ) return;
 		// ( what is seen of a place goes over into the places beside it: so it is one alone only where these are the same )
-		const alone = ones.slice(), { size } = this, on = ( v: number ): number => Math.min( Math.max( v, 0 ), size - 1 );
+		const alone = ones.slice(), on = ( v: number ): number => Math.min( Math.max( v, 0 ), size - 1 );
 		for ( let k = 0; k < all; k ++ ) for ( let y = - 1; y <= 1; y ++ ) for ( let x = - 1; x <= 1; x ++ ) if ( alone[ on( Math.floor( k / size ) + y ) * size + on( k % size + x ) ] !== alone[ k ] ) ones[ k ] = - 1;
 
 	}
@@ -257,6 +268,15 @@ export class Liquids {
 		let most = 0;
 		for ( let j = Math.floor( from / size ); j <= Math.floor( to / size ); j ++ ) for ( let i = from % size; i <= to % size; i ++ ) for ( const of of [ sea, land ] ) most = Math.max( most, asks( of, ( j * size + i ) * EACH ) );
 		return most;
+
+	}
+
+	/** Whether the sea or the land's water is but water between two corners, x and z, whatever its colour and however high its waves: no skin lies on it, and nothing boils. */
+	bare( kind: 'sea' | 'land', x0: number, z0: number, x1: number, z1: number ): boolean {
+
+		// ( what is told of a place is a mean with the one beside it )
+		const { size } = this, skinned = this.skinned[ kind ], n = size + 1, on = ( v: number, more: number ): number => Math.min( Math.max( Math.floor( ( v / this.side + 0.5 ) * size ) + more, 0 ), size - 1 ), a = on( x0, - 1 ), b = on( z0, - 1 ), c = on( x1, 1 ) + 1, d = on( z1, 1 ) + 1;
+		return skinned[ d * n + c ] - skinned[ b * n + c ] - skinned[ d * n + a ] + skinned[ b * n + a ] === 0;
 
 	}
 

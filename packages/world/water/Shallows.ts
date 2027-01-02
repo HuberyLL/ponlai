@@ -117,6 +117,8 @@ export class Shallows {
 	private beat = 0;
 	private owes = 0;
 	private leapt = true;
+	/** whether what `numbers` tells is what the card has been told, or that there is no window at all */
+	private shown = false;
 	/** for how many pictures all has been known that lies near the eye */
 	private knows = 0;
 	private known = false;
@@ -264,6 +266,7 @@ export class Shallows {
 		numbers[ 12 ] = SIDE;
 		numbers[ 13 ] = windows.length;
 		numbers[ 15 ] = gone;
+		this.shown = true;
 		this.kit.device.queue.writeBuffer( this.given.shallows, 0, numbers );
 		if ( ! stand() ) this.rider?.show( time, gone, COMES, settled, windows );
 		this.ready = this.owes === 0;
@@ -271,8 +274,24 @@ export class Shallows {
 
 	}
 
+	/** farther from the eye than this none of it is shown, metres: half a window from corner to corner, and as much as its middle may lie beside the eye */
+	static readonly farthest = 0.75 * SIDE * Math.max( ...WINDOWS.map( ( { cell } ) => cell ) );
+
+	/** Whether any of what is shown reaches between two corners, x and z. */
+	reaches( x0: number, z0: number, x1: number, z1: number ): boolean {
+
+		const { numbers } = this;
+		return this.shown && this.windows.some( ( { layer, kind } ) => {
+
+			const [ x, back, , part ] = numbers.subarray( layer * 4, layer * 4 + 4 ), wide = SIDE * kind.cell;
+			return part > 0 && x1 > x && x0 < x + wide && z1 > - back - wide && z0 < - back;
+
+		} );
+
+	}
+
 	/** None of it is shown. */
-	private hide(): void { this.kit.device.queue.writeBuffer( this.given.shallows, 0, new Float32Array( 16 ) ); }
+	private hide(): void { this.shown = false; this.kit.device.queue.writeBuffer( this.given.shallows, 0, new Float32Array( 16 ) ); }
 
 	/** One beat for an eye at x, y of the still sea: first each window goes where it belongs, then those move on whose step begins, the widest first. */
 	private pulse( work: Work, x: number, y: number, wanted: readonly boolean[], settled: boolean, { sea, river }: Near ): void {
