@@ -30,7 +30,7 @@ fn laidAt( layer: u32, uv: vec2f, du: vec2f, dv: vec2f ) -> Laid {
 	out.whole = smoothstep( 0.03, 0.0625, long );
 	let over = du.x * dv.y - du.y * dv.x;
 	// ( as the sampler takes it: no more than eight times as long as it is broad )
-	out.wide = log2( widely( layer ) * sqrt( max( long / 64, over * over / max( long, 1e-12 ) ) ) + 1e-9 );
+	out.wide = log2( WIDELY * sqrt( max( long / 64, over * over / max( long, 1e-12 ) ) ) + 1e-9 );
 	if ( out.whole >= 1 ) { return out; }
 	let k = uv * 1.6;
 	let skew = vec2f( k.x - k.y * 0.57735027, k.y * 1.15470054 );
@@ -59,8 +59,8 @@ fn turning( turn: f32 ) -> mat2x2f {
 const ALL_OF_IT = -1.0;
 /** So little of a piece is not looked at. */
 const HARDLY = 0.02;
-/** How much wider than a pixel the one look at the whole square is. Rock stands upright and is seen from kilometres off, and dunes lie bare for as far: what is left of their lights and darks there would come again in rows and columns. */
-fn widely( layer: u32 ) -> f32 { return select( 1.0, 4.0, layers[ layer ].sheer == 0 || layer == SAND ); }
+/** How much wider than a pixel the one look at the whole square is: what is left of its lights and darks there would come again in rows and columns. */
+const WIDELY = 4.0;
 /** What the years make of the grains and the stones of a desert: iron coats them, and they are golden where those of a shore are pale. */
 fn rustOf( layer: u32 ) -> vec3f {
 
@@ -77,7 +77,7 @@ fn colourOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: ptr<function, Laid>
 	if ( ( *l ).whole > 0 ) {
 
 		var c: vec4f;
-		if ( ( *l ).wide > ALL_OF_IT ) { c = textureSampleLevel( layerColours, repeating, uv, layer, f32( textureNumLevels( layerColours ) ) - 1 + ( *l ).wide ); } else { c = textureSampleGrad( layerColours, repeating, uv, layer, widely( layer ) * du, widely( layer ) * dv ); }
+		if ( ( *l ).wide > ALL_OF_IT ) { c = textureSampleLevel( layerColours, repeating, uv, layer, f32( textureNumLevels( layerColours ) ) - 1 + ( *l ).wide ); } else { c = textureSampleGrad( layerColours, repeating, uv, layer, WIDELY * du, WIDELY * dv ); }
 		all = vec4f( c.rgb * c.rgb, c.a );
 		if ( ( *l ).whole >= 1 ) { return all; }
 
@@ -104,7 +104,7 @@ fn reliefOf( layer: u32, uv: vec2f, du: vec2f, dv: vec2f, l: Laid ) -> vec4f {
 	var all = vec4f( 0 );
 	if ( l.whole > 0 ) {
 
-		if ( l.wide > ALL_OF_IT ) { all = slopeIn( textureSampleLevel( layerShapes, repeating, uv, layer, f32( textureNumLevels( layerShapes ) ) - 1 + l.wide ) ); } else { all = reliefOne( layer, uv, widely( layer ) * du, widely( layer ) * dv, 0 ); }
+		if ( l.wide > ALL_OF_IT ) { all = slopeIn( textureSampleLevel( layerShapes, repeating, uv, layer, f32( textureNumLevels( layerShapes ) ) - 1 + l.wide ) ); } else { all = reliefOne( layer, uv, WIDELY * du, WIDELY * dv, 0 ); }
 		if ( l.whole >= 1 ) { return all; }
 
 	}
