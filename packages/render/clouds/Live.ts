@@ -427,7 +427,7 @@ export class LiveClouds {
 		const s = new Float32Array( Math.max( sheets.length, 1 ) * SHEET ), su = new Uint32Array( s.buffer );
 		sheets.forEach( ( { q, page, n, air }, i ) => {
 
-			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.strays ?? STRAYS, q.swing === 0 && q.ebb === 0 && q.soon.every( ( v ) => v === q.soon[ 0 ] ) ? 1 : 0, ...q.soon ], i * SHEET );
+			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.strays ?? STRAYS, q.heaps ?? 0, q.swing === 0 && q.ebb === 0 && q.soon.every( ( v ) => v === q.soon[ 0 ] ) ? 1 : 0, ...q.soon ], i * SHEET );
 			su[ i * SHEET + 5 ] = n;
 			if ( air > 0 ) {
 

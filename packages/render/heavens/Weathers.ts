@@ -345,7 +345,7 @@ export class Skies {
 
 		const { seed, wind = [ 0, 0 ], lift = 0 } = this.options, { page, laid } = LAYERS[ name ], kind = this.held[ weather ], own = laid( kind, high );
 		if ( ! own ) return [];
-		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.35 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, strays: STRAYS, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] + SHUT ) } ];
+		return [ { ...own, base: own.base + ( name === 'dark' ? LOWER * lift : 0 ), ...name === 'dark' && lift ? overHigh( own, kind ) : {}, swing: 0.35 * own.swing, sharp: 0.5 * own.sharp, seed: own.seed + 10 * seed + 1000 * ( k + 1 ), turn: own.turn * Math.PI / 180, page, mid: at, ebb: ENDED, rim: wide + edge, strays: STRAYS, heaps: 0.5 + 0.5 * stormy( kind ), shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front: [ 0, 0 ], soon: Array.from( { length: TIMES }, () => kind[ name ] + SHUT ) } ];
 
 	}
 

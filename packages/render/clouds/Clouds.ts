@@ -12,6 +12,7 @@ import type { ClearSky } from './ClearSky.ts';
 import { ACROSS, BLOCK, FIRST, HIGH, MORE, NETS, RAINS, STRAYS, STRETCHES, blocksOf, looksOf, netsRound, type Above, type Net, type Round, type Span, type View } from './Lists.ts';
 import type { Up } from './Roster.ts';
 import { shader } from './shaders.ts';
+import { heightsOf } from './Slices.ts';
 import { eddiesOf, turnsOf, type Turns } from './Tables.ts';
 
 type V2 = readonly [ number, number ];
@@ -45,6 +46,8 @@ export interface Sheet {
 	mid?: V2;
 	/** how unevenly it ends there; `STRAYS`, if it is not told */
 	strays?: number;
+	/** by which share of its height it heaps up there at most; 0, if it is not told */
+	heaps?: number;
 	/** g/m3 more than the page has, at sixteen times */
 	soon: readonly number[];
 }
@@ -254,10 +257,9 @@ export class Clouds {
 		} );
 		const layers = over.map( ( { s: q, page }, i ) => {
 
-			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.strays ?? STRAYS, 0, ...q.soon ], i * WORDS.sheet );
+			s.set( [ Math.cos( q.turn ), Math.sin( q.turn ), ...q.shift, q.base, 0, q.wide, q.tall, q.sharp, q.swing, q.patch, q.piece, q.rough, q.eddy, q.seed, q.long, q.torn, q.crisp, q.ebb, q.rim, q.steep, q.faint, q.fine, q.foot, ...q.front, ...q.slip ?? [ 0, 0 ], ...q.mid ?? [ 0, 0 ], q.rise ?? 0, q.strays ?? STRAYS, q.heaps ?? 0, 0, ...q.soon ], i * WORDS.sheet );
 			su[ i * WORDS.sheet + 5 ] = book.ask( page );
-			const { lo, n, tall } = book.written( page )!;
-			return { floor: q.base + ( lo[ 2 ] - 60 ) * q.tall, roof: q.base + ( lo[ 2 ] + n[ 2 ] * tall + 60 ) * q.tall };
+			return heightsOf( q, book.written( page )! );
 
 		} );
 		const broad = showers.filter( ( q ) => q.wide >= BROAD ), top = ( q: Shower ) => q.base + 150;

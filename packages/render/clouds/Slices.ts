@@ -195,7 +195,7 @@ export function sheetPage( { page, wide, base }: Sheet, written: ( key: PageKey 
 }
 
 /** m between which a sheet lies. */
-export const heightsOf = ( { base, tall }: Sheet, { lo, n, tall: cell }: PageFile ): Layer => ( { floor: base + ( lo[ 2 ] - 60 ) * tall, roof: base + ( lo[ 2 ] + n[ 2 ] * cell + 60 ) * tall } );
+export const heightsOf = ( { base, tall, heaps = 0 }: Sheet, { lo, n, tall: cell }: PageFile ): Layer => ( { floor: base + ( lo[ 2 ] - 60 ) * tall, roof: base + ( lo[ 2 ] + n[ 2 ] * cell + 60 ) * tall * ( 1 + heaps ) } );
 
 /** The blocks that have clouds or sheets in them, and all in which rain may fall. */
 function withRain( nets: readonly Net[], todo: Uint32Array, rain: number ): Uint32Array {

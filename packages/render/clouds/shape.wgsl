@@ -59,6 +59,7 @@ struct Sheet {
 	mid: vec2f,			// m: the weather that it belongs to sits over this place
 	rise: f32,			// m that its eddies have risen by now
 	strays: f32,		// how unevenly it ends round `mid`: as a power of e, how much farther or nearer for an `astray` of 1
+	heaps: f32,			// 0: its top is as level as the page's. Else it heaps up round `mid`, at most by this share of its height, and is thin where it ends
 	even: f32,			// 1 if it is as damp everywhere as the first number after this says: then nobody needs to work that out
 	soon: array<f32, 16>,	// g/m3 more than the page has, at times SOON seconds apart, the third of them now
 };
@@ -180,6 +181,7 @@ fn rimmed( v: f32, crisp: f32, steep: f32 ) -> f32 { return select( v, v + crisp
 const SOON = 800.0;
 const STRAY = 1200.0;		// s, for an astray of 1
 const RISES = 0.01;		// g/m3 more in every metre over a sheet's foot, at most
+const HEAPS = 4200.0;	// m, how far apart a sheet that heaps up does so
 const ENDS = 0.95;		// g/m3 less, and a grown layer has no cloud left in most places
 
 // The border of a weather is no ruled line and no circle: how much sooner or later, nearer or farther than that it lies, about - 0.5 to 0.5.
@@ -209,8 +211,22 @@ fn patched( q: vec2f, salt: u32, fine: f32 ) -> f32 {
 fn layer( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 
 	let p = pages[ s.page ];
-	var q = vec3f( w.xy - s.shift, ( w.z - s.base ) / s.tall );
-	if ( q.z < p.lo.z - 80.0 || q.z > p.lo.z + p.tall * f32( p.n.z ) + 80.0 ) { return FAR; }
+	let roof = p.lo.z + p.tall * f32( p.n.z ) + 80.0;
+	var tall = s.tall;
+	if ( s.heaps > 0.0 && w.z < s.base + roof * tall * ( 1.0 + s.heaps ) ) {
+
+		// ( out there none of it is left, however unevenly it ends )
+		let off = length( w.xy - s.mid ) / max( s.rim, 1.0 );
+		if ( off > 2.0 ) { return FAR; }
+		// ( a storm that is seen from far away, from the side, is no board )
+		let high = smoothstep( 0.25, 0.8, patches( ( w.xy - s.shift ) / HEAPS, u32( s.seed ) + 83u ) );
+		// ( it ends farther out where it is high: with one slope all round it would be a hill. But nothing may be steep, or the cells that the light is kept in show )
+		let ends = smoothstep( 0.5, 1.1, off + 0.5 * ( 0.5 - high ) );
+		tall *= mix( 0.75 + ( 0.25 + s.heaps ) * high, 0.45, ends );
+
+	}
+	var q = vec3f( w.xy - s.shift, ( w.z - s.base ) / tall );
+	if ( q.z < p.lo.z - 80.0 || q.z > roof ) { return FAR; }
 	q = vec3f( ( s.turn.x * q.x + s.turn.y * q.y ) / s.wide, ( s.turn.x * q.y - s.turn.y * q.x ) / s.wide, q.z );
 	var level = s.soon[ 0 ];
 	if ( s.even <= 0.0 ) {
@@ -256,7 +272,7 @@ fn layer( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	// where a layer is near its end, stirred air leaves rags of it and holes
 	if ( s.torn > 0.0 && v > - 2.0 * s.torn - 0.5 ) { v += s.torn * rim_of( v ) * frayed( still - vec3f( 0.0, 0.0, s.rise ), 4.0 * s.eddy, cell ); }
 	// rising air gives cloud from much the same height on everywhere, so the underside is level, but for what eddies carry through it
-	return min( v, ( s.base + q.z * s.tall - s.foot ) * RISES );
+	return min( v, ( s.base + q.z * tall - s.foot ) * RISES );
 
 }
 
