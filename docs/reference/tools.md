@@ -138,6 +138,7 @@ How sounds are described, heard and played: `packages/sound/README.md`.
 | How a part of a building, or a piece of a roof or a wall, of `game/content/buildings/` comes out: grown there and written as raw arrays, to be looked at in Blender | `game/tools/buildings/export.mjs` |
 | How a thing people hold, of `game/content/items/`, comes out, in any of its poses (a box half open, a bow drawn): grown and written as raw arrays, to be looked at in Blender | `game/tools/items/export.mjs` |
 | Whether the things people hold weigh what such things weigh, hang together, can be held where they say and have no face turned inside out | `game/tools/items/verify-items.mjs` |
+| Who lives where in a cooked world: its spirit energy, the places of sects, cities, countries and villages, and the beasts' haunts, written into the world and drawn as a map | `game/tools/world/sites.mjs` |
 | Whether a player's own person can be handed on by its code, and everything the pages that make one offer has a word | `game/tools/people/verify-create.mjs` |
 | Deal new NPCs, strangers or the children of two, as cards with everything thrown by dice; the same names always give the same people | `game/tools/people/deal.py` |
 
