@@ -32,6 +32,9 @@ Check a fingerprint against these first (the commits give the measurements):
   carries a wave too far for the depth there (`packages/world/water/Shallows.ts`, `stepsOf`).
 - Hard-edged blocks that the land is seen through as through water, only after a leap from a place by water: a field that is
   worked on by a list of wet tiles still held the last place (`packages/render/sea/Shore.ts`, `level`).
+- A square of a river near the eye that is brighter against the sun than the rest, with straight edges: the ripples too small
+  to be seen were told by one rule in the windows of moving water and by another past them, and the sun's light spreads by
+  how steep they are. Read the roughness in the target `faces`; both sides ask `rippleSteep` (`packages/world/water/surface.wgsl`).
 - Pixels that differ between two runs of one build belong to another skill: see the binding of
   `diagnosing-nondeterministic-frames`.
 

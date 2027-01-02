@@ -371,6 +371,74 @@ fn shoreAt( at: vec2f, deep: f32, steep: f32, c: Comes, dx: vec2f, dy: vec2f ) -
 
 }
 
+/** how large the ripples on a river are, drawn out along the way it runs: once as the sea's shortest waves are, which stand for them, and once about half so large */
+const DRAWN = 1.9;
+/** How steep they are as a whole, whatever the wind over the sea: a breath of air, in patches; and what the whirls in it do, for their pressure holds the face down by k / g over a few
+hand's breadths. `stirs`: k, m²/s² ( stirs.wgsl ). */
+fn rippleSteep( rest: vec2f, stirs: f32, deep: f32 ) -> f32 { return 0.012 + 0.02 * uneven( rest / 6 + frame.eye.w * 0.05, 1 ) + min( 0.62 * sqrt( stirs ), 0.34 ) * smoothstep( 0.0, 0.05, deep ); }
+/** How much a river is stirred where no window tells of it: its whirls run about a tenth as fast as it does. Told by how fast the river is as a whole and how deep it is there: what its
+bends and steps do to it leaps inside a bend, where one piece of it gives way to the next, and the sun's light would break off there. */
+fn stirredBy( r: River, deep: f32 ) -> f32 {
+
+	let fast = r.fast * 1.25 * pow( clamp( deep / ( 0.3 + 0.24 * r.half ), 0.0, 1.3 ), 0.6 );
+	return 0.012 * fast * fast;
+
+}
+/** The ripples themselves, smaller than a window's cells: the whirls dent the water's face, and those dents go along with it, drawn out along the way it runs. A tongue of quick water is
+smooth and the wake of a stone is not. In a window and past it they are the same, or the sun's light would end where it does. */
+fn ripplesOn( rest: vec2f, runs: vec2f, steepness: f32, dx: vec2f, dy: vec2f ) -> Near {
+
+	var o = Near( vec2f( 0 ), 0, 0 );
+	if ( steepness <= 0 ) { return o; }
+	let speed = length( runs );
+	let way = select( vec2f( 1, 0 ), runs / speed, speed > 1e-3 );
+	// ( those waves are as steep as the wind is strong: taken to 0.8 of one )
+	let steep = steepness * 0.8 / sqrt( max( textureSampleLevel( slopes, again, vec2f( 0 ), 4, MEAN ).z, 1e-6 ) );
+	// ( twice the same, each taken anew at another place before it is pulled too far, and not everywhere at once )
+	const LONG = 1.5;
+	let t = frame.eye.w / LONG + 0.8 * uneven( rest / 3.1, 7 );
+	// ( in the two nearest of eight turns, so that nothing shears where the way changes )
+	let turn = fract( atan2( way.y, way.x ) / ( 2 * PI ) + 1 ) * 8;
+	let f = smoothstep( 0.3, 0.7, fract( turn ) );
+	for ( var k = 0; k < 2; k ++ ) {
+
+		let q = fract( t + f32( k ) * 0.5 );
+		let share = 1 - abs( 2 * q - 1 );
+		let anew = i32( floor( t + f32( k ) * 0.5 ) ) * 2 + k;
+		let at = rest - runs * ( q - 0.5 ) * LONG;
+		for ( var l = 0; l < 2; l ++ ) {
+
+			let part = share * select( 1 - f, f, l == 1 );
+			if ( part < 0.01 ) { continue; }
+			let e = ( i32( turn ) + l ) % 8;
+			let a = f32( e ) * PI / 4;
+			for ( var j = 0; j < 2; j ++ ) {
+
+				// ( as long everywhere: so far from the world's middle the least change of it from place to place would tear them to noise )
+				let size = vec2f( DRAWN, 1 ) * select( 0.55, 1.0, j == 0 );
+				let off = vec2f( lot2( vec2i( anew, e ), 51 + j ), lot2( vec2i( anew, e ), 53 + j ) );
+				let u = textureSampleGrad( slopes, again, turnedBy( at, -a ) / size / SHORT + off, 4, turnedBy( dx, -a ) / size / SHORT, turnedBy( dy, -a ) / size / SHORT );
+				let much = part * steep;
+				o.slope += turnedBy( u.xy / vec2f( DRAWN, 1 ), a ) * much;
+				o.rough += max( 0.0, u.z - dot( u.xy, u.xy ) ) * much * much / max( part, 0.05 );
+
+			}
+
+		}
+
+	}
+	return o;
+
+}
+/** What a river's water has on it in the windows: what it does itself, and its ripples. */
+fn rippled( w: Shallow, rest: vec2f, calm: f32, waves_: f32, dx: vec2f, dy: vec2f ) -> Near {
+
+	var o = ripplesOn( rest, w.runs, waves_ * calm * rippleSteep( rest, w.stirs, w.deep ), dx, dy );
+	o.slope += w.leans * smoothstep( 0.0, 0.04, w.deep );
+	return o;
+
+}
+
 struct RiverFace { leans: vec2f, rough: f32, foam: f32 }
 /** What a river's face is like where it is so deep, with so much of its waves. All of it lies along the way it runs, and goes with it. */
 fn riverFace( at: vec2f, r: River, deep: f32, waves_: f32, dx: vec2f, dy: vec2f ) -> RiverFace {
@@ -397,15 +465,11 @@ fn riverFace( at: vec2f, r: River, deep: f32, waves_: f32, dx: vec2f, dy: vec2f 
 		let w = 1 - abs( 2 * q - 1 );
 		let turn = floor( t + f32( k ) * 0.5 );
 		let u = p - vec2f( speed * ( q - 0.5 ) * LONG, 0 ) + vec2f( turn * 3.1 + f32( k ) * 7.7, turn * 1.7 );
-		for ( var j = 3; j < 5; j ++ ) {
-
-			// ( ripples are drawn out along the way it runs )
-			let longer = vec2f( select( 2.6, 2.0, j == 4 ), 1.0 );
-			let g = slopeOf( j, u / longer, ex / longer, ey / longer );
-			s += g.xy / longer * w * calm;
-			o.rough += max( 0.0, g.z - dot( g.xy, g.xy ) ) * w * calm * calm * 0.6;
-
-		}
+		// ( the wind's waves are drawn out along the way it runs )
+		const LONGER = vec2f( 2.6, 1.0 );
+		let g = slopeOf( 3, u / LONGER, ex / LONGER, ey / LONGER );
+		s += g.xy / LONGER * w * calm;
+		o.rough += max( 0.0, g.z - dot( g.xy, g.xy ) ) * w * calm * calm * 0.6;
 		let l = laceAt( vec2f( u.y, u.x / 1.4 ) * 3.4, vec2f( ex.y, ex.x / 1.4 ) * 3.4, vec2f( ey.y, ey.x / 1.4 ) * 3.4, mix( 6.0, 1.5, wild ), white );
 		o.foam += w * l.x * mix( 0.5, 1.0, l.y );
 
@@ -414,60 +478,15 @@ fn riverFace( at: vec2f, r: River, deep: f32, waves_: f32, dx: vec2f, dy: vec2f 
 	let stand = slopeOf( 4, p / vec2f( 1.1, 1.7 ) + 0.02 * frame.eye.w, ex / vec2f( 1.1, 1.7 ), ey / vec2f( 1.1, 1.7 ) );
 	s += stand.xy * vec2f( 1.5, 0.7 ) * ( wild + 0.35 * smoothstep( 0.35, 0.1, deep ) * smoothstep( 0.3, 1.0, speed ) );
 	s *= waves_;
-	o.rough *= waves_ * waves_;
+	// ( a lake is a mirror: a river slows down into it, and its ripples end on the way )
+	let ripples = ripplesOn( at, runs.xy, smoothstep( 0.03, 0.1, r.fast ) * waves_ * rippleSteep( at, stirredBy( r, deep ), deep ), dx, dy );
+	o.rough = o.rough * waves_ * waves_ + ripples.rough;
 	s.x -= r.falls;
-	o.leans = way * s.x + right * s.y;
+	o.leans = way * s.x + right * s.y + ripples.slope;
 	return o;
 
 }
 
-/** What a river's water has on it that is smaller than its cells: the whirls in it dent its face, and those dents go along with it. They are as deep as it is stirred there
-( stirs.wgsl ), so a tongue of quick water is smooth and the wake of a stone is not, and drawn out along the way it runs. */
-fn rippled( w: Shallow, rest: vec2f, calm: f32, dx: vec2f, dy: vec2f ) -> Near {
-
-	var o = Near( w.leans * smoothstep( 0.0, 0.04, w.deep ), 0, 0 );
-	let speed = length( w.runs );
-	let way = select( vec2f( 1, 0 ), w.runs / speed, speed > 1e-3 );
-	// ( a breath of air, in patches; and what the whirls do: their pressure holds the face down by k / g over a few hand's breadths )
-	let steep = 0.012 + 0.02 * uneven( rest / 6 + frame.eye.w * 0.05, 1 ) + min( 0.62 * sqrt( w.stirs ), 0.34 ) * smoothstep( 0.0, 0.05, w.deep );
-	// ( as long everywhere: so far from the world's middle the least change of it from place to place would tear them to noise )
-	const DRAWN = 1.9;
-	// ( twice the same, each taken anew at another place before it is pulled too far, and not everywhere at once )
-	const LONG = 1.5;
-	let t = frame.eye.w / LONG + 0.8 * uneven( rest / 3.1, 7 );
-	// ( in the two nearest of eight turns, so that nothing shears where the way changes )
-	let turn = fract( atan2( way.y, way.x ) / ( 2 * PI ) + 1 ) * 8;
-	let f = smoothstep( 0.3, 0.7, fract( turn ) );
-	for ( var k = 0; k < 2; k ++ ) {
-
-		let q = fract( t + f32( k ) * 0.5 );
-		let share = 1 - abs( 2 * q - 1 );
-		let anew = i32( floor( t + f32( k ) * 0.5 ) ) * 2 + k;
-		let at = rest - w.runs * ( q - 0.5 ) * LONG;
-		for ( var l = 0; l < 2; l ++ ) {
-
-			let part = share * select( 1 - f, f, l == 1 );
-			if ( part < 0.01 ) { continue; }
-			let e = ( i32( turn ) + l ) % 8;
-			let a = f32( e ) * PI / 4;
-			for ( var j = 0; j < 2; j ++ ) {
-
-				// ( the sea's shortest waves, as large as they are and half as large )
-				let size = vec2f( DRAWN, 1 ) * select( 0.55, 1.0, j == 0 );
-				let off = vec2f( lot2( vec2i( anew, e ), 51 + j ), lot2( vec2i( anew, e ), 53 + j ) );
-				let u = textureSampleGrad( slopes, again, turnedBy( at, -a ) / size / SHORT + off, 4, turnedBy( dx, -a ) / size / SHORT, turnedBy( dy, -a ) / size / SHORT );
-				let much = calm * part * steep * 0.8 / sqrt( max( textureSampleLevel( slopes, again, vec2f( 0 ), 4, 9 ).z, 1e-6 ) );
-				o.slope += turnedBy( u.xy / vec2f( DRAWN, 1 ), a ) * much;
-				o.rough += max( 0.0, u.z - dot( u.xy, u.xy ) ) * much * much / max( part, 0.05 );
-
-			}
-
-		}
-
-	}
-	return o;
-
-}
 /** how wide the tile of the sea's shortest waves is, metres */
 const SHORT = 4.2;
 
@@ -476,14 +495,14 @@ fn whollyNear( w: Shallow ) -> f32 { return smoothstep( 0.5, 0.95, w.part ); }
 
 /** The face of water that really moves: its slopes, how rough it is below a pixel, how much of it is foam, as far as the fields near the eye tell of it. */
 struct Near { slope: vec2f, rough: f32, foam: f32 }
-fn nearby( w: Shallow, rest: vec2f, dx: vec2f, dy: vec2f ) -> Near {
+fn nearby( w: Shallow, rest: vec2f, waves_: f32, dx: vec2f, dy: vec2f ) -> Near {
 
 	let wide = max( length( dx ), length( dy ) );
 	let f = frothOn( rest, w.runs, wide );
 	// ( foam lays the short waves )
 	let calm = 1 - 0.85 * f.x;
 	var o: Near;
-	if ( w.river > 0.5 ) { o = rippled( w, rest, calm, dx, dy ); } else { o = waved( w, rest, calm, dx, dy ); }
+	if ( w.river > 0.5 ) { o = rippled( w, rest, calm, waves_, dx, dy ); } else { o = waved( w, rest, calm, dx, dy ); }
 	o.foam = f.x;
 	// ( and has a face of its own )
 	if ( f.x > 0.01 && wide < 0.4 ) {
@@ -623,7 +642,7 @@ struct Told {
 	}
 	if ( w.part > 0 && i.flow.w < 0 ) {
 
-		var own = nearby( w, i.rest, dx, dy );
+		var own = nearby( w, i.rest, liquid.waves, dx, dy );
 		let part = select( w.part, 1.0, i.flow.w < -1.5 );
 		if ( i.flow.w < -1.5 && w.part < 1 ) {
 
