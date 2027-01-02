@@ -44,12 +44,8 @@ export class Breed {
 		const { name, at, position, normal, bone, share, kind } = bare, vertices = ( what: string, data: ArrayBufferView ): GpuBuffer => kit.filled( `${ name }, ${ what }`, evened( data ), VERTICES );
 		this.limbs = limbsOf( bare, at.length );
 		const look = this.skin = new Uint8Array( kind.length * SKIN_ROW );
-		for ( let i = 0; i < kind.length; i ++ ) {
-
-			const c = CLAY[ kind[ i ] ] ?? CLAY[ 0 ];
-			look.set( [ ...c.map( ( v ) => Math.round( Math.sqrt( v ) * 255 ) ), 255, 0, kind[ i ] === EYE ? WET * 255 : 180, 0, kind[ i ] === HORN ? 255 : 0 ], i * SKIN_ROW );
-
-		}
+		const rows = CLAY.map( ( c, k ) => [ ...c.map( ( v ) => Math.round( Math.sqrt( v ) * 255 ) ), 255, 0, k === EYE ? WET * 255 : 180, 0, k === HORN ? 255 : 0 ] );
+		for ( let i = 0; i < kind.length; i ++ ) { const row = rows[ kind[ i ] ] ?? rows[ 0 ]; for ( let k = 0; k < SKIN_ROW; k ++ ) look[ i * SKIN_ROW + k ] = row[ k ]; }
 		this.buffers = { place: vertices( 'places', position ), normal: vertices( 'ways', normal ), bone: vertices( 'bones of the skin', bone ), share: vertices( 'shares', share ), look: vertices( 'look', look ), index: indexOf( kit, `${ name }, index`, bare ) };
 
 	}

@@ -6,6 +6,7 @@
 // grids, which all of them hold: it is at the same place in each, to the last bit, and no gap opens between them.
 import { CORNER, PART, apart } from './Mesh.ts';
 import { type Ball, type Thing, placed, round } from './Build.ts';
+import type { GpuBuffer } from './Gpu.ts';
 import { packed } from './Group.ts';
 
 const S = CORNER.size;
@@ -22,6 +23,10 @@ const ENDLESS = 1e20;
 /** An error as it is written down: below 0 where what has it is for one who stands outside the thing (Build.ts `outer`). */
 const signed = ( error: number, outer: boolean ): number => outer ? - Math.min( error, ENDLESS ) : Math.min( error, ENDLESS );
 
+/** Corners in pieces of PIECE words each, the last as long as it comes: a browser reads no more than 2 GB of a file in one go. */
+export const PIECE = 2 ** 28;
+export type Cornered = readonly Uint32Array<ArrayBuffer>[];
+
 export interface Packed {
 	/** FORM, as it was when it was written */
 	form: number;
@@ -29,8 +34,10 @@ export interface Packed {
 	nodes: ArrayBuffer;
 	blocks: ArrayBuffer;
 	parts: ArrayBuffer;
-	corners: Uint32Array;
+	corners: Uint32Array | Cornered;
 	triangles: Uint32Array;
+	/** the last two, where they are on the card already ( Gpu.ts `poured` ) */
+	poured?: { corners: GpuBuffer; triangles: GpuBuffer };
 	/** the root node of each thing that was asked for, and the ball it lies in */
 	roots: { name: string; node: number; ball: Ball; finest: number }[];
 	materials: { thing: string; name: string; sheet: boolean }[];

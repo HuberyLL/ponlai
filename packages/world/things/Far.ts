@@ -5,6 +5,9 @@
 // one of the four taken from nearest to where the eye is ( Brucks, Octahedral Impostors, 2018 ), and of the leaves there a single
 // one, both by lots ( far.wgsl ): what is lit is a leaf as near by, not the mean of many, which would neither shine nor stand in the sun.
 // Which of all of them are in sight is found on the graphics card. The sun's widest squares are drawn from the same pictures.
+//
+// Some of them are there for ever. Where a world is sown as one goes ( Things.ts `Sows` ) the others come and go, a patch of ground at a time: the card has
+// room for so many handfuls, a patch takes as many as it needs, wherever there are any, and a list says which of them are in use.
 import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -15,19 +18,19 @@ import halve from './halve.wgsl?raw';
 import portray from './portray.wgsl?raw';
 import sift from './sift.wgsl?raw';
 import stand from './stand.wgsl?raw';
-import { ONE } from './format.ts';
+import { HANDFUL, TOLD, toldOf } from './format.ts';
 import own from './own.wgsl?raw';
-import { BEGINS, type Pictured, sizeOf, type Things, turnOf, wholeTill } from './Things.ts';
+import type { SownMap } from './Sown.ts';
+import sown from './sown.wgsl?raw';
+import { BEGINS, type Pictured, type Things, wholeTill } from './Things.ts';
 import ways from './ways.wgsl?raw';
 
 /** ways.wgsl; how many smaller pixels go into each way of a picture's one, how many times each sheet is halved, and how many there may be */
-const WAYS = 8, FINE = 4, LEVELS = 5, SHEETS = 128;
+const WAYS = 8, FINE = 4, LEVELS = 5, SHEETS = 256;
 /** smaller than so many pixels round its middle nothing is drawn */
 const SMALLEST = 0.45;
 /** no more groups than this side by side: the card allows 65535 */
 const ROW = 1024;
-/** how many numbers tell of one ( stand.wgsl ) */
-const TOLD = 8;
 
 function wayFrom( i: number, j: number ): Vec {
 
@@ -49,38 +52,83 @@ export class Far {
 	private readonly looks: GpuTexture;
 	/** the colours as light: so the card blends them */
 	private readonly light: { texture: GpuTexture; view: GpuView };
-	readonly count: number;
+	/** how many there is room for */
+	private readonly room: number;
+	/** the handfuls that are in use, and those that are free */
+	private readonly used: number[] = [];
+	private readonly free: number[] = [];
+	private readonly where = new Map<number, number>();
+	private readonly handfuls: GpuBuffer;
+	private changed = true;
+	private readonly sown: SownMap;
 	private readonly crowds = new Map<string, Crowd>();
 
 	constructor( kit: Kit, things: Things, how: Pictured ) {
 
 		this.kit = kit;
 		this.how = how;
-		const u = new Uint32Array( how.crowd ), f = new Float32Array( how.crowd ), count = u.length / ONE, sheets = new Map<number, number>(), numbers = new Float32Array( Math.max( 1, count ) * TOLD ), words = new Uint32Array( numbers.buffer ), balls = new Float32Array( SHEETS * 4 ), { things: built } = things.built;
-		for ( let o = 0, k = 0; k < count; k ++, o += ONE ) {
+		const { things: built } = things.built, { kinds } = how, balls = new Float32Array( SHEETS * 4 ), sheets: number[] = [], fixed = Math.ceil( how.ones.count / HANDFUL );
+		if ( kinds.length > SHEETS ) throw new RangeError( `world: ${ kinds.length } kinds have pictures, ${ SHEETS } at most` );
+		kinds.forEach( ( thing, sheet ) => {
 
-			const word = u[ o + 3 ], thing = word & 255, size = sizeOf( word ), lean = ( v: number ): number => ( v & 255 ) / 127.5 - 1, nx = lean( u[ o + 4 ] ), nz = lean( u[ o + 4 ] >>> 8 ), level = Math.hypot( nx, nz ) < 0.02, short = ( v: number ): number => Math.round( v * 32767 ) & 0xffff;
-			if ( ! sheets.has( thing ) ) sheets.set( thing, sheets.size );
-			numbers.set( [ f[ o ], f[ o + 1 ], f[ o + 2 ], size, 0, turnOf( word ), built[ thing ].ball[ 3 ] * size * 2 ], k * TOLD );
-			words[ k * TOLD + 4 ] = sheets.get( thing )!;
-			words[ k * TOLD + 7 ] = level ? 0 : short( nx ) | short( nz ) << 16;
-
-		}
-		if ( sheets.size > SHEETS ) throw new RangeError( `world: ${ sheets.size } kinds have pictures, ${ SHEETS } at most` );
-		this.count = count;
-		for ( const [ thing, sheet ] of sheets ) { const [ x, y, z, r ] = built[ thing ].ball; const { until, farthest } = wholeTill( built[ thing ], how ); 
-
+			const [ x, y, z, r ] = built[ thing ].ball, { until, farthest } = wholeTill( built[ thing ], how );
+			sheets[ thing ] = sheet;
 			// ( below 0: made by people, and each of its kind of one colour )
 			balls.set( [ y, r + Math.hypot( x, z ), built[ thing ].made ? - until : until, farthest ], sheet * 4 );
 
-		}
-		this.stands = kit.filled( `far ${ how.name }, stands`, numbers );
+		} );
+		this.sown = how.sown;
+		this.sown.kept = fixed * HANDFUL;
+		this.room = Math.max( 1, fixed + Math.ceil( how.room / HANDFUL ) );
+		for ( let k = this.room - 1; k >= fixed; k -- ) this.free.push( k );
+		for ( let k = 0; k < fixed; k ++ ) { this.where.set( k, k ); this.used.push( k ); }
+		this.handfuls = kit.buffer( `far ${ how.name }, handfuls`, this.room * 4 );
+		this.stands = kit.buffer( `far ${ how.name }, stands`, this.room * HANDFUL * TOLD * 4 );
+		if ( fixed ) kit.device.queue.writeBuffer( this.stands, 0, toldOf( how.ones, sheets, built.map( ( t ) => t.ball[ 3 ] * 2 ) ) );
 		this.balls = kit.uniform( 'balls', balls );
-		const side = WAYS * how.side, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, many = Math.max( 2, sheets.size );
+		const side = WAYS * how.side, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, many = Math.max( 2, kinds.length );
 		[ this.faces, this.looks ] = [ 1, 2 ].map( ( half ) => kit.texture( `far ${ how.name }, ${ half === 1 ? 'faces' : 'looks' }`, 'rgba8unorm', [ side / half, side / half, many ], usage, '2d', LEVELS ) );
 		this.colours = kit.device.createTexture( { label: `far ${ how.name }, colours`, format: 'rgba8unorm', viewFormats: [ 'rgba8unorm-srgb' ], size: [ side, side, many ], usage, mipLevelCount: LEVELS } );
 		this.light = { texture: this.colours, view: this.asLight( 0, LEVELS ) };
-		this.portray( things, [ ...sheets.keys() ], balls );
+		this.portray( things, kinds, balls );
+		how.pool = this;
+
+	}
+
+	/** Puts those of a patch there, as `toldOf` has them, and says which handfuls they are; null where there is no room for them. */
+	give( told: Float32Array<ArrayBuffer> ): number[] | null {
+
+		const each = HANDFUL * TOLD, many = told.length / each, { free, used, where, stands, kit: { device: { queue } } } = this;
+		if ( many > free.length ) return null;
+		const taken = free.splice( free.length - many, many ).sort( ( a, b ) => a - b );
+		// ( those side by side in one piece )
+		for ( let k = 0, first = 0; k < many; k ++ ) {
+
+			where.set( taken[ k ], used.push( taken[ k ] ) - 1 );
+			if ( taken[ k + 1 ] === taken[ k ] + 1 ) continue;
+			queue.writeBuffer( stands, taken[ first ] * each * 4, told, first * each, ( k + 1 - first ) * each );
+			first = k + 1;
+
+		}
+		this.changed = true;
+		return taken;
+
+	}
+
+	/** Takes them away again. */
+	take( handfuls: readonly number[] ): void {
+
+		const { free, used, where } = this;
+		for ( const k of handfuls ) {
+
+			const at = where.get( k )!, last = used.pop()!;
+			if ( last !== k ) { used[ at ] = last; where.set( last, at ); }
+			where.delete( k );
+
+		}
+		// ( the last is given first: what one has given back is filled again in its order )
+		for ( let k = handfuls.length - 1; k >= 0; k -- ) free.push( handfuls[ k ] );
+		this.changed = true;
 
 	}
 
@@ -146,7 +194,7 @@ export class Far {
 	private crowd( name: string ): Crowd {
 
 		const { kit } = this;
-		if ( ! this.crowds.has( name ) ) this.crowds.set( name, { sift: kit.buffer( `sift ${ this.how.name } ${ name }`, 128, BUFFER.UNIFORM | BUFFER.COPY_DST ), seen: kit.buffer( `seen ${ this.how.name } ${ name }`, Math.max( 4, this.count * 4 ) ), args: kit.buffer( `far args ${ this.how.name } ${ name }`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC ) } );
+		if ( ! this.crowds.has( name ) ) this.crowds.set( name, { sift: kit.buffer( `sift ${ this.how.name } ${ name }`, 128, BUFFER.UNIFORM | BUFFER.COPY_DST ), seen: kit.buffer( `seen ${ this.how.name } ${ name }`, this.room * HANDFUL * 4 ), args: kit.buffer( `far args ${ this.how.name } ${ name }`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC ) } );
 		return this.crowds.get( name )!;
 
 	}
@@ -154,11 +202,13 @@ export class Far {
 	/** Finds those in sight of a matrix, and not hidden by what is in the picture `before` them; `whole`: also those that are drawn whole for the eye. */
 	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean, before: Bindings ): void {
 
-		const c = this.crowd( name ), { kit, stands, balls, how: { nearest: NEAREST } } = this, all = { sift: c.sift, stands, balls, seen: c.seen, args: c.args, ...before };
-		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, 0, view.focal, SMALLEST, this.count, whole ? 1 : 0 ) );
-		const groups = Math.max( 1, Math.ceil( this.count / 64 ) ), pass = encoder.beginComputePass( { label: 'sift' } );
-		kit.compute( 'sift clear', [ behind, stand, sift ], 'clear' ).run( pass, all, 1 );
-		kit.compute( 'sift', [ behind, stand, sift ], 'main', { NEAREST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
+		const c = this.crowd( name ), { kit, stands, balls, handfuls, used, how: { nearest: NEAREST } } = this, all = { sift: c.sift, stands, handfuls, balls, seen: c.seen, args: c.args, ...before, ...this.sown.lies };
+		if ( this.changed ) kit.device.queue.writeBuffer( handfuls, 0, Uint32Array.from( used ) );
+		this.changed = false;
+		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, 0, view.focal, SMALLEST, used.length, whole ? 1 : 0 ) );
+		const groups = Math.max( 1, used.length ), pass = encoder.beginComputePass( { label: 'sift' } );
+		kit.compute( 'sift clear', [ behind, stand, own, sown, sift ], 'clear' ).run( pass, all, 1 );
+		kit.compute( 'sift', [ behind, stand, own, sown, sift ], 'main', { NEAREST, BEGINS } ).run( pass, all, Math.min( ROW, groups ), Math.ceil( groups / ROW ) );
 		pass.end();
 
 	}
@@ -166,8 +216,8 @@ export class Far {
 	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
 		const { kit, stands, balls, light, faces, looks, how: { nearest: NEAREST, side: SIDE } } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { NEAREST, BEGINS, SIDE, LEVELS };
-		const step = square < 0 ? kit.render( 'far trees', [ frame, ways, own, stand, rained, far ], { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', [ frame, ways, own, stand, rained, far ], { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
-		step.set( pass, { frame: uniform, stands, balls, seen: c.seen, colours: light, faces, looks, smoothly } );
+		const step = square < 0 ? kit.render( 'far trees', [ frame, ways, own, stand, sown, rained, far ], { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], depth } ) : kit.render( 'far trees, sun', [ frame, ways, own, stand, sown, rained, far ], { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
+		step.set( pass, { frame: uniform, stands, balls, seen: c.seen, colours: light, faces, looks, smoothly, ...this.sown.lies } );
 		pass.drawIndirect( c.args, 0 );
 
 	}

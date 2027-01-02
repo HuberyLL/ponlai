@@ -7,7 +7,7 @@ struct Frame {
 	before: mat4x4f,        // the last picture's, without it
 	eye: vec4f,             // the fourth: the second it is
 	sun: vec4f,             // the way to the sun, or at night to the great moon; the fourth: half its width, as a slope
-	sunlight: vec4f,        // the fourth: what the picture will be multiplied by, about
+	sunlight: vec4f,        // how far from the eye trees are sown where woods are painted from afar ( things/Sown.ts ), metres, 0 where they are not; the fourth: what the picture will be multiplied by, about
 	size: vec4f,            // the picture's width and height, and one over them
 	shift: vec4f,           // of this picture and of the last, in parts of the picture
 	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
@@ -33,6 +33,14 @@ fn wayOf( f: ptr<uniform, Frame>, uv: vec2f ) -> vec3f {
 
 	// ( as a place without end, not as one just before the eye less the eye itself: that is lost among kilometres )
 	return normalize( ( ( *f ).fromClip * vec4f( uv.x * 2 - 1, 1 - uv.y * 2, 0, 1 ) ).xyz );
+
+}
+
+/** How much of the map's woods has crowns over a place: all, but where trees are sown round the eye alone, past which the woods are only painted. */
+fn crownsOver( f: ptr<uniform, Frame>, p: vec3f ) -> f32 {
+
+	let reach = ( *f ).sunlight.x;
+	return select( 1.0, 1 - smoothstep( 0.72, 1.0, distance( p.xz, ( *f ).eye.xz ) / max( reach, 1.0 ) ), reach > 0 );
 
 }
 

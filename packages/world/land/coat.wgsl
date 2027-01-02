@@ -1,4 +1,4 @@
-// needs: frame.wgsl, ground.wgsl, unseen.wgsl
+// needs: frame.wgsl, ground.wgsl, unseen.wgsl, things/sown.wgsl
 // What the ground looks like in each pixel where nothing stands before it, from what land.wgsl has left there: its colour and roughness, and the way it faces.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 15 ) var ids: texture_2d<u32>;                    // which thing's triangle is seen
@@ -17,7 +17,7 @@ override BEGINS = 0.78;
 /** `ids` where nothing has been drawn over the ground ( Things.ts ) */
 const NOTHING = 0xffffffffu;
 /** what the ground under a puddle is called in the fourth number of `moves` ( light/faces.wgsl ) */
-const PUDDLED = 291.0;
+const PUDDLED = 1571.0;
 /** and of what colour it is where clouds hide it altogether: about the mean of all */
 const HIDDEN = vec3f( 0.3, 0.31, 0.25 );
 /** So deep under the sea, metres, not a fiftieth of its light comes back up to the face: that there is a floor is still seen, but no more of what it is ( from `DARK_UNDER` on not even that ). */
@@ -56,11 +56,12 @@ fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
 	// ( as fine as the finished picture shows it )
 	let dx = stepTo( wayOf( &frame, uv + vec2f( frame.shown.z, 0 ) ), way, far, own );
 	let dy = stepTo( wayOf( &frame, uv + vec2f( 0, frame.shown.w ) ), way, far, own );
+	treesStand = treesAt( p );
 	var s = groundAt( p, round8( faces.xy ), textureLoad( whats, at.xy, 0 ), dx, dy, far, vec2f( at.xy ) + 0.5 );
 	// ( as much of them as is no longer drawn: they lose width and height alike )
 	let left = 1 - clamp( ( far / FETCHED - BEGINS ) / ( 1 - BEGINS ), 0.0, 1.0 );
 	let cover = textureSampleLevel( covers, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
-	let hides = cover.a * ( 1 - left * left );
+	let hides = cover.a * ( 1 - left * left ) * ( 1 - s.worked );
 	s.colour = mix( s.colour, cover.rgb, hides );
 	s.through = mix( s.through, 0.5, hides );
 	// ( under water it has no gloss of its own: no roughness at all says that a puddle stands there, rain/puddles.wgsl )

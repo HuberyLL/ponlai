@@ -1,8 +1,8 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
 // A tool asks `window.__WORLD__` for pictures.
-import { BUFFER, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
-import { POURED, bytesOf, type Cooked, ENTRY, MAP, ONE, readTiles, type Tile, type Whole, WORLD } from '../../packages/world/data.ts';
+import { BUFFER, PIECE, TEXTURE, type Encoder, type GpuTexture } from '../../packages/render/detail/index.ts';
+import { POURED, bytesOf, type Cooked, ENTRY, MAP, ONE, readLived, readTiles, type Tile, type LivedTold, type Whole, WORLD } from '../../packages/world/data.ts';
 import { type Wanted, type Baked, type Built, Happens, surfacesOf, Things, OpenWorld, PLAIN_SIZE, plainWorld, type Sight, type Surfaced, Swell } from '../../packages/world/index.ts';
 import { pools } from './Pools.ts';
 import { Clock } from '../scenes/Clock.ts';
@@ -74,19 +74,27 @@ async function cookedWorld( { kit, upscaler }: Stage, name: string, coming: Retu
 	};
 	const ground = 'artifacts/world/surfaces/', baked = told<Baked>( await file( `${ ground }surfaces.json` ) ), surfaces = await surfacesOf( kit, baked, ( name ) => file( ground + name ) ), turf = baked.layers.find( ( l ) => l.name === 'turf' )!.mean;
 	const stands = new Uint32Array( crowd );
-	const kept = 'artifacts/world/things/', built = told<Built>( await file( `${ kept }things.json` ) ), [ nodes, blocks, parts, corners, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'corners', 'triangles', 'sheets' ].map( ( n ) => file( `${ kept }${ n }.bin` ) ) );
+	const kept = 'artifacts/world/things/', built = told<Built>( await file( `${ kept }things.json` ) ), [ nodes, blocks, parts, triangles, pictures ] = await Promise.all( [ 'nodes', 'blocks', 'parts', 'triangles', 'sheets' ].map( ( n ) => file( `${ kept }${ n }.bin` ) ) );
+	// ( the corners are more than a browser takes in one go )
+	const words = built.corners ?? 0;
+	if ( ! words ) throw new Error( 'world: the things were joined by an older tool: node tools/world/things.mjs' );
+	const corners = await Promise.all( Array.from( { length: Math.ceil( words / PIECE ) }, async ( _, k ) => new Uint32Array( await file( `${ kept }corners.bin`, { Range: `bytes=${ k * PIECE * 4 }-${ Math.min( words, ( k + 1 ) * PIECE ) * 4 - 1 }` } ) ) ) );
+	const there = { corners: await kit.poured( 'corners', corners ), triangles: await kit.poured( 'triangles', [ new Uint32Array( triangles ) ] ) };
 	// ( the crowds lie one after the other )
 	const many = [ 0, 0 ];
 	for ( let k = 0; k < stands.length; k += ENTRY ) if ( stands[ k + 2 ] < 2 ) many[ stands[ k + 2 ] ] += stands[ k + 4 ];
 	const crowds = await some( 'things.bin', 0, ( many[ 0 ] + many[ 1 ] ) * ONE * 4 ), first = many[ 0 ] * ONE * 4;
-	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, [ crowds.slice( 0, first ), crowds.slice( first ) ], ( from, bytes ) => some( 'things.bin', from, bytes ) );
+	// ( a world where nobody lives tells of nobody; where somebody does, what grows there is sown as one goes )
+	const inhabited = await file( `${ place }lived.json` ).catch( () => null ), lived = inhabited && readLived( told<LivedTold>( inhabited ), await file( `${ place }lived.bin` ) );
+	const tiles = readTiles( new Float64Array( list ) ), sower = lived && new ( await import( './Sower.ts' ) ).Sower( { place, cooked, built, list, places: lie, heights: new Float32Array( heights ), above: new Uint8Array( above ), rivers: new Float32Array( rivers ), spirit: await file( `${ place }spirit.bin` ).catch( () => null ), lived } );
+	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners, triangles: new Uint32Array( triangles ), poured: there }, pictures, stands, [ crowds.slice( 0, first ), crowds.slice( first ) ], ( from, bytes ) => some( 'things.bin', from, bytes ), sower );
 	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
-	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await file( `${ near }points.bin` ), soil: await soilOf() };
-	const tiles = readTiles( new Float64Array( list ) ), places = lie && new Float64Array( lie ), of = new Map( tiles.map( ( t, k ) => [ t, k ] ) );
+	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...told<Omit<Surfaced, 'points' | 'soil'>>( await file( `${ near }points.json` ) ), points: await kit.poured( 'light, points', [ new Uint8Array( await file( `${ near }points.bin` ) ) ] ), soil: await soilOf() };
+	const places = lie && new Float64Array( lie ), of = new Map( tiles.map( ( t, k ) => [ t, k ] ) );
 	// ( a world whose small plants nobody has looked at from afar yet has none there )
 	const cover = new Uint8Array( await file( `${ place }cover.bin` ).catch( () => new ArrayBuffer( 4 ) ) );
 	const read = async ( tile: Tile ): Promise<ArrayBuffer> => { if ( ! places || ! hands ) return some( 'tiles.bin', tile.at, bytesOf( tile ) ); const k = of.get( tile )!; return hands.open( tile, await some( 'tiles.small', places[ k * 2 ], places[ k * 2 + 1 ] ) ); };
-	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ), cover, airs: airs && new Uint8Array( airs ), waters: waters && new Uint8Array( waters ) }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
+	return new OpenWorld( kit, cooked, tiles, read, { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: tides && new Float32Array( tides ), rivers: new Float32Array( rivers ), cover, lived, airs: airs && new Uint8Array( airs ), waters: waters && new Uint8Array( waters ) }, surfaces, things, turf, await coming, await Swell.draw( kit ), await upscaler, surfaced );
 
 }
 
@@ -101,7 +109,10 @@ async function start(): Promise<void> {
 	// ( `flies=flyingShip-1,x,z,over,round,size`: a ship goes round a place, so high over it, in so wide a ring, metres, and so many times as large as it was made )
 	const flies = query.get( 'flies' );
 	if ( flies !== null ) world.guests.push( ( await import( './Fleet.ts' ) ).fleet( kit, world, flies ) );
-	if ( query.has( 'beasts' ) ) world.guests.push( ...await ( await import( './Wild.ts' ) ).wild( kit, world, query.get( 'beasts' )! ) );
+	// ( a world that is lived in has its beasts by itself, but for `beasts=off`; a tool has them there by `haunts`, for they take a while to come )
+	const { lived } = world.from, beasts = query.get( 'beasts' ), haunted = lived && beasts === null && ( ! query.has( 'tool' ) || query.has( 'haunts' ) ) ? await ( await import( './Wild.ts' ) ).haunted( kit, world, `artifacts/world/${ name }/`, ! query.has( 'tool' ) ) : null;
+	if ( haunted ) world.guests.push( haunted );
+	if ( beasts !== null && beasts !== 'off' ) world.guests.push( ...await ( await import( './Wild.ts' ) ).wild( kit, world, beasts ) );
 	// ( `happens=campfire`, or as packages/world/guests/Happens.ts `Wanted` has it, one or a list of them )
 	const asked = query.get( 'happens' );
 	if ( asked !== null && world.around ) {
@@ -127,7 +138,7 @@ async function start(): Promise<void> {
 
 	}
 
-	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }> {
+	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; lives?: string[]; blades: number[]; exposed: number[] }> {
 
 		const { width, height, scale = 1, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( ...( job.on ?? [ x, z ] as const ) ) ?? 0 ) + over;
 		world.jump();
@@ -143,6 +154,8 @@ async function start(): Promise<void> {
 
 		}
 		await anew( look, width, height, scale );
+		// ( who lives there comes once the ground is known; Wild.ts has an end to its patience; one picture after the other, or those that wait for the card would pile up in its memory )
+		while ( world.guests.some( ( guest ) => guest.ready === false ) ) { world.draw( look, width, height, scale ); await device.queue.onSubmittedWorkDone(); await tick(); }
 		// eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 		const now = (): number => performance.now();
 		let quads = 0, ms = 0, waits = 0;
@@ -170,7 +183,7 @@ async function start(): Promise<void> {
 		await device.queue.onSubmittedWorkDone();
 		ms = ( now() - t0 ) / 16;
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell(), exposed: world.sky.exposed };
+		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), lives: haunted?.tell(), blades: await world.lawn.tell(), exposed: world.sky.exposed };
 
 	}
 	/** What is seen on the way of a job, from 0 to 1 of it: evenly from one view to the next, past those of `via` in a smooth line ( Catmull and Rom 1974 ). What one of them leaves out stays as it is. */
@@ -708,6 +721,14 @@ async function start(): Promise<void> {
 		step() { walker.step( loop.time, look ); bout?.step( loop.time ); meter?.show(); if ( loop.shown ) says.textContent = over ? '' : walker.says( look, loop.missing, bout?.on ? 'a fight' : tries.name ); },
 		loading( there ) { canvas.style.opacity = there === null ? '1' : '0'; says.textContent = there === null ? '' : `Loading ${ Math.round( 100 * there ) } %`; },
 	} );
+	// ( nobody looks before the beasts are there that one would see come )
+	if ( haunted ) {
+
+		loop.waits = true;
+		canvas.style.opacity = '0';
+		void haunted.opened.then( () => { loop.begins(); } );
+
+	}
 	loop.start();
 	// ( with `watch` the page begins again, where the eye is, as soon as the world is another: tools/world/shape.mjs writes that file last )
 	if ( query.has( 'watch' ) ) {

@@ -23,7 +23,7 @@ const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', im
 async function drawn( side ) {
 
 	const { world } = window.__WORLD__, { kit, tiles, cooked } = world, [ { BUFFER, TEXTURE }, { SQUARES }, { LEVELS }, { SOAKED } ] = await Promise.all( [ 'render/detail/index', 'world/light/Squares', 'world/land/Tiles', 'world/water/damp' ].map( ( f ) => import( /* @vite-ignore */ `/packages/${ f }.ts` ) ) );
-	const code = [ SOAKED, ...( await Promise.all( [ 'packages/world/picture/frame', 'packages/world/land/corner', 'packages/world/land/shares', 'packages/world/rain/rained', 'packages/world/land/ground', 'tools/world/soil' ].map( ( f ) => import( /* @vite-ignore */ `/${ f }.wgsl?raw` ) ) ) ).map( ( m ) => m.default ) ];
+	const code = [ SOAKED, ...( await Promise.all( [ 'packages/world/picture/frame', 'packages/world/land/corner', 'packages/world/land/shares', 'packages/world/land/ways', 'packages/world/rain/rained', 'packages/world/land/ground', 'packages/world/land/worked', 'tools/world/soil' ].map( ( f ) => import( /* @vite-ignore */ `/${ f }.wgsl?raw` ) ) ) ).map( ( m ) => m.default ) ];
 	// ( from the middle of a square so wide all its ground is of the finest level; a pixel is a quarter of a metre. A world as wide as a country is
 	// nowhere so fine but at a few places: there a square is a mile wide, or it would take hours )
 	const many = cooked.size > 16384 ? 32 : cooked.size / 256, WIDE = cooked.size / many, PIXELS = 1024, HIGH = Math.max( 4000, 2.1 * Math.max( cooked.high, - cooked.low ) ), own = side / many, fine = PIXELS / own;

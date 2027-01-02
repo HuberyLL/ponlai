@@ -1,7 +1,7 @@
 // The rivers of a world as its water knows them ( rivers.wgsl ): straight pieces that turn alike where they meet, each with how fast its
 // water runs, and a net over the world by which the nearest is found for any place.
 import type { GpuBuffer, Kit } from '../../render/detail/index.ts';
-import { PIECE } from '../land/rivers.ts';
+import { RIVER_PIECE } from '../land/rivers.ts';
 
 /** how wide a square of the net is, metres ( rivers.wgsl ), and how far beyond its water a river is asked for */
 const NET = 16, REACH = 6;
@@ -52,10 +52,10 @@ export class Rivers {
 /** The pieces with all that is told of them, and which comes after which. Two that meet turn alike there: else a gap would open at the outer bank, a white spike as seen from above. */
 function joined( pieces: Float32Array, sea: number ): { all: Float32Array; after: Int32Array } {
 
-	const count = pieces.length / PIECE, out = new Float32Array( count * NUMBERS ), long = new Float32Array( count ), starts = new Map<number, number>(), key = ( x: number, z: number ): number => Math.round( x * 10 ) * 2 ** 22 + Math.round( z * 10 );
+	const count = pieces.length / RIVER_PIECE, out = new Float32Array( count * NUMBERS ), long = new Float32Array( count ), starts = new Map<number, number>(), key = ( x: number, z: number ): number => Math.round( x * 10 ) * 2 ** 22 + Math.round( z * 10 );
 	for ( let k = 0; k < count; k ++ ) {
 
-		const [ ax, ay, az, ah, bx, by, bz, bh ] = pieces.subarray( k * PIECE, ( k + 1 ) * PIECE ), l = long[ k ] = Math.max( 1e-3, Math.hypot( bx - ax, bz - az ) ), falls = Math.max( 0, ay - by ) / l;
+		const [ ax, ay, az, ah, bx, by, bz, bh ] = pieces.subarray( k * RIVER_PIECE, ( k + 1 ) * RIVER_PIECE ), l = long[ k ] = Math.max( 1e-3, Math.hypot( bx - ax, bz - az ) ), falls = Math.max( 0, ay - by ) / l;
 		// ( Manning: as fast as it is steep and deep )
 		const fast = Math.min( 5, 14 * Math.sqrt( Math.max( 0.0004, falls ) ) * Math.cbrt( ah * 0.24 ) ** 2 ), still = ay === by && ay > sea, way = [ ( bx - ax ) / l, ( bz - az ) / l, still ? STILL : fast, 0 ];
 		out.set( [ ax, ay, az, ah, ...way, bx, by, bz, bh, ...way, falls, 0, 0, still ? 1 : 0 ], k * NUMBERS );
@@ -66,8 +66,8 @@ function joined( pieces: Float32Array, sea: number ): { all: Float32Array; after
 	const before = new Int32Array( count ).fill( - 1 );
 	for ( let k = 0; k < count; k ++ ) {
 
-		const next = starts.get( key( pieces[ k * PIECE + 4 ], pieces[ k * PIECE + 6 ] ) );
-		if ( next !== undefined && next !== k && ( before[ next ] < 0 || pieces[ before[ next ] * PIECE + 3 ] < pieces[ k * PIECE + 3 ] ) ) before[ next ] = k;
+		const next = starts.get( key( pieces[ k * RIVER_PIECE + 4 ], pieces[ k * RIVER_PIECE + 6 ] ) );
+		if ( next !== undefined && next !== k && ( before[ next ] < 0 || pieces[ before[ next ] * RIVER_PIECE + 3 ] < pieces[ k * RIVER_PIECE + 3 ] ) ) before[ next ] = k;
 
 	}
 	const after = new Int32Array( count ).fill( - 1 );

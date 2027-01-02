@@ -6,21 +6,28 @@
 // other, so that none is ever seen to come, to go or to change. The small ones are fetched for the cells round the eye and drawn as
 // long as they are some pixels wide; near the end of that they shrink into the ground, which from there on has their colour
 // ( land/coat.wgsl ).
+//
+// A world that is too wide for that is sown while one goes through it ( `Sows`, Sowing.ts ): what is built there is known from the start, the plants only some
+// kilometres round the eye, a patch of ground at a time, the nearest first. Past that the ground is painted as the crowns of its woods ( sown.wgsl says where ).
 import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type ComputePass, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
-import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
+import { CELL, ENTRY, type One, one, type Ones, onesOf, ONE, TOPS } from './format.ts';
+import { PATCH, type Patch, type Sown } from './Sowing.ts';
+import { SownMap } from './Sown.ts';
 import rained from '../rain/rained.wgsl?raw';
 import own from './own.wgsl?raw';
 import settle from './settle.wgsl?raw';
 import { DAMP } from '../water/damp.ts';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
-export interface Built { /** of what is written down of them ( render/detail/Pack.ts `FORM` ) */ form: number; side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** of what people have made: which it is, and how far it reaches to either side and to the front */ made?: string; half?: [ number, number ]; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
+export interface Built { /** of what is written down of them ( render/detail/Pack.ts `FORM` ) */ form: number; /** how many words their corners take, where they lie in a file */ corners?: number; side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** of what people have made: which it is, and how far it reaches to either side and to the front */ made?: string; half?: [ number, number ]; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[]; /** only the light knows of it: what the eye sees there is a guest's ( plain/Solids.ts ) */ unseen?: boolean }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
-/** What has its pictures ( Far.ts ): a crowd as it lies on the disk; how many pixels a picture's side has; and how far one is drawn whole: until it is `until` pixels wide, but at least and at most so far, metres. */
-export interface Pictured { name: string; crowd: ArrayBuffer; side: number; until: number; nearest: number; farthest: number }
+/** What has its pictures ( Far.ts ): of which kinds it is; those that are there for ever; how many more there is room for, where the others are sown, how far those have come in, and who takes them; how many pixels a picture's side has; and how far one is drawn whole: until it is `until` pixels wide, but at least and at most so far, metres. */
+export interface Pictured { name: string; kinds: readonly number[]; ones: Ones; room: number; sown: SownMap; pool: { give( told: Float32Array<ArrayBuffer> ): number[] | null; take( handfuls: readonly number[] ): void } | null; side: number; until: number; nearest: number; farthest: number }
+/** Who sows a world while one goes through it ( demos/open/Sower.ts ). `kinds`: which things there can be in the first crowd and in the second; `built`: what is there for ever; `hands`: how many patches may be asked for at once; `span`: how low and how high the land lies in a square, about, and the rocks that hang over it. */
+export interface Sows { kinds: readonly [ readonly number[], readonly number[] ]; built: Ones; hands: number; span( x: number, z: number, side: number ): readonly [ number, number ]; sow( patch: Patch ): Promise<Sown> }
 /** of the first crowd and of the second; from `BEGINS` of that distance on the picture comes in */
 const PICTURES = [ { name: 'trees', side: 80, until: 48, nearest: 34, farthest: 800 }, { name: 'bushes', side: 48, until: 30, nearest: 20, farthest: 260 } ];
 export const BEGINS = 0.78;
@@ -35,8 +42,24 @@ const SMALLEST = 7;
 const WIDE = 5;
 /** the cells that trunks and stones are found by, metres: whoever goes about asks for those round a place many times a picture, and a wood has hundreds in a cell of the crowds' */
 const FINE = 8;
+/** what is ready is found by blocks of so many cells each way */
+const BLOCK = 16, blockOf = ( i: number, j: number ): number => Math.floor( i / BLOCK ) * 65536 + Math.floor( j / BLOCK ), NOTHING: ReadonlyMap<number, Lot[]> = new Map();
 /** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
 const THINS = 1.3;
+/** Where a world is sown as one goes: how far that is for trees and for bushes, metres, and how many of them there is room for. */
+const SOWN = [ 4600, 1000 ] as const, ROOM = [ 2 ** 20, 2 ** 19 ] as const;
+/** how near the cells are of which all is made ready of what is sown, and how far off a patch is forgotten again, past how far it is sown, metres */
+const READY = [ 900, FETCHED[ 1 ] + 40, FETCHED[ 2 ] + 40 ], FORGET = [ 400, 130, 90 ];
+/** how soon a patch's turn comes: a tree three times as far off as a bush is as large */
+const URGENT = [ 0.35, 1, 1 ];
+/** An eye that goes so far in one picture that it is through with a crowd in so many of them has no use for it. Whoever sows thinks as many pictures ahead as the second says. */
+const PASSES = 40, AHEAD = 20;
+/** once the eye has gone so far, metres, it is looked at anew what is wanted; and so many patches are taken in with one picture */
+const ASKS = 16, TAKES = 4;
+/** so much lower and higher than its coarsest map tells may be what stands on the land, metres; and of how many patches that is kept */
+const LOWER = 40, HIGHER = 120, SPANS = 8192;
+/** a thing that reaches farther from where it stands than this, metres, is found by whoever asks for a place it reaches to, and not by its cell alone; and the side of the squares such things are found by */
+const GREAT = 45, SQUARES = 1024;
 /** how many triangles of a picture may be left for the card once they are looked at ( raster.wgsl ) */
 const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
@@ -56,16 +79,18 @@ export interface Stands { thing: number; at: Vec; size: number; turn: number; /*
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 interface Stone { at: number; thing: number }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
-export interface Lot { /** which of them are stones, and what each is */ stones: Stone[]; /** the same by where they lie */ strewn: Lying<Stone>; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** the largest of what a pixel's share of their widths lets each be seen from, for the crowd it is in, metres for a focal length of one, and what that may be at the most */ till: number; farthest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
-interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number }
+export interface Lot { /** which of them are stones, and what each is */ stones: Stone[]; /** the same by where they lie */ strewn: Lying<Stone>; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint16Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** the largest of what a pixel's share of their widths lets each be seen from, for the crowd it is in, metres for a focal length of one, and what that may be at the most */ till: number; farthest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
+interface Cell { i: number; j: number; first: number; count: number; /** how low and how high they stand, where that is known, metres */ low: number; high: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number; /** the trunks that stand in it, as others ask for them */ trunks?: Stands[] }
+/** A patch that is sown. `handfuls`: where the pictures of what stands there are ( Far.ts ). */
+interface Bed extends Patch { cells: Cell[]; words: ArrayBuffer; handfuls: number[]; grown: number; gone: boolean; /** how low and how high what stands there does, metres */ low: number; high: number }
+/** A lot with something in it that reaches far over its cell. */
+interface Great { i: number; j: number; lot: Lot }
 
 /** What lies in which cell, for whoever asks what may reach to a place. */
 class Lying<T> {
 
 	private readonly half: number;
 	private readonly all = new Map<number, T[]>();
-	/** the cells of each row of which something is there, in their order, and how much */
-	private readonly filled: ( { at: number[]; many: number[] } | undefined )[] = [];
 
 	constructor( size: number, private readonly cell: number ) {
 
@@ -83,24 +108,11 @@ class Lying<T> {
 
 	}
 
-	at( i: number, j: number ): readonly T[] { return this.all.get( i * 65536 + j ) ?? []; }
+	/** Takes one away from where it stands. */
+	lift( x: number, z: number, one: T ): void {
 
-	/** Tells that something of a cell is there now, or no more. */
-	fill( i: number, j: number, more: 1 | - 1 ): void {
-
-		const row = this.filled[ i ] ??= { at: [], many: [] };
-		let k = row.at.findIndex( ( v ) => v >= j );
-		if ( k < 0 ) k = row.at.length;
-		if ( row.at[ k ] !== j ) { row.at.splice( k, 0, j ); row.many.splice( k, 0, 0 ); }
-		row.many[ k ] += more;
-		if ( row.many[ k ] === 0 ) { row.at.splice( k, 1 ); row.many.splice( k, 1 ); }
-
-	}
-
-	/** The cells between two corners, both with them, of which something is there: row by row, and those of a row one after another. */
-	*filledIn( i0: number, j0: number, i1: number, j1: number ): Generator<[ number, number ]> {
-
-		for ( let i = i0; i <= i1; i ++ ) for ( const j of this.filled[ i ]?.at ?? [] ) if ( j > j1 ) break; else if ( j >= j0 ) yield [ i, j ];
+		const k = Math.floor( ( x + this.half ) / this.cell ) * 65536 + Math.floor( ( z + this.half ) / this.cell ), here = this.all.get( k )!;
+		if ( here.length > 1 ) here.splice( here.indexOf( one ), 1 ); else this.all.delete( k );
 
 	}
 
@@ -114,8 +126,8 @@ class Lying<T> {
 
 }
 
-export const turnOf = ( word: number ): number => ( word >>> 8 & 255 ) / 256 * 2 * Math.PI;
-export const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 * ( MOST - LEAST );
+/** One number for a patch, and the patch of a number. */
+const keyOf = ( { crowd, i, j }: Patch ): number => ( crowd * 8192 + i ) * 8192 + j, patchOf = ( key: number ): Patch => ( { crowd: Math.floor( key / 8192 ** 2 ) as 0 | 1 | 2, i: Math.floor( key / 8192 ) % 8192, j: key % 8192 } );
 
 /** Where the list of what stands in the world is read from: so many bytes from a place on. */
 type Fetch = ( at: number, bytes: number ) => Promise<ArrayBuffer>;
@@ -127,21 +139,28 @@ export class Things {
 	readonly sheets: GpuTexture;
 	readonly skins: GpuBuffer;
 	readonly wind: GpuBuffer;
-	/** all of the large ones, from the start */
-	readonly large: Stands[] = [];
 	/** the first crowd and the second, which have their pictures */
 	readonly pictured: readonly [ Pictured, Pictured ];
-	/** the same by where they stand, and the cells of the others */
+	/** the large ones by where they stand: all of them, or, where a world is sown, those near the eye and what is built */
 	readonly trunks: Lying<Stands>;
-	private readonly byCell: Lying<Cell>;
+	/** the second crowd as it lies on the disk */
+	private readonly second: ArrayBuffer;
 	private readonly kit: Kit;
 	private readonly read: Fetch;
 	private readonly half: number;
 	private readonly motion: Motion;
 	private readonly cells: Cell[][] = [ [], [], [] ];
 	private readonly byPlace: { i: number; j: number; lot: Lot }[] = [];
-	/** the same lots by their cell */
-	private readonly standing = new Map<number, Lot[]>();
+	/** all lots that are ready, by their cell, and those by blocks of `BLOCK` cells each way */
+	private readonly standing = new Map<number, Map<number, Lot[]>>();
+	/** the lots with something in them that reaches far over the cell it stands in, and how far the farthest does */
+	private readonly greats: Lying<Great>;
+	private reaches = 0;
+	/** how often trees have come to stand in a cell, and in all of them: for whoever keeps how high they are */
+	private readonly turns = new Map<number, number>();
+	planted = 0;
+	/** how often what has pictures has come or gone: for whoever draws its shadow from them */
+	woods = 0;
 	private readonly eyes: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
@@ -164,16 +183,37 @@ export class Things {
 	private riders: readonly Rider[] = [];
 	private readonly rides: GpuBuffer;
 	private busy = 0;
+	private readonly sows: Sows | null;
+	/** what is sown, by crowd and patch; which patches are on their way, which have come, and which are wanted, the nearest last */
+	private readonly beds: Map<number, Bed>[] = [ new Map(), new Map(), new Map() ];
+	private readonly asking = new Set<number>();
+	private readonly come: { patch: Patch; sown: Sown }[] = [];
+	private wanted: Patch[] = [];
+	private readonly rising = new Set<Bed>();
+	/** where the eye was with the last picture, and where when it was last looked at what is wanted */
+	private was: Vec | null = null;
+	private asked: Vec | null = null;
+	private readonly spans = new Map<number, readonly [ number, number ]>();
 
-	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'form' | 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, crowds: readonly [ ArrayBuffer, ArrayBuffer ], read: Fetch ) {
+	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'form' | 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, crowds: readonly [ ArrayBuffer, ArrayBuffer ], read: Fetch, sows: Sows | null = null ) {
 
 		this.kit = kit;
 		this.built = built;
 		this.read = read;
 		this.half = size / 2;
-		this.pictured = [ { ...PICTURES[ 0 ], crowd: crowds[ 0 ] }, { ...PICTURES[ 1 ], crowd: crowds[ 1 ] } ];
+		this.sows = sows;
+		this.second = crowds[ 1 ];
+		if ( sows && this.half % PATCH[ 0 ] ) throw new RangeError( `things: patches of ${ PATCH[ 0 ] } m do not meet in the middle of a world ${ size } m wide` );
+		const pictured = ( k: 0 | 1 ): Pictured => {
+
+			const ones = sows && k === 0 ? sows.built : onesOf( crowds[ k ] ), kinds = new Set<number>( sows?.kinds[ k ] );
+			if ( ! sows ) for ( let n = 0; n < ones.count; n ++ ) { ones.read( n, this.own ); kinds.add( this.own.thing ); }
+			return { ...PICTURES[ k ], kinds: [ ...kinds ], ones, room: sows ? ROOM[ k ] : 0, sown: new SownMap( kit, PICTURES[ k ].name, sows && kinds.size ? SOWN[ k ] : 0, PATCH[ k ], k === 1 ), pool: null };
+
+		};
+		this.pictured = [ pictured( 0 ), pictured( 1 ) ];
 		this.trunks = new Lying( size, FINE );
-		this.byCell = new Lying( size, CELL );
+		this.greats = new Lying( size, SQUARES );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.rides = kit.buffer( 'riders', 16 + RIDERS * 96, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.before = kit.buffer( 'before', 112, BUFFER.UNIFORM | BUFFER.COPY_DST );
@@ -195,47 +235,79 @@ export class Things {
 		this.skins = kit.filled( 'skins', skins );
 		this.eyes = new Picks( kit, 'eye', EYE );
 		this.heeds = new Heeds( kit );
-		for ( let k = 0; k < list.length; k += ENTRY ) {
+		// ( where a world is sown nothing that is written down stands )
+		if ( ! sows ) for ( let k = 0; k < list.length; k += ENTRY ) {
 
-			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false, grown: 0 };
-			this.cells[ list[ k + 2 ] ].push( cell );
-			this.byCell.put( cell.i, cell.j, cell );
-
-		}
-		const u = new Uint32Array( crowds[ 0 ] ), f = new Float32Array( crowds[ 0 ] ), by = new Map<string, number[]>();
-		for ( let o = 0; o < u.length; o += ONE ) {
-
-			const i = Math.floor( ( f[ o ] + this.half ) / CELL ), j = Math.floor( ( f[ o + 2 ] + this.half ) / CELL ), key = `${ i } ${ j }`, thing = u[ o + 3 ] & 255, large_ = sizeOf( u[ o + 3 ] );
-			const stands: Stands = { thing, at: [ f[ o ], f[ o + 1 ], f[ o + 2 ] ], size: large_, turn: turnOf( u[ o + 3 ] ), wide: built.things[ thing ].ball[ 3 ] * large_ * 2 };
-			this.large.push( stands );
-			this.trunks.stand( f[ o ], f[ o + 2 ], stands );
-			if ( ! by.has( key ) ) by.set( key, [] );
-			by.get( key )!.push( o );
+			if ( list[ k + 2 ] > 0 ) this.cells[ list[ k + 2 ] ].push( { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], low: - Infinity, high: Infinity, held: null, asked: false, grown: 0 } );
 
 		}
-		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at, 0 ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); this.byCell.fill( i, j, 1 ); }
+		const { ones } = this.pictured[ 0 ], by = new Map<number, number[]>();
+		for ( let k = 0; k < ones.count; k ++ ) {
+
+			ones.read( k, this.own );
+			const key = Math.floor( ( this.own.x + this.half ) / CELL ) * 65536 + Math.floor( ( this.own.z + this.half ) / CELL ), here = by.get( key );
+			this.trunk( this.own );
+			if ( here ) here.push( k ); else by.set( key, [ k ] );
+
+		}
+		for ( const [ key, which ] of by ) { const place = { i: Math.floor( key / 65536 ), j: key % 65536, lot: this.lotOf( { count: which.length, read: ( k, out ) => ones.read( which[ k ], out ) }, 0 ) }; this.byPlace.push( place ); this.stand( place.i, place.j, place.lot ); }
 
 	}
 
-	/** Those of a crowd that lie at these places of it, made ready to stand. */
-	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[], crowd: 0 | 1 ): Lot {
+	/** One of the large ones, for whoever asks where they are. */
+	private trunk( { thing, x, y, z, size, turn }: One ): Stands {
 
-		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length ), how = this.pictured[ crowd ];
+		const stands: Stands = { thing, at: [ x, y, z ], size, turn, wide: this.built.things[ thing ].ball[ 3 ] * size * 2 };
+		this.trunks.stand( x, z, stands );
+		return stands;
+
+	}
+
+	private stand( i: number, j: number, lot: Lot ): void {
+
+		const block = blockOf( i, j ), key = i * 65536 + j;
+		let cells = this.standing.get( block );
+		if ( ! cells ) this.standing.set( block, cells = new Map() );
+		const here = cells.get( key );
+		if ( here ) here.push( lot ); else cells.set( key, [ lot ] );
+		if ( lot.widest <= GREAT ) return;
+		this.reaches = Math.max( this.reaches, lot.widest + CELL );
+		this.greats.stand( i * CELL - this.half, j * CELL - this.half, { i, j, lot } );
+
+	}
+
+	private fall( cell: Cell ): void {
+
+		const block = blockOf( cell.i, cell.j ), cells = this.standing.get( block )!, key = cell.i * 65536 + cell.j, here = cells.get( key )!;
+		if ( here.length > 1 ) here.splice( here.indexOf( cell.held! ), 1 ); else cells.delete( key );
+		if ( ! cells.size ) this.standing.delete( block );
+		if ( cell.held!.widest > GREAT ) { const x = cell.i * CELL - this.half, z = cell.j * CELL - this.half; this.greats.lift( x, z, this.greats.near( x, z, 0 ).find( ( { lot } ) => lot === cell.held )! ); }
+		for ( const trunk of cell.trunks ?? [] ) this.trunks.lift( trunk.at[ 0 ], trunk.at[ 2 ], trunk );
+		cell.held = null;
+		cell.trunks = undefined;
+		cell.asked = false;
+
+	}
+
+	/** Some of a crowd, made ready to stand. */
+	private lotOf( { count, read }: Ones, crowd: 0 | 1 ): Lot {
+
+		const places = new Float32Array( count * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( count ), how = this.pictured[ crowd ], { own } = this;
 		let till = 0, farthest = 0;
-		const stones: Stone[] = [], strewn = new Lying<Stone>( 2 * this.half, FINE ), which = new Uint8Array( at.length );
+		const stones: Stone[] = [], strewn = new Lying<Stone>( 2 * this.half, FINE ), which = new Uint16Array( count );
 		let widest = 0, low = Infinity, high = - Infinity;
-		at.forEach( ( o, k ) => {
+		for ( let k = 0; k < count; k ++ ) {
 
-			const thing = u[ o + 3 ] & 255, turn = turnOf( u[ o + 3 ] ), size = sizeOf( u[ o + 3 ] ), c = Math.cos( turn ), s = Math.sin( turn ), p = k * PLACE;
+			read( k, own );
+			const { thing, size, nx, nz } = own, at = [ own.x, own.y, own.z ], c = Math.cos( own.turn ), s = Math.sin( own.turn ), p = k * PLACE;
 			// ( turned about its height, then stood as the ground faces )
-			const nx = ( u[ o + 4 ] & 255 ) / 127.5 - 1, nz = ( u[ o + 4 ] >>> 8 & 255 ) / 127.5 - 1, level = Math.hypot( nx, nz ) < 0.02, ny = Math.sqrt( Math.max( 0.05, 1 - nx * nx - nz * nz ) ), t = 1 / ( 1 + ny );
-			const lean = level ? [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ] : [ 1 - nx * nx * t, nx, - nx * nz * t, - nx, ny, - nz, - nx * nz * t, nz, 1 - nz * nz * t ];
+			const ny = Math.sqrt( Math.max( 0.05, 1 - nx * nx - nz * nz ) ), t = 1 / ( 1 + ny ), lean = [ 1 - nx * nx * t, nx, - nx * nz * t, - nx, ny, - nz, - nx * nz * t, nz, 1 - nz * nz * t ];
 			for ( let r = 0; r < 3; r ++ ) {
 
 				places[ p + r * 4 ] = ( lean[ r * 3 ] * c - lean[ r * 3 + 2 ] * s ) * size;
 				places[ p + r * 4 + 1 ] = lean[ r * 3 + 1 ] * size;
 				places[ p + r * 4 + 2 ] = ( lean[ r * 3 ] * s + lean[ r * 3 + 2 ] * c ) * size;
-				places[ p + r * 4 + 3 ] = f[ o + r ];
+				places[ p + r * 4 + 3 ] = at[ r ];
 
 			}
 			words[ p + 12 ] = this.detail.nodeOf( thing );
@@ -246,27 +318,44 @@ export class Things {
 			till = Math.max( till, wides[ k ] / whole.until );
 			farthest = Math.max( farthest, whole.farthest );
 			which[ k ] = thing;
-			low = Math.min( low, f[ o + 1 ] );
-			high = Math.max( high, f[ o + 1 ] );
-			if ( this.built.things[ thing ].tops ) { const stone = { at: p, thing }; stones.push( stone ); strewn.stand( f[ o ], f[ o + 2 ], stone ); }
+			low = Math.min( low, own.y );
+			high = Math.max( high, own.y );
+			if ( this.built.things[ thing ].tops ) { const stone = { at: p, thing }; stones.push( stone ); strewn.stand( own.x, own.z, stone ); }
 
-		} );
-		return { stones, strewn, count: at.length, places, words, which, wides, widest, till, farthest, low, high };
+		}
+		return { stones, strewn, count, places, words, which, wides, widest, till, farthest, low, high };
 
 	}
 
-	/** All that is known of what stands in the cells between two corners, lot by lot: the large ones of all the world, and the others that have been fetched. */
+	/** All that is ready of what stands in the cells between two corners, lot by lot. ( The maps of a low light ask for what may stand in its way, which is the whole world: so what is gone through is
+	 * the cells where something stands, not all there are. ) And what reaches there from a cell farther off. */
 	*lots( x0: number, z0: number, x1: number, z1: number ): Generator<{ lot: Lot; x: number; z: number }> {
 
-		const cell = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + this.half ) / CELL ), 0 ), 2 * this.half / CELL - 1 );
-		// ( a low sun looks far over a world: most of the cells that it looks over are bare, or not known )
-		for ( const [ i, j ] of this.byCell.filledIn( cell( x0 ), cell( z0 ), cell( x1 ), cell( z1 ) ) ) {
+		const { half, standing } = this, cell = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + half ) / CELL ), 0 ), 2 * half / CELL - 1 ), i0 = cell( x0 ), i1 = cell( x1 ), j0 = cell( z0 ), j1 = cell( z1 );
+		for ( let a = Math.floor( i0 / BLOCK ) * BLOCK; a <= i1; a += BLOCK ) for ( let b = Math.floor( j0 / BLOCK ) * BLOCK; b <= j1; b += BLOCK ) for ( const [ key, here ] of standing.get( blockOf( a, b ) ) ?? NOTHING ) {
 
-			const at = { x: i * CELL - this.half, z: j * CELL - this.half };
-			for ( const lot of this.standing.get( i * 65536 + j ) ?? [] ) yield { lot, ...at };
-			for ( const { held } of this.byCell.at( i, j ) ) if ( held ) yield { lot: held, ...at };
+			const j = key % 65536, i = ( key - j ) / 65536;
+			if ( i < i0 || i > i1 || j < j0 || j > j1 ) continue;
+			for ( const lot of here ) yield { lot, x: i * CELL - half, z: j * CELL - half };
 
 		}
+		for ( const { i, j, lot } of this.greats.near( ( x0 + x1 ) / 2, ( z0 + z1 ) / 2, Math.max( x1 - x0, z1 - z0 ) / 2 + this.reaches ) ) {
+
+			if ( i >= i0 && i <= i1 && j >= j0 && j <= j1 ) continue;
+			const x = i * CELL - half, z = j * CELL - half;
+			if ( x + CELL + lot.widest > x0 && x - lot.widest < x1 && z + CELL + lot.widest > z0 && z - lot.widest < z1 ) yield { lot, x, z };
+
+		}
+
+	}
+
+	/** How often trees have come to stand in a cell of `CELL` metres and those round it, by the cell of a place. */
+	turnsAt( x: number, z: number ): number {
+
+		const i = Math.floor( ( x + this.half ) / CELL ), j = Math.floor( ( z + this.half ) / CELL );
+		let all = 0;
+		for ( let a = i - 1; a <= i + 1; a ++ ) for ( let b = j - 1; b <= j + 1; b ++ ) all += this.turns.get( a * 65536 + b ) ?? 0;
+		return all;
 
 	}
 
@@ -277,9 +366,10 @@ export class Things {
 	stoneAt( x: number, z: number, under = Infinity ): number | null {
 
 		let top: number | null = null;
-		for ( const { held } of this.byCell.near( x, z ) ) if ( held ) for ( const { at, thing } of held.strewn.near( x, z ) ) {
+		const cell = ( v: number ): number => Math.floor( ( v + this.half ) / CELL ), i1 = cell( x + WIDE ), j1 = cell( z + WIDE );
+		for ( let i = cell( x - WIDE ); i <= i1; i ++ ) for ( let j = cell( z - WIDE ); j <= j1; j ++ ) for ( const lot of this.standing.get( blockOf( i, j ) )?.get( i * 65536 + j ) ?? [] ) if ( lot.stones.length ) for ( const { at, thing } of lot.strewn.near( x, z ) ) {
 
-			const p = held.places, dx = x - p[ at + 3 ], dz = z - p[ at + 11 ];
+			const p = lot.places, dx = x - p[ at + 3 ], dz = z - p[ at + 11 ];
 			if ( Math.abs( dx ) > WIDE || Math.abs( dz ) > WIDE || p[ at + 7 ] > under ) continue;
 			// ( straight up from here to the plane the stone lies on, and from there to its top )
 			const size = Math.hypot( p[ at + 1 ], p[ at + 5 ], p[ at + 9 ] ), up = p[ at + 5 ] / size, dy = - ( p[ at + 1 ] * dx + p[ at + 9 ] * dz ) / p[ at + 5 ], own = ( k: number ): number => ( p[ at + k ] * dx + p[ at + 4 + k ] * dy + p[ at + 8 + k ] * dz ) / size ** 2;
@@ -291,15 +381,14 @@ export class Things {
 
 	}
 
-	/** whether nothing at all stands in this world */
-	get none(): boolean { return this.large.length === 0 && this.cells.every( ( all ) => all.length === 0 ); }
+	/** whether nothing at all stands in this world, nor ever will */
+	get none(): boolean { return ! this.sows && this.byPlace.length === 0 && this.cells.every( ( all ) => all.length === 0 ); }
 
-	/** how many cells are still on their way */
-	get missing(): number {
+	/** how much is still on its way: cells round the eye, and patches that are to be sown */
+	get missing(): number { return this.coming + this.wanted.length + this.asking.size + this.come.length; }
 
-		return this.busy + this.waits + this.arrived.length;
-
-	}
+	/** how many of the cells round the eye are */
+	get coming(): number { return this.busy + this.waits + this.arrived.length; }
 
 	private waits = 0;
 	/** Whether all is known of what stands near enough to be drawn, as `gather` found it last. */
@@ -307,19 +396,24 @@ export class Things {
 	/** the eye has leapt, and what is there is still being fetched */
 	private fresh = true;
 	private readonly growing = new Set<Cell>();
-	private readonly arrived: { cell: Cell; bytes: ArrayBuffer; /** nobody has seen it from afar */ grows: boolean }[] = [];
+	private readonly arrived: { cell: Cell; crowd: 0 | 1; ones: Ones; /** nobody has seen it from afar */ grows: boolean; bed: Bed | null }[] = [];
+	private readonly own = one();
 
 	/** Finds what stands near enough to be drawn whole, and fetches what it does not know yet. */
 	gather( eye: Vec, focal: number ): void {
 
 		const { half, from } = this;
 		let fresh = ! from || from.focal !== focal || Math.hypot( from.eye[ 0 ] - eye[ 0 ], from.eye[ 1 ] - eye[ 1 ], from.eye[ 2 ] - eye[ 2 ] ) > 0.002;
+		if ( this.sows ) fresh = this.sow( eye, this.sows ) || fresh;
 		// ( so many of them in one picture and no more, that none takes longer than the others )
 		for ( let many = 0; this.arrived.length && many < AT_ONCE; ) {
 
-			const { cell, bytes, grows } = this.arrived.shift()!, all = this.fresh || ! grows;
-			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ), 1 );
-			this.byCell.fill( cell.i, cell.j, 1 );
+			const { cell, crowd, ones, grows, bed } = this.arrived.shift()!, all = this.fresh || ! grows;
+			if ( bed?.gone ) continue;
+			cell.held = this.lotOf( ones, crowd );
+			this.stand( cell.i, cell.j, cell.held );
+			if ( bed?.crowd === 0 ) { const key = cell.i * 65536 + cell.j; this.planted ++; this.turns.set( key, ( this.turns.get( key ) ?? 0 ) + 1 ); }
+			if ( bed?.crowd === 0 ) cell.trunks = Array.from( { length: ones.count }, ( _, k ) => { ones.read( k, this.own ); return this.trunk( this.own ); } );
 			// ( where the eye has only just come to nobody has seen it bare )
 			cell.grown = all ? 1 : 0;
 			if ( ! all ) this.growing.add( cell );
@@ -328,22 +422,44 @@ export class Things {
 
 		}
 		for ( const cell of this.growing ) { cell.grown = Math.min( 1, cell.grown + 1 / GROWS ); fresh = true; if ( cell.grown === 1 ) this.growing.delete( cell ); }
-		const off = ( { i, j }: { i: number; j: number } ): number => { const x = i * CELL - half, z = j * CELL - half; return Math.hypot( Math.max( x - eye[ 0 ], 0, eye[ 0 ] - x - CELL ), Math.max( z - eye[ 2 ], 0, eye[ 2 ] - z - CELL ) ); };
+		const away = ( i: number, j: number, side: number ): number => { const x = i * side - half, z = j * side - half; return Math.hypot( Math.max( x - eye[ 0 ], 0, eye[ 0 ] - x - side ), Math.max( z - eye[ 2 ], 0, eye[ 2 ] - z - side ) ); }, up = ( { low, high }: { low: number; high: number } ): number => Math.max( low - eye[ 1 ], 0, eye[ 1 ] - high );
 		if ( fresh ) {
 
 			this.near.count = 0;
 			this.from = { eye: [ ...eye ], focal };
-			for ( const place of this.byPlace ) { const d = off( place ); if ( d < place.lot.farthest ) this.take( place.lot, d, eye, focal, this.pictured[ 0 ] ); }
+			for ( const { i, j, lot } of this.byPlace ) { const d = away( i, j, CELL ); if ( d < lot.farthest ) this.take( lot, d, eye, focal, this.pictured[ 0 ] ); }
 
 		}
 		// ( a world of solids alone hands over no second crowd: those have no pictures and are fetched )
-		const known = this.pictured[ 1 ].crowd.byteLength ? 1 : 0;
+		const known = this.second.byteLength ? 1 : 0;
 		this.waits = 0;
-		this.whole = true;
+		this.whole = this.sown( away );
+		for ( const crowd of [ 0, 1, 2 ] as const ) for ( const bed of this.beds[ crowd ].values() ) {
+
+			if ( Math.hypot( away( bed.i, bed.j, PATCH[ crowd ] ), up( bed ) ) > READY[ crowd ] + 200 ) { if ( bed.crowd < 2 ) for ( const cell of bed.cells ) if ( cell.held ) this.fall( cell ); continue; }
+			for ( const cell of bed.cells ) {
+
+				const d = Math.hypot( away( cell.i, cell.j, CELL ), up( cell ) );
+				if ( cell.held ) {
+
+					if ( d > READY[ crowd ] + 80 ) this.fall( cell );
+					else if ( fresh ) this.take( cell.held, d, eye, focal, crowd < 2 ? this.pictured[ crowd as 0 | 1 ] : null, FETCHED[ 2 ], bed.grown );
+					continue;
+
+				}
+				if ( d > READY[ crowd ] ) continue;
+				if ( d < ( FETCHED[ crowd ] || READY[ 0 ] ) ) this.whole = false;
+				if ( cell.asked ) continue;
+				cell.asked = true;
+				this.arrived.push( { cell, crowd: crowd === 0 ? 0 : 1, ones: onesOf( bed.words, cell.first, cell.count ), grows: false, bed } );
+
+			}
+
+		}
 		for ( const crowd of [ 1, 2 ] ) for ( const cell of this.cells[ crowd ] ) {
 
-			const d = off( cell ), far = FETCHED[ crowd ];
-			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; this.byCell.fill( cell.i, cell.j, - 1 ); } continue; }
+			const d = away( cell.i, cell.j, CELL ), far = FETCHED[ crowd ];
+			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) this.fall( cell ); continue; }
 			if ( cell.held ) {
 
 				if ( fresh && d < far ) this.take( cell.held, d, eye, focal, crowd === known ? this.pictured[ 1 ] : null, far, cell.grown );
@@ -355,19 +471,133 @@ export class Things {
 			if ( crowd === known ) {
 
 				// ( these are all known: their pictures give way to them, whether they are there or not )
-				const from = cell.first * ONE * 4 - this.pictured[ 0 ].crowd.byteLength;
 				cell.asked = true;
-				this.arrived.push( { cell, bytes: this.pictured[ 1 ].crowd.slice( from, from + cell.count * ONE * 4 ), grows: false } );
+				this.arrived.push( { cell, crowd: 1, ones: onesOf( this.second, cell.first - this.pictured[ 0 ].ones.count, cell.count ), grows: false, bed: null } );
 				continue;
 
 			}
 			if ( this.busy >= 12 ) { this.waits ++; continue; }
 			cell.asked = true;
 			this.busy ++;
-			void this.read( cell.first * ONE * 4, cell.count * ONE * 4 ).then( ( bytes ) => { this.arrived.push( { cell, bytes, grows: true } ); }, () => { cell.asked = false; } ).finally( () => this.busy -- );
+			void this.read( cell.first * ONE * 4, cell.count * ONE * 4 ).then( ( bytes ) => { this.arrived.push( { cell, crowd: 1, ones: onesOf( bytes ), grows: true, bed: null } ); }, () => { cell.asked = false; } ).finally( () => this.busy -- );
 
 		}
+		for ( const { sown } of this.pictured ) sown.tell( eye );
 		if ( ! this.missing ) this.fresh = false;
+
+	}
+
+	/** Whether all patches round the eye are there. */
+	private sown( away: ( i: number, j: number, side: number ) => number ): boolean {
+
+		const lacks = ( { crowd, i, j }: Patch ): boolean => away( i, j, PATCH[ crowd ] ) < ( FETCHED[ crowd ] || READY[ 0 ] );
+		return ! this.wanted.some( lacks ) && ! this.come.some( ( { patch } ) => lacks( patch ) ) && ! [ ...this.asking ].some( ( key ) => lacks( patchOf( key ) ) );
+
+	}
+
+	/** Goes on with what is sown round the eye: takes in what has come, lets go what lies behind, and asks for what is next. Whether anything that is near has changed. */
+	private sow( eye: Vec, sows: Sows ): boolean {
+
+		const { beds, asking, come, half, was, rising, pictured } = this, step = was && ! this.fresh ? [ eye[ 0 ] - was[ 0 ], eye[ 2 ] - was[ 2 ] ] : [ 0, 0 ], pace = Math.hypot( ...step );
+		const far = [ pictured[ 0 ].sown.reach, pictured[ 1 ].sown.reach, READY[ 2 ] ];
+		this.was = [ ...eye ];
+		// ( a tree is seen from any height; what is small only by whoever is not far over it )
+		const over = ( patch: Patch ): number => { const [ low, high ] = this.spanOf( patch, sows ); return Math.max( low - eye[ 1 ], 0, eye[ 1 ] - high ); };
+		const off = ( patch: Patch, x = eye[ 0 ], z = eye[ 2 ] ): number => { const { crowd, i, j } = patch, side = PATCH[ crowd ], px = i * side - half, pz = j * side - half; return Math.hypot( Math.max( px - x, 0, x - px - side ), Math.max( pz - z, 0, z - pz - side ), crowd ? over( patch ) : 0 ); };
+		const lets = ( bed: Bed ): void => {
+
+			bed.gone = true;
+			beds[ bed.crowd ].delete( keyOf( bed ) );
+			rising.delete( bed );
+			for ( const cell of bed.cells ) if ( cell.held ) this.fall( cell );
+			if ( bed.crowd < 2 ) { const how = pictured[ bed.crowd as 0 | 1 ], side = PATCH[ bed.crowd ]; how.pool?.take( bed.handfuls ); how.sown.set( bed.i - half / side, bed.j - half / side, 0 ); this.woods ++; }
+
+		};
+		let look = ! this.asked || Math.hypot( eye[ 0 ] - this.asked[ 0 ], eye[ 1 ] - this.asked[ 1 ], eye[ 2 ] - this.asked[ 2 ] ) > ASKS, changed = false;
+		for ( let k = 0; come.length && ( k < TAKES || this.fresh && k < 8 * TAKES ); k ++ ) {
+
+			const { patch, sown: { words, cells, told } } = come.shift()!, { crowd } = patch;
+			if ( off( patch ) > far[ crowd ] + FORGET[ crowd ] ) { look = true; continue; }
+			const handfuls = crowd < 2 ? pictured[ crowd as 0 | 1 ].pool!.give( told ) : [];
+			if ( ! handfuls ) {
+
+				// ( a wood thicker than any there was room for: it is sown less far, which nobody sees but by how near the painted ones are )
+				const { sown, name } = pictured[ crowd as 0 | 1 ];
+				sown.reach *= 0.85;
+				console.warn( `things: no room for more ${ name }, they are sown as far as ${ sown.reach.toFixed( 0 ) } m from now on` );
+				look = true;
+				continue;
+
+			}
+			const places = new Float32Array( words.buffer ), all = Array.from( { length: cells.length / 4 }, ( _, n ) => {
+
+				const [ i, j, first, count ] = cells.subarray( n * 4, n * 4 + 4 );
+				let low = Infinity, high = - Infinity;
+				for ( let o = first * ONE + 1; o < ( first + count ) * ONE; o += ONE ) { low = Math.min( low, places[ o ] ); high = Math.max( high, places[ o ] ); }
+				return { i, j, first, count, low, high, held: null, asked: false, grown: 1 };
+
+			} );
+			const bed: Bed = { ...patch, words: words.buffer, handfuls, grown: 0, gone: false, cells: all, low: Math.min( ...all.map( ( c ) => c.low ) ), high: Math.max( ...all.map( ( c ) => c.high ) ) };
+			beds[ crowd ].set( keyOf( patch ), bed );
+			rising.add( bed );
+
+		}
+		for ( const bed of rising ) {
+
+			bed.grown = this.fresh ? 1 : Math.min( 1, bed.grown + 1 / GROWS );
+			if ( bed.crowd < 2 ) { const side = PATCH[ bed.crowd ]; pictured[ bed.crowd as 0 | 1 ].sown.set( bed.i - half / side, bed.j - half / side, bed.grown ); }
+			if ( bed.grown === 1 ) { rising.delete( bed ); if ( bed.crowd < 2 ) this.woods ++; }
+			changed = true;
+
+		}
+		if ( look ) {
+
+			this.asked = [ ...eye ];
+			for ( const all of beds ) for ( const bed of all.values() ) if ( off( bed ) > far[ bed.crowd ] + FORGET[ bed.crowd ] ) lets( bed );
+			const waiting = new Set( [ ...asking, ...come.map( ( { patch } ) => keyOf( patch ) ) ] ), all: { patch: Patch; turn: number }[] = [];
+			for ( const crowd of [ 0, 1, 2 ] as const ) {
+
+				const side = PATCH[ crowd ], most = 2 * half / side - 1, on = ( v: number ): number => Math.min( most, Math.max( 0, Math.floor( ( v + half ) / side ) ) ), r = far[ crowd ], ahead = Math.min( AHEAD, 0.4 * r / Math.max( pace, 1e-3 ) );
+				for ( let j = on( eye[ 2 ] - r ); j <= on( eye[ 2 ] + r ); j ++ ) for ( let i = on( eye[ 0 ] - r ); i <= on( eye[ 0 ] + r ); i ++ ) {
+
+					const patch = { crowd, i, j }, key = keyOf( patch );
+					if ( beds[ crowd ].has( key ) || waiting.has( key ) || off( patch ) >= r ) continue;
+					all.push( { patch, turn: URGENT[ crowd ] * off( patch, eye[ 0 ] + step[ 0 ] * ahead, eye[ 2 ] + step[ 1 ] * ahead ) } );
+
+				}
+
+			}
+			this.wanted = all.sort( ( a, b ) => b.turn - a.turn ).map( ( { patch } ) => patch );
+
+		}
+		// ( what the eye is past before it is there is left where it is )
+		const { wanted } = this;
+		for ( let k = wanted.length - 1; k >= 0 && asking.size < sows.hands; k -- ) {
+
+			const patch = wanted[ k ], key = keyOf( patch );
+			if ( pace * PASSES > far[ patch.crowd ] ) continue;
+			wanted.splice( k, 1 );
+			asking.add( key );
+			void sows.sow( patch ).then( ( sown ) => { come.push( { patch, sown } ); }, ( error: Error ) => { console.error( `things: ${ error.message }` ); } ).finally( () => asking.delete( key ) );
+
+		}
+		return changed;
+
+	}
+
+	/** How low and how high something may stand in a patch, metres. */
+	private spanOf( patch: Patch, sows: Sows ): readonly [ number, number ] {
+
+		const { spans, half } = this, key = keyOf( patch );
+		let span = spans.get( key );
+		if ( ! span ) {
+
+			const side = PATCH[ patch.crowd ], [ low, high ] = sows.span( patch.i * side - half, patch.j * side - half, side );
+			if ( spans.size >= SPANS ) spans.clear();
+			spans.set( key, span = [ low - LOWER, high + HIGHER ] );
+
+		}
+		return span;
 
 	}
 
@@ -415,7 +645,7 @@ export class Things {
 
 	}
 
-	/** Adds to `near` those of a lot that are within their reach. `d`: how far off the lot begins; `how`: how those give way to their pictures; where they have none they are drawn as far as `far`, and `grown`: to how much of their size they have grown. */
+	/** Adds to `near` those of a lot that are within their reach. `d`: how far off the lot begins; `how`: how those give way to their pictures; where they have none they are drawn as far as `far`. `grown`: to how much of their size they have grown, or how many of its leaves one that has pictures has. */
 	private take( lot: Lot, d: number, eye: Vec, focal: number, how: Pictured | null, far = 0, grown = 1 ): void {
 
 		if ( d >= ( how ? Math.min( lot.farthest, Math.max( how.nearest, lot.till * focal ) ) : Math.min( far, lot.widest * focal / SMALLEST ) ) ) return;
@@ -426,7 +656,7 @@ export class Things {
 
 			const p = k * PLACE, whole = how && wholeTill( things[ lot.which[ k ] ], how ), reach = whole ? Math.min( whole.farthest, Math.max( how.nearest, wides[ k ] * focal / whole.until ) ) : Math.min( far, wides[ k ] * focal / SMALLEST ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], away = Math.sqrt( x * x + y * y + z * z );
 			if ( away >= reach || things[ lot.which[ k ] ].unseen ) continue;
-			const o = near.count * PLACE, gone = Math.max( 0, ( away / reach - BEGINS ) / ( 1 - BEGINS ) ), size = how ? 1 : ( 1 - gone ) * grown;
+			const o = near.count * PLACE, gone = Math.max( 0, ( away / reach - BEGINS ) / ( 1 - BEGINS ), how ? 1 - grown : 0 ), size = how ? 1 : ( 1 - gone ) * grown;
 			for ( let i = 0; i < 12; i ++ ) to[ o + i ] = i % 4 === 3 ? from[ p + i ] : from[ p + i ] * size;
 			words[ o + 12 ] = read[ p + 12 ];
 			to[ o + 13 ] = from[ p + 13 ];

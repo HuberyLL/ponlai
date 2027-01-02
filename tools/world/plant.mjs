@@ -3,7 +3,7 @@
 //
 // Reads the ground of artifacts/world/<world>/ and works out from it what a place is like: how open to the sky, how deep in the
 // wood, how wet ( above.bin, what the page shades by, too ), how steep, how near a river. packages/world/things/growth.ts says
-// what grows there, and where buildings stand with what is beside them: nothing grows in those. Writes above.bin, things.bin and things.list ( packages/world/things/format.ts ). Needs no graphics card.
+// what grows there, Sowing.ts sows by it, and where buildings stand with what is beside them: nothing grows in those. Writes above.bin, things.bin and things.list ( packages/world/things/format.ts ). Needs no graphics card.
 // With --only nothing stands but in these areas; an empty one leaves the land bare. The woods are on the map all the same, and
 // the page paints the ground of them as their crowns from afar ( `crowned` in world.json ): for a world too large to plant.
 import '../kit/qos.mjs';
@@ -12,11 +12,8 @@ import path from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), load = ( file ) => import( `${ root }/packages/world/${ file }` );
-const { ACROSS, BEFORE, bytesOf, MAP, numbered, readTiles, riseOf, sideOf, VERTEX } = await load( 'land/format.ts' ), { riversNear } = await load( 'land/rivers.ts' ), { CELL, CROWDS, LEAST, MOST, ONE } = await load( 'things/format.ts' ), { HOUSES, SORTS } = await load( 'things/growth.ts' );
+const { ACROSS, BEFORE, bytesOf, MAP, numbered, readTiles, riseOf, sideOf, VERTEX } = await load( 'land/format.ts' ), { riversNear } = await load( 'land/rivers.ts' ), { CELL, CROWDS, LEAST, MOST, ONE } = await load( 'things/format.ts' ), { HOUSES, SORTS } = await load( 'things/growth.ts' ), { lot, mess, sow } = await load( 'things/Sowing.ts' );
 const ramp = ( v, none, all ) => { const t = Math.min( 1, Math.max( 0, ( v - none ) / ( all - none ) ) ); return t * t * ( 3 - 2 * t ); };
-const mixed = ( h ) => { h = Math.imul( h ^ h >>> 15, 2246822519 ); h = Math.imul( h ^ h >>> 13, 3266489917 ); return ( h ^ h >>> 16 ) >>> 0; }, lot = ( i, j, k ) => mixed( Math.imul( i, 1597334677 ) ^ Math.imul( j, 3812015801 ) ^ Math.imul( k, 668265263 ) ) / 4294967296;
-const mess = ( x, z ) => { const i = Math.floor( x ), j = Math.floor( z ), f = x - i, g = z - j, u = f * f * ( 3 - 2 * f ), v = g * g * ( 3 - 2 * g ), at = ( a, b ) => lot( i + a, j + b, 9 ); return ( at( 0, 0 ) * ( 1 - u ) + at( 1, 0 ) * u ) * ( 1 - v ) + ( at( 0, 1 ) * ( 1 - u ) + at( 1, 1 ) * u ) * v; };
-const wander = ( x, z, long ) => mess( x / long, z / long ) * 0.55 + mess( x / long * 2.13 + 17.3, z / long * 2.13 ) * 0.3 + mess( x / long * 4.7 + 5.1, z / long * 4.7 ) * 0.15;
 
 if ( ! isMainThread ) {
 
@@ -91,43 +88,14 @@ if ( ! isMainThread ) {
 			crowds[ one.crowd ].push( ...u );
 
 		}
-		SORTS.forEach( ( sort, s ) => {
-
-			const w = sort.apart, spot = ( i, j ) => [ ( i + 0.08 + 0.84 * lot( i, j, s * 8 + 1 ) ) * w, ( j + 0.08 + 0.84 * lot( i, j, s * 8 + 2 ) ) * w, lot( i, j, s * 8 + 3 ) ];
-			for ( let j = Math.floor( z0 / w ); j * w < z0 + CELL; j ++ ) for ( let i = Math.floor( x0 / w ); i * w < x0 + CELL; i ++ ) {
-
-				const [ x, z, mine ] = spot( i, j );
-				if ( x < x0 || z < z0 || x >= x0 + CELL || z >= z0 + CELL ) continue;
-				let gives = false;
-				for ( let b = - 1; b <= 1 && ! gives; b ++ ) for ( let a = - 1; a <= 1; a ++ ) if ( a || b ) { const [ ox, oz, other ] = spot( i + a, j + b ); if ( other > mine && ( ox - x ) ** 2 + ( oz - z ) ** 2 < ( w * 0.72 ) ** 2 ) { gives = true; break; } }
-				if ( gives || housed( x, z, HOUSES.clear[ sort.crowd === 0 ? 1 : 0 ], sort.crowd === 2 ? 0 : HOUSES.court ) ) continue;
-				const y = at( x, z );
-				if ( y < sea - 6 || y < - 1e8 ) continue;
-				const e = 1.2, gx = ( at( x + e, z ) - at( x - e, z ) ) / ( 2 * e ), gz = ( at( x, z + e ) - at( x, z - e ) ) / ( 2 * e ), up = 1 / Math.sqrt( 1 + gx * gx + gz * gz ), o = Math.round( ( z - z0 ) / G + HEM - 0.5 ) * W + Math.round( ( x - x0 ) / G + HEM - 0.5 );
-				near( x, z, by );
-				// ( steep ground above it, some metres uphill, has something to let fall )
-				const l = Math.hypot( gx, gz ) || 1, hx = x + gx / l * 2.5, hz = z + gz / l * 2.5, rise = ( at( hx + gx / l, hz + gz / l ) - at( hx, hz ) );
-				const p = { x, y, z, over: y - sea, up, wood: seen( x, z, 1 ), wet: seen( x, z, 2 ), river: by.far < Infinity ? by.far - by.half : 99, bare: Math.max( ramp( up, 0.74, 0.62 ), bare[ o ] * ramp( up, 0.93, 0.84 ) ), scree: ramp( rise, 0.9, 1.7 ) * ramp( up, 0.7, 0.8 ), broad: wander( x + 900, z, 210 ), close: wander( x, z + 400, 26 ) };
-				let left = lot( i, j, s * 8 + 4 );
-				for ( const k of sort.kinds ) {
-
-					const much = k.much( p );
-					if ( left >= much ) { left -= much; continue; }
-					const of = kinds[ k.kind ], q = lot( i, j, s * 8 + 5 ), size = k.size ?? [ 0.8, 1.2 ], large = size[ 0 ] + ( size[ 1 ] - size[ 0 ] ) * q, turn = Math.floor( lot( i, j, s * 8 + 6 ) * 256 ), lean = Number( k.lies ?? 0 );
-					const thing = of[ Math.floor( lot( i, j, s * 8 + 7 ) * of.length ) ];
-					if ( covers( x, z, reach[ thing ] * large ) ) break;
-					f[ 0 ] = x; f[ 1 ] = y - ( ( k.sunk ?? 0 ) + ( k.foot ?? 0 ) * Math.min( 1.2, Math.hypot( gx, gz ) * ( 1 - lean ) ) ) * large; f[ 2 ] = z;
-					u[ 3 ] = thing | turn << 8 | Math.round( ( large - LEAST ) / ( MOST - LEAST ) * 255 ) << 16 | ( Math.floor( mine * 256 ) << 24 );
-					const nx = - gx * up * lean, nz = - gz * up * lean;
-					u[ 4 ] = Math.round( ( nx * 0.5 + 0.5 ) * 255 ) | Math.round( ( nz * 0.5 + 0.5 ) * 255 ) << 8 | Math.round( p.wood * 255 ) << 16;
-					crowds[ sort.crowd ].push( ...u );
-					break;
-
-				}
-
-			}
-
-		} );
+		const index = ( x, z ) => Math.round( ( z - z0 ) / G + HEM - 0.5 ) * W + Math.round( ( x - x0 ) / G + HEM - 0.5 ), e = 1.2;
+		sow( x0, z0, CELL, SORTS, { kinds, reach }, {
+			sea, map: seen, covers,
+			lies( x, z, out ) { out.high = at( x, z ); out.gx = ( at( x + e, z ) - at( x - e, z ) ) / ( 2 * e ); out.gz = ( at( x, z + e ) - at( x, z - e ) ) / ( 2 * e ); out.bare = bare[ index( x, z ) ]; return out.high > - 1e8; },
+			above( x, z, gx, gz ) { const l = Math.hypot( gx, gz ) || 1, hx = x + gx / l * 2.5, hz = z + gz / l * 2.5; return at( hx + gx / l, hz + gz / l ) - at( hx, hz ); },
+			river( x, z ) { near( x, z, by ); return by.far < Infinity ? by.far - by.half : 99; },
+			built: ( x, z, y, crowd ) => housed( x, z, HOUSES.clear[ crowd === 0 ? 1 : 0 ], crowd === 2 ? 0 : HOUSES.court ),
+		}, ( crowd, x, y, z, a, b ) => { f.set( [ x, y, z ] ); u[ 3 ] = a; u[ 4 ] = b; crowds[ crowd ].push( ...u ); } );
 		parentPort.postMessage( { i: ci, j: cj, crowds: crowds.map( ( c ) => Uint32Array.from( c ) ) } );
 
 	} );
@@ -180,7 +148,7 @@ if ( ! isMainThread ) {
 	await Promise.all( hands.map( ( w ) => w.terminate() ) );
 	const list = [], parts = [], many = new Array( things.length ).fill( 0 );
 	let first = 0;
-	got.forEach( ( cells, k ) => cells.sort( ( a, b ) => a.j - b.j || a.i - b.i ).forEach( ( { i, j, c } ) => { list.push( i, j, k, first, c.length / ONE ); parts.push( Buffer.from( c.buffer ) ); first += c.length / ONE; for ( let o = 3; o < c.length; o += ONE ) many[ c[ o ] & 255 ] ++; } ) );
+	got.forEach( ( cells, k ) => cells.sort( ( a, b ) => a.j - b.j || a.i - b.i ).forEach( ( { i, j, c } ) => { list.push( i, j, k, first, c.length / ONE ); parts.push( Buffer.from( c.buffer ) ); first += c.length / ONE; for ( let o = 3; o < c.length; o += ONE ) many[ c[ o ] & 255 | c[ o + 1 ] >>> 24 << 8 ] ++; } ) );
 	/** Where the buildings stand, each with all that stands by it ( growth.ts `HOUSES` ). */
 	async function settled() {
 

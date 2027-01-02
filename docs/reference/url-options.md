@@ -111,6 +111,9 @@ fly over the crowns. `world.html?beasts=animals` has the animals of the Shan Hai
 kind where such land lies as it is at home in (`game/content/beasts/Creatures.ts`): in a wood, on grass, on a slope, at the shore, over the sea
 or in it.
 
+A world with a `haunts.json` (`game/tools/world/sites.mjs`) needs no option: those of its beasts live that are near enough to be seen, each kind at its own haunt, and
+`world.html?beasts=off` has none.
+
 ## The motion preview
 
 `motions.html` is the motion preview: a figure on level ground, moving in one of the motion library's

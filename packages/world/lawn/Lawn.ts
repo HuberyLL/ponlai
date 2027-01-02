@@ -2,11 +2,12 @@
 // Tsushima, 2021 ).
 //
 // The ground is first drawn from right above, near the eye finely and farther off more coarsely, so that a blade can ask how
-// high it stands and how much of the ground there is turf. With the distance there are fewer and wider blades ( sow.wgsl ):
+// high it stands and how much of the ground there is turf; on a field it stands in the rows of what was sown there ( land/ways.wgsl ). With the distance there are fewer and wider blades ( sow.wgsl ):
 // each ring round the eye has a grid twice as wide as the last, and of its blades those that are in the last one's, too.
 import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import corner from '../land/corner.wgsl?raw';
 import shares from '../land/shares.wgsl?raw';
+import ways from '../land/ways.wgsl?raw';
 import type { Tiles } from '../land/Tiles.ts';
 import { planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -42,12 +43,14 @@ export class Lawn {
 	/** which ground each of them shows ( Tiles.turn ) */
 	private readonly turns = HALVES.map( () => - 1 );
 	private readonly bare: Record<string, GpuBuffer | GpuTexture | GpuSampler>;
+	private readonly laid: { WORKED: number };
 
-	/** `bare`: what sharesAt reads; `green`: the turf's own colour. */
-	constructor( kit: Kit, green: readonly number[], bare: Record<string, GpuTexture | GpuSampler> ) {
+	/** `bare`: what sharesAt and grassOn read; `laid`: whether there are ways and fields ( lived/Ways.ts ); `green`: the turf's own colour. */
+	constructor( kit: Kit, green: readonly number[], bare: Record<string, GpuBuffer | GpuTexture | GpuSampler>, laid: { WORKED: number } ) {
 
 		this.kit = kit;
 		this.bare = bare;
+		this.laid = laid;
 		const usage = TEXTURE.SAMPLED | TEXTURE.TARGET;
 		this.highs = kit.texture( 'highs', 'r32float', [ SIDE, SIDE, HALVES.length ], usage );
 		this.lies = kit.texture( 'lies', 'rgba8unorm', [ SIDE, SIDE, HALVES.length ], usage );
@@ -77,8 +80,8 @@ export class Lawn {
 			this.middles[ k ] = middle;
 			this.kit.device.queue.writeBuffer( this.lays[ k ], 0, Float32Array.of( ...middle, half, HIGH ) );
 			const view = ( t: GpuTexture ): object => t.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } );
-			const pass = encoder.beginRenderPass( { label: 'lay', colorAttachments: [ { view: view( this.highs ), clearValue: [ - 1e4, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: view( this.lies ), clearValue: [ 0, 0.5, 0.5, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } } );
-			this.kit.render( 'lay', [ frame, corner, shares, lay ], { targets: [ { format: 'r32float' }, { format: 'rgba8unorm' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...ground, ...this.bare, lay: this.lays[ k ] } );
+			const pass = encoder.beginRenderPass( { label: 'lay', colorAttachments: [ { view: view( this.highs ), clearValue: [ - 1e4, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: view( this.lies ), clearValue: [ 0, 1, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } } );
+			this.kit.render( 'lay', [ frame, corner, shares, ways, lay ], { constants: this.laid, targets: [ { format: 'r32float' }, { format: 'rgba8unorm' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...ground, ...this.bare, lay: this.lays[ k ] } );
 			tiles.draw( pass, Float32Array.of( 1, 0, 0, half - middle[ 0 ], - 1, 0, 0, half + middle[ 0 ], 0, 0, 1, half - middle[ 1 ], 0, 0, - 1, half + middle[ 1 ] ) );
 			pass.end();
 
@@ -106,7 +109,7 @@ export class Lawn {
 			new Int32Array( numbers.buffer )[ 6 ] = k;
 			queue.writeBuffer( ring, 0, numbers );
 			queue.writeBuffer( args, 0, Uint32Array.of( ( r.rows + 1 ) * 2 - 1, 0, 0, 0 ) );
-			kit.compute( 'sow', [ frame, shares, behind, sow ] ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare, ...before }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
+			kit.compute( 'sow', [ frame, shares, ways, behind, sow ], 'main', this.laid ).run( pass, { frame: uniform, ring, sown: this.sown, highs: this.highs, lies: this.lies, blades, args, ...this.bare, ...before }, Math.ceil( count / 8 ), Math.ceil( count / 8 ) );
 
 		} );
 		pass.end();
@@ -118,7 +121,7 @@ export class Lawn {
 
 		RINGS.forEach( ( r, k ) => {
 
-			this.kit.render( 'blades', [ frame, shares, rained, blade ], { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
+			this.kit.render( 'blades', [ frame, shares, ways, rained, blade ], { constants: { ROWS: r.rows }, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'r32uint' } ], primitive: { topology: 'triangle-strip' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, roofs, blades: this.rings[ k ].blades, green: this.green, ...this.bare } );
 			pass.drawIndirect( this.rings[ k ].args, 0 );
 
 		} );

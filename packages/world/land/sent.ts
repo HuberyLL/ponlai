@@ -3,14 +3,14 @@
 // As with its tiles ( squeezed.ts ) only what differs from what was to be expected is told, in planes of bytes, and any packer makes those
 // small. A map's number is expected to go on as the three before it do, a row of a list to be like the one before it.
 import { MAP, TILE } from './format.ts';
-import { PIECE } from './rivers.ts';
+import { RIVER_PIECE } from './rivers.ts';
 
 /** A map: so many numbers a place, each told in steps so long, or bytes as they are, without. A list: rows of so many bytes, as they are. */
 type Sort = { map: number; steps?: readonly number[] } | { row: number };
 /** `tides`: tools/world/tides.mjs, seconds and a share */
 const SORTS = {
 	maps: { map: 1, steps: [ 1 / 32 ] }, above: { map: 4 }, tides: { map: 2, steps: [ 1 / 64, 1 / 1024 ] },
-	rivers: { row: PIECE * 4 }, soil: { row: 4 }, 'tiles.list': { row: TILE * 8 }, 'places.list': { row: 16 },
+	rivers: { row: RIVER_PIECE * 4 }, soil: { row: 4 }, 'tiles.list': { row: TILE * 8 }, 'places.list': { row: 16 },
 } as const satisfies Record<string, Sort>;
 export type Whole = keyof typeof SORTS;
 

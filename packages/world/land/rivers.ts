@@ -22,7 +22,7 @@ type Place = readonly number[];
 interface Stretch { p: Place | null; a: Place; q: Place; b: Place; flow: number }
 
 /** Straight pieces of rivers, eight numbers each: from x, water level, z, half the width, to the same. A piece that is level and higher than the sea is water that stands, and reaches round its ends too. */
-export const PIECE = 8;
+export const RIVER_PIECE = 8;
 
 export function piecesOf( stretches: readonly Stretch[], sea: number ): Float32Array {
 
@@ -153,11 +153,15 @@ export function lakeAt( chart: Stood, x: number, z: number, sea: number ): numbe
 /** The nearest river to a place: how far its middle is, half its width and its level there; `far` when there is none so near. */
 export interface Near { far: number; half: number; level: number }
 
+/** how wide the squares of a wide stretch of ground are, each of which is looked through when it is first asked for, metres */
+const SQUARE = 1024;
+
 /** A quick way to ask for the nearest river, for the pieces round one stretch of ground. */
 export function riversNear( pieces: Float32Array, x0: number, z0: number, x1: number, z1: number, reach: number ): ( x: number, z: number, out: Near ) => void {
 
+	if ( ( x1 - x0 ) * ( z1 - z0 ) > 16 * SQUARE * SQUARE ) return inSquares( pieces, x0, z0, x1, z1, reach );
 	const CELL = 16, w = Math.ceil( ( x1 - x0 ) / CELL ), h = Math.ceil( ( z1 - z0 ) / CELL ), lists: number[][] = Array.from( { length: w * h }, () => [] );
-	for ( let o = 0; o < pieces.length; o += PIECE ) {
+	for ( let o = 0; o < pieces.length; o += RIVER_PIECE ) {
 
 		const ax = pieces[ o ], az = pieces[ o + 2 ], bx = pieces[ o + 4 ], bz = pieces[ o + 6 ], r = reach + pieces[ o + 3 ];
 		const i0 = Math.max( 0, Math.floor( ( Math.min( ax, bx ) - r - x0 ) / CELL ) ), i1 = Math.min( w - 1, Math.floor( ( Math.max( ax, bx ) + r - x0 ) / CELL ) );
@@ -182,6 +186,35 @@ export function riversNear( pieces: Float32Array, x0: number, z0: number, x1: nu
 			out.level = pieces[ o + 1 ] + ( pieces[ o + 5 ] - pieces[ o + 1 ] ) * t;
 
 		}
+
+	};
+
+}
+
+/** The same for a land so wide that lists for all its cells would take seconds and gigabytes. */
+function inSquares( pieces: Float32Array, x0: number, z0: number, x1: number, z1: number, reach: number ): ReturnType<typeof riversNear> {
+
+	const w = Math.ceil( ( x1 - x0 ) / SQUARE ), h = Math.ceil( ( z1 - z0 ) / SQUARE ), within = new Map<number, number[]>(), made = new Map<number, ReturnType<typeof riversNear>>();
+	for ( let o = 0; o < pieces.length; o += RIVER_PIECE ) {
+
+		const r = reach + Math.max( pieces[ o + 3 ], pieces[ o + 7 ] ), low = ( a: number, from: number ): number => Math.max( 0, Math.floor( ( Math.min( pieces[ o + a ], pieces[ o + a + 4 ] ) - r - from ) / SQUARE ) ), high = ( a: number, from: number, most: number ): number => Math.min( most - 1, Math.floor( ( Math.max( pieces[ o + a ], pieces[ o + a + 4 ] ) + r - from ) / SQUARE ) );
+		for ( let j = low( 2, z0 ); j <= high( 2, z0, h ); j ++ ) for ( let i = low( 0, x0 ); i <= high( 0, x0, w ); i ++ ) { const k = j * w + i, list = within.get( k ); if ( list ) list.push( o ); else within.set( k, [ o ] ); }
+
+	}
+	return ( x, z, out ) => {
+
+		const i = Math.floor( ( x - x0 ) / SQUARE ), j = Math.floor( ( z - z0 ) / SQUARE ), k = j * w + i, list = i < 0 || j < 0 || i >= w || j >= h ? undefined : within.get( k );
+		if ( ! list ) { out.far = Infinity; return; }
+		let near = made.get( k );
+		if ( ! near ) {
+
+			const own = new Float32Array( list.length * RIVER_PIECE );
+			list.forEach( ( o, n ) => own.set( pieces.subarray( o, o + RIVER_PIECE ), n * RIVER_PIECE ) );
+			const ax = x0 + i * SQUARE, az = z0 + j * SQUARE;
+			made.set( k, near = riversNear( own, ax, az, ax + SQUARE, az + SQUARE, reach ) );
+
+		}
+		near( x, z, out );
 
 	};
 

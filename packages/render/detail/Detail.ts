@@ -2,7 +2,7 @@
 //
 // Nothing is remembered from one frame to the next: the same things and the same view give the same picture.
 import type { Packed } from './Pack.ts';
-import { BLOCK, FORM, LOOSE_WORDS, NODE, PLACE, WORDS } from './Pack.ts';
+import { BLOCK, FORM, LOOSE_WORDS, NODE, PIECE, PLACE, WORDS } from './Pack.ts';
 import { countsOf } from './Unpack.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
 import asked from './asked.wgsl?raw';
@@ -246,6 +246,7 @@ function deepest( { nodes, parts, roots }: Packed ): number {
 /** How far what lies in each node and in each block is bent by, the least and the most of it, in its own part (the first of a corner's sway). */
 function swaysOf( kit: Kit, { nodes, blocks, parts, corners }: Packed ): { nodeSways: GpuBuffer; blockSways: GpuBuffer } {
 
+	const cornerAt = corners instanceof Uint32Array ? ( k: number ): number => corners[ k ] : ( k: number ): number => corners[ Math.floor( k / PIECE ) ][ k % PIECE ];
 	const n = new Uint32Array( nodes ), b = new Uint32Array( blocks ), p = new Uint32Array( parts ), part = new Float32Array( parts ), nodeSways = new Float32Array( n.length / NODE * 2 ), blockSways = new Float32Array( b.length / BLOCK * 2 );
 	const real = ( half: number ): number => { const v = Math.abs( half ), e = v >>> 10, m = v & 1023; return Math.sign( half ) * ( e ? 2 ** ( e - 15 ) * ( 1 + m / 1024 ) : m * 2 ** - 24 ); };
 	for ( let k = 0; k < blockSways.length; k += 2 ) {
@@ -255,7 +256,7 @@ function swaysOf( kit: Kit, { nodes, blocks, parts, corners }: Packed ): { nodeS
 		const { triangles, corners: many, loose } = countsOf( b[ k / 2 * BLOCK + 11 ] ), first = b[ k / 2 * BLOCK + 9 ];
 		for ( let c = 0; c < ( loose ? triangles : many ); c ++ ) {
 
-			const own = loose ? corners[ first + c * LOOSE_WORDS + 3 ] >>> 16 : corners[ first + c * WORDS + 5 ] & 0xffff, half = own & 0x8000 ? 0x8000 - own : own;
+			const own = loose ? cornerAt( first + c * LOOSE_WORDS + 3 ) >>> 16 : cornerAt( first + c * WORDS + 5 ) & 0xffff, half = own & 0x8000 ? 0x8000 - own : own;
 			if ( half < least ) least = half;
 			if ( half > most ) most = half;
 
@@ -313,8 +314,10 @@ export class Detail {
 		this.nodes = kit.filled( 'nodes', new Uint8Array( packed.nodes ) );
 		this.blocks = kit.filled( 'blocks', new Uint8Array( packed.blocks ) );
 		this.parts = kit.filled( 'parts', new Uint8Array( packed.parts ) );
-		this.corners = kit.filled( 'corners', packed.corners );
-		this.triangles = kit.filled( 'triangles', packed.triangles );
+		const { corners, triangles } = packed.poured ?? { corners: null, triangles: null };
+		if ( ! corners && ! ( packed.corners instanceof Uint32Array ) ) throw new RangeError( 'detail: corners in pieces have to be poured' );
+		this.corners = corners ?? kit.filled( 'corners', packed.corners as Uint32Array );
+		this.triangles = triangles ?? kit.filled( 'triangles', packed.triangles );
 		this.sheets = kit.filled( 'sheets', Uint32Array.from( packed.materials, ( m ) => m.sheet ? 1 : 0 ) );
 		this.nothing = kit.texture( 'nothing', 'r32float', [ 1, 1 ], TEXTURE.SAMPLED );
 		this.rounds = deepest( packed );

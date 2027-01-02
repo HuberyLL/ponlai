@@ -473,14 +473,14 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 			for ( let c = 0; c < 3; c ++ ) for ( let k = 0; k < 3; k ++ ) places[ t * 9 + c * 3 + k ] = corners[ index[ i * 3 + c ] * S + k ];
 
 		}
-		const seen = outermost( places, sheet, pixel ), near = new Set<number>();
+		const seen = outermost( places, sheet, pixel ), near = new Uint8Array( pool.spots );
 		t = 0;
-		for ( const { mesh: { index, material }, spots } of each ) for ( let i = 0; i < material.length; i ++, t ++ ) if ( seen[ t ] ) for ( let c = 0; c < 3; c ++ ) near.add( spots[ index[ i * 3 + c ] ] );
+		for ( const { mesh: { index, material }, spots } of each ) for ( let i = 0; i < material.length; i ++, t ++ ) if ( seen[ t ] ) for ( let c = 0; c < 3; c ++ ) near[ spots[ index[ i * 3 + c ] ] ] = 1;
 		t = 0;
 		each.forEach( ( { mesh: { index, material }, spots }, k ) => {
 
 			const mine = all[ k ].seen = new Uint8Array( material.length );
-			for ( let i = 0; i < material.length; i ++, t ++ ) if ( seen[ t ] || near.has( spots[ index[ i * 3 ] ] ) || near.has( spots[ index[ i * 3 + 1 ] ] ) || near.has( spots[ index[ i * 3 + 2 ] ] ) ) mine[ i ] = 1;
+			for ( let i = 0; i < material.length; i ++, t ++ ) if ( seen[ t ] || near[ spots[ index[ i * 3 ] ] ] || near[ spots[ index[ i * 3 + 1 ] ] ] || near[ spots[ index[ i * 3 + 2 ] ] ] ) mine[ i ] = 1;
 
 		} );
 

@@ -69,7 +69,7 @@ const SETTLES = 0.154;
 	let p = frame.eye.xyz + wayOf( &frame, uvw.xy ) * farOf( uvw.z );
 	// ( under the crowns the air sees little of the sky )
 	let uv = p.xz / ( 2 * frame.world.x ) + 0.5;
-	let crowns = CROWNS * textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
+	let crowns = CROWNS * crownsOver( &frame, p ) * textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
 	var beams = vec4f( 0 );
 	if ( asked && at.z < textureDimensions( airs ).z ) { beams = textureLoad( airs, at, 0 ); }
 	if ( beams.y < 1 ) { beams.x = mix( sunThere( p, 0 ), beams.x, beams.y ); }

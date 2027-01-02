@@ -14,6 +14,8 @@ export function seenFromAbove( { height, above }: { height: Float32Array; above:
 		return ( n( 0 ) * ( 1 - u ) + n( 1 ) * u ) * ( 1 - v ) + ( n( MAP ) * ( 1 - u ) + n( MAP + 1 ) * u ) * v;
 
 	};
-	return { high: mid( height, 1, 0 ), wooded: mid( above, 4, 1 ) / 255, steep: 255 / Math.max( mid( above, 4, 3 ), 1 ) - 1 };
+	// ( told from its height: the map's fourth number is the climate in a wide land )
+	const wide = size / MAP, [ a0, a1, b0, b1 ] = [ height[ k ], height[ k + 1 ], height[ k + MAP ], height[ k + MAP + 1 ] ], along = ( a1 - a0 ) * ( 1 - v ) + ( b1 - b0 ) * v, across = ( b0 - a0 ) * ( 1 - u ) + ( b1 - a1 ) * u;
+	return { high: mid( height, 1, 0 ), wooded: mid( above, 4, 1 ) / 255, steep: Math.hypot( along, across ) / wide };
 
 }

@@ -1,4 +1,4 @@
-// needs: frame.wgsl, shares.wgsl, damp.wgsl and washed.wgsl ( of the water ), rained.wgsl
+// needs: frame.wgsl, shares.wgsl, ways.wgsl, worked.wgsl, damp.wgsl and washed.wgsl ( of the water ), rained.wgsl
 // What the ground is at a place: the surfaces that lie there, by how steep and wet it is, what grows over it and how near the
 // sea is, laid into each other by their height, so that sand fills the gaps between stones and turf stands over both.
 //
@@ -17,7 +17,7 @@ struct Layer { wide: f32, high: f32, middle: f32, grain: f32, mean: vec3f, sheer
 const BLACK = vec3f( 0.2, 0.185, 0.19 );
 const ASH = vec3f( 0.62, 0.58, 0.58 );
 
-struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32 }     // the last: how deep rain stands there, metres
+struct Surface { colour: vec3f, rough: f32, faces: vec3f, open: f32, through: f32, pool: f32, worked: f32 }     // the last two: how deep rain stands there, metres; and how much of it people have made
 struct Taken { colour: vec3f, high: f32, slope: vec2f, rough: f32, open: f32 }
 /** How one surface lies at a place: the three pieces that meet there, each moved by x and y and turned by z, and how much of each is seen; and how much of what one look at the whole square tells takes their place; and how wide that look is, in doublings of the square. */
 struct Laid { at: array<vec3f, 3>, w: vec3f, whole: f32, wide: f32 }
@@ -230,6 +230,10 @@ fn crownsAt( at: vec2f, covers: f32 ) -> vec4f {
 
 /** 1 in a world whose woods stand on the map alone ( format.ts `crowned` ) */
 override CROWNED: f32 = 0;
+/** 1 where trees are sown round the eye, and the painted ones have to go over into them */
+override SOWN: f32 = 0;
+/** how much of its trees stand there as pictures of themselves ( things/sown.wgsl ): whoever asks for the ground says so, and nobody has where it is all painted */
+var<private> treesStand: f32 = 0;
 /** from where on the ground of a wood is seen as its crowns, metres */
 const CROWNS = vec2f( 250, 700 );
 /** How wide a crown is and how high it stands out, metres. */
@@ -253,6 +257,10 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	let small = lies.small;
 	let soaked = lies.soaked;
 	let over = at.y - frame.lens.w;
+	// ( what people have made of it. Where that is all there is, nothing under it is looked at )
+	var lain = workedAt( at, n, dx, dy, wide, near, far, ( 1 - lies.dry ) * ( 1 - lies.snows ) );
+	lain.cover *= smoothstep( -0.5, 0.1, over );
+	let hidden = lain.cover > 0.995;
 
 	// ---- the loose ground, seen from above, and from its side where a step in it stands steep: laid from above it would be
 	// drawn out into stripes there. ( The step is told by the triangle: the way it faces is smoothed over the edge of a step. )
@@ -282,8 +290,8 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	var stands: array<f32, 3>;
 	var many = 0u;
 	// ( what closed snow lies over from so far off that its own small rises are finer than a pixel is not asked for: nothing of it is left below )
-	let buried = bare <= 0.005 && wide > 0.6 && snowOn( at, n, seen.w, 1.0, wide ) >= 1;
-	if ( bare < 0.995 && ! buried ) {
+	let buried = lain.cover <= 0 && bare <= 0.005 && wide > 0.6 && snowOn( at, n, seen.w, 1.0, wide ) >= 1;
+	if ( bare < 0.995 && ! buried && ! hidden ) {
 
 		// ( sand passes into the sand of the sea's floor without an edge )
 		let blends = select( 0.022, 0.2, over < 0.3 );
@@ -353,7 +361,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	// ---- bare rock, seen from the side it shows
 	var face = 0.5;
 	var cracks = vec3f( 0 );
-	if ( bare > 0.005 ) {
+	if ( bare > 0.005 && ! hidden ) {
 
 		let hard = smoothstep( 0.4, 0.6, what.x );
 		let layer = select( LIME, CLIFF, hard > 0.5 );
@@ -445,9 +453,12 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 		let holds = bare * climbs * ( 1 - lies.dry ) * smoothstep( 3.0, 9.0, over ) * smoothstep( 0.05, 0.75, 0.9 * n.y + 0.42 * lies.broad + 0.3 * close + 0.5 * cracks.x + 0.35 * ( seen.z - 0.3 ) );
 		// ( and in open grass one stands by itself here and there, and a few together in the hollows: without them nobody can tell a slope of a kilometre from a lawn )
 		let strays = lies.share[ TURF ] * ( 1 - bare ) * climbs * ( 1 - lies.dry ) * ( 0.05 + 0.5 * smoothstep( 0.12, 0.5, wanderSeen( at.xz + 911, 270, wide ) + 0.5 * ( seen.z - 0.3 ) ) );
+		// ( where the earth is thin trees root in the cracks of the rock, and only on a wall they do not, as they are sown near by: things/growth.ts )
+		let rooted = 1 - mix( bare, max( smoothstep( 0.72, 0.6, n.y ), 0.3 * bare ), SOWN );
+		// ( beside trees that stand there those of a wall are told from real ones a long way off; and what grows under them, which has no pictures so far off, is half as many crowns )
 		// ( whoever looks along the ground sees that they lie flat on it, and is shown them only from farther off )
 		let down = smoothstep( 0.1, 0.45, abs( dot( n, normalize( frame.eye.xyz - at ) ) ) );
-		let covers = smoothstep( CROWNS.x, CROWNS.y, far * mix( 0.36, 1.0, down ) ) * max( max( 1.25 * lies.share[ WOOD ] * ( 1 - bare ), strays ), 0.85 * holds );
+		let covers = smoothstep( CROWNS.x, CROWNS.y, far * mix( 0.36, 1.0, down ) ) * max( max( 1.25 * lies.share[ WOOD ] * rooted, strays ) * ( 1 - treesStand * mix( 1.0, 0.5, smoothstep( 1000.0, 2400.0, far ) ) ), 0.85 * holds * mix( 1.0, smoothstep( 600.0, 1600.0, far ), treesStand ) );
 		if ( covers > 0.01 ) {
 
 			let upright = n.y < 0.5;
@@ -458,7 +469,8 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 			let tone = clamp( 0.24 + 0.7 * kinds + 0.45 * lies.broad + 0.25 * close + 0.3 * ( one.y - 0.4 ) * fine, 0.0, 1.0 );
 			// ( what is left between them lies in their shade )
 			let shaded = mix( 1.0, 0.45, min( covers, 1.0 ) * fine );
-			let green = mix( vec3f( 0.014, 0.031, 0.013 ), vec3f( 0.042, 0.066, 0.018 ), tone ) * mix( 0.35, 1.25, high );
+			// ( and a wood that stands is half in its own shade, which a slope that is only painted is not )
+			let green = mix( vec3f( 0.014, 0.031, 0.013 ), vec3f( 0.042, 0.066, 0.018 ), tone ) * mix( 0.35, 1.25, high ) * mix( 1.0, 0.5, SOWN * smoothstep( 0.35, 1.0, wide / CROWN ) );
 			let e = mix( min( covers, 1.0 ) * 0.9, smoothstep( 0.0, 0.3 + 1.5 * wide / CROWN, one.x ), fine );
 			colour = mix( colour * shaded, green, e );
 			let steps = 0.75 * fine * one.zw;
@@ -471,8 +483,22 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 
 	}
 
+	// ---- the ways and what is worked lie over all of that
+	if ( lain.cover > 0 ) {
+
+		colour = mix( colour, lain.colour, lain.cover );
+		bump = mix( bump, vec3f( lain.bump.x, 0, lain.bump.y ), lain.cover );
+		// ( as flat as water lies )
+		bump = mix( bump, vec3f( 0, -1 / max( n.y, 0.3 ), 0 ), lain.cover * lain.level );
+		rough = mix( rough, lain.rough, lain.cover );
+		open = mix( open, lain.open, lain.cover );
+		through = mix( through, lain.through, lain.cover );
+
+	}
+
 	// ---- and snow over both: it fills what is uneven, and light comes a little way through it
-	let snow = snowOn( at, n, seen.w, mix( 0.5, face, bare ), wide );
+	// ( where people go it does not stay whole )
+	let snow = snowOn( at, n, seen.w, mix( 0.5, face, bare ), wide ) * ( 1 - 0.5 * lain.cover );
 	if ( snow > 0 ) {
 
 		colour = mix( colour, vec3f( 0.8, 0.84, 0.88 ), snow );
@@ -513,6 +539,6 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 	rough = roughOf( rough, wet );
 	bump *= 1 - 0.8 * wet.x;
 	let faces = normalize( n - ( bump - n * dot( n, bump ) ) );
-	return Surface( colour, rough, faces, open, through, pool );
+	return Surface( colour, rough, faces, open, through, pool, lain.cover );
 
 }

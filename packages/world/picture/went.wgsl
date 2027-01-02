@@ -24,9 +24,9 @@ const SKY = 1e5;
 	let now = frame.still * p;
 	// ( what tells of itself what it is has no room for how far it went, and says instead how little it stays where it is: guests/writes.wgsl )
 	let told = textureLoad( moves, id.xy, 0 );
-	let itself = told.w > 500;
+	let itself = told.w > 1700;
 	let was = frame.before * vec4f( p.xyz - select( told.xyz, vec3f( 0 ), itself ), 1 );
-	var fresh = select( 0.0, ( told.w - 1000 ) / 100, itself );
+	var fresh = select( 0.0, ( told.w - 1800 ) / 100, itself );
 	if ( all( id.xy < textureDimensions( laid ) ) ) { fresh = max( fresh, textureLoad( laid, id.xy, 0 ).r ); }
 	textureStore( colour, id.xy, vec4f( soft( max( light.rgb, vec3f( 0 ) ) ) * frame.sunlight.w, 1 ) );
 	textureStore( ahead, id.xy, vec4f( select( - SKY, - now.w, depth > 0 ), 0, 0, 0 ) );

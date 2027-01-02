@@ -5,7 +5,7 @@
 // of. light/faces.wgsl and shown.wgsl read that again.
 
 /** The number of all that says itself what it is ( light/faces.wgsl `SAYS_ITSELF` ). */
-const SAYS = 1000.0;
+const SAYS = 1800.0;
 /** What is added to it for one that flies about: how little the last pictures tell of it, in hundredths ( picture/went.wgsl ). */
 const FLIES = 50.0;
 

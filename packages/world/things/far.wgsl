@@ -1,4 +1,4 @@
-// needs: frame.wgsl, ways.wgsl, own.wgsl, stand.wgsl, rained.wgsl
+// needs: frame.wgsl, ways.wgsl, own.wgsl, stand.wgsl, sown.wgsl, rained.wgsl
 // A plant far away, from the pictures that were taken of it. Each pixel looks into one of the four taken from nearest to where the
 // eye is, the more often the nearer it is, and finds in it what its own look would have met: so they are one that turns with the eye.
 //
@@ -10,7 +10,7 @@
 // seen; on the way in from afar it gives its place to the plant itself in the same way.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var<storage, read> stands: array<Stand>;
-@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 128>;
+@group( 0 ) @binding( 2 ) var<uniform> balls: array<vec4f, 256>;
 @group( 0 ) @binding( 3 ) var<storage, read> seen: array<u32>;
 @group( 0 ) @binding( 4 ) var colours: texture_2d_array<f32>;       // portray.wgsl; the colours as light
 @group( 0 ) @binding( 5 ) var faces: texture_2d_array<f32>;
@@ -33,8 +33,9 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	let t = stands[ id ];
 	let sheet = t.sheet;
 	let ball = vec4f( balls[ sheet ].xy, abs( balls[ sheet ].zw ) );
-	let r = ball.y * t.size;
-	let middle = t.at + upOf( t ) * ball.x * t.size;
+	let faint = select( 1, faintOf( ball.y * t.size, distance( t.at, frame.eye.xyz ), frame.lens.y ), balls[ sheet ].z < 0 && SQUARE < 0 );
+	let r = ball.y * t.size * faint;
+	let middle = t.at + upOf( t ) * ball.x * t.size * faint;
 	let away = distance( frame.eye.xyz, middle );
 	let to = select( frame.sun.xyz, ( frame.eye.xyz - middle ) / away, SQUARE < 0 );
 	let across = normalize( select( vec3f( to.z, 0, -to.x ), vec3f( 1, 0, 0 ), abs( to.y ) > 0.999 ) );
@@ -51,6 +52,7 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	o.id = vec2u( id, sheet );
 	let reach = clamp( t.wide * frame.lens.y / ball.z, NEAREST, ball.w );
 	o.there = select( clamp( ( distance( t.at, frame.eye.xyz ) / reach - BEGINS ) / ( 1 - BEGINS ), 0.0, 1.0 ), 1.0, ALL );
+	if ( SQUARE < 0 && sowing.reach > 0 && f32( id ) >= sowing.kept ) { o.there *= treesAt( t.at ); }
 	return o;
 
 }

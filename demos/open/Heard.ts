@@ -38,6 +38,9 @@ export class Heard implements Guest {
 	private score: Score | null = null;
 	private readonly occasions = new Occasions();
 	private readonly lies = new Map<Around, Sounding>();
+	/** a number for each of those that tell what happens */
+	private readonly named = new WeakMap<Happens, number>();
+	private names = 0;
 	private readonly events = new Map<string, { held: Sounding | null; done: boolean }>();
 	private sung: number | null = null;
 	private trod: { x: number; z: number; gone: number; since: number; left: boolean } | null = null;
@@ -157,9 +160,13 @@ export class Heard implements Guest {
 	private happenings( hearing: Hearing, time: number ): void {
 
 		const { world, events } = this, now = new Set<string>();
-		world.guests.forEach( ( guest, g ) => {
+		world.guests.forEach( ( guest ) => {
 
-			if ( guest instanceof Happens ) guest.happenings.forEach( ( { name, of: { kind, when, until, at } }, k ) => {
+			if ( ! ( guest instanceof Happens ) ) return;
+			// ( not by its place among the guests, which changes as beasts come and go )
+			const g = this.named.get( guest ) ?? this.names ++;
+			this.named.set( guest, g );
+			guest.happenings.forEach( ( { name, of: { kind, when, until, at } }, k ) => {
 
 				const as = HAPPENS[ name.split( '@' )[ 0 ] ], key = `${ g } ${ k } ${ name } ${ when }`, age = time - when;
 				if ( ! as ) return;
