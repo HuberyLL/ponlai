@@ -12,7 +12,7 @@
 //   `open`      how open the sky is, for the colour step;
 //   `now`       the lamp's way and breadth, the weather's numbers, and the stroke of lightning that burns.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
-import { roundsIn } from '../detail/Rota.ts';
+import { ROUNDS, roundsIn } from '../detail/Rota.ts';
 import { PLAIN_AIR } from '../clouds/Air.ts';
 import type { Book } from '../clouds/Book.ts';
 import type { BookFile } from '../clouds/BookIndex.ts';
@@ -200,9 +200,9 @@ export class LiveSky {
 
 		// ( the stroke that a sky is made ready with counts wherever it is: it is there for its shaders )
 		const { share: storms, field, up: hang } = skies.strikes( t, view.eye ), struck = clock_ + ( strikes ?? 0 ), next = strikes === undefined ? strokeNext( told.seed, struck, storms, AHEAD, field, hang ) : strokeNext( told.seed, struck, 1, AHEAD, undefined, told.lift ), of = next && ( strikes !== undefined || this.sees( next, view ) ) ? next : null, burns = of ? flares( of, struck ) : 0, dims = of && field ? nearBy( of, view.eye ) : 1, flash = of ? { id: of.id + 1, bolt: of.bolt, light: of.light.map( ( v ) => v / unit * dims ) as unknown as V3 } : undefined;
-		// ( a sky that is not shown yet, and one that stands still, gets all it can in each frame )
-		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : hurries ? PACE : this.paceFor( Math.hypot( ...this.goes ) ), ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, after = goes > 0 ? does.ahead * told.pace : 0, { through } = rest;
-		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even, beside: Boolean( told.climes?.length ) }, sheets: weather.sheets, showers: wets ? weather.showers.map( ( q ) => q.wide < BROAD ? { ...q, thick: q.thick * wets( q.at ) } : q ) : weather.showers, soon: { after, sheets: skies.sheets( t + after ) }, winds: skies.winds, seconds: Math.max( seconds, 1 / 240 ), own: goes, share: hurries ? 1 : roundsIn( seconds ), gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does, waits );
+		// ( a sky that is not shown yet, and one that stands still, gets all it can in each frame, a whole round: so what was seen before gets a round older, or it would count for so much that what is new could only shift it, over and over, till it rings )
+		const hurries = !! pace || ! this.shown, does = { ...this.frames < HASTY ? HASTE : hurries ? PACE : this.paceFor( Math.hypot( ...this.goes ) ), ...pace }, goes = ( s - ( this.second ?? s ) ) * told.pace, old = seconds > 0 ? Math.max( seconds, 1 / 240 ) : 1 / ROUNDS, after = goes > 0 ? does.ahead * told.pace : 0, { through } = rest;
+		clouds.frame( { t, lit: { ...lamp, eye: view.eye, ground: GROUND, thick: THICK, under: weather.under, even: weather.even, beside: Boolean( told.climes?.length ) }, sheets: weather.sheets, showers: wets ? weather.showers.map( ( q ) => q.wide < BROAD ? { ...q, thick: q.thick * wets( q.at ) } : q ) : weather.showers, soon: { after, sheets: skies.sheets( t + after ) }, winds: skies.winds, seconds: old, own: goes, share: hurries ? 1 : roundsIn( seconds ), gain: this.unit / unit, flash }, [ { sight: main, view }, { sight: rest, view: { eye: view.eye, round: true, size: ROUND, toward: onTheMap( view ) } } ], does, waits );
 		this.unit = unit;
 		this.second = s;
 		this.frames ++;
