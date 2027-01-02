@@ -53,6 +53,8 @@ const DARK = 0.05, OPENS = 0.35, MOST = 2.5;
 const ENTERS = 3.5;
 /** for so many pictures after the eye has leapt the light round it still comes in, and the lens goes along with it at once */
 const COMING = 40;
+/** how fast the sea of clouds goes along with the weather over the eye, a second: who flies out from under a storm is soon past it, and no sea of clouds sinks by a hundred metres at once */
+const SINKS = 0.9;
 /** for each stop of the light that the mist over the eye keeps, how much the lens opens */
 const UNDER = 0.7;
 /** and for each that the air of the place keeps ( Airs.ts ) */
@@ -113,7 +115,7 @@ export class Sky {
 	private heard: { open: number; bright: number; ground: number; under: number; /** what the lamp and what the sky send on level ground in the open */ falls: readonly [ number, number ] } | null = null;
 	/** The same as the eye has got used to it, by how many stops it opens further where little of the light comes down to it, how far the sky is hidden there, 0 to 1, and by how many stops it opens because the land throws little back; how many stops the air of the place
 	 * keeps, and by how many it closes for a bright side of the sky */
-	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), dusty: new Follows( 1.2 ), squint: new Follows( 1.2 ), wider: new Follows( ENTERS ), hidden: new Follows( ENTERS ), dark: new Follows( ENTERS ) };
+	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), under: new Follows( 1.2 ), dusty: new Follows( 1.2 ), squint: new Follows( 1.2 ), wider: new Follows( ENTERS ), hidden: new Follows( ENTERS ), dark: new Follows( ENTERS ), much: new Follows( SINKS ), bands: new Follows( SINKS ), thick: new Follows( SINKS ) };
 	/** what the land under the eye has of its own in the sky */
 	private own: OwnSky | undefined;
 	/** how a picture leans at the place where the eye is */
@@ -266,6 +268,7 @@ export class Sky {
 		this.look( still, sea );
 		// ( where the next clouds have not come yet it waits for them )
 		if ( live.ready( next ) ) this.s = next;
+		for ( const [ name, now ] of Object.entries( pooledBy( this.told!, this.s, this.view!.eye ) ) ) this.used[ name as keyof Pooled ].after( now, Math.max( seconds, 1 / 60 ) );
 		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true, wets: wets && ( ( [ x, y ] ) => wets( x, - y ) ), own } );
 		this.hasty --;
 		this.tell();
@@ -313,7 +316,7 @@ export class Sky {
 	get rains(): Rains { return rainsAt( this.told!, this.s, this.view!.eye ); }
 
 	/** How much mist lies in the hollows of the land. */
-	get pooled(): Pooled { return pooledBy( this.told!, this.s, this.view!.eye ); }
+	get pooled(): Pooled { const { much, bands, thick } = this.used; return { much: much.value ?? 0, bands: bands.value ?? 0, thick: thick.value ?? 1 }; }
 
 	/** How much dust the wind has raised where the land is dry, 1 as on a quiet day. */
 	get raised(): number { return raisedBy( this.told!, this.s, this.view!.eye ); }
