@@ -9,6 +9,8 @@
 // same surface at that moment ( after Losasso and Hoppe, Geometry Clipmaps, 2004, and Strugar, Continuous Distance-Dependent
 // Level of Detail, 2010, for ground that is not a map of heights ).
 
+/** The cooked world that a page opens and a tool works on where neither is told of another: a folder of artifacts/world. */
+export const WORLD = 'realm';
 /** the side of a tile of level 0, metres, its steps, and the level whose tiles are always there; of a world too wide for that, the widest it has */
 export const SIDE = 32, STEPS = 64, TOP = 5;
 

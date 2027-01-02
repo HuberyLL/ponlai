@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds what stands in the open world, plants, stones, buildings and what people use, for the detail system: node tools/world/things.mjs [--only=name,…] [--threads=4]
 //
-// Each is grown whole from the island's numbers, taken through packages/render/detail with every coarser level of it, and
+// Each is grown whole from the numbers of game/content, taken through packages/render/detail with every coarser level of it, and
 // kept without the levels that are finer than an eye on foot can tell ( `least`, metres ), which are most of its bytes.
 // Then all are joined into one: artifacts/world/things/{things.json,nodes.bin,blocks.bin,parts.bin,corners.bin,triangles.bin,
 // sheets.bin}. Needs no graphics card. What has been built stays in things/<name>/ until it is asked for by --only, with another `least` or in another form ( Pack.ts `FORM` ); its colours are always those of today.

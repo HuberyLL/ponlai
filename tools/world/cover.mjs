@@ -10,9 +10,10 @@
 import '../kit/help.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { WORLD } from '../../packages/world/data.ts';
 import { COVER, ENTRY, LEAST, MOST, ONE } from '../../packages/world/things/format.ts';
 
-const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), name = process.argv[ 2 ] ?? 'coast', world = path.join( root, 'artifacts/world', name ), light = path.join( root, 'artifacts/world/light' );
+const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), name = process.argv[ 2 ] ?? WORLD, world = path.join( root, 'artifacts/world', name ), light = path.join( root, 'artifacts/world/light' );
 const wordsOf = ( file ) => { const b = readFileSync( file ); return new Uint32Array( b.buffer, b.byteOffset, b.length / 4 ); }, told = ( file ) => JSON.parse( readFileSync( file, 'utf8' ) );
 const { size } = told( path.join( world, 'world.json' ) ), { things } = told( path.join( root, 'artifacts/world/things/things.json' ) ), { sets, materials } = told( path.join( light, 'points.json' ) );
 /** the crowd that only the near needs ( format.ts ) */

@@ -11,6 +11,8 @@ const RAIL = { near: 8, far: 60, low: 0.26, steep: 0.87 };
 /** on foot one gets up what is no higher than this, metres, and what rises no more than so much for each metre */
 const STEP = 0.2, STEEP = 0.9;
 const SKIES: readonly SkyName[] = [ 'fair', 'cloudy', 'overcast', 'rain', 'storm' ];
+/** where one begins in the great world: in a meadow before a lone mountain; and in a world too small to have that place */
+const MEADOW = { x: - 4008, z: 4392, turn: - 2.16, lift: 0.03 }, MIDDLE = { x: 0, z: 1500, turn: 0, lift: - 0.08 };
 const SPEED: Record<Way, number> = { walk: 5, fly: 40, above: 18 };
 /** in the air one goes faster the higher one is over the ground: by so many metres twice as fast, and so many times at most */
 const LOFTY = 160, SWIFT = 9;
@@ -34,12 +36,12 @@ export class Walker {
 
 	constructor( canvas: HTMLCanvasElement, world: OpenWorld, query: URLSearchParams ) {
 
-		const n = ( name: string, or: number ): number => Number( query.get( name ) ?? or );
+		const n = ( name: string, or: number ): number => Number( query.get( name ) ?? or ), from = world.cooked.size / 2 > Math.max( - MEADOW.x, MEADOW.z ) ? MEADOW : MIDDLE;
 		this.world = world;
-		this.eye = [ n( 'x', 0 ), n( 'y', 200 ), n( 'z', 1500 ) ];
+		this.eye = [ n( 'x', from.x ), n( 'y', 200 ), n( 'z', from.z ) ];
 		this.on = [ ...this.eye ];
-		this.turn = n( 'turn', 0 );
-		this.lift = n( 'lift', - 0.08 );
+		this.turn = n( 'turn', from.turn );
+		this.lift = n( 'lift', from.lift );
 		this.hour = n( 'hour', 9.2 );
 		this.hours = n( 'hours', 0 );
 		this.weather = ( query.get( 'weather' ) as SkyName | null ) ?? 'fair';

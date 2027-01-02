@@ -7,6 +7,7 @@
 // interface is `world.html?ui`.
 import type { InterfaceDevice } from '../../packages/ui/index.ts';
 import type { PictureSpot } from '../../packages/ui/sentences.ts';
+import { WORLD } from '../../packages/world/data.ts';
 import { groundOf } from './land.ts';
 import { Overlay } from './Overlay.ts';
 import { SCENES, type Scene } from './scenes.ts';
@@ -54,7 +55,7 @@ export async function startUi( place: string ): Promise<void> {
 		return kept.get( i )!;
 
 	};
-	const [ land, poses ] = await Promise.all( [ groundOf( 'coast' ), fetch( `${ folder }eye.json` ).then( async ( r ) => await r.json() as Pose[] ).catch( (): Pose[] => [ [ - 60, 12, 560, - 0.7, 0, 55 ] ] ) ] );
+	const [ land, poses ] = await Promise.all( [ groundOf( WORLD ), fetch( `${ folder }eye.json` ).then( async ( r ) => await r.json() as Pose[] ).catch( (): Pose[] => [ [ - 4008, 180, 4392, - 2.16, 0.03, 55 ] ] ) ] );
 	let t = 0;
 	const pose = () => poses[ Math.floor( t * 24 + 0.01 ) % poses.length ], wide = () => 900 * canvas.width / canvas.height;
 	const eye = {

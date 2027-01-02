@@ -760,7 +760,7 @@ export const realm: Recipe = {
 	},
 	lays: { sand: { of: 'grains', wear: 3, rests: 0.62 } },
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0, snow: 2800, dry: { area: SANDS, edge: 2200, rough: 1800 }, cold: { area: FROZEN, edge: 2800, rough: 1500 }, burnt: BURNT },
-	waters: {
+	liquids: {
 		// the ring round the great mountain holds nothing up, not even a feather; the river from each of its corners has a colour of its own; where the flood was dammed three times stands what ran out of the one with nine heads
 		sea: {
 			weak: { line: [ ...MOAT, MOAT[ 0 ] ], width: 1900, rough: 200 }, red: { line: REDWATER, width: 1300, rough: 200 }, silt: { line: EASTERN, width: 1300, rough: 200 }, green: { line: GREENWATER, width: 1200, rough: 200 },

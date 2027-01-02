@@ -1,11 +1,8 @@
 // The render pipeline's creatures entry point: what an animal is told by.
 //
-// The creatures (creature/) are plain code. This entry point is apart from the headless one (data.ts)
-// because the island's chunk worker loads that one, and the world generator's pin
-// (island/world/WorldSeed.ts `WORLD_GENERATOR.sources`) hashes what the worker loads: a change to how
-// a coat grows must not reach it while no creature of these stands in the world. Every file it loads
-// imports relative paths only (tools/repo/verify-layers.mjs), and it loads in plain node
-// (tools/repo/verify-entry-points.mjs).
+// The creatures (creature/) are plain code. This entry point is apart from the headless one (data.ts), so
+// that whoever wants numbers alone does not load how a coat grows. Every file it loads imports relative
+// paths only (tools/repo/verify-layers.mjs), and it loads in plain node (tools/repo/verify-entry-points.mjs).
 export type { Act, Hold } from './creature/Act.ts';
 export type { Tone } from './creature/Coat.ts';
 export type { Creature, Leather, EyeLook, HornLook } from './creature/Creature.ts';

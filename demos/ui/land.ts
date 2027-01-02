@@ -1,4 +1,4 @@
-// The land the interface's map shows: a cooked world's (tools/world/), whose heights, woods and rivers its files tell; where none is cooked, an island of a few waves.
+// The land the interface's map shows: a cooked world's (tools/world/), whose heights, woods and rivers its files tell; where none is cooked, a land of a few waves.
 import type { Land } from '../../packages/ui/sentences.ts';
 import { MAP } from '../../packages/world/data.ts';
 
