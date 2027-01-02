@@ -30,6 +30,12 @@ const GROWS = 0.016;
 /** and the farther in it is, the longer: what is seen through half of it shows half as much */
 const DEEPER = 2.2;
 fn longAt( t: f32 ) -> f32 { return max( mix( 1.8, 1.0, smoothstep( 60.0, 900.0, t ) ) * SHORTEST, GROWS * t * ( 1.0 + t / 14000.0 ) ); }
+/** where it is so thin that a step takes less than this of what comes, the step is longer, up to so many times, but not over so many metres: longer ones would show in the lumps of what hangs there */
+const THIN = 0.06;
+const LONGER = 3.0;
+const LONGEST = 110.0;
+/** m: so far on what has been found of the lamp's way to it still holds */
+const LIT = 80.0;
 /** over its face it thins out little by little: so thick it still is there, and over how many metres that falls to a third */
 const VEIL = 0.035;
 const VEILS = 230.0;
@@ -117,9 +123,12 @@ fn endsAt( shifted: vec2f ) -> f32 {
 	let c = dot( way, frame.sun.xyz );
 	var lamp_ = Lamplight( vec3f( 0 ), vec3f( 0 ) );
 	var asked = -1.0;
-	// ( the way of the lamp's light to every other step: the pictures after this one ask at the steps between )
+	// ( the way of the lamp's light to some of the steps alone: the pictures after this one ask at others )
 	var deep = 0.0;
-	var known = false;
+	var known = -1.0;
+	// ( by how much the last step was longer, and how thick it was where that began: what lies on that part is told by both its ends, or the way into each lump would be passed over )
+	var more = 0.0;
+	var began = 0.0;
 	t += turn * longAt( t );
 	for ( var k = 0; k < MANY && t < stop && left > ENOUGH; k ++ ) {
 
@@ -148,7 +157,8 @@ fn endsAt( shifted: vec2f ) -> f32 {
 				left *= part_;
 
 			}
-			known = false;
+			known = -1.0;
+			more = 0.0;
 			// ( by its own part of it: else all ways of a neighbourhood would come upon the face in the same few steps, and show them )
 			t += goes * mix( 0.72, 1.0, fract( turn + f32( k ) * 0.618034 ) ) + 0.01;
 			continue;
@@ -157,12 +167,17 @@ fn endsAt( shifted: vec2f ) -> f32 {
 		// ( close to the eye there is less of it: one sees where one goes )
 		let here = thickAt( p, m, t );
 		let much = here.x * close;
-		if ( much > 1e-5 ) {
+		let holds = much * long + 0.5 * ( began + much ) * more;
+		began = much;
+		more = max( min( long * clamp( THIN / max( much * long, 1e-6 ), 1.0, LONGER ), LONGEST ) - long, 0.0 );
+		if ( t + long + more > stop ) { more = 0.0; }
+		if ( holds > 1e-4 ) {
 
 			if ( asked < 0.0 || t > 1.35 * asked ) { lamp_ = lampAt( p ); asked = t; }
 			// how much of it the lamp's light has come through: near by with all its lumps, farther off by the map
-			if ( ! known ) {
+			if ( t > known ) {
 
+				known = t + max( LIT, 1.5 * ( long + more ) );
 				var q = p + frame.sun.xyz * 45.0;
 				deep = 95.0 * thickAt( q, poolAt( q.xz ), t ).x;
 				q = p + frame.sun.xyz * 150.0;
@@ -174,7 +189,6 @@ fn endsAt( shifted: vec2f ) -> f32 {
 				deep *= POOL * pools.size.w;
 
 			}
-			known = ! known;
 			// ( light that is turned again and again goes farther in and forgets where it came from: Wrenninge 2013 )
 			var sunny = 0.0;
 			var part = 1.0;
@@ -190,14 +204,14 @@ fn endsAt( shifted: vec2f ) -> f32 {
 			let over = max( max( m.x - p.y, 0.0 ), m.z * max( m.y + BAND - p.y, 0.0 ) * step( abs( p.y - m.y ), BAND ) );
 			let open = 0.5 + 0.5 * exp( - over / 160.0 );
 			let adds = lamp_.sun * sunPast( p, 0u ) * sunny * mix( 0.34, 0.94, here.y ) / ( 4.0 * PI ) + lamp_.round * open * mix( 0.54, 1.0, here.y ) / PI;
-			let part_ = exp( - much * long );
+			let part_ = exp( - holds );
 			light += left * ( 1.0 - part_ ) * adds;
 			off += left * ( 1.0 - part_ ) * t;
 			all_ += left * ( 1.0 - part_ );
 			left *= part_;
 
 		}
-		t += long;
+		t += long + more;
 
 	}
 	// ( a look ends where a hundredth is left: that goes too, or what stands behind closed clouds would have to be lit for it )
