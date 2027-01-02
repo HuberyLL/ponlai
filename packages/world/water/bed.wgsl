@@ -98,6 +98,7 @@ fn still( i: Whole ) -> @location( 0 ) vec4f {
 	let ground = groundUnder( at );
 	let level = min( r.level, ground + mix( 0.5 + 0.35 * r.half, 0.15, smoothstep( 0.2, 0.6, r.falls ) ) );
 	let runs = riverRuns( r, max( level - ground, 0.05 ) );
+	// ( no faster than this: Shallows.ts `RUNS` )
 	let slower = min( 1.0, 3.0 / max( length( runs.xy ), 1e-3 ) );
 	return vec4f( level - P.level, slower * runs.x, - slower * runs.y, 1.0 + clamp( r.falls, 4e-4, 0.12 ) );
 
@@ -191,7 +192,8 @@ fn settle( @builtin( global_invocation_id ) id: vec3u ) {
 	if ( still.w > 0.5 ) {
 
 		// ( Manning's law turned round: so rough that it runs here as rivers.wgsl says. It counts on the bed's stones as a mountain stream has them, twice what gravel alone does )
-		let h = max( still.x - own, 0.05 );
+		// ( and where the ground is said to lie less deep than it does, by the depth that is left )
+		let h = clamp( still.x - own, 0.05, P.deepest );
 		rough = P.stony * clamp( sqrt( still.w - 1.0 ) * pow( h, 0.6667 ) / max( length( still.yz ), 0.05 ), 0.03, 0.12 );
 
 	}

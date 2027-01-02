@@ -13,7 +13,9 @@ const BANK = 0.8;
 const PIECES = 8;
 
 export const widthOf = ( flow: number ): number => WIDE * Math.sqrt( flow / 1e6 );
-export const depthOf = ( flow: number ): number => 0.3 + DEEP * widthOf( flow );
+/** how deep a river of a width is cut in its middle, metres */
+export const deepIn = ( width: number ): number => 0.3 + DEEP * width;
+export const depthOf = ( flow: number ): number => deepIn( widthOf( flow ) );
 
 type Place = readonly number[];
 /** A stretch of a river as the terrain generator tells it ( packages/terrain/processes/water.ts ): a curve from a past q to b, joined to p where there is one, and the ground whose water runs in it, m². */
