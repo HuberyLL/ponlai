@@ -3,7 +3,7 @@
 // The sky's axes are x east, y north, z up from the sea; the world's are x east, y up, z south. A sky goes on from second to
 // second and cannot leap: for another hour or another weather it is made anew, which takes about two seconds, and
 // `ready` tells when that is done. A picture may have another size than the last one: the sky goes on.
-import { Book, ClearSky, HASTE, PLAIN_AIR, RIMS, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
+import { Book, ClearSky, HASTE, PLAIN_AIR, RIMS, shadersOf, viewOf, type BookFile, type Land } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, moonShines, NO_LEAN, nameAt, pooledBy, RAINBOW, raisedBy, SHADERS, rainsAt, strokeAt, sunAt, type Clime, type Lean, type OwnSky, type Pooled, type Rains, type Screen, type SkyName, type Told } from '../../render/heavens/index.ts';
 import { Follows, type Vec, type View } from '../maths.ts';
@@ -97,6 +97,7 @@ export class Sky {
 	private lost: Error | null = null;
 	/** m by which the low clouds hang higher than over the sea */
 	lift = 0;
+	private land?: Land;
 	/** the sky's own second, which stands still until it is shown */
 	private s = 0;
 	/** how many pictures it stands yet at its first second, after a stroke that was not of its weather */
@@ -154,8 +155,13 @@ export class Sky {
 
 	}
 
-	/** The land under it reaches so high over its sea, metres. */
-	over( high: number ): void { this.lift = Math.min( LIFTED, Math.max( 0, ( high - LOW_LAND ) * LIFTS ) ); }
+	/** The land under it: how high that reaches over its sea, metres, and where. */
+	over( high: number, land: Land ): void {
+
+		this.lift = Math.min( LIFTED, Math.max( 0, ( high - LOW_LAND ) * LIFTS ) );
+		this.land = land;
+
+	}
 
 	/** The places under it that have a weather of their own, metres east and south; before it is asked for the first time. */
 	apart( climes: readonly Clime[] ): void { this.climes = climes.map( ( one ) => ( { ...one, at: [ one.at[ 0 ], - one.at[ 1 ] ] } ) ); }
@@ -170,7 +176,7 @@ export class Sky {
 		const at = up( view.eye );
 		if ( ! live || live.isLeap( at ) || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || String( told.weathers.slice( 1 ) ) !== String( then ) ) {
 
-			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift, climes: this.climes }, size, at );
+			void this.begin( { seed: SKY_SEED, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ], ...then ], takes: 60, wind: WIND, comes: 15, lift: this.lift, climes: this.climes, land: this.land }, size, at );
 			return false;
 
 		}

@@ -5,6 +5,7 @@ export { type BookFile } from './BookIndex.ts';
 export { PLAIN_AIR, type Air } from './Air.ts';
 export { ClearSky, type SkyLamp } from './ClearSky.ts';
 export { Clouds, added, type Cloud, type Sheet as CloudSheet, type Shower } from './Clouds.ts';
+export { landOf, type Land } from './Land.ts';
 export { viewOf, type Round } from './Lists.ts';
 export { HASTE, type Pace } from './Live.ts';
 export { RIMS } from './Rounds.ts';

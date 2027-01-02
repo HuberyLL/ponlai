@@ -10,6 +10,7 @@ import { Rota } from '../detail/Rota.ts';
 import type { Book } from './Book.ts';
 import type { AirTables } from './ClearSky.ts';
 import type { CloudLight, Flash, Sheet, Shower } from './Clouds.ts';
+import { EASED } from './Eases.ts';
 import { ACROSS, BLOCK, HIGH, NETS, STRAYS, netsRound, type Round, type View } from './Lists.ts';
 import { RIMS, ROUND, Rounds, type Todo } from './Rounds.ts';
 import { shader } from './shaders.ts';
@@ -112,7 +113,7 @@ export class LiveClouds {
 	private readonly turns: Turns[] = [];
 	private readonly smooth: GpuSampler;
 	private readonly around: GpuSampler;
-	private readonly buffers: Record<'cells' | 'about' | 'peak' | 'crests' | 'spread0' | 'spread1' | 'roams' | 'lore' | 'tries' | 'asked' | 'deeper0' | 'deeper1' | 'next' | 'ways' | 'clouds' | 'sheets' | 'clouds1' | 'sheets1' | 'showers' | 'todo', GpuBuffer>;
+	private readonly buffers: Record<'cells' | 'about' | 'peak' | 'crests' | 'spread0' | 'spread1' | 'roams' | 'lore' | 'tries' | 'asked' | 'deeper0' | 'deeper1' | 'next' | 'ways' | 'clouds' | 'sheets' | 'clouds1' | 'sheets1' | 'showers' | 'todo' | 'both' | 'eases', GpuBuffer>;
 	private readonly numbers: Record<'N' | 'V' | 'F' | 'B' | 'C' | 'H' | 'ride', GpuBuffer>;
 	private readonly each: GpuBuffer[];
 	/** the numbers of trail.wgsl, for each of `TURNS` */
@@ -168,6 +169,7 @@ export class LiveClouds {
 			lore: kit.buffer( 'clouds, light of grains', ALL_GRAINS * 8 ), tries: kit.buffer( 'clouds, paths of grains', ALL_GRAINS * 4 ),
 			asked: kit.buffer( 'clouds, asked for', ( ASKED.ofBricks + Math.ceil( this.stock.places / 32 ) ) * 4 ), deeper0: kit.buffer( 'clouds, asked for by paths', deeper ), deeper1: kit.buffer( 'clouds, asked for by paths', deeper ), next: kit.buffer( 'clouds, free ways', NEXT * 4 ), ways: kit.buffer( 'clouds, paths', WAYS * WAY * 4 ),
 			clouds: kit.buffer( 'clouds, up', 32768 * CLOUD * 4 ), sheets: kit.buffer( 'clouds, sheets', MANY_SHEETS * SHEET * 4 ), clouds1: kit.buffer( 'clouds, up a little later', 32768 * CLOUD * 4 ), sheets1: kit.buffer( 'clouds, sheets a little later', MANY_SHEETS * SHEET * 4 ), showers: kit.buffer( 'clouds, showers', MANY_SHOWERS * SHOWER * 4 ), todo: kit.buffer( 'clouds, blocks', NETS * BLOCKS * 2 * 16 ),
+			both: kit.buffer( 'clouds, shades on their way', EASED * BLOCK ** 3 * 4 ), eases: kit.buffer( 'clouds, blocks on their way', EASED * 8 ),
 		};
 		this.numbers = { N: uniform( 'nets', NETS * 12 ), V: uniform( 'light', LIGHT ), F: uniform( 'falls', 8 ), B: uniform( 'baking', 4 ), C: uniform( 'cells', 8 ), H: uniform( 'sharing', 4 ), ride: uniform( 'ride', 8 ) };
 		this.trails = TURNS.map( () => uniform( 'trails', 24 ) );
@@ -288,7 +290,14 @@ export class LiveClouds {
 				}
 
 			} );
-			if ( todo.all > todo.shade ) part( 'shade', ( pass ) => step( 'shade.wgsl', 'hide', RIMS ).run( pass, { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, shade_out: this.shade }, todo.all - todo.shade ) );
+			if ( todo.all > todo.shade || todo.eases.many > 0 ) part( 'shade', ( pass ) => {
+
+				const own = { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, both: b.both, eases: b.eases }, does = ( entry: string, shade: Bindings, many: number ) => { if ( many > 0 ) step( 'shade.wgsl', entry, RIMS ).run( pass, { ...own, ...shade }, many ); };
+				does( 'hide', { shade_out: this.shade }, todo.eased - todo.shade );
+				does( 'find', { shade: this.shade }, todo.all - todo.eased );
+				does( 'ease', { shade_out: this.shade }, todo.eases.many );
+
+			} );
 			sights.forEach( ( { sight }, k ) => part( `air ${ k }`, ( pass ) => sight.veil( pass, seen, { ...RIMS, ...burning } ) ) );
 			sights.forEach( ( one, k ) => { if ( ! late( one ) ) look( part, one, k ); } );
 
@@ -379,7 +388,8 @@ export class LiveClouds {
 		} ) ) );
 		const { parts, heights } = this.lay( b.sheets, sheets, slice ), { parts: later } = this.lay( b.sheets1, soon.sheets, slice ), todo = this.rounds.next( Math.ceil( pace.young * part ), later[ 0 ] + later[ 1 ] + later[ 2 ], pace.rounds * part );
 		if ( todo.all > 0 ) queue.writeBuffer( b.todo, 0, todo.list, 0, todo.all * 4 );
-		put( n.C, new Uint8Array( words( [], [ round, todo.cells, todo.all, todo.shade ], [ winds[ 0 ][ 0 ] * soon.after, winds[ 0 ][ 1 ] * soon.after, 0, 0 ] ) ) );
+		if ( todo.eases.many > 0 ) queue.writeBuffer( b.eases, 0, todo.eases.list, 0, todo.eases.many * 2 );
+		put( n.C, new Uint8Array( words( [], [ round, todo.cells, todo.all, todo.shade ], [ winds[ 0 ][ 0 ] * soon.after, winds[ 0 ][ 1 ] * soon.after ], [ todo.eased, todo.eases.many ] ) ) );
 		// ( a brick is shown as it is till its time is over: so it is made as it ought to be half way )
 		const half = pace.halfway * goes * this.stock.set( round, [ lit.eye[ 0 ], lit.eye[ 1 ] ], gone, goes, parts, heights );
 		put( n.ride, new Uint8Array( words( [ share + half / ( slice.to - slice.from ) ], [ slice.clouds ], [ share + soon.after / ( slice.to - slice.from ), 0, winds[ 0 ][ 0 ] * half, winds[ 0 ][ 1 ] * half, 0, 0 ] ) ) );

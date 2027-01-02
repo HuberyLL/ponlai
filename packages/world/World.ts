@@ -45,7 +45,7 @@ import { Rainfall } from './rain/Rainfall.ts';
 import rained from './rain/rained.wgsl?raw';
 import { type Cooked, MAP, type Tile } from './land/format.ts';
 import type { Surfaces } from './land/Surfaces.ts';
-import { RIMS } from '../render/clouds/index.ts';
+import { landOf, RIMS } from '../render/clouds/index.ts';
 import type { Lamp } from '../render/light/index.ts';
 import common from '../render/light/common.wgsl?raw';
 import { LEVELS, type Read, Tiles } from './land/Tiles.ts';
@@ -186,7 +186,7 @@ export class OpenWorld {
 		this.shaded = { CROWNS: cooked.crowned && things.none ? 0 : 1 };
 		this.tiles = new Tiles( kit, list, cooked.size, read );
 		this.sky = sky;
-		sky.over( cooked.high - ( cooked.sea ?? 0 ) );
+		sky.over( cooked.high - ( cooked.sea ?? 0 ), landOf( from.height, MAP, cooked.size, cooked.sea ?? 0 ) );
 		this.upscaled = new Upscaled( kit, upscaler );
 		this.mean = new Mean( kit );
 		this.betweens = new Between( kit );

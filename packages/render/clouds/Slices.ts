@@ -9,6 +9,7 @@
 import type { Kept } from './Along.ts';
 import type { BookIndex, PageFile, PageKey } from './BookIndex.ts';
 import type { Sheet, Shower } from './Clouds.ts';
+import type { Lies } from './Land.ts';
 import { ACROSS, BLOCK, HIGH, NETS, blocksOf, placesOf, type Layer, type Net, type Span } from './Lists.ts';
 import type { Life, Up } from './Roster.ts';
 import { placed, type Placed } from './Rounds.ts';
@@ -59,6 +60,8 @@ export interface SliceOptions {
 	/** m, where the eye will be, and the nets round it */
 	eye: V2;
 	nets: readonly Kept[];
+	/** how high the land lies under it */
+	lies: Lies;
 }
 
 /** A cloud at both ends of a slice, how far off it is, which moment of its life it is in, and the pages of that and of the next one in all their sizes. */
@@ -67,7 +70,7 @@ interface Pair { q0: Up; q1: Up; far: number; k: number; own: readonly PageFile[
 interface Chosen { pages: PageKey[]; files: Map<PageFile, number>; size: Int8Array; page: Int32Array; next: Int32Array }
 
 /** `seen`: that of the slice before. */
-export function sliceOf( a: End, b: End, { book, before, eye, nets }: SliceOptions, seen = SEEN ): Slice {
+export function sliceOf( a: End, b: End, { book, before, eye, nets, lies }: SliceOptions, seen = SEEN ): Slice {
 
 	const written = ( key: PageKey ): PageFile | null => book.written( key ), sheets = [ ...a.sheets, ...b.sheets ];
 	const later = new Map( b.up.map( ( q ) => [ q.who, q ] ) ), pairs: Pair[] = [], gone = ( q: Up ): Up => ( { ...q, wet: q.wet - AWAY } );
@@ -151,7 +154,7 @@ export function sliceOf( a: End, b: End, { book, before, eye, nets }: SliceOptio
 	const layers = sheets.map( ( s ) => heightsOf( s, written( sheetPage( s, written, seen ) )! ) );
 	const { todo, list } = blocksOf( nets, { spans, layers, rain: - 1, showers: 0 } ), rain = Math.max( - 1, ...[ ...a.showers, ...b.showers ].map( ( r ) => r.base + LEAVES ) );
 	return {
-		from: a.t, to: b.t, clouds: up, begins, ends, pages, which, nets: nets.map( ( { i, j, told, left, next, gives } ) => ( { i, j, told, left, next, gives } ) ), lists: placesOf( { todo, list } ), placed: placed( nets, withRain( nets, todo, rain ), nets ),
+		from: a.t, to: b.t, clouds: up, begins, ends, pages, which, nets: nets.map( ( { i, j, told, left, next, gives } ) => ( { i, j, told, left, next, gives } ) ), lists: placesOf( { todo, list } ), placed: placed( nets, withRain( nets, todo, rain ), nets, lies ),
 		top: Math.max( rain, 0, ...layers.map( ( l ) => l.roof ), spans.reduce( ( m, s ) => Math.max( m, s.high ), 0 ) ), foot: Math.min( ...layers.map( ( l ) => l.floor ), spans.reduce( ( m, s ) => Math.min( m, s.low ), 1e6 ) ), rain: Math.max( rain, 0 ), seen,
 	};
 
