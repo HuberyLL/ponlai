@@ -340,12 +340,11 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 		same = was_at( E.eye.xyz + d * SKY, 0u );
 		let was = select( vec4f( 0.0 ), even( far0, same ), inside( same ) );
 		let before = select( 0.0, misty( was.xyw ), was.z > 0.0 );
-		// ( where hardly a look fell near by it is as it was )
-		mist = mix( before, misty( seen.xyz ), smoothstep( 0.0, 0.5, all_near ) );
-		// ( into it and out of it: nothing that was seen there counts, for all places round this one alike )
-		let holds = 1.0 - smoothstep( 0.3, 0.9, abs( mist - before ) );
-		let there = was.z * holds * mist * select( 1.0, counts_for( was.xy, even( kept0, same ).w, ends, PAST ), was.z > 0.0 );
-		known = known * holds * ( 1.0 - mist );
+		// ( where hardly a look fell near by it is as it was. And out of it, as into it, what was seen goes on and is soon forgotten: a few looks at its rags tell
+		// of each place another thing, and were all else gone there would be blots as large as tiles, and a veil that is there in one picture and not in the next )
+		mist = max( before, misty( seen.xyz ) * smoothstep( 0.0, 0.5, all_near ) );
+		let there = was.z * mist * select( 1.0, counts_for( was.xy, even( kept0, same ).w, ends, PAST ), was.z > 0.0 );
+		known = known * ( 1.0 - mist );
 		by_way = there / max( known + there, 1e-9 );
 		known += there;
 		old_far = mix( old_far, was, by_way );
