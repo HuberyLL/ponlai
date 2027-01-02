@@ -1,4 +1,4 @@
-// The loose ground: every surface of the island and the stones that lie on them, as one set of numbers for any land, and the
+// The loose ground: every common surface and the stones that lie on them, as one set of numbers for any land, and the
 // ground of a land that is made of others.
 import type { FloorNumbers, StoneSet, SurfaceNumbers } from '../../../packages/render/ground.ts';
 import { groundToned } from '../ColourLaw.ts';

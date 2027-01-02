@@ -26,7 +26,7 @@ export interface Told {
 	land?: LandHeights;
 }
 
-/** The weather over the island in one of the clouds' own seconds, past or to come. */
+/** The weather over the middle of the world in one of the clouds' own seconds, past or to come. */
 export function turnBy( { own, pace, weathers, takes }: Told, t: number ): Turn {
 
 	const s = ( t - own ) / pace, k = Math.max( weathers.filter( ( [ from ] ) => from <= s ).length - 1, 0 ), [ from, to ] = weathers[ k ], f = Math.min( Math.max( ( s - from ) / takes, 0 ), 1 );

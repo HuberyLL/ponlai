@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Bakes the surfaces of the open world's ground: node tools/world/surfaces.mjs [--only=turf,cliff] [--threads=12]
 //
-// Each is a square of real ground, grown by packages/render/ground from the island's numbers, seen from right above (rock:
+// Each is a square of real ground, grown by packages/render/ground from the numbers of game/content, seen from right above (rock:
 // from right in front) and written as pictures that repeat without a seam: artifacts/world/surfaces/<name>.bin, all their
 // smaller sizes behind each other. colour.rgb is the square root of the colour, .a the height; shape is the way it faces,
 // how rough it is and how open; grain the finest relief, at a size of its own: the way it faces, tone, height.

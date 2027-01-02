@@ -24,7 +24,7 @@ export interface Weather {
 	rough: number;
 	/** g/m3 that stand right behind an edge where it grows */
 	crisp: number;
-	/** the share of them missing far from the island */
+	/** the share of them missing far from the middle of the world */
 	ebb: number;
 	/** how tall they stand, how much of their water is left, how wide they lie: 1 as they were grown */
 	flat: number;
@@ -146,7 +146,7 @@ interface Born { from: number; long: number; x: number; y: number; life: Life; n
 export interface RosterOptions {
 	library: Library;
 	seed: number;
-	/** the weather over the island at a time; at a place that is told, the one that it has of its own, if it has any ( `apart` ) */
+	/** the weather over the middle of the world at a time; at a place that is told, the one that it has of its own, if it has any ( `apart` ) */
 	weather( t: number, at?: readonly [ number, number ] ): Weather;
 	/** whether a place has another weather than all else, m */
 	apart?( at: readonly [ number, number ] ): boolean;

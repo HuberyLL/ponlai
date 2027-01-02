@@ -1,4 +1,4 @@
-// The page the new sea is built on: a cove of its own, apart from the island, and pictures of it for comparing.
+// The page the new sea is built on: a cove of its own, and pictures of it for comparing.
 //
 // `scenes.html?scene=cove&place=<address>` reads skies and stones from a small file server outside the repository and waits; a tool then
 // asks `window.__COVE__.shoot( job )` for pictures, which go back to the same server as raw light. Nothing of the old sea is loaded.

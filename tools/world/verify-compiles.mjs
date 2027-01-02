@@ -28,16 +28,17 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { WORLD } from '../../packages/world/data.ts';
 import { ROOT } from '../kit/root.mjs';
 import PROJECT from '../project.mjs';
 
 const has = ( file ) => existsSync( path.join( ROOT, file ) ), all = ( ...kinds ) => `&happens=${ encodeURIComponent( JSON.stringify( kinds.map( ( kind ) => ( { kind } ) ) ) ) }`;
 const SOME = has( 'public/people/p05.bin' ) ? '&people=p05' : '';
-const SPOTS = { land: { x: 0, z: 6 }, coast: { x: - 60, z: 560 }, planted: { x: 0, z: 6 } };
+const SPOTS = { land: { x: 0, z: 6 }, great: { x: - 4008, z: 4392 }, planted: { x: 0, z: 6 } };
 const PAGES = {
 	planted: `world.html?tool&world=plain${ all( 'stoneFalls' ) }`,
 	land: `world.html?tool&world=plain${ SOME }${ all( 'metal@blade', 'wood@ring', 'earth@wave', 'wind@stream', 'thunder@ball', 'poison@ring', 'blaze@ball', 'fire@phoenix', 'stoneFalls', 'swords', 'aura', 'gate', 'wyrm', 'phoenix' ) }`,
-	...( has( 'artifacts/world/coast/world.json' ) ? { coast: `world.html?tool&world=coast${ SOME }${ all( 'campfire', 'water@stream', 'ice@wave' ) }` } : {} ),
+	...( has( `artifacts/world/${ WORLD }/world.json` ) ? { great: `world.html?tool&world=${ WORLD }${ SOME }${ all( 'campfire', 'water@stream', 'ice@wave' ) }` } : {} ),
 	cameras: 'cameras.html',
 	adept: 'adept.html',
 	motions: 'motions.html',

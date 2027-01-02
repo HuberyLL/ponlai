@@ -48,7 +48,7 @@ struct Sheet {
 	long_: f32,			// patches this many times longer than wide, along the wind
 	torn: f32,			// g/m3 that eddies half a kilometre wide and finer add and take: they tear its edge
 	crisp: f32,			// as a cloud's
-	ebb: f32,			// g/m3 less far from `mid`: the weather sits over the island, and the sky is lighter beyond it
+	ebb: f32,			// g/m3 less far from `mid`: the weather sits over it, and the sky is lighter beyond it
 	rim: f32,			// m, how far out half of that is gone
 	steep: f32,			// how fast its rim thickens: the larger, the nearer to a cut
 	faint: f32,			// as a cloud's

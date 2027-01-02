@@ -4,12 +4,12 @@
 // decibels it has at the ear and how loud it is played under the loudest a speaker can give, `>` and `<` for right and left, `^` and `v` for ahead and behind, `o` for all round.
 //
 // Usage:
-//   node tools/sound/listen.mjs [--world=coast] [--out=dir] '<job>' ['<job>' …]
+//   node tools/sound/listen.mjs [--world=name] [--out=dir] '<job>' ['<job>' …]
 //
 // Options:
 //   <job>         as JSON: { "name": "river", "at": "x=-146&z=390&turn=4.15&hour=10", "seconds": 8, "keys": [ [ 2, "KeyW", 3 ], [ 5, "KeyG" ] ] }. `at`: what
 //                 the page's address says ( docs/reference/url-options.md ). `keys`: after so many seconds a key is pressed, and held for so many
-//   --world=name  the cooked world ( default coast )
+//   --world=name  the cooked world ( default packages/world/land/format.ts `WORLD` )
 //   --out=dir     where the pictures of the page with its panel go ( default artifacts/sound )
 //
 // Output: for each job a line for every half second in which something changed, the loudest first, and <name>.png at its end. What goes wrong in the page is
@@ -22,6 +22,7 @@ import '../kit/help.mjs';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { WORLD } from '../../packages/world/data.ts';
 import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
@@ -36,7 +37,7 @@ let browser = null, code = 0;
 try {
 
 	await server.listen();
-	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?sound&world=${ option( 'world', 'coast' ) }`;
+	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?sound&world=${ option( 'world', WORLD ) }`;
 	await reservePage( { url } );
 	await acquireGpuLock( 'sound in the open world', { shared: true, timeout: 7200 } );
 	browser = await launchCapture( { viewport: { width: 1280, height: 720 }, url, args: LAUNCH_ARGS } );

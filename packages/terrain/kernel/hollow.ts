@@ -132,6 +132,8 @@ export function lowestBy( all: Hollow[] ): ( x: number, z: number, reach: number
 
 /** the side of the cubes that a place is looked up in, metres, and how many times as wide those are that they are sorted from, up to the widest */
 const CUBE = 48, WIDER = 4, WIDEST = 768;
+/** so many stretches of hollows are remembered, over all cubes of a size: a tile as wide as a mountain range that is dug through asks for millions */
+const REMEMBERED = 2e5;
 
 /**
  * Those stretches of some hollows that a place can be less than `far` metres from by `airAt`, for asking many places: up to there `airAt` says the
@@ -140,7 +142,7 @@ const CUBE = 48, WIDER = 4, WIDEST = 768;
 export function hollowsBy( all: Hollow[], far: number, side = CUBE ): ( x: number, y: number, z: number ) => Hollow[] {
 
 	const cubes = new Map<number, Hollow[]>(), wider = side < WIDEST ? hollowsBy( all, far, side * WIDER ) : () => all;
-	let last = NaN, found: Hollow[] = [];
+	let last = NaN, found: Hollow[] = [], many = 0;
 	return ( x, y, z ) => {
 
 		const a = Math.floor( x / side ), b = Math.floor( y / side ), c = Math.floor( z / side ), key = ( ( a + 32768 ) * 65536 + c + 32768 ) * 4096 + b + 2048;
@@ -166,6 +168,9 @@ export function hollowsBy( all: Hollow[], far: number, side = CUBE ): ( x: numbe
 			if ( from >= 0 ) found.push( { id, line: line.subarray( from ) } );
 
 		}
+		// ( whoever asks goes from place to place: what was far back is seldom asked again, and comes out the same )
+		many += found.length + 1;
+		if ( many > REMEMBERED ) { cubes.clear(); many = found.length + 1; }
 		cubes.set( key, found );
 		return found;
 

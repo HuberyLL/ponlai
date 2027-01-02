@@ -775,7 +775,7 @@ export const realm: Recipe = {
 		winged: airy( round( about( [ 45, 39 ] )[ 0 ], 10500, 0.1 ), 4000 ), field: airy( [ [ - 18000, 900 ], [ - 10500, 200 ], [ - 2500, - 200 ], [ 300, 4500 ], [ - 2000, 9000 ], [ - 9000, 7600 ], [ - 16500, 9000 ] ], 2200 ),
 		dew: airy( round( CRATER, 9000 ), 4500 ),
 	},
-	waters: {
+	liquids: {
 		// the ring round the great mountain holds nothing up, not even a feather; the river from each of its corners has a colour of its own; where the flood was dammed three times stands what ran out of the one with nine heads
 		sea: {
 			weak: { line: [ ...MOAT, MOAT[ 0 ] ], width: 1900, rough: 200 }, red: { line: REDWATER, width: 1300, rough: 200 }, silt: { line: EASTERN, width: 1300, rough: 200 }, green: { line: GREENWATER, width: 1200, rough: 200 },

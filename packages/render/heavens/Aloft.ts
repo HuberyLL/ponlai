@@ -15,7 +15,7 @@ export interface High { rows: number; ice: number; towers: number }
 export interface AloftOptions {
 	library: Library;
 	seed: number;
-	/** the weather over the island at a time, past or to come */
+	/** the weather over the middle of the world at a time, past or to come */
 	high( t: number ): High;
 	wind: V2;
 	/** s/m: a place so far along it has now the weather that comes here so much later */

@@ -45,7 +45,7 @@ export interface Clime { at: V2; wide: number; edge: number; weather: SkyName }
 export const climeAt = ( { at, wide, edge }: Clime, [ x, y ]: readonly number[] ): number => 1 - step( wide, wide + edge, Math.hypot( x - at[ 0 ], y - at[ 1 ] ) );
 /** What a weather is at a place, where that has one of its own. */
 export const locally = ( kind: SkyKind, climes: readonly Clime[] | undefined, at: readonly number[], of: Readonly<Record<SkyName, SkyKind>> = SKIES ): SkyKind => climes?.reduce( ( now, one ) => skyBetween( now, of[ one.weather ], climeAt( one, at ) ), kind ) ?? kind;
-/** The weather over the island at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
+/** The weather over the middle of the world at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
 export interface Turn { from: SkyName; to: SkyName; progress: number }
 
 const NONE = - 2.8;
@@ -168,7 +168,7 @@ const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
 
 /**
  * Rain falls in curtains, each under a place of its own that rides on the wind: how far apart they come up, m, and how often, s; how
- * long they last; how many of those places have one; nearer than `near` to the island they thin out, or nothing would be seen there.
+ * long they last; how many of those places have one; nearer than `near` to that middle they thin out, or nothing would be seen there.
  */
 interface Curtain { side: number; span: number; long: number; many: number; near: V2; reach: number; wide: V2; thick: V2; uneven: number }
 const CURTAINS: Readonly<Record<'rain' | 'storm', Curtain>> = {
@@ -187,7 +187,7 @@ const DRIZZLE = { wide: 14000, thick: 0.0006, less: 0.0002 };
 export interface SkiesOptions {
 	library: Library;
 	seed: number;
-	/** the weather over the island, for times past and to come */
+	/** the weather over the middle of the world, for times past and to come */
 	turn( t: number ): Turn;
 	/** the sun's height, degrees */
 	sun( t: number ): number;
@@ -243,7 +243,7 @@ export class Skies {
 
 	}
 
-	/** The weather over the island at a time; at a place, m, the one that it has of its own, if it has any. */
+	/** The weather over the middle of the world at a time; at a place, m, the one that it has of its own, if it has any. */
 	kind( t: number, at?: readonly number[] ): SkyKind {
 
 		const { from, to, progress } = this.options.turn( t ), kind = skyBetween( this.lifted[ from ], this.lifted[ to ], progress );

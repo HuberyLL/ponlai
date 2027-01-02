@@ -1,7 +1,7 @@
 [
-	{ "name": "meadow", "x": -60, "z": 560, "turn": -0.7, "lift": -0.02, "hour": 10, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
-	{ "name": "beach", "x": 6, "z": 972, "turn": 2.9, "lift": -0.16, "hour": 14.5, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
-	{ "name": "river", "x": -146.6, "z": 390.6, "turn": 4.15, "lift": -0.3, "hour": 10, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
-	{ "name": "beach-night", "x": 6, "z": 972, "turn": 2.9, "lift": -0.1, "hour": 23, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
-	{ "name": "meadow-from-above", "x": -60, "z": 560, "turn": -0.7, "lift": -0.5, "hour": 17.5, "over": 40, "angle": 45, "width": 1920, "height": 1080, "scale": 0.625 }
+	{ "name": "meadow", "x": -4008, "z": 4392, "turn": -2.16, "lift": 0.03, "hour": 10, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
+	{ "name": "beach", "x": -5736, "z": -15240, "turn": 0.67, "lift": -0.06, "hour": 14.5, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
+	{ "name": "river", "x": 11537.7, "z": 3745.5, "turn": -0.19, "lift": -0.12, "hour": 10, "over": 2.5, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
+	{ "name": "beach-night", "x": -5736, "z": -15240, "turn": 0.67, "lift": -0.02, "hour": 23, "over": 1.7, "angle": 55, "width": 1920, "height": 1080, "scale": 0.625 },
+	{ "name": "meadow-from-above", "x": -4008, "z": 4392, "turn": -2.16, "lift": -0.3, "hour": 17.5, "over": 40, "angle": 45, "width": 1920, "height": 1080, "scale": 0.625 }
 ]

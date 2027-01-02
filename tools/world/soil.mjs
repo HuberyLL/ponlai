@@ -1,7 +1,7 @@
 // The colour of a world's ground by place, seen from above, for the light between things.
 //
 // Usage:
-//   node tools/world/soil.mjs [world] [--side=4096]     the world is a folder of artifacts/world, else 'coast'; one as wide as a country does with 1024
+//   node tools/world/soil.mjs [world] [--side=4096]     the world is a folder of artifacts/world, else packages/world/land/format.ts `WORLD`; one as wide as a country does with 1024
 //
 // The ground and the lawn on it are drawn from right above by the shaders that draw them for the eye, square by square and
 // each from close by, and gathered into soil.bin in the world's folder: `side` by `side` places, four bytes each, row by row along
@@ -13,10 +13,11 @@ import '../kit/help.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { WORLD } from '../../packages/world/data.ts';
 import { launchCapture, reservePage } from '../kit/capture-browser.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
-const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) ), name = args.find( ( a ) => ! a.startsWith( '--' ) ) ?? 'coast', TO = path.join( root, 'artifacts/world', name );
+const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) ), name = args.find( ( a ) => ! a.startsWith( '--' ) ) ?? WORLD, TO = path.join( root, 'artifacts/world', name );
 
 /** Runs in the page: draws all of it and hands over one size of the map after the other. */
 async function drawn( side ) {

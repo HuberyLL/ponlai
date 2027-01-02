@@ -24,7 +24,7 @@ const smooth = ( a: number, b: number, x: number ): number => {
 const clamp01 = ( x: number ): number => Math.min( Math.max( x, 0 ), 1 );
 
 /** A skin's colour (linear) for so much melanin and blood: 0.08 a pale northern skin, 0.25 one that lives
- * indoors, 0.3 to 0.6 the island's, 1 a dark African one. */
+ * indoors, 0.3 to 0.6 one that lives in the sun, 1 a dark African one. */
 export function skinTone( mel: number, blood: number ): Triple {
 
 	return WHITE.map( ( w, k ) => w * Math.exp( - MELANIN[ k ] * mel - BLOOD[ k ] * ( blood - 0.5 ) ) ) as Triple;
