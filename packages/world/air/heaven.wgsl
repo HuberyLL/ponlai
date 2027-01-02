@@ -94,7 +94,8 @@ fn face( off: f32 ) -> vec3f {
 			// sky is in both: it is taken out of the cloud's, or what stands behind rain would be whiter than the sky )
 			let air = airTo( d, stop );
 			let grey = greyUnder( clouds, 1.0 - air.left, 1.0 );
-			let cloud = max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims.keeps;
+			// ( before the great moon it is held back as it is before the sky beside the land )
+			let cloud = held( d ) * ( max( clouds.light - clouds.left * grey, vec3f( 0.0 ) ) + max( clouds.kept - clouds.left, vec3f( 0.0 ) ) * air.light * dims.keeps );
 			// ( where the water has laid it over a share of itself the rest is found first, and only that gets it: half of it from each side would let a quarter of a river shine through )
 			let past = ( l - ( 1.0 - own ) * cloud ) * clouds.left / max( own + ( 1.0 - own ) * clouds.left, 1e-3 );
 			l = mix( l, max( cloud + past, vec3f( 0.0 ) ), lostIn( clouds, stop ) * smoothstep( 0.0, 0.1, own ) );
