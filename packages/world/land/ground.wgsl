@@ -235,9 +235,15 @@ const CROWNS = vec2f( 250, 700 );
 /** How wide a crown is and how high it stands out, metres. */
 const CROWN = 8.5;
 
+/** Turf is as dark between its blades as the ground of anything that grows close. Near by they stand there themselves and hide that; over so many metres they give way to the turf that is
+ * painted, and then it stands for their tips, which is what is seen of a meadow from afar: so open to the sky as those are. Else a slope in the shade of a mountain is black. */
+const THINS = vec2f( 8, 60 );
+const TIPS = 0.85;
+
 fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, pixel: vec2f ) -> Surface {
 
 	let near = 1 - smoothstep( 9.0, 22.0, far );
+	let blades = smoothstep( THINS.x, THINS.y, far );
 	let wide = max( length( dx ), length( dy ) );
 	let lies = sharesAt( at, n, what, wide );
 	var share = lies.share;
@@ -310,6 +316,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32, p
 			let g = 1 / layers[ which[ k ] ].wide;
 			let relief = reliefOf( which[ k ], laid * g, lx * g, ly * g, laids[ k ] );
 			var t = Taken( got[ k ].rgb * mix( vec3f( 1 ), rustOf( which[ k ] ), lies.dry * ( 1 - lies.burnt ) ), got[ k ].a, relief.xy, relief.z, relief.w );
+			if ( which[ k ] == TURF ) { t.open = mix( t.open, TIPS, blades ); }
 			if ( near > 0 ) {
 
 				let g = grainOf( which[ k ], laid, lx, ly );
