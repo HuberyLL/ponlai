@@ -68,6 +68,8 @@ export const UNDER = `
 fn deepTold( deep: f32, land: bool ) -> f32 { return select( deep, -deep - 1e-3, land ); }
 fn takesUnder( told: f32 ) -> vec3f { return select( vec3f( ${ takesOf( PLAIN.sea ) } ), vec3f( ${ takesOf( PLAIN.land ) } ), told < 0 ); }
 `;
+/** What lies under more metres of water than this is lit as what is far off: too little of its light comes up again to tell the one from the other. */
+export const SINKS = 'const SINKS = 30.0;\n';
 /** Each by the name that a world has for it. */
 export const LIQUIDS: Readonly<Record<string, Liquid>> = {
 	// melted rock under a crust that tears: yellow where it has just come up, red where it cools, black where it has

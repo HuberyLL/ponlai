@@ -21,7 +21,7 @@ export class Told {
 	inland = 0;
 	/** how near water was seen in the last pictures, metres over the ground */
 	nearest = 0;
-	/** how near anything was seen in the last picture that is told of, metres */
+	/** how near anything was seen in the last picture that is told of, metres, but for what lies deep under water */
 	near = 0;
 	private farther = 0;
 	/** what the picture's own pixels tell of that ( light/sunken.wgsl ) */

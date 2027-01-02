@@ -19,7 +19,7 @@ import type { Things } from '../things/Things.ts';
 import { shows, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { GLARED, type Glare } from '../water/Glare.ts';
-import { UNDER } from '../water/Liquids.ts';
+import { SINKS, UNDER } from '../water/Liquids.ts';
 import { MIRRORS } from '../water/mirrors.ts';
 import { SOAKED } from '../water/damp.ts';
 import above from './above.wgsl?raw';
@@ -80,7 +80,7 @@ const HASTY = [ 400, 320 ] as const;
 /** the level of the ground's colours that is kept for who asks for one; and what is under plants */
 const EARTH = 3, EARTHY: Vec = [ 0.175, 0.12, 0.074 ];
 
-const READER: Reader = { faces, shown: UNDER + SOAKED + shown };
+const READER: Reader = { faces: SINKS + faces, shown: UNDER + SOAKED + shown };
 
 export class Around implements Stuff, Stands {
 

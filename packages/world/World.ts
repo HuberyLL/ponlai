@@ -66,7 +66,7 @@ import { BEGINS, FETCHED, type Things } from './things/Things.ts';
 import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
-import { LIQUID, UNDER } from './water/Liquids.ts';
+import { LIQUID, SINKS, UNDER } from './water/Liquids.ts';
 import { Motes } from './water/Motes.ts';
 import type { Swell } from './water/Swell.ts';
 import { GLARED, STEAM } from './water/Glare.ts';
@@ -414,7 +414,7 @@ export class OpenWorld {
 
 		} );
 		sky.looks( t.front, view.near );
-		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, UNDER, LIQUID, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted, nearest: this.told.nears }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, SINKS, UNDER, LIQUID, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted, nearest: this.told.nears }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted, bodies: t.bodies ?? this.nobody, hidden: this.hides.draw( guests, look.eye, uniform, t ) }, wide / width, n, look.mist, this.rain.wets, this.told.nearest ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( this.around?.shown ?? 0, ...GIVES, sky.flashes ? 1 : 0 ) );
 		// ( without the light round the eye nothing of theirs can be lit but what stands )
@@ -427,7 +427,7 @@ export class OpenWorld {
 			if ( guests.some( ( guest ) => guest.glows ) ) {
 
 				kit.device.queue.writeBuffer( this.embers, 0, Float32Array.of( 1 + ( EMBERS_BY_NIGHT - 1 ) * sky.moonlit, 0, 0, 0 ) );
-				kit.computing( 'what glows', ( pass ) => kit.compute( 'what glows', [ common, faces, glowing ] ).run( pass, { ...solids.seen.told, eye: solids.seen.eye, depth: solids.seen.depth, sum: solids.sum, embers: this.embers }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+				kit.computing( 'what glows', ( pass ) => kit.compute( 'what glows', [ common, SINKS, faces, glowing ] ).run( pass, { ...solids.seen.told, eye: solids.seen.eye, depth: solids.seen.depth, sum: solids.sum, embers: this.embers }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 
 			}
 

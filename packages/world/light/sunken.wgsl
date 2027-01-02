@@ -1,4 +1,4 @@
-// needs: frame.wgsl, `UNDER` ( water/Liquids.ts ), liquids.wgsl, sea.wgsl, shallows.wgsl
+// needs: frame.wgsl, `SINKS` and `UNDER` ( water/Liquids.ts ), liquids.wgsl, sea.wgsl, shallows.wgsl
 // What of the lamp's light comes down through the water to each pixel that shows what lies under it, and how deep that is: the same for
 // the light round the eye and for that of what lies far off.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -6,7 +6,7 @@
 @group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
 @group( 0 ) @binding( 4 ) var faces: texture_2d<f32>;                   // that water's face ( water/surface.wgsl )
 @group( 0 ) @binding( 3 ) var sunken: texture_storage_2d<rgba16float, write>;
-@group( 0 ) @binding( 12 ) var<storage, read_write> nearest: array<atomic<u32>, 2>;       // how near the nearest water in sight lies, over the ground, and the nearest of all that is seen: 1e6 over its metres ( Told.ts )
+@group( 0 ) @binding( 12 ) var<storage, read_write> nearest: array<atomic<u32>, 2>;       // how near the nearest water in sight lies, over the ground, and the nearest of all that the light round the eye lights: 1e6 over its metres ( Told.ts )
 
 /** how the moving water leans at a place counted in a window's cells, whose rows go north */
 fn leansIn( q: vec2f, k: i32 ) -> vec2f {
@@ -62,8 +62,13 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let uv = ( vec2f( at.xy ) + 0.5 ) * frame.size.zw;
 	// ( one pixel in sixteen tells it for all )
 	let tells = all( ( at.xy & vec2u( 3 ) ) == vec2u( 0 ) );
-	if ( tells && front > 0 ) { atomicMax( &nearest[ 1 ], u32( 1e6 / max( distance( placeOf( &frame, uv, front ), frame.eye.xyz ), 1.0 ) ) ); }
-	if ( front <= depth ) { return; }
+	let near = u32( 1e6 / max( distance( placeOf( &frame, uv, front ), frame.eye.xyz ), 1.0 ) );
+	if ( front <= depth ) {
+
+		if ( tells && front > 0 ) { atomicMax( &nearest[ 1 ], near ); }
+		return;
+
+	}
 	if ( tells ) { atomicMax( &nearest[ 0 ], u32( 1e6 / max( distance( placeOf( &frame, uv, front ).xz, frame.eye.xz ), 1.0 ) ) ); }
 	if ( depth == 0 ) { return; }
 	let p = placeOf( &frame, uv, depth );
@@ -73,10 +78,17 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let past = 0.02 + 0.98 * pow( 1 - max( sun.y, 0.0 ), 5.0 );
 	let face = textureLoad( faces, at.xy, 0 );
 	// ( behind what falls it is wet, and no deeper )
-	if ( face.w >= 4.5 ) { textureStore( sunken, at.xy, vec4f( 1, 1, 1, deepTold( 0, true ) ) ); return; }
+	if ( face.w >= 4.5 ) {
+
+		if ( tells ) { atomicMax( &nearest[ 1 ], near ); }
+		textureStore( sunken, at.xy, vec4f( 1, 1, 1, deepTold( 0, true ) ) );
+		return;
+
+	}
 	let land = face.w >= 1.5;
 	let takes = liquidRow( p.xz, land, 0 ).rgb;
 	let told = deepTold( deep * dot( takes, vec3f( 1 ) ) / dot( takesUnder( select( 1.0, -1.0, land ) ), vec3f( 1 ) ), land );
+	if ( tells && abs( told ) < SINKS ) { atomicMax( &nearest[ 1 ], near ); }
 	textureStore( sunken, at.xy, vec4f( exp( -takes * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), told ) );
 
 }
