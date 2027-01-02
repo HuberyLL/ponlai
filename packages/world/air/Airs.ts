@@ -235,7 +235,7 @@ export class Airs {
 				0, mean( ( air ) => air.dust.tall, low ), mean( ( air ) => air.pools ), mean( ( air ) => air.uneven, thick ),
 				...[ 0, 1, 2 ].map( ( c ) => mean( ( air ) => air.glow?.light[ c ] ?? 0 ) ), mean( ( air ) => air.glow?.tall ?? 500, shines ) || 500,
 				mean( ( air ) => air.pall?.high ?? 3000, hangs ), mean( ( air ) => air.pall?.deep ?? 500, hangs ), mean( ( air ) => air.stirs ?? 1, low ), mean( hangs ) / 1000,
-				mean( ( air ) => air.pall?.sends ?? 1, hangs ), 0, 0, 0,
+				mean( ( air ) => air.pall?.sends ?? 1, hangs ), mean( ( air ) => air.pall ? 1 : 0 ), 0, 0,
 			];
 
 		}, alone = airs.map( ( _, i ) => told( airs.map( ( _, j ) => i === j ? 1 : 0 ) ) );

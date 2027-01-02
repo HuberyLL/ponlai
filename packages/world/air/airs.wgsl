@@ -29,6 +29,8 @@ fn glowAt( at: vec2f ) -> vec3f { return textureSampleLevel( airs_lie, airs_by, 
 fn pallAt( at: vec2f ) -> vec4f { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 3, 0.0 ); }
 /** how much of the day's light what hangs there sends on, 1 as much as the dust does */
 fn daySent( at: vec2f ) -> f32 { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 4, 0.0 ).x; }
+/** how far inside the country it is over which something hangs, 0 at its border to 1 */
+fn underPall( at: vec2f ) -> f32 { return textureSampleLevel( airs_lie, airs_by, at / placed_air.size.x + 0.5, 4, 0.0 ).y; }
 /** how much of the dust the wind has raised there, 1 on a quiet day */
 fn raisedOf( a: PlaceAir ) -> f32 { return 1.0 + ( placed_air.size.w - 1.0 ) * a.pall.z; }
 /** how much of the dust, and of the pall, stands over a height: 1 leaves a third of what goes straight through */

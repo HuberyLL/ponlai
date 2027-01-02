@@ -105,13 +105,16 @@ fn landAt( at: vec2f ) -> f32 {
 			let goes = wind * ( 6.0 + 0.012 * clamp( p.y - a.lies.x, 0.0, 900.0 ) );
 			let y0 = frame.eye.y + way.y * before - a.lies.x;
 			let y1 = frame.eye.y + way.y * far - a.lies.x;
-			let hanging = a.pall.w > 1e-8 && max( y0, y1 ) > a.pall.x - a.lies.x - 2.0 * a.pall.y && min( y0, y1 ) < a.pall.x - a.lies.x + 2.0 * a.pall.y;
+			let hanging = a.pall.w > 1e-8 && max( y0, y1 ) > a.pall.x - a.lies.x - 2.0 * a.pall.y && min( y0, y1 ) < a.pall.x - a.lies.x + 3.0 * a.pall.y;
 			let holds = raisedOf( a ) * a.dust.w * exp( - max( min( y0, y1 ), 0.0 ) / ( 1.8 * a.lies.y ) ) * long;
 			let dusty = holds > MUCH;
 			let faint = ! hanging && holds < FAINT;
 			let parts = clamp( ceil( long / PARTED ), 1.0, select( select( 1.0, PARTS.x, dusty ), PARTS.y, hanging ) );
 			let each = long / parts;
 			let sends = daySent( p.xz );
+			// ( it stands highest over the middle of its country and is low at the border )
+			var tall = 0.0;
+			if ( hanging ) { tall = 2.0 * a.pall.y * mix( 0.3, 1.0, underPall( p.xz ) ); }
 			var billow = select( 0.0, 0.5, faint );
 			var hung = 0.0;
 			// what the day does in the smoke that hangs, and what the glow under it does, each by how much of that part is seen
@@ -128,7 +131,10 @@ fn landAt( at: vec2f ) -> f32 {
 				let b1 = mix( y0, y1, ( j + 1.0 ) / parts );
 				// ( its lower face hangs down in some places and is drawn up in others )
 				let foot = a.pall.x - a.pall.y - a.lies.x + a.pall.y * a.lies.w * clamp( 3.0 * ( one.lumps.y - 0.5 ) + 1.5 * ( one.fine - 0.5 ), - 0.9, 0.6 );
-				let hangs = select( smoothstep( a.pall.y, 0.55 * a.pall.y, abs( 0.5 * ( b0 + b1 ) - foot - a.pall.y ) ), 0.8 * max( min( max( b0, b1 ), foot + 2.0 * a.pall.y ) - max( min( b0, b1 ), foot ), 0.0 ) / max( abs( b1 - b0 ), 1.0 ), abs( b1 - b0 ) > 0.5 * a.pall.y );
+				// ( and its upper one rises in heaps that thin out at the top: an eye as high as that looks along all of it, and the same height everywhere would be a straight line in the sky )
+				let high = tall * mix( 1.0, clamp( 1.1 + 3.0 * ( one.lumps.x - 0.5 ), 0.5, 1.7 ), a.lies.w );
+				let over = 0.5 * ( b0 + b1 ) - foot;
+				let hangs = select( smoothstep( 0.0, 0.45 * a.pall.y, over ) * smoothstep( high, 0.6 * high, over ), 0.8 * max( min( max( b0, b1 ), foot + high ) - max( min( b0, b1 ), foot ), 0.0 ) / max( abs( b1 - b0 ), 1.0 ), abs( b1 - b0 ) > 0.5 * a.pall.y );
 				let more = a.pall.w * hangs * mix( 1.0, one.much * 1.6, a.lies.w ) * each;
 				if ( more <= 0.0 ) { continue; }
 				// ( smoke hangs in heaps: the lower one of them bulges the less of the day comes through it, and the more it has of the glow under it )
