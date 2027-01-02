@@ -38,6 +38,9 @@ Check a fingerprint against these first (the commits give the measurements):
 - A solid white sheet on deep, calm water below a bend, gone after some seconds: foam from water that is told to be stirred
   more than it is. Turn off `airy` in `packages/world/water/stirs.wgsl`, then look at what the water begins with
   (`packages/world/water/bed.wgsl`, `still`): two speeds side by side tear it up.
+- Soft bright blocks in the haze under a closed sky, in another place in every picture: a few light paths tell each grain of
+  the clear air, and one that had the luck to find the sun was told as if it were sure (`packages/render/clouds/trail.wgsl`,
+  `retell` and `LUCKY`).
 - Pixels that differ between two runs of one build belong to another skill: see the binding of
   `diagnosing-nondeterministic-frames`.
 

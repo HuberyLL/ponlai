@@ -27,7 +27,7 @@ const ASKED = { grains: 49168, room: 65536, bits: 114704, ofBricks: 114704 + ALL
 /** Texels a side of a sheet of the rain's map, and how many rows of one a frame draws. */
 const RAIN = 512, ROWS = 64;
 /** Paths that are under way at most, and numbers of each (`Way` in trail.wgsl); and what its list of them holds. */
-const WAYS = 65536, WAY = 20, SLOTS = 32768, PARTS = 7 * 64 * 14 * 4, WIDELY = 7 * 64 * 16, NEXT = 16 + 3 * WAYS + SLOTS + PARTS * 38 + WIDELY;
+const WAYS = 65536, WAY = 20, SLOTS = 32768, PARTS = 7 * 64 * 14 * 5, WIDELY = 7 * 64 * 16, NEXT = 16 + 3 * WAYS + SLOTS + PARTS * 38 + WIDELY;
 /** m: so much higher and lower than the clouds the cells may tell of some, for they are tall far off. */
 const TALL = 250;
 /** Whose turn it is to have a new path, one after the other: grains that looks asked for or, in the air over the sea, that other paths did ( 1 ); first those of which little is known, then all ( 1 ). And how many of the free ways are given away when they have had their choice. */
@@ -113,7 +113,7 @@ export class LiveClouds {
 	private readonly turns: Turns[] = [];
 	private readonly smooth: GpuSampler;
 	private readonly around: GpuSampler;
-	private readonly buffers: Record<'cells' | 'about' | 'peak' | 'crests' | 'spread0' | 'spread1' | 'roams' | 'lore' | 'tries' | 'asked' | 'deeper0' | 'deeper1' | 'next' | 'ways' | 'clouds' | 'sheets' | 'clouds1' | 'sheets1' | 'showers' | 'todo' | 'both' | 'eases', GpuBuffer>;
+	private readonly buffers: Record<'cells' | 'about' | 'peak' | 'crests' | 'spread0' | 'spread1' | 'roams' | 'lore' | 'tries' | 'asked' | 'deeper0' | 'deeper1' | 'next' | 'ways' | 'again' | 'clouds' | 'sheets' | 'clouds1' | 'sheets1' | 'showers' | 'todo' | 'both' | 'eases', GpuBuffer>;
 	private readonly numbers: Record<'N' | 'V' | 'F' | 'B' | 'C' | 'H' | 'ride', GpuBuffer>;
 	private readonly each: GpuBuffer[];
 	/** the numbers of trail.wgsl, for each of `TURNS` */
@@ -167,7 +167,7 @@ export class LiveClouds {
 			cells: kit.buffer( 'clouds, cells', ACROSS * ACROSS * HIGH * NETS * 2 ), about: kit.buffer( 'clouds, about blocks', BLOCKS * NETS * 32 ), peak: kit.buffer( 'clouds, thickest', BLOCKS * NETS * 4 ), crests: kit.buffer( 'clouds, thickest of grains', BLOCKS * NETS * 64 ),
 			spread0: kit.buffer( 'clouds, spread', BLOCKS * 8 ), spread1: kit.buffer( 'clouds, spread', BLOCKS * 8 ), roams: kit.buffer( 'clouds, how far apart', BLOCKS * NETS * 32 ),
 			lore: kit.buffer( 'clouds, light of grains', ALL_GRAINS * 8 ), tries: kit.buffer( 'clouds, paths of grains', ALL_GRAINS * 4 ),
-			asked: kit.buffer( 'clouds, asked for', ( ASKED.ofBricks + Math.ceil( this.stock.places / 32 ) ) * 4 ), deeper0: kit.buffer( 'clouds, asked for by paths', deeper ), deeper1: kit.buffer( 'clouds, asked for by paths', deeper ), next: kit.buffer( 'clouds, free ways', NEXT * 4 ), ways: kit.buffer( 'clouds, paths', WAYS * WAY * 4 ),
+			asked: kit.buffer( 'clouds, asked for', ( ASKED.ofBricks + Math.ceil( this.stock.places / 32 ) ) * 4 ), deeper0: kit.buffer( 'clouds, asked for by paths', deeper ), deeper1: kit.buffer( 'clouds, asked for by paths', deeper ), next: kit.buffer( 'clouds, free ways', NEXT * 4 ), ways: kit.buffer( 'clouds, paths', WAYS * WAY * 4 ), again: kit.buffer( 'clouds, light of the air', GRAINS[ 0 ] * GRAINS[ 1 ] * 16 ),
 			clouds: kit.buffer( 'clouds, up', 32768 * CLOUD * 4 ), sheets: kit.buffer( 'clouds, sheets', MANY_SHEETS * SHEET * 4 ), clouds1: kit.buffer( 'clouds, up a little later', 32768 * CLOUD * 4 ), sheets1: kit.buffer( 'clouds, sheets a little later', MANY_SHEETS * SHEET * 4 ), showers: kit.buffer( 'clouds, showers', MANY_SHOWERS * SHOWER * 4 ), todo: kit.buffer( 'clouds, blocks', NETS * BLOCKS * 2 * 16 ),
 			both: kit.buffer( 'clouds, shades on their way', EASED * BLOCK ** 3 * 4 ), eases: kit.buffer( 'clouds, blocks on their way', EASED * 8 ),
 		};
@@ -311,9 +311,10 @@ export class LiveClouds {
 
 				const own = { ...lamp, shade: this.shade, world: clear.world, aglow: this.aglow ?? this.dark, grams: this.grams, about: b.about, roams: b.roams, deeper: asks, ...known, glow: known.glow_out, peak: b.peak, crests: b.crests, R: turns[ 0 ].R };
 				const does = ( entry: string, bindings: Bindings = own, many = ways, more: Record<string, number> = {} ) => ( pass: ComputePass ) => step( 'trail.wgsl', entry, { ...RIMS, ...constants, ...more, ...this.trying } ).run( pass, bindings, Math.ceil( many / 64 ) );
+				const retold = ( pass: ComputePass ): void => [ 'retell', 'reput' ].forEach( ( entry ) => step( 'trail.wgsl', entry, { ...RIMS, ...this.trying } ).run( pass, { ...own, again: b.again }, GRAINS[ 0 ] / 8, GRAINS[ 1 ] / 8 ) );
 				const steps: [ string, ( pass: ComputePass ) => void ][] = [
 					[ 'choose', ( pass ) => { first?.( pass ); does( 'rest' )( pass ); for ( const { ALL, ...list } of turns ) does( 'choose', { ...own, ...list }, pace.grains, { ALL } )( pass ); } ],
-					[ 'begin', does( 'begin' ) ], [ 'go', does( 'go' ) ], [ 'finish', does( 'finish' ) ], [ 'learn', does( 'learn' ) ], [ 'tell', ( pass ) => { does( 'tell' )( pass ); does( 'put' )( pass ); if ( constants.ALONE ) return; does( 'sum_up', own, PARTS / 4 )( pass ); does( 'weigh', own, PARTS / 4 )( pass ); } ],
+					[ 'begin', does( 'begin' ) ], [ 'go', does( 'go' ) ], [ 'finish', does( 'finish' ) ], [ 'learn', does( 'learn' ) ], [ 'tell', ( pass ) => { does( 'tell' )( pass ); does( 'put' )( pass ); if ( constants.ALONE ) return; if ( lit.under ) retold( pass ); does( 'sum_up', own, PARTS / 4 )( pass ); does( 'weigh', own, PARTS / 4 )( pass ); } ],
 				];
 				const does_ = which.flatMap( ( how ) => steps.filter( ( [ one ] ) => one === how ) );
 				if ( this.finely ) for ( const [ how, run ] of does_ ) part( `${ name }, ${ how }`, run ); else part( name, ( pass ) => does_.forEach( ( [ , run ] ) => run( pass ) ) );
