@@ -19,7 +19,7 @@
 // a page's rate follows. The card works more slowly where it waits between two pictures, as it does under "clock", which tells where the time goes.
 // "again": "shade|sunned" does what is submitted under names that begin so over and over and tells the least time it takes: the one number that is good on a shared card.
 // With "host": true beside "flows", what the browser's own process spends on each submit and write of a picture, what is made anew for each, and where the script spends its time.
-// "held": true tells what the world holds of the card's memory once the picture is there, by the names of its buffers and textures; a number: only so many of the largest.
+// "held": true tells what the world holds of the card's memory once the picture is there, by the names of its buffers and textures; a number: only so many of the largest. And what the page keeps in arrays.
 // "paces": true runs the page's own loop for "seconds" ( demos/stage/Loop.ts ), with "between": true too, and tells how evenly the pictures come on the screen and how long after they were asked for.
 // --with=<part of the page's address>, such as balls, puts there what the page can put there ( demos/open/Boot.ts ).
 // --far leaves out the light round the eye ( packages/world/light/Around.ts ): all is lit as what lies far off.
@@ -112,6 +112,12 @@ try {
 			await page.evaluate( ( j ) => window.__WORLD__.shoot( j ).then( () => 0 ), job );
 			const held = await page.evaluate( () => window.__HELD__() ), all = held.reduce( ( a, [ , n ] ) => a + n, 0 );
 			console.log( job.name, `holds ${ ( all / 1e6 ).toFixed( 0 ) } MB of the card's memory:`, held.sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, job.held === true ? 60 : job.held ).map( ( [ k, n, many ] ) => `${ k } ${ ( n / 1e6 ).toFixed( 1 ) }${ many > 1 ? ` (${ many })` : '' }` ).join( '; ' ) );
+			// ( and the page itself, without its workers, once what nobody needs any more is gone )
+			const within = await page.context().newCDPSession( page );
+			await within.send( 'HeapProfiler.collectGarbage' );
+			const { usedSize, backingStorageSize } = await within.send( 'Runtime.getHeapUsage' );
+			console.log( job.name, `keeps ${ ( usedSize / 1e6 ).toFixed( 0 ) } MB of its own, ${ ( backingStorageSize / 1e6 ).toFixed( 0 ) } MB in arrays` );
+			await within.detach();
 			continue;
 
 		}

@@ -37,7 +37,7 @@ import veil from './veil.wgsl?raw';
 
 /** What the light knows of the things' surfaces ( tools/world/strew.mjs ): points strewn over them, which of them are whose, and what each material is on the whole. */
 export interface Told {
-	points: ArrayBuffer;
+	points: ArrayBuffer | GpuBuffer;
 	/** what the ground throws back, seen from above ( tools/world/soil.mjs ): sRGB in four bytes a place, `side` places each way, and behind them half as many and so on down to one */
 	soil: { colours: ArrayBuffer; side: number; half: number; levels: number };
 	sets: readonly { thing: number; material: number; firstPoint: number; points: number; finest: number; /** round what they lie, in the thing's own room */ ball: readonly [ number, number, number, number ] }[];
@@ -49,10 +49,8 @@ export interface Pictured { readonly width: number; readonly height: number; dep
 
 /** the numbers of a thing's place, three rows of four */
 const ROWS = 12;
-/** no thing stands higher over the ground than this, metres */
+/** what stands farther than this from a lamp or from what is lit throws no shade there, metres, unless it is so large that it reaches there ( Things.ts `lots` ) */
 const TALL = 45;
-/** and what stands farther than this from a lamp throws no shade in its light, metres */
-const LAMPLIT = 30;
 /** the picture of the sky that is read back, texels, and after how many seconds it is asked anew */
 const WIDE = 256, HIGH = 128, EVERY = 0.6;
 /** how far round the eye the light is asked that the lens goes by, metres, and at how many places ( meter.wgsl ) */
@@ -65,8 +63,8 @@ const VEIL = 1024, VEILS = 128;
 const PIECES = 12, COMES = 12;
 /** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
 const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
-/** so many materials the things may have ( settle.wgsl ), and so many more the guests */
-const MATERIALS = 256, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
+/** so many materials the things may have ( settle.wgsl ), and so many more the guests; faces.wgsl, light.wgsl and land/coat.wgsl count with them. What holds these numbers tells whole ones apart up to 2048 */
+const MATERIALS = 1536, OTHERS = 32, PUDDLED = 3 + MATERIALS + OTHERS;
 /** the fog's cells ( World.ts ): how many before the eye, how many of them may lie near enough, how fine they begin and how far they go, metres ( air/aloft.wgsl ) */
 const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** so much must a mist scatter, a metre, that the light of a fire in it is seen: clear air does a tenth of that */
@@ -163,6 +161,7 @@ export class Around implements Stuff, Stands {
 		this.detail = things.detail;
 		this.floor = [ low, high ];
 		this.bounds = { lo: [ - half, low, - half ], hi: [ half, high + TALL, half ] };
+		if ( told.materials.length > MATERIALS ) throw new RangeError( `The things have ${ told.materials.length } materials, ${ MATERIALS } at most.` );
 		const materials = new Float32Array( told.materials.length * 12 ), words = new Uint32Array( materials.buffer ), whats = this.of;
 		told.materials.forEach( ( m, k ) => {
 
@@ -177,7 +176,7 @@ export class Around implements Stuff, Stands {
 		this.materials = kit.filled( 'light, materials', materials );
 		this.kinds = kit.filled( 'light, kinds', Uint32Array.from( told.materials, ( m ) => m.kind ) );
 		this.whats = kit.uniform( 'light, whats', whats );
-		this.points = kit.filled( 'light, points', new Float32Array( told.points ) );
+		this.points = told.points instanceof ArrayBuffer ? kit.filled( 'light, points', new Float32Array( told.points ) ) : told.points;
 		const { colours, side, levels } = told.soil, map = kit.texture( 'light, soil', 'rgba8unorm-srgb', [ side, side ], TEXTURE.SAMPLED | TEXTURE.COPY_DST, '2d', levels );
 		for ( let level = 0, at = 0; level < levels; level ++ ) {
 
@@ -508,7 +507,7 @@ export class Around implements Stuff, Stands {
 
 		const { things, crowd } = this, [ { at: [ x0, y0, z0 ] } ] = sides, planes = sides.map( ( s ) => s.planes.flat() );
 		crowd.count = 0;
-		for ( const { lot, x, z } of things.lots( x0 - LAMPLIT, z0 - LAMPLIT, x0 + LAMPLIT, z0 + LAMPLIT ) ) {
+		for ( const { lot, x, z } of things.lots( x0 - TALL, z0 - TALL, x0 + TALL, z0 + TALL ) ) {
 
 			const w = lot.widest;
 			if ( ! planes.some( ( p ) => shows( p, x - w, lot.low - w, z - w, x + CELL + w, lot.high + w, z + CELL + w ) ) ) continue;

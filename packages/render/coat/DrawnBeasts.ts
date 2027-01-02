@@ -121,10 +121,12 @@ export class OneBeast {
 		const { bare: { at, bone, position }, carried: { shape }, breed: { reach } } = this, known = reach.get( shape );
 		if ( known ) return known;
 		let far = 0;
+		const grown = at.map( ( _, b ) => { const own = shape?.flesh[ b ]; return own ? Math.max( own.from, own.to ) : 1; } );
 		for ( let i = 0; i < position.length / 3; i ++ ) {
 
-			const b = bone[ i * 4 ], j = at[ b ], g = shape?.ways[ b ], own = shape?.flesh[ b ], grown = own ? Math.max( own.from, own.to ) : 1, [ x, y, z ] = [ 0, 1, 2 ].map( ( k ) => position[ i * 3 + k ] - j[ k ] );
-			far = Math.max( far, grown * ( g ? Math.hypot( g[ 0 ] * x + g[ 1 ] * y + g[ 2 ] * z, g[ 3 ] * x + g[ 4 ] * y + g[ 5 ] * z, g[ 6 ] * x + g[ 7 ] * y + g[ 8 ] * z ) : Math.hypot( x, y, z ) ) );
+			const b = bone[ i * 4 ], j = at[ b ], g = shape?.ways[ b ], x = position[ i * 3 ] - j[ 0 ], y = position[ i * 3 + 1 ] - j[ 1 ], z = position[ i * 3 + 2 ] - j[ 2 ];
+			const u = g ? g[ 0 ] * x + g[ 1 ] * y + g[ 2 ] * z : x, v = g ? g[ 3 ] * x + g[ 4 ] * y + g[ 5 ] * z : y, w = g ? g[ 6 ] * x + g[ 7 ] * y + g[ 8 ] * z : z;
+			far = Math.max( far, grown[ b ] * Math.sqrt( u * u + v * v + w * w ) );
 
 		}
 		far = Math.max( far, ROUND * this.large );

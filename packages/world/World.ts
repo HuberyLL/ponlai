@@ -40,6 +40,10 @@ import ground from './land/ground.wgsl?raw';
 import land from './land/land.wgsl?raw';
 import shadow from './land/shadow.wgsl?raw';
 import shares from './land/shares.wgsl?raw';
+import ways from './land/ways.wgsl?raw';
+import worked from './land/worked.wgsl?raw';
+import type { Lived } from './lived/format.ts';
+import { waysIn, waysOf } from './lived/Ways.ts';
 import { Lawn } from './lawn/Lawn.ts';
 import { Rainfall } from './rain/Rainfall.ts';
 import rained from './rain/rained.wgsl?raw';
@@ -62,6 +66,7 @@ import frame from './picture/frame.wgsl?raw';
 import { type MakesUpscaler, Mean, Upscaled } from './picture/Gathers.ts';
 import { Far } from './things/Far.ts';
 import { SQUARES, Squares, SUNS } from './light/Squares.ts';
+import sown from './things/sown.wgsl?raw';
 import { BEGINS, FETCHED, type Things } from './things/Things.ts';
 import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
@@ -105,7 +110,7 @@ const EMBERS_BY_NIGHT = 0.3;
 export interface Sight extends Weather { eye: Vec; turn: number; lift: number; angle: number; time: number; mist: number; still?: boolean; lean?: number; /** how many seconds may go by at most from one picture to the next: a page that was hidden does not leap */ leaps?: number }
 
 /** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and dry or cold it is. */
-export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array; /** whose air lies where ( land/format.ts `airs` ) */ airs?: Uint8Array; /** what the small plants look like from afar ( tools/world/cover.mjs ), COVER by COVER places; none where there are none */ cover?: Uint8Array; /** which liquid lies where ( land/format.ts `waters` ) */ waters?: Uint8Array }
+export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array; /** whose air lies where ( land/format.ts `airs` ) */ airs?: Uint8Array; /** what the small plants look like from afar ( tools/world/cover.mjs ), COVER by COVER places; none where there are none */ cover?: Uint8Array; /** which liquid lies where ( land/format.ts `waters` ) */ waters?: Uint8Array; /** what people have made of it ( lived/format.ts ); null or none: nothing */ lived?: Lived | null }
 
 /** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. `past`: what the last picture left for the one in between, where one is wanted: the two are drawn into in turns. */
 interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer | null; near: GpuBuffer; watered: GpuTexture; met: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; laid: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[]; past: { front: GpuTexture; moves: GpuTexture } | null }
@@ -120,13 +125,15 @@ export class OpenWorld {
 	readonly cooked: Cooked;
 	/** for whoever asks the map for the shade of a wood: no crowns are over a place where the woods stand on the map alone */
 	private readonly shaded: { CROWNS: number };
+	/** what the ground's shader is told when it is built: whether its woods are painted from afar and trees sown round the eye, and whether there are ways and fields */
+	private readonly coated: { CROWNED: number; SOWN: number; WORKED: number };
 	private readonly kit: Kit;
 	readonly sky: Sky;
 	private readonly frame: GpuBuffer;
 	private readonly smoothly: GpuSampler;
 	private readonly repeating: GpuSampler;
-	/** what sharesAt reads ( shares.wgsl ) */
-	private readonly bare: { maps: GpuTexture; smoothly: GpuSampler; lottery: GpuTexture; rolling: GpuSampler };
+	/** what sharesAt reads ( shares.wgsl ), and where ways and fields lie ( ways.wgsl ) */
+	private readonly bare: { maps: GpuTexture; smoothly: GpuSampler; lottery: GpuTexture; rolling: GpuSampler; worked: GpuBuffer; shapes: GpuBuffer };
 	private readonly against: GpuSampler;
 	private readonly sunMaps: GpuTexture;
 	private readonly sunViews: GpuView[];
@@ -184,6 +191,7 @@ export class OpenWorld {
 		this.surfaces = surfaces;
 		this.cooked = cooked;
 		this.shaded = { CROWNS: cooked.crowned && things.none ? 0 : 1 };
+		this.coated = { CROWNED: cooked.crowned ? 1 : 0, SOWN: things.pictured[ 0 ].sown.reach ? 1 : 0, ...waysIn( from.lived ?? null ) };
 		this.tiles = new Tiles( kit, list, cooked.size, read );
 		this.sky = sky;
 		sky.over( cooked.high - ( cooked.sea ?? 0 ), landOf( from.height, MAP, cooked.size, cooked.sea ?? 0 ) );
@@ -208,11 +216,11 @@ export class OpenWorld {
 		this.covers = kit.texture( 'covers', 'rgba8unorm-srgb', [ places, places ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		kit.device.queue.writeTexture( { texture: this.covers }, cover, { bytesPerRow: places * 4 }, [ places, places, 1 ] );
 		this.things = things;
-		this.fars = things.pictured.filter( ( { crowd } ) => crowd.byteLength ).map( ( how ) => new Far( kit, things, how ) );
+		this.fars = things.pictured.filter( ( { kinds } ) => kinds.length ).map( ( how ) => new Far( kit, things, how ) );
 		const lottery = kit.texture( 'lottery', 'r8unorm', [ LOTS, LOTS ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		kit.device.queue.writeTexture( { texture: lottery }, Uint8Array.from( { length: LOTS * LOTS }, ( _, k ) => { let h = Math.imul( k + 1, 0x9e3779b1 ); h = Math.imul( h ^ h >>> 15, 0x85ebca77 ); h = Math.imul( h ^ h >>> 13, 0xc2b2ae3d ); return ( h ^ h >>> 16 ) & 255; } ), { bytesPerRow: LOTS }, [ LOTS, LOTS, 1 ] );
-		this.bare = { maps: this.maps, smoothly: this.smoothly, lottery, rolling: kit.sampler( 'rolling', true, 'repeat', 'repeat' ) };
-		this.lawn = new Lawn( kit, green, this.bare );
+		this.bare = { maps: this.maps, smoothly: this.smoothly, lottery, rolling: kit.sampler( 'rolling', true, 'repeat', 'repeat' ), ...waysOf( kit, from.lived ?? null ) };
+		this.lawn = new Lawn( kit, green, this.bare, waysIn( from.lived ?? null ) );
 		this.water = new Water( kit, swell, things, { tides: from.tides, heights: this.heights, height: from.height, tiles: list, highs: this.lawn.highs, rivers: from.rivers, level: cooked.sea ?? - 1e4, side: cooked.size, liquids: from.waters && cooked.waters && { ...cooked.waters, lie: from.waters } } );
 		this.around = surfaced && new Around( kit, things, this.tiles, this.frame, surfaced, from.height, this.heights, cooked.size, this.water.glare );
 		this.casts = new Casts( kit );
@@ -320,9 +328,9 @@ export class OpenWorld {
 		this.motes.go( this.water.liquids.floats( look.eye, sky.moonlit ), sky.gain );
 		this.tiles.choose( look.eye );
 		this.things.gather( look.eye, view.focal );
-		const turns = this.squares.turn( still, sun, this.tiles.turn, n, ! last ), { shown: squares } = this.squares;
+		const turns = this.squares.turn( still, sun, this.tiles.turn + this.things.woods, n, ! last ), { shown: squares } = this.squares;
 		const numbers = [
-			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, sunWide, 0, 0, 0, sky.gain, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
+			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, sunWide, this.cooked.crowned ? this.things.pictured[ 0 ].sown.reach : 0, 0, 0, sky.gain, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
 			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, this.cooked.snow ?? 1e6, squares.length, last ? 1 : 0, ...BLOWS, blows, look.mist, ...inAll( squares.flatMap( ( s ) => [ ...s.matrix ] ), 16 ), ...inAll( squares.flatMap( ( s ) => [ 2 * this.squares.sizes[ s.k ].half, s.deep, 1 / SUNS, 0 ] ), 4 ), last?.time ?? look.time, this.mean.count, sky.lift, falls.hard * here.rains, wide, high, 1 / wide, 1 / high, ...this.tiles.reaches,
 		];
 		kit.device.queue.writeBuffer( uniform, 0, Float32Array.from( numbers ) );
@@ -361,7 +369,7 @@ export class OpenWorld {
 		if ( ! last || this.told.dry < DRY || ! water.shallows.ready ) {
 
 			water.move( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.told.nearest * height / high / view.focal, this.told.inland < DRY );
-			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing, this.told.nearest );
+			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.coming, this.told.nearest );
 
 		} else water.rest();
 		for ( const guest of guests ) guest.pick?.();
@@ -400,7 +408,7 @@ export class OpenWorld {
 			water.draw( encoder, view.clip, look.eye, uniform, { ...had, smoothly }, t.faces, t.moves, t.front, this.told.water, { all: this.told.dry >= DRY, sea: this.told.inland >= DRY } );
 			// ( all that is only asked comes after all that is drawn: between one and the other the card waits until the whole of the first is done, and each such wait is longer than most of what is drawn here )
 			const asking = encoder.beginComputePass( { label: 'ground, things' } );
-			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, hides, unseen, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0, FETCHED: FETCHED[ 2 ], BEGINS } ).run( asking, { ...lies, ...had, covers: this.covers, ids, depths: t.depth, fronts: t.front, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+			kit.compute( 'ground, coat', [ frame, shares, ways, DAMP, rained, ground, worked, sown, hides, unseen, coat ], 'main', { ...this.coated, FETCHED: FETCHED[ 2 ], BEGINS } ).run( asking, { ...lies, ...had, ...things.pictured[ 0 ].sown.lies, covers: this.covers, ids, depths: t.depth, fronts: t.front, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 			things.settle( asking, uniform, t, { ...water.lies, roofs: lies.roofs } );
 			if ( t.bodies ) for ( const guest of solid ) guest.comb?.( asking, { ...t, ids, bodies: t.bodies } );
 			asking.end();

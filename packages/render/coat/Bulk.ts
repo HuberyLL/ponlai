@@ -6,27 +6,50 @@ export interface Limb { bone: number; a: Triple; b: Triple; thick: number }
 /** so many of them at the most, and so few points make none */
 const MOST = 18, FEWEST = 24;
 
-/** One for each bone that carries much of the skin: along the way that the points it carries lie farthest apart. */
+/**
+ * One for each bone that carries much of the skin: along the way that the points it carries lie farthest apart. ( A skin has hundreds of thousands of
+ * points, and a herd comes between two pictures: so nothing is made for each of them. )
+ */
 export function limbsOf( { position, bone, share }: { position: Float32Array; bone: Uint8Array; share: Uint8Array }, bones: number ): Limb[] {
 
-	const own: number[][] = Array.from( { length: bones }, () => [] );
-	for ( let i = 0; i < position.length / 3; i ++ ) {
+	const points = position.length / 3, own = new Uint8Array( points ), many = new Float64Array( bones ), mid = new Float64Array( bones * 3 ), spread = new Float64Array( bones * 6 );
+	for ( let i = 0; i < points; i ++ ) {
 
-		let most = 0;
-		for ( let k = 1; k < 4; k ++ ) if ( share[ i * 4 + k ] > share[ i * 4 + most ] ) most = k;
-		own[ bone[ i * 4 + most ] ].push( i );
+		let most = i * 4;
+		for ( let k = i * 4 + 1; k < i * 4 + 4; k ++ ) if ( share[ k ] > share[ most ] ) most = k;
+		const b = own[ i ] = bone[ most ];
+		many[ b ] ++;
+		for ( let k = 0; k < 3; k ++ ) mid[ b * 3 + k ] += position[ i * 3 + k ];
 
 	}
-	const limbs = own.flatMap( ( those, b ) => {
+	for ( let b = 0; b < bones; b ++ ) for ( let k = 0; k < 3; k ++ ) mid[ b * 3 + k ] /= many[ b ] || 1;
+	for ( let i = 0; i < points; i ++ ) {
 
-		if ( those.length < FEWEST ) return [];
-		const at = ( i: number, k: number ): number => position[ i * 3 + k ], n = those.length, mid = [ 0, 1, 2 ].map( ( k ) => those.reduce( ( s, i ) => s + at( i, k ), 0 ) / n ), c = [ 0, 1, 2 ].map( ( r ) => [ 0, 1, 2 ].map( ( k ) => those.reduce( ( s, i ) => s + ( at( i, r ) - mid[ r ] ) * ( at( i, k ) - mid[ k ] ), 0 ) / n ) );
-		let way = [ 0.5, 0.6, 0.7 ];
-		for ( let t = 0; t < 40; t ++ ) { const v = c.map( ( row ) => row[ 0 ] * way[ 0 ] + row[ 1 ] * way[ 1 ] + row[ 2 ] * way[ 2 ] ), l = Math.hypot( ...v ) || 1; way = v.map( ( x ) => x / l ); }
-		let low = 0, high = 0, off = 0;
-		for ( const i of those ) { const d = [ 0, 1, 2 ].map( ( k ) => at( i, k ) - mid[ k ] ), on = d[ 0 ] * way[ 0 ] + d[ 1 ] * way[ 1 ] + d[ 2 ] * way[ 2 ]; low = Math.min( low, on ); high = Math.max( high, on ); off += Math.sqrt( Math.max( Math.hypot( ...d ) ** 2 - on * on, 0 ) ) / n; }
-		const thick = Math.min( off, ( high - low ) / 2 ), end = ( on: number ): Triple => [ mid[ 0 ] + way[ 0 ] * on, mid[ 1 ] + way[ 1 ] * on, mid[ 2 ] + way[ 2 ] * on ];
-		return [ { bone: b, a: end( Math.min( low + thick, 0 ) ), b: end( Math.max( high - thick, 0 ) ), thick, large: thick * ( high - low ) } ];
+		const b = own[ i ], x = position[ i * 3 ] - mid[ b * 3 ], y = position[ i * 3 + 1 ] - mid[ b * 3 + 1 ], z = position[ i * 3 + 2 ] - mid[ b * 3 + 2 ], o = b * 6;
+		spread[ o ] += x * x; spread[ o + 1 ] += x * y; spread[ o + 2 ] += x * z; spread[ o + 3 ] += y * y; spread[ o + 4 ] += y * z; spread[ o + 5 ] += z * z;
+
+	}
+	const way = new Float64Array( bones * 3 ), low = new Float64Array( bones ), high = new Float64Array( bones ), off = new Float64Array( bones );
+	for ( let b = 0; b < bones; b ++ ) {
+
+		const [ xx, xy, xz, yy, yz, zz ] = spread.subarray( b * 6, b * 6 + 6 );
+		let x = 0.5, y = 0.6, z = 0.7;
+		for ( let t = 0; t < 40; t ++ ) { const u = xx * x + xy * y + xz * z, v = xy * x + yy * y + yz * z, w = xz * x + yz * y + zz * z, l = Math.hypot( u, v, w ) || 1; x = u / l; y = v / l; z = w / l; }
+		way.set( [ x, y, z ], b * 3 );
+
+	}
+	for ( let i = 0; i < points; i ++ ) {
+
+		const b = own[ i ], x = position[ i * 3 ] - mid[ b * 3 ], y = position[ i * 3 + 1 ] - mid[ b * 3 + 1 ], z = position[ i * 3 + 2 ] - mid[ b * 3 + 2 ], on = x * way[ b * 3 ] + y * way[ b * 3 + 1 ] + z * way[ b * 3 + 2 ];
+		if ( on < low[ b ] ) low[ b ] = on;
+		if ( on > high[ b ] ) high[ b ] = on;
+		off[ b ] += Math.sqrt( Math.max( x * x + y * y + z * z - on * on, 0 ) );
+
+	}
+	const limbs = Array.from( many.keys() ).filter( ( b ) => many[ b ] >= FEWEST ).map( ( b ) => {
+
+		const long = high[ b ] - low[ b ], thick = Math.min( off[ b ] / many[ b ], long / 2 ), end = ( on: number ): Triple => [ 0, 1, 2 ].map( ( k ) => mid[ b * 3 + k ] + way[ b * 3 + k ] * on ) as unknown as Triple;
+		return { bone: b, a: end( Math.min( low[ b ] + thick, 0 ) ), b: end( Math.max( high[ b ] - thick, 0 ) ), thick, large: thick * long };
 
 	} );
 	return limbs.sort( ( p, q ) => q.large - p.large ).slice( 0, MOST ).map( ( { bone, a, b, thick } ) => ( { bone, a, b, thick } ) );

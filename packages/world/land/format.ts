@@ -15,6 +15,8 @@ export const WORLD = 'realm';
 export const SIDE = 32, STEPS = 64, TOP = 5;
 
 export const sideOf = ( level: number ): number => SIDE * 2 ** level;
+/** how wide the widest tiles are, which are always there, metres */
+export const WIDEST = sideOf( TOP );
 export const cellOf = ( level: number ): number => sideOf( level ) / STEPS;
 
 /** A vertex is six whole numbers of 32 bits: x and y, z and the way it faces, and what the ground is there; and the same three of the coarser ground's corner. */

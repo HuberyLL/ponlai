@@ -3,6 +3,12 @@
 /** One that has its picture, as the crowds hold it ( Far.ts ). `lean`: the way up where it stands, x and z, -1 to 1 in 16 bits each. */
 struct Stand { at: vec3f, size: f32, sheet: u32, turn: f32, wide: f32, lean: u32 }
 
+/** What people have made is there for the eye however far off it is: a city is a pale field on its plain long after a house of it is less than a pixel. One that is smaller than so many pixels
+ * round its middle is drawn as many times larger as that takes, and the fewer of them: as much of the picture is theirs as before, and no more of them come and go with every picture than there are. */
+const FAINT = 0.8;
+/** how many times larger one is drawn for the eye; `r`: how far it reaches, `away`: how far off it is, metres; `pixels`: how many a metre has, a metre away */
+fn faintOf( r: f32, away: f32, pixels: f32 ) -> f32 { return max( 1, FAINT * away / ( r * pixels ) ); }
+
 fn upOf( t: Stand ) -> vec3f { let e = unpack2x16snorm( t.lean ); return vec3f( e.x, sqrt( max( 1 - dot( e, e ), 0.05 ) ), e.y ); }
 /** into its own frame, and back: it is turned about its height, and then stood as the ground faces ( Things.ts `lotOf` ) */
 fn back( v: vec3f, t: Stand ) -> vec3f {

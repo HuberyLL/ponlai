@@ -24,6 +24,8 @@ export type BeastName = typeof BEASTS[ number ];
 /** What a body is called: one of another colour has that after it (`qilin-jade`), and differs in nothing but what grows on it. */
 const kindOf = ( name: string ): string => name.split( '-' )[ 0 ];
 const buildOf = ( name: string ): BeastBuild | undefined => BUILDS[ kindOf( name ) ] ?? CREATURES[ kindOf( name ) ]?.build;
+/** A body as it is built. */
+export const builtOf = ( { head }: BeastBody ): BeastBody[ 'head' ] => { const build = buildOf( head.name ); return build ? built( head, build ).head : head; };
 /** how many times as brightly a fire on one of them shines by day as such a fire does by itself: it is to be seen before a sunlit ground */
 const SUNLIT = 16;
 
@@ -83,7 +85,9 @@ export class Herd {
 	living: readonly Living[] = [];
 	readonly guests: readonly Guest[];
 	private readonly beasts: Beasts;
-	private readonly happens: Happens;
+	private readonly happens: Happens | null;
+	/** what burns on them, as the effects are told of it */
+	readonly burns: Wanted[] = [];
 	/** each as it is built, and which is the first of its kind */
 	private readonly bodies: BeastBody[];
 	private readonly first: readonly number[];
@@ -93,7 +97,8 @@ export class Herd {
 	/** what each of them is to the others since its last step, and whether that was in the air or in the water */
 	private at: { passer: Passer; aloft: boolean }[] = [];
 
-	constructor( kit: Kit, world: OpenWorld, private readonly models: readonly BeastBody[], private readonly land: Haunt ) {
+	/** `shared`: whoever has several herds in one world lets the fires of them all happen together ( `burns` ). */
+	constructor( kit: Kit, world: OpenWorld, private readonly models: readonly BeastBody[], private readonly land: Haunt, shared = false ) {
 
 		this.bodies = [ ...models ];
 		this.first = models.map( ( model ) => models.indexOf( model ) );
@@ -102,8 +107,8 @@ export class Herd {
 		for ( const one of this.beasts.beasts ) one.visible = false;
 		models.forEach( ( { head: { name } }, i ) => { const build = buildOf( name ); if ( build ) this.build( i, build ); } );
 		// ( what burns comes after those that it burns on )
-		this.happens = new Happens( kit, world );
-		this.guests = [ this.beasts, this.happens ];
+		this.happens = shared ? null : new Happens( kit, world );
+		this.guests = this.happens ? [ this.beasts, this.happens ] : [ this.beasts ];
 
 	}
 
@@ -218,7 +223,7 @@ export class Herd {
 	async dress( eye: () => Readonly<Vec> ): Promise<void> {
 
 		// ( those of a kind share what grows on them )
-		const there = this.living.filter( ( b ) => b.drawn.visible ), waits = [ ...new Set( there.map( ( b ) => b.drawn.breed ) ) ].map( ( breed ) => there.filter( ( b ) => b.drawn.breed === breed ) ), burns: Wanted[] = [];
+		const there = this.living.filter( ( b ) => b.drawn.visible ), waits = [ ...new Set( there.map( ( b ) => b.drawn.breed ) ) ].map( ( breed ) => there.filter( ( b ) => b.drawn.breed === breed ) ), { burns } = this;
 		const far = ( kind: Living[] ): number => { const e = eye(); return Math.min( ...kind.map( ( { shown } ) => Math.hypot( shown[ 0 ] - e[ 0 ], shown[ 1 ] - e[ 1 ], shown[ 2 ] - e[ 2 ] ) ) ); };
 		while ( waits.length ) {
 
@@ -238,11 +243,14 @@ export class Herd {
 				}
 
 			}
-			this.happens.happen( burns );
+			this.happens?.happen( [ ...burns ] );
 
 		}
 		await this.beasts.settle();
 
 	}
+
+	/** Gives back what they have on the card. Nothing of theirs may be on its way any more ( `dress` ). */
+	destroy(): void { for ( const one of this.guests ) one.destroy(); }
 
 }

@@ -5,7 +5,7 @@ export { viewFrom } from './maths.ts';
 export { Sky, SKY_SEED } from './air/Sky.ts';
 export { surfacesOf, type Baked } from './land/Surfaces.ts';
 export { Footing } from './land/Footing.ts';
-export { Things, type Built } from './things/Things.ts';
+export { Things, type Built, type Sows } from './things/Things.ts';
 export { LIQUIDS } from './water/Liquids.ts';
 export { Swell } from './water/Swell.ts';
 export { PLAIN_SIZE, plainWorld, Ruled, Shapes, type High, type Plain, type PlainPart, type PlainSolid, type Shape, type Shown } from './plain/index.ts';

@@ -62,14 +62,14 @@ fn goes( at: vec2i, of_older: bool ) -> Goes {
 
 		let p = halfway.back * vec4f( clip, textureLoad( fronts_older, at, 0 ), 1 );
 		let told = textureLoad( moves_older, at, 0 );
-		let by = select( told.xyz, vec3f( 0 ), told.w > 500 ) * halfway.goes_on * p.w;
+		let by = select( told.xyz, vec3f( 0 ), told.w > 1700 ) * halfway.goes_on * p.w;
 		let w = max( p.w, 1e-7 );
 		return Goes( seenAt( frame.before * p, w ), seenAt( halfway.mid * vec4f( p.xyz + by * halfway.share, p.w ), w ), seenAt( frame.still * vec4f( p.xyz + by, p.w ), w ) );
 
 	}
 	let p = frame.fromClip * vec4f( clip, textureLoad( fronts, at, 0 ), 1 );
 	let told = textureLoad( moves, at, 0 );
-	let by = select( told.xyz, vec3f( 0 ), told.w > 500 ) * p.w;
+	let by = select( told.xyz, vec3f( 0 ), told.w > 1700 ) * p.w;
 	let w = max( p.w, 1e-7 );
 	return Goes( seenAt( frame.before * vec4f( p.xyz - by, p.w ), w ), seenAt( halfway.mid * vec4f( p.xyz - by * ( 1 - halfway.share ), p.w ), w ), seenAt( frame.still * p, w ) );
 

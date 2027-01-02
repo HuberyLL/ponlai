@@ -47,9 +47,9 @@ for ( const kind of kinds ) if ( kind.hides ) {
 const list = wordsOf( path.join( world, 'things.list' ) ), all = wordsOf( path.join( world, 'things.bin' ) ), at = new Float32Array( all.buffer, all.byteOffset, all.length ), sums = new Float32Array( COVER * COVER * 4 ), step = size / COVER, stand = [];
 for ( let e = 0; e < list.length; e += ENTRY ) if ( list[ e + 2 ] === SMALL ) for ( let o = list[ e + 3 ] * ONE, end = o + list[ e + 4 ] * ONE; o < end; o += ONE ) {
 
-	const word = all[ o + 3 ];
-	stand[ word & 255 ] = true;
-	const { hides, colour } = kinds[ word & 255 ], much = hides * ( LEAST + ( word >>> 16 & 255 ) / 255 * ( MOST - LEAST ) ) ** 2 / step ** 2;
+	const word = all[ o + 3 ], thing = word & 255 | all[ o + 4 ] >>> 24 << 8;
+	stand[ thing ] = true;
+	const { hides, colour } = kinds[ thing ], much = hides * ( LEAST + ( word >>> 16 & 255 ) / 255 * ( MOST - LEAST ) ) ** 2 / step ** 2;
 	const x = ( at[ o ] + size / 2 ) / step - 0.5, z = ( at[ o + 2 ] + size / 2 ) / step - 0.5, i = Math.floor( x ), j = Math.floor( z );
 	for ( let k = 0; k < 4; k ++ ) {
 

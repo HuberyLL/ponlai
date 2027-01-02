@@ -3,13 +3,14 @@
 // Everything of one sort keeps its distance from its like: each square of a grid as wide as that has one place with a lot
 // drawn for it, and a place gives way to a better lot nearby. Nothing depends on what was planted before, so any cell can be
 // planted by itself and still fits its neighbours.
+import type { PlotKind } from '../lived/types.ts';
 
 /** What a place is like. `over`: how high over the sea; `up`: 1 where it is level; `river`: metres from the nearest bank, below 0 in the water; `broad`, `close`: wandering numbers from 0 to 1, over some hundred metres and over some ten. */
-export interface Place { over: number; up: number; wood: number; wet: number; river: number; bare: number; scree: number; broad: number; close: number }
-/** `much`: how much of it there is at a place; `lies`: how far it leans as the ground does, all the way for `true`; `sunk`: how far it is let into the ground, and `foot`: how far from its middle its outermost stem or root enters it, metres for one of size 1: on a slope it is let in deeper by as much, or it would stand on air. */
-export interface Kind { kind: string; much: ( p: Place ) => number; size?: readonly [ number, number ]; lies?: boolean | number; sunk?: number; foot?: number }
+export interface GrownPlace { over: number; up: number; wood: number; wet: number; river: number; bare: number; scree: number; broad: number; close: number; x: number; z: number; /** ice, 0, over what is neither cold nor dry, a half, to desert, 0.8, and burnt land, 1 ( land/format.ts `climateOf` ) */ climate: number; /** how much spirit energy there is and how much of it is of metal, wood, water, fire and earth ( lived/types.ts `Site` ); 0 and a fifth each where nobody has told */ qi: number; five: readonly number[]; /** metres to the edge of the nearest way or worked ground, below 0 on it */ worked: number; /** which worked ground it is in; null where in none */ plot: PlotKind | null }
+/** `much`: how much of it there is at a place; `lies`: how far it leans as the ground does, all the way for `true`; `sunk`: how far it is let into the ground, and `foot`: how far from its middle its outermost stem or root enters it, metres for one of size 1: on a slope it is let in deeper by as much, or it would stand on air. `tended`: it is sown by people, in such worked ground and nowhere else; of all others none grows on a way or on worked ground. */
+export interface GrownKind { kind: string; much: ( p: GrownPlace ) => number; tended?: readonly PlotKind[]; size?: readonly [ number, number ]; lies?: boolean | number; sunk?: number; foot?: number }
 /** `apart`: how far they stand from each other, metres; `crowd`: what they are fetched with ( format.ts ). Where the shares of all kinds are less than 1 together, the rest of the places stays empty. */
-export interface Sort { apart: number; crowd: 0 | 1 | 2; kinds: readonly Kind[] }
+export interface Sort { apart: number; crowd: 0 | 1 | 2; kinds: readonly GrownKind[] }
 
 const ramp = ( v: number, none: number, all: number ): number => {
 
@@ -18,13 +19,13 @@ const ramp = ( v: number, none: number, all: number ): number => {
 
 };
 /** dry land that something can root in */
-const rooted = ( p: Place ): number => ramp( p.over, 2.2, 3.4 ) * ramp( p.river, 0.4, 1.6 ) * ( 1 - p.bare );
-const shore = ( p: Place ): number => ramp( p.over, 1.9, 2.7 ) * ramp( p.over, 6.5, 4.2 ) * ramp( p.up, 0.86, 0.94 ) * ramp( p.river, 0.5, 2 );
-const deep = ( p: Place ): number => ramp( p.wood, 0.42, 0.62 );
-const under = ( p: Place ): number => ramp( p.wood, 0.34, 0.5 );
-const edge = ( p: Place ): number => ramp( p.wood, 0.12, 0.4 ) * ramp( p.wood, 0.85, 0.55 );
-const open = ( p: Place ): number => ramp( p.wood, 0.4, 0.15 );
-const high = ( p: Place ): number => ramp( p.over, 90, 210 );
+const rooted = ( p: GrownPlace ): number => ramp( p.over, 2.2, 3.4 ) * ramp( p.river, 0.4, 1.6 ) * ( 1 - p.bare );
+const shore = ( p: GrownPlace ): number => ramp( p.over, 1.9, 2.7 ) * ramp( p.over, 6.5, 4.2 ) * ramp( p.up, 0.86, 0.94 ) * ramp( p.river, 0.5, 2 );
+const deep = ( p: GrownPlace ): number => ramp( p.wood, 0.42, 0.62 );
+const under = ( p: GrownPlace ): number => ramp( p.wood, 0.34, 0.5 );
+const edge = ( p: GrownPlace ): number => ramp( p.wood, 0.12, 0.4 ) * ramp( p.wood, 0.85, 0.55 );
+const open = ( p: GrownPlace ): number => ramp( p.wood, 0.4, 0.15 );
+const high = ( p: GrownPlace ): number => ramp( p.over, 90, 210 );
 
 /**
  * What people have built, and what stands by it. Each square of a grid `apart` metres wide has one building at the most, where of `tries` places drawn

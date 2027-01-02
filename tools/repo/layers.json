@@ -13,7 +13,7 @@
 		"world": { "main": "packages/world/index.ts", "headless": "packages/world/data.ts" },
 		"sound": { "main": "packages/sound/index.ts", "headless": "packages/sound/index.ts" },
 		"ui": { "main": "packages/ui/index.ts", "headless": "packages/ui/sentences.ts" },
-		"content": { "main": "game/content/index.ts", "headless": "game/content/index.ts" },
+		"content": { "main": "game/content/index.ts", "headless": "game/content/index.ts", "living": "game/content/places/living.ts" },
 		"interface": { "main": "game/interface/index.ts", "headless": "game/interface/data.ts" },
 		"figure": { "main": "packages/figure/index.ts", "headless": "packages/figure/data.ts" }
 	},

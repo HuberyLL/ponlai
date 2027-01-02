@@ -15,15 +15,17 @@ const CROWN = 4, ROUND = 14;
 
 /** the net that the ground is kept by, metres, and how many of it a square has on a side; after how many questions a square looks whether its ground is still the same, and how many squares are kept */
 const NET = 0.25, ACROSS = 32, SQUARE = NET * ACROSS, ANEW = 512, MOST = 4096;
-/** the net that the crowns are kept by, metres, how many of it a square has on a side, and how many squares are kept: a flock asks for them hundreds of times a step, and trees stay where they are */
+/** the net that the crowns are kept by, metres, how many of it a square has on a side, and how many squares are kept: a flock asks for them hundreds of times a step, until other trees have come to stand there */
 const WOVEN = 2, WIDE = 32, KEPT = 1024;
 interface Square { i: number; j: number; asked: number; high: Float32Array; /** how high its middle was when it was read */ middle: number }
+/** How high the crowns reach in a square, and how often trees had come to stand in and round it when that was asked ( Things.ts ). */
+interface Crowns { high: Float32Array; planted: number; turns: number }
 
 export class Footing {
 
 	private readonly squares = new Map<number, Square>();
 	private last: Square | null = null;
-	private readonly crowns = new Map<number, Float32Array>();
+	private readonly crowns = new Map<number, Crowns>();
 	private readonly rivers: ReturnType<typeof riversNear>;
 	private readonly near: Near = { far: Infinity, half: 0, level: 0 };
 
@@ -96,16 +98,26 @@ export class Footing {
 
 	private crownAt( k: number, l: number ): number {
 
-		const { crowns } = this, i = Math.floor( k / WIDE ), j = Math.floor( l / WIDE ), key = i * 65536 + j, o = ( l - j * WIDE ) * WIDE + k - i * WIDE;
+		const { crowns, world: { things } } = this, i = Math.floor( k / WIDE ), j = Math.floor( l / WIDE ), key = i * 65536 + j, o = ( l - j * WIDE ) * WIDE + k - i * WIDE;
 		let square = crowns.get( key );
 		if ( ! square ) {
 
 			if ( crowns.size > KEPT ) crowns.clear();
-			crowns.set( key, square = new Float32Array( WIDE * WIDE ).fill( NaN ) );
+			crowns.set( key, square = { high: new Float32Array( WIDE * WIDE ).fill( NaN ), planted: - 1, turns: - 1 } );
 
 		}
-		if ( Number.isNaN( square[ o ] ) ) square[ o ] = this.topAt( k * WOVEN, l * WOVEN );
-		return square[ o ];
+		// ( where a world is sown as one goes, trees come to stand here long after one that flies has first asked )
+		if ( square.planted !== things.planted ) {
+
+			const turns = things.turnsAt( ( i + 0.5 ) * WIDE * WOVEN, ( j + 0.5 ) * WIDE * WOVEN );
+			if ( turns !== square.turns ) square.high.fill( NaN );
+			square.turns = turns;
+			square.planted = things.planted;
+
+		}
+		const { high } = square;
+		if ( Number.isNaN( high[ o ] ) ) high[ o ] = this.topAt( k * WOVEN, l * WOVEN );
+		return high[ o ];
 
 	}
 

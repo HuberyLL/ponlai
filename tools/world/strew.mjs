@@ -11,7 +11,7 @@
 // the means of what packages/render/detail/paint.wgsl shows. Needs no graphics card.
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
 import { carriedAt, unpacked } from '../../packages/render/detail/Unpack.ts';
@@ -21,12 +21,14 @@ import { glossShare } from '../../packages/render/light/Gloss.ts';
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), FROM = path.join( root, 'artifacts/world/things' ), TO = path.join( root, 'artifacts/world/light' );
 const given = Object.fromEntries( process.argv.slice( 2 ).map( ( a ) => a.replace( /^--/, '' ).split( '=' ) ) );
 
-/** What stands high: its shade is asked of the wide maps, and the low things' own do not hold it. */
-const HIGH_ONES = /^(canopy-tree|laurel-tree|umbrella-tree|giant-tree|tiered-pine|beach-palm|little-fig)$/;
+/** What grows higher than this stands high, metres: its shade is asked of the wide maps, and the low things' own do not hold it; and from this on its points lie as wide apart as a house's. */
+const TALL = 4.8, GREAT = 40;
 /** The finest cells the points of a thing serve, metres: a crown has a hundred times the surface of a fern and stands farther from the eye. */
-const FINEST = { high: 0.2, low: 0.1, firm: 0.1 }, OWN = { 'giant-tree': 0.4, 'little-fig': 0.1, 'beach-palm': 0.1 };
+const FINEST = { high: 0.2, low: 0.1, firm: 0.1 }, OWN = { 'little-fig': 0.1, 'beach-palm': 0.1 };
 /** What people have made counts as a building from this reach on, metres, whatever it is called: a house, a ship. */
 const LARGE = 3;
+/** So many points at the most, about, tell of one of these, but never for cells wider than that, metres: a hall of a thousand beams has thirty times the surface that is seen of it. */
+const ENOUGH = 50000, WIDEST = 2;
 /** How much surface a point stands for, over the square of those cells: a crown's leaves lie so thickly that fewer tell as much. */
 const EACH = { high: 0.17, low: 0.06, firm: 0.06 };
 /** The most points of a set, and the fewest ( packages/render/light/Volume.ts `LEAST` ). */
@@ -37,7 +39,9 @@ const ASKED = 40000;
 const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, SMALL = 32, FIRM = 64;
 
 const told = JSON.parse( readFileSync( path.join( FROM, 'things.json' ), 'utf8' ) );
-const read = ( name ) => { const b = readFileSync( path.join( FROM, `${ name }.bin` ) ); return new Uint32Array( b.buffer, b.byteOffset, b.length / 4 ); };
+/** A file, more than the 2 GB too that node reads in one go. */
+const bytesOf = ( file ) => { const { size } = statSync( file ), b = Buffer.allocUnsafeSlow( size ), from = openSync( file ); for ( let at = 0; at < size; ) at += readSync( from, b, at, Math.min( size - at, 2 ** 30 ), at ); closeSync( from ); return b; };
+const read = ( name ) => { const b = bytesOf( path.join( FROM, `${ name }.bin` ) ); return new Uint32Array( b.buffer, b.byteOffset, b.length / 4 ); };
 const [ nodes, blocks, parts, corners, triangles ] = [ 'nodes', 'blocks', 'parts', 'corners', 'triangles' ].map( read ), blockF = new Float32Array( blocks.buffer, blocks.byteOffset, blocks.length ), partF = new Float32Array( parts.buffer, parts.byteOffset, parts.length );
 const sheets = readFileSync( path.join( FROM, 'sheets.bin' ) ), sheetBytes = sheets.length / told.sheets;
 
@@ -217,9 +221,9 @@ function along( points, k, [ lo, size ] ) {
 
 const sets = [], laid = [], means = told.materials.map( () => ( { area: 0, front: [ 0, 0, 0 ], through: [ 0, 0, 0 ], rough: 0, matt: 0, mirrors: 0, share: 0, pieces: new Map(), high: false } ) ), kinds = [];
 let total = 0;
-told.things.forEach( ( { name, kind, node, tops, made, ball: [ , , , reach ] }, thing ) => {
+told.things.forEach( ( { name, kind, node, tops, made, height, ball: [ , , , reach ] }, thing ) => {
 
-	const shape = shapeOf( node ), large = made && reach > LARGE, which = large ? 'high' : tops || made ? 'firm' : HIGH_ONES.test( kind ) ? 'high' : 'low', finest = large ? 0.4 : OWN[ kind ] ?? FINEST[ which ], per = EACH[ which ] * finest ** 2, said = [], first = total;
+	const shape = shapeOf( node ), large = made && reach > LARGE, which = large ? 'high' : tops || made ? 'firm' : height > TALL ? 'high' : 'low', much = [ ...shape.values() ].reduce( ( sum, { area } ) => sum + area, 0 ), finest = large || ! tops && height > GREAT ? + Math.max( 0.4, Math.min( WIDEST, Math.sqrt( much / EACH[ which ] / ENOUGH ) ) ).toFixed( 2 ) : OWN[ kind ] ?? FINEST[ which ], per = EACH[ which ] * finest ** 2, said = [], first = total;
 	kinds.push( which );
 	for ( const [ material, { area, pieces } ] of [ ...shape ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) {
 

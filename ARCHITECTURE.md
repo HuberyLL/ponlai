@@ -107,6 +107,8 @@ from `game/`.
   however long a picture takes: only where a list of what is drawn would run over is it coarser
   (`Told.ts` hears how full they were). A cooked world is never in git: `tools/world/` makes it into
   `artifacts/world/`, where the sky's grown clouds lie too.
+  A world may say who lives in it (`lived/`): its places, and what houses, ways and fields it has. What grows in such a
+  world is written down nowhere: workers sow it round the eye, cell by cell, by the rules of `things/growth.ts` (`things/Sowing.ts`).
 - **The interface system** (`packages/ui/`) makes any game's interface out of sentences: what is said
   (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
   them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
@@ -152,6 +154,9 @@ from `game/`.
   materials things are made of (`materials/`), the buildings of many ages (`buildings/`), the things
   people hold and use (`items/`), the creatures (`creatures/`) and the people (`people/`: a card and a face
   each, of which `tools/people/` makes the files that `packages/render/people/` draws).
+  Who lives where in a wide world is worked out from its land (`places/`): how much spirit energy there is and which of
+  the five phases leads (`energy.ts`), where sects, cities, capitals, countries, villages and hidden places take their ground
+  (`sites.ts`), and where the beasts live (`haunts.ts`). `game/tools/world/sites.mjs` writes it into a cooked world.
 - **The figures** (`packages/figure/`) join the render pipeline's people (`packages/render/people/`) to the
   motion library: which bone is which joint, which motions are whose, how thick each part of a body is. The
   motion and camera pages move them, and where a person's file is missing a plain body made in code (`StandIn.ts`).

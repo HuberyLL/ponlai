@@ -56,7 +56,7 @@ export class Squares {
 
 	}
 
-	/** What is to be drawn in picture number `n`. `ground`: another number whenever other ground is drawn; `all`: every square, for nothing that is there is worth anything. */
+	/** What is to be drawn in picture number `n`. `ground`: another number whenever other ground is drawn, or other trees on it; `all`: every square, for nothing that is there is worth anything. */
 	turn( view: View, sun: Vec, ground: number, n: number, all: boolean ): Square[] {
 
 		const { shown } = this, wants = this.sizes.map( ( { half, lasts }, k ) => {

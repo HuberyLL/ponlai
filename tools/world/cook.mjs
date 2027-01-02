@@ -29,7 +29,7 @@ import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { airsInto } from './airs.mjs';
 import { ACROSS, BEFORE, bytesOf, cellOf, climateOf, HEM, MAP, NUMBERED, readTiles, riseOf, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
-import { bedAt, lakeAt, lakesOf, PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
+import { bedAt, lakeAt, lakesOf, RIVER_PIECE as PIECE, piecesOf, riversNear, standing } from '../../packages/world/land/rivers.ts';
 import { changedSince, growFirst, partsOf, share } from '../terrain/grow.mjs';
 import { bodiesOf, cornersOf, meshTile, withoutCrumbs } from '../terrain/mesh.mjs';
 import { watersInto } from './waters.mjs';

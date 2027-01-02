@@ -82,8 +82,8 @@ function squared( long, high, thick, edge, material ) {
 
 }
 
-/** The thing, its surfaces with what paints each of them, its height, and how far it reaches from its middle to either side and to the front, metres. */
-export function madeThing( kind, name, seed, least ) {
+/** The thing, its surfaces with what paints each of them, its height, and how far it reaches from its middle to either side and to the front, metres. `fine`: what of its parts is finer than that is not kept, where `least` is where all of it begins to be one piece. */
+export function madeThing( kind, name, seed, least, fine = least ) {
 
 	const out = path.join( GROWN, kind ), dir = path.join( out, `${ name }-${ seed }` ), told = JSON.parse( readFileSync( path.join( dir, 'parts.json' ), 'utf8' ) ), bytes = readFileSync( path.join( dir, 'parts.bin' ) ), [ from, many ] = told.lines, lines = new Float32Array( bytes.buffer.slice( bytes.byteOffset + from, bytes.byteOffset + from + many * 4 ) );
 	const made = told.materials, building = kind === 'buildings', names = Object.keys( made ).filter( ( m ) => made[ m ].kind !== 'light' ), ground = building ? made.granite ? 'granite' : names.find( ( m ) => made[ m ].kind === 'mineral' ) : null;
@@ -131,7 +131,7 @@ export function madeThing( kind, name, seed, least ) {
 	}
 	const used = [ ...new Set( rows.map( ( r ) => r.kind ) ) ].sort( ( a, b ) => a - b ), to = new Map( used.map( ( k, i ) => [ k, i ] ) ), at = new Float32Array( rows.length * PART );
 	rows.forEach( ( { row }, k ) => at.set( row, k * PART ) );
-	const parts = { kinds: used.map( ( k, i ) => { const one = build( `${ name }/${ i }`, meshes[ k ], materials, undefined, k + 2, least ); meshes[ k ] = null; return one; } ), kind: Uint16Array.from( rows, ( r ) => to.get( r.kind ) ), at };
+	const parts = { kinds: used.map( ( k, i ) => { const one = build( `${ name }/${ i }`, meshes[ k ], materials, undefined, k + 2, fine ); meshes[ k ] = null; return one; } ), kind: Uint16Array.from( rows, ( r ) => to.get( r.kind ) ), at };
 	const thing = build( name, { corners: new Float32Array( 0 ), index: new Uint32Array( 0 ), material: new Uint8Array( 0 ) }, materials, parts, seed, least );
 	return { thing, height: hi[ 1 ] - lo[ 1 ], half, materials: Object.fromEntries( materials.map( ( { name: m } ) => { const whole = m.endsWith( ', whole' ), of = made[ whole ? m.slice( 0, - 7 ) : m ]; return [ m, { of, whole } ]; } ) ) };
 

@@ -1,12 +1,12 @@
-// needs: frame.wgsl, shares.wgsl, rained.wgsl
-// One blade of grass: a strip bent from its root to its tip, blown about, and painted as the turf it grows from.
+// needs: frame.wgsl, shares.wgsl, ways.wgsl, rained.wgsl
+// One blade of grass: a strip bent from its root to its tip, blown about, and painted as the turf it grows from, or as the crop it is of.
 struct Blade { at: vec3f, turn: f32, high: f32, wide: f32, bend: f32, tint: u32 }
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var<storage, read> blades: array<Blade>;
 @group( 0 ) @binding( 2 ) var<uniform> green: vec4f;       // the turf's own colour
 override ROWS = 4u;
 
-struct Out { @builtin( position ) clip: vec4f, @location( 0 ) faces: vec3f, @location( 1 ) up: vec2f, @location( 2 ) @interpolate( flat, either ) tint: vec4f, @location( 3 ) moves: vec3f }
+struct Out { @builtin( position ) clip: vec4f, @location( 0 ) faces: vec3f, @location( 1 ) up: vec2f, @location( 2 ) @interpolate( flat, either ) tint: vec4f, @location( 3 ) moves: vec3f, @location( 4 ) @interpolate( flat, either ) crop: u32 }
 /** Where a blade is, so far up, at a second; which way it goes on from there, and to which side it leans. */
 fn bentAt( b: Blade, t: f32, time: f32 ) -> array<vec3f, 3> {
 
@@ -47,6 +47,7 @@ fn bentAt( b: Blade, t: f32, time: f32 ) -> array<vec3f, 3> {
 	o.up = vec2f( t, side );
 	o.moves = place - bentAt( b, t, frame.was.x )[ 0 ];
 	o.tint = unpack4x8unorm( b.tint );
+	o.crop = b.tint >> 24;
 	o.tint.w = 0;
 	if ( frame.rain.y > 0 ) { let over = roofsOver( b.at + vec3f( 0, 0.1, 0 ) ); o.tint.w = frame.rain.y * mix( 1.0, 0.7, max( smoothstep( 0.0, 1.5, over.x - b.at.y ), 1 - over.z ) ); }
 	return o;
@@ -60,8 +61,18 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @locati
 	// young ones are light, old ones dark, and some have dried from the tip down
 	var c = green.rgb * mix( vec3f( 0.62, 0.7, 0.6 ), vec3f( 1.35, 1.3, 1.1 ), t ) * mix( 0.75, 1.25, own );
 	c *= greenOf( i.tint.y * 2 - 1, i.tint.z * 2 - 1, 0.3 );
-	let dry = smoothstep( 0.8, 1.0, own ) * smoothstep( 0.35, 0.9, t ) + smoothstep( 0.93, 0.97, own ) * 0.7;
-	c = mix( c, vec3f( 0.32, 0.24, 0.1 ), clamp( dry, 0, 0.85 ) );
+	var ripe = 0.0;
+	if ( i.crop != 0 ) {
+
+		c = cropColour( i.crop, i.tint.y ) * mix( vec3f( 0.55, 0.62, 0.5 ), vec3f( 1.3, 1.24, 1.15 ), t ) * mix( 0.8, 1.2, own );
+		// ( corn is green at its foot for long, and rape is yellow at its top alone )
+		if ( i.crop == RAPE ) { c = mix( vec3f( 0.07, 0.14, 0.03 ), c, smoothstep( 0.55, 0.75, t ) ); }
+		ripe = f32( i.crop == RIPE || i.crop == WHEAT );
+
+	}
+	var dry = smoothstep( 0.8, 1.0, own ) * smoothstep( 0.35, 0.9, t ) + smoothstep( 0.93, 0.97, own ) * 0.7;
+	if ( i.crop != 0 ) { dry = ripe * 0.5; }
+	else { c = mix( c, vec3f( 0.32, 0.24, 0.1 ), clamp( dry, 0, 0.85 ) ); }
 	c *= 1 - 0.25 * ( 1 - smoothstep( 0.0, 0.25, abs( i.up.y ) ) );
 	let n = normalize( mix( normalize( i.faces ), vec3f( 0, 1, 0 ), 0.5 ) );
 	c = soaking( c, 0.2 * soakOf( i.tint.w ) );

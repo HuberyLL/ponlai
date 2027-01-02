@@ -303,6 +303,8 @@ class Idle {
 
 }
 
+/** how much is on its way to the card at once, where it is a great deal, bytes */
+const POURS = 2 ** 26;
 /** Makes buffers, textures and steps on one device. A shader asked for again in the same way is the same step: its pipeline is built once. */
 export class Kit {
 
@@ -358,6 +360,23 @@ export class Kit {
 
 		const buffer = this.buffer( label, data.byteLength, usage | BUFFER.COPY_DST );
 		this.device.queue.writeBuffer( buffer, 0, data );
+		return buffer;
+
+	}
+
+	/** The same for hundreds of megabytes, a little at a time: a browser keeps as much memory to hand things over in as was ever on its way at once. */
+	async poured( label: string, pieces: readonly ArrayBufferView[], usage: number = BUFFER.STORAGE | BUFFER.COPY_DST ): Promise<GpuBuffer> {
+
+		const buffer = this.buffer( label, pieces.reduce( ( n, p ) => n + p.byteLength, 0 ), usage | BUFFER.COPY_DST );
+		let to = 0;
+		for ( const p of pieces ) for ( let at = 0; at < p.byteLength; at += POURS ) {
+
+			const many = Math.min( POURS, p.byteLength - at );
+			this.device.queue.writeBuffer( buffer, to, new Uint8Array( p.buffer, p.byteOffset + at, many ) );
+			to += many;
+			await this.device.queue.onSubmittedWorkDone();
+
+		}
 		return buffer;
 
 	}

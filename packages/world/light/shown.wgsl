@@ -12,7 +12,7 @@ fn shownAt( pixel: vec2u ) -> Shown {
 	let kept = textureLoad( colours, pixel, 0 );
 	let more = textureLoad( facing, pixel, 0 );
 	let which = textureLoad( moves, pixel, 0 ).w;
-	var what = whats[ min( u32( which + 0.5 ), 291 ) ];
+	var what = whats[ min( u32( which + 0.5 ), 1571 ) ];
 	// ( frame.wgsl `FAR_PLANT` )
 	if ( u32( which + 0.5 ) == 2 ) { what.z = ( which - 2 ) / 0.45; }
 	let colour = kept.rgb * kept.rgb;

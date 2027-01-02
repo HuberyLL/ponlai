@@ -1,4 +1,4 @@
-// needs: frame.wgsl, shares.wgsl, behind.wgsl ( of the things )
+// needs: frame.wgsl, shares.wgsl, ways.wgsl, behind.wgsl ( of the things )
 // Sows grass round the eye: every place of a grid in the world has one blade with lots of its own, and those that are in sight
 // are written down. With the distance there are ever fewer and ever wider ones: of four places that lie together one is drawn
 // that stays, and the others shrink away, each at a distance of its own. So a blade is the same from wherever it is seen, and
@@ -32,7 +32,7 @@ fn kept( over: vec2i, level: i32 ) -> vec2i { let q = u32( lots( over + level * 
 	for ( var l = ring.level; l > 0; l -- ) { cell = kept( cell, l ); }
 	let a = lots( cell * 2 + 5 );
 	let b = lots( cell * 2 + vec2i( 1, 0 ) - 9 );
-	let xz = ( vec2f( cell ) + a.xy ) * PLACE;
+	var xz = ( vec2f( cell ) + a.xy ) * PLACE;
 	if ( distance( xz, frame.eye.xz ) >= ring.to ) { return; }
 	// ( the finer picture of the ground passes into the other before it ends )
 	let off = abs( xz - sown.middle.xy ) / sown.half.x;
@@ -43,6 +43,9 @@ fn kept( over: vec2i, level: i32 ) -> vec2i { let q = u32( lots( over + level * 
 	var y = 0.0;
 	if ( fine < 1 ) { l = textureSampleLevel( lies, smoothly, far_uv, 1, 0 ); y = textureSampleLevel( highs, smoothly, far_uv, 1, 0 ).x; }
 	if ( fine > 0 ) { l = mix( l, textureSampleLevel( lies, smoothly, near_uv, 0, 0 ), fine ); y = mix( y, textureSampleLevel( highs, smoothly, near_uv, 0, 0 ).x, fine ); }
+	// ( on a field stands what was sown there, in its rows )
+	var crop = Planted( xz, 0, 0, 0 );
+	if ( l.z > 0.05 ) { crop = cropAt( xz, a.z ); xz = crop.at; }
 	let at = vec3f( xz.x, y, xz.y );
 	let far = distance( at, frame.eye.xyz );
 	if ( far < ring.from_ || far >= ring.to ) { return; }
@@ -50,6 +53,13 @@ fn kept( over: vec2i, level: i32 ) -> vec2i { let q = u32( lots( over + level * 
 	// ( towards its edge it stands in single tufts and not as one mown patch )
 	let lone = lots( vec2i( floor( xz / 0.34 ) ) + 77 ).x;
 	var grown = smoothstep( 0.0, 0.08, l.x - mix( b.x, lone, 0.6 ) * 0.9 - 0.04 );
+	if ( crop.crop != 0 ) {
+
+		// ( of young ones a few stand in a tuft )
+		if ( ( crop.crop == SEEDLINGS || crop.crop == SPROUTS ) && b.z > 0.4 ) { return; }
+		grown = 1;
+
+	}
 	let begins = max( ring.from_, 7.0 );
 	if ( ring.most < 0 || any( kept( mine >> vec2u( 1 ), ring.level + 1 ) != mine ) ) {
 
@@ -63,8 +73,8 @@ fn kept( over: vec2i, level: i32 ) -> vec2i { let q = u32( lots( over + level * 
 	let patches = wander( xz + 40, 7.0 );
 	let meadow = smoothstep( -0.15, 0.6, wander( xz - 70, 46.0 ) + 0.3 * patches );
 	let tall = ( 0.15 + 0.07 * patches + 0.07 * tuft.x + meadow * ( 0.2 + 0.16 * tuft.x * tuft.y ) ) * ( 1 - 0.45 * l.w ) * mix( 0.55, 1.15, b.y ) * mix( 0.35, 1.0, smoothstep( 0.05, 0.75, l.x + 0.25 * ( tuft.z - 0.5 ) ) );
-	let high = tall * grown;
-	let wide = WIDE * exp2( f32( ring.level ) + log( max( far, begins ) / begins ) / log( ring.to / begins ) ) * mix( 0.7, 1.25, a.z ) * min( 1.0, grown * 2 );
+	let high = grown * select( tall * l.y, crop.high * mix( 0.7, 1.15, b.y ), crop.crop != 0 );
+	let wide = WIDE * exp2( f32( ring.level ) + log( max( far, begins ) / begins ) / log( ring.to / begins ) ) * mix( 0.7, 1.25, a.z ) * min( 1.0, grown * 2 ) * select( 1.0, select( 1.25, 2.1, crop.crop == GREENS || crop.crop == HERB ), crop.crop != 0 );
 	// ( however it is bent, it is in the ball round its middle )
 	if ( hidden( at + vec3f( 0, 0.5 * high, 0 ), 0.65 * high + wide + 0.012 ) ) { return; }
 	let i = atomicAdd( &args.many, 1 );
@@ -75,7 +85,9 @@ fn kept( over: vec2i, level: i32 ) -> vec2i { let q = u32( lots( over + level * 
 	o.high = high;
 	o.wide = wide;
 	o.bend = mix( 0.25, 1.05, tuft.z * 0.5 + a.x * 0.5 );
-	o.tint = pack4x8unorm( vec4f( b.x, clamp( 0.5 + 0.5 * wander( xz, 90.0 ), 0, 1 ), clamp( 0.5 + 0.5 * wander( xz + 300, 11.0 ), 0, 1 ), l.y ) );
+	o.tint = pack4x8unorm( vec4f( b.x, clamp( 0.5 + 0.5 * wander( xz, 90.0 ), 0, 1 ), clamp( 0.5 + 0.5 * wander( xz + 300, 11.0 ), 0, 1 ), f32( crop.crop ) / 255 ) );
+	// ( of what is sown each field has its own colour )
+	if ( crop.crop != 0 ) { o.tint = ( o.tint & 0xffff00ffu ) | ( u32( crop.lot * 255 ) << 8 ); }
 	blades[ i ] = o;
 
 }

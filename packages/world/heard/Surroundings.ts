@@ -4,7 +4,7 @@
 //
 // A river and a shore are no single places: they are told as many, each with its share, and the sound system adds them up.
 import { seenFromAbove } from '../land/above.ts';
-import { PIECE } from '../land/rivers.ts';
+import { RIVER_PIECE } from '../land/rivers.ts';
 import type { Vec } from '../maths.ts';
 import type { OpenWorld } from '../World.ts';
 
@@ -60,7 +60,7 @@ export class Surroundings {
 
 		this.world = world;
 		const { from: { rivers } } = world;
-		for ( let o = 0; o < rivers.length; o += PIECE ) {
+		for ( let o = 0; o < rivers.length; o += RIVER_PIECE ) {
 
 			const key = keyOf( Math.floor( rivers[ o ] / SQUARE ), Math.floor( rivers[ o + 2 ] / SQUARE ) ), list = this.squares.get( key );
 			if ( list ) list.push( o ); else this.squares.set( key, [ o ] );
