@@ -101,6 +101,15 @@ fn even( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
 
 }
 
+// Mist as the frame before had it, evened a little each time: nothing in it has an edge, and as few looks tell of each place, what differs in it is only grain.
+const EVENS = 2.5;				// texels
+fn evened( t: texture_2d<f32>, uv: vec2f ) -> vec4f {
+
+	let o = EVENS / vec2f( E.size0 );
+	return 0.25 * ( even( t, uv + o ) + even( t, uv - o ) + even( t, uv + vec2f( o.x, - o.y ) ) + even( t, uv + vec2f( - o.x, o.y ) ) );
+
+}
+
 // What the looks of a tile found more than the picture had where they fell.
 //
 // Each texel would learn of what is new only when a look falls there, the one sooner and the other later: a cloud that forms in a moment would be a
@@ -338,7 +347,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	if ( any( way_on() != vec3f( 0.0 ) ) ) {
 
 		same = was_at( E.eye.xyz + d * SKY, 0u );
-		let was = select( vec4f( 0.0 ), even( far0, same ), inside( same ) );
+		let was = select( vec4f( 0.0 ), evened( far0, same ), inside( same ) );
 		let before = select( 0.0, misty( was.xyw ), was.z > 0.0 );
 		// ( where hardly a look fell near by it is as it was. And out of it, as into it, what was seen goes on and is soon forgotten: a few looks at its rags tell
 		// of each place another thing, and were all else gone there would be blots as large as tiles, and a veil that is there in one picture and not in the next )
@@ -368,8 +377,8 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 		}
 		if ( by_way > 0.0 ) {
 
-			old = mix( old, max( even( light0, same ), vec4f( 0.0 ) ), by_way );
-			old_kept = mix( old_kept, max( even( kept0, same ).xyz, vec3f( 0.0 ) ), by_way );
+			old = mix( old, evened( light0, same ), by_way );
+			old_kept = mix( old_kept, evened( kept0, same ).xyz, by_way );
 
 		}
 		old *= vec4f( vec3f( E.gain ), 1.0 );
