@@ -19,6 +19,8 @@ const NOTHING = 0xffffffffu;
 const PUDDLED = 291.0;
 /** and of what colour it is where clouds hide it altogether: about the mean of all */
 const HIDDEN = vec3f( 0.3, 0.31, 0.25 );
+/** So deep under the sea, metres, not a fiftieth of its light comes back up to the face: that there is a floor is still seen, but no more of what it is ( from `DARK_UNDER` on not even that ). */
+const DIM_UNDER = 50.0;
 
 /** How far apart on the triangle what this pixel sees is from what the one beside it does, whose way is `beside`. */
 fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
@@ -39,7 +41,7 @@ fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
 	let far = distance( p, frame.eye.xyz );
 	let way = wayOf( &frame, uv );
 	let faces = textureLoad( lying, at.xy, 0 );
-	if ( unseen( p, far ) ) {
+	if ( ( p.y < frame.lens.w - DIM_UNDER && frame.eye.y > frame.lens.w + 10 ) || unseen( p, far ) ) {
 
 		textureStore( colours, at.xy, vec4f( HIDDEN, 1 ) );
 		textureStore( facing, at.xy, vec4f( faces.xy, 1, toldOf( 0, 1 ) ) );
