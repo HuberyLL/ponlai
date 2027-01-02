@@ -120,6 +120,13 @@ export class Stage {
 
 		}
 		world.jump( false );
+		// ( and then the lens looks all round )
+		while ( ! world.sky.looked ) {
+
+			world.draw( look, width, height, scale );
+			await this.device.queue.onSubmittedWorkDone();
+
+		}
 
 	}
 

@@ -59,13 +59,18 @@ const SINKS = 0.9;
 const UNDER = 0.7;
 /** and for each that the air of the place keeps ( Airs.ts ) */
 const DUSTY = 0.35;
-/** between what heights of the sun, degrees, the lens begins to close for a bright side of the sky: against a low sun the land is dark as it is */
-const SQUINTS = [ 6, 16 ] as const;
+/** For each stop that the side of the sky that the eye looks to is brighter than all round the lens closes by so many: haze over many miles shines toward the sun, and all on that side would be white. */
+const SQUINTS = 0.65;
+/** between what heights of the sun, degrees, it begins to: against a low sun the land is dark as it is */
+const HIGH_SUN = [ 6, 16 ] as const;
+/** under what height of the sun, degrees, it grows night: for each stop that the side toward the great moon would be brighter than white then, the lens closes by so many. Where it would not, it stays: the land is dark enough */
+const NIGHT = - 6, GLARES = 1.25;
+/** and how much less the lens opens by night where things keep light off: under a wood or before the dark side of a mountain it would be day */
+const DIMS = 0.4;
 /** So many times as bright as the sky over it, at most, is the ground that the lens closes for, where places have a weather of their own. How open the sky is tells of all the land as far as one sees: who flew
  * into a storm had the lens close by three stops for sunny ground that was nowhere near, and came out of it before a black mountain. In the sun it is half as bright again as the sky. */
 const SUNNIEST = 2;
-/** And how low, so that it does for the moon, and how much more: that is as wide as a hand at arm's length, and so is its light on the sea. */
-const NIGHT = - 6, MOONLIT = 1.7;
+const within = ( v: number ): number => Math.min( Math.max( v, 0 ), 1 );
 /** half the sun's width, as a slope; and degrees in one */
 const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
@@ -385,8 +390,8 @@ export class Sky {
 
 			this.asking = false;
 			if ( this.live !== live ) return;
-			// ( the eye does not follow a stroke of lightning )
-			if ( ! stroke || ! this.heard ) this.brights[ side ] = bright;
+			// ( the eye does not follow a stroke of lightning. But where it has not looked yet it takes what there is: in a wide land one nearly always burns somewhere )
+			if ( ! stroke || ! ( this.brights[ side ] >= 0 ) ) this.brights[ side ] = bright;
 			// ( an answer from before the eye leapt may have come first: only what is known counts )
 			const known = this.brights.filter( ( v ) => v >= 0 ), round_ = known.reduce( ( a, b ) => a + b, 0 ) / LEVEL.sides;
 			if ( known.length < LEVEL.sides ) return;
@@ -408,19 +413,21 @@ export class Sky {
 
 	}
 
-	/** By how many stops the sky is brighter on the side that the eye looks to than all round, at least 0. */
-	private get dazzles(): number {
+	/** Whether all sides of the sky have been looked at since the eye leapt. Before that the lens does not close for the bright one. */
+	get looked(): boolean { return ! this.anew; }
+
+	/** In stops, how bright the sky is on the side that the eye looks to. */
+	private get before(): number {
 
 		const { brights } = this, [ x, y ] = this.view!.ahead, side = ( Math.atan2( y, x ) / ( 2 * Math.PI ) + 1 ) * LEVEL.sides, k = Math.floor( side ), f = side - k, at = ( n: number ): number => brights[ n % LEVEL.sides ] ?? 0;
-		return Math.max( Math.log2( Math.max( at( k ) * ( 1 - f ) + at( k + 1 ) * f, 1e-9 ) ) - this.heard!.bright, 0 );
+		return Math.log2( Math.max( at( k ) * ( 1 - f ) + at( k + 1 ) * f, 1e-9 ) );
 
 	}
 
 	/**
-	 * The eye gets used to the light, `seconds` after the last picture, where the air of the place keeps so many stops of it, and pictures lean so. `squints`: for each stop that the side it looks to
-	 * is brighter than all round, by how much the lens closes. `measured`: what of the light comes to places round the eye ( light/meter.wgsl ), and how much of what is seen under them is land near by; null: that is not known yet.
+	 * The eye gets used to the light, `seconds` after the last picture, where the air of the place keeps so many stops of it, and pictures lean so. `measured`: what of the light comes to places round the eye ( light/meter.wgsl ), and how much of what is seen under them is land near by; null: that is not known yet.
 	 */
-	adapt( measured: { met: Float32Array; land: number } | null, { dusty, lean, squints }: { dusty: number; lean: Lean; squints: number }, seconds: number ): void {
+	adapt( measured: { met: Float32Array; land: number } | null, { dusty, lean }: { dusty: number; lean: Lean }, seconds: number ): void {
 
 		const { heard, used } = this;
 		this.lean = lean;
@@ -432,8 +439,8 @@ export class Sky {
 		used.ground.after( heard.ground, on );
 		used.under.after( heard.under, on );
 		used.dusty.after( dusty, on );
-		const { up: high } = this.live!.now.day.sun, within = ( v: number ): number => Math.min( Math.max( v, 0 ), 1 );
-		used.squint.after( squints && squints * this.dazzles * ( within( ( high - SQUINTS[ 0 ] ) / ( SQUINTS[ 1 ] - SQUINTS[ 0 ] ) ) + MOONLIT * within( ( NIGHT - high ) / 6 ) ), on );
+		const before = this.before, open = this.grade.ev + this.overt + ( used.squint.value ?? 0 );
+		used.squint.after( SQUINTS * Math.max( 0, before - heard.bright ) * within( ( this.live!.now.day.sun.up - HIGH_SUN[ 0 ] ) / ( HIGH_SUN[ 1 ] - HIGH_SUN[ 0 ] ) ) + GLARES * Math.max( 0, before + open ) * this.night, on );
 		if ( ! measured ) return;
 		const [ lamp, round ] = heard.falls, { met, land } = measured;
 		let lost = 0, sky = 0, back = 0, known = 0;
@@ -464,6 +471,9 @@ export class Sky {
 
 	}
 
+	/** How much of a night it is. */
+	private get night(): number { return within( ( NIGHT - this.live!.now.day.sun.up ) / 6 ); }
+
 	/** How closed the sky is, by day: there the land gets a softer print than the clouds alone would, and a wider lens. */
 	private get closed(): number { return ( 1 - sunnyAt( this.open ) ) * Math.min( 1, Math.max( 0, ( this.live!.now.day.sun.up + 4 ) / 8 ) ); }
 
@@ -481,7 +491,7 @@ export class Sky {
 
 		// ( under a closed sky all of the ground is darker than what lights it, and in a wood little comes through: the lens opens for them )
 		const { wider, hidden, dark } = this.used, { overt } = this;
-		return overt + ( dark.value ?? 0 ) + ( wider.value ?? 0 ) + ( hidden.value ?? 0 ) * UNSEEN * Math.max( 0, - Math.log2( this.ground ) - this.grade.ev - overt );
+		return overt + ( dark.value ?? 0 ) + ( 1 - DIMS * this.night ) * ( ( wider.value ?? 0 ) + ( hidden.value ?? 0 ) * UNSEEN * Math.max( 0, - Math.log2( this.ground ) - this.grade.ev - overt ) );
 
 	}
 

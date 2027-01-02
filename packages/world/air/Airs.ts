@@ -154,7 +154,7 @@ const NOTHING: Past = { lamp: [ 1, 1, 1 ], round: [ 1, 1, 1 ], astray: [ 0, 0, 0
 // sides. ( The worlds that have no airs were tuned without it. )
 const TURNED = 0.5;
 /** What the eye finds where it stands. */
-export interface Here { past: Past; /** stops that all of it keeps from what lies there */ dusty: number; /** how far the lens closes toward the bright side of the sky ( Sky.ts `adapt` ) */ squints: number; rains: number; snows: number; drifts: Drifts; /** the colour of the motes */ motes: Vec; lean: Lean }
+export interface Here { past: Past; /** stops that all of it keeps from what lies there */ dusty: number; rains: number; snows: number; drifts: Drifts; /** the colour of the motes */ motes: Vec; lean: Lean }
 
 /** over how many metres above the ground there is a third left of what drifts */
 const DRIFTS: Drifts = { snow: 1e6, sand: 90, ash: 1500, embers: 350, petals: 160, motes: 220, dew: 90 };
@@ -164,8 +164,6 @@ const EACH = 20, CELLS = [ 160, 90, 56 ] as const;
 const ROUND = 3;
 /** airs.wgsl has it too: how much of the light from all round comes in under a pall */
 const SIDEWAYS = 0.3;
-/** Haze that lies over so many miles shines toward the sun, and all on that side would be white: for each stop that it is brighter there the lens closes by so many. */
-const SQUINTS = 0.65;
 /** by how many stops a picture is darker for all the dust that a wind raises beyond a quiet day's */
 const STORMS = 0.28;
 /** What falls is a place's own before its air is: from such a share of that on, all of it. ( Who stands at the edge of the burning land and looks at it does not see it through rain. ) */
@@ -282,7 +280,7 @@ export class Airs {
 	/** What the eye finds at a place and a second, when the lamp stands `high` ( the sine of that ), the wind has raised so much, and the lens multiplies light by `gain`. */
 	here( [ x, y, z ]: Vec, time: number, high: number, raised: number, gain: number ): Here {
 
-		if ( ! this.some ) return { past: NOTHING, dusty: 0, squints: 0, rains: 1, snows: 0, drifts: STILL, motes: MOTES, lean: NO_LEAN };
+		if ( ! this.some ) return { past: NOTHING, dusty: 0, rains: 1, snows: 0, drifts: STILL, motes: MOTES, lean: NO_LEAN };
 		const { k, mid } = this.between( x, z ), n = Array.from( { length: EACH }, ( _, q ) => mid( this.own, EACH, q ) ), over = Math.max( y - n[ 4 ], 0 ), three = ( of: ( c: number ) => number ): Vec => [ of( 0 ), of( 1 ), of( 2 ) ];
 		const low = ( 1 + ( raised - 1 ) * n[ 14 ] ) * n[ 3 ] * n[ 5 ] * Math.exp( - over / n[ 5 ] ), hung = n[ 15 ] * Math.min( Math.max( n[ 12 ] + n[ 13 ] - y, 0 ), 2 * n[ 13 ] ), deep = low + hung, straight = Math.exp( - 0.35 * deep / Math.max( high, 0.15 ) );
 		const round = three( ( c ) => { const loses = ( 1 - 0.6 * n[ 7 ] ) * Math.sqrt( 3 * ( 1 - n[ c ] ) * ( 1 - 0.7 * n[ c ] ) ), sides = SIDEWAYS * Math.sqrt( n[ c ] ); return Math.exp( - low * loses ) * ( Math.exp( - hung * loses ) * ( 1 - sides ) + sides ); } );
@@ -295,7 +293,7 @@ export class Airs {
 		// ( what is lost of the light on level ground, about: a third of it comes from all round )
 		const lit = 0.2126 * round[ 0 ] + 0.7152 * round[ 1 ] + 0.0722 * round[ 2 ];
 		return {
-			past, squints: SQUINTS, dusty: - Math.log2( Math.max( lit * ( 1 - 0.5 * ( 1 - straight ) ), 1e-3 ) ),
+			past, dusty: - Math.log2( Math.max( lit * ( 1 - 0.5 * ( 1 - straight ) ), 1e-3 ) ),
 			rains: this.wetsBy( mid ), snows: Math.max( ...this.mine.map( ( { air, much } ) => early( mid( much ) ) * ( air.snows ?? 0 ) ) ),
 			// ( where no rain falls a storm brings more of what the place has )
 			drifts: { snow: drifts( 'snow' ), sand: Math.min( drifts( 'sand' ) * raised, 1 ), ash: Math.min( drifts( 'ash' ) * Math.sqrt( raised ), 1 ), embers: Math.min( drifts( 'embers' ) * Math.sqrt( raised ), 1 ), petals: drifts( 'petals' ), motes: drifts( 'motes' ) * Math.min( DAYS + gain / NIGHT, 1 ), dew: drifts( 'dew' ) * Math.min( SPARKLES + gain / NIGHT, 1 ) },
