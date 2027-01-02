@@ -415,9 +415,9 @@ export class Sky {
 
 	/**
 	 * The eye gets used to the light, `seconds` after the last picture, where the air of the place keeps so many stops of it, and pictures lean so. `squints`: for each stop that the side it looks to
-	 * is brighter than all round, by how much the lens closes. `met`: what of the light comes to places round the eye ( light/meter.wgsl ); null: that is not known yet.
+	 * is brighter than all round, by how much the lens closes. `measured`: what of the light comes to places round the eye ( light/meter.wgsl ), and how much of what is seen under them is land near by; null: that is not known yet.
 	 */
-	adapt( met: Float32Array | null, { dusty, lean, squints }: { dusty: number; lean: Lean; squints: number }, seconds: number ): void {
+	adapt( measured: { met: Float32Array; land: number } | null, { dusty, lean, squints }: { dusty: number; lean: Lean; squints: number }, seconds: number ): void {
 
 		const { heard, used } = this;
 		this.lean = lean;
@@ -431,8 +431,8 @@ export class Sky {
 		used.dusty.after( dusty, on );
 		const { up: high } = this.live!.now.day.sun, within = ( v: number ): number => Math.min( Math.max( v, 0 ), 1 );
 		used.squint.after( squints && squints * this.dazzles * ( within( ( high - SQUINTS[ 0 ] ) / ( SQUINTS[ 1 ] - SQUINTS[ 0 ] ) ) + MOONLIT * within( ( NIGHT - high ) / 6 ) ), on );
-		if ( ! met ) return;
-		const [ lamp, round ] = heard.falls;
+		if ( ! measured ) return;
+		const [ lamp, round ] = heard.falls, { met, land } = measured;
 		let lost = 0, sky = 0, back = 0, known = 0;
 		for ( let k = 0; k < met.length; k += 4 ) if ( met[ k + 2 ] >= 0 ) {
 
@@ -456,7 +456,8 @@ export class Sky {
 		const hidden = Math.min( 1, Math.max( 0, 1.5 - 2 * sky / known ) );
 		used.wider.after( hidden * FOLLOW * lost / known, on );
 		used.hidden.after( hidden, on );
-		used.dark.after( ( 1 - hidden ) * OPENS * Math.min( MOST, Math.max( 0, Math.log2( DARK ) - back / known ) ), on );
+		// ( water throws back little, but it shows the sky: it is no dark land )
+		used.dark.after( ( 1 - hidden ) * land * OPENS * Math.min( MOST, Math.max( 0, Math.log2( DARK ) - back / known ) ), on );
 
 	}
 

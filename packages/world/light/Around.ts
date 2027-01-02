@@ -57,6 +57,8 @@ const LAMPLIT = 30;
 const WIDE = 256, HIGH = 128, EVERY = 0.6;
 /** how far round the eye the light is asked that the lens goes by, metres, and at how many places ( meter.wgsl ) */
 const METERED = 16, PLACES = 64;
+/** at how many places it is looked up whether land or the sea lies under it; and from how high over them they count less and less, metres: from there on most of what is seen is sky, haze and cloud */
+const UNDERS = 32, HIGH_UP = [ 150, 450 ] as const;
 /** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
 const VEIL = 1024, VEILS = 128;
 /** how many pieces of a light that starts anew are worked out in one picture, and in how many pictures it then comes in */
@@ -131,8 +133,8 @@ export class Around implements Stuff, Stands {
 	private heard: { sky: Panorama; lamp: Vec } | null = null;
 	private asking = false;
 	private since = 0;
-	/** what light there is round the eye, as the card told it last, four numbers a place ( meter.wgsl ); null: nothing yet since the eye leapt */
-	measured: Float32Array | null = null;
+	/** what light there is round the eye, as the card told it last, four numbers a place ( meter.wgsl ), and how much of what is seen from there is land near by, not water or what lies far below; null: nothing yet since the eye leapt */
+	measured: { met: Float32Array; land: number } | null = null;
 	private meeting = false;
 	private readonly meters: GpuBuffer;
 	private readonly metered: GpuBuffer;
@@ -231,6 +233,23 @@ export class Around implements Stuff, Stands {
 
 		const { heights, size } = this, side = Math.sqrt( heights.length ), at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / size + 0.5 ) * side - 0.5, 0 ), side - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ], k = j * side + i;
 		return ( heights[ k ] * ( 1 - u ) + heights[ k + 1 ] * u ) * ( 1 - v ) + ( heights[ k + side ] * ( 1 - u ) + heights[ k + side + 1 ] * u ) * v;
+
+	}
+
+	/** How much of what is seen under a place is land, and not the sea, and how near that lies. */
+	private landUnder( [ x, y, z ]: Vec, sea: number ): number {
+
+		const over = Math.max( 1, y - Math.max( sea, this.groundAt( x, z ) ) ), near = Math.min( Math.max( ( HIGH_UP[ 1 ] - over ) / ( HIGH_UP[ 1 ] - HIGH_UP[ 0 ] ), 0 ), 1 );
+		if ( near === 0 ) return 0;
+		let land = 0;
+		for ( let i = 0; i < UNDERS; i ++ ) {
+
+			// ( evenly over all ways down, each as much as it sends to level ground )
+			const a = i * 2.399963, u = ( i + 0.5 ) / UNDERS, off = over * Math.sqrt( u / ( 1 - u ) );
+			if ( this.groundAt( x + off * Math.cos( a ), z + off * Math.sin( a ) ) > sea ) land ++;
+
+		}
+		return near * land / UNDERS;
 
 	}
 
@@ -361,12 +380,12 @@ export class Around implements Stuff, Stands {
 
 		}
 		for ( const piece of this.left.splice( 0, PIECES ) ) piece.run();
-		this.meet( view.eye );
+		this.meet( eye, sea );
 
 	}
 
 	/** Asks what light there is round the eye; it is told a few pictures later. ( What it hears before all of the light is there counts for nothing, but then its shader is made while the world loads. ) */
-	private meet( eye: Vec ): void {
+	private meet( eye: Vec, sea: number ): void {
 
 		if ( this.meeting ) return;
 		const { kit, leaps, ready } = this;
@@ -376,7 +395,7 @@ export class Around implements Stuff, Stands {
 		void kit.read( this.metered ).then( ( bytes ) => {
 
 			this.meeting = false;
-			if ( ready && leaps === this.leaps ) this.measured = new Float32Array( bytes );
+			if ( ready && leaps === this.leaps ) this.measured = { met: new Float32Array( bytes ), land: this.landUnder( eye, sea ) };
 
 		}, () => { this.meeting = false; } );
 
