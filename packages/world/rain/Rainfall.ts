@@ -2,7 +2,7 @@
 //
 // How hard it rains and how wet all of it is tells the sky by its own clock ( render/heavens/Told.ts `rainsBy` ). From there every
 // shader that draws a surface takes it by itself ( rained.wgsl ), and water its rings ( rings.wgsl ).
-import { BUFFER, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { BUFFER, type Encoder, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Specks, type Casters, type Vec } from '../../render/light/index.ts';
 import type { Rains } from '../../render/heavens/index.ts';
 import common from '../../render/light/common.wgsl?raw';
@@ -59,13 +59,15 @@ export class Rainfall implements Guest {
 
 	}
 
-	/** Lays the face of standing water over the ground that has told of it, in the pass of the other water ( water/Water.ts ): `depths` holds all that is seen without that. */
-	stands( pass: RenderPass, uniform: GpuBuffer, depths: GpuTexture, colours: GpuTexture ): void {
+	/** Lays the face of standing water over the ground that has told of it: into `faces` and `front`, as the other water ( water/Water.ts ); `depth` holds all that is seen without water. */
+	stands( encoder: Encoder, uniform: GpuBuffer, { depth, front, colours, faces }: Record<'depth' | 'front' | 'colours' | 'faces', GpuTexture> ): void {
 
 		if ( this.now.wet <= STANDS ) return;
 		// ( how it moves the ground under it has told )
-		this.kit.render( 'puddles', [ frame, rings, puddles ], { targets: [ { format: 'rgba16float' }, { format: 'rgba16float', writeMask: 0 } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, depths, colours } );
+		const pass = encoder.beginRenderPass( { label: 'puddles', colorAttachments: [ { view: faces.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: front.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+		this.kit.render( 'puddles', [ frame, rings, puddles ], { targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { frame: uniform, depths: depth, colours } );
 		pass.draw( 3 );
+		pass.end();
 
 	}
 

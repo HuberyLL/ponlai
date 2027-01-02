@@ -7,6 +7,7 @@
 //   lamps    the light that it gives
 //   stand    its solids among all else that stands: they tell of themselves what the ground does ( guest.wgsl ), and are lit like it
 //   comb     what is only worked out for what is seen, once all of its solids stand: hair
+//   marks    what only colours the ground that it lies on, once that has told its own colour: lines
 //   bulk     how thick it is and where, roughly, for the light from everywhere that it keeps from what is near it ( Hides.ts )
 //   shade    what it takes from the light of what stands behind it, once that is known: smoke before the sun
 //   upon     what is seen through, over the picture that is lit, its water and its sky with it
@@ -46,7 +47,7 @@ export interface Moment {
 export interface Lit extends Moment { light: Light; seen: SeenFrame; sum: GpuBuffer; maps: { code: string; bindings: Bindings } }
 
 /** What the solids of a picture have told of themselves, and `bodies`: four words a pixel more, for what has more to tell ( render/light/bodies.wgsl ). */
-export interface Combed { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; bodies: GpuBuffer }
+export interface Combed { width: number; height: number; ids: GpuTexture; colours: GpuTexture; facing: GpuTexture; rests: GpuTexture; bodies: GpuBuffer }
 
 /** A rod with round ends, or a ball, when both of them are one place: metres, in the world. */
 export interface Rod { a: Vec; b: Vec; thick: number }
@@ -76,6 +77,8 @@ export interface Guest {
 	lamps?( now: Moment ): readonly Lamp[];
 	stand?( pass: RenderPass, now: Moment ): void;
 	comb?( pass: ComputePass, seen: Combed ): void;
+	/** The pass has `MARKS`; `ids` tells where the ground itself is seen ( things/Things.ts `drawn` ). */
+	marks?( pass: RenderPass, now: Moment, ids: GpuTexture ): void;
 	/** Each thing or body of it by itself; `near`: whether one is near enough to count, that stands at a place and reaches so far. `of`: what its own pixels are called ( Around.ts `known` ), for a body whose pixels know by themselves what of it is near them. */
 	bulk?( near: ( at: Vec, far: number ) => boolean ): readonly { rods: readonly Rod[]; of?: readonly number[] }[];
 	shade?( lit: Lit ): void;
@@ -91,8 +94,10 @@ export interface Guest {
 export const GUEST = code;
 /** What it is drawn into, and how it hides what is behind it. */
 export const GUESTS: { targets: { format: GpuTexture[ 'format' ] }[]; depth: object } = {
-	targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'rgba16uint' } ],
+	targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, { format: 'rgba16float' }, { format: 'rgba16uint' }, { format: 'r32uint' } ],
 	depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
 };
+/** And for what only colours the ground. */
+export const MARKS = { targets: [ { format: 'rgba8unorm', blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } } ], depth: { ...GUESTS.depth, depthWriteEnabled: false } };
 /** The depth of the maps that they cast their shade by: 0 nearest the sun. */
 export const CAST_DEPTH = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 1, depthBiasSlopeScale: 1.5 } as const;

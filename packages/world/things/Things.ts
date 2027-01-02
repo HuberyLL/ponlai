@@ -6,7 +6,7 @@
 // other, so that none is ever seen to come, to go or to change. The small ones are fetched for the cells round the eye and drawn as
 // long as they are some pixels wide; near the end of that they shrink into the ground, which from there on has their colour
 // ( land/coat.wgsl ).
-import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Heeds, Picks, PLACE, RASTER, Sizes, SKIN, skinOf, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type ComputePass, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Bindings } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -514,7 +514,7 @@ export class Things {
 
 	}
 
-	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, 0xffffffff where it is none and 0xfffffffe where one of those has been drawn since, and what behind.wgsl reads. */
+	/** What `draw` has put in the picture with the ground, for those drawn after it: which triangle each pixel sees, 0xffffffff where it is none, and from 0xffff0000 on where one of those has been drawn since: 0xfffffffe grass and far plants, the others the guests ( guests/guest.wgsl ); and what behind.wgsl reads. */
 	get drawn(): { ids: GpuTexture; before: Bindings } {
 
 		if ( ! this.target ) throw new Error( 'things: nothing has been drawn' );
@@ -534,13 +534,12 @@ export class Things {
 
 	}
 
-	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture, water: Bindings ): void {
+	/** Writes down what is seen of them for the light, when all else has been drawn; `fronts`: how deep the picture is with the water before it. */
+	settle( pass: ComputePass, uniform: GpuBuffer, { colours, facing, moves, rests, depth: depths, front: fronts }: Record<'colours' | 'facing' | 'moves' | 'rests' | 'depth' | 'front', GpuTexture>, water: Bindings ): void {
 
 		if ( ! this.near.count && ! this.riders.length || ! this.target ) return;
-		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', [ frame, WGSL.format, WGSL.wind, WGSL.ask, WGSL.spread, WGSL.paint, DAMP, rained, own, settle ] ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, rides: this.rides, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
-		pass.end();
+		const { kit, detail, eyes } = this;
+		kit.compute( 'settle', [ frame, WGSL.format, WGSL.wind, WGSL.ask, WGSL.spread, WGSL.paint, DAMP, rained, own, settle ] ).run( pass, { ...water, frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, rides: this.rides, colours, facing, moves, rests, depths, fronts }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 
 	}
 

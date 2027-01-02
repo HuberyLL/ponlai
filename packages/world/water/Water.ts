@@ -3,7 +3,7 @@
 // The waves are the render pipeline's ( Swell.ts ). The sea's face is a net in rings round the eye, the rivers are bands along their
 // beds. Both write down what they are like where they are seen, before the depth of what lies under them, and how far they have
 // moved since the last picture; water.wgsl lights them from that once everything else has its light.
-import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderPass, type RenderStep } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type QuerySet, type RenderStep } from '../../render/detail/index.ts';
 import hides from '../air/hides.wgsl?raw';
 import { MAP, type Tile } from '../land/format.ts';
 import unseen from '../land/unseen.wgsl?raw';
@@ -125,7 +125,7 @@ export class Water {
 	}
 
 	/** Draws what is seen of it through `clip`; `depth` holds everything else and gets the water before it. `had`: the clouds of the last picture ( land/unseen.wgsl ). `asked`: is told how many pixels that is, of the sea and of other water; `dry`: there has been none for a while, or none of the sea; `also`: what else stands as water, in the same pass. */
-	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, had: Bindings, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: Readonly<Record<'all' | 'sea', boolean>>, also: ( pass: RenderPass ) => void ): void {
+	draw( encoder: Encoder, clip: Matrix, eye: Vec, uniform: GpuBuffer, had: Bindings, faces: GpuTexture, moves: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: Readonly<Record<'all' | 'sea', boolean>> ): void {
 
 		const meshes = { sea: dry.sea ? ASKING : NET, flow: dry.all ? ASKING : NET }, nets = this.nets.find( clip, eye, meshes, this.sea, this.shallows.rivers ? this.shallows.stands : null, faces.height, this.bare ), pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: moves.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
 		pass.beginOcclusionQuery( 0 );
@@ -157,7 +157,6 @@ export class Water {
 
 		}
 		pass.endOcclusionQuery();
-		also( pass );
 		pass.end();
 
 	}

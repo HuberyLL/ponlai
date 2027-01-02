@@ -8,6 +8,7 @@
 @group( 0 ) @binding( 19 ) var colours: texture_storage_2d<rgba8unorm, write>;
 @group( 0 ) @binding( 20 ) var facing: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 21 ) var moves: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 23 ) var fronts: texture_depth_2d;                 // with the water before it
 @group( 0 ) @binding( 22 ) var covers: texture_2d<f32>;                 // what the small plants look like from afar: their colour, and what share of the ground they hide ( tools/world/cover.mjs )
 /** Things.ts: how far the small plants are drawn, metres, and from which part of that on they shrink into the ground */
 override FETCHED = 130.0;
@@ -41,11 +42,13 @@ fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
 	let far = distance( p, frame.eye.xyz );
 	let way = wayOf( &frame, uv );
 	let faces = textureLoad( lying, at.xy, 0 );
+	// ( the water before it has told how far it has gone )
+	let bare = textureLoad( fronts, at.xy, 0 ) <= depth;
 	if ( ( p.y < frame.lens.w - DIM_UNDER && frame.eye.y > frame.lens.w + 10 ) || unseen( p, far ) ) {
 
 		textureStore( colours, at.xy, vec4f( HIDDEN, 1 ) );
 		textureStore( facing, at.xy, vec4f( faces.xy, 1, toldOf( 0, 1 ) ) );
-		textureStore( moves, at.xy, vec4f( 0 ) );
+		if ( bare ) { textureStore( moves, at.xy, vec4f( 0 ) ); }
 		return;
 
 	}
@@ -64,6 +67,6 @@ fn stepTo( beside: vec3f, way: vec3f, far: f32, own: vec3f ) -> vec3f {
 	let under = s.pool > 0;
 	textureStore( colours, at.xy, vec4f( sqrt( s.colour ), select( max( s.rough, 0.01 ), 0.0, under ) ) );
 	textureStore( facing, at.xy, vec4f( flat8( s.faces ), s.open, toldOf( s.through, 1 ) ) );
-	textureStore( moves, at.xy, vec4f( 0, 0, 0, select( 0.0, PUDDLED, under ) ) );
+	if ( bare ) { textureStore( moves, at.xy, vec4f( 0, 0, 0, select( 0.0, PUDDLED, under ) ) ); }
 
 }

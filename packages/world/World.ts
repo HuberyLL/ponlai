@@ -6,8 +6,8 @@
 //   near     the light round the eye goes on: what casts shade there, and what one thing sends another ( light/Around.ts );
 //            the water round it runs on, with its foam and the ground it wets ( water/Shallows.ts, water/Foams.ts )
 //   sun      all of it as the sun sees it ( light/Squares.ts )
-//   eye      all of it as the eye does: the ground's depth, the grass and the far trees and bushes, what stands near, the ground, the guests, the water,
-//            and the puddles that the rain has left ( rain/puddles.wgsl )
+//   eye      all of it as the eye does: the ground's depth, what stands near, the grass and the far trees and bushes, the guests and the water are drawn; then
+//            the ground and what stands on it are asked what they look like, and the puddles that the rain has left are laid over that ( rain/puddles.wgsl )
 //   light    the sea of clouds ( air/Pools.ts ), the haze, the hollows, the light on the land and on the water, and the sky behind and before it
 //   upon     what of the guests is seen through: smoke, sparks
 //   gather   many pictures into one that is steady, as large as it is shown ( picture/Gathers.ts )
@@ -387,30 +387,33 @@ export class OpenWorld {
 			lawn.draw( over, uniform, lies.roofs );
 			for ( const far of fars ) far.draw( over, 'eye', uniform, smoothly );
 			over.end();
-			const coating = encoder.beginComputePass( { label: 'ground, coat' } );
-			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, hides, unseen, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0, FETCHED: FETCHED[ 2 ], BEGINS } ).run( coating, { ...lies, ...had, covers: this.covers, ids, depths: t.depth, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
-			coating.end();
-			things.settle( encoder, uniform, t.colours, t.facing, t.moves, t.rests, { ...water.lies, roofs: lies.roofs } );
-			// ( the things and the ground have told of every pixel by now: a guest that stands before them tells of its own )
-			const solid = guests.filter( ( guest ) => guest.stand );
+			const solid = guests.filter( ( guest ) => guest.stand ), load = ( c: GpuTexture ): object => ( { view: c.createView(), loadOp: 'load', storeOp: 'store' } ), stood = { view: t.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' };
 			if ( solid.length ) {
 
-				const among = encoder.beginRenderPass( { label: 'guests', colorAttachments: [ t.colours, t.facing, t.moves, t.rests ].map( ( c ) => ( { view: c.createView(), loadOp: 'load', storeOp: 'store' } ) ), depthStencilAttachment: { view: t.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+				const among = encoder.beginRenderPass( { label: 'guests', colorAttachments: [ t.colours, t.facing, t.moves, t.rests, ids ].map( load ), depthStencilAttachment: stood } );
 				for ( const guest of solid ) guest.stand!( among, moment );
 				among.end();
-				const { bodies } = t, combs = bodies ? solid.filter( ( guest ) => guest.comb ) : [];
-				if ( combs.length ) {
-
-					const pass = encoder.beginComputePass( { label: 'guests, comb' } );
-					for ( const guest of combs ) guest.comb!( pass, { ...t, bodies: bodies! } );
-					pass.end();
-
-				}
 
 			}
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
 			water.near( lawn.nears );
-			water.draw( encoder, view.clip, look.eye, uniform, { ...had, smoothly }, t.faces, t.moves, t.front, this.told.water, { all: this.told.dry >= DRY, sea: this.told.inland >= DRY }, ( pass ) => this.rain.stands( pass, uniform, t.depth, t.colours ) );
+			water.draw( encoder, view.clip, look.eye, uniform, { ...had, smoothly }, t.faces, t.moves, t.front, this.told.water, { all: this.told.dry >= DRY, sea: this.told.inland >= DRY } );
+			// ( all that is only asked comes after all that is drawn: between one and the other the card waits until the whole of the first is done, and each such wait is longer than most of what is drawn here )
+			const asking = encoder.beginComputePass( { label: 'ground, things' } );
+			kit.compute( 'ground, coat', [ frame, shares, DAMP, rained, ground, hides, unseen, coat ], 'main', { CROWNED: this.cooked.crowned ? 1 : 0, FETCHED: FETCHED[ 2 ], BEGINS } ).run( asking, { ...lies, ...had, covers: this.covers, ids, depths: t.depth, fronts: t.front, lying: t.watered, whats: t.wetted, colours: t.colours, facing: t.facing, moves: t.moves }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+			things.settle( asking, uniform, t, { ...water.lies, roofs: lies.roofs } );
+			if ( t.bodies ) for ( const guest of solid ) guest.comb?.( asking, { ...t, ids, bodies: t.bodies } );
+			asking.end();
+			// ( what lies on the ground can only follow once that has told of itself )
+			this.rain.stands( encoder, uniform, t );
+			const marks = guests.filter( ( guest ) => guest.marks );
+			if ( marks.length ) {
+
+				const over = encoder.beginRenderPass( { label: 'marks', colorAttachments: [ load( t.colours ) ], depthStencilAttachment: stood } );
+				for ( const guest of marks ) guest.marks!( over, moment, ids );
+				over.end();
+
+			}
 
 		} );
 		sky.looks( t.front, view.near );
