@@ -13,6 +13,8 @@ fn skinRank( uv: vec2f, dx: vec2f, dy: vec2f, cracked: f32 ) -> f32 {
 	return mix( a.r * 0.82 + b.r * 0.18, a.g * 0.8 + min( b.g, b.r + 0.4 ) * 0.2, cracked );
 
 }
+/** How much of a pattern is left where a pixel is so much of its tile: none where the eye would take in many tiles side by side. */
+fn alone( pixel: f32 ) -> f32 { return 1 - smoothstep( 0.005, 0.025, pixel ); }
 /** `p`: metres in a frame of its own that goes along with it; `more`: how much more of it is covered here than elsewhere. */
 fn skinOn( l: LiquidFace, p: vec2f, dx: vec2f, dy: vec2f, more: f32 ) -> Skin {
 
@@ -23,21 +25,26 @@ fn skinOn( l: LiquidFace, p: vec2f, dx: vec2f, dy: vec2f, more: f32 ) -> Skin {
 	let ex = dx / side;
 	let ey = dy / side;
 	let even = sqrt( length( ex ) * length( ey ) );
+	// what only hangs in a sea is stirred by all of it, in swirls up to a kilometre wide. From high up these are seen, and no longer the small ones, that would be seen to repeat there
+	let loose = 1 - smoothstep( 0.0, 0.25, l.stiff );
 	// what is stirred turns over slowly: it is looked for beside where it is, and that wanders
 	let slow = time * mix( 0.009, 0.004, l.stiff );
 	let push = vec2f( patternIn( again, p / side * 0.43 + vec2f( slow, 0.3 * slow ), even * 0.43 ).r, patternIn( again, p / side * 0.43 + vec2f( 0.5 - 0.4 * slow, 0.5 + slow ), even * 0.43 ).r ) - 0.5;
 	let uv = p / side + push * mix( 0.22, 0.05, l.cracked );
 	// where it is thick and where thin, over many plates
-	let patch_ = patternIn( again, p / side * 0.29 + vec2f( -0.6 * slow, 0.8 * slow ), even * 0.29 ).r - 0.5;
+	let patch_ = ( patternIn( again, p / side * 0.29 + vec2f( -0.6 * slow, 0.8 * slow ), even * 0.29 ).r - 0.5 ) * mix( 1.0, alone( wide / side * 0.29 ), loose );
 	// ( and over a whole lake: here it lies open, there it has closed )
 	let lake = patternIn( again, p.yx / side * 0.041 + 0.23, even * 0.041 ).r - 0.5;
-	let much = clamp( l.covers + more + ( patch_ * 0.6 + lake * 0.7 * l.stiff ) * min( 2 * l.covers, 1.0 ), 0.0, 1.0 );
+	var broad = 0.0;
+	if ( loose > 0 ) { broad = loose * ( patternIn( again, vec2f( p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8 ) / side * 0.0067 + 0.61, even * 0.0067 ).r - 0.5 ); }
+	let much = clamp( l.covers + more + ( patch_ * 0.6 + lake * 0.7 * max( l.stiff, loose ) + broad * 0.9 ) * min( 2 * l.covers, 1.0 ), 0.0, 1.0 );
 	// ( from afar a pixel holds many plates: of all of them as much is covered as of one )
-	let seen = 1 - smoothstep( 0.1, 0.6, wide / l.size );
+	let seen = min( 1 - smoothstep( 0.1, 0.6, wide / l.size ), mix( 1.0, alone( wide / side ), loose ) );
 	let soft = 0.5 * l.soft + 0.02;
 	let from_ = 1 - much * ( 1 + 2 * soft );
 	let e = max( wide, 0.03 * l.size ) / side;
-	let here = smoothstep( from_, from_ + 2 * soft, skinRank( uv, ex, ey, l.cracked ) );
+	var here = much;
+	if ( seen > 0 ) { here = smoothstep( from_, from_ + 2 * soft, skinRank( uv, ex, ey, l.cracked ) ); }
 	var o = Skin( mix( much, here, seen ), vec2f( 0 ), 0 );
 	if ( l.relief > 0 && seen > 0 ) {
 
